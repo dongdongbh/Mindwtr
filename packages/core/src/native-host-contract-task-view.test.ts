@@ -194,6 +194,19 @@ describe('native host contract: task View tab', () => {
         expect(writes).toEqual([]);
     });
 
+    it('shows a pasted image reference in the notes as an image block of the draft attachment', async () => {
+        freezeClock();
+        const host = await openHost();
+        const pasted = { id: 'img-1', kind: 'file' as const, title: 'clipboard.png', uri: '/attachments/img-1.png', mimeType: 'image/png', createdAt: NOW, updatedAt: NOW };
+        const draft = setTaskDraftField(draftOf('t-list'), 'description', 'See\n\n![Image](mindwtr://attachment/img-1)');
+        const view = value(host.getTaskView({ id: 't-list', draft, checklist: TASKS[0].checklist!, attachments: [...TASKS[0].attachments!, pasted] }));
+        const row = view.rows.find((entry) => entry.type === 'description');
+        expect(row?.type === 'description' && row.blocks.at(-1)).toEqual({ type: 'image', start: 2, end: 3, alt: 'Image', attachmentId: 'img-1' });
+        const removed = value(host.getTaskView({ id: 't-list', draft, checklist: TASKS[0].checklist!, attachments: [...TASKS[0].attachments!, { ...pasted, deletedAt: NOW }] }));
+        const fallback = removed.rows.find((entry) => entry.type === 'description');
+        expect(fallback?.type === 'description' && fallback.blocks.at(-1)?.type).toBe('paragraph');
+    });
+
     it('opens a task whose saved attachment has a legacy empty updatedAt, and saves it without rewriting the record', async () => {
         const host = await openHost();
         const saved = TASKS.find((entry) => entry.id === 't-legacy-link')!.attachments!;

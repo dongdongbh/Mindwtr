@@ -289,7 +289,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             if (window.revision !== undefined && window.revision !== revision) {
                 return fail('STALE_REVISION', 'The task or the draft changed; read the view again from offset zero');
             }
-            const lookup = createMarkdownLinkLookup(state._allTasks, state._allProjects);
+            const lookup = createMarkdownLinkLookup(state._allTasks, state._allProjects, attachments);
             return {
                 ok: true,
                 value: {

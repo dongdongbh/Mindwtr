@@ -1,6 +1,7 @@
 import { parseInlineMarkdown, parseMarkdownReferenceHref } from './markdown';
 import { isSafeMarkdownExternalHref } from './markdown-links';
-import type { Project, Task } from './types';
+import { isImageAttachment } from './task-view-model';
+import type { Attachment, Project, Task } from './types';
 
 
 const TASK_LIST_RE = /^(\s*)(?:[-*+]\s+)?\[( |x|X)\]\s+(.+)$/;
@@ -9,6 +10,7 @@ const ORDERED_LIST_RE = /^(\s*)(\d+)([.)])\s+(.+)$/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
 const HORIZONTAL_RULE_RE = /^(?:-{3,}|\*{3,}|_{3,})$/;
 const FENCED_CODE_RE = /^```.*$/;
+const ATTACHMENT_IMAGE_LINE_RE = /^!\[([^\]\n]*)\]\(mindwtr:\/\/attachment\/([A-Za-z0-9-]+)\)$/;
 const BULLET_MARKERS = ['•', '◦', '▪'];
 
 export type MarkdownListItem = { depth: number; marker: string; text: string };
@@ -34,6 +36,7 @@ function isBlockBoundary(line: string): boolean {
     return trimmed.startsWith('```')
         || HEADING_RE.test(trimmed)
         || HORIZONTAL_RULE_RE.test(trimmed)
+        || ATTACHMENT_IMAGE_LINE_RE.test(trimmed)
         || TASK_LIST_RE.test(line)
         || BULLET_LIST_RE.test(line)
         || ORDERED_LIST_RE.test(line);
@@ -74,6 +77,11 @@ export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
         }
         if (HORIZONTAL_RULE_RE.test(trimmed)) {
             blocks.push({ type: 'rule', start, end: i + 1 });
+            i += 1;
+            continue;
+        }
+        if (ATTACHMENT_IMAGE_LINE_RE.test(trimmed)) {
+            blocks.push({ type: 'paragraph', start, end: i + 1, text: trimmed });
             i += 1;
             continue;
         }
@@ -140,14 +148,23 @@ export type MarkdownInline =
 export type MarkdownLinkLookup = {
     task: (id: string) => Pick<Task, 'projectId'> | null;
     project: (id: string) => Pick<Project, 'id'> | null;
+    image: (id: string) => boolean;
 };
 
-export function createMarkdownLinkLookup(tasks: readonly Task[], projects: readonly Project[]): MarkdownLinkLookup {
+export function createMarkdownLinkLookup(
+    tasks: readonly Task[],
+    projects: readonly Project[],
+    attachments: readonly Attachment[] = [],
+): MarkdownLinkLookup {
     const tasksById = new Map(tasks.filter((task) => !task.deletedAt && !task.purgedAt).map((task) => [task.id, task]));
     const projectsById = new Map(projects.filter((project) => !project.deletedAt && !project.purgedAt).map((project) => [project.id, project]));
+    const imageIds = new Set(attachments
+        .filter((attachment) => attachment.kind === 'file' && !attachment.deletedAt && isImageAttachment(attachment))
+        .map((attachment) => attachment.id));
     return {
         task: (id) => tasksById.get(id) ?? null,
         project: (id) => projectsById.get(id) ?? null,
+        image: (id) => imageIds.has(id),
     };
 }
 
@@ -177,15 +194,22 @@ export type ResolvedMarkdownBlock =
     | Extract<MarkdownBlock, { type: 'blank' | 'rule' | 'code' }>
     | ResolvedText<Extract<MarkdownBlock, { type: 'heading' | 'paragraph' }>>
     | (Omit<Extract<MarkdownBlock, { type: 'taskList' }>, 'items'> & { items: ResolvedText<MarkdownTaskListItem>[] })
-    | (Omit<Extract<MarkdownBlock, { type: 'bulletList' | 'orderedList' }>, 'items'> & { items: ResolvedText<MarkdownListItem>[] });
+    | (Omit<Extract<MarkdownBlock, { type: 'bulletList' | 'orderedList' }>, 'items'> & { items: ResolvedText<MarkdownListItem>[] })
+    | { type: 'image'; start: number; end: number; alt: string; attachmentId: string };
 
 
 export function resolveMarkdownBlocks(markdown: string, lookup: MarkdownLinkLookup): ResolvedMarkdownBlock[] {
     const resolve = <T extends { text: string }>({ text, ...rest }: T) => ({ ...rest, inline: resolveMarkdownInline(text, lookup) });
     return parseMarkdownBlocks(markdown).map((block): ResolvedMarkdownBlock => {
         switch (block.type) {
+            case 'paragraph': {
+                const image = ATTACHMENT_IMAGE_LINE_RE.exec(block.text);
+                if (image && lookup.image(image[2])) {
+                    return { type: 'image', start: block.start, end: block.end, alt: image[1], attachmentId: image[2] };
+                }
+                return resolve(block);
+            }
             case 'heading':
-            case 'paragraph':
                 return resolve(block);
             case 'taskList':
                 return { ...block, items: block.items.map(resolve) };
