@@ -158,9 +158,9 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 - Reach: Sidebar › Waiting For.
 - Shortcuts: `gw` (Vim, Standard), `Alt+W` (Emacs).
-- Code: `apps/desktop/src/components/views/ListView.tsx`
-- Checks: `apps/desktop/src/components/views/ListView.test.tsx`
-- Notes: Starring a review-due waiting task keeps it waiting.
+- Code: `apps/desktop/src/components/views/ListView.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.tsx`
+- Checks: `apps/desktop/src/components/views/ListView.test.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.test.tsx`
+- Notes: Starring a review-due waiting task keeps it waiting. Every waiting row shows "Waiting since <date> · <days>", whatever the Show task age setting; the date is the task's `waitingSince` (set when it entered Waiting), or its creation date for a task that has none.
 
 ## Reference
 

@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -140,7 +140,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     theme,
     t,
 }: TaskItemDisplayProps) {
-    useTaskDisplayClock(isTaskActionable(task) && Boolean(task.dueDate || showTaskAge || (relativeScheduleDates && task.startTime)));
+    useTaskDisplayClock(isTaskActionable(task) && Boolean(task.dueDate || showTaskAge || task.status === 'waiting' || (relativeScheduleDates && task.startTime)));
     const scheduleFormatting = getDateFormattingConfig();
     const resolvedThemePreset = resolveThemeStatusPreset(
         (theme ?? 'system') as AppTheme,
@@ -189,6 +189,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         ? `${recurrenceLabel} · ${tFallback(t, 'recurrence.nextCalendarPreview', 'Next calendar preview')}: ${projectedRecurrenceDateLabel}`
         : recurrenceLabel;
     const ageLabel = getTaskAgeLabel(task.createdAt, language);
+    const waitingSince = getWaitingSinceLabel(task, t, now);
     const capturedExactLabel = tFallback(t, 'task.capturedAgo', 'Captured {{time}}')
         .replace('{{time}}', safeFormatDate(task.createdAt, 'Pp', task.createdAt));
     const isBareFileReference = useBareFileReferenceCheck();
@@ -207,6 +208,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
 
 
     const showAgeBadge = !isReference
+        && !waitingSince
         && showTaskAge
         && !isTaskFinished(task)
         && Boolean(ageLabel);
@@ -246,6 +248,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             || task.tags.length > 0
             || checklistProgress
             || showAgeBadge
+            || waitingSince
             || (timeEstimatesEnabled && task.timeEstimate)
         );
     const hasCollapsedMetadata = isReference
@@ -264,6 +267,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             || (task.contexts?.length ?? 0) > 0
             || checklistProgress
             || waitingAssignee
+            || waitingSince
             || (timeEstimatesEnabled && task.timeEstimate)
             || showAgeBadge
         );
@@ -528,6 +532,14 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             label={`${t('taskEdit.assignedTo')}: ${assignedTo}`}
         />
     );
+    const renderWaitingSinceBadge = () => waitingSince && (
+        <MetadataBadge
+            variant="info"
+            icon={Clock}
+            label={waitingSince.label}
+            title={waitingSince.exactLabel}
+        />
+    );
     const renderChecklistMetadataBadge = () => checklistProgress && (
         <MetadataBadge
             variant="info"
@@ -613,6 +625,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 />
             )}
             {(expanded || waitingAssignee) && renderAssignedToBadge()}
+            {renderWaitingSinceBadge()}
             {task.contexts?.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                     {(expanded ? task.contexts : task.contexts.slice(0, 3)).map((ctx) => renderContextBadge(ctx))}
@@ -1076,7 +1089,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                         dense ? "mt-0.5" : "mt-1",
                         (overlayDragHandle || overlayQuickDone) && "pl-12"
                     ))}
-                    {!isReference && !showCompactMeta && !isViewOpen && (completionLabel || projectDeadlineLabel || appearsAtLabel || hasTimedStart || waitingAssignee || checklistProgress) && (
+                    {!isReference && !showCompactMeta && !isViewOpen && (completionLabel || projectDeadlineLabel || appearsAtLabel || hasTimedStart || waitingAssignee || waitingSince || checklistProgress) && (
                         <div className={cn(
                             "flex flex-wrap items-center gap-2 text-xs text-muted-foreground",
                             dense ? "mt-0.5" : "mt-1",
@@ -1088,6 +1101,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             {renderAppearsAtMetadataBadge()}
                             {renderProjectDeadlineMetadataBadge()}
                             {waitingAssignee && renderAssignedToBadge()}
+                            {renderWaitingSinceBadge()}
                             {hasTimedStart && (
                                 <MetadataBadge
                                     variant="info"

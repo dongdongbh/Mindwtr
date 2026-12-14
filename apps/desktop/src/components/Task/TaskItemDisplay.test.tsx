@@ -60,6 +60,25 @@ describe('TaskItemDisplay', () => {
         showQuickDone={false} readOnly={false} showTaskAge={showTaskAge} t={(key) => key}
     /></LanguageProvider>;
 
+    it('shows how long a waiting task has waited on a collapsed row, without the Show task age setting', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-13T12:00:00.000Z'));
+        const waitingSince = '2026-12-01T12:00:00.000Z';
+        const waiting: Task = { ...baseTask, status: 'waiting', assignedTo: 'Ana', createdAt: '2026-10-01T12:00:00.000Z', waitingSince };
+        const view = render(clockRow(waiting));
+        const badge = view.getByText(`Waiting since ${safeFormatDate(waitingSince, 'P')} · 12 days`);
+        expect(badge.closest('.metadata-badge')).toHaveAttribute('title', `Waiting since ${safeFormatDate(waitingSince, 'Pp')}`);
+
+        view.rerender(clockRow(waiting, true));
+        expect(view.queryByText(getTaskAgeLabel(waiting.createdAt, 'en')!)).not.toBeInTheDocument();
+
+        view.rerender(clockRow({ ...waiting, waitingSince: undefined }));
+        expect(view.getByText(`Waiting since ${safeFormatDate(waiting.createdAt, 'P')} · 73 days`)).toBeInTheDocument();
+
+        view.rerender(clockRow({ ...waiting, status: 'next' }));
+        expect(view.queryByText(/Waiting since/)).not.toBeInTheDocument();
+    });
+
     it.each(['light', 'eink'])('renders project and area dots safely on %s', (theme) => {
         const props: ComponentProps<typeof TaskItemDisplay> = {
             task: baseTask, language: 'en', selectionMode: false, isViewOpen: true,
@@ -2168,12 +2187,16 @@ describe('TaskItemDisplay', () => {
         }
 
         const activeAgeLabel = getTaskAgeLabel(baseTask.createdAt)!;
-        for (const status of ['inbox', 'next', 'waiting'] as const) {
+        for (const status of ['inbox', 'next'] as const) {
             const view = render(clockRow({ ...baseTask, status }, true));
             const badge = view.getByText(activeAgeLabel).closest('.metadata-badge');
             expect(badge).toHaveClass('metadata-badge--age', 'metadata-badge--age-stale');
             view.unmount();
         }
+        const waiting = render(clockRow({ ...baseTask, status: 'waiting' }, true));
+        expect(waiting.queryByText(activeAgeLabel)).not.toBeInTheDocument();
+        expect(waiting.getByText(/^Waiting since /)).toBeInTheDocument();
+        waiting.unmount();
 
         for (const status of ['reference', 'done', 'archived'] as const) {
             const view = render(clockRow({
