@@ -47,6 +47,7 @@ import { GroupedTaskSectionHeader } from './list/GroupedTaskSections';
 import { useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import { LIST_END_GAP } from './list/list-toolbar';
 import { focusTaskRowWhenMounted, useTaskListScope } from './list/task-list-scope';
+import { planKeyboardMove } from '../../lib/keyboard-reorder';
 import { ViewChrome } from './list/ViewChrome';
 import {
     emptyCollapsedGroups,
@@ -1103,6 +1104,24 @@ export function AgendaView() {
         setSelectedIndex: setSelectedTaskIndex,
         t,
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
+        moveTasks: (taskIds, direction) => {
+            const focusIds = liveSections.focusedTasks.map((task) => task.id);
+            if (!focusDragEnabled || !taskIds.every((id) => focusIds.includes(id))) return 'sorted';
+            const plan = planKeyboardMove([focusIds], taskIds, direction);
+            if (!plan) return null;
+            const nextIds = plan.groups[0];
+            const writeFocusOrder = async (orderedIds: string[]) => {
+                const result = await reorderFocusedTasks(orderedIds);
+                if (!result.success) throw new Error(result.error || 'Failed to reorder focus');
+            };
+            return {
+                mergeKey: `focus:${taskIds.join(',')}`,
+                position: nextIds.indexOf(taskIds[0]) + 1,
+                count: nextIds.length,
+                commit: () => writeFocusOrder(nextIds),
+                restore: () => writeFocusOrder(focusIds),
+            };
+        },
     });
 
     const handleToggleFocus = useCallback((taskId: string) => {

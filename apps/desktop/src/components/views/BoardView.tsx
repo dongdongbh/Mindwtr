@@ -40,6 +40,7 @@ import { isTaskVisibleInArea, projectMatchesAreaFilterSelection } from '@mindwtr
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
 import { useTaskListScope } from './list/task-list-scope';
+import { planKeyboardMove } from '../../lib/keyboard-reorder';
 import { LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { resolveNonDoneTaskSortBy } from '@mindwtr/core';
 import { BoardFiltersPanel } from './board/BoardFiltersPanel';
@@ -540,6 +541,22 @@ export function BoardView() {
         getSelectedIndex: () => selectedTaskIndex,
         setSelectedIndex: setSelectedTaskIndex,
         t,
+        moveTasks: (taskIds, direction) => {
+            if (sortBy !== 'default') return 'sorted';
+            const status = openColumnTasks.find((task) => task.id === taskIds[0])?.status;
+            if (!status) return null;
+            const columnIds = getColumnTasks(status).map((task) => task.id);
+            const plan = planKeyboardMove([columnIds], taskIds, direction);
+            if (!plan) return null;
+            const nextIds = plan.groups[0];
+            return {
+                mergeKey: `board:${status}:${taskIds.join(',')}`,
+                position: nextIds.indexOf(taskIds[0]) + 1,
+                count: nextIds.length,
+                commit: () => reorderBoardTasks(status, nextIds),
+                restore: () => reorderBoardTasks(status, columnIds),
+            };
+        },
     });
 
 

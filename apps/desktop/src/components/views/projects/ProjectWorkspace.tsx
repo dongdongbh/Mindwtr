@@ -66,7 +66,9 @@ import { MoveSectionToProjectDialog } from './MoveSectionToProjectDialog';
 import { ProjectTaskToolbarMenu } from './ProjectTaskToolbarMenu';
 import { SectionNotesBlock } from './SectionNotesBlock';
 import { DraggableProjectTaskRow, SortableProjectTaskRow } from './SortableRows';
-import { SectionDropZone, SortableSectionHeader, getSectionHeaderId, getSectionContainerId, getSectionIdFromContainer, NO_SECTION_CONTAINER } from './section-dnd';
+import { writeProjectTaskMove } from './project-task-move';
+import { planKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
+import { SectionDropZone, SortableSectionHeader, getSectionHeaderId, getSectionContainerId, NO_SECTION_CONTAINER } from './section-dnd';
 import {
     DEFAULT_AREA_COLOR,
     getProjectColor,
@@ -1044,6 +1046,7 @@ export function ProjectWorkspace({
         toggleSelect: (task) => toggleMultiSelect(task.id),
         openAddTask: isArchivedProject ? undefined : () => openProjectQuickAdd(),
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
+        moveTasks: (taskIds, direction) => moveProjectTasksByKeyboard(taskIds, direction),
     });
 
     useEffect(() => {
@@ -1142,6 +1145,15 @@ export function ProjectWorkspace({
         const sourceItems = taskIdsByContainer.get(sourceContainer) ?? [];
         const destinationItems = taskIdsByContainer.get(destinationContainer) ?? [];
 
+        const writeMove = (nextSourceItems: string[], nextDestinationItems: string[]) => writeProjectTaskMove(
+            { reorderProjectTasks, updateTask },
+            current.id,
+            [activeId],
+            { containerId: sourceContainer, ids: nextSourceItems },
+            { containerId: destinationContainer, ids: nextDestinationItems },
+            () => getMutableSelectedProject()?.id === current.id,
+        ).catch(failTaskMove);
+
         if (sourceContainer === destinationContainer) {
             const oldIndex = sourceItems.indexOf(activeId);
             if (oldIndex === -1) return;
@@ -1150,9 +1162,7 @@ export function ProjectWorkspace({
                 : sourceItems.length - 1;
             if (newIndex === -1 || oldIndex === newIndex) return;
             const reordered = arrayMove(sourceItems, oldIndex, newIndex);
-            void Promise.resolve(
-                reorderProjectTasks(current.id, reordered, getSectionIdFromContainer(sourceContainer), activeId),
-            ).catch(failTaskMove);
+            void writeMove(reordered, reordered);
             return;
         }
 
@@ -1165,25 +1175,44 @@ export function ProjectWorkspace({
         const overIndex = taskIdToContainer.has(overId) ? nextDestinationItems.indexOf(overId) : -1;
         const insertIndex = overIndex === -1 ? nextDestinationItems.length : overIndex;
         nextDestinationItems.splice(insertIndex, 0, activeId);
-
-        const nextSectionId = getSectionIdFromContainer(destinationContainer) ?? undefined;
-        void (async () => {
-            const updateResult = await Promise.resolve(updateTask(activeId, { sectionId: nextSectionId }));
-            if (updateResult && updateResult.success === false) {
-                throw new Error(updateResult.error || 'Failed to move task');
-            }
-            if (getMutableSelectedProject()?.id !== current.id) return;
-            if (nextSourceItems.length > 0) {
-                await Promise.resolve(
-                    reorderProjectTasks(current.id, nextSourceItems, getSectionIdFromContainer(sourceContainer)),
-                );
-            }
-            if (getMutableSelectedProject()?.id !== current.id) return;
-            await Promise.resolve(
-                reorderProjectTasks(current.id, nextDestinationItems, getSectionIdFromContainer(destinationContainer), activeId),
-            );
-        })().catch(failTaskMove);
+        void writeMove(nextSourceItems, nextDestinationItems);
     }, [canDragSections, canReorderProjectTasks, getMutableSelectedProject, handleReorderSection, isArchivedProject, reorderProjectTasks, selectedProject, showToast, t, taskIdToContainer, taskIdsByContainer, updateTask]);
+
+    const moveProjectTasksByKeyboard = (taskIds: string[], direction: ReorderDirection): KeyboardMove | 'sorted' | null => {
+        const current = getMutableSelectedProject();
+        if (!current || isArchivedProject) return null;
+        if (!canReorderProjectTasks) return 'sorted';
+        const openTaskIds = new Set(orderedProjectTaskList.filter((task) => !isTaskFinished(task)).map((task) => task.id));
+        const containerIds = [
+            ...sectionTaskGroups.sections
+                .filter((group) => !group.section.isCollapsed)
+                .map((group) => getSectionContainerId(group.section.id)),
+            NO_SECTION_CONTAINER,
+        ];
+        const groups = containerIds.map((containerId) => (
+            (taskIdsByContainer.get(containerId) ?? []).filter((id) => openTaskIds.has(id))
+        ));
+        const plan = planKeyboardMove(groups, taskIds, direction);
+        if (!plan) return null;
+        const destinationIds = plan.groups[plan.destinationGroup];
+        const movedIds = destinationIds.filter((id) => taskIds.includes(id));
+        const sourceContainer = containerIds[plan.sourceGroup];
+        const destinationContainer = containerIds[plan.destinationGroup];
+        const actions = { reorderProjectTasks, updateTask };
+        const isCurrent = () => getMutableSelectedProject()?.id === current.id;
+        return {
+            mergeKey: `project:${current.id}:${movedIds.join(',')}`,
+            position: destinationIds.indexOf(movedIds[0]) + 1,
+            count: destinationIds.length,
+            commit: () => writeProjectTaskMove(actions, current.id, movedIds,
+                { containerId: sourceContainer, ids: plan.groups[plan.sourceGroup] },
+                { containerId: destinationContainer, ids: destinationIds },
+                isCurrent),
+            restore: () => writeProjectTaskMove(actions, current.id, movedIds,
+                { containerId: destinationContainer, ids: groups[plan.destinationGroup] },
+                { containerId: sourceContainer, ids: groups[plan.sourceGroup] }),
+        };
+    };
 
     useEffect(() => {
         taskDragEndRef.current = handleTaskDragEnd;

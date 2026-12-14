@@ -1200,3 +1200,96 @@ describe('ProjectWorkspace in Focus mode', () => {
         expect(view.getByText(/0 selected/)).toBeInTheDocument();
     });
 });
+
+describe('ProjectWorkspace keyboard reorder (#1683)', () => {
+    const sectionB: Section = { ...projectSection, id: 'section-2', title: 'Build', order: 1 };
+    const orderTasks = () => [
+        task('a1', 'Plan A1', { sectionId: projectSection.id, order: 0, orderNum: 0 }),
+        task('a2', 'Plan A2', { sectionId: projectSection.id, order: 1, orderNum: 1 }),
+        task('a-done', 'Plan done', { sectionId: projectSection.id, order: 2, orderNum: 2, status: 'done', completedAt: '2026-05-12T00:00:00.000Z' }),
+        task('b1', 'Build B1', { sectionId: sectionB.id, order: 0, orderNum: 0 }),
+    ];
+    const renderOrdered = (overrides: Record<string, unknown> = {}) => {
+        const tasks = orderTasks();
+        const reorderProjectTasks = vi.fn(async () => undefined);
+        const updateTask = vi.fn(async () => ({ success: true }));
+        const view = renderWorkspaceWithKeybindings({
+            allTasks: tasks,
+            selectedProjectTasks: tasks,
+            sections: [projectSection, sectionB],
+            reorderProjectTasks,
+            updateTask,
+            ...overrides,
+        });
+        return { ...view, reorderProjectTasks, updateTask };
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        useUiStore.setState({ editingTaskId: null, toasts: [] } as never);
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: 'vim' } }));
+    });
+
+    afterEach(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    it('moves the selected task down within its section with Shift+J, like a drag', async () => {
+        const { reorderProjectTasks, updateTask } = renderOrdered();
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+        await waitFor(() => expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a2', 'a1'], projectSection.id, 'a1'));
+        expect(updateTask).not.toHaveBeenCalled();
+    });
+
+    it('steps over done tasks and crosses into the next section at the section edge', async () => {
+        const { reorderProjectTasks, updateTask } = renderOrdered();
+        fireEvent.keyDown(window, { key: 'j' });
+        fireEvent.keyDown(window, { key: 'ArrowDown', altKey: true });
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('a2', { sectionId: sectionB.id }));
+        await waitFor(() => expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a2', 'b1'], sectionB.id, 'a2'));
+        expect(reorderProjectTasks).toHaveBeenCalledWith(project.id, ['a1'], projectSection.id);
+    });
+
+    it('moves from the last section into the hidden empty No section group, then stops at the bottom', async () => {
+        const { reorderProjectTasks, updateTask } = renderOrdered();
+        fireEvent.keyDown(window, { key: 'G' });
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('b1', { sectionId: undefined }));
+        expect(reorderProjectTasks).toHaveBeenLastCalledWith(project.id, ['b1'], null, 'b1');
+    });
+
+    it('skips a collapsed section', async () => {
+        const { updateTask } = renderOrdered({
+            sections: [projectSection, { ...sectionB, isCollapsed: true }, { ...sectionB, id: 'section-3', title: 'Ship', order: 2 }],
+        });
+        fireEvent.keyDown(window, { key: 'j' });
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('a2', { sectionId: 'section-3' }));
+    });
+
+    it('does nothing at the top of the list', async () => {
+        const { reorderProjectTasks, updateTask } = renderOrdered();
+        fireEvent.keyDown(window, { key: 'K', shiftKey: true });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(reorderProjectTasks).not.toHaveBeenCalled();
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(useUiStore.getState().toasts).toHaveLength(0);
+    });
+
+    it('keeps a sorted project unchanged and shows the sorted hint', async () => {
+        const { reorderProjectTasks } = renderOrdered({ selectedProject: { ...project, taskSortBy: 'title' } });
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(reorderProjectTasks).not.toHaveBeenCalled();
+        expect(useUiStore.getState().toasts[0]?.message).toMatch(/sorted/i);
+    });
+
+    it('undoes the move with Ctrl+Z by writing the previous order back', async () => {
+        const { reorderProjectTasks } = renderOrdered();
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+        await waitFor(() => expect(reorderProjectTasks).toHaveBeenCalledTimes(1));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        fireEvent.keyDown(window, { key: 'z', ctrlKey: true });
+        await waitFor(() => expect(reorderProjectTasks).toHaveBeenLastCalledWith(project.id, ['a1', 'a2'], projectSection.id, 'a1'));
+    });
+});

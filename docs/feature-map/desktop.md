@@ -276,6 +276,14 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Checks: `e2e/keyboard-ui-compat.spec.ts`, `e2e/task-copy-title.spec.ts`, `apps/desktop/src/contexts/keybinding-context.test.tsx`, `apps/desktop/src/contexts/keybinding-copy.test.tsx`, `apps/desktop/src/components/views/list/task-list-scope.test.tsx`
 - Notes: Keys are ignored while an editor, menu, listbox, or modal owns focus. Toggling done on a done task moves it to Inbox. On a row kept after completion, it restores the old status instead.
 
+## Move tasks with the keyboard
+
+- Reach: a project sorted by Default, Today's Focus in Focus, a Board column (with Default sort), and the projects panel while a project row has focus.
+- Shortcuts: Vim and Standard: `Shift+K` moves the selected task up, `Shift+J` moves it down. All styles, Emacs included: `Alt+Up`/`Alt+Down` (`Option` on macOS). macOS also: `Ctrl+Cmd+Up`/`Ctrl+Cmd+Down`. `Ctrl+Z` (`Cmd+Z`) undoes the whole run of moves of one task.
+- Code: `apps/desktop/src/lib/keyboard-reorder.ts` (planner and move queue), `apps/desktop/src/contexts/keybinding-context.tsx`, `apps/desktop/src/components/views/list/task-list-scope.ts`, `apps/desktop/src/components/views/projects/project-task-move.ts` (shared with drag and drop), `apps/desktop/src/components/views/AgendaView.tsx`, `apps/desktop/src/components/views/BoardView.tsx`, `apps/desktop/src/components/views/ProjectsView.tsx`
+- Checks: `e2e/keyboard-reorder.spec.ts`, `apps/desktop/src/lib/keyboard-reorder.test.ts`, `apps/desktop/src/contexts/keybinding-reorder.test.tsx`, `apps/desktop/src/components/views/projects/ProjectWorkspace.selection.test.tsx`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`, `apps/desktop/src/components/views/ProjectsView.test.tsx`
+- Notes: The keys call the same store actions as drag and drop (`reorderProjectTasks`, `reorderFocusedTasks`, `reorderBoardTasks`, `reorderProjects`). At the first or last task of a project section the task moves into the next open section, skipping collapsed ones; past the last section it lands in No section. Done tasks and reference rows do not move. A project moves across areas only inside its Active, Deferred or Archived group. At the top or bottom of the list nothing happens. In a sorted list nothing moves and a toast says the list is sorted. Presses made while a move saves wait in a queue (up to 8) and are planned after it, so held keys repeat. Each move is announced to screen readers through a polite live region (`#mindwtr-live-announcer`).
+
 ## Keyboard shortcuts help
 
 - Reach: Settings › Advanced › Keyboard and window › Keyboard Shortcuts.

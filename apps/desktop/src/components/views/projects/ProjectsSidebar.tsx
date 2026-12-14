@@ -6,7 +6,8 @@ import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
 import { SortableProjectRow } from './SortableRows';
 import { LIST_END_GAP } from '../list/list-toolbar';
-import { einkSafeColor, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
+import { einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
+import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { ProjectAreaDropZone } from './project-area-dnd';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
 import {
@@ -115,6 +116,7 @@ interface ProjectsSidebarProps {
     draggingSection: ProjectAreaSection | null;
     collapseLabel?: string;
     onToggleCollapsed?: () => void;
+    onMoveProject?: (projectId: string, direction: ReorderDirection) => KeyboardMove | null;
 }
 
 export function ProjectsSidebar({
@@ -153,12 +155,14 @@ export function ProjectsSidebar({
     onRequestNavigationVisible,
     getProjectColor,
     projectTaskSummaryById,
+    projects,
     focusedProjectCount,
     toggleProjectFocus,
     onDuplicateProject,
     draggingSection,
     collapseLabel,
     onToggleCollapsed,
+    onMoveProject,
 }: ProjectsSidebarProps) {
     const theme = useTaskStore((state) => state.settings.theme);
     const focusedCount = focusedProjectCount;
@@ -262,6 +266,24 @@ export function ProjectsSidebar({
             const targetId = currentIndex >= 0 ? visibleProjectIds[currentIndex] : selectedProjectId;
             if (targetId) onActivateProject?.(targetId);
         },
+        moveSelected: (direction) => {
+            const currentIndex = currentVisibleProjectIndex();
+            const projectId = currentIndex >= 0 ? visibleProjectIds[currentIndex] : null;
+            if (!projectId || !onMoveProject) return;
+            const title = projects.find((project) => project.id === projectId)?.title ?? '';
+            queueKeyboardMove({
+                plan: () => onMoveProject(projectId, direction),
+                announcement: (move) => formatI18nTemplate(
+                    tFallback(t, 'keybindings.list.movedAnnouncement', '{{title}}: {{position}} of {{count}}'),
+                    { title, position: move.position, count: move.count },
+                ),
+                failMessage: tFallback(t, 'projects.moveProjectFailed', 'Failed to move project'),
+                afterCommit: async () => {
+                    await new Promise((resolve) => window.setTimeout(resolve, 0));
+                    focusProject(projectId);
+                },
+            });
+        },
         ownsFocus: () => {
             const active = document.activeElement;
             if (!(active instanceof HTMLElement) || !projectNavigationRootRef.current?.contains(active)) {
@@ -276,8 +298,11 @@ export function ProjectsSidebar({
         focusVisibleProjectAt,
         navigationVisible,
         onActivateProject,
+        onMoveProject,
         onRequestNavigationVisible,
+        projects,
         selectedProjectId,
+        t,
         visibleProjectIds,
     ]);
 

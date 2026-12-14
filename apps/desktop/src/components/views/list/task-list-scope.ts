@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
+import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
 import { useOptionalKeybindings, type TaskListScope } from '../../../contexts/keybinding-context';
+import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { undoTaskCompletion } from '../../../lib/undo-task-completion';
@@ -34,6 +35,9 @@ export type TaskListScopeDeps = {
     toggleSelect?: (task: Task) => void;
 
     getRecentlyCompletedFrom?: (taskId: string) => Task | undefined;
+
+    moveTasks?: (taskIds: string[], direction: ReorderDirection) => KeyboardMove | 'sorted' | null;
+
 };
 
 function findTaskRow(taskId: string): HTMLElement | null {
@@ -59,6 +63,8 @@ function focusTaskRowControl(row: HTMLElement): void {
         ?? (row.matches(FOCUSABLE_ROW_SELECTOR) ? row : null);
     focusTarget?.focus();
 }
+
+const waitForRender = () => new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 
 function revealTaskRow(taskId: string): void {
     const row = findTaskRow(taskId);
@@ -157,6 +163,19 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             }
             return index;
         });
+    };
+
+    const reselectMovedTask = async (taskId: string) => {
+        for (let attempt = 0; attempt < 8; attempt += 1) {
+            await waitForRender();
+            const tasks = deps.getTasks();
+            const index = tasks.findIndex((task) => task.id === taskId);
+            if (index >= 0 && (deps.revealSelected || findTaskRow(taskId))) {
+                deps.setSelectedIndex(index);
+                reveal(tasks[index]);
+                return;
+            }
+        }
     };
 
     const requestRowAction = (action: TaskRowAction) => {
@@ -285,6 +304,26 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                 .catch((error) => reportError('Failed to change task status', error));
             if (status === 'done') selectNextAfterCompletion();
         },
+        moveSelected: (direction) => {
+            const task = selectedTask();
+            if (!task) return 'handled';
+            if (!deps.moveTasks || deps.moveTasks([task.id], direction) === 'sorted') return 'sorted';
+            let moved = task;
+            queueKeyboardMove({
+                plan: () => {
+                    moved = selectedTask() ?? task;
+                    const move = deps.moveTasks ? deps.moveTasks([moved.id], direction) : null;
+                    return move === 'sorted' ? null : move;
+                },
+                announcement: (move) => formatI18nTemplate(
+                    translate('keybindings.list.movedAnnouncement', '{{title}}: {{position}} of {{count}}'),
+                    { title: moved.title, position: move.position, count: move.count },
+                ),
+                failMessage: translate('projects.taskMoveFailed', 'Failed to move task'),
+                afterCommit: () => reselectMovedTask(moved.id),
+            });
+            return 'handled';
+        },
         focusAddInput: () => {
             const input = deps.addInputRef?.current;
             if (!input) return deps.openAddTask?.() ?? false;
@@ -326,6 +365,10 @@ export function useRegisteredTaskListScope(
         toggleSelect: depsRef.current.toggleSelect && ((task) => depsRef.current.toggleSelect?.(task)),
         getRecentlyCompletedFrom: depsRef.current.getRecentlyCompletedFrom
             && ((taskId) => depsRef.current.getRecentlyCompletedFrom?.(taskId)),
+        moveTasks: (taskIds, direction) => {
+            const moveTasks = depsRef.current.moveTasks;
+            return moveTasks ? moveTasks(taskIds, direction) : 'sorted';
+        },
     }), [trackCompletion]);
 
     useEffect(() => {

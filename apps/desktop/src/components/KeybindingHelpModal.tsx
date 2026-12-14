@@ -51,6 +51,15 @@ export function KeybindingHelpModal({
     const primary = isMac ? 'Cmd' : 'Ctrl';
     const alt = isMac ? 'Option' : 'Alt';
     const quickAddShortcutDisplay = formatGlobalQuickAddShortcutForDisplay(quickAddShortcut, isMac, t);
+    const moveKeys = (letter: string, arrow: string) => [
+        ...(style === 'emacs' ? [] : [`Shift+${letter}`]),
+        `${alt}+${arrow}`,
+        ...(isMac ? [`Ctrl+Cmd+${arrow}`] : []),
+    ].join(' / ');
+    const moveItems: HelpItem[] = [
+        { keys: moveKeys('K', '↑'), labelKey: 'keybindings.list.moveUp', fallbackLabel: 'Move task up' },
+        { keys: moveKeys('J', '↓'), labelKey: 'keybindings.list.moveDown', fallbackLabel: 'Move task down' },
+    ];
     const sharedGlobal: HelpItem[] = [
         { keys: quickAddShortcutDisplay, labelKey: 'keybindings.globalQuickAdd', fallbackLabel: 'Global quick add' },
         { keys: 'a', labelKey: 'keybindings.inAppQuickAdd', fallbackLabel: 'In-app quick add' },
@@ -189,6 +198,7 @@ export function KeybindingHelpModal({
         { keys: `${primary}+C`, labelKey: 'keybindings.list.copyTitle' },
         { keys: `${primary}+Click / Shift+Click`, labelKey: 'keybindings.list.select' },
         ...(style === 'emacs' ? emacsList : style === 'standard' ? standardList : vimList),
+        ...moveItems,
     ];
     const resolveItemLabel = (item: HelpItem) => {
         const translated = t(item.labelKey);

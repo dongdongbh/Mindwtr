@@ -22,6 +22,7 @@ import { areaFilterSelectionToFilters } from '@mindwtr/core';
 import type { TaskStatus } from '@mindwtr/core';
 import { getWorkspaceCache } from '../lib/workspace-cache';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
+import type { ReorderDirection } from '../lib/keyboard-reorder';
 
 export type KeybindingStyle = 'vim' | 'emacs' | 'standard';
 
@@ -53,6 +54,7 @@ export interface TaskListScope {
     setStatusSelected?: (status: TaskStatus) => void;
     copySelected?: (includeDescription: boolean, requireHighlight?: boolean) => boolean;
     focusAddInput?: () => boolean;
+    moveSelected?: (direction: ReorderDirection) => TaskMoveOutcome;
 
 
     focusSelected?: () => boolean;
@@ -66,8 +68,11 @@ export interface ProjectListScope {
     selectLast: () => void;
     focusSelected: () => boolean;
     activateSelected?: () => void;
+    moveSelected?: (direction: ReorderDirection) => void;
     ownsFocus: () => boolean;
 }
+
+export type TaskMoveOutcome = 'handled' | 'sorted';
 
 
 const STATUS_CHORD_MAP: Record<string, TaskStatus> = {
@@ -243,6 +248,21 @@ function getAreaChordKey(event: KeyboardEvent): string {
 
     const digit = /^(?:Digit|Numpad)(\d)$/.exec(event.code)?.[1];
     return digit ?? event.key;
+}
+
+function reorderShortcutDirection(event: KeyboardEvent, style: KeybindingStyle, isMac: boolean): ReorderDirection | null {
+    const arrow = event.key === 'ArrowUp' ? 'up' : event.key === 'ArrowDown' ? 'down' : null;
+    if (arrow && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) return arrow;
+    if (arrow && isMac && event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey) return arrow;
+    if (style === 'emacs' || event.ctrlKey || event.metaKey || event.altKey || !event.shiftKey) return null;
+    if (event.key === 'K') return 'up';
+    if (event.key === 'J') return 'down';
+    return null;
+}
+
+function hasSidebarNavFocus(): boolean {
+    const active = document.activeElement;
+    return active instanceof HTMLElement && active.closest('[data-sidebar-nav]') !== null;
 }
 
 function triggerTaskEditCancel(taskId: string) {
@@ -957,6 +977,31 @@ export function KeybindingProvider({
                 }
                 return;
             }
+            const reorderDirection = reorderShortcutDirection(e, style, isMac);
+            if (
+                reorderDirection
+                && !pendingRef.current.key
+                && !isEditableTarget(e.target)
+                && !isEditableTarget(document.activeElement)
+                && !hasOpenPopup()
+            ) {
+                const projectScope = projectScopeRef.current;
+                if (projectScope?.ownsFocus()) {
+                    e.preventDefault();
+                    if (reorderDirection) projectScope.moveSelected?.(reorderDirection);
+                    return;
+                }
+                if (hasSidebarNavFocus()) return;
+                e.preventDefault();
+                const scope = scopeRef.current;
+                if (!scope) return;
+                const outcome = scope.moveSelected?.(reorderDirection) ?? 'sorted';
+                if (outcome === 'sorted' && !e.repeat) {
+                    const sortedHint = translateRef.current('keybindings.list.moveSorted');
+                    showToast(sortedHint, 'info');
+                }
+                return;
+            }
             if (!e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {
                 const appShortcutKey = getAppScopedShortcutKey(e);
                 const now = Date.now();
@@ -1138,6 +1183,8 @@ export function KeybindingProvider({
         focusActiveSelection,
         focusPreviousPane,
         applyAreaFilterShortcut,
+        isMac,
+        showToast,
     ]);
 
 

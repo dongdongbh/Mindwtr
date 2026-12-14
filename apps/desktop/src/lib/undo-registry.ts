@@ -15,6 +15,10 @@ export function registerUndoableAction(action: () => void): () => void {
     return run;
 }
 
+export function isLatestUndoableAction(action: () => void): boolean {
+    return lastUndoableAction === action;
+}
+
 export function takeUndoableAction(): (() => void) | null {
     const action = lastUndoableAction;
     lastUndoableAction = null;

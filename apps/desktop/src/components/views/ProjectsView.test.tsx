@@ -81,7 +81,9 @@ vi.mock('./projects/ProjectsSidebar', () => ({
         onActivateProject,
         navigationVisible,
         onRequestNavigationVisible,
+        onMoveProject,
     }: {
+        onMoveProject?: (projectId: string, direction: 'up' | 'down') => { commit: () => Promise<unknown>; restore: () => Promise<unknown> } | null;
         collapseLabel?: string;
         onToggleCollapsed?: () => void;
         onSelectProject?: (projectId: string) => void;
@@ -100,6 +102,14 @@ vi.mock('./projects/ProjectsSidebar', () => ({
             )}
             {onRequestNavigationVisible && (
                 <button type="button" onClick={onRequestNavigationVisible}>Request project navigation</button>
+            )}
+            {onMoveProject && (
+                <>
+                    <button type="button" onClick={() => { void onMoveProject('project-b', 'up')?.commit(); }}>Move Beta up</button>
+                    <button type="button" onClick={() => { void onMoveProject('project-a', 'up')?.commit(); }}>Move Alpha up</button>
+                    <button type="button" onClick={() => { void onMoveProject('project-b', 'down')?.commit(); }}>Move Beta down</button>
+                    <button type="button" onClick={() => { void onMoveProject('project-b', 'up')?.restore(); }}>Restore Beta</button>
+                </>
             )}
             {collapseLabel && onToggleCollapsed && (
                 <button type="button" aria-label={collapseLabel} onClick={onToggleCollapsed}>
@@ -447,6 +457,28 @@ describe('ProjectsView', () => {
         await act(async () => { await Promise.resolve(); });
         expect(updateTask).not.toHaveBeenCalled();
         expect(showUndoToast).not.toHaveBeenCalled();
+    });
+
+    it('moves a project with the keyboard through the same reorderProjects path as a drag (#1683)', async () => {
+        const reorderProjects = vi.fn();
+        const updateProject = vi.fn(async () => ({ success: true }));
+        const makeProject = (id: string, title: string, order: number): Project => ({
+            id, title, order, status: 'active', color: '#2563eb', tagIds: [],
+            createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+        });
+        projectsViewStoreOverrides.current = {
+            projects: [makeProject('project-a', 'Alpha', 0), makeProject('project-b', 'Beta', 1)],
+            reorderProjects,
+            updateProject,
+        };
+        render(<ProjectsView />);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Move Beta up' }));
+        await waitFor(() => expect(reorderProjects).toHaveBeenCalledWith(['project-b', 'project-a'], undefined));
+        fireEvent.click(screen.getByRole('button', { name: 'Move Alpha up' }));
+        expect(reorderProjects).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Restore Beta' }));
+        await waitFor(() => expect(reorderProjects).toHaveBeenLastCalledWith(['project-a', 'project-b'], undefined));
     });
 
     it('registers keyboard coordinates for project and task reordering', () => {
