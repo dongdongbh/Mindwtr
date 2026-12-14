@@ -1154,6 +1154,8 @@ export const frOverrides: Record<string, string> = {
         'process.createProject': 'Créer un projet et ajouter la prochaine action',
         'process.nextActionRequired': 'Ajoutez une prochaine action avant de créer le projet.',
         'process.addAnotherAction': 'Ajouter une autre action',
+        'process.projectConversionHint': 'Les notes, les pièces jointes et les étiquettes vont au projet, et les autres détails à la première action suivante. L’original va dans la corbeille, et vous pouvez annuler.',
+        'process.checklistBecomesActions': 'Les éléments de la liste de contrôle deviennent aussi des actions suivantes, après celles que vous saisissez.',
         'process.removeAction': 'Retirer l’action',
         'process.skip': 'Passer et ajouter aux prochaines actions',
         'process.addContext': 'Ajouter',

@@ -1369,6 +1369,8 @@ export const zhHant: Record<string, string> = {
         'process.createProject': '建立專案並新增下一步',
         'process.nextActionRequired': '請先填寫下一步行動。',
         'process.addAnotherAction': '再新增一個行動',
+        'process.projectConversionHint': '備註、附件和標籤移到專案中，其他詳細資料移到第一個下一步行動。原項目會移到垃圾桶，你可以復原。',
+        'process.checklistBecomesActions': '檢查清單項目也會成為下一步行動，排在你輸入的行動之後。',
         'process.removeAction': '移除行動',
         'process.skip': '跳過並加入下一步',
         'process.addContext': '新增',

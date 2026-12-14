@@ -11,6 +11,7 @@ type Props = {
     setExtraActionDrafts: (value: string[]) => void;
     labelClassName?: string;
     inputClassName?: string;
+    hideLabel?: boolean;
 };
 
 
@@ -22,11 +23,12 @@ export function InboxNextActionDrafts({
     setExtraActionDrafts,
     labelClassName,
     inputClassName,
+    hideLabel,
 }: Props) {
     const inputClass = cn('w-full border border-border rounded-lg py-2 px-3 text-sm focus:ring-2 focus:ring-primary', inputClassName);
     return (
         <div className="space-y-1">
-            <label className={cn('text-xs text-muted-foreground font-medium', labelClassName)}>{t('process.nextAction')}</label>
+            <label className={cn('text-xs text-muted-foreground font-medium', labelClassName, hideLabel && 'sr-only')}>{t('process.nextAction')}</label>
             <input
                 aria-label={t('process.nextAction')}
                 value={nextActionDraft}

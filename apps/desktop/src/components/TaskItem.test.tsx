@@ -299,22 +299,21 @@ describe('TaskItem', () => {
         expect(getByDisplayValue('Test Task')).toBeInTheDocument();
     });
 
-    it('saves an edited title before promoting the task to a project', async () => {
-        const editableTask: Task = { ...mockTask, id: 'promote-edited-task', status: 'next' };
+    it('saves an edited title before making the task a project with a typed next action (#1675)', async () => {
+        const editableTask: Task = { ...mockTask, id: 'promote-edited-task', status: 'next', description: 'Brainstorm' };
         const updateTask = vi.fn(async () => ({ success: true as const }));
-        const promoteTaskToProject = vi.fn(async () => ({
-            success: true as const,
-            id: 'project-promoted',
-            reused: false,
-        }));
+        const promoteTaskToProject = vi.fn();
+        const convertChecklistToProject = vi.fn(async (_command: unknown) => ({ success: true as const, id: 'project' }));
         act(() => {
             useTaskStore.setState((state) => ({
                 ...state,
                 tasks: [editableTask],
                 _allTasks: [editableTask],
                 _tasksById: new Map([[editableTask.id, editableTask]]),
+                _allProjects: [], _allAreas: [], _allSections: [],
                 updateTask,
                 promoteTaskToProject,
+                convertChecklistToProject,
             }));
         });
         const view = render(
@@ -328,15 +327,26 @@ describe('TaskItem', () => {
             target: { value: 'Edited before promotion' },
         });
         fireEvent.click(view.getByRole('button', { name: /create project from task/i }));
+        const dialog = view.getByRole('dialog', { name: /create project from task/i });
+        const confirm = within(dialog).getByRole('button', { name: /create project from task/i });
+        expect(confirm).toBeDisabled();
+        fireEvent.change(within(dialog).getByLabelText('Next action'), { target: { value: 'Call the dealer' } });
+        fireEvent.click(confirm);
 
-        await waitFor(() => expect(promoteTaskToProject).toHaveBeenCalledWith(editableTask.id));
+        await waitFor(() => expect(convertChecklistToProject).toHaveBeenCalledTimes(1));
         expect(updateTask).toHaveBeenCalledWith(editableTask.id, expect.objectContaining({
             title: 'Edited before promotion',
         }));
-        expect(updateTask.mock.invocationCallOrder[0]).toBeLessThan(promoteTaskToProject.mock.invocationCallOrder[0]);
+        expect(updateTask.mock.invocationCallOrder[0]).toBeLessThan(convertChecklistToProject.mock.invocationCallOrder[0]);
+        expect(promoteTaskToProject).not.toHaveBeenCalled();
+        expect(convertChecklistToProject.mock.calls[0][0]).toMatchObject({
+            project: { title: 'Edited before promotion', supportNotes: 'Brainstorm' },
+            retired: { id: editableTask.id },
+            tasks: [{ title: 'Call the dealer', status: 'next' }],
+        });
     });
 
-    it.each([false, true])('requires an explicit checklist expansion choice (%s)', async (expand) => {
+    it('puts the typed next action before the checklist items and keeps no duplicate of the task (#1675)', async () => {
         const task: Task = { ...mockTask, status: 'next', checklist: [{ id: 'step', title: 'Step', isCompleted: true }] };
         const promote = vi.fn(async (_id: string, _options?: unknown) => ({ success: true, id: 'project' }));
         const convert = vi.fn(async (_command: unknown) => ({ success: true, id: 'project' }));
@@ -346,21 +356,35 @@ describe('TaskItem', () => {
         fireEvent.click(view.getAllByRole('button', { name: /edit/i })[0]);
         fireEvent.click(view.getByRole('button', { name: /create project from task/i }));
         const dialog = view.getByRole('dialog', { name: /create project from task/i });
-        const checkbox = within(dialog).getByRole('checkbox', { name: /turn checklist items/i });
-        expect(checkbox).not.toBeChecked();
-        expect(promote).not.toHaveBeenCalled();
-        expect(convert).not.toHaveBeenCalled();
-        if (expand) fireEvent.click(checkbox);
+        expect(within(dialog).queryByRole('checkbox')).toBeNull();
+        expect(within(dialog).getByRole('button', { name: /create project from task/i })).toBeEnabled();
+        fireEvent.change(within(dialog).getByLabelText('Next action'), { target: { value: 'Plan' } });
         fireEvent.click(within(dialog).getByRole('button', { name: /create project from task/i }));
-        await waitFor(() => expect(expand ? convert : promote).toHaveBeenCalledTimes(1));
-        expect(expand ? promote : convert).not.toHaveBeenCalled();
-        if (expand) expect(convert.mock.calls[0][0]).toMatchObject({ tasks: [{ title: 'Step', status: 'done' }] });
+        await waitFor(() => expect(convert).toHaveBeenCalledTimes(1));
+        expect(promote).not.toHaveBeenCalled();
+        expect((convert.mock.calls[0][0] as { tasks: Task[] }).tasks.map((row) => [row.title, row.status]))
+            .toEqual([['Plan', 'next'], ['Step', 'done']]);
+    });
+
+    it('moves a recurring task into a new project without the dialog, since its schedule cannot move to a project', async () => {
+        const task: Task = { ...mockTask, status: 'next', recurrence: { rule: 'daily' } };
+        const promote = vi.fn(async (_id: string, _options?: unknown) => ({ success: true, id: 'project' }));
+        const convert = vi.fn();
+        act(() => useTaskStore.setState({ _allTasks: [task], _allProjects: [], _allAreas: [], _allSections: [],
+            promoteTaskToProject: promote, convertChecklistToProject: convert }));
+        const view = render(<LanguageProvider><TaskItem task={task} /></LanguageProvider>);
+        fireEvent.click(view.getAllByRole('button', { name: /edit/i })[0]);
+        fireEvent.click(view.getByRole('button', { name: /create project from task/i }));
+        await waitFor(() => expect(promote).toHaveBeenCalledWith(task.id));
+        expect(view.queryByRole('dialog', { name: /create project from task/i })).toBeNull();
+        expect(convert).not.toHaveBeenCalled();
     });
 
     it('aborts project promotion when the dirty editor draft cannot be saved', async () => {
         const editableTask: Task = { ...mockTask, id: 'promote-save-failure-task', status: 'next' };
         const updateTask = vi.fn(async () => ({ success: false as const, error: 'Save failed' }));
         const promoteTaskToProject = vi.fn();
+        const convertChecklistToProject = vi.fn();
         act(() => {
             useTaskStore.setState((state) => ({
                 ...state,
@@ -369,6 +393,7 @@ describe('TaskItem', () => {
                 _tasksById: new Map([[editableTask.id, editableTask]]),
                 updateTask,
                 promoteTaskToProject,
+                convertChecklistToProject,
             }));
         });
         const view = render(
@@ -381,10 +406,14 @@ describe('TaskItem', () => {
         const titleInput = view.getByDisplayValue('Test Task');
         fireEvent.change(titleInput, { target: { value: 'Unsaved promotion title' } });
         fireEvent.click(view.getByRole('button', { name: /create project from task/i }));
+        const dialog = view.getByRole('dialog', { name: /create project from task/i });
+        fireEvent.change(within(dialog).getByLabelText('Next action'), { target: { value: 'Call' } });
+        fireEvent.click(within(dialog).getByRole('button', { name: /create project from task/i }));
 
         await waitFor(() => expect(updateTask).toHaveBeenCalled());
         expect(promoteTaskToProject).not.toHaveBeenCalled();
-        expect(view.getByDisplayValue('Unsaved promotion title')).toBeInTheDocument();
+        expect(convertChecklistToProject).not.toHaveBeenCalled();
+        expect(view.getAllByDisplayValue('Unsaved promotion title').length).toBeGreaterThan(0);
     });
 
     it('keeps Reference status bidirectional and allows its first checklist item (#1416)', async () => {

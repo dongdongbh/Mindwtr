@@ -1369,6 +1369,8 @@ export const zhHans: Record<string, string> = {
         'process.createProject': '创建项目并添加下一步',
         'process.nextActionRequired': '请先填写下一步行动。',
         'process.addAnotherAction': '再添加一个行动',
+        'process.projectConversionHint': '备注、附件和标签移到项目中，其他详情移到第一个下一步行动。原条目会移到废纸篓，你可以撤销。',
+        'process.checklistBecomesActions': '清单项也会成为下一步行动，排在你输入的行动之后。',
         'process.removeAction': '移除行动',
         'process.skip': '跳过并添加到下一步',
         'process.addContext': '添加',

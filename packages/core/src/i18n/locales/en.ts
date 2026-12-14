@@ -1406,6 +1406,8 @@ export const en: Record<string, string> = {
         'process.createProject': 'Create project & add next action',
         'process.nextActionRequired': 'Add a next action before creating the project.',
         'process.addAnotherAction': 'Add another action',
+        'process.projectConversionHint': 'The notes, attachments and tags go to the project, and the other details go to the first next action. The original goes to Trash, and you can undo.',
+        'process.checklistBecomesActions': 'Checklist items become next actions too, after the ones you type.',
         'process.removeAction': 'Remove action',
         'process.skip': 'Skip & Add to Next',
         'process.addContext': 'Add',

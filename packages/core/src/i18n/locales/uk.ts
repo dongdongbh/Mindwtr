@@ -1367,6 +1367,8 @@ export const ukOverrides: Record<string, string> = {
     "process.createProject": "Створіть проект і додайте наступну дію",
     "process.nextActionRequired": "Додайте наступну дію перед створенням проекту.",
     "process.addAnotherAction": "Додайте іншу дію",
+    "process.projectConversionHint": "Нотатки, вкладення й мітки переходять до проєкту, а інші відомості — до першої наступної дії. Оригінал потрапляє до кошика, і це можна скасувати.",
+    "process.checklistBecomesActions": "Пункти чек-листа теж стають наступними діями, після тих, що ви введете.",
     "process.removeAction": "Видалити дію",
     "process.skip": "Пропустити й додати до наступного",
     "process.addContext": "Додати",

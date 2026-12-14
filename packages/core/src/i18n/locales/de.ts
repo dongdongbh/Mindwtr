@@ -1037,6 +1037,8 @@ export const deOverrides: Record<string, string> = {
         'process.createProject': 'Ein Projekt erstellen und nächste Aktion hinzufügen',
         'process.nextActionRequired': 'Als nächste Aktion hinzufügen, bevor das Projekt erstellt wird.',
         'process.addAnotherAction': 'Weitere Aktion hinzufügen',
+        'process.projectConversionHint': 'Notizen, Anhänge und Tags gehen an das Projekt, die übrigen Angaben an die erste nächste Aktion. Das Original wandert in den Papierkorb, und du kannst es rückgängig machen.',
+        'process.checklistBecomesActions': 'Checklistenpunkte werden ebenfalls zu nächsten Aktionen, nach den von dir eingegebenen.',
         'process.removeAction': 'Aktion entfernen',
         'process.skip': 'Überspringen und zu Nächste Aktionen hinzufügen',
         'process.addContext': 'Hinzufügen',

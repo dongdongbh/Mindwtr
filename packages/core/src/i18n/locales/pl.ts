@@ -956,6 +956,8 @@ export const plOverrides: Record<string, string> = {
         'process.quickApplyHint': 'Zastosuj te wybory i przejdź do następnego elementu w skrzynce odbiorczej.',
         'process.quickMoveHint': 'Przenieś ten element i przejdź do następnego elementu w skrzynce odbiorczej.',
         'process.addAnotherAction': 'Dodaj kolejną akcję',
+        'process.projectConversionHint': 'Notatki, załączniki i tagi trafiają do projektu, a pozostałe szczegóły do pierwszej następnej akcji. Oryginał trafia do kosza i możesz to cofnąć.',
+        'process.checklistBecomesActions': 'Elementy listy kontrolnej również stają się następnymi akcjami, po tych, które wpiszesz.',
         'process.removeAction': 'Usuń akcję',
         'settings.title': 'Ustawienia',
         'settings.subtitle': 'Dostosuj swoje środowisko Mindwtr',

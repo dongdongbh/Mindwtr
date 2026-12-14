@@ -89,6 +89,7 @@ export function useInboxProcessingState({
     const [projectNameDraft, setProjectNameDraft] = useState<string | null>(null);
     const [nextActionDraft, setNextActionDraft] = useState('');
     const [extraActionDrafts, setExtraActionDrafts] = useState<string[]>([]);
+    const [projectDueDraft, setProjectDueDraft] = useState('');
     const [customContext, setCustomContext] = useState('');
     const [customTag, setCustomTag] = useState('');
     const [scheduleDate, setScheduleDate] = useState('');
@@ -224,6 +225,7 @@ export function useInboxProcessingState({
         setProjectNameDraft(null);
         setNextActionDraft('');
         setExtraActionDrafts([]);
+        setProjectDueDraft('');
         setCustomContext('');
         setCustomTag('');
         setScheduleDate('');
@@ -267,6 +269,7 @@ export function useInboxProcessingState({
         setProjectNameDraft(null);
         setNextActionDraft('');
         setExtraActionDrafts([]);
+        setProjectDueDraft('');
         const startDraft = getDateFieldDraft(task.startTime);
         setScheduleDate(startDraft.date);
         setScheduleTime(startDraft.time);
@@ -508,6 +511,8 @@ export function useInboxProcessingState({
         setNextActionDraft,
         extraActionDrafts,
         setExtraActionDrafts,
+        projectDueDraft,
+        setProjectDueDraft,
         customContext,
         setCustomContext,
         customTag,

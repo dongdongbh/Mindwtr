@@ -1385,6 +1385,8 @@ export const itOverrides: Record<string, string> = {
         "process.createProject": "Crea progetto e aggiungi prossimo passo",
         "process.nextActionRequired": "Aggiungi un prossimo passo prima di creare il progetto.",
         'process.addAnotherAction': 'Aggiungi un’altra azione',
+        'process.projectConversionHint': 'Note, allegati e tag passano al progetto, gli altri dettagli alla prima azione successiva. L’originale va nel cestino e puoi annullare.',
+        'process.checklistBecomesActions': 'Anche le voci della checklist diventano azioni successive, dopo quelle che scrivi.',
         'process.removeAction': 'Rimuovi azione',
         "process.skip": "Salta e aggiungi a Prossimi passi",
         'process.addContext': 'Aggiungi',

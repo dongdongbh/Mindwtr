@@ -958,6 +958,8 @@ export const ruOverrides: Record<string, string> = {
         'process.quickApplyHint': 'Примените эти выборы и перейдите к следующему элементу во входящих.',
         'process.quickMoveHint': 'Переместите этот элемент и перейдите к следующему элементу во входящих.',
         'process.addAnotherAction': 'Добавить ещё одно действие',
+        'process.projectConversionHint': 'Заметки, вложения и метки переходят в проект, а остальные сведения — в первое следующее действие. Исходный элемент попадает в корзину, и это можно отменить.',
+        'process.checklistBecomesActions': 'Пункты чек-листа тоже становятся следующими действиями, после тех, что вы введёте.',
         'process.removeAction': 'Удалить действие',
         'settings.title': 'Настройки',
         'settings.subtitle': 'Настройте свой опыт Mindwtr',

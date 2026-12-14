@@ -1398,6 +1398,8 @@ export const daOverrides: Record<string, string> = {
     'process.createProject': 'Opret projekt og tilføj næste handling',
     'process.nextActionRequired': 'Tilføj en næste handling, før du opretter projektet.',
     'process.addAnotherAction': 'Tilføj en anden handling',
+    'process.projectConversionHint': 'Noter, vedhæftede filer og tags flyttes til projektet, og de øvrige detaljer flyttes til den første næste handling. Originalen flyttes til papirkurven, og du kan fortryde.',
+    'process.checklistBecomesActions': 'Tjeklistepunkter bliver også til næste handlinger, efter dem du skriver.',
     'process.removeAction': 'Fjern handling',
     'process.skip': 'Spring over, og føj til Næste',
     'process.addContext': 'Tilføj',

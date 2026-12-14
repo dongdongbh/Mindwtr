@@ -146,6 +146,8 @@ function QuickPanelHarness({ initialDraft, ...overrides }: Partial<InboxProcessi
             setNextActionDraft={noop}
             extraActionDrafts={[]}
             setExtraActionDrafts={noop}
+            projectDueDate=""
+            setProjectDueDate={noop}
             addProject={async () => null}
             onSubmit={noop}
             {...overrides}
@@ -219,6 +221,8 @@ function WizardHarness({ processingStep = 'refine' as ProcessingStep, initialDra
             nextActionDraft=""
             extraActionDrafts={[]}
             setExtraActionDrafts={noop}
+            projectDueDate=""
+            setProjectDueDate={noop}
             handleConvertToProject={noop}
             projectSearch=""
             setProjectSearch={noop}
@@ -459,13 +463,13 @@ describe('InboxProcessingWizard draft editing', () => {
 
     it('offers independent project name and next action fields in the project step', () => {
         const setProjectName = vi.fn();
-        const { getByLabelText } = render(
+        const { getByLabelText, getByRole } = render(
             <WizardHarness processingStep="project" convertToProject nextActionDraft="Call Alex" setProjectName={setProjectName} />,
         );
 
         fireEvent.change(getByLabelText('projects.projectName'), { target: { value: 'Launch event' } });
         expect(setProjectName).toHaveBeenCalledWith('Launch event');
-        expect(getByLabelText('process.nextAction')).toHaveValue('Call Alex');
+        expect(getByRole('textbox', { name: 'process.nextAction' })).toHaveValue('Call Alex');
     });
 
     it('writes organization-step selections through the draft', () => {

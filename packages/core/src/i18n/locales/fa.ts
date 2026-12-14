@@ -1389,6 +1389,8 @@ export const faOverrides: Record<string, string> = {
         'process.createProject': 'ایجاد پروژه و افزودن اقدام بعدی',
         'process.nextActionRequired': 'قبل از ایجاد پروژه، یک اقدام بعدی اضافه کنید.',
         'process.addAnotherAction': 'افزودن اقدام دیگر',
+        'process.projectConversionHint': 'یادداشت‌ها، پیوست‌ها و برچسب‌ها به پروژه می‌روند و جزئیات دیگر به نخستین اقدام بعدی. مورد اصلی به سطل زباله می‌رود و می‌توانید آن را برگردانید.',
+        'process.checklistBecomesActions': 'موارد چک‌لیست هم پس از اقدام‌هایی که می‌نویسید به اقدام بعدی تبدیل می‌شوند.',
         'process.removeAction': 'حذف اقدام',
         'process.skip': 'رد کردن و افزودن به بعدی',
         'process.addContext': 'افزودن',

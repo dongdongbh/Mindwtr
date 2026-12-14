@@ -740,9 +740,9 @@ describe('useInboxProcessingController project conversion persistence', () => {
         const captured = result.current.wizardProps.draft.title;
         act(() => result.current.wizardProps.handleProjectCheckYes());
         expect(result.current.wizardProps.projectName).toBe(captured);
-        expect(result.current.wizardProps.nextActionDraft).toBe(captured);
+        expect(result.current.wizardProps.nextActionDraft).toBe('');
         act(() => result.current.wizardProps.setProjectName('Launch outcome'));
-        expect(result.current.wizardProps.nextActionDraft).toBe(captured);
+        expect(result.current.wizardProps.nextActionDraft).toBe('');
         act(() => result.current.wizardProps.setNextActionDraft('Call Alex'));
         act(() => result.current.wizardProps.handleProjectCheckYes());
         expect(result.current.wizardProps.projectName).toBe('Launch outcome');
@@ -781,35 +781,6 @@ describe('useInboxProcessingController project conversion persistence', () => {
             false,
         ],
         [
-            'an archived-only match',
-            [{ id: 'archived', title: 'Plan Launch', status: 'archived' } as Project],
-            'created',
-            true,
-        ],
-        [
-            'completed and deleted matches',
-            [
-                {
-                    id: 'completed',
-                    title: 'Plan Launch',
-                    status: 'completed',
-                    color: '#3b82f6',
-                    order: 0,
-                    tagIds: [],
-                    createdAt: '2026-01-01T00:00:00.000Z',
-                    updatedAt: '2026-01-01T00:00:00.000Z',
-                } as unknown as Project,
-                {
-                    id: 'deleted',
-                    title: 'Plan Launch',
-                    status: 'active',
-                    deletedAt: '2026-01-01T00:00:00.000Z',
-                } as Project,
-            ],
-            'created',
-            true,
-        ],
-        [
             'an active match',
             [{ id: 'active', title: 'Plan Launch', status: 'active' } as Project],
             'active',
@@ -825,10 +796,8 @@ describe('useInboxProcessingController project conversion persistence', () => {
         _case,
         matchingProjects,
         expectedProjectId,
-        shouldCreate,
     ) => {
-        const created = { id: 'created', title: 'Plan Launch', status: 'active' } as Project;
-        const addProject = vi.fn(async () => created);
+        const addProject = vi.fn();
         const addTask = vi.fn(async () => ({ success: true }));
         const updateTask = vi.fn(async () => ({ success: true }));
         const { result } = renderController(addTask, updateTask, {
@@ -842,7 +811,7 @@ describe('useInboxProcessingController project conversion persistence', () => {
             await result.current.wizardProps.handleConvertToProject();
         });
 
-        expect(addProject).toHaveBeenCalledTimes(shouldCreate ? 1 : 0);
+        expect(addProject).not.toHaveBeenCalled();
         expect(addTask).toHaveBeenCalledWith('Book venue', {
             status: 'inbox',
             projectId: expectedProjectId,
@@ -854,6 +823,82 @@ describe('useInboxProcessingController project conversion persistence', () => {
         await waitFor(() => {
             expect(result.current.wizardProps.processingTask?.id).toBe('two');
         });
+    });
+
+    it.each([
+        ['an archived-only match', [{ id: 'archived', title: 'Plan Launch', status: 'archived' } as Project]],
+        ['completed and deleted matches', [
+            { id: 'completed', title: 'Plan Launch', status: 'completed' } as unknown as Project,
+            { id: 'deleted', title: 'Plan Launch', status: 'active', deletedAt: '2026-01-01T00:00:00.000Z' } as Project,
+        ]],
+    ] as Array<[string, Project[]]>)('creates a new project of the same name for %s and files the item there', async (_case, matchingProjects) => {
+        const created = { id: 'created', title: 'Plan Launch', status: 'active' } as Project;
+        const addProject = vi.fn(async () => created);
+        const addTask = vi.fn(async () => ({ success: true }));
+        const updateTask = vi.fn(async () => ({ success: true }));
+        const items = [makeTask('one'), makeTask('two')];
+        act(() => useTaskStore.setState({ _allTasks: items, _allProjects: matchingProjects, _allSections: [], _allAreas: [] }));
+        const { result } = renderController(addTask, updateTask, { tasks: items, projects: matchingProjects, addProject });
+        await prepareConversion(result, ['Book venue']);
+
+        await act(async () => {
+            await result.current.wizardProps.handleConvertToProject();
+        });
+
+        expect(addProject).toHaveBeenCalledTimes(1);
+        expect(addTask).toHaveBeenCalledWith('Book venue', { status: 'inbox', projectId: 'created' });
+        expect(updateTask).toHaveBeenCalledWith('one', expect.objectContaining({
+            title: 'Draft launch brief', status: 'next', projectId: 'created',
+        }));
+        await waitFor(() => {
+            expect(result.current.wizardProps.processingTask?.id).toBe('two');
+        });
+    });
+
+    it('makes the item a project in the store when no project has its name (#1675)', async () => {
+        const addProject = vi.fn();
+        const addTask = vi.fn(async () => ({ success: true }));
+        const updateTask = vi.fn(async () => ({ success: true }));
+        const items: Task[] = [{ ...makeTask('one'), startTime: '2026-08-01', dueDate: '2026-08-05', reviewAt: '2026-08-03' }, makeTask('two')];
+        act(() => useTaskStore.setState({ _allTasks: items, _allProjects: [], _allSections: [], _allAreas: [] }));
+        const { result } = renderController(addTask, updateTask, { tasks: items, projects: [], addProject });
+        await prepareConversion(result, ['Book venue']);
+
+        await act(async () => {
+            await result.current.wizardProps.handleConvertToProject();
+        });
+
+        const created = useTaskStore.getState()._allProjects.find((row) => row.title === 'Plan Launch')!;
+        expect(created).toBeTruthy();
+        expect(created.startDate).toBeUndefined();
+        const actions = useTaskStore.getState()._allTasks.filter((task) => task.projectId === created.id);
+        expect(actions.map((task) => task.title)).toEqual(['Draft launch brief', 'Book venue']);
+        expect(actions[0]).toMatchObject({ startTime: '2026-08-01', dueDate: '2026-08-05', reviewAt: '2026-08-03' });
+        expect(useTaskStore.getState()._tasksById.get('one')?.deletedAt).toBeTruthy();
+        expect(addProject).not.toHaveBeenCalled();
+        expect(addTask).not.toHaveBeenCalled();
+        expect(updateTask).not.toHaveBeenCalled();
+        await waitFor(() => {
+            expect(result.current.wizardProps.processingTask?.id).toBe('two');
+        });
+    });
+
+    it('gives the project the item dates when only its checklist becomes next actions (#1675)', async () => {
+        const items: Task[] = [{ ...makeTask('one'), dueDate: '2026-08-05', reviewAt: '2026-08-03',
+            checklist: [{ id: 'c', title: 'Compare', isCompleted: false }] }];
+        act(() => useTaskStore.setState({ _allTasks: items, _allProjects: [], _allSections: [], _allAreas: [] }));
+        const { result } = renderController(vi.fn(), vi.fn(), { tasks: items, projects: [] });
+        await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('one'));
+        act(() => result.current.wizardProps.setConvertToProject(true));
+
+        await act(async () => {
+            await result.current.wizardProps.handleConvertToProject();
+        });
+
+        const created = useTaskStore.getState()._allProjects[0];
+        expect(created).toMatchObject({ title: 'Task one', dueDate: '2026-08-05', reviewAt: '2026-08-03' });
+        expect(useTaskStore.getState()._allTasks.filter((task) => task.projectId === created.id).map((task) => task.title))
+            .toEqual(['Compare']);
     });
 
     it('retries only uncommitted extra actions and does not advance after a partial failure', async () => {

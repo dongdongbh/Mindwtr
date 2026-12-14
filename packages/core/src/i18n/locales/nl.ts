@@ -798,6 +798,8 @@ export const nlOverrides: Record<string, string> = {
         'keybindings.style.vim': 'Vim',
         'process.doIt': 'Ik doe het',
         'process.addAnotherAction': 'Nog een actie toevoegen',
+        'process.projectConversionHint': 'Notities, bijlagen en tags gaan naar het project, en de andere gegevens naar de eerste volgende actie. Het origineel gaat naar de prullenbak, en je kunt het ongedaan maken.',
+        'process.checklistBecomesActions': 'Checklistitems worden ook volgende acties, na de acties die je typt.',
         'process.removeAction': 'Actie verwijderen',
         'recurrence.onLabel': 'Op',
         'recurrence.summaryOnDays': 'op {{days}}',

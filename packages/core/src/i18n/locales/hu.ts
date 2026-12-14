@@ -1366,6 +1366,8 @@ export const huOverrides: Record<string, string> = {
     'process.createProject': 'Projekt létrehozása és következő teendő hozzáadása',
     'process.nextActionRequired': 'Adjon hozzá egy következő teendőt a projekt létrehozása előtt.',
     'process.addAnotherAction': 'Másik teendő hozzáadása',
+    'process.projectConversionHint': 'A jegyzetek, a mellékletek és a címkék a projekthez kerülnek, a többi adat az első következő teendőhöz. Az eredeti elem a kukába kerül, és visszavonhatod.',
+    'process.checklistBecomesActions': 'Az ellenőrzőlista elemei is következő teendők lesznek, az általad beírtak után.',
     'process.removeAction': 'Teendő eltávolítása',
     'process.skip': 'Kihagyás és hozzáadás a Következőhöz',
     'process.addContext': 'Hozzáadás',

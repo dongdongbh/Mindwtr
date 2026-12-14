@@ -1301,6 +1301,8 @@ export const koOverrides: Record<string, string> = {
         'process.createProject': '프로젝트 생성 및 다음 행동 추가',
         'process.nextActionRequired': '프로젝트를 생성하기 전에 다음 행동을 추가하세요.',
         'process.addAnotherAction': '다른 할 일 추가',
+        'process.projectConversionHint': '메모, 첨부 파일, 태그는 프로젝트로 옮겨지고 나머지 세부 정보는 첫 번째 다음 할 일로 옮겨집니다. 원래 항목은 휴지통으로 이동하며 실행 취소할 수 있습니다.',
+        'process.checklistBecomesActions': '체크리스트 항목도 입력한 할 일 다음에 다음 할 일이 됩니다.',
         'process.removeAction': '할 일 제거',
         'process.skip': '건너뛰고 다음 항목에 추가',
         'process.addContext': '추가',

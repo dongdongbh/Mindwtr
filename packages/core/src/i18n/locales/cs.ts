@@ -1157,6 +1157,8 @@ export const csOverrides: Record<string, string> = {
         'process.createProject': 'Vytvořit projekt a přidat další krok',
         'process.nextActionRequired': 'Před vytvořením projektu přidejte další krok.',
         'process.addAnotherAction': 'Přidat další akci',
+        'process.projectConversionHint': 'Poznámky, přílohy a štítky přejdou do projektu, ostatní podrobnosti do první další akce. Původní položka se přesune do koše a změnu můžete vrátit.',
+        'process.checklistBecomesActions': 'Položky kontrolního seznamu se také stanou dalšími akcemi, až po těch, které napíšete.',
         'process.removeAction': 'Odebrat akci',
         'process.skip': 'Přeskočit a přidat do Dalších',
         'process.addContext': 'Přidat',

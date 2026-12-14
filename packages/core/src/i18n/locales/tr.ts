@@ -970,6 +970,8 @@ export const trOverrides: Record<string, string> = {
         'process.quickApplyHint': 'Bu seçimleri uygulayın ve gelen kutusundaki sonraki öğeye geçin.',
         'process.quickMoveHint': 'Bu öğeyi taşıyın ve gelen kutusundaki sonraki öğeye geçin.',
         'process.addAnotherAction': 'Başka bir eylem ekle',
+        'process.projectConversionHint': 'Notlar, ekler ve etiketler projeye, diğer ayrıntılar ilk sonraki eyleme taşınır. Orijinal öğe çöp kutusuna gider ve bunu geri alabilirsiniz.',
+        'process.checklistBecomesActions': 'Kontrol listesi öğeleri de yazdığınız eylemlerden sonra sonraki eylem olur.',
         'process.removeAction': 'Eylemi kaldır',
         'settings.title': 'Ayarlar',
         'settings.subtitle': 'Mindwtr deneyiminizi özelleştirin',

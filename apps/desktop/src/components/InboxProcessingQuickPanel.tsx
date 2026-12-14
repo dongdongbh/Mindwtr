@@ -1,5 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
-import { ArrowRight, CheckCircle, ClipboardList, Trash2, User, X } from 'lucide-react';
+import { ArrowRight, CheckCircle, ClipboardList, FolderPlus, Trash2, User, X } from 'lucide-react';
 import { INCUBATE_ICON as IncubateIcon, START_LATER_ICON as StartLaterIcon, TASK_STATUS_ICONS } from '../lib/task-status-icons';
 
 
@@ -14,7 +14,7 @@ import { cn } from '../lib/utils';
 import { isImeComposing } from '../lib/ime';
 import { useNativeDateInputLocale } from '../hooks/use-native-date-input-locale';
 import { useLanguage } from '../contexts/language-context';
-import { InboxNextActionDrafts } from './InboxNextActionDrafts';
+import { InboxProjectConversionFields } from './InboxProjectConversionFields';
 import {
     InboxProcessingScheduleFields,
     type InboxProcessingScheduleFieldKey,
@@ -93,6 +93,8 @@ export type InboxProcessingQuickPanelProps = {
     setNextActionDraft: (value: string) => void;
     extraActionDrafts: string[];
     setExtraActionDrafts: (value: string[]) => void;
+    projectDueDate: string;
+    setProjectDueDate: (value: string) => void;
     addProject: (title: string, color: string, initialProps?: Partial<Project>) => Promise<Project | null>;
     onSubmit: () => void | Promise<void>;
 };
@@ -171,6 +173,8 @@ export function InboxProcessingQuickPanel({
     setNextActionDraft,
     extraActionDrafts,
     setExtraActionDrafts,
+    projectDueDate,
+    setProjectDueDate,
     addProject,
     onSubmit,
 }: InboxProcessingQuickPanelProps) {
@@ -245,9 +249,11 @@ export function InboxProcessingQuickPanel({
     );
 
     const showActionFields = actionabilityChoice === 'actionable';
+    const showProjectConversion = showActionFields && convertToProject;
+    const showSingleActionFields = showActionFields && !convertToProject;
     const showLaterFields = actionabilityChoice === 'later';
     const showIncubateFields = actionabilityChoice === 'incubate';
-    const showDecisionFields = showActionFields && twoMinuteChoice === 'no';
+    const showDecisionFields = showSingleActionFields && twoMinuteChoice === 'no';
     const showDelegationFields = showDecisionFields && executionChoice === 'delegate';
     const showNextActionFields = showDecisionFields && executionChoice === 'defer';
     const showReferenceOrganizationFields = actionabilityChoice === 'reference';
@@ -403,6 +409,95 @@ export function InboxProcessingQuickPanel({
         </div>
     ) : null;
 
+    const nextActionDetailFields = (
+        <>
+            {organizationTokenFields}
+
+            {showPriorityField ? (
+                <div className="space-y-2">
+                    <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.priorityLabel')}</label>
+                    <div className="flex flex-wrap gap-2">
+                        {PRIORITY_OPTIONS.map((priority) => {
+                            const isSelected = selectedPriority === priority;
+                            return (
+                                <button
+                                    key={priority}
+                                    type="button"
+                                    onClick={() => setSelectedPriority(isSelected ? undefined : priority)}
+                                    className={cn(
+                                        'px-2.5 py-1 rounded-full text-xs font-medium transition-colors border',
+                                        isSelected
+                                            ? 'bg-primary text-primary-foreground border-primary'
+                                            : 'bg-muted/40 border-border hover:bg-muted/70'
+                                    )}
+                                >
+                                    <PriorityFlag priority={priority} />
+                                    {t(`priority.${priority}`)}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            ) : null}
+
+            {showEnergyLevelField || showAssignedToField || showTimeEstimateField ? (
+                <div className="grid gap-3 md:grid-cols-2">
+                    {showEnergyLevelField ? (
+                        <div className="space-y-2">
+                            <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.energyLevel')}</label>
+                            <select
+                                aria-label={t('taskEdit.energyLevel')}
+                                value={selectedEnergyLevel ?? ''}
+                                onChange={(event) => setSelectedEnergyLevel((event.target.value || undefined) as Task['energyLevel'])}
+                                className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
+                            >
+                                <option value="">{t('common.none')}</option>
+                                {ENERGY_LEVEL_OPTIONS.map((energyLevel) => (
+                                    <option key={energyLevel} value={energyLevel}>
+                                        {t(`energyLevel.${energyLevel}`)}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    ) : null}
+                    {showTimeEstimateField ? (
+                        <div className="space-y-2">
+                            <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.timeEstimateLabel')}</label>
+                            <select
+                                aria-label={t('taskEdit.timeEstimateLabel')}
+                                value={selectedTimeEstimate ?? ''}
+                                onChange={(event) => setSelectedTimeEstimate((event.target.value || undefined) as TimeEstimate | undefined)}
+                                className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
+                            >
+                                <option value="">{t('common.none')}</option>
+                                {timeEstimateOptions.map((estimate) => (
+                                    <option key={estimate} value={estimate}>
+                                        {formatTimeEstimateLabel(estimate, { t })}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    ) : null}
+                    {showAssignedToField ? (
+                        <div className="space-y-2">
+                            <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.assignedTo')}</label>
+                            <AutocompleteTextInput
+                                aria-label={t('taskEdit.assignedTo')}
+                                value={selectedAssignedTo}
+                                onChange={setSelectedAssignedTo}
+                                suggestions={personOptions}
+                                createLabel={tFallback(t, 'people.new', 'New Person')}
+                                onCreate={onCreatePerson}
+                                placeholder={t('taskEdit.assignedToPlaceholder')}
+                                className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
+                            />
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+        </>
+    );
+
     useEffect(() => {
         const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
             if (event.defaultPrevented) return;
@@ -524,21 +619,21 @@ export function InboxProcessingQuickPanel({
                 <div className="space-y-3">
                     <div className="space-y-1">
                         <label className="text-[11px] text-muted-foreground font-medium">
-                            {t(convertToProject ? 'projects.projectName' : 'taskEdit.titleLabel')}
+                            {t(showProjectConversion ? 'projects.projectName' : 'taskEdit.titleLabel')}
                         </label>
                         <input
                             ref={titleInputRef}
-                            aria-label={t(convertToProject ? 'projects.projectName' : 'taskEdit.titleLabel')}
-                            value={convertToProject ? projectName : processingTitle}
-                            onChange={(event) => (convertToProject ? setProjectName : setProcessingTitle)(event.target.value)}
+                            aria-label={t(showProjectConversion ? 'projects.projectName' : 'taskEdit.titleLabel')}
+                            value={showProjectConversion ? projectName : processingTitle}
+                            onChange={(event) => (showProjectConversion ? setProjectName : setProcessingTitle)(event.target.value)}
                             className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                         />
                     </div>
                     <InboxSimilarTasks t={t} tasks={similarTasks} projects={projects} />
                     <div className="space-y-1">
-                        <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.descriptionLabel')}</label>
+                        <label className="text-[11px] text-muted-foreground font-medium">{t(showProjectConversion ? 'project.notes' : 'taskEdit.descriptionLabel')}</label>
                         <textarea
-                            aria-label={t('taskEdit.descriptionLabel')}
+                            aria-label={t(showProjectConversion ? 'project.notes' : 'taskEdit.descriptionLabel')}
                             value={processingDescription}
                             onChange={(event) => setProcessingDescription(event.target.value)}
                             onPaste={(event) => pasteRichNote(event, onImportPastedImage)}
@@ -639,6 +734,72 @@ export function InboxProcessingQuickPanel({
                     </div>
                 </div>
 
+                {showActionFields ? (
+                    <div className="space-y-3">
+                        <div>
+                            <div className="text-sm font-medium">{t('process.moreThanOneStep')}</div>
+                            <div className="text-xs text-muted-foreground mt-1">{t('process.moreThanOneStepDesc')}</div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2" role="group" aria-label={t('process.moreThanOneStep')}>
+                            <button
+                                type="button"
+                                aria-pressed={!convertToProject}
+                                onClick={() => setConvertToProject(false)}
+                                className={cn(
+                                    'rounded-lg px-3 py-2 text-xs font-medium transition-colors border',
+                                    !convertToProject
+                                        ? 'bg-primary text-primary-foreground border-primary'
+                                        : 'bg-muted/40 border-border hover:bg-muted/70'
+                                )}
+                            >
+                                {t('process.moreThanOneStepNo')}
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={convertToProject}
+                                onClick={() => setConvertToProject(true)}
+                                className={cn(
+                                    'rounded-lg px-3 py-2 text-xs font-medium transition-colors border',
+                                    convertToProject
+                                        ? 'bg-primary text-primary-foreground border-primary'
+                                        : 'bg-muted/40 border-border hover:bg-muted/70'
+                                )}
+                            >
+                                <FolderPlus className="w-3.5 h-3.5 inline mr-1.5" aria-hidden="true" />
+                                {t('process.moreThanOneStepYes')}
+                            </button>
+                        </div>
+                    </div>
+                ) : null}
+
+                {showProjectConversion ? (
+                    <InboxProjectConversionFields
+                        t={t}
+                        showAreaField={showAreaField}
+                        areas={areas}
+                        areaId={selectedAreaId}
+                        setAreaId={setSelectedAreaId}
+                        projectDueDate={projectDueDate}
+                        setProjectDueDate={setProjectDueDate}
+                        nextActionDraft={nextActionDraft}
+                        setNextActionDraft={setNextActionDraft}
+                        extraActionDrafts={extraActionDrafts}
+                        setExtraActionDrafts={setExtraActionDrafts}
+                        hasChecklist={Boolean(processingTask.checklist?.length)}
+                        fieldClassName="bg-muted/50"
+                    >
+                        {showScheduleFields ? (
+                            <InboxProcessingScheduleFields
+                                t={t}
+                                fields={scheduleFields}
+                                visibleFieldKeys={visibleScheduleFieldKeys}
+                                variant="quick"
+                            />
+                        ) : null}
+                        {nextActionDetailFields}
+                    </InboxProjectConversionFields>
+                ) : null}
+
                 {showLaterFields ? (
                     <div className="space-y-3 rounded-lg border border-info/20 bg-info/5 p-3">
                         <div className="text-xs text-muted-foreground">{laterHint}</div>
@@ -684,7 +845,7 @@ export function InboxProcessingQuickPanel({
                     </div>
                 ) : null}
 
-                {showActionFields ? (
+                {showSingleActionFields ? (
                     <div className="space-y-3">
                         <div>
                             <div className="text-sm font-medium">{t('process.twoMin')}</div>
@@ -815,137 +976,8 @@ export function InboxProcessingQuickPanel({
 
                 {showNextActionFields ? (
                     <>
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setConvertToProject(!convertToProject);
-                                }}
-                                className={cn(
-                                    'px-3 py-1.5 rounded-full text-xs font-medium transition-colors border',
-                                    convertToProject
-                                        ? 'bg-primary text-primary-foreground border-primary'
-                                        : 'bg-muted/40 border-border text-muted-foreground hover:text-foreground hover:bg-muted/70'
-                                )}
-                            >
-                                {convertToProject ? t('process.useExistingProject') : t('process.makeProject')}
-                            </button>
-                        </div>
-
-                        {convertToProject ? (
-                            <div className="space-y-3">
-                                {showAreaField ? (
-                                    <div className="space-y-1">
-                                        <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.areaLabel')}</label>
-                                        <AreaSelector
-                                            areas={areas}
-                                            value={selectedAreaId ?? ''}
-                                            onChange={(value) => setSelectedAreaId(value || null)}
-                                            placeholder={t('projects.noArea')}
-                                            noAreaLabel={t('projects.noArea')}
-                                            searchPlaceholder={t('areas.search')}
-                                            noMatchesLabel={t('common.noMatches')}
-                                            controlClassName="rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
-                                            menuClassName="text-sm"
-                                        />
-                                    </div>
-                                ) : null}
-                                <InboxNextActionDrafts
-                                    t={t}
-                                    nextActionDraft={nextActionDraft}
-                                    setNextActionDraft={setNextActionDraft}
-                                    extraActionDrafts={extraActionDrafts}
-                                    setExtraActionDrafts={setExtraActionDrafts}
-                                    labelClassName="text-[11px]"
-                                    inputClassName="bg-muted/50 focus:ring-primary/40 focus:outline-none"
-                                />
-                            </div>
-                        ) : organizationContainerFields}
-
-                        {organizationTokenFields}
-
-                        {showPriorityField ? (
-                            <div className="space-y-2">
-                                <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.priorityLabel')}</label>
-                                <div className="flex flex-wrap gap-2">
-                                    {PRIORITY_OPTIONS.map((priority) => {
-                                        const isSelected = selectedPriority === priority;
-                                        return (
-                                            <button
-                                                key={priority}
-                                                type="button"
-                                                onClick={() => setSelectedPriority(isSelected ? undefined : priority)}
-                                                className={cn(
-                                                    'px-2.5 py-1 rounded-full text-xs font-medium transition-colors border',
-                                                    isSelected
-                                                        ? 'bg-primary text-primary-foreground border-primary'
-                                                        : 'bg-muted/40 border-border hover:bg-muted/70'
-                                                )}
-                                            >
-                                                <PriorityFlag priority={priority} />
-                                                {t(`priority.${priority}`)}
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-                        ) : null}
-
-                        {showEnergyLevelField || showAssignedToField || showTimeEstimateField ? (
-                            <div className="grid gap-3 md:grid-cols-2">
-                                {showEnergyLevelField ? (
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.energyLevel')}</label>
-                                        <select
-                                            aria-label={t('taskEdit.energyLevel')}
-                                            value={selectedEnergyLevel ?? ''}
-                                            onChange={(event) => setSelectedEnergyLevel((event.target.value || undefined) as Task['energyLevel'])}
-                                            className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
-                                        >
-                                            <option value="">{t('common.none')}</option>
-                                            {ENERGY_LEVEL_OPTIONS.map((energyLevel) => (
-                                                <option key={energyLevel} value={energyLevel}>
-                                                    {t(`energyLevel.${energyLevel}`)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                ) : null}
-                                {showTimeEstimateField ? (
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.timeEstimateLabel')}</label>
-                                        <select
-                                            aria-label={t('taskEdit.timeEstimateLabel')}
-                                            value={selectedTimeEstimate ?? ''}
-                                            onChange={(event) => setSelectedTimeEstimate((event.target.value || undefined) as TimeEstimate | undefined)}
-                                            className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
-                                        >
-                                            <option value="">{t('common.none')}</option>
-                                            {timeEstimateOptions.map((estimate) => (
-                                                <option key={estimate} value={estimate}>
-                                                    {formatTimeEstimateLabel(estimate, { t })}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                ) : null}
-                                {showAssignedToField ? (
-                                    <div className="space-y-2">
-                                        <label className="text-[11px] text-muted-foreground font-medium">{t('taskEdit.assignedTo')}</label>
-                                        <AutocompleteTextInput
-                                            aria-label={t('taskEdit.assignedTo')}
-                                            value={selectedAssignedTo}
-                                            onChange={setSelectedAssignedTo}
-                                            suggestions={personOptions}
-                                            createLabel={tFallback(t, 'people.new', 'New Person')}
-                                            onCreate={onCreatePerson}
-                                            placeholder={t('taskEdit.assignedToPlaceholder')}
-                                            className="w-full bg-muted/50 border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
-                                        />
-                                    </div>
-                                ) : null}
-                            </div>
-                        ) : null}
+                        {organizationContainerFields}
+                        {nextActionDetailFields}
                     </>
                 ) : null}
 

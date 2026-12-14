@@ -953,6 +953,8 @@ export const hiOverrides: Record<string, string> = {
         'process.createProject': 'प्रोजेक्ट बनाएं और अगली कार्रवाई जोड़ें',
         'process.nextActionRequired': 'प्रोजेक्ट बनाने से पहले अगली कार्रवाई जोड़ें.',
         'process.addAnotherAction': 'एक और कार्रवाई जोड़ें',
+        'process.projectConversionHint': 'नोट्स, अटैचमेंट और टैग प्रोजेक्ट में जाते हैं, और बाकी विवरण पहली अगली कार्रवाई में। मूल आइटम ट्रैश में जाता है, और आप इसे पूर्ववत कर सकते हैं।',
+        'process.checklistBecomesActions': 'चेकलिस्ट आइटम भी आपके लिखे कार्यों के बाद अगली कार्रवाइयाँ बन जाते हैं।',
         'process.removeAction': 'कार्रवाई हटाएँ',
         'process.skip': 'छोड़ें और अगले में जोड़ें',
         'process.addContext': 'जोड़ें',

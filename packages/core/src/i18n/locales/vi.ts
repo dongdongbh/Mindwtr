@@ -1199,6 +1199,8 @@ export const viOverrides: Record<string, string> = {
         'process.quickApplyHint': 'Áp dụng các lựa chọn này và tiếp tục sang mục hộp thư đến tiếp theo.',
         'process.quickMoveHint': 'Di chuyển mục này và tiếp tục sang mục hộp thư đến tiếp theo.',
         'process.addAnotherAction': 'Thêm hành động khác',
+        'process.projectConversionHint': 'Ghi chú, tệp đính kèm và thẻ chuyển sang dự án, các chi tiết khác chuyển sang hành động tiếp theo đầu tiên. Mục gốc vào Thùng rác và bạn có thể hoàn tác.',
+        'process.checklistBecomesActions': 'Các mục danh sách kiểm tra cũng trở thành hành động tiếp theo, sau những hành động bạn nhập.',
         'process.removeAction': 'Xóa hành động',
 
 

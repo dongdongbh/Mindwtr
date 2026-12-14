@@ -1384,6 +1384,8 @@ export const idOverrides: Record<string, string> = {
     'process.createProject': 'Buat proyek & tambah tindakan berikutnya',
     'process.nextActionRequired': 'Tambahkan tindakan berikutnya sebelum membuat proyek.',
     'process.addAnotherAction': 'Tambah tindakan lain',
+    'process.projectConversionHint': 'Catatan, lampiran, dan tag pindah ke proyek, dan detail lainnya ke tindakan berikutnya yang pertama. Item asli masuk ke Sampah, dan Anda dapat membatalkannya.',
+    'process.checklistBecomesActions': 'Item daftar periksa juga menjadi tindakan berikutnya, setelah yang Anda ketik.',
     'process.removeAction': 'Hapus tindakan',
     'process.skip': 'Lewati & Tambah ke Berikutnya',
     'process.addContext': 'Tambah',

@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AppData, Area, ClarifyResponse, Project, Task } from '@mindwtr/core';
+import { setStorageAdapter, useTaskStore, type AppData, type Area, type ClarifyResponse, type Project, type Task } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
 import { InboxProcessor } from './InboxProcessor';
-import { reportError } from '../../lib/report-error';
 import { useUiStore } from '../../store/ui-store';
 import { openAttachmentTarget } from '../../lib/open-attachment-target';
 
@@ -24,6 +23,21 @@ vi.mock('../../lib/report-error', () => ({
 }));
 
 const nowIso = new Date().toISOString();
+
+const seedTaskStore = (tasks: Task[], projects: Project[] = []) => {
+    setStorageAdapter({
+        getData: async () => ({ tasks, projects, sections: [], areas: [], settings: {} }),
+        saveData: async () => undefined,
+    });
+    act(() => useTaskStore.setState({ _allTasks: tasks, _allProjects: projects, _allSections: [], _allAreas: [], settings: {} }));
+};
+const liveStoreTasks = () => useTaskStore.getState()._allTasks.filter((task) => !task.deletedAt);
+const startGuidedProjectConversion = (view: ReturnType<typeof render>) => {
+    fireEvent.click(view.getByRole('button', { name: /process\.btn/i }));
+    fireEvent.click(view.getByText('process.refineNext'));
+    fireEvent.click(view.getByText('process.yesActionable'));
+    fireEvent.click(view.getByText('process.moreThanOneStepYes'));
+};
 
 const inboxTask: Task = {
     id: 'task-1',
@@ -237,19 +251,21 @@ describe('InboxProcessor links', () => {
         expect(view.updateTask.mock.calls[1][1].attachments).toEqual(first.attachments);
     });
 
-    it('keeps added links on the next action when converting to a project', async () => {
+    it('moves added links to the project when converting it (#1675)', async () => {
+        seedTaskStore([inboxTask]);
         const view = renderInboxProcessor();
         fireEvent.click(view.getByRole('button', { name: /process\.btn/i }));
         addLinkDraft(view);
         fireEvent.click(view.getByText('process.refineNext'));
         fireEvent.click(view.getByText('process.yesActionable'));
         fireEvent.click(view.getByText('process.moreThanOneStepYes'));
+        fireEvent.change(view.getByRole('textbox', { name: 'process.nextAction' }), { target: { value: 'Call the venue' } });
         fireEvent.click(view.getByText('process.createProject'));
-        await waitFor(() => expect(view.updateTask).toHaveBeenCalledWith(inboxTask.id, expect.objectContaining({
-            status: 'next',
-            projectId: createdProject.id,
-            attachments: [expect.objectContaining({ title: 'Notes', uri: 'https://notes.example' })],
-        })));
+        await waitFor(() => expect(useTaskStore.getState()._allProjects).toHaveLength(1));
+        expect(useTaskStore.getState()._allProjects[0].attachments)
+            .toEqual([expect.objectContaining({ title: 'Notes', uri: 'https://notes.example' })]);
+        expect(liveStoreTasks().map((task) => task.title)).toEqual(['Call the venue']);
+        expect(view.updateTask).not.toHaveBeenCalled();
     });
 
     it.each(['close', 'skip'] as const)('discards pending links on %s', async (action) => {
@@ -269,57 +285,54 @@ describe('InboxProcessor', () => {
         cleanup();
     });
 
-    it('shows an error toast when project conversion fails', async () => {
-        useUiStore.setState({ toasts: [] });
-        const { getByRole, getByText, addProject } = renderInboxProcessor();
-        addProject.mockRejectedValueOnce(new Error('disk full'));
+    it('files a recurring item into a new project as before, because its schedule cannot move to a project', async () => {
+        const recurring: Task = { ...inboxTask, recurrence: { rule: 'weekly' } };
+        seedTaskStore([recurring]);
+        const view = renderInboxProcessor({ tasks: [recurring] });
+        startGuidedProjectConversion(view);
+        fireEvent.change(view.getByRole('textbox', { name: 'process.nextAction' }), { target: { value: 'Call the venue' } });
+        fireEvent.click(view.getByText('process.createProject'));
 
-        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
-        fireEvent.click(getByText('process.refineNext'));
-        fireEvent.click(getByText('process.yesActionable'));
-        fireEvent.click(getByText('process.moreThanOneStepYes'));
-        fireEvent.click(getByText('process.createProject'));
-
-        await waitFor(() => {
-            expect(useUiStore.getState().toasts).toEqual(
-                expect.arrayContaining([
-                    expect.objectContaining({
-                        message: 'Failed to create project',
-                        tone: 'error',
-                    }),
-                ]),
-            );
-        });
+        await waitFor(() => expect(view.updateTask).toHaveBeenCalledWith('task-1', expect.objectContaining({
+            title: 'Call the venue', status: 'next', projectId: 'project-1',
+        })));
+        expect(view.addProject).toHaveBeenCalledTimes(1);
+        expect(useTaskStore.getState()._tasksById.get(recurring.id)?.deletedAt).toBeUndefined();
     });
 
-    it('creates extra next actions in the new project when added at the split step (#827)', async () => {
-        const { getByRole, getByText, getAllByPlaceholderText, addTask, updateTask } = renderInboxProcessor();
+    it('makes a returning incubated item a project (#1675)', async () => {
+        const returning: Task = { ...inboxTask, status: 'someday', reviewAt: '2020-01-01T00:00:00.000Z' };
+        seedTaskStore([returning]);
+        const view = renderInboxProcessor({ tasks: [returning] });
+        startGuidedProjectConversion(view);
+        fireEvent.change(view.getByRole('textbox', { name: 'process.nextAction' }), { target: { value: 'Call the venue' } });
+        fireEvent.click(view.getByText('process.createProject'));
 
-        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
-        fireEvent.click(getByText('process.refineNext'));
-        fireEvent.click(getByText('process.yesActionable'));
-        fireEvent.click(getByText('process.moreThanOneStepYes'));
+        await waitFor(() => expect(useTaskStore.getState()._allProjects).toHaveLength(1));
+        expect(liveStoreTasks().map((task) => [task.title, task.status])).toEqual([['Call the venue', 'next']]);
+    });
 
-        fireEvent.click(getByText('+ process.addAnotherAction'));
-        fireEvent.click(getByText('+ process.addAnotherAction'));
-        const actionInputs = getAllByPlaceholderText('taskEdit.titleLabel');
+    it('creates every typed next action in the new project, in order, without adding Inbox tasks (#827, #1675)', async () => {
+        seedTaskStore([inboxTask]);
+        const view = renderInboxProcessor();
+        startGuidedProjectConversion(view);
+
+        fireEvent.click(view.getByText('+ process.addAnotherAction'));
+        fireEvent.click(view.getByText('+ process.addAnotherAction'));
+        const actionInputs = view.getAllByPlaceholderText('taskEdit.titleLabel');
         expect(actionInputs).toHaveLength(3);
+        fireEvent.change(actionInputs[0], { target: { value: 'Pick a date' } });
         fireEvent.change(actionInputs[1], { target: { value: 'Book venue' } });
         fireEvent.change(actionInputs[2], { target: { value: '   ' } });
 
-        fireEvent.click(getByText('process.createProject'));
+        fireEvent.click(view.getByText('process.createProject'));
 
-        await waitFor(() => {
-            expect(updateTask).toHaveBeenCalledWith('task-1', expect.objectContaining({
-                projectId: 'project-1',
-                status: 'next',
-            }));
-            expect(addTask).toHaveBeenCalledTimes(1);
-            expect(addTask).toHaveBeenCalledWith('Book venue', {
-                status: 'inbox',
-                projectId: 'project-1',
-            });
-        });
+        await waitFor(() => expect(useTaskStore.getState()._allProjects).toHaveLength(1));
+        const project = useTaskStore.getState()._allProjects[0];
+        expect(liveStoreTasks().map((task) => [task.title, task.status, task.projectId]))
+            .toEqual([['Pick a date', 'next', project.id], ['Book venue', 'next', project.id]]);
+        expect(view.addTask).not.toHaveBeenCalled();
+        expect(view.addProject).not.toHaveBeenCalled();
     });
 
     it('opens in quick mode when configured as the default inbox processing mode', () => {
@@ -421,48 +434,73 @@ describe('InboxProcessor', () => {
         expect(getByText('process.refineDesc').closest('.rounded-xl')).toHaveClass('overflow-visible');
     });
 
-    it('routes actionable multi-step tasks directly to project conversion', async () => {
-        const { getByRole, getByText, addProject, updateTask } = renderInboxProcessor();
+    it('makes the item a project with its notes and the typed next action, never a copy of the item, and Undo restores it (#1675)', async () => {
+        useUiStore.setState({ toasts: [] });
+        const item: Task = { ...inboxTask, description: 'Brainstorm: budget, models',
+            checklist: [{ id: 'c1', title: 'Compare models', isCompleted: false }] };
+        seedTaskStore([item]);
+        const view = renderInboxProcessor({ tasks: [item] });
+        startGuidedProjectConversion(view);
 
-        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
-        fireEvent.click(getByText('process.refineNext'));
-        fireEvent.click(getByText('process.yesActionable'));
-        fireEvent.click(getByText('process.moreThanOneStepYes'));
+        expect(view.getByRole('textbox', { name: 'process.nextAction' })).toHaveValue('');
+        fireEvent.change(view.getByRole('textbox', { name: 'process.nextAction' }), { target: { value: 'Set a budget' } });
+        fireEvent.click(view.getByText('process.createProject'));
 
-        fireEvent.click(getByText('process.createProject'));
+        await waitFor(() => expect(useTaskStore.getState()._allProjects).toHaveLength(1));
+        const project = useTaskStore.getState()._allProjects[0];
+        expect(project).toMatchObject({ title: 'Plan launch', supportNotes: 'Brainstorm: budget, models' });
+        expect(liveStoreTasks().map((task) => [task.title, task.projectId, task.description]))
+            .toEqual([['Set a budget', project.id, undefined], ['Compare models', project.id, undefined]]);
+        expect(useTaskStore.getState()._tasksById.get(item.id)?.deletedAt).toBeTruthy();
+        expect(view.updateTask).not.toHaveBeenCalled();
 
-        await waitFor(() => {
-            expect(addProject).toHaveBeenCalledTimes(1);
-        });
-        await waitFor(() => {
-            expect(updateTask).toHaveBeenCalledWith(
-                'task-1',
-                expect.objectContaining({
-                    title: 'Plan launch',
-                    status: 'next',
-                    projectId: 'project-1',
-                }),
-            );
-        });
+        const toast = useUiStore.getState().toasts.find((entry) => entry.message === 'task.promoteToProjectCreated');
+        expect(toast?.action?.label).toBe('common.undo');
+        act(() => toast?.action?.onClick());
+        await waitFor(() => expect(useTaskStore.getState()._tasksById.get(item.id)?.deletedAt).toBeUndefined());
+        const { rev: _rev, revBy: _revBy, updatedAt: _updatedAt, ...restored } = useTaskStore.getState()._tasksById.get(item.id)!;
+        const { updatedAt: _itemUpdatedAt, ...itemFields } = item;
+        expect(restored).toEqual(itemFields);
+        expect(liveStoreTasks()).toHaveLength(1);
     });
 
-    it('reports addProject failures instead of throwing from project conversion', async () => {
-        const { getByRole, getByText, addProject, updateTask } = renderInboxProcessor();
-        addProject.mockRejectedValueOnce(new Error('disk full'));
+    it('moves the item into an existing project with the same name as its next action', async () => {
+        seedTaskStore([inboxTask], [createdProject]);
+        const view = renderInboxProcessor({ projects: [createdProject] });
+        startGuidedProjectConversion(view);
+        fireEvent.change(view.getByRole('textbox', { name: 'process.nextAction' }), { target: { value: 'Call the venue' } });
+        fireEvent.click(view.getByText('process.createProject'));
 
-        fireEvent.click(getByRole('button', { name: /process\.btn/i }));
-        fireEvent.click(getByText('process.refineNext'));
-        fireEvent.click(getByText('process.yesActionable'));
-        fireEvent.click(getByText('process.moreThanOneStepYes'));
-        fireEvent.click(getByText('process.createProject'));
+        await waitFor(() => expect(view.updateTask).toHaveBeenCalledWith('task-1', expect.objectContaining({
+            title: 'Call the venue',
+            status: 'next',
+            projectId: 'project-1',
+        })));
+        expect(useTaskStore.getState()._allProjects).toHaveLength(1);
+    });
 
-        await waitFor(() => {
-            expect(reportError).toHaveBeenCalledWith(
-                'Failed to create project from inbox processing',
-                expect.any(Error),
-            );
-        });
-        expect(updateTask).not.toHaveBeenCalled();
+    it('asks the project question right after actionable in quick mode and converts from Next (#1675)', async () => {
+        seedTaskStore([inboxTask]);
+        const view = renderInboxProcessor({ gtd: { inboxProcessing: { defaultMode: 'quick' } } });
+        fireEvent.click(view.getByRole('button', { name: /process\.btn/i }));
+        const project = view.getByText('process.moreThanOneStep');
+        const twoMinute = view.getByText('process.twoMin');
+        expect(project.compareDocumentPosition(twoMinute) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        fireEvent.click(view.getByRole('button', { name: 'process.moreThanOneStepYes' }));
+        expect(view.queryByText('process.twoMin')).toBeNull();
+        expect(view.queryByText('process.nextStep')).toBeNull();
+        expect(view.getByRole('region', { name: 'taskEdit.projectLabel' })).toBeInTheDocument();
+        const nextActionGroup = view.getByRole('region', { name: 'process.nextAction' });
+        expect(within(nextActionGroup).getByLabelText('taskEdit.contextsLabel')).toBeInTheDocument();
+        expect(view.getByRole('textbox', { name: 'projects.projectName' })).toHaveValue('Plan launch');
+        expect(view.getByLabelText('project.notes')).toBeInTheDocument();
+
+        fireEvent.change(within(nextActionGroup).getByLabelText('process.nextAction'), { target: { value: 'Call the venue' } });
+        fireEvent.click(view.getByRole('button', { name: /process\.next/ }));
+        await waitFor(() => expect(useTaskStore.getState()._allProjects).toHaveLength(1));
+        expect(liveStoreTasks().map((task) => task.title)).toEqual(['Call the venue']);
+        expect(view.updateTask).not.toHaveBeenCalled();
     });
 
     it('continues to normal two-minute flow when item is a single action', () => {

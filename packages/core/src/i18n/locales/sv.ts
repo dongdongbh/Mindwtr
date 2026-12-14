@@ -1384,6 +1384,8 @@ export const svOverrides: Record<string, string> = {
         'process.createProject': 'Skapa projekt och lägg till nästa steg',
         'process.nextActionRequired': 'Lägg till ett nästa steg innan du skapar projektet.',
         'process.addAnotherAction': 'Lägg till ännu en åtgärd',
+        'process.projectConversionHint': 'Anteckningar, bilagor och taggar flyttas till projektet, och övriga detaljer till den första nästa åtgärden. Originalet hamnar i papperskorgen, och du kan ångra.',
+        'process.checklistBecomesActions': 'Checklistans punkter blir också nästa åtgärder, efter dem du skriver.',
         'process.removeAction': 'Ta bort åtgärd',
         'process.skip': 'Hoppa över och lägg till i Nästa',
         'process.addContext': 'Lägg till',

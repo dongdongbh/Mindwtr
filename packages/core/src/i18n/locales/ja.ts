@@ -1406,6 +1406,8 @@ export const jaOverrides: Record<string, string> = {
         'process.createProject': 'プロジェクトを作成して次のアクションを追加',
         'process.nextActionRequired': 'プロジェクトを作成する前に、次のアクションを追加してください。',
         'process.addAnotherAction': 'アクションをもう1つ追加',
+        'process.projectConversionHint': 'メモ、添付ファイル、タグはプロジェクトに移り、その他の詳細は最初の次のアクションに移ります。元の項目はゴミ箱に移り、元に戻せます。',
+        'process.checklistBecomesActions': 'チェックリストの項目も、入力したアクションの後に次のアクションになります。',
         'process.removeAction': 'アクションを削除',
         'process.skip': 'スキップして「次のアクション」へ',
         'process.addContext': '追加',

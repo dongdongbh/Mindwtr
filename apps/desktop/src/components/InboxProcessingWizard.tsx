@@ -13,7 +13,7 @@ import { getProjectAccentColor, DEFAULT_PROJECT_COLOR, filterProjectsBySelectedA
 import { cn } from '../lib/utils';
 import { isImeComposing } from '../lib/ime';
 import { useNativeDateInputLocale } from '../hooks/use-native-date-input-locale';
-import { InboxNextActionDrafts } from './InboxNextActionDrafts';
+import { InboxProjectConversionFields } from './InboxProjectConversionFields';
 import {
     InboxProcessingScheduleFields,
     type InboxProcessingScheduleFieldKey,
@@ -123,6 +123,8 @@ export type InboxProcessingWizardProps = {
     extraActionDrafts: string[];
     setExtraActionDrafts: (value: string[]) => void;
     nextActionDraft: string;
+    projectDueDate: string;
+    setProjectDueDate: (value: string) => void;
     handleConvertToProject: () => void;
     projectSearch: string;
     setProjectSearch: (value: string) => void;
@@ -204,6 +206,8 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
     extraActionDrafts,
     setExtraActionDrafts,
     nextActionDraft,
+    projectDueDate,
+    setProjectDueDate,
     handleConvertToProject,
     projectSearch,
     setProjectSearch,
@@ -1210,9 +1214,11 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
 
             {processingStep === 'project' && (
                 <div className="space-y-4">
-                    <p className="text-center text-sm text-muted-foreground">
-                        {t('process.projectDesc')}
-                    </p>
+                    {!convertToProject && (
+                        <p className="text-center text-sm text-muted-foreground">
+                            {t('process.projectDesc')}
+                        </p>
+                    )}
 
                     {!convertToProject && currentProject && sectionField()}
                     {!convertToProject && currentProject && (
@@ -1245,43 +1251,37 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
 
                     {convertToProject ? (
                         <div className="space-y-3">
-                            {showAreaField ? (
-                                <div className="space-y-1">
-                                    <label className="text-xs text-muted-foreground font-medium">{t('taskEdit.areaLabel')}</label>
-                                    <AreaSelector
-                                        areas={areas}
-                                        value={selectedAreaId ?? ''}
-                                        onChange={(value) => setSelectedAreaId(value || null)}
-                                        placeholder={t('projects.noArea')}
-                                        noAreaLabel={t('projects.noArea')}
-                                        searchPlaceholder={t('areas.search')}
-                                        noMatchesLabel={t('common.noMatches')}
-                                        controlClassName="bg-card rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
-                                        menuClassName="text-sm"
-                                    />
-                                </div>
-                            ) : null}
-                            <label className="block space-y-1">
-                                <span className="text-xs text-muted-foreground font-medium">{t('projects.projectName')}</span>
-                                <input
-                                    value={projectName}
-                                    onChange={(event) => setProjectName(event.target.value)}
-                                    className="w-full bg-card border border-border rounded-lg py-2 px-3 text-sm focus:ring-2 focus:ring-primary"
-                                />
-                            </label>
-                            <InboxNextActionDrafts
+                            <InboxProjectConversionFields
+                                projectNameField={(
+                                    <label className="block space-y-1">
+                                        <span className="text-[11px] text-muted-foreground font-medium">{t('projects.projectName')}</span>
+                                        <input
+                                            value={projectName}
+                                            onChange={(event) => setProjectName(event.target.value)}
+                                            className="w-full bg-card border border-border rounded-lg py-2 px-3 text-sm focus:ring-2 focus:ring-primary"
+                                        />
+                                    </label>
+                                )}
                                 t={t}
+                                showAreaField={showAreaField}
+                                areas={areas}
+                                areaId={selectedAreaId}
+                                setAreaId={setSelectedAreaId}
+                                projectDueDate={projectDueDate}
+                                setProjectDueDate={setProjectDueDate}
                                 nextActionDraft={nextActionDraft}
                                 setNextActionDraft={setNextActionDraft}
                                 extraActionDrafts={extraActionDrafts}
                                 setExtraActionDrafts={setExtraActionDrafts}
-                                inputClassName="bg-card"
+                                hasChecklist={Boolean(processingTask?.checklist?.length)}
+                                fieldClassName="bg-card"
                             />
                             <button
                                 type="button"
-                                disabled={!projectName.trim() || !nextActionDraft.trim()}
+                                disabled={!projectName.trim() || !(nextActionDraft.trim()
+                                    || extraActionDrafts.some((value) => value.trim()) || processingTask?.checklist?.length)}
                                 onClick={handleConvertToProject}
-                                className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90"
+                                className="w-full py-3 bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 disabled:opacity-50"
                             >
                                 {t('process.createProject')}
                             </button>

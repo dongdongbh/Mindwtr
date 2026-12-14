@@ -1001,6 +1001,8 @@ export const ptOverrides: Record<string, string> = {
         'process.quickApplyHint': 'Aplique essas escolhas e continue para o próximo item da caixa de entrada.',
         'process.quickMoveHint': 'Mova este item e continue para o próximo item da caixa de entrada.',
         'process.addAnotherAction': 'Adicionar outra ação',
+        'process.projectConversionHint': 'As notas, os anexos e as etiquetas vão para o projeto, e os outros detalhes para a primeira próxima ação. O original vai para a lixeira, e você pode desfazer.',
+        'process.checklistBecomesActions': 'Os itens da lista de verificação também viram próximas ações, depois das que você digitar.',
         'process.removeAction': 'Remover ação',
 
 
