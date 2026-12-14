@@ -409,7 +409,7 @@ export function RecurrenceField({
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.yearUnit')}</span>
                 </div>
             )}
-            {canLimitRecurrenceMonths(editRecurrence) && (
+            {editRecurrence && (canLimitRecurrenceMonths(editRecurrence) || selectedMonths.length > 0) && (
                 <div className="pt-1 space-y-1">
                     <label className="flex items-center gap-2 text-[10px] text-muted-foreground">
                         <input
@@ -426,19 +426,27 @@ export function RecurrenceField({
                         <div role="group" aria-label={t('recurrence.onlyInMonths')} className="grid grid-cols-6 gap-1 pl-6">
                             {RECURRENCE_MONTHS.map((month) => {
                                 const isActive = selectedMonths.includes(month);
+                                const isLastChosen = isActive && selectedMonths.length === 1;
                                 return (
                                     <button
                                         key={month}
                                         type="button"
                                         aria-pressed={isActive}
-                                        onClick={() => onRecurrenceRRuleChange(buildRecurrenceRRule(editRecurrence, {
-                                            byMonth: toggleRecurrenceMonth(selectedMonths, month),
-                                        }))}
+                                        aria-disabled={isLastChosen || undefined}
+                                        aria-label={getLocalizedMonthLabel(month, language, 'long')}
+                                        title={isLastChosen ? t('recurrence.lastMonthHint') : undefined}
+                                        onClick={() => {
+                                            if (isLastChosen) return;
+                                            onRecurrenceRRuleChange(buildRecurrenceRRule(editRecurrence, {
+                                                byMonth: toggleRecurrenceMonth(selectedMonths, month),
+                                            }));
+                                        }}
                                         className={cn(
                                             'text-[10px] px-1 py-1 rounded border transition-colors',
                                             isActive
                                                 ? 'bg-primary text-primary-foreground border-primary'
-                                                : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
+                                                : 'bg-transparent text-muted-foreground border-border hover:bg-accent',
+                                            isLastChosen && 'cursor-not-allowed opacity-80'
                                         )}
                                     >
                                         {getLocalizedMonthLabel(month, language)}

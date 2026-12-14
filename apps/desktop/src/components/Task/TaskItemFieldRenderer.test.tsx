@@ -141,6 +141,7 @@ const t = (key: string) => {
         'recurrence.custom': 'Custom...',
         'recurrence.onlyInMonths': 'Only in these months',
         'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
+        'recurrence.lastMonthHint': 'Keep at least one month. Uncheck the box to repeat in every month.',
         'status.inbox': 'Inbox',
         'status.next': 'Next',
         'status.waiting': 'Waiting',
@@ -1588,15 +1589,18 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
 
         fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
         const months = getByRole('group', { name: 'Only in these months' });
-        expect(within(months).getByRole('button', { name: 'Jul' })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(months).getByRole('button', { name: 'July' })).toHaveAttribute('aria-pressed', 'true');
         expect(within(months).getAllByRole('button')).toHaveLength(12);
 
-        fireEvent.click(within(months).getByRole('button', { name: 'Jan' }));
+        fireEvent.click(within(months).getByRole('button', { name: 'January' }));
         expect(getByRole('button', { name: 'Weekly on Sat · Only in Jan, Jul · Ends: Never' })).toBeTruthy();
 
-        fireEvent.click(within(months).getByRole('button', { name: 'Jul' }));
-        fireEvent.click(within(months).getByRole('button', { name: 'Jan' }));
-        expect(within(months).getByRole('button', { name: 'Jan' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(within(months).getByRole('button', { name: 'July' }));
+        const lastMonth = within(months).getByRole('button', { name: 'January' });
+        expect(lastMonth).toHaveAttribute('aria-disabled', 'true');
+        expect(lastMonth).toHaveAttribute('title', 'Keep at least one month. Uncheck the box to repeat in every month.');
+        fireEvent.click(lastMonth);
+        expect(lastMonth).toHaveAttribute('aria-pressed', 'true');
 
         fireEvent.change(getByLabelText('Recurrence'), { target: { value: 'daily' } });
         expect(getByRole('button', { name: 'Daily · Only in Jan · Ends: Never' })).toBeTruthy();
@@ -1607,6 +1611,24 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
 
         fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
         fireEvent.change(getByLabelText('Recurrence'), { target: { value: 'yearly' } });
+        expect(getByRole('button', { name: 'Yearly · Ends: Never' })).toBeTruthy();
+        expect(queryByRole('checkbox', { name: 'Only in these months' })).toBeNull();
+    });
+
+    it('shows the months of an imported yearly rule and lets them be removed (#1664)', () => {
+        const { getByRole, queryByRole } = render(
+            <LanguageProvider>
+                <DraftFieldHarness
+                    fieldId="recurrence"
+                    initialDraft={{ recurrence: 'yearly', recurrenceRRule: 'FREQ=YEARLY;BYMONTH=1,7' }}
+                />
+            </LanguageProvider>
+        );
+        fireEvent.click(getByRole('button', { name: 'Yearly · Only in Jan, Jul · Ends: Never' }));
+        const months = getByRole('group', { name: 'Only in these months' });
+        expect(within(months).getByRole('button', { name: 'July' })).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
         expect(getByRole('button', { name: 'Yearly · Ends: Never' })).toBeTruthy();
         expect(queryByRole('checkbox', { name: 'Only in these months' })).toBeNull();
     });
