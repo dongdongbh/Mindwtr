@@ -22,7 +22,7 @@ The NewApi lint gate fails the push when code calls an Android API newer than `m
 
 Lint reads only the Kotlin and Java code. It cannot see a guard in the JavaScript bundle, so put the `SDK_INT` check in Kotlin. For `java.util.Base64` use `kotlin.io.encoding.Base64`. For `java.time` use `java.util` calendars, as `HostCalendars.kt` does.
 
-Every push or pull request that changes iOS code or the shared core (`ios_client`) runs the full Swift unit suite (about 3,950 tests) in the `ios-unit` job. It splits the suite by test across 5 hosted runners with `validate.sh --shard I/5`. A shard retries its failed tests once. A test that passes on the retry shows a "Flaky iOS unit test" warning on the run; a test that fails twice fails the job.
+Every push or pull request that changes iOS code or the shared core runs the full Swift unit suite (about 3,950 tests) in its own workflow, `iOS Unit Tests` (`.github/workflows/ios-unit.yml`). Hosted Mac runners are scarce, so a newer push cancels an older unit run on the same branch, and the other native jobs never wait behind it. It splits the suite by test across 5 hosted runners with `validate.sh --shard I/5`. A shard retries its failed tests once. A test that passes on the retry shows a "Flaky iOS unit test" warning on the run; a test that fails twice fails the job.
 
 ## Nightly
 

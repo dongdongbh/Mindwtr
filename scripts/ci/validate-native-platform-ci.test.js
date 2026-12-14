@@ -423,10 +423,14 @@ test("native CI has no private Mac runner path", () => {
   }
 });
 
-test("every iOS change runs the Swift unit shards, each shard index exactly once", () => {
-  const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
+test("every iOS change runs the Swift unit shards in their own workflow, newest commit first, each shard index exactly once", () => {
+  const workflow = parse(readFileSync(".github/workflows/ios-unit.yml", "utf8"));
   const job = workflow.jobs["ios-unit"];
-  expect(job.if).toBe("needs.changes.outputs.ios_client == 'true'");
+  expect(workflow.concurrency["cancel-in-progress"]).toBe(true);
+  for (const trigger of ["push", "pull_request"]) {
+    expect(workflow.on[trigger].paths).toEqual(expect.arrayContaining(["apps/ios-native/**", "packages/core/src/**", "bun.lock", ".github/workflows/ios-unit.yml"]));
+  }
+  expect(parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8")).jobs["ios-unit"]).toBeUndefined();
   expect(job["runs-on"]).toBe("xcode-27");
   expect(job.strategy["fail-fast"]).toBe(false);
   expect(parse(readFileSync(".github/workflows/native-nightly.yml", "utf8")).jobs["ios-unit"]).toBeUndefined();
