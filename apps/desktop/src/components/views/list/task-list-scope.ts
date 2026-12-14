@@ -146,7 +146,15 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
     };
 
     const selectNextAfterCompletion = () => {
-        if (deps.getRecentlyCompletedFrom) move((index, count) => Math.min(index + 1, count - 1));
+        const getRecentlyCompletedFrom = deps.getRecentlyCompletedFrom;
+        if (!getRecentlyCompletedFrom) return;
+        move((index, count) => {
+            const tasks = deps.getTasks();
+            for (let next = index + 1; next < count; next += 1) {
+                if (!getRecentlyCompletedFrom(tasks[next].id)) return next;
+            }
+            return index;
+        });
     };
 
     const requestRowAction = (action: TaskRowAction) => {

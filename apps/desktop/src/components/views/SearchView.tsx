@@ -100,7 +100,10 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
             sortBy
         );
     }, [tasks, projects, query, sortBy, resolvedAreaFilter, projectMapById, areaById]);
-    const recentlyCompleted = useRecentlyCompletedRows(`${savedSearchId}|${query}|${sortBy}`, filteredTasks);
+    const recentlyCompleted = useRecentlyCompletedRows(
+        JSON.stringify([savedSearchId, query, sortBy, resolvedAreaFilter]),
+        filteredTasks,
+    );
     const listedTasks = recentlyCompleted.shown;
     const recentlyCompletedById = recentlyCompleted.retained;
     const shouldVirtualize = listedTasks.length > LIST_VIRTUALIZATION_THRESHOLD;

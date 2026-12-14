@@ -271,6 +271,23 @@ describe('AgendaView', () => {
         expect(back.getByText('Second starred')).toBeInTheDocument();
     });
 
+    it('completes down Focus with repeated x presses and keeps each row (#1302)', async () => {
+        setAgendaTasks([
+            makeAgendaTask('star-1', 'First starred', { isFocusedToday: true }),
+            makeAgendaTask('star-2', 'Second starred', { isFocusedToday: true }),
+            makeAgendaTask('plain-next', 'Plain next action'),
+        ]);
+        const view = renderAgendaWithKeyboard();
+        const status = (id: string) => useTaskStore.getState()._tasksById.get(id)?.status;
+        fireEvent.keyDown(window, { key: 'x' });
+        await waitFor(() => expect(status('star-1')).toBe('done'));
+        await waitFor(() => expect(view.getByText('First starred').closest('[data-task-id]')).toHaveAttribute('data-recently-completed', 'true'));
+        fireEvent.keyDown(window, { key: 'x' });
+        await waitFor(() => expect(status('star-2')).toBe('done'));
+        expect(status('star-1')).toBe('done');
+        expect(status('plain-next')).toBe('next');
+    });
+
     it('keeps the starred highlight on a starred task that shows in another Focus section (#1302)', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(nowIso));

@@ -254,10 +254,10 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Complete a task in Focus, Inbox, Next, Waiting, Someday, a project, a context, or a saved search. Every completion path counts: the circle, `x`/`e`/`Ctrl+T`, the status keys, the task menu, the editor, bulk complete, and the sidebar drop on Done.
 - What you see: The row stays where it was, checked, struck through and dimmed (`data-recently-completed="true"`). The task is done at once: it saves, syncs, and leaves counts and badges. Leaving the view (another view, project, context or saved search), changing a filter, search, sort or grouping, or reloading drops the row. Coming back does not show it.
 - Undo: Click the green check (`data-task-restore-completed`, a checkbox with `aria-checked="true"`) or press the toggle-done key on the row. The task gets back its old status and its Focus star. The Undo toast still works.
-- Keyboard: After a keyboard completion, the selection moves to the next row, so repeated presses complete down the list. Dimmed rows stay in `j`/`k`, but select-all and bulk actions skip them.
+- Keyboard: After a keyboard completion, the selection moves to the next row that is not dimmed, so repeated presses complete down the list. Dimmed rows stay in `j`/`k`. Select-all, bulk actions and selection boxes skip them.
 - Not kept: Cancelled and skipped tasks, tasks completed on another device, Board cards (the card moves to the Done column), and Review lists.
 - Code: `packages/core/src/recently-completed-rows.ts`, `apps/desktop/src/components/views/list/useRecentlyCompletedRows.ts`, `apps/desktop/src/components/Task/TaskItemDisplay.tsx`
-- Checks: `packages/core/src/recently-completed-rows.test.ts`, `apps/desktop/src/components/views/ListView.recently-completed.test.tsx`, `apps/desktop/src/components/views/recently-completed-views.test.tsx`, `apps/desktop/src/components/views/AgendaView.test.tsx`
+- Checks: `packages/core/src/recently-completed-rows.test.ts`, `apps/desktop/src/components/views/ListView.recently-completed.test.tsx`, `apps/desktop/src/components/views/recently-completed-views.test.tsx`, `apps/desktop/src/components/views/AgendaView.test.tsx`, `e2e/keep-completed-visible.spec.ts`
 
 ## Task list keyboard
 

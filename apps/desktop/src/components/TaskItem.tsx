@@ -1596,7 +1596,7 @@ export const TaskItem = memo(function TaskItem({
                 )}
             >
                 <div className={cn("flex items-start", isCondensed ? "gap-1.5" : isCompact ? "gap-2" : "gap-3")}>
-                    {selectionMode && !interactionDisabled && (
+                    {selectionMode && !interactionDisabled && !isRecentlyCompleted && (
                         <input
                             type="checkbox"
                             data-task-selection-checkbox

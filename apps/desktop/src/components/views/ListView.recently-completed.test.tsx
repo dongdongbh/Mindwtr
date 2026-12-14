@@ -110,6 +110,29 @@ describe('ListView keeps tasks completed in this visit (#1302)', () => {
         await waitFor(() => expect(rowIds(view.container)).toEqual(['a', 'c']));
     });
 
+    it('moves the selection past rows that are already kept', async () => {
+        const view = render(listView('next'));
+        fireEvent.click(row(view.container, 'b')!.querySelector('[data-task-complete]')!);
+        await waitFor(() => expect(row(view.container, 'b')?.dataset.recentlyCompleted).toBe('true'));
+        fireEvent.keyDown(window, { key: 'k' });
+
+        fireEvent.keyDown(window, { key: 'x' });
+        await waitFor(() => expect(row(view.container, 'a')?.dataset.recentlyCompleted).toBe('true'));
+        fireEvent.keyDown(window, { key: 'x' });
+        await waitFor(() => expect(liveTask('c')?.status).toBe('done'));
+        expect(liveTask('b')?.status).toBe('done');
+        expect(liveTask('a')?.status).toBe('done');
+    });
+
+    it('hides the selection box on kept rows in selection mode', async () => {
+        const view = render(listView('next'));
+        fireEvent.click(row(view.container, 'b')!.querySelector('[data-task-complete]')!);
+        await waitFor(() => expect(row(view.container, 'b')?.dataset.recentlyCompleted).toBe('true'));
+        fireEvent.click(view.getByRole('button', { name: 'Select' }));
+        await waitFor(() => expect(row(view.container, 'a')?.querySelector('[data-task-selection-checkbox]')).not.toBeNull());
+        expect(row(view.container, 'b')?.querySelector('[data-task-selection-checkbox]')).toBeNull();
+    });
+
     it('completes down the list with repeated x presses', async () => {
         const view = render(listView('next'));
         fireEvent.keyDown(window, { key: 'x' });

@@ -62,3 +62,12 @@ test('completed tasks stay in a project until another view opens (#1302)', async
     await expect(page.locator('[data-task-id="garden-3"]')).toHaveCount(1);
     await page.screenshot({ path: testInfo.outputPath('project-after-return.png') });
 });
+
+test('completing the last open task keeps the rows instead of an empty project (#1302)', async ({ page }) => {
+    await page.goto('/?view=projects');
+    await page.locator('[data-project-navigation-item][data-project-id="garden"]').click();
+    for (const id of ['garden-1', 'garden-2', 'garden-3']) {
+        await page.locator(`[data-task-id="${id}"] [data-task-complete]`).click();
+    }
+    await expect(keptRows(page)).toHaveCount(3);
+});

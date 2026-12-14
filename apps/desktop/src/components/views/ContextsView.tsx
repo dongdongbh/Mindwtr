@@ -310,8 +310,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         }));
     }, [setPersistedViewState]);
     const recentlyCompletedScope = useMemo(() => JSON.stringify([
-        selectedContexts, noContextSelected, matchMode, normalizedSearchQuery, sortBy, groupBy, contextCriteria,
-    ]), [contextCriteria, groupBy, matchMode, noContextSelected, normalizedSearchQuery, selectedContexts, sortBy]);
+        selectedContexts, noContextSelected, matchMode, normalizedSearchQuery, sortBy, groupBy, contextCriteria, settings?.filters,
+    ]), [contextCriteria, groupBy, matchMode, noContextSelected, normalizedSearchQuery, selectedContexts, settings?.filters, sortBy]);
     const recentlyCompleted = useRecentlyCompletedRows(recentlyCompletedScope, sortedTasks);
     const listedTasks = recentlyCompleted.shown;
     const recentlyCompletedById = recentlyCompleted.retained;
