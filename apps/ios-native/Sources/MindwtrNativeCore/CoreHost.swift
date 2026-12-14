@@ -2636,7 +2636,7 @@ public final class CoreHost: @unchecked Sendable {
         case .calendarPush?, nil: break
         }
         if NativeReadLane.methods.contains(method), engine.readLane.isOpen { return try await laneCall(method, argumentsJSON: argumentsJSON) }
-        if HostMethod.registry[method]?.journaled == true { engine.readLane.requestStop() }
+        if HostMethod.registry[method]?.journaled == true, !NativeReadLane.writesThatKeepSyncRunning.contains(method) { engine.readLane.requestStop() }
         return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled ?? true) { try $0.call(method, argumentsJSON: argumentsJSON) }
     }
 

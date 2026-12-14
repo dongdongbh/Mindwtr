@@ -131,6 +131,13 @@ test('lane captureOpen is pure and matches the queue reply', async () => {
     expect(lane).toEqual({ ok: true, value: (await settle(host.captureOpen())).value });
 });
 
+test('lane captureOpenContext is pure and matches the queue reply', async () => {
+    const input = JSON.stringify({ initialProps: { projectId: ids.projectId, status: 'next' } });
+    const lane = pureLaneRead('captureOpenContext', [input]);
+    expect(lane).toMatchObject({ ok: true, value: { options: { projectId: ids.projectId } } });
+    expect(lane).toEqual({ ok: true, value: (await settle(host.captureOpenContext(input))).value });
+});
+
 test('lane inboxView and areaFilter are pure and match the queue reply', async () => {
     const page = JSON.stringify({ offset: 0, limit: 50 });
     const inbox = pureLaneRead('inboxView', [page]);

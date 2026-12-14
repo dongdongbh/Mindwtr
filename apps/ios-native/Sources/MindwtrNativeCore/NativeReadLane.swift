@@ -2,6 +2,7 @@ import Foundation
 
 final class NativeReadLane: @unchecked Sendable {
     static let methods: Set<String> = ["menuRead", "inboxView", "areaFilter", "captureOpen", "captureOpenContext"]
+    static let writesThatKeepSyncRunning: Set<String> = ["supportPromptShown"]
     static let syncCommands: Set<String> = ["syncStored", "syncResume", "syncChange", "syncPush", "syncPull", "syncNow"]
     static let budget: TimeInterval = 0.05
 

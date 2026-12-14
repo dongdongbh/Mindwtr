@@ -203,6 +203,13 @@ private final class ForegroundBoundaryState: @unchecked Sendable {
     var failure: String? { lock.lock(); defer { lock.unlock() }; return captureFailure }
 }
 
+private final class ForegroundFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+    func set() { lock.lock(); value = true; lock.unlock() }
+    var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
+}
+
 final class NativeForegroundWebDAVTests: XCTestCase {
     private var root: URL!, bundle: URL!, hostname: String!, service: String!, namespace: String!
     private var remote: ForegroundDAVStore!
@@ -822,10 +829,20 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             _ = try await host.call(method, argumentsJSON: arguments)
             XCTAssertLessThan(Date().timeIntervalSince(started), 0.2, "\(method) must not wait for the stalled sync")
         }
-        let inbox = try object(await host.call("inboxView", argumentsJSON: json([page])))
-        XCTAssertTrue(String(describing: inbox["items"] ?? "").contains("Foreground fixture task"))
-        let queued = Task { try await host.call("menuRead", argumentsJSON: json(["dataSettings", "{}"])) }
+        let missingProject = try json(["projectId": UUID().uuidString.lowercased(), "offset": 0, "limit": 50, "showCompleted": false, "completedCollapsed": true])
+        let failing = Task { try? await host.call("menuRead", argumentsJSON: json(["projectDetailView", missingProject])) }
+        let afterFailure = Date()
+        _ = try await host.call("menuRead", argumentsJSON: json(["more", "{}"]))
+        XCTAssertLessThan(Date().timeIntervalSince(afterFailure), 0.2, "A failed lane read leaves the lane and the sync running")
+        let queuedFinished = ForegroundFlag()
+        let dataSettings = try json(["dataSettings", "{}"])
+        let queued = Task {
+            let value = try await host.call("menuRead", argumentsJSON: dataSettings)
+            queuedFinished.set()
+            return value
+        }
         try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertFalse(queuedFinished.isSet, "A read outside the lane still waits for the sync")
         let title = "Written while the sync waited"
         let request = try json(["text": title, "options": try XCTUnwrap(capture["options"]),
                                 "captureId": UUID().uuidString.lowercased(), "openAfterSave": false])
@@ -834,10 +851,11 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 5, "A local write stops the stalled sync instead of waiting for the server")
         let synced = try object(await operation.value)
         XCTAssertEqual(synced["ok"] as? Bool, true, "The stopped sync settles cleanly, so no restart is required")
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
         gate.release.signal()
         _ = try await queued.value
-        let after = try object(await host.call("inboxView", argumentsJSON: json([page])))
-        XCTAssertTrue(String(describing: after["items"] ?? "").contains(title), "The write made during the sync is saved")
+        _ = await failing.value
+        XCTAssertTrue(try await host.call("inboxView", argumentsJSON: json([page])).contains(title), "The write made during the sync is saved")
         XCTAssertEqual(try markers("v1.4.1/ios-write-stops-sync").count, 1)
         let lane = try XCTUnwrap(try markers("v1.4.1/ios-read-during-sync").first?["context"] as? [String: String])
         XCTAssertEqual(lane["outcome"], "served")

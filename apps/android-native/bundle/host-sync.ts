@@ -656,7 +656,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null };
     let iosAutomaticFrame: AutomaticFrame | null = null;
     let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
-    const hasPendingLocalChange = () => useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
+    let iosSyncOwedToLocalWrite = false;
+    const hasPendingLocalChange = () => iosSyncOwedToLocalWrite || useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
     let iosChangeSeenAt = iosUploadedChangeAt;
     let iosChangeDueAt: number | null = null;
     let iosRetriedRemoteWriteAt: string | undefined;
@@ -835,6 +836,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         }
         if (iosAutomaticFrame) throw new Error('An automatic foreground sync is already in progress');
         if (reason === 'change') iosChangeDueAt = null;
+        const owedToLocalWrite = iosSyncOwedToLocalWrite;
+        iosSyncOwedToLocalWrite = false;
         const retryDueAt = reason === 'change' ? iosRemoteWriteRetryDueAt() : null;
         const remoteWriteRetry = retryDueAt !== null && retryDueAt <= Date.now();
         const frame: AutomaticFrame = { result: null };
@@ -887,6 +890,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 await logLine('info', 'Native iOS sync retried a deferred remote write', { scope: 'native-ios', force: true,
                     extra: { releaseCheck: 'v1.3.9/deferred-write-retry', outcome: frame.result ? 'ran' : 'not-run' } });
             } catch { }
+            if (!frame.result || frame.result.skipped) iosSyncOwedToLocalWrite ||= owedToLocalWrite;
             if (reason === 'change' && !frame.result && hasPendingLocalChange()) {
                 iosChangeDueAt = Date.now() + getMobileAutoSyncCadence(backend).debounceContinuousChangeMs;
             }
@@ -908,7 +912,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         if (blocked || !hasPendingLocalChange()) {
             iosChangeSeenAt = changeAt;
             iosChangeDueAt = null;
-        } else if (changeAt !== iosChangeSeenAt) {
+        } else if (changeAt !== iosChangeSeenAt || (iosSyncOwedToLocalWrite && iosChangeDueAt === null)) {
             const cadence = getMobileAutoSyncCadence(backend ?? iosAutomaticBackend);
             iosChangeDueAt = nowMs + (iosChangeDueAt === null ? cadence.debounceFirstChangeMs : cadence.debounceContinuousChangeMs);
             iosChangeSeenAt = changeAt;
@@ -1139,7 +1143,11 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         assertSelfHostedSyncAdmission,
         performStoredAutomaticSync,
         performStoredManualSync,
-        abortForLocalWrite: () => service.abortMobileSync('lifecycle'),
+        abortForLocalWrite: () => {
+            if (!iosAutomaticFrame || !service.abortMobileSync('lifecycle')) return false;
+            iosSyncOwedToLocalWrite = true;
+            return true;
+        },
         syncChangeObservation,
         syncChangeSchedule,
         attachmentsHost: attachments?.contractHost ?? null,

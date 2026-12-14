@@ -1002,7 +1002,7 @@ describe('event-owned iOS stored/resume pacing', () => {
     }
 
     for (const reason of ['startup', 'resume'] as const) {
-        it(`ends an automatic ${reason} sync at once and without an error when a local write asks it to stop, and starts no sync by itself`, async () => {
+        it(`ends an automatic ${reason} sync at once and without an error when a local write asks it to stop, and owes a sync even when the write changed nothing that syncs`, async () => {
             resetForTests();
             const requests = silentServer();
             const fixture = configured();
@@ -1021,10 +1021,44 @@ describe('event-owned iOS stored/resume pacing', () => {
             const sent = requests.length;
             await new Promise((resolve) => setTimeout(resolve, 300));
             expect(requests.length).toBe(sent);
-            expect(await sync.syncChangeSchedule()).toEqual({ delayMs: null });
             expect(fixture.lines).not.toContain('Native iOS automatic sync stopped because the server did not answer');
+            expect(sync.syncChangeObservation()).toEqual({ pending: true });
+            const owed = sync.syncChangeSchedule(true);
+            expect(owed.delayMs).toEqual(expect.any(Number));
+            let answered = 0;
+            globalThis.fetch = (async () => {
+                answered += 1;
+                return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
+            }) as typeof fetch;
+            if (reason === 'resume') spyOn(Date, 'now').mockReturnValue(10_000_000 + (owed.delayMs ?? 0) + 1);
+            else await new Promise((resolve) => setTimeout(resolve, (owed.delayMs ?? 0) + 1));
+            expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+            expect(answered).toBeGreaterThan(0);
+            expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+            expect(sync.syncChangeObservation()).toEqual({ pending: false });
         }, 30_000);
     }
+
+    it('does not stop a sync the user started, nor owe one when no automatic sync was running', async () => {
+        resetForTests();
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        let sent = 0;
+        globalThis.fetch = (async () => {
+            sent += 1;
+            await held;
+            return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
+        }) as typeof fetch;
+        const fixture = configured();
+        expect(fixture.sync.abortForLocalWrite()).toBe(false);
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        const pulling = fixture.sync.performStoredManualSync();
+        while (sent === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(fixture.sync.abortForLocalWrite()).toBe(false);
+        release();
+        expect(await pulling).toMatchObject({ success: true });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+    }, 30_000);
 
     it('keeps a slow automatic sync running once the server has answered', async () => {
         resetForTests();
