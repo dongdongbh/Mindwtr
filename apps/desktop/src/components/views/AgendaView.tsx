@@ -35,7 +35,7 @@ import { PomodoroPanel } from './PomodoroPanel';
 import { AgendaFiltersPanel, type AgendaActiveFilterChip, type AgendaProjectFilterOption } from './agenda/AgendaFiltersPanel';
 import { AgendaHeader } from './agenda/AgendaHeader';
 import { AgendaCollapsibleSection, AgendaProjectSection } from './agenda/AgendaSections';
-import { SortableFocusRow } from './agenda/SortableFocusRow';
+import { SortableStoreTaskRow } from './list/SortableStoreTaskRow';
 import { StoreTaskItem } from './list/StoreTaskItem';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskSelection } from './list/useTaskSelection';
@@ -1253,9 +1253,10 @@ export function AgendaView() {
                             />
                         </div>
                     ) : (
-                        <SortableFocusRow
+                        <SortableStoreTaskRow
                             key={task.id}
                             taskId={task.id}
+                            focusRow
                             dragAriaLabel={focusDragAriaLabel}
                             onToggleSelectId={toggleMultiSelect}
                             buildFocusToggle={buildFocusToggle}

@@ -110,3 +110,57 @@ test('Waiting For grouped by person shows how long each item waits and opens the
     await page.getByRole('button', { name: 'Open the page for Alex' }).click();
     await expectAlexPage(page);
 });
+
+test('the To discuss list reorders by keyboard and mouse and keeps the order on this device after leaving the page', async ({ page }, testInfo) => {
+    await seedPeople(page);
+    await page.goto('/?view=person:Alex');
+    await expect(page.getByRole('heading', { level: 2, name: 'Alex' })).toBeVisible({ timeout: 30_000 });
+    await expectAlexPage(page);
+    const discuss = page.getByRole('region', { name: /To discuss with Alex/ });
+    const rowIds = () => discuss.locator('[data-task-id]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-task-id')));
+    const dataBefore = await page.evaluate(() => localStorage.getItem('mindwtr-data'));
+    await expect.poll(rowIds).toEqual(['context', 'captured']);
+    await page.screenshot({ path: testInfo.outputPath('person-order-before.png'), fullPage: true });
+
+    const venueHandle = discuss.getByRole('button', { name: 'Reorder task: Ask about the venue' });
+    await venueHandle.focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Cancel. Ask about the venue. Position 2 of 2');
+    await expect.poll(rowIds).toEqual(['context', 'captured']);
+    await expect(venueHandle).toBeFocused();
+    await expect(page).toHaveURL(/view=person(%3A|:)Alex/);
+    expect(await page.evaluate(() => localStorage.getItem('mindwtr:view:person:v1'))).toBeNull();
+
+    await page.keyboard.press('Space');
+    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Ask about the venue. Position 2 of 2');
+    await page.keyboard.press('ArrowUp');
+    await expect(page.locator('[id^="DndLiveRegion"]').first()).toContainText('Ask about the venue. Position 1 of 2');
+    await page.keyboard.press('Space');
+    await expect.poll(rowIds).toEqual(['captured', 'context']);
+    await expect(venueHandle).toBeFocused();
+    await page.screenshot({ path: testInfo.outputPath('person-order-after.png'), fullPage: true });
+
+    await expect(page.getByRole('region', { name: /Waiting for Alex/ }).locator('[data-task-id]'))
+        .toHaveCount(2);
+    expect(await page.evaluate(() => localStorage.getItem('mindwtr-data'))).toBe(dataBefore);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr:view:person:v1')!)))
+        .toEqual({ alex: ['captured', 'context'] });
+
+    await page.goto('/?view=waiting');
+    await expect(page.getByRole('heading', { name: 'Waiting For' })).toBeVisible();
+    await page.goto('/?view=person:Alex');
+    await expectAlexPage(page);
+    await expect.poll(rowIds).toEqual(['captured', 'context']);
+    await page.screenshot({ path: testInfo.outputPath('person-order-reopened.png'), fullPage: true });
+
+    const designHandle = discuss.getByRole('button', { name: 'Reorder task: Discuss the design' });
+    const from = await designHandle.boundingBox();
+    const to = await venueHandle.boundingBox();
+    await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from!.x + from!.width / 2, to!.y - 10, { steps: 10 });
+    await page.mouse.up();
+    await expect.poll(rowIds).toEqual(['context', 'captured']);
+});
