@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: text that iOS shows outside the app now follows your language. This covers the reminder buttons (Complete, Snooze, Dismiss), the Home Screen quick actions, the permission prompts for the microphone, Reminders, Calendar and Face ID, Siri and Shortcuts actions and their phrases, the widget gallery names and descriptions, the Control Center capture control and the Apple Watch app. Before, all of it was English in every language. The reminder buttons follow the language you pick in Mindwtr; the rest follows the iPhone's language.
 - Android: the launcher shortcuts, the Quick Settings capture tile, the widget descriptions in the widget picker, the "Export Mindwtr Backup" share sheet title and the reminder notification channel now follow your language. The Complete, Snooze and Dismiss buttons on a reminder follow the language you pick in Mindwtr, from the next reminder on. Before, all of these were English in every language.
 - iOS: when you update from the React Native app, the native app now keeps the Focus groups you folded in Next Actions and Today, and a Daily or Weekly Review you left halfway resumes at the step where you stopped.
 - iOS and Android: the Inbox remembers how you group it (by context, area, project or tag), also after a restart. The choice stays on this device and does not sync.

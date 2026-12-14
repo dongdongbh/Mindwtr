@@ -1,5 +1,6 @@
 import Foundation
 import CoreFoundation
+import UserNotifications
 import MindwtrNativeCore
 import MindwtrWatchPayloadValidation
 import SwiftUI
@@ -2069,7 +2070,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var theme: CoreObject = [:]
     private(set) var area: CoreObject = [:] { didSet { dropCapturePreread() } }
     private var rowSwipeLanguageGeneration = 0
-    private(set) var strings: CoreObject = [:] { didSet { rowSwipeLanguageGeneration += 1 } }
+    private(set) var strings: CoreObject = [:] { didSet { rowSwipeLanguageGeneration += 1; registerReminderActionTitles() } }
     private(set) var currentLanguage = "" {
         didSet { if currentLanguage != oldValue { retireReviewAI(); retireProcessInboxAI(); retireTaskAI(clearOptions: true); retireCaptureCopilot(clearApplied: false); dropCapturePreread() } }
     }
@@ -4747,6 +4748,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return captureAutocomplete.objects("items")
     }
     func label(_ key: String) -> String { strings.text(key) }
+
+    private func registerReminderActionTitles() {
+        let titles = NativeReminderResponse.ActionTitles(complete: label("os.notification.complete"),
+            snooze: label("os.notification.snooze"), dismiss: label("common.dismiss"))
+        guard titles.store(), let selection = try? NativeAppLaunch.selection.get() else { return }
+        switch selection {
+        case .production, .standard, .isolated:
+            UNUserNotificationCenter.current().setNotificationCategories(NativeReminderResponse.categories(titles))
+        case .rehearsal: break
+        }
+    }
     private(set) var taskReferenceCopyNotice: String?
     @ObservationIgnored private var taskReferenceCopyNoticeGeneration = 0
 

@@ -13,10 +13,37 @@ public struct NativeReminderResponse: Codable, Equatable, Sendable {
     public static let snoozeActionIdentifier = "MINDWTR_NATIVE_SNOOZE"
     public static let dismissActionIdentifier = "MINDWTR_NATIVE_DISMISS"
 
-    public static func categories() -> Set<UNNotificationCategory> {
-        let complete = UNNotificationAction(identifier: completeActionIdentifier, title: "Complete", options: [])
-        let snooze = UNNotificationAction(identifier: snoozeActionIdentifier, title: "Snooze", options: [])
-        let dismiss = UNNotificationAction(identifier: dismissActionIdentifier, title: "Dismiss", options: [])
+    public struct ActionTitles: Codable, Equatable, Sendable {
+        public var complete = "Complete"
+        public var snooze = "Snooze"
+        public var dismiss = "Dismiss"
+
+        public init() {}
+
+        public init(complete: String, snooze: String, dismiss: String) {
+            self.complete = complete.isEmpty ? Self().complete : complete
+            self.snooze = snooze.isEmpty ? Self().snooze : snooze
+            self.dismiss = dismiss.isEmpty ? Self().dismiss : dismiss
+        }
+
+        static let storageKey = "MindwtrNativeReminderActionTitles"
+
+        public static func stored(in defaults: UserDefaults = .standard) -> ActionTitles {
+            defaults.data(forKey: storageKey).flatMap { try? JSONDecoder().decode(ActionTitles.self, from: $0) } ?? ActionTitles()
+        }
+
+        @discardableResult
+        public func store(in defaults: UserDefaults = .standard) -> Bool {
+            guard self != Self.stored(in: defaults), let data = try? JSONEncoder().encode(self) else { return false }
+            defaults.set(data, forKey: Self.storageKey)
+            return true
+        }
+    }
+
+    public static func categories(_ titles: ActionTitles = ActionTitles()) -> Set<UNNotificationCategory> {
+        let complete = UNNotificationAction(identifier: completeActionIdentifier, title: titles.complete, options: [])
+        let snooze = UNNotificationAction(identifier: snoozeActionIdentifier, title: titles.snooze, options: [])
+        let dismiss = UNNotificationAction(identifier: dismissActionIdentifier, title: titles.dismiss, options: [])
         return Set((1...3).map { flags in
             var actions: [UNNotificationAction] = []
             if flags & 1 != 0 { actions.append(complete) }

@@ -67,9 +67,9 @@ private struct MindwtrWatchWidgetView: View {
 
     private var inlineTitle: String {
         if entry.snapshot.pomodoro.isRunning {
-            return entry.snapshot.pomodoro.phase == .focus ? "Focus timer" : "Break timer"
+            return entry.snapshot.pomodoro.phase == .focus ? String(localized: "Focus timer") : String(localized: "Break timer")
         }
-        return entry.snapshot.focus.first?.title ?? "Capture"
+        return entry.snapshot.focus.first?.title ?? String(localized: "Capture")
     }
 
     private var destination: URL? {

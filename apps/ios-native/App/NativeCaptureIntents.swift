@@ -85,17 +85,7 @@ enum MindwtrShortcutList: String, AppEnum {
         .calendar: "Calendar"
     ]
 
-    var dialogTitle: String {
-        switch self {
-        case .inbox: return "Inbox"
-        case .focus: return "Focus"
-        case .waiting: return "Waiting"
-        case .someday: return "Someday"
-        case .projects: return "Projects"
-        case .review: return "Review"
-        case .calendar: return "Calendar"
-        }
-    }
+    var dialogTitle: String { Self.caseDisplayRepresentations[self].map { String(localized: $0.title) } ?? rawValue }
 }
 
 struct MindwtrSiriCaptureIntent: AppIntent {
@@ -297,15 +287,7 @@ enum MindwtrGetTasksList: String, AppEnum {
         .someday: "Someday"
     ]
 
-    var dialogTitle: String {
-        switch self {
-        case .inbox: return "Inbox"
-        case .focus: return "Focus"
-        case .next: return "Next"
-        case .waiting: return "Waiting"
-        case .someday: return "Someday"
-        }
-    }
+    var dialogTitle: String { Self.caseDisplayRepresentations[self].map { String(localized: $0.title) } ?? rawValue }
 }
 
 private enum MindwtrTaskDueDateDisplay {
@@ -424,13 +406,13 @@ struct MindwtrGetTasksIntent: AppIntent {
         let snapshot = NativeShortcutsSnapshotLoader.load()
         let items: [NativeShortcutsSnapshotItem]
         let omittedCount: Int?
-        let sourceLabel: String
+        let fromProject: Bool
         if let trimmedProject = NativeShortcutIntentLinks.trimmed(project) {
             switch snapshot?.items(forProjectNamed: trimmedProject) ?? .missing {
             case .matched(let matchedItems, let matchedOmittedCount):
                 items = matchedItems
                 omittedCount = matchedOmittedCount
-                sourceLabel = "project"
+                fromProject = true
             case .missing:
                 return .result(value: [], dialog: "That project is not in the current Mindwtr snapshot. Open Mindwtr to refresh it.")
             case .ambiguous:
@@ -439,7 +421,7 @@ struct MindwtrGetTasksIntent: AppIntent {
         } else {
             items = snapshot?.items(forList: list.rawValue) ?? []
             omittedCount = snapshot?.knownOmittedTaskCount(forList: list.rawValue)
-            sourceLabel = "list"
+            fromProject = false
         }
 
         let entities = items.map(MindwtrTaskEntity.init(item:))
@@ -447,17 +429,24 @@ struct MindwtrGetTasksIntent: AppIntent {
             return .result(value: [], dialog: "No tasks found. Open Mindwtr to refresh this list.")
         }
         let current = snapshot.freshness() == .current
+        let count = entities.count
         if let omittedCount, omittedCount > 0 {
-            if current {
-                return .result(value: entities, dialog: "Found \(entities.count) task(s); \(omittedCount) eligible task(s) from this \(sourceLabel) were omitted by the snapshot limit.")
+            let dialog: IntentDialog = switch (current, fromProject) {
+            case (true, false): "Found \(count) task(s); \(omittedCount) eligible task(s) from this list were omitted by the snapshot limit."
+            case (true, true): "Found \(count) task(s); \(omittedCount) eligible task(s) from this project were omitted by the snapshot limit."
+            case (false, false): "Found \(count) task(s) in a stale snapshot; \(omittedCount) eligible task(s) from this list were omitted. Open Mindwtr to refresh it."
+            case (false, true): "Found \(count) task(s) in a stale snapshot; \(omittedCount) eligible task(s) from this project were omitted. Open Mindwtr to refresh it."
             }
-            return .result(value: entities, dialog: "Found \(entities.count) task(s) in a stale snapshot; \(omittedCount) eligible task(s) from this \(sourceLabel) were omitted. Open Mindwtr to refresh it.")
+            return .result(value: entities, dialog: dialog)
         }
-        if omittedCount == nil && entities.count >= 50 {
-            if current {
-                return .result(value: entities, dialog: "Found \(entities.count) task(s) at the snapshot limit. This \(sourceLabel) may contain more tasks.")
+        if omittedCount == nil && count >= 50 {
+            let dialog: IntentDialog = switch (current, fromProject) {
+            case (true, false): "Found \(count) task(s) at the snapshot limit. This list may contain more tasks."
+            case (true, true): "Found \(count) task(s) at the snapshot limit. This project may contain more tasks."
+            case (false, false): "Found \(count) task(s) at the limit in a stale snapshot. This list may contain more tasks. Open Mindwtr to refresh it."
+            case (false, true): "Found \(count) task(s) at the limit in a stale snapshot. This project may contain more tasks. Open Mindwtr to refresh it."
             }
-            return .result(value: entities, dialog: "Found \(entities.count) task(s) at the limit in a stale snapshot. This \(sourceLabel) may contain more tasks. Open Mindwtr to refresh it.")
+            return .result(value: entities, dialog: dialog)
         }
         if current {
             return .result(value: entities, dialog: "Found \(entities.count) task(s).")

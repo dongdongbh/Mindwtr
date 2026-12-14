@@ -940,7 +940,7 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
         case .production, .standard, .isolated:
             let center = UNUserNotificationCenter.current()
             center.delegate = self
-            center.setNotificationCategories(NativeReminderResponse.categories())
+            center.setNotificationCategories(NativeReminderResponse.categories(.stored()))
         case .rehearsal: break
         }
         return true

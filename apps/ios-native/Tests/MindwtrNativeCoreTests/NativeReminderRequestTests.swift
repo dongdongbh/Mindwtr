@@ -288,6 +288,22 @@ final class NativeReminderRequestTests: XCTestCase {
         }
     }
 
+    func testActionCategoriesUseStoredAppLanguageTitlesAndKeepIdentifiers() throws {
+        let suite = "NativeReminderActionTitlesTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertEqual(NativeReminderResponse.ActionTitles.stored(in: defaults), NativeReminderResponse.ActionTitles())
+        let german = NativeReminderResponse.ActionTitles(complete: "Erledigen", snooze: "Schlummern", dismiss: "")
+        XCTAssertEqual(german.dismiss, "Dismiss")
+        XCTAssertTrue(german.store(in: defaults))
+        XCTAssertFalse(german.store(in: defaults), "an unchanged language registers nothing again")
+        XCTAssertEqual(NativeReminderResponse.ActionTitles.stored(in: defaults), german)
+        let full = try XCTUnwrap(NativeReminderResponse.categories(.stored(in: defaults)).first { $0.identifier == "MINDWTR_NATIVE_RESPONSE_3" })
+        XCTAssertEqual(full.actions.map(\.title), ["Erledigen", "Schlummern", "Dismiss"])
+        XCTAssertEqual(full.actions.map(\.identifier), [NativeReminderResponse.completeActionIdentifier,
+            NativeReminderResponse.snoozeActionIdentifier, NativeReminderResponse.dismissActionIdentifier])
+    }
+
     func testMissingActionAuthorityNeverPublishesActionButtons() throws {
         var oversized = details(alarm(), changing: "extra", to: String(repeating: "x", count: 60_001))
         oversized = details(oversized, changing: "snooze_interval", to: 10)

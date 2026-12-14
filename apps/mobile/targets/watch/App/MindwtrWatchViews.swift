@@ -209,7 +209,7 @@ private struct MindwtrPomodoroView: View {
             let remaining = timer.remaining(at: context.date)
             ScrollView {
                 VStack(spacing: 8) {
-                    Text(timer.phase == .focus ? "Focus" : "Break")
+                    Text(timer.phase == .focus ? String(localized: "watch.pomodoroFocus", defaultValue: "Focus") : String(localized: "Break"))
                         .font(.headline)
                     Text(duration: remaining)
                         .font(.system(.title2, design: .rounded, weight: .semibold))
