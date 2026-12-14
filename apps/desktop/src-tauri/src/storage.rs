@@ -17,7 +17,10 @@ use time::OffsetDateTime;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::config::write_config_files;
-use crate::stale_task_merge::{is_edit_of_an_outdated_row, merge_outdated_task_edit};
+use crate::stale_task_merge::{
+    is_edit_of_an_outdated_row, is_sync_edit_racing_an_outside_edit, merge_outdated_task_edit,
+    merge_sync_edit_with_outside_edit,
+};
 use crate::sync::is_icloud_evicted;
 use crate::{
     AppConfigToml, LegacyAppConfigJson, APP_NAME, CONFIG_FILE_NAME, DATA_FILE_NAME, DB_FILE_NAME,
@@ -3318,13 +3321,20 @@ fn entities_by_id(entities: &[Value]) -> HashMap<&str, &Value> {
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum TaskFieldMerge {
+    Off,
+    Editor,
+    Sync,
+}
+
 fn merge_entity_snapshots(
     current: &[Value],
     incoming: &[Value],
     changed_baseline: &[Value],
     observed_ids: &HashSet<&str>,
     referenced_ids: &HashSet<String>,
-    merges_task_fields: bool,
+    task_field_merge: TaskFieldMerge,
     merge_now: i128,
 ) -> (Vec<Value>, usize) {
     let incoming_by_id = entities_by_id(incoming);
@@ -3355,7 +3365,7 @@ fn merge_entity_snapshots(
                 }
             }
             Some(target)
-                if merges_task_fields
+                if task_field_merge == TaskFieldMerge::Editor
                     && baseline_by_id.get(id).is_some_and(|baseline| {
                         is_edit_of_an_outdated_row(baseline, canonical, target)
                     }) =>
@@ -3364,6 +3374,19 @@ fn merge_entity_snapshots(
                     baseline_by_id[id],
                     canonical,
                     target,
+                ))
+            }
+            Some(target)
+                if task_field_merge == TaskFieldMerge::Sync
+                    && baseline_by_id.get(id).is_some_and(|baseline| {
+                        is_sync_edit_racing_an_outside_edit(baseline, canonical, target)
+                    }) =>
+            {
+                merged.push(merge_sync_edit_with_outside_edit(
+                    baseline_by_id[id],
+                    canonical,
+                    target,
+                    incoming_entity_wins_at(canonical, target, merge_now),
                 ))
             }
             Some(target) if incoming_entity_wins_at(canonical, target, merge_now) => {
@@ -3426,10 +3449,19 @@ fn merge_data_snapshots_reporting_kept_at(
 ) -> (Value, Vec<(&'static str, usize)>) {
     let mut merged = incoming.as_object().cloned().unwrap_or_default();
     let mut kept_live = Vec::new();
-    let merges_outdated_task_edits = baseline_entities
-        .and_then(|baseline| baseline.get("mergeOutdatedTaskEdits"))
-        .and_then(Value::as_bool)
-        == Some(true);
+    let requested = |flag: &str| {
+        baseline_entities
+            .and_then(|baseline| baseline.get(flag))
+            .and_then(Value::as_bool)
+            == Some(true)
+    };
+    let task_field_merge = if requested("mergeOutdatedTaskEdits") {
+        TaskFieldMerge::Editor
+    } else if requested("mergeSyncTaskEdits") {
+        TaskFieldMerge::Sync
+    } else {
+        TaskFieldMerge::Off
+    };
 
     for key in ["tasks", "sections", "projects", "areas", "people"] {
         let current_entities = current
@@ -3474,7 +3506,11 @@ fn merge_data_snapshots_reporting_kept_at(
             changed_baseline,
             &observed_ids,
             &referenced_ids,
-            key == "tasks" && merges_outdated_task_edits,
+            if key == "tasks" {
+                task_field_merge
+            } else {
+                TaskFieldMerge::Off
+            },
             merge_now,
         );
         if kept > 0 {
@@ -13131,6 +13167,152 @@ mod tests {
         assert_eq!(task["priority"], "high");
         assert_eq!(task["description"], "Outside notes 1");
         assert_eq!(task["rev"], 4);
+    }
+
+    fn synced_row_from(baseline: &Value, rev: i64) -> Value {
+        let mut synced = baseline.clone();
+        synced["title"] = Value::String("Remote title".to_string());
+        synced["rev"] = serde_json::json!(rev);
+        synced["revBy"] = Value::String("phone".to_string());
+        synced["updatedAt"] = Value::String("2026-12-01T12:00:00Z".to_string());
+        synced
+    }
+
+    fn sync_save_baseline(baseline: &Value) -> Value {
+        serde_json::json!({
+            "tasks": [baseline],
+            "observedEntityIds": { "tasks": ["task-1"] },
+            "mergeSyncTaskEdits": true
+        })
+    }
+
+    fn sync_save(conn: &mut Connection, synced: &Value, baseline: &Value) -> Value {
+        let data = snapshot_with_task(conn, synced);
+        merge_json_to_sqlite(conn, &data, Some(&sync_save_baseline(baseline))).expect("sync save")
+    }
+
+    #[test]
+    fn sync_save_keeps_an_outside_change_to_another_field() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+
+        let saved = sync_save(&mut conn, &synced_row_from(&baseline, 2), &baseline);
+
+        let task = &saved["tasks"][0];
+        assert_eq!(task["title"], "Remote title");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 3);
+    }
+
+    #[test]
+    fn sync_save_keeps_its_own_change_when_the_outside_row_is_ahead() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(2);
+
+        let saved = sync_save(&mut conn, &synced_row_from(&baseline, 2), &baseline);
+
+        let task = &saved["tasks"][0];
+        assert_eq!(task["title"], "Remote title");
+        assert_eq!(task["description"], "Outside notes 2");
+        assert_eq!(task["rev"], 4);
+    }
+
+    #[test]
+    fn sync_save_resolves_a_same_field_change_by_the_revision_rule() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(2);
+        let mut behind = synced_row_from(&baseline, 2);
+        behind["description"] = Value::String("Remote notes".to_string());
+
+        let saved = sync_save(&mut conn, &behind, &baseline);
+        let task = &saved["tasks"][0];
+        assert_eq!(task["title"], "Remote title");
+        assert_eq!(task["description"], "Outside notes 2");
+        assert_eq!(task["rev"], 4);
+
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+        let mut ahead = synced_row_from(&baseline, 3);
+        ahead["description"] = Value::String("Remote notes".to_string());
+
+        let saved = sync_save(&mut conn, &ahead, &baseline);
+        let task = &saved["tasks"][0];
+        assert_eq!(task["description"], "Remote notes");
+        assert_eq!(task["rev"], 3);
+        assert_eq!(task["revBy"], "phone");
+    }
+
+    fn assert_sync_save_keeps_the_revision_rule(
+        conn: &Connection,
+        synced: &Value,
+        baseline: &Value,
+    ) {
+        let current = read_sqlite_snapshot(conn).expect("current snapshot");
+        let incoming = snapshot_with_task(conn, synced);
+        let mut without_merge = sync_save_baseline(baseline);
+        without_merge
+            .as_object_mut()
+            .expect("baseline object")
+            .remove("mergeSyncTaskEdits");
+
+        assert_eq!(
+            merge_data_snapshots(&current, &incoming, Some(&sync_save_baseline(baseline)))["tasks"],
+            merge_data_snapshots(&current, &incoming, Some(&without_merge))["tasks"]
+        );
+    }
+
+    #[test]
+    fn sync_tombstone_against_an_outside_edit_keeps_the_revision_rule() {
+        let (_temp, conn, baseline) = stale_editor_save_fixture(1);
+        let mut tombstone = synced_row_from(&baseline, 2);
+        tombstone["title"] = baseline["title"].clone();
+        tombstone["deletedAt"] = Value::String("2026-12-01T12:00:00Z".to_string());
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &tombstone, &baseline);
+    }
+
+    #[test]
+    fn sync_edit_against_an_outside_delete_keeps_the_revision_rule() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(0);
+        let mut deleted = baseline.clone();
+        deleted["deletedAt"] = Value::String("2026-12-01T11:01:00Z".to_string());
+        deleted["rev"] = serde_json::json!(2);
+        deleted["revBy"] = Value::String("local-api".to_string());
+        deleted["updatedAt"] = Value::String("2026-12-01T11:01:00Z".to_string());
+        persist_task_snapshot(&conn, &deleted, &temp.path().join("data.json"), None)
+            .expect("outside delete");
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &synced_row_from(&baseline, 3), &baseline);
+    }
+
+    #[test]
+    fn sync_save_after_a_field_merge_converges() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+        let synced = synced_row_from(&baseline, 2);
+        let first = sync_save(&mut conn, &synced, &baseline);
+        let merged = first["tasks"][0].clone();
+
+        let second = sync_save(&mut conn, &merged, &synced);
+        assert_eq!(second["tasks"], first["tasks"]);
+
+        let third = sync_save(&mut conn, &merged, &merged);
+        assert_eq!(third["tasks"], first["tasks"]);
+        assert_eq!(third["tasks"][0]["rev"], 3);
+    }
+
+    #[test]
+    fn sync_save_that_already_carries_the_outside_change_keeps_its_revision() {
+        let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
+        let current = read_sqlite_snapshot(&conn).expect("current snapshot");
+        let mut synced = current["tasks"][0].clone();
+        synced["title"] = Value::String("Remote title".to_string());
+        synced["rev"] = serde_json::json!(3);
+        synced["revBy"] = Value::String("phone".to_string());
+        synced["updatedAt"] = Value::String("2026-12-01T12:00:00Z".to_string());
+
+        let saved = sync_save(&mut conn, &synced, &baseline);
+
+        let task = &saved["tasks"][0];
+        assert_eq!(task["title"], "Remote title");
+        assert_eq!(task["description"], "Outside notes 1");
+        assert_eq!(task["rev"], 3);
+        assert_eq!(task["revBy"], "phone");
     }
 
     #[test]

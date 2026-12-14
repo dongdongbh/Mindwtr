@@ -38,6 +38,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'restored',
 
+    'mergedFields', 'sameFieldConflicts', 'winner',
+
     'held', 'attempts', 'attempt',
     'tasksWithBoardOrder',
     'waitingSinceCount',

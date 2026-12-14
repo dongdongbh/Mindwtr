@@ -598,7 +598,7 @@ async function persistLocalDataForSync(
             ? buildChangedEntityBaseline(baseline, data)
             : undefined;
     const args: Record<string, unknown> = { data };
-    if (baselineEntities) args.baselineEntities = baselineEntities;
+    if (baselineEntities) args.baselineEntities = { ...baselineEntities, mergeSyncTaskEdits: true };
     if (options.mode) args.mode = options.mode;
     if (options.expectedData) args.expectedData = options.expectedData;
     const canonical = await invokeSyncNative<AppData>('save_data', args);

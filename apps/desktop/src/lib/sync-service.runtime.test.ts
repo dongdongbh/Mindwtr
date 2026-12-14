@@ -488,6 +488,7 @@ describe('desktop sync-service runtime', () => {
                     attachments: [expect.objectContaining({ id: 'att-1' })],
                 })],
                 observedEntityIds: entityIds(['task-1']),
+                mergeSyncTaskEdits: true,
             },
             data: expect.objectContaining({
                 tasks: [
@@ -959,6 +960,7 @@ describe('desktop sync-service runtime', () => {
             baselineEntities: {
                 settings: {},
                 observedEntityIds: entityIds(),
+                mergeSyncTaskEdits: true,
             },
             data: expect.objectContaining({
                 tasks: expect.arrayContaining([
@@ -973,6 +975,7 @@ describe('desktop sync-service runtime', () => {
         const syncSaves = invokeMock.mock.calls.filter(([command]) => command === 'save_data');
         expect(syncSaves.length).toBeGreaterThan(0);
         for (const [, args] of syncSaves) {
+            expect(args.baselineEntities).toHaveProperty('mergeSyncTaskEdits', true);
             expect(args.baselineEntities).not.toHaveProperty('mergeOutdatedTaskEdits');
         }
         expect(httpFetchMock).not.toHaveBeenCalledWith(
@@ -1269,6 +1272,7 @@ describe('desktop sync-service runtime', () => {
                     attachments: [expect.objectContaining({ id: 'att-1' })],
                 })],
                 observedEntityIds: entityIds(['task-1']),
+                mergeSyncTaskEdits: true,
             },
             data: expect.objectContaining({
                 tasks: [expect.objectContaining({
@@ -2224,6 +2228,7 @@ describe('desktop sync-service runtime', () => {
                 data: dropboxRemoteData,
                 baselineEntities: {
                     observedEntityIds: entityIds(),
+                    mergeSyncTaskEdits: true,
                 },
             });
         } finally {

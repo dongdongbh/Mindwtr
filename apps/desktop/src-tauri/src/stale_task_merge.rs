@@ -23,15 +23,67 @@ struct StaleTaskMerge {
     same_field_conflicts: usize,
 }
 
+fn moved_since(baseline: &Value, task: &Value) -> bool {
+    revision(task) != revision(baseline)
+        || task.get("updatedAt").and_then(Value::as_str)
+            != baseline.get("updatedAt").and_then(Value::as_str)
+}
+
+fn is_live(task: &Value) -> bool {
+    is_absent(task.get("deletedAt")) && is_absent(task.get("purgedAt"))
+}
+
 pub(crate) fn is_edit_of_an_outdated_row(
     baseline: &Value,
     current: &Value,
     incoming: &Value,
 ) -> bool {
-    let stored_moved = revision(current) != revision(baseline)
-        || current.get("updatedAt").and_then(Value::as_str)
-            != baseline.get("updatedAt").and_then(Value::as_str);
-    stored_moved && revision(incoming) > revision(baseline)
+    moved_since(baseline, current) && revision(incoming) > revision(baseline)
+}
+
+pub(crate) fn is_sync_edit_racing_an_outside_edit(
+    baseline: &Value,
+    current: &Value,
+    incoming: &Value,
+) -> bool {
+    moved_since(baseline, current)
+        && moved_since(baseline, incoming)
+        && [baseline, current, incoming].into_iter().all(is_live)
+}
+
+pub(crate) fn merge_sync_edit_with_outside_edit(
+    baseline: &Value,
+    current: &Value,
+    incoming: &Value,
+    incoming_wins: bool,
+) -> Value {
+    let (winner, other) = if incoming_wins {
+        (incoming, current)
+    } else {
+        (current, incoming)
+    };
+    let merge = merge_task_onto_newer_row(baseline, other, winner);
+    if values_equal(
+        Some(&without_revision_stamp(&merge.task)),
+        Some(&without_revision_stamp(winner)),
+    ) {
+        return winner.clone();
+    }
+    log::info!(
+        "Sync save merged a task changed outside the sync extra.releaseCheck=v1.4.1/sync-task-field-merge mergedFields={} sameFieldConflicts={} winner={}",
+        merge.merged_fields,
+        merge.same_field_conflicts,
+        if incoming_wins { "sync" } else { "stored" }
+    );
+    merge.task
+}
+
+fn without_revision_stamp(task: &Value) -> Value {
+    let mut task = task.as_object().cloned().unwrap_or_default();
+    for field in ["rev", "revBy", "updatedAt"] {
+        task.remove(field);
+    }
+    Value::Object(task)
 }
 
 pub(crate) fn merge_outdated_task_edit(
@@ -303,14 +355,6 @@ fn merge_attachments(stored: &[Value], base: &[Value], value: &[Value]) -> Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn without_revision_stamp(task: &Value) -> Value {
-        let mut task = task.as_object().cloned().unwrap_or_default();
-        for field in ["rev", "revBy", "updatedAt"] {
-            task.remove(field);
-        }
-        Value::Object(task)
-    }
 
     #[test]
     fn stale_task_merge_matches_the_shared_core_draft_merge_fixture() {
