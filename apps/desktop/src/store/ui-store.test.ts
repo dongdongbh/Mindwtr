@@ -245,6 +245,74 @@ describe('useUiStore project layouts (#1019)', () => {
     });
 });
 
+describe('useUiStore open project notes (#1681)', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        vi.resetModules();
+    });
+
+    it('hydrates only string project ids', async () => {
+        window.localStorage.setItem('mindwtr:open-project-notes:v1', JSON.stringify(['project-1', 7, null, 'project-2']));
+
+        const { useUiStore } = await import('./ui-store');
+
+        expect(useUiStore.getState().openProjectNotes).toEqual(['project-1', 'project-2']);
+    });
+
+    it('treats corrupt stored data as nothing remembered', async () => {
+        window.localStorage.setItem('mindwtr:open-project-notes:v1', '{not json');
+
+        const { useUiStore } = await import('./ui-store');
+
+        expect(useUiStore.getState().openProjectNotes).toEqual([]);
+    });
+
+    it('remembers open notes per project and forgets a project when its notes collapse', async () => {
+        const { OPEN_PROJECT_NOTES_STORAGE_KEY, useUiStore } = await import('./ui-store');
+
+        useUiStore.getState().setProjectNotesOpen('project-1', true);
+        useUiStore.getState().setProjectNotesOpen('project-2', true);
+        useUiStore.getState().setProjectNotesOpen('project-1', false);
+
+        expect(useUiStore.getState().openProjectNotes).toEqual(['project-2']);
+        expect(JSON.parse(window.localStorage.getItem(OPEN_PROJECT_NOTES_STORAGE_KEY) || '[]')).toEqual(['project-2']);
+    });
+
+    it('prunes deleted and missing projects once the store has real project data', async () => {
+        window.localStorage.setItem('mindwtr:open-project-notes:v1', JSON.stringify(['gone', 'deleted', 'kept']));
+        const { OPEN_PROJECT_NOTES_STORAGE_KEY, useUiStore } = await import('./ui-store');
+        const { useTaskStore } = await import('@mindwtr/core');
+        useTaskStore.setState({
+            _allProjects: [{ id: 'kept' }, { id: 'new' }, { id: 'deleted', deletedAt: '2026-12-14T00:00:00.000Z' }] as never,
+        });
+
+        useUiStore.getState().setProjectNotesOpen('new', true);
+
+        expect(JSON.parse(window.localStorage.getItem(OPEN_PROJECT_NOTES_STORAGE_KEY) || '[]')).toEqual(['kept', 'new']);
+    });
+
+    it('does not prune anything before the store has loaded real project data', async () => {
+        window.localStorage.setItem('mindwtr:open-project-notes:v1', JSON.stringify(['orphan-project']));
+        const { OPEN_PROJECT_NOTES_STORAGE_KEY, useUiStore } = await import('./ui-store');
+
+        useUiStore.getState().setProjectNotesOpen('another-project', true);
+
+        expect(JSON.parse(window.localStorage.getItem(OPEN_PROJECT_NOTES_STORAGE_KEY) || '[]')).toEqual(['orphan-project', 'another-project']);
+    });
+
+    it('keeps only the most recently opened projects', async () => {
+        const { MAX_OPEN_PROJECT_NOTES, useUiStore } = await import('./ui-store');
+        const ids = Array.from({ length: MAX_OPEN_PROJECT_NOTES + 3 }, (_, index) => `project-${index}`);
+
+        ids.forEach((id) => useUiStore.getState().setProjectNotesOpen(id, true));
+
+        const remembered = useUiStore.getState().openProjectNotes;
+        expect(remembered).toHaveLength(MAX_OPEN_PROJECT_NOTES);
+        expect(remembered).not.toContain('project-0');
+        expect(remembered[remembered.length - 1]).toBe(ids[ids.length - 1]);
+    });
+});
+
 describe('useUiStore hidden sidebar views', () => {
     it('hydrates only hideable roster ids and persists changes', async () => {
         window.localStorage.clear();

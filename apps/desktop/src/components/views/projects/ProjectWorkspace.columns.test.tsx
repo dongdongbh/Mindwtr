@@ -235,6 +235,27 @@ describe('ProjectWorkspace sections-as-columns (#1019)', () => {
         expect(withSections.getByRole('menuitemcheckbox', { name: 'Columns' })).toBeInTheDocument();
     });
 
+    it('reopens project notes the way they were left for each project (#1681)', () => {
+        useUiStore.setState({ openProjectNotes: [] });
+        const otherProject: Project = { ...project, id: 'project-2', title: 'Other' };
+        const store = { projects: [project, otherProject] };
+        const notesToggle = (container: HTMLElement) => container.querySelector('[data-project-notes-disclosure]') as HTMLElement;
+        const first = renderWorkspace({ store });
+        expect(notesToggle(first.container)).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(notesToggle(first.container));
+        expect(notesToggle(first.container)).toHaveAttribute('aria-expanded', 'true');
+        first.unmount();
+
+        const other = renderWorkspace({ store, props: { selectedProjectId: otherProject.id } });
+        expect(notesToggle(other.container)).toHaveAttribute('aria-expanded', 'false');
+        other.unmount();
+
+        const back = renderWorkspace({ store });
+        expect(notesToggle(back.container)).toHaveAttribute('aria-expanded', 'true');
+        expect(window.localStorage.getItem('mindwtr:open-project-notes:v1')).toBe(JSON.stringify([project.id]));
+    });
+
     it('remembers the layout per project as device-local state', () => {
         const { getByRole } = renderWorkspace();
 

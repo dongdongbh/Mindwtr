@@ -17,6 +17,7 @@ Changes collected since the latest stable release.
 - Desktop: an expanded task's checklist and details now use the full width of the row. The status and hover buttons stay on the title line, so long checklist items no longer wrap early. (#1665)
 - Desktop: the keyboard shortcut help (press ?) opens with a search field. Type to narrow the list by name or key, and use the arrow keys to move through it.
 - Desktop: project notes and section notes now show Markdown tables as tables. Write a header row, a row like `| --- | --- |` under it, then one row per line. Bold text, code and links work inside cells, and colons in the second row align a column left, center or right. A table wider than the notes scrolls sideways (#1680).
+- Desktop: each project remembers whether you left its notes open or collapsed. Open the notes of a project you use as an overview, and they are open every time you come back to it, also after a restart. This is saved on this computer only and does not sync (#1681).
 
 - Desktop: Ctrl+Shift+B (Cmd+Shift+B on a Mac) hides or shows the projects panel in Projects. The panel buttons and the keyboard shortcut help list the shortcut.
 

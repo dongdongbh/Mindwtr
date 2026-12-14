@@ -68,6 +68,8 @@ export const LIST_OPTIONS_STORAGE_KEY = 'mindwtr:list-options:v1';
 
 export type ProjectLayout = 'list' | 'columns';
 export const PROJECT_LAYOUTS_STORAGE_KEY = 'mindwtr:project-layouts:v1';
+export const OPEN_PROJECT_NOTES_STORAGE_KEY = 'mindwtr:open-project-notes:v1';
+export const MAX_OPEN_PROJECT_NOTES = 200;
 
 const DEFAULT_LIST_OPTIONS: ListOptions = {
     showDetails: false,
@@ -161,6 +163,38 @@ function pruneProjectLayouts(layouts: Record<string, ProjectLayout>): Record<str
         if (validIds.has(projectId)) pruned[projectId] = layout;
     }
     return pruned;
+}
+
+function readStoredOpenProjectNotes(): string[] {
+    const storage = getPersistentStorage();
+    if (!storage) return [];
+    try {
+        const parsed = JSON.parse(storage.getItem(OPEN_PROJECT_NOTES_STORAGE_KEY) || '[]') as unknown;
+        return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+        return [];
+    }
+}
+
+function nextOpenProjectNotes(current: readonly string[], projectId: string, open: boolean): string[] {
+    const allProjects = useTaskStore.getState()._allProjects;
+    const liveIds = allProjects.length > 0
+        ? new Set(allProjects.filter((project) => !project.deletedAt).map((project) => project.id))
+        : null;
+    const next = current.filter((id) => id !== projectId && (!liveIds || liveIds.has(id)));
+    if (open) next.push(projectId);
+    return next.slice(-MAX_OPEN_PROJECT_NOTES);
+}
+
+function saveStoredOpenProjectNotes(projectIds: readonly string[]) {
+    const storage = getPersistentStorage();
+    if (!storage) return;
+    try {
+        if (projectIds.length === 0) storage.removeItem(OPEN_PROJECT_NOTES_STORAGE_KEY);
+        else storage.setItem(OPEN_PROJECT_NOTES_STORAGE_KEY, JSON.stringify(projectIds));
+    } catch {
+
+    }
 }
 
 function readStoredSidebarViews<T extends string>(storageKey: string, sanitize: (value: unknown) => T[]): T[] {
@@ -257,6 +291,8 @@ interface UiState {
     setProjectView: (partial: Partial<UiState['projectView']>) => void;
     projectLayouts: Record<string, ProjectLayout>;
     setProjectLayout: (projectId: string, layout: ProjectLayout) => void;
+    openProjectNotes: string[];
+    setProjectNotesOpen: (projectId: string, open: boolean) => void;
     hiddenSidebarViews: HideableSidebarViewId[];
     setSidebarViewHidden: (viewId: HideableSidebarViewId, hidden: boolean) => void;
     shownOptInSidebarViews: OptInSidebarViewId[];
@@ -377,6 +413,13 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
             const projectLayouts = pruneProjectLayouts({ ...state.projectLayouts, [projectId]: layout });
             saveStoredProjectLayouts(projectLayouts);
             return { projectLayouts };
+        }),
+    openProjectNotes: readStoredOpenProjectNotes(),
+    setProjectNotesOpen: (projectId, open) =>
+        set((state) => {
+            const openProjectNotes = nextOpenProjectNotes(state.openProjectNotes, projectId, open);
+            saveStoredOpenProjectNotes(openProjectNotes);
+            return { openProjectNotes };
         }),
     hiddenSidebarViews: readStoredSidebarViews(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeHiddenSidebarViews),
     setSidebarViewHidden: (viewId, hidden) =>

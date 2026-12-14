@@ -518,7 +518,10 @@ export function ProjectWorkspace({
         settings,
     );
     const [projectDetailsExpanded, setProjectDetailsExpanded] = useState(false);
-    const [projectNotesExpanded, setProjectNotesExpanded] = useState(false);
+    const projectNotesExpanded = useUiStore((state) => (
+        selectedProjectId ? state.openProjectNotes.includes(selectedProjectId) : false
+    ));
+    const setProjectNotesOpen = useUiStore((state) => state.setProjectNotesOpen);
     const [isProjectDeleting, setIsProjectDeleting] = useState(false);
     const [bulkTokenPicker, setBulkTokenPicker] = useState<BulkTokenPickerState>(null);
     const [bulkOrganizeOpen, setBulkOrganizeOpen] = useState(false);
@@ -650,7 +653,6 @@ export function ProjectWorkspace({
 
     useEffect(() => {
         setProjectDetailsExpanded(false);
-        setProjectNotesExpanded(false);
     }, [selectedProject?.id]);
 
     useEffect(() => {
@@ -2097,7 +2099,7 @@ export function ProjectWorkspace({
                                     type="button"
                                     data-project-notes-disclosure
                                     aria-expanded={projectNotesExpanded}
-                                    onClick={() => setProjectNotesExpanded((value) => !value)}
+                                    onClick={() => setProjectNotesOpen(selectedProject.id, !projectNotesExpanded)}
                                     className="flex h-12 w-full items-center justify-between border-b border-border/50 px-1 text-left text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                                 >
                                     <span className="inline-flex items-center gap-3"><FileText className="h-5 w-5" aria-hidden="true" />{t('project.notes')}</span>
@@ -2107,6 +2109,7 @@ export function ProjectWorkspace({
                                 </button>
                                 {projectNotesExpanded && (
                                     <ProjectNotesSection
+                                            key={selectedProject.id}
                                             project={selectedProject}
                                             showNotesPreview={showNotesPreview}
                                             onTogglePreview={() => setShowNotesPreview((value) => !value)}
