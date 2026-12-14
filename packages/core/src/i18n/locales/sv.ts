@@ -402,7 +402,6 @@ export const svOverrides: Record<string, string> = {
         'tab.next': 'Fokus',
         'tab.board': 'Tavla',
         'tab.menu': 'Meny',
-        'tab.agenda': 'Dagens agenda',
         'tab.calendar': 'Kalender',
         'tab.review': 'Genomgång',
 
@@ -1198,7 +1197,6 @@ export const svOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': 'Följ upp allt som förfaller.',
         'dailyReview.completeTitle': 'Redo',
         'dailyReview.completeDesc': 'Du är klar och redo att sätta igång. Att slutföra guiden markerar inte enskilda påminnelser som granskade.',
-        'dailyReview.openAgenda': 'Öppna Agenda',
         'dailyReview.openInbox': 'Öppna Inkorg',
         'dailyReview.openWaiting': 'Öppna Väntar på',
         'dailyReview.openCalendar': 'Öppna Kalender',

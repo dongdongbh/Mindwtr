@@ -391,7 +391,6 @@ export const idOverrides: Record<string, string> = {
     'tab.next': 'Fokus',
     'tab.board': 'Papan',
     'tab.menu': 'Menu',
-    'tab.agenda': 'Agenda',
     'tab.calendar': 'Kalender',
     'tab.review': 'Tinjauan',
 
@@ -1197,7 +1196,6 @@ export const idOverrides: Record<string, string> = {
     'dailyReview.waitingDesc': 'Tindak lanjuti apa pun yang sudah jatuh tempo.',
     'dailyReview.completeTitle': 'Siap',
     'dailyReview.completeDesc': 'Pikiran Anda sudah jernih dan siap beraktivitas. Menyelesaikan panduan ini tidak menandai pengingat satu per satu sebagai telah ditinjau.',
-    'dailyReview.openAgenda': 'Buka Agenda',
     'dailyReview.openInbox': 'Buka Kotak Masuk',
     'dailyReview.openWaiting': 'Buka Menunggu',
     'dailyReview.openCalendar': 'Buka Kalender',

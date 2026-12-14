@@ -379,7 +379,6 @@ export const viOverrides: Record<string, string> = {
         'tab.next': 'Tập trung',
         'tab.board': 'Bảng',
         'tab.menu': 'Trình đơn',
-        'tab.agenda': 'Lịch trình',
         'tab.calendar': 'Lịch',
         'tab.review': 'Xem lại',
 
@@ -1032,7 +1031,6 @@ export const viOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': 'Theo dõi bất cứ điều gì đến hạn.',
         'dailyReview.completeTitle': 'Sẵn sàng',
         'dailyReview.completeDesc': 'Đầu óc bạn đã thông suốt và sẵn sàng bắt tay vào việc. Hoàn tất hướng dẫn không đánh dấu từng lời nhắc là đã xem xét.',
-        'dailyReview.openAgenda': 'Mở Lịch trình',
         'dailyReview.openInbox': 'Mở Hộp thư đến',
         'dailyReview.openWaiting': 'Mở Đang chờ',
         'dailyReview.openCalendar': 'Mở Lịch',

@@ -353,7 +353,6 @@ export const frOverrides: Record<string, string> = {
         'tab.next': 'Priorités',
         'tab.board': 'Tableau',
         'tab.menu': 'Menu',
-        'tab.agenda': 'Priorités',
         'tab.calendar': 'Calendrier',
         'tab.review': 'Revue',
 
@@ -999,7 +998,6 @@ export const frOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': 'Faites le suivi de tout ce qui est dû.',
         'dailyReview.completeTitle': 'Prêt',
         'dailyReview.completeDesc': 'Vous avez l’esprit clair et êtes prêt à passer à l’action. Terminer le guide ne marque pas les rappels individuels comme revus.',
-        'dailyReview.openAgenda': 'Ouvrir les priorités du jour',
         'dailyReview.openInbox': 'Ouvrir la boîte de réception',
         'dailyReview.openWaiting': 'Ouvrir En attente',
         'dailyReview.openCalendar': 'Ouvrir le calendrier',

@@ -399,7 +399,6 @@ export const en: Record<string, string> = {
         'tab.next': 'Focus',
         'tab.board': 'Board',
         'tab.menu': 'Menu',
-        'tab.agenda': 'Agenda',
         'tab.calendar': 'Calendar',
         'tab.review': 'Review',
 
@@ -1218,7 +1217,6 @@ export const en: Record<string, string> = {
         'dailyReview.waitingDesc': 'Follow up on anything that’s due.',
         'dailyReview.completeTitle': 'Ready',
         'dailyReview.completeDesc': 'You’re clear and ready to engage. Finishing the guide does not mark individual reminders reviewed.',
-        'dailyReview.openAgenda': 'Open Agenda',
         'dailyReview.openInbox': 'Open Inbox',
         'dailyReview.openWaiting': 'Open Waiting For',
         'dailyReview.openCalendar': 'Open Calendar',

@@ -403,7 +403,6 @@ export const jaOverrides: Record<string, string> = {
         'tab.next': 'フォーカス',
         'tab.board': 'ボード',
         'tab.menu': 'メニュー',
-        'tab.agenda': '今日のフォーカス',
         'tab.calendar': 'カレンダー',
         'tab.review': 'レビュー',
 
@@ -1218,7 +1217,6 @@ export const jaOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': '期限が来たものにフォローを入れます。',
         'dailyReview.completeTitle': '準備完了',
         'dailyReview.completeDesc': '頭がすっきりして、取りかかれる状態です。ガイドを終えても、個別のリマインダーはレビュー済みになりません。',
-        'dailyReview.openAgenda': 'フォーカスを開く',
         'dailyReview.openInbox': 'インボックスを開く',
         'dailyReview.openWaiting': '連絡待ちを開く',
         'dailyReview.openCalendar': 'カレンダーを開く',

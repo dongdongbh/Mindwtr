@@ -402,7 +402,6 @@ export const faOverrides: Record<string, string> = {
         'tab.next': 'تمرکز',
         'tab.board': 'تابلو',
         'tab.menu': 'منو',
-        'tab.agenda': 'برنامه روز',
         'tab.calendar': 'تقویم',
         'tab.review': 'مرور',
 
@@ -1203,7 +1202,6 @@ export const faOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': 'هر موردی که سررسید شده را پیگیری کنید.',
         'dailyReview.completeTitle': 'آماده',
         'dailyReview.completeDesc': 'شفاف و آماده هستید. پایان راهنما یادآورهای جداگانه را مرورشده علامت نمی‌زند.',
-        'dailyReview.openAgenda': 'باز کردن برنامه روز',
         'dailyReview.openInbox': 'باز کردن صندوق ورودی',
         'dailyReview.openWaiting': 'باز کردن در انتظار',
         'dailyReview.openCalendar': 'باز کردن تقویم',

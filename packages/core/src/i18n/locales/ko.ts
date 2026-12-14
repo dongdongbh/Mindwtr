@@ -436,7 +436,6 @@ export const koOverrides: Record<string, string> = {
         'tab.next': '집중',
         'tab.board': '보드',
         'tab.menu': '메뉴',
-        'tab.agenda': '집중',
         'tab.calendar': '캘린더',
         'tab.review': '검토',
 
@@ -1144,7 +1143,6 @@ export const koOverrides: Record<string, string> = {
         'dailyReview.waitingDesc': '기한이 있는 모든 사항에 대해 후속 조치를 취하세요.',
         'dailyReview.completeTitle': '준비 완료',
         'dailyReview.completeDesc': '정리가 끝났습니다. 이제 실행할 준비가 되었습니다. 가이드를 마쳐도 개별 알림이 검토됨으로 표시되지는 않습니다.',
-        'dailyReview.openAgenda': '집중 화면 열기',
         'dailyReview.openInbox': '수집함 열기',
         'dailyReview.openWaiting': '대기 중 열기',
         'dailyReview.openCalendar': '캘린더 열기',
