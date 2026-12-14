@@ -141,4 +141,42 @@ final class NativeMarkdownHistoryTests: XCTestCase {
         XCTAssertEqual(edit?.text, "[[x]]")
         XCTAssertEqual(history.undo(), before)
     }
+
+    func testPastedImagesGoOnTheirOwnLinesAtTheCaretAndReplaceTheSelection() {
+        let image = { (id: String) in "![Image](mindwtr://attachment/\(id))" }
+        XCTAssertEqual(NativeMarkdownHistory.imageInsertion("", start: 0, end: 0, attachmentIDs: ["a"]),
+                       NativeMarkdownEdit(text: image("a"), start: image("a").utf16.count, end: image("a").utf16.count))
+        let middle = NativeMarkdownHistory.imageInsertion("See this now", start: 4, end: 8, attachmentIDs: ["a", "b"])
+        let inserted = image("a") + "\n\n" + image("b")
+        XCTAssertEqual(middle, NativeMarkdownEdit(text: "See \n" + inserted + "\n now", start: 5 + inserted.utf16.count, end: 5 + inserted.utf16.count))
+        XCTAssertEqual(NativeMarkdownHistory.imageInsertion("a\nb", start: 2, end: 2, attachmentIDs: ["a"])?.text, "a\n" + image("a") + "\nb")
+        XCTAssertEqual(NativeMarkdownHistory.imageInsertion("😀", start: 2, end: 2, attachmentIDs: ["a"])?.text, "😀\n" + image("a"))
+        XCTAssertNil(NativeMarkdownHistory.imageInsertion("ab", start: 1, end: 1, attachmentIDs: []))
+        XCTAssertNil(NativeMarkdownHistory.imageInsertion("ab", start: 1, end: 3, attachmentIDs: ["a"]))
+    }
+
+    func testAPastedImageInsertIsOneUndoStep() {
+        var history = NativeMarkdownHistory()
+        let before = NativeMarkdownEdit(text: "ab", start: 1, end: 1)
+        let edit = history.applyImages(before: before, attachmentIDs: ["a"])
+        XCTAssertEqual(edit?.text, "a\n![Image](mindwtr://attachment/a)\nb")
+        XCTAssertEqual(history.undo(), before)
+        XCTAssertNil(history.applyImages(before: before, attachmentIDs: []))
+        XCTAssertFalse(history.canUndo)
+    }
+
+    func testPastedRichTextKeepsItsWebLinksAsMarkdown() {
+        let rich = NSMutableAttributedString(string: "Read the [draft] at ")
+        rich.append(NSAttributedString(string: "Docs [v2]", attributes: [NSAttributedString.Key("NSLink"): URL(string: "https://example.com/a?b=1")!]))
+        rich.append(NSAttributedString(string: " or "))
+        rich.append(NSAttributedString(string: "mail", attributes: [NSAttributedString.Key("NSLink"): "mailto:lee@example.com"]))
+        rich.append(NSAttributedString(string: " \u{FFFC}and "))
+        rich.append(NSAttributedString(string: "run", attributes: [NSAttributedString.Key("NSLink"): URL(string: "javascript:alert(1)")!]))
+        rich.append(NSAttributedString(string: " "))
+        rich.append(NSAttributedString(string: "\u{FFFC}", attributes: [NSAttributedString.Key("NSLink"): URL(string: "https://example.com/pic.png")!]))
+        XCTAssertEqual(NativeMarkdownHistory.linkMarkdown(rich),
+                       "Read the [draft] at [Docs \\[v2\\]](https://example.com/a?b=1) or [mail](mailto:lee@example.com) and run [Image](https://example.com/pic.png)")
+        XCTAssertNil(NativeMarkdownHistory.linkMarkdown(NSAttributedString(string: "Plain text only")))
+    }
 }
+

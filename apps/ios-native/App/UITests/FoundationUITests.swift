@@ -44900,3 +44900,87 @@ extension FoundationUITests {
     }
 }
 
+
+extension FoundationUITests {
+    func testPastingTwoImagesIntoTaskNotesAttachesBothAndShowsThemInTheNotes() throws {
+        let images = [UIColor.systemTeal, UIColor.systemOrange].map { color in
+            UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+                color.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+            }
+        }
+        UIPasteboard.general.images = images
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        defer { UIPasteboard.general.items = [] }
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("task1684-paste", "Task1684 Paste")],
+                                settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["Task1684 Paste"], timeout: 30)
+        app.buttons["Task1684 Paste"].tap()
+        boardTap(app, "task-mode-edit")
+        let note = app.textViews["task-editor-note"]
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.tap(); note.typeText("See the screenshot")
+        note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for an image")
+        paste.tap()
+        assertNoPastePrompt(app)
+        let reference = NSPredicate(format: "value MATCHES %@",
+            "(?s)See the screenshot\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)\\n\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+        expectation(for: reference, evaluatedWith: note)
+        waitForExpectations(timeout: 30)
+        let editorShot = XCTAttachment(screenshot: app.screenshot()); editorShot.name = "Note after image paste"; editorShot.lifetime = .keepAlways; add(editorShot)
+        boardTap(app, "task-mode-view")
+        let shown = app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 30), "The note shows the pasted image")
+        XCTAssertEqual(app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).count, 2, "Both pasted pictures show")
+        let viewShot = XCTAttachment(screenshot: app.screenshot()); viewShot.name = "Notes show the pasted image"; viewShot.lifetime = .keepAlways; add(viewShot)
+    }
+
+    func testPastingRichTextIntoTaskNotesKeepsItsLinksAsMarkdown() throws {
+        let rich = NSMutableAttributedString(string: "Read ")
+        rich.append(NSAttributedString(string: "the docs", attributes: [.link: URL(string: "https://example.com/docs")!]))
+        rich.append(NSAttributedString(string: " today"))
+        let rtf = try rich.data(from: NSRange(location: 0, length: rich.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        UIPasteboard.general.items = [["public.rtf": rtf, "public.utf8-plain-text": rich.string]]
+        defer { UIPasteboard.general.items = [] }
+        pasteIntoTaskNotes("Read [the docs](https://example.com/docs) today", shot: "Note after rich text paste")
+    }
+
+    func testPastingHTMLIntoTaskNotesConvertsItWithCoresConverter() throws {
+        let html = #"<meta charset="utf-8"><p>Read <b>bold</b> <a href="https://example.com/docs">the docs</a> today</p>"#
+        UIPasteboard.general.items = [["public.html": Data(html.utf8), "public.utf8-plain-text": "Read bold the docs today"]]
+        defer { UIPasteboard.general.items = [] }
+        pasteIntoTaskNotes("Read **bold** [the docs](https://example.com/docs) today", shot: "Note after HTML paste")
+    }
+
+    private func assertNoPastePrompt(_ app: XCUIApplication) {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let prompt = app.buttons["Allow Paste"].waitForExistence(timeout: 2) || springboard.buttons["Allow Paste"].exists
+        XCTAssertFalse(prompt, "A Paste chosen from the edit menu shows no Allow Paste prompt")
+    }
+
+    private func pasteIntoTaskNotes(_ expected: String, shot name: String) {
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("task1684-rich", "Task1684 Rich")],
+                                settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["Task1684 Rich"], timeout: 30)
+        app.buttons["Task1684 Rich"].tap()
+        boardTap(app, "task-mode-edit")
+        let note = app.textViews["task-editor-note"]
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.tap()
+        note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for rich text")
+        paste.tap()
+        assertNoPastePrompt(app)
+        expectation(for: NSPredicate(format: "value == %@", expected), evaluatedWith: note)
+        waitForExpectations(timeout: 15)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+}

@@ -125,6 +125,20 @@ final class NativeSiriReminderHostTests: XCTestCase {
         await core.close()
     }
 
+    func testPastedHTMLPassesTheHostAllowlistAndConvertsThroughCore() async throws {
+        let core = host(); _ = try await core.start()
+        let html = #"<p>Read <a href="https://example.com/docs">the docs</a></p><p><img src="https://example.com/pic.png" alt="Chart"></p>"#
+        let reply = try object(await core.call("menuRead", argumentsJSON: json(["htmlPaste", json(["html": html])])))
+        XCTAssertEqual(reply["markdown"] as? String, "Read [the docs](https://example.com/docs)\n\n[Chart](https://example.com/pic.png)")
+        let plain = try object(await core.call("menuRead", argumentsJSON: json(["htmlPaste", json(["html": "<span>words</span>"])])))
+        XCTAssertTrue(plain["markdown"] is NSNull)
+        do {
+            _ = try await core.call("menuRead", argumentsJSON: json(["htmlPaste", json(["html": html, "extra": true])]))
+            XCTFail("An unknown field is refused")
+        } catch {}
+        await core.close()
+    }
+
     func testRepeatingProjectCompletesThroughTheJournaledLifecycleWriteAndStartsOneNextRun() async throws {
         let at = "2026-10-08T00:00:00.000Z"
         let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()

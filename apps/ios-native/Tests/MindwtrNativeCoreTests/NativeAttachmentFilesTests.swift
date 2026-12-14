@@ -605,4 +605,20 @@ final class NativeAttachmentFilesTests: XCTestCase {
         XCTAssertEqual(try read(target), Data("old".utf8))
         XCTAssertEqual(try names(folder), ["target"])
     }
+
+    func testANoteImageReadsOnlyAManagedAttachmentFile() throws {
+        let bytes = Data([0x89, 0x50, 0x4e, 0x47])
+        let managed = documents.appendingPathComponent("attachments/pasted.png")
+        try FileManager.default.createDirectory(at: managed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try bytes.write(to: managed)
+        XCTAssertEqual(try files.readManagedImage(managed.absoluteString), bytes)
+        let cached = cache.appendingPathComponent("pasted.png")
+        try bytes.write(to: cached)
+        assertError(.invalidRequest) { _ = try files.readManagedImage(cached.absoluteString) }
+        let loose = documents.appendingPathComponent("pasted.png")
+        try bytes.write(to: loose)
+        assertError(.invalidRequest) { _ = try files.readManagedImage(loose.absoluteString) }
+        assertError(.invalidRequest) { _ = try files.readManagedImage("https://example.com/pasted.png") }
+    }
 }
+

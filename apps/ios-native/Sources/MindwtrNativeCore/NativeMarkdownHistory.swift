@@ -110,6 +110,41 @@ public struct NativeMarkdownHistory: Sendable {
         return NativeMarkdownEdit(text: value, start: start + inserted.count, end: start + inserted.count)
     }
 
+    public mutating func applyImages(before: NativeMarkdownEdit, attachmentIDs: [String]) -> NativeMarkdownEdit? {
+        guard let edit = Self.imageInsertion(before.text, start: before.start, end: before.end, attachmentIDs: attachmentIDs) else { return nil }
+        record(before)
+        return edit
+    }
+
+    public static func imageInsertion(_ text: String, start: Int, end: Int, attachmentIDs: [String]) -> NativeMarkdownEdit? {
+        let units = Array(text.utf16)
+        guard !attachmentIDs.isEmpty, start >= 0, start <= end, end <= units.count else { return nil }
+        let newline = UInt16(UInt8(ascii: "\n"))
+        let lead = start > 0 && units[start - 1] != newline ? "\n" : ""
+        let trail = end < units.count && units[end] != newline ? "\n" : ""
+        let images = attachmentIDs.map { "![Image](mindwtr://attachment/\($0))" }.joined(separator: "\n\n")
+        let inserted = Array((lead + images).utf16)
+        let value = String(decoding: Array(units[..<start]) + inserted + Array(trail.utf16) + Array(units[end...]), as: UTF16.self)
+        return NativeMarkdownEdit(text: value, start: start + inserted.count, end: start + inserted.count)
+    }
+
+    public static func linkMarkdown(_ rich: NSAttributedString) -> String? {
+        var markdown = "", linked = false
+        rich.enumerateAttribute(NSAttributedString.Key("NSLink"), in: NSRange(location: 0, length: rich.length)) { value, range, _ in
+            let raw = (rich.string as NSString).substring(with: range)
+            let text = raw.replacingOccurrences(of: "\u{FFFC}", with: "")
+            let shown = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && raw.contains("\u{FFFC}") ? "Image" : text
+            let href = (value as? URL)?.absoluteString ?? value as? String
+            guard let href, let scheme = URL(string: href)?.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme),
+                  !shown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { markdown += text; return }
+            let label = shown.replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+            let target = href.replacingOccurrences(of: " ", with: "%20").replacingOccurrences(of: "(", with: "%28").replacingOccurrences(of: ")", with: "%29")
+            markdown += "[\(label)](\(target))"
+            linked = true
+        }
+        return linked ? markdown : nil
+    }
+
     public mutating func applyToolbar(_ ticket: Ticket, current: String, before: NativeMarkdownEdit, reply: [String: Any]) -> NativeMarkdownEdit? {
         guard isCurrent(ticket, text: current), ticket.expected.utf16.elementsEqual(before.text.utf16),
               let edit = NativeMarkdownEdit(reply: reply) else { return nil }

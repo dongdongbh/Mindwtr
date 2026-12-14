@@ -3009,6 +3009,11 @@ public final class CoreHost: @unchecked Sendable {
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
+    public func readAttachmentImage(uri: String) async throws -> Data {
+        try beginOuterAdmission()
+        defer { finishOuterAdmission() }
+        return try await perform { try $0.readAttachmentImage(uri: uri) }
+    }
     public func readAttachmentDraft() async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
@@ -13900,6 +13905,11 @@ private final class Engine: @unchecked Sendable {
             throw Self.ownedSaveFailure
         }
         return terminal
+    }
+    func readAttachmentImage(uri: String) throws -> Data {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard started, !closed, let jobs = attachmentJobs else { throw HostFailure("Attachment image is unavailable") }
+        return try jobs.files.readManagedImage(uri)
     }
     func readAttachmentDraft() throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
@@ -27174,6 +27184,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-link-title-fetch", tokens: ["kind", "outcome"])
         case "Native iOS saved list kept Today widget filter":
             valid = Self.clientDiagnostic(context, "v1.4.0/ios-widget-saved-list-filter", fixed: ["outcome": "preserved"])
+        case "Native iOS note images pasted":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-note-paste-images", counts: ["count", "requested"])
         case "Native iOS attachment refusal shown":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-attachment-refused-message", fixed: ["outcome": "shown"], tokens: ["source"])
         case "Native Reminders foreground import stopped":
@@ -29610,7 +29622,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -29618,6 +29630,12 @@ private final class Engine: @unchecked Sendable {
                 guard json.utf8.count <= 2_000_000,
                       (try? NativeJSON.hasUniqueObjectKeys(json)) == true else {
                     throw HostFailure("INVALID_INPUT: Inbox tokens require a bounded JSON object")
+                }
+            }
+            if name == "htmlPaste" {
+                guard json.utf8.count <= 16_000_000,
+                      (try? NativeJSON.hasUniqueObjectKeys(json)) == true else {
+                    throw HostFailure("INVALID_INPUT: Pasted HTML requires a bounded JSON object")
                 }
             }
             if ["calendar", "calendarItem"].contains(name) {
@@ -29646,6 +29664,9 @@ private final class Engine: @unchecked Sendable {
                         throw HostFailure("INVALID_INPUT: Inbox tokens require canonical view params")
                     }
                 }
+            }
+            if name == "htmlPaste", !(input.count == 1 && input["html"] is String) {
+                throw HostFailure("INVALID_INPUT: Pasted HTML requires only its html text")
             }
             if name == "dataSettings", !input.isEmpty, !(input.count == 1 && input["archiveRetentionGuide"] as? Bool == true) {
                 throw HostFailure("INVALID_INPUT: Unsupported Data settings read")

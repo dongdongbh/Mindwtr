@@ -305,6 +305,12 @@ final class NativeAttachmentFiles {
 
     func deleteNow(_ uri: String) throws { try remove(reference(uri), directories: false, sync: false) }
 
+    func readManagedImage(_ uri: String) throws -> Data {
+        let path = try reference(uri)
+        guard !path.cache, path.components.count == 2, path.components[0] == "attachments" else { throw NativeAttachmentFilesError.invalidRequest }
+        return try read(path, position: 0, length: nil, maximumReadBytes: Int(Self.maximumProviderBytes), checkCancellation: {})
+    }
+
 
     static func validBaselineAttachmentID(_ value: String) -> Bool {
         !value.isEmpty && value.utf16.count <= 500 && !value.utf8.contains(0)

@@ -1,6 +1,7 @@
 import Foundation
 import CoreFoundation
 import UserNotifications
+import ImageIO
 import MindwtrNativeCore
 import MindwtrWatchPayloadValidation
 import SwiftUI
@@ -5430,7 +5431,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await prepareTaskAttachmentImport(kind: .photo)
     }
 
-    private func prepareTaskAttachmentImport(kind: TaskAttachmentPickerKind) async -> UUID? {
+    private func prepareTaskAttachmentImport(kind: TaskAttachmentPickerKind, presentPicker: Bool = true) async -> UUID? {
         guard canAddTaskFile, let currentHost = host else { return nil }
 
 
@@ -5451,7 +5452,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 session: session, generation: taskRecoveryGeneration,
                 requestID: UUID().uuidString.lowercased(), historyVersion: taskAttachmentSummary.number("version"))
             taskFileImporterID = id
-            taskFileImporterPresented = true
+            taskFileImporterPresented = presentPicker
             return id
         } catch {
             if taskFileImportAdmission == admission, host === currentHost,
@@ -5461,6 +5462,39 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             return nil
         }
+    }
+
+    func noteImage(uri: String) async -> UIImage? {
+        guard let currentHost = host, let data = try? await currentHost.readAttachmentImage(uri: uri) else { return nil }
+        return await Task.detached(priority: .userInitiated) {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                  let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                      kCGImageSourceThumbnailMaxPixelSize: 1600] as CFDictionary) else { return nil }
+            return UIImage(cgImage: image)
+        }.value
+    }
+
+    func importPastedTaskNoteImages(_ providers: [NSItemProvider]) async -> [String] {
+        var added: [String] = []
+        for provider in providers {
+            let known = Set(taskAttachments.map { $0.text("id") })
+            guard let pickerID = await prepareTaskAttachmentImport(kind: .photo, presentPicker: false) else { break }
+            await completeTaskAttachmentImport(.success(.photo(provider)), pickerID: pickerID)
+            let fresh = taskAttachments.filter { $0.text("kind") == "file" && !known.contains($0.text("id")) }
+            guard fresh.count == 1 else { break }
+            added.append(fresh[0].text("id"))
+        }
+        if let currentHost = host {
+            let count = added.count, requested = providers.count
+            Task {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS note images pasted",
+                    try self.json(["releaseCheck": "v1.4.1/ios-note-paste-images", "count": count, "requested": requested]),
+                ]))
+            }
+        }
+        return added
     }
 
     func setTaskFileImporterPresented(_ value: Bool, pickerID: UUID?) {
@@ -50407,7 +50441,7 @@ struct TaskRowSwipeInput: Hashable {
 
 extension CoreModel {
     func markdownEditorRead(_ name: String, _ input: CoreObject) async -> CoreObject? {
-        guard ["markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences"].contains(name),
+        guard ["markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste"].contains(name),
               let encoded = try? json(input) else { return nil }
         return await refusalLogged("menuRead:" + name, { try await query("menuRead", [name, encoded]) })
     }

@@ -1008,7 +1008,8 @@ struct TaskViewSheet: View {
                     enabled: !model.taskScheduleUpdating, pairs: true, fontSize: 16, minHeight: 24,
                     rightToLeft: model.taskEditorDraftDirection == "rtl", palette: palette,
                     label: strings.text("taskEdit.descriptionLabel"), identifier: "task-editor-note",
-                    referenceTaskID: model.markdownReferenceTaskID, read: { await model.markdownEditorRead($0, $1) })
+                    referenceTaskID: model.markdownReferenceTaskID, read: { await model.markdownEditorRead($0, $1) },
+                    pasteImages: { await model.importPastedTaskNoteImages($0) })
                 if model.taskNoteDraft.isEmpty {
                     Text(strings.text("taskEdit.descriptionPlaceholder"))
                         .rnFont(16).foregroundStyle(palette.secondary)
@@ -1408,13 +1409,18 @@ struct TaskViewSheet: View {
                 label(item.text("label"))
                 if model.taskReferenceSection == "description" { referenceError }
                 let sourceID = value.text("id"), sourceRevision = value.text("revision")
+                let attachmentItems = value.objects("rows").first { $0.text("type") == "attachments" }?.objects("items") ?? []
                 NativeMarkdownContent(blocks: item.objects("blocks"), labels: value.object("markdownLabels"),
                                       strings: strings, palette: palette,
                                       onReference: model.taskReferenceEnabled && !modalPresented && !discardConfirm ? { block, item, inline in
                     var position: CoreObject = ["blockIndex": block, "inlineIndex": inline]
                     if let item { position["itemIndex"] = item }
                     Task { await model.openTaskViewReference(sourceID: sourceID, revision: sourceRevision, position: position) }
-                } : nil)
+                } : nil,
+                                      loadImage: { id in
+                    guard let uri = attachmentItems.first(where: { $0.text("id") == id && $0.text("kind") == "file" })?.text("uri") else { return nil }
+                    return await model.noteImage(uri: uri)
+                })
                 .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
@@ -1962,6 +1968,7 @@ struct NativeMarkdownContent: View {
     let strings: CoreObject
     let palette: AppPalette
     var onReference: ((Int, Int?, Int) -> Void)? = nil
+    var loadImage: ((String) async -> UIImage?)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -1988,6 +1995,8 @@ struct NativeMarkdownContent: View {
         case "paragraph":
             NativeMarkdownInline(runs: block.objects("inline"), labels: labels, palette: palette,
                                  onReference: referenceHandler(blockIndex, itemIndex: nil))
+        case "image":
+            NativeMarkdownImage(attachmentID: block.text("attachmentId"), alt: block.text("alt"), palette: palette, load: loadImage)
         case "code":
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -2037,6 +2046,32 @@ struct NativeMarkdownContent: View {
     }
 }
 
+
+struct NativeMarkdownImage: View {
+    let attachmentID: String
+    let alt: String
+    let palette: AppPalette
+    let load: ((String) async -> UIImage?)?
+    @State private var image: UIImage?
+    @State private var settled = false
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(maxHeight: 320).clipShape(RoundedRectangle(cornerRadius: 6))
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+                    .accessibilityLabel(alt).accessibilityIdentifier("markdown-image-\(attachmentID)")
+            } else {
+                Text(alt).rnFont(13).foregroundStyle(palette.secondary).opacity(settled || load == nil ? 1 : 0)
+            }
+        }
+        .task(id: attachmentID) {
+            image = await load?(attachmentID)
+            settled = true
+        }
+    }
+}
 
 enum NativeMarkdownLinkURL {
     static func externalURL(_ href: String) -> URL? {
@@ -4003,11 +4038,49 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
     var focused: Binding<Bool>?
     var referenceTaskID: String?
     let read: @MainActor (String, CoreObject) async -> CoreObject?
+    var pasteImages: (@MainActor ([NSItemProvider]) async -> [String])? = nil
 
     final class EditorTextView: UITextView {
+        var pasteImages: (([NSItemProvider]) -> Void)?
+        var convertHTML: ((String) async -> String?)?
+
         override var accessibilityTraits: UIAccessibilityTraits {
             get { isEditable ? super.accessibilityTraits : super.accessibilityTraits.union(.notEnabled) }
             set { super.accessibilityTraits = newValue }
+        }
+
+        override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+            if action == #selector(paste(_:)), isEditable, pasteImages != nil, UIPasteboard.general.hasImages { return true }
+            return super.canPerformAction(action, withSender: sender)
+        }
+
+        override func paste(_ sender: Any?) {
+            let pasteboard = UIPasteboard.general
+            if let pasteImages, pasteboard.hasImages {
+                let images = pasteboard.itemProviders.filter { provider in
+                    provider.registeredTypeIdentifiers.contains { UTType($0)?.conforms(to: .image) == true }
+                }
+                if !images.isEmpty {
+                    if pasteboard.hasStrings { super.paste(sender) }
+                    return pasteImages(images)
+                }
+            }
+            guard let convertHTML, let html = pasteboard.data(forPasteboardType: UTType.html.identifier).flatMap({ String(data: $0, encoding: .utf8) }) else {
+                return pasteRichText(sender)
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let markdown = await convertHTML(html) { self.insertText(markdown) } else { self.pasteRichText(sender) }
+            }
+        }
+
+        private func pasteRichText(_ sender: Any?) {
+            if let data = UIPasteboard.general.data(forPasteboardType: UTType.rtf.identifier),
+               let rich = try? NSAttributedString(data: data, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil),
+               let markdown = NativeMarkdownHistory.linkMarkdown(rich) {
+                return insertText(markdown)
+            }
+            super.paste(sender)
         }
     }
 
@@ -4045,6 +4118,8 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         view.textAlignment = rightToLeft ? .right : .left
         view.accessibilityLabel = label
         view.accessibilityIdentifier = identifier
+        (view as? EditorTextView)?.pasteImages = pasteImages == nil ? nil : { [weak coordinator] in coordinator?.pasteImages($0) }
+        (view as? EditorTextView)?.convertHTML = pasteImages == nil ? nil : { [read = self.read] html in (await read("htmlPaste", ["html": html]))?["markdown"] as? String }
         coordinator.toolbar?.apply(palette)
         if let focused, !focused.wrappedValue, coordinator.reportedFocus, view.isFirstResponder {
             DispatchQueue.main.async { [weak view] in _ = view?.resignFirstResponder() }
@@ -4184,6 +4259,21 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
         private func undo() {
             guard parent.enabled, let view, view.markedTextRange == nil, let edit = history.undo() else { return }
             show(edit, in: view)
+        }
+
+        func pasteImages(_ providers: [NSItemProvider]) {
+            guard parent.enabled, let importImages = parent.pasteImages, let view, view.markedTextRange == nil else { return }
+            let selected = view.selectedRange
+            let base = NativeMarkdownEdit(text: view.text ?? "", start: selected.location, end: NSMaxRange(selected))
+            Task { [weak self] in
+                let ids = await importImages(providers)
+                guard let self, let view = self.view, !ids.isEmpty else { return }
+                let current = view.text ?? ""
+                let before = current.utf16.elementsEqual(base.text.utf16)
+                    ? base : NativeMarkdownEdit(text: current, start: current.utf16.count, end: current.utf16.count)
+                guard let edit = self.history.applyImages(before: before, attachmentIDs: ids) else { return }
+                self.show(edit, in: view)
+            }
         }
 
         private func show(_ edit: NativeMarkdownEdit, in view: UITextView) {

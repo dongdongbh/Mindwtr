@@ -182,6 +182,7 @@ import { createIOSStartupPromptHost, createNativeAbout } from './host-about';
 import { readShareCard } from './host-share-card';
 import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
 import { readMarkdownReferences } from './host-markdown-references';
+import { readHtmlPaste } from './host-html-paste';
 import { createIOSSiriReminders } from './host-ios-siri-reminders';
 import { enrichAndroidCaptureTitle, enrichAndroidEditorLinkTitles } from './host-link-title';
 import { createNativeAI, runNativeAIProviderSplit } from './host-ai';
@@ -1746,6 +1747,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
         const read = contract.getStrings({ keys });
         return read.ok ? read.value.strings : {};
     }),
+    htmlPaste: (input) => readHtmlPaste(input),
 
     shareCard: (input) => readShareCard(input, contract),
     focusRowMenus: (input) => contract.getFocusRowMenus(input),
