@@ -2087,6 +2087,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var ready = false { didSet { refreshNativeDropboxAuthorization(); noteVisibleBusyAfterReady() } }
     private(set) var busy = false {
         didSet {
+            if !busy, busyReadOnly { busyReadOnly = false }
             if busy && !oldValue, calendarPushLifecycleOwner != nil {
                 calendarPushReadmitAfterBusy = true
                 stopCalendarPushLifecycle()
@@ -2106,6 +2107,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     private(set) var busyShown = false { didSet { noteVisibleBusyAfterReady() } }
+    private(set) var busyReadOnly = false
+    private(set) var navigationReadPending = false
+    @ObservationIgnored private var moreMenuReadOwed = false
+    var navigatesWhileBusy: Bool {
+        NativeTapPolicy.decide(navigation: true, busy: busy, busyReadsOnly: busyReadOnly,
+                               leavesUnsavedEdit: selectedSurface == .project) == .navigateNow
+    }
+    private var syncRunning: Bool { syncChangeTask != nil || foregroundSyncOwner != nil || foregroundSyncTask != nil }
     #if DEBUG || NATIVE_DEVICE_TEST
     @ObservationIgnored private var visibleBusyAfterReadyNoted = false
     private(set) var visibleBusyAfterReadyCount = 0
@@ -2229,8 +2238,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
         guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
-        heldTap.hold(action, context: heldTapContext, now: .now, replaying: CoreModel.heldTapOrigin)
+        let replaying = CoreModel.heldTapOrigin
+        heldTap.hold(action, context: heldTapContext, now: .now, replaying: replaying)
+        showQuietOperation()
+        if replaying == nil { logTapDuringSync("held") }
         return true
+    }
+
+    private func logTapDuringSync(_ outcome: String) {
+        guard syncRunning, let currentHost = host else { return }
+        Task {
+            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS tap during sync",
+                try self.json(["releaseCheck": "v1.4.1/ios-tap-during-sync", "outcome": outcome]),
+            ]))
+        }
     }
 
     private func logRetryTapReturned(_ reason: String) {
@@ -2246,12 +2268,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func replayHeldTap() {
         guard heldTap.isHolding else { return }
         Task { [weak self] in
-            guard let self, let held = self.heldTap.take(context: self.heldTapContext, now: .now) else { return }
+            guard let self, self.heldTap.isHolding else { return }
+            guard let held = self.heldTap.take(context: self.heldTapContext, now: .now) else { self.logTapDuringSync("dropped"); return }
+            self.logTapDuringSync("replayed")
             await CoreModel.$heldTapOrigin.withValue(held.origin) { await held.action() }
         }
     }
     private(set) var retryNeeded = false {
         didSet {
+            if retryNeeded { navigationReadPending = false; moreMenuReadOwed = false }
             projectBulkRetryRequest = nil
             rowTaskBackdateRetryRequest = nil
             taskChecklistMoveRetryRequest = nil
@@ -12327,10 +12352,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard refreshRequested, reminderCaptureHandoverOwner == nil,
               workspaceAdmissionsOpen, ready, !busy, !retryNeeded else { return }
         refreshRequested = false
-        Task { await refresh(quiet: true) }
+        Task { await refresh(quiet: !navigationReadPending) }
     }
 
-    func refresh(keepsPreferences: Bool = false, quiet: Bool = false) async {
+    func refresh(keepsPreferences: Bool = false, quiet: Bool = false, navigation: Bool = false) async {
         guard workspaceAdmissionsOpen else { return }
         if let owner = reviewProjectTaskOwner, !reviewProjectTaskOwned(owner) {
             reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
@@ -12351,9 +12376,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
         guard reminderCaptureHandoverOwner == nil else { refreshRequested = true; return }
         guard surfaceRefreshAllowed else { return }
-        guard !busy else { refreshRequested = true; return }
+        guard !busy else {
+            refreshRequested = true
+            if navigation { navigationReadPending = true; logTapDuringSync("shown") }
+            return
+        }
         if quiet { beginQuietOperation() } else { busy = true }
-        defer { finishOperation() }
+        busyReadOnly = true
+        let readSurface = selectedSurface
+        defer {
+            if selectedSurface == readSurface { navigationReadPending = false }
+            finishOperation()
+        }
         if heldTapTestBusyHoldOnce, selectedSurface == .focus {
             heldTapTestBusyHoldOnce = false
             try? await Task.sleep(nanoseconds: heldTapTestSession ? 900_000_000 : 2_500_000_000)
@@ -12386,13 +12420,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func selectSurface(_ surface: Surface) async {
         if switchSurfaceWhileSyncRuns(surface) { return }
-        if heldWhileBusy({ [weak self] in await self?.selectSurface(surface) }) { return }
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.selectSurface(surface) }) { return }
         guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard !settingsSyncPresented, !settingsSyncRestartRequired else { return }
         guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else { return }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
-        guard ready, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
+        guard ready, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !calendarComposerPresented, !mindSweepPresented, !processInboxPresented,
               !projectRenameEditing, !somedaySectionCreatePending, !somedaySectionCreateAwaitingRefresh,
               somedaySectionRenameIndex == nil, somedaySectionRenameOpeningIndex == nil,
@@ -12414,31 +12448,53 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if focusOrderPresented { focusOrderPresented = false }
         if focusOrderCurrent { focusOrderCurrent = false }
         selectedSurface = surface
-        await refresh(keepsPreferences: true)
+        await refresh(keepsPreferences: true, navigation: true)
     }
 
     func toggleMore() async {
-        if heldWhileBusy({ [weak self] in await self?.toggleMore() }) { return }
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.toggleMore() }) { return }
         guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard !settingsSyncPresented, !settingsSyncRestartRequired else { return }
         guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else { return }
-        guard ready, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
+        guard ready, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !calendarComposerPresented, !mindSweepPresented, !processInboxPresented,
               !projectRenameEditing, somedaySectionRenameIndex == nil,
               somedaySectionRenameOpeningIndex == nil, managePendingCandidate == nil, managePendingInventoryDepths == nil,
               !somedaySectionRenamePending, !somedaySectionRenameAwaitingRefresh,
               !somedaySectionDeleteActive, !somedaySectionOrderActive, !settingsAreaDeleteActive,
               !unassignedAreaColorActive, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else { return }
-        if morePresented { morePresented = false; return }
+        if morePresented { morePresented = false; moreMenuReadOwed = false; navigationReadPending = false; return }
         if selectedSurface == .project { clearProjectTaskSelection() }
+        if busy {
+            morePresented = true; moreMenuReadOwed = true; navigationReadPending = true
+            logTapDuringSync("shown")
+            return
+        }
         busy = true
+        busyReadOnly = true
         defer { finishOperation() }
         do {
             moreMenu = try await query("menuRead", ["more", "{}"])
             morePresented = true
             error = nil
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func admitOwedMoreMenuRead() {
+        guard moreMenuReadOwed, !busy, ready, !retryNeeded else { return }
+        moreMenuReadOwed = false
+        guard morePresented else { navigationReadPending = false; return }
+        busy = true
+        busyReadOnly = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { self.navigationReadPending = false; self.finishOperation() }
+            do {
+                self.moreMenu = try await self.query("menuRead", ["more", "{}"])
+                self.error = nil
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     func loadMoreSavedSearchMenu() async {
@@ -12474,13 +12530,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func closeMore() {
-        guard !busy, !retryNeeded else { return }
+        guard !busy || navigatesWhileBusy, !retryNeeded else { return }
         morePresented = false
+        if moreMenuReadOwed { moreMenuReadOwed = false; navigationReadPending = false }
     }
 
     func openSettings() async {
         guard !settingsSyncPresented, !settingsSyncRestartRequired, !calendarSettingActive else { return }
-        guard ready, !busy, !retryNeeded, !somedaySectionRenamePending,
+        guard ready, !busy || navigatesWhileBusy, !retryNeeded, !somedaySectionRenamePending,
               !somedaySectionRenameAwaitingRefresh, !somedaySectionDeleteActive,
               !somedaySectionOrderActive, !settingsAreaDeleteActive, !unassignedAreaColorActive,
               !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !settingsAreaCreatePresented, !settingsAreaEditActive else { return }
@@ -12511,7 +12568,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         gtdCaptureAreaPicker = false
         generalPreferencePicker = nil
         selectedSurface = .settings
+        if busy {
+            refreshRequested = true; navigationReadPending = true
+            logTapDuringSync("shown")
+            return
+        }
         busy = true
+        busyReadOnly = true
         defer { finishOperation() }
         do { try await readSettingsMenu() }
         catch { settingsReadError = error.localizedDescription }
@@ -15139,6 +15202,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var syncWaitingNotice: String? {
+        if navigationReadPending && settingsSyncDetached == nil {
+            return label(syncRunning ? "settings.syncWaitingForSync" : "common.loading")
+        }
         guard settingsSyncDetached != nil else { return nil }
         return [label("settings.syncWaitingForSync"), settingsSyncProgressText].compactMap { $0 }.joined(separator: " ")
     }
@@ -18982,12 +19048,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openProjects() async {
         if switchSurfaceWhileSyncRuns(.projects) { return }
-        if heldWhileBusy({ [weak self] in await self?.openProjects() }) { return }
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.openProjects() }) { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !projectRenameEditing else { return }
         morePresented = false
         selectedSurface = .projects
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func setProjectCreateTitle(_ value: String) {
@@ -25443,11 +25509,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openBoard() async {
-        if heldWhileBusy({ [weak self] in await self?.openBoard() }) { return }
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.openBoard() }) { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         morePresented = false
         selectedSurface = .board
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func presentBoardFilters(_ presented: Bool) {
@@ -26093,12 +26159,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openCalendar() async {
-        if heldWhileBusy({ [weak self] in await self?.openCalendar() }) { return }
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.openCalendar() }) { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !calendarComposerPresented else { return }
         morePresented = false
         selectedSurface = .calendar
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func navigateCalendar(_ target: CoreObject) async {
@@ -27448,13 +27514,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openReview() async {
-        if heldWhileBusy({ [weak self] in await self?.openReview() }) { return }
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.openReview() }) { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented,
               !mindSweepPresented, !processInboxPresented else { return }
         morePresented = false
         selectedSurface = .review
         reviewNotice = nil
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func performReviewTaskAction(_ action: CoreObject) async {
@@ -28080,8 +28146,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openContexts() async {
-        if heldWhileBusy({ [weak self] in await self?.openContexts() }) { return }
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
+        if !navigatesWhileBusy, heldWhileBusy({ [weak self] in await self?.openContexts() }) { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         if selectedSurface == .project && projectCaller == .contexts {
 
             NSLog("Native iOS Contexts caller reused releaseCheck=v1.3.4/ios-task-preview-links destination=contexts source=project-return")
@@ -28090,7 +28156,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         morePresented = false
         selectedSurface = .contexts
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeContexts() async {
@@ -28443,11 +28509,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openWaiting() async {
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         if selectedSurface != .waiting { waitingCaller = selectedSurface }
         morePresented = false
         selectedSurface = .waiting
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeWaiting() async {
@@ -28457,11 +28523,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openSomeday() async {
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         if selectedSurface != .someday { somedayCaller = selectedSurface }
         morePresented = false
         selectedSurface = .someday
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeSomeday() async {
@@ -29575,11 +29641,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openReference() async {
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !capturePresented, !areaPickerPresented, !taskPresented else { return }
         if selectedSurface != .reference { referenceCaller = selectedSurface; clearReferenceTaskSelection() }
         morePresented = false
         selectedSurface = .reference
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeReference() async {
@@ -33657,11 +33723,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func openTrash() async {
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !taskPresented, !capturePresented, !areaPickerPresented else { return }
         if selectedSurface != .trash { trashCaller = selectedSurface }
         morePresented = false
         selectedSurface = .trash
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeTrash() async {
@@ -34342,11 +34408,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     #endif
 
     func openHistory() async {
-        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !taskPresented, !capturePresented else { return }
+        guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy || navigatesWhileBusy, !retryNeeded, !taskPresented, !capturePresented else { return }
         if selectedSurface != .history { historyCaller = selectedSurface }
         morePresented = false
         selectedSurface = .history
-        await refresh()
+        await refresh(navigation: true)
     }
 
     func closeHistory() async {
@@ -49471,6 +49537,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if !NativeValueEquality.same(area, nextArea) { area = nextArea }
         let nextMore = try await query("menuRead", ["more", "{}"])
         if !NativeValueEquality.same(moreMenu, nextMore) { moreMenu = nextMore }
+        let readSurface = selectedSurface
         switch selectedSurface {
         case .inbox: try await readInbox()
         case .focus: await readFocus(ownsOperation: true)
@@ -49523,7 +49590,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             invalidateSearch()
             await readSearch(generation: searchGeneration, ownsOperation: true)
         }
-        if [.focus, .inbox, .projects].contains(selectedSurface) { surfacesReadThisHost.insert(selectedSurface) }
+        if [.focus, .inbox, .projects].contains(readSurface) { surfacesReadThisHost.insert(readSurface) }
     }
 
     private func query(_ method: String, _ args: [Any] = [], beforeDispatch: (@MainActor () -> Bool)? = nil) async throws -> CoreObject {
@@ -49973,6 +50040,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             admitShareCapture()
             admitCapturePreread()
             requestQuickCaptureIntent()
+            admitOwedMoreMenuRead()
             admitAppleRemindersAutoImport()
             gmailCapture.admit()
             admitBackgroundSync()

@@ -25077,7 +25077,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testColdStartFocusTapIsAcceptedWhileSelfHostedSyncStalls() throws {
+    func testColdStartFocusAndMenuOpenWhileSelfHostedSyncStalls() throws {
         guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
             throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
         }
@@ -25093,8 +25093,16 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         Thread.sleep(forTimeInterval: 2)
         app.buttons["tab-focus"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["focus-scroll"].firstMatch.waitForExistence(timeout: 30))
-        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Focus while sync stalls"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertTrue(app.descendants(matching: .any)["focus-scroll"].firstMatch.waitForExistence(timeout: 5))
+        let focusShot = XCTAttachment(screenshot: app.screenshot()); focusShot.name = "Focus while sync stalls"; focusShot.lifetime = .keepAlways; add(focusShot)
+        app.buttons["tab-menu"].tap()
+        XCTAssertTrue(app.buttons["menu-dismiss"].waitForExistence(timeout: 5))
+        let menuShot = XCTAttachment(screenshot: app.screenshot()); menuShot.name = "Menu while sync stalls"; menuShot.lifetime = .keepAlways; add(menuShot)
+        let settings = app.buttons["menu-settings"]
+        expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: settings)
+        waitForExpectations(timeout: 60)
+        settings.tap()
+        XCTAssertTrue(app.buttons["settings-general"].waitForExistence(timeout: 15))
         app.terminate()
     }
 

@@ -46,4 +46,16 @@ final class NativeHeldTapTests: XCTestCase {
         tap.hold(replay.action, context: "inbox", now: start + .milliseconds(2_950), replaying: replay.origin)
         XCTAssertNil(tap.take(context: "inbox", now: start + .milliseconds(3_050)))
     }
+
+    func testNavigationRunsAtOnceWhileOnlyAReadIsBusy() {
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: true, busy: true, busyReadsOnly: true, leavesUnsavedEdit: false), .navigateNow)
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: true, busy: false, busyReadsOnly: false, leavesUnsavedEdit: false), .run)
+    }
+
+    func testWritesAndUnsafeNavigationAreHeldWhileBusy() {
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: false, busy: true, busyReadsOnly: true, leavesUnsavedEdit: false), .hold)
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: true, busy: true, busyReadsOnly: false, leavesUnsavedEdit: false), .hold)
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: true, busy: true, busyReadsOnly: true, leavesUnsavedEdit: true), .hold)
+        XCTAssertEqual(NativeTapPolicy.decide(navigation: false, busy: false, busyReadsOnly: false, leavesUnsavedEdit: true), .run)
+    }
 }

@@ -25,3 +25,12 @@ public struct NativeHeldTap<Context: Equatable & Sendable, Action> {
         return held
     }
 }
+
+public enum NativeTapDecision: Equatable, Sendable { case run, navigateNow, hold }
+
+public enum NativeTapPolicy {
+    public static func decide(navigation: Bool, busy: Bool, busyReadsOnly: Bool, leavesUnsavedEdit: Bool) -> NativeTapDecision {
+        guard busy else { return .run }
+        return navigation && busyReadsOnly && !leavesUnsavedEdit ? .navigateNow : .hold
+    }
+}

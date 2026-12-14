@@ -11,7 +11,7 @@ struct MoreMenuSheet: View {
                 Button { model.closeMore() } label: {
                     Color.black.opacity(0.36).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).ignoresSafeArea(edges: .top).disabled(model.busy || model.retryNeeded)
+                .buttonStyle(.plain).ignoresSafeArea(edges: .top).disabled((model.busy && !model.navigatesWhileBusy) || model.retryNeeded)
                 .accessibilityLabel(model.label("common.close")).accessibilityIdentifier("menu-dismiss")
                 VStack(spacing: 0) {
                     Capsule().fill(palette.border).frame(width: 44, height: 5).padding(.bottom, 18).accessibilityHidden(true)
@@ -35,6 +35,10 @@ struct MoreMenuSheet: View {
 
     private var content: some View {
         VStack(spacing: 0) {
+            if model.navigationReadPending && model.moreMenu.isEmpty {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 58)
+                    .accessibilityLabel(model.label("common.loading")).accessibilityIdentifier("menu-loading")
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 4) {
                 let utilities = model.moreMenu.objects("utilities")
                 ForEach(utilities.indices, id: \.self) { index in compactItem(utilities[index]) }
@@ -90,13 +94,13 @@ struct MoreMenuSheet: View {
             }
             .padding(.horizontal, 2).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 58).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).disabled(!supported || model.busy || model.retryNeeded).opacity(supported ? 1 : 0.55)
+        .buttonStyle(.plain).disabled(!supported || (model.busy && (isSavedSearch || !model.navigatesWhileBusy)) || model.retryNeeded).opacity(supported ? 1 : 0.55)
         .accessibilityLabel(item.text("label")).accessibilityIdentifier("menu-" + item.text("id"))
     }
 
     private func tile(_ item: CoreObject) -> some View {
         let supported = ["projects", "waiting", "someday", "reference", "contexts", "review", "calendar", "board"].contains(item.text("id"))
-        let enabled = supported && !model.busy && !model.retryNeeded
+        let enabled = supported && (!model.busy || model.navigatesWhileBusy) && !model.retryNeeded
         return Button {
             Task {
                 if item.text("id") == "contexts" { await model.openContexts() }
