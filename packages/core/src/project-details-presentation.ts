@@ -1,4 +1,4 @@
-import { safeParseDate } from './date';
+import { formatPhoneShortDate, safeParseDate } from './date';
 import { tFallback, type TranslateFn } from './i18n';
 import { getProjectFlowMode } from './task-utils';
 import type { Project, Section } from './types';
@@ -24,7 +24,7 @@ export function formatProjectDate(dateStr: string | undefined, notSetLabel: stri
     if (!dateStr) return notSetLabel;
     try {
         const parsed = safeParseDate(dateStr);
-        return parsed ? parsed.toLocaleDateString() : dateStr;
+        return parsed ? formatPhoneShortDate(parsed, 'P', dateStr) : dateStr;
     } catch {
         return dateStr;
     }

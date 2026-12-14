@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
     buildRecoverySnapshotFileName,
-    formatRecoverySnapshotLabel,
+    parseRecoverySnapshotDate,
     RECOVERY_SNAPSHOT_FILE_PATTERN,
     recoverySnapshotNamesToPrune,
     sortRecoverySnapshotNames,
@@ -52,12 +52,9 @@ describe('recovery snapshot names (mobile parity)', () => {
             .toEqual(['data.2027-01-01T00-00-00.000.snapshot.json']);
     });
 
-    it('labels a snapshot by its local date and minute; another name stays as it is', () => {
-        process.env.TZ = 'UTC';
-        const label = formatRecoverySnapshotLabel('data.2026-08-09T12-34-05.123.1.snapshot.json');
-        const at = new Date('2026-08-09T12:34:05.123Z');
-        expect(label).toBe(`${at.toLocaleDateString()} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
-        expect(formatRecoverySnapshotLabel('unrecognized.snapshot.json')).toBe('unrecognized.snapshot.json');
+    it('reads the instant from a snapshot name; another name has none', () => {
+        expect(parseRecoverySnapshotDate('data.2026-08-09T12-34-05.123.1.snapshot.json')).toEqual(new Date('2026-08-09T12:34:05.123Z'));
+        expect(parseRecoverySnapshotDate('unrecognized.snapshot.json')).toBeNull();
     });
 
     it('imports nothing, so the capture path loads no import parser', () => {

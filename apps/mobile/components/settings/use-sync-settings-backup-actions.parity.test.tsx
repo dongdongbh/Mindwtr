@@ -20,7 +20,7 @@ vi.mock('@/lib/data-transfer', () => ({
 }));
 
 import { Alert } from 'react-native';
-import { getTranslator, resolveI18nText } from '@mindwtr/core';
+import { getTranslator, resolveI18nText, formatPhoneShortDate } from '@mindwtr/core';
 import * as dataTransfer from '@/lib/data-transfer';
 import { useSyncSettingsBackupActions } from './use-sync-settings-backup-actions';
 
@@ -114,7 +114,7 @@ describe('Settings › Data texts: frozen RN parity', () => {
             }
         }
 
-        const text = `${JSON.stringify(seen, null, 2)}\n`.split(new Date('2026-08-13T10:00:00.000Z').toLocaleString()).join('<backupDate>');
+        const text = `${JSON.stringify(seen, null, 2)}\n`.split(formatPhoneShortDate('2026-08-13T10:00:00.000Z', 'Pp')).join('<backupDate>');
         if (process.env.MINDWTR_FREEZE_PARITY === '1' || !existsSync(FIXTURE)) writeFileSync(FIXTURE, text);
         expect(text).toBe(readFileSync(FIXTURE, 'utf8'));
     });

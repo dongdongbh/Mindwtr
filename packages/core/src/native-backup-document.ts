@@ -19,7 +19,7 @@ import {
     buildMindwtrCsvResultMessage, buildOmniFocusPreviewSummary, buildOmniFocusResultMessage, buildTickTickPreviewSummary,
     buildTodoistPreviewSummary, buildTodoistResultMessage,
 } from './data-transfer-messages';
-import { formatRecoverySnapshotLabel } from './recovery-snapshot-names';
+import { formatRecoverySnapshotLabel } from './recovery-snapshot-label';
 import { flushPendingSave, useTaskStore } from './store';
 import { markNextLoadAsDocumentReplacement } from './store-settings';
 import { stripSensitiveSettings } from './store-helpers';

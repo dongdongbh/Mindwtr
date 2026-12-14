@@ -1,6 +1,7 @@
 
 
 
+import { formatPhoneShortDate } from './date';
 import { createImportDiagnostics, formatImportDiagnostic, type ImportDiagnostic, type ImportDiagnosticTranslator } from './import-diagnostics';
 
 type Translate = ImportDiagnosticTranslator;
@@ -38,7 +39,7 @@ export function buildBackupPreviewSummary(validation: {
         .map((diagnostic) => formatImportDiagnostic(diagnostic, t));
     return join([
         validation.metadata?.backupAt
-            ? t('settings.backupMobile.backupDateLabel', { backupDate: new Date(validation.metadata.backupAt).toLocaleString() })
+            ? t('settings.backupMobile.backupDateLabel', { backupDate: formatPhoneShortDate(validation.metadata.backupAt, 'Pp', validation.metadata.backupAt) })
             : validation.metadata?.fileName
                 ? t('settings.backupMobile.fileLabel', { fileName: validation.metadata.fileName })
                 : null,

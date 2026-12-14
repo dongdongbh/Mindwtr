@@ -634,7 +634,7 @@ describe('native host contract', () => {
                 sections: [{ id: 'sec-a', title: 'Design' }, { id: 'sec-empty', title: 'Empty' },
                     { id: 'sec-b', title: 'Build' }],
             });
-            expect(first.metadata.dueDateLabel).toBe(new Date(2026, 8, 15).toLocaleDateString());
+            expect(first.metadata.dueDateLabel).toBe('09/15/2026');
             const later = host.getProjectDetail({ projectId: 'p-live', offset: 1, limit: 1, revision: first.revision });
             expect(later).toMatchObject({ ok: true, value: { metadata: first.metadata } });
             expect(detail(host, 'p-archived').metadata.sections).toEqual([{ id: 'arch-kept', title: 'Kept history' }]);

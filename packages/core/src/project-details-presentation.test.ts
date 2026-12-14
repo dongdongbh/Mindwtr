@@ -78,7 +78,7 @@ describe('Project Details presentation shared with RN', () => {
         expect(details.startDateLabel).toBe('not-a-date');
         expect(details.dueDateLabel).toBe(formatProjectDate(item.dueDate, 'Not set'));
         expect(details.reviewDateLabel).toBe(formatProjectDate(item.reviewAt, 'Not set'));
-        expect(details.dueDateLabel).toBe(new Date(2026, 8, 15).toLocaleDateString());
+        expect(details.dueDateLabel).toBe('09/15/2026');
         expect(item).toEqual(before);
         expect(render(project()).tagsLabel).toBe('None');
         expect(render(project()).startDateLabel).toBe('Not set');

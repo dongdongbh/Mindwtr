@@ -1,4 +1,4 @@
-import { safeParseDate } from './date';
+import { formatPhoneShortDate, safeParseDate } from './date';
 import { tFallback, type TranslateFn } from './i18n';
 import type { ExternalCalendarEvent, ExternalCalendarSubscription } from './ics';
 import type { ProjectCalendarReference } from './types';
@@ -68,7 +68,7 @@ export function resolveProjectCalendarReference(
 export function getProjectCalendarReferenceSummary(reference: ProjectCalendarReference, t: TranslateFn): string {
     const at = safeParseDate(reference.start);
     const date = at
-        ? reference.allDay ? at.toLocaleDateString() : at.toLocaleString()
+        ? formatPhoneShortDate(at, reference.allDay ? 'P' : 'Pp', reference.start)
         : reference.start;
     return `${tFallback(t, 'projects.calendarReviewStep', 'Review scheduled next step')}: ${reference.title} · ${date} · ${tFallback(t, 'projects.calendarLastKnown', 'Last known event details')}`;
 }

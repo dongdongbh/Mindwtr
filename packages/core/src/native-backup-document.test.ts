@@ -1,4 +1,4 @@
-import { formatRecoverySnapshotLabel } from './recovery-snapshot-names';
+import { formatRecoverySnapshotLabel } from './recovery-snapshot-label';
 import { strToU8, zipSync } from 'fflate';
 import { bytesToBase64 } from './base64-bytes';
 import { createImportDiagnostics, formatImportDiagnostic } from './import-diagnostics';

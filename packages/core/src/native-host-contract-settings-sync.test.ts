@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { formatPhoneShortDate } from './date';
 import { loadTranslations } from './i18n/i18n-loader';
 import { createNativeHostContract, type NativeHostResult } from './native-host-contract';
 import { NATIVE_UNJOURNALED_COMMANDS } from './native-request-receipts';
@@ -2895,7 +2896,7 @@ describe('native Settings › Sync recovery snapshot rows (pass D1a)', () => {
         const label = (name: string) => {
             const match = name.match(/^data\.(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})(?:\.(\d{3})(?:\.\d+)?)?\.snapshot\.json$/u)!;
             const at = new Date(`${match[1]}T${match[2]}:${match[3]}:${match[4]}.${match[5] ?? '000'}Z`);
-            return `${at.toLocaleDateString()} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+            return formatPhoneShortDate(at, 'P p');
         };
         expect(card.snapshots).toEqual([second, first, 'unrecognized.snapshot.json']);
         expect(card.rows.map((row) => [row.name, row.label])).toEqual([[second, label(second)], [first, label(first)],
