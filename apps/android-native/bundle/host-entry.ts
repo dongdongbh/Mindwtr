@@ -206,6 +206,7 @@ import { createNativeLocalAttachmentsForHost, nativeFileChannels, prepareNativeT
 import { PROJECT_SQLITE_COLUMNS } from '../../../packages/core/src/project-sync-schema';
 import { TASK_SQLITE_COLUMNS, taskToSqliteRow } from '../../../packages/core/src/task-sync-schema';
 import { normalizeTaskForLoad } from '../../../packages/core/src/task-status';
+import { normalizeProjectLifecycleFields } from '../../../packages/core/src/project-status';
 import { hasRawReadRow, rawReadRow } from '../../../packages/core/src/sqlite-raw-snapshot';
 import { taskEditValuesEqual } from '../../../packages/core/src/json-value-equality';
 import { ensureDeviceId, stripSensitiveSettings } from '../../../packages/core/src/store-helpers';
@@ -2573,7 +2574,8 @@ const preparePomodoroRequest = async (requestJSON: string, watchSourceJSON?: str
     assertCurrent();
     const canonical = [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? [], stripSensitiveSettings(data.settings)];
     if (!taskEditValuesEqual(references, canonical)
-        && !taskEditValuesEqual(references, [data.tasks.map((task) => normalizeTaskForLoad(task)), ...canonical.slice(1)])) throw stale();
+        && !taskEditValuesEqual(references, [data.tasks.map((task) => normalizeTaskForLoad(task)),
+            data.projects.map(normalizeProjectLifecycleFields), ...canonical.slice(2)])) throw stale();
     const session = await adapter.readPomodoroSession();
     assertCurrent();
     let request: NativePomodoroRequest;

@@ -64,6 +64,20 @@ async function fixture() {
 }
 
 describe('production native Pomodoro storage bridge', () => {
+    it('prepares a timer when synced projects differ from their normalized loaded copies', async () => {
+        setSystemTime(new Date(AT)); const env = await fixture();
+        await useTaskStore.getState().fetchData({ throwOnError: true }); await flushPendingSave();
+        const iso = new Date(AT).toISOString();
+        const project = { title: 'Project', color: '#3b82f6', createdAt: iso, updatedAt: iso, rev: 1 };
+        await env.adapter.saveData({ ...await env.adapter.getData(), projects: [
+            { ...project, id: 'archived-focused', status: 'archived', isFocused: true },
+            { ...project, id: 'active-cancelled', status: 'active', cancelledAt: iso },
+        ] });
+        await useTaskStore.getState().fetchData({ throwOnError: true }); await flushPendingSave();
+        const prepared = await env.poll(env.host.pomodoroTransitionPrepare(JSON.stringify({ action: 'initialize', requestId: NEXT,
+            observedAtMs: AT, localDayKey: '2026-11-16', durations: { focusMinutes: 25, breakMinutes: 5 } })));
+        expect(prepared).toMatchObject({ ok: true, value: { kind: 'prepared' } });
+    });
     it('retries UUID migration and preserves work through generic and prepared completion Undo', async () => {
         setSystemTime(new Date(AT)); const env = await fixture();
         expect(typeof env.adapter.saveDataIfUnchanged).toBe('function');
