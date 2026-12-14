@@ -28,7 +28,7 @@ describe('i18n-loader sync fallback', () => {
 
     it('loads Traditional Chinese translations on demand', async () => {
         const zhHant = await loadTranslations('zh-Hant');
-        expect(zhHant['nav.settings']).toBe('設置');
+        expect(zhHant['nav.settings']).toBe('設定');
     });
 
     it('loads localized desktop search scope hints for Chinese locales', async () => {
@@ -59,7 +59,7 @@ describe('i18n-loader sync fallback', () => {
         expect(zhHans['taskEdit.discardChangesDesc']).toBe('如果现在离开，你的更改将会丢失。');
         expect(zhHans['common.discard']).toBe('放弃');
 
-        expect(zhHant['taskEdit.discardChanges']).toBe('放棄未保存的更改？');
+        expect(zhHant['taskEdit.discardChanges']).toBe('放棄未儲存的更改？');
         expect(zhHant['taskEdit.discardChangesDesc']).toBe('如果現在離開，你的更改將會丟失。');
         expect(zhHant['common.discard']).toBe('放棄');
     });
@@ -84,7 +84,7 @@ describe('i18n-loader sync fallback', () => {
         expect(zhHans['settings.deviceCalendars']).toBe('设备日历');
         expect(zhHans['settings.syncOffDesc']).toBe('您可以随时在此页面重新开启同步。');
 
-        expect(zhHant['settings.deviceCalendars']).toBe('裝置日曆');
+        expect(zhHant['settings.deviceCalendars']).toBe('裝置行事曆');
         expect(zhHant['settings.syncOff']).toBe('同步已關閉');
     });
 
