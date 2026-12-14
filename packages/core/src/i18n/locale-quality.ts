@@ -137,6 +137,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.system',
         'settings.version',
         'tab.agenda',
+        'tab.board',
         'taskEdit.details',
         'taskEdit.statusLabel',
     ],
