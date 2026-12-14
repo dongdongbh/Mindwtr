@@ -3379,6 +3379,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var processInboxEditTask: Task<Void, Never>?
     private var processInboxTransitioning = false
     private var refreshRequested = false
+    private var unlockSurfaceReadOwed = false
     var taskStatusMenuPresented = false
     private var viewedTaskID = ""
     var markdownReferenceTaskID: String { viewedTaskID }
@@ -8579,6 +8580,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if taskPromotionRecoveredResult != nil { selectedSurface = .projects }
             if projectDuplicateRecoveredResult != nil { selectedSurface = .projects }
             if projectLifecycleRecoveredResult != nil { selectedSurface = .projects }
+            unlockSurfaceReadOwed = appLock.concealed
             if !appLock.concealed {
                 try await readSelectedSurface()
             } else {
@@ -12082,7 +12084,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         guard foregroundSyncSceneActive, UIApplication.shared.applicationState == .active,
-              !appLock.concealed, !appLockActive, !busy, foregroundSyncOwner == nil, syncChangeTask == nil else { return }
+              !appLock.concealed, !appLockActive, !unlockSurfaceReadOwed, !busy, foregroundSyncOwner == nil, syncChangeTask == nil else { return }
         foregroundSyncIntent = nil
         if intent.reason == .startup || intent.reason == .resume {
             startAutomaticSync(intent.reason.command, host: intent.host, requeue: intent.reason)
@@ -12362,8 +12364,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if !(keepsPreferences && preferencesReadHost === host) { try await readPreferences() }
             guard !appLock.concealed else { return }
             try await readSelectedSurface()
+            await settleUnlockSurfaceRead(outcome: "read")
             if error != nil { error = nil }
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            await settleUnlockSurfaceRead(outcome: "failed")
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func settleUnlockSurfaceRead(outcome: String) async {
+        guard unlockSurfaceReadOwed, let currentHost = host else { return }
+        unlockSurfaceReadOwed = false
+        _ = try? await currentHost.call("logLine", argumentsJSON: json([
+            "Native iOS unlocked screen read before startup sync",
+            try json(["releaseCheck": "v1.4.1/ios-unlock-read-before-sync", "outcome": outcome]),
+        ]))
     }
 
     func selectSurface(_ surface: Surface) async {

@@ -25037,6 +25037,46 @@ final class FoundationUITests: XCTestCase {
     func testAppLockLifecycle() { task102Lifecycle() }
     func testAppLockLargest() { task102Lifecycle() }
 
+    private func localCloudControl(_ url: String, _ command: String) throws {
+        let control = try XCTUnwrap(URL(string: String(url.dropLast("/v1/data".count)) + "/__fixture/" + command))
+        let done = expectation(description: "Self-hosted fixture " + command)
+        URLSession.shared.dataTask(with: URLRequest(url: control, timeoutInterval: 10)) { _, response, _ in
+            XCTAssertEqual((response as? HTTPURLResponse)?.statusCode, 204)
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+    }
+
+    func testAppLockColdUnlockShowsInboxWhileSelfHostedSyncStalls() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD")
+        }
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Task1682 inbox row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-row", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        let app = encryptionApp(library)
+        app.launchArguments += ["--native-app-lock-auth", "success"]
+        app.launch(); task97Open(app)
+        task102LockToggle(app).tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "1"), evaluatedWith: app.switches["general-app-lock"])
+        waitForExpectations(timeout: 20)
+        app.terminate()
+        try localCloudControl(cloud.url, "stall")
+        defer { try? localCloudControl(cloud.url, "release") }
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "--native-app-lock-auth", "cancel,success"]
+        app.launch(); task102Gate(app)
+        XCTAssertTrue(app.staticTexts["Mindwtr is still locked."].waitForExistence(timeout: 20))
+        Thread.sleep(forTimeInterval: 3)
+        boardTap(app, "app-lock-unlock")
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["tab-review"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Unlocked while sync stalls"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+
     func testAppLockMalformedSavedFlagConcealsContent() throws {
         guard ProcessInfo.processInfo.environment["MINDWTR_UI_MALFORMED_APP_LOCK_LIBRARY"] == "18f1c2d3-516c-4b42-b132-ee7b021c3d5f" else {
             throw XCTSkip("Needs the staged library 18f1c2d3 with a malformed saved app lock flag; backup import drops settings.security, so the seed hook cannot write it")

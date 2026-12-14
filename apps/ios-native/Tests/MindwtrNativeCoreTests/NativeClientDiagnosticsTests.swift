@@ -75,6 +75,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS background sync ended", ["releaseCheck": "v1.3.9/ios-background-sync", "outcome": "synthetic-outcome", "backend": "synthetic-backend", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS sync cancelled without a restart", ["releaseCheck": "v1.3.9/ios-sync-clean-cancel", "operation": "synthetic-operation"]),
             ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),
+            ("Native iOS unlocked screen read before startup sync", ["releaseCheck": "v1.4.1/ios-unlock-read-before-sync", "outcome": "read"]),
             ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),
             ("Native iOS Someday order retry returned", ["releaseCheck": "v1.3.10/ios-someday-order-retry-dropped", "reason": "synthetic-reason"]),
             ("Native iOS Retry tap returned", ["releaseCheck": "v1.3.10/ios-retry-tap-returned", "reason": "synthetic-reason"]),
