@@ -25234,7 +25234,36 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testColdStartFocusAndMenuOpenWhileSelfHostedSyncStalls() throws {
+    private func localCloudHeld(_ url: String) throws -> Int {
+        let control = try XCTUnwrap(URL(string: String(url.dropLast("/v1/data".count)) + "/__fixture/held"))
+        let done = expectation(description: "Self-hosted fixture held count")
+        var held = -1
+        URLSession.shared.dataTask(with: URLRequest(url: control, timeoutInterval: 10)) { data, _, _ in
+            held = Int(String(decoding: data ?? Data(), as: UTF8.self)) ?? -1
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        return held
+    }
+
+    private func assertScreensFillWhileSyncStalls(_ app: XCUIApplication, cloud: String, moment: String) throws {
+        XCTAssertGreaterThan(try localCloudHeld(cloud), 0, "A sync must be waiting on the server during the " + moment + " checks")
+        app.buttons["tab-focus"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["focus-scroll"].firstMatch.waitForExistence(timeout: 3))
+        let focusShot = XCTAttachment(screenshot: app.screenshot()); focusShot.name = "Focus while sync stalls (" + moment + ")"; focusShot.lifetime = .keepAlways; add(focusShot)
+        app.buttons["tab-menu"].tap()
+        let settings = app.buttons["menu-settings"]
+        expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: settings)
+        waitForExpectations(timeout: 3)
+        settings.tap()
+        XCTAssertTrue(app.buttons["settings-general"].waitForExistence(timeout: 3), "Settings rows must read during the stalled " + moment + " sync")
+        let settingsShot = XCTAttachment(screenshot: app.screenshot()); settingsShot.name = "Settings while sync stalls (" + moment + ")"; settingsShot.lifetime = .keepAlways; add(settingsShot)
+        app.buttons["settings-back"].tap()
+        app.buttons["tab-inbox"].tap()
+        XCTAssertGreaterThan(try localCloudHeld(cloud), 0, "The " + moment + " sync was still waiting while the screens filled")
+    }
+
+    func testColdStartScreensFillAndCaptureSavesWhileSelfHostedSyncStalls() throws {
         guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
             throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
         }
@@ -25248,20 +25277,40 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30))
-        Thread.sleep(forTimeInterval: 2)
-        app.buttons["tab-focus"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["focus-scroll"].firstMatch.waitForExistence(timeout: 5))
-        let focusShot = XCTAttachment(screenshot: app.screenshot()); focusShot.name = "Focus while sync stalls"; focusShot.lifetime = .keepAlways; add(focusShot)
-        app.buttons["tab-menu"].tap()
-        XCTAssertTrue(app.buttons["menu-dismiss"].waitForExistence(timeout: 5))
-        let menuShot = XCTAttachment(screenshot: app.screenshot()); menuShot.name = "Menu while sync stalls"; menuShot.lifetime = .keepAlways; add(menuShot)
-        let settings = app.buttons["menu-settings"]
-        expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: settings)
-        waitForExpectations(timeout: 3)
-        settings.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sync-waiting-notice"].firstMatch.waitForExistence(timeout: 3))
-        let settingsShot = XCTAttachment(screenshot: app.screenshot()); settingsShot.name = "Settings while sync stalls"; settingsShot.lifetime = .keepAlways; add(settingsShot)
-        XCTAssertTrue(app.buttons["settings-general"].waitForExistence(timeout: 60))
+        try assertScreensFillWhileSyncStalls(app, cloud: cloud.url, moment: "cold start")
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 3); capture.tap(); capture.typeText("Task1682 written during sync")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.buttons["Task1682 written during sync"].waitForExistence(timeout: 5), "A change made during the stalled sync saves at once")
+        app.terminate()
+    }
+
+    func testResumeScreensFillWhileSelfHostedSyncStalls() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
+        }
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Task1682 resume row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-resume", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        defer { try? localCloudControl(cloud.url, "release") }
+        let app = encryptionApp(library)
+        app.launch()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        try localCloudControl(cloud.url, "stall")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 32)
+        app.activate()
+        boardEnabled(app.buttons["tab-focus"], timeout: 10)
+        var held = 0
+        for _ in 0..<20 where held == 0 {
+            held = try localCloudHeld(cloud.url)
+            if held == 0 { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        try assertScreensFillWhileSyncStalls(app, cloud: cloud.url, moment: "resume")
         app.terminate()
     }
 
