@@ -10697,7 +10697,12 @@ private final class Engine: @unchecked Sendable {
     private func attachmentDraftOperation(_ action: () throws -> String) throws -> String {
         do { return try action() }
         catch let refusal as NativeAttachmentDraftRefusal { throw refusal }
-        catch { throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery") }
+        catch {
+            #if DEBUG
+            faults?.commandDiagnostic?("attachmentDraftOperation: \(error)")
+            #endif
+            throw HostFailure("Attachment draft operation could not be confirmed; retained evidence requires exact recovery")
+        }
     }
     func beginAttachmentDraft(expectedSession: String, expectedGeneration: Int) throws -> String {
         try attachmentDraftOperation { try attachmentDraftCoordinator().begin(session: expectedSession, generation: expectedGeneration) }

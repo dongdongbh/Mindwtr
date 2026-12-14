@@ -904,7 +904,8 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         try await seed(encrypted: true); let original = try rows(), settings = try Data(contentsOf: manifest)
         let faults = HostIOFaults(); var http: NativeHTTPJobs?, secrets: NativeSecretJobs?, crypto: NativeCryptoJobs?, fileJobs: NativeAttachmentFileJobs?
         faults.configureHTTPJobs = { http = $0 }; faults.configureSecretJobs = { secrets = $0 }; faults.configureCryptoJobs = { crypto = $0 }
-        var replacement: String?, mutationFailed = false, operations = 0
+        var replacement: String?, mutationFailed = false, operations = 0, draftFailures: [String] = []
+        faults.commandDiagnostic = { if $0.hasPrefix("attachmentDraftOperation: ") { draftFailures.append($0) } }
         faults.cryptoBeforeOperation = { operation in
             guard operation == "aesGcmOpen" else { return }; operations += 1
             if replacement == nil { do { replacement = try self.exactEditorReplacement() } catch { mutationFailed = true } }
@@ -920,7 +921,11 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         let probe = try object(await live.call("menuRead", argumentsJSON: json(["dataSettings", "{}"]))); XCTAssertEqual(probe["pending"] as? Int, 0); XCTAssertEqual(probe["settled"] as? Int, 1)
         XCTAssertEqual(try store.readAvailability()?.operations.count, 0); XCTAssertEqual(try files(cache), []); XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
         XCTAssertEqual(try inode(editor.url), replacement); XCTAssertEqual(try rows(), original); XCTAssertEqual(try Data(contentsOf: manifest), settings)
-        let reply = try object(await live.downloadTaskAttachmentV5(requestJSON: request(UUID().uuidString.lowercased())))
+        draftFailures.removeAll()
+        let next: String
+        do { next = try await live.downloadTaskAttachmentV5(requestJSON: request(UUID().uuidString.lowercased())) }
+        catch { XCTFail("The next request failed: \(draftFailures)"); throw error }
+        let reply = try object(next)
         XCTAssertEqual(reply["status"] as? String, "draftAvailable"); XCTAssertEqual(operations, 2)
         let finalProbe = try object(await live.call("menuRead", argumentsJSON: json(["dataSettings", "{}"]))); XCTAssertEqual(finalProbe["pending"] as? Int, 0); XCTAssertEqual(finalProbe["settled"] as? Int, 2)
         XCTAssertEqual(try rows(), original); XCTAssertEqual(try Data(contentsOf: manifest), settings); XCTAssertEqual(try Data(contentsOf: target), bytes)
