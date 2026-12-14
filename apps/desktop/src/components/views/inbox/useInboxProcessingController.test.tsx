@@ -694,6 +694,7 @@ describe('useInboxProcessingController project conversion persistence', () => {
         tasks?: Task[];
         projects?: Project[];
         addProject?: Parameters<typeof useInboxProcessingController>[0]['addProject'];
+        liveTasks?: boolean;
     };
 
     const renderController = (
@@ -702,9 +703,10 @@ describe('useInboxProcessingController project conversion persistence', () => {
         options: RenderControllerOptions = {},
     ) => renderHook(() => {
         const [isProcessing, setIsProcessing] = useState(true);
+        const storeTasks = useTaskStore((state) => state.tasks);
         return useInboxProcessingController({
             t: (key) => key,
-            tasks: options.tasks ?? tasks,
+            tasks: options.liveTasks ? storeTasks : options.tasks ?? tasks,
             projects: options.projects ?? [project],
             areas: [],
             settings: {},
@@ -899,6 +901,63 @@ describe('useInboxProcessingController project conversion persistence', () => {
         expect(created).toMatchObject({ title: 'Task one', dueDate: '2026-08-05', reviewAt: '2026-08-03' });
         expect(useTaskStore.getState()._allTasks.filter((task) => task.projectId === created.id).map((task) => task.title))
             .toEqual(['Compare']);
+    });
+
+    it('gives a new fallback project the due date typed for the project (#1675)', async () => {
+        const created = { id: 'created', title: 'Plan Launch', status: 'active' } as Project;
+        const addProject = vi.fn(async () => created);
+        const items: Task[] = [{ ...makeTask('one'), dueDate: '2026-08-05T09:00:00.000Z', dueReminderLeadMinutes: 30 }];
+        act(() => useTaskStore.setState({ _allTasks: items, _allProjects: [], _allSections: [], _allAreas: [] }));
+        const { result } = renderController(vi.fn(async () => ({ success: true })), vi.fn(async () => ({ success: true })),
+            { tasks: items, projects: [], addProject });
+        await prepareConversion(result, ['Book venue']);
+        act(() => {
+            result.current.wizardProps.setNextActionDraft('');
+            result.current.wizardProps.setProjectDueDate('2026-09-01');
+        });
+
+        await act(async () => {
+            await result.current.wizardProps.handleConvertToProject();
+        });
+
+        expect(addProject).toHaveBeenCalledWith('Plan Launch', expect.any(String), { dueDate: '2026-09-01' });
+    });
+
+    it('offers Retry when the project save fails, and Retry finishes the same conversion (#1675)', async () => {
+        const items: Task[] = [makeTask('one'), makeTask('two'), makeTask('three')];
+        act(() => {
+            useTaskStore.setState({ _allTasks: items, _allProjects: [], _allSections: [], _allAreas: [] });
+            useUiStore.setState({ toasts: [] });
+        });
+        const convert = useTaskStore.getState().convertChecklistToProject;
+        const undo = useTaskStore.getState().undoChecklistToProject;
+        const convertSpy = vi.fn(convert).mockImplementationOnce(async (command) => {
+            await convert(command);
+            return { success: false, error: 'task.expandChecklistSaveFailed' };
+        });
+        const undoSpy = vi.fn(undo).mockResolvedValueOnce({ success: false, error: 'task.expandChecklistSaveFailed' });
+        act(() => useTaskStore.setState({ convertChecklistToProject: convertSpy, undoChecklistToProject: undoSpy }));
+        const { result } = renderController(vi.fn(), vi.fn(), { liveTasks: true, projects: [] });
+        await prepareConversion(result, []);
+        const lastToast = () => useUiStore.getState().toasts.slice(-1)[0];
+
+        await act(async () => {
+            await result.current.wizardProps.handleConvertToProject();
+        });
+        expect(lastToast()).toMatchObject({ message: 'task.expandChecklistSaveFailed', tone: 'error', action: { label: 'common.retry' } });
+        await act(async () => { lastToast().action!.onClick(); });
+        await waitFor(() => expect(lastToast()).toMatchObject({ message: 'task.promoteToProjectCreated', action: { label: 'common.undo' } }));
+        expect(convertSpy.mock.calls[1][0]).toBe(convertSpy.mock.calls[0][0]);
+        expect(useTaskStore.getState()._tasksById.get('one')?.deletedAt).toBeTruthy();
+        await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('two'));
+        expect(useTaskStore.getState()._allProjects).toHaveLength(1);
+
+        await act(async () => { lastToast().action!.onClick(); });
+        await waitFor(() => expect(lastToast()).toMatchObject({ message: 'task.expandChecklistSaveFailed', action: { label: 'common.retry' } }));
+        await act(async () => { lastToast().action!.onClick(); });
+        await waitFor(() => expect(useTaskStore.getState()._tasksById.get('one')?.deletedAt).toBeUndefined());
+        expect(undoSpy).toHaveBeenCalledTimes(2);
+        act(() => useTaskStore.setState({ convertChecklistToProject: convert, undoChecklistToProject: undo }));
     });
 
     it('retries only uncommitted extra actions and does not advance after a partial failure', async () => {

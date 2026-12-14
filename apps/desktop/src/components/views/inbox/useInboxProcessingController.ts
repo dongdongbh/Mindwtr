@@ -794,10 +794,14 @@ export function useInboxProcessingController({
 
     const moveIntoProject = useCallback(async (projectTitle: string, existing: Project | undefined, nextActions: string[]) => {
         if (!processingTask) return;
+        const initialProps = {
+            ...(showAreaField && draft.areaId ? { areaId: draft.areaId } : {}),
+            ...(projectDueDraft ? { dueDate: projectDueDraft } : {}),
+        };
         const project = existing ?? await addProject(
             projectTitle,
             DEFAULT_PROJECT_COLOR,
-            showAreaField && draft.areaId ? { areaId: draft.areaId } : undefined,
+            Object.keys(initialProps).length ? initialProps : undefined,
         );
         if (!project) return;
         for (const title of nextActions.slice(1)) {
@@ -822,7 +826,7 @@ export function useInboxProcessingController({
         if (!applied) return;
         setExtraActionDrafts([]);
         processNext();
-    }, [addProject, addTask, applyWorkflowDecision, draft.areaId, processNext, processingTask, setExtraActionDrafts, showAreaField, showToast, t]);
+    }, [addProject, addTask, applyWorkflowDecision, draft.areaId, processNext, processingTask, projectDueDraft, setExtraActionDrafts, showAreaField, showToast, t]);
 
     const handleConvertToProject = useCallback(async () => {
         if (!processingTask || projectConversionInFlightRef.current) return;
@@ -901,18 +905,27 @@ export function useInboxProcessingController({
                 return;
             }
             const command = planned.command;
-            const converted = await useTaskStore.getState().convertChecklistToProject(command);
-            if (!converted.success) {
-                showToast(t(converted.error || 'task.expandChecklistSaveFailed'), 'error');
-                return;
-            }
+            const retryOnSaveFailure = (error: string | undefined, retry: () => Promise<void>) => (
+                error === 'task.expandChecklistSaveFailed' ? { label: t('common.retry'), onClick: () => { void retry(); } } : undefined
+            );
             const undo = async () => {
                 const restored = await useTaskStore.getState().undoChecklistToProject(command);
-                if (!restored.success) showToast(t(restored.error || 'task.expandChecklistConflict'), 'error');
+                if (!restored.success) showToast(t(restored.error || 'task.expandChecklistConflict'), 'error', 6000,
+                    retryOnSaveFailure(restored.error, undo));
             };
-            showToast(t('task.promoteToProjectCreated'), 'success', 6000, { label: t('common.undo'), onClick: () => { void undo(); } });
-            setExtraActionDrafts([]);
-            processNext();
+            const convert = async (isRetry: boolean) => {
+                const converted = await useTaskStore.getState().convertChecklistToProject(command);
+                if (!converted.success) {
+                    showToast(t(converted.error || 'task.expandChecklistSaveFailed'), 'error', 6000,
+                        retryOnSaveFailure(converted.error, () => convert(true)));
+                    return;
+                }
+                showToast(t('task.promoteToProjectCreated'), 'success', 6000, { label: t('common.undo'), onClick: () => { void undo(); } });
+                if (isRetry) return;
+                setExtraActionDrafts([]);
+                processNext();
+            };
+            await convert(false);
         } catch (error) {
             reportError('Failed to create project from inbox processing', error);
             showToast(tFallback(t, 'projects.createFailed', 'Failed to create project'), 'error');
