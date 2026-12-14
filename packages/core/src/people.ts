@@ -2,6 +2,7 @@ import { baseTextCollator } from './task-utils';
 import type { Person, Task } from './types';
 import { nextRevision } from './sync-revision';
 import { generateUUID } from './uuid';
+import { getWaitingSince } from './waiting-since';
 
 const getTaskTimestamp = (task: Pick<Task, 'createdAt' | 'updatedAt'>): number => {
     const value = Date.parse(task.updatedAt || task.createdAt || '');
@@ -56,6 +57,31 @@ export function getPersonTaskCounts(tasks: readonly Task[]): Map<string, number>
         }
     }
     return counts;
+}
+
+export type PersonAgenda = {
+    waiting: Task[];
+    discuss: Task[];
+};
+
+const PERSON_DISCUSS_STATUSES = new Set<Task['status']>(['next', 'inbox']);
+
+export function getPersonAgenda(tasks: readonly Task[], personName: unknown): PersonAgenda {
+    const waiting: Array<{ task: Task; since: number }> = [];
+    const discuss: Task[] = [];
+    for (const task of tasks) {
+        if (!taskMatchesPerson(task, personName)) continue;
+        if (task.status === 'waiting') {
+            const since = Date.parse(getWaitingSince(task)?.since ?? '');
+            waiting.push({ task, since: Number.isFinite(since) ? since : 0 });
+        } else if (PERSON_DISCUSS_STATUSES.has(task.status)) {
+            discuss.push(task);
+        }
+    }
+    return {
+        waiting: waiting.sort((a, b) => a.since - b.since).map(({ task }) => task),
+        discuss,
+    };
 }
 
 export function buildPersonSearchQuery(personName: unknown): string {

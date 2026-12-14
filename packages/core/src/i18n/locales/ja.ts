@@ -1969,6 +1969,12 @@ export const jaOverrides: Record<string, string> = {
         'people.deleteConfirm': 'この担当者を削除しますか？割り当てられていたタスクは削除されず、担当者なしになります。',
         'people.new': '新しい担当者',
         'people.unassigned': '担当者なし',
+        'people.page.waitingFor': '{{name}} の連絡待ち',
+        'people.page.discuss': '{{name}} と話すこと',
+        'people.page.waitingEmpty': '{{name}} からの連絡待ちはありません。',
+        'people.page.discussEmpty': '{{name}} に関する次のアクションやインボックスの項目はありません。',
+        'people.page.open': '{{name}} のページを開く',
+        'people.page.allTasks': 'すべてのタスク',
         'settings.unassignedAreaColor': 'エリアなしの色',
         'settings.unassignedAreaColorDesc': 'エリアが設定されていないタスクとプロジェクトに使われます。',
         'contexts.empty': 'コンテキストなし',
@@ -2146,6 +2152,10 @@ export const jaOverrides: Record<string, string> = {
         'waiting.markDone': '完了にする',
         'waiting.empty': '待っているものはありません',
         'waiting.emptyHint': '次の一手が自分ではなく相手にあるタスクは、ここに預けておきます。片付くまで見え続けます。',
+        'waiting.since': '{{date}} から連絡待ち',
+        'waiting.sinceToday': '今日',
+        'waiting.sinceOneDay': '1 日',
+        'waiting.sinceDays': '{{count}} 日',
 
 
         'someday.title': 'いつか・たぶん',

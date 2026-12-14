@@ -1970,6 +1970,12 @@ export const en: Record<string, string> = {
         'people.deleteConfirm': 'Delete this person? Tasks assigned to them will be kept and moved to unassigned.',
         'people.new': 'New Person',
         'people.unassigned': 'Unassigned',
+        'people.page.waitingFor': 'Waiting for {{name}}',
+        'people.page.discuss': 'To discuss with {{name}}',
+        'people.page.waitingEmpty': 'Nothing you are waiting for from {{name}}.',
+        'people.page.discussEmpty': 'No next actions or Inbox items with {{name}}.',
+        'people.page.open': 'Open the page for {{name}}',
+        'people.page.allTasks': 'All tasks',
         'settings.unassignedAreaColor': 'Unassigned color',
         'settings.unassignedAreaColorDesc': 'Used for tasks and projects without an area.',
         'contexts.empty': 'No contexts',
@@ -2148,6 +2154,10 @@ export const en: Record<string, string> = {
         'waiting.markDone': 'Mark Done',
         'waiting.empty': 'Nothing you\'re waiting on',
         'waiting.emptyHint': 'Park tasks here when the next move is someone else\'s — you\'ll see them until they clear.',
+        'waiting.since': 'Waiting since {{date}}',
+        'waiting.sinceToday': 'today',
+        'waiting.sinceOneDay': '1 day',
+        'waiting.sinceDays': '{{count}} days',
 
 
         'someday.title': 'Someday/Maybe',
