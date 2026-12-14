@@ -22,7 +22,7 @@ The NewApi lint gate fails the push when code calls an Android API newer than `m
 
 Lint reads only the Kotlin and Java code. It cannot see a guard in the JavaScript bundle, so put the `SDK_INT` check in Kotlin. For `java.util.Base64` use `kotlin.io.encoding.Base64`. For `java.time` use `java.util` calendars, as `HostCalendars.kt` does.
 
-The full Swift unit suite does not run per push. It needs about 3 hours of test time on one hosted runner.
+Every push or pull request that changes iOS code or the shared core (`ios_client`) runs the full Swift unit suite (about 3,950 tests) in the `ios-unit` job. It splits the suite by test across 5 hosted runners with `validate.sh --shard I/5`. A shard retries its failed tests once. A test that passes on the retry shows a "Flaky iOS unit test" warning on the run; a test that fails twice fails the job.
 
 ## Nightly
 
@@ -30,7 +30,6 @@ The full Swift unit suite does not run per push. It needs about 3 hours of test 
 
 | Job | What it checks |
 | --- | --- |
-| `ios-unit` | The full Swift unit suite (about 3,950 tests), split by test across 5 hosted runners with `validate.sh --shard I/5` |
 | `ios-archive` | An unsigned Release archive of the app; the archive must hold 5 bundles. The step summary records the archive time |
 | `android-play-release` | Unsigned Play AAB and APK, with the 16 KB native library alignment check |
 | `android-foss-release` | `build-foss-apk.sh` on a clean checkout with no locale set, as F-Droid and IzzyOnDroid rebuild it, then the 16 KB and no-Google-services checks |

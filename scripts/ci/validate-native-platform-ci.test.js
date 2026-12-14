@@ -423,12 +423,19 @@ test("native CI has no private Mac runner path", () => {
   }
 });
 
-test("nightly Swift unit shards cover every shard index exactly once", () => {
-  const workflow = parse(readFileSync(".github/workflows/native-nightly.yml", "utf8"));
+test("every iOS change runs the Swift unit shards, each shard index exactly once", () => {
+  const workflow = parse(readFileSync(".github/workflows/native-platform-ci.yml", "utf8"));
   const job = workflow.jobs["ios-unit"];
+  expect(job.if).toBe("needs.changes.outputs.ios_client == 'true'");
+  expect(job["runs-on"]).toBe("xcode-27");
+  expect(job.strategy["fail-fast"]).toBe(false);
+  expect(parse(readFileSync(".github/workflows/native-nightly.yml", "utf8")).jobs["ios-unit"]).toBeUndefined();
   const shards = job.strategy.matrix.shard;
   expect(shards).toEqual(shards.map((_, index) => index));
   const run = job.steps.find((step) => step.run?.includes("validate.sh --shard")).run;
   expect(run).toContain(`validate.sh --shard "\${{ matrix.shard }}/${shards.length}"`);
   expect(job.name).toContain(`of ${shards.length}`);
+  const validate = readFileSync("apps/ios-native/scripts/validate.sh", "utf8");
+  expect(validate).toContain("Retrying");
+  expect(validate).toContain("::warning title=Flaky iOS unit test::");
 });

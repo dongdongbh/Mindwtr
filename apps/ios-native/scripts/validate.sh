@@ -73,6 +73,15 @@ case "$mode" in
       | awk -v shard="$shard_index" -v count="$shard_count" '(NR - 1) % count == shard' | sed 's/\./\\./g' | paste -sd '|' -)"
     [ -n "$tests" ] || { echo "validate.sh: shard $shard_index/$shard_count has no tests" >&2; exit 1; }
     echo "Shard $shard_index/$shard_count runs $(tr '|' '\n' <<< "$tests" | wc -l | tr -d ' ') tests"
-    run_swift_test --skip-build "${swift_package[@]}" --filter "^($tests)\$"
+    log="$TMPDIR/shard-$shard_index.log"
+    if run_swift_test --skip-build "${swift_package[@]}" --filter "^($tests)\$" 2>&1 | tee "$log"; then exit 0; fi
+    failed="$(sed -nE "s/^.*Test Case '-\[(MindwtrNativeCoreTests)\.([A-Za-z0-9_]+) ([A-Za-z0-9_]+)\]' failed.*$/\1.\2\/\3/p" "$log" | sort -u)"
+    [ -n "$failed" ] || { echo "validate.sh: shard $shard_index/$shard_count failed with no failing test case" >&2; exit 1; }
+    echo "Retrying $(wc -l <<< "$failed" | tr -d ' ') failed tests once"
+    if run_swift_test --skip-build "${swift_package[@]}" --filter "^($(sed 's/\./\\./g' <<< "$failed" | paste -sd '|' -))\$"; then
+      while read -r name; do echo "::warning title=Flaky iOS unit test::$name failed, then passed on retry"; done <<< "$failed"
+      exit 0
+    fi
+    exit 1
     ;;
 esac
