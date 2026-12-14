@@ -253,7 +253,7 @@ export const frOverrides: Record<string, string> = {
         'nav.reference': 'Références',
         'nav.calendar': 'Calendrier',
         'nav.review': 'Revue',
-        'nav.agenda': 'Priorités du jour',
+        'nav.agenda': 'Priorités',
         'nav.settings': 'Paramètres',
         'nav.done': 'Terminé',
         'nav.archived': 'Archivé',
@@ -349,7 +349,7 @@ export const frOverrides: Record<string, string> = {
 
 
         'tab.inbox': 'Boîte de réception',
-        'tab.next': 'Priorités du jour',
+        'tab.next': 'Priorités',
         'tab.board': 'Tableau',
         'tab.menu': 'Menu',
         'tab.agenda': 'Priorités',
@@ -1699,7 +1699,7 @@ export const frOverrides: Record<string, string> = {
         'list.completedGroup.notCompleted': 'Non terminé',
 
 
-        'agenda.title': 'Priorités du jour',
+        'agenda.title': 'Priorités',
         'agenda.active': 'Éléments actifs',
         'agenda.collapseOtherSections': 'Focus uniquement',
         'agenda.expandOtherSections': 'Développer les sections',
