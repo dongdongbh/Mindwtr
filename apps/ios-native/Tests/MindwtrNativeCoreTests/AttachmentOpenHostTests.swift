@@ -824,6 +824,24 @@ final class AttachmentOpenHostTests: XCTestCase {
         await host.close()
     }
 
+    func testProjectMadeFromATaskOpensTheTaskFileThroughTheSharedAttachmentID() async throws {
+        let bytes = Data("plain".utf8), id = UUID().uuidString.lowercased()
+        let file = managed.appendingPathComponent(id + ".txt")
+        let shared = hashed285(id, uri: file.absoluteString, bytes: bytes)
+        try await seed([shared]); try seedProject([shared])
+        try bytes.write(to: file)
+        let identity = try inode(file), host = core(); _ = try await host.start()
+        let before = try rows(), projects = try projectRows()
+        let task = try await opened(host, [shared], id: id), project = try await projectOpened(host, id: id)
+        for answer in [task, project] {
+            XCTAssertEqual(answer["status"] as? String, "available")
+            XCTAssertEqual(try plannedURI285(answer), file.absoluteString)
+        }
+        XCTAssertEqual(try rows(), before); XCTAssertEqual(try projectRows(), projects)
+        XCTAssertEqual(try inode(file), identity); XCTAssertEqual(try Data(contentsOf: file), bytes)
+        await host.close()
+    }
+
     func testCandidateRelocatedHashlessRNFileNeedsItsOwnLeafAndRecordedSize() async throws {
         rnCandidate = true
         let container = try oldContainer285(), bytes = Data("plain".utf8)
