@@ -88,6 +88,8 @@ export const deOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Daten konnten nicht aktualisiert werden. Zeitraum prüfen und erneut versuchen.",
     'timeline.dateUndoConflict': "Die Daten wurden seit der Bearbeitung geändert. Rückgängig wurde übersprungen.",
     'task.statusMoveUndoConflict': "Die Aufgabe wurde nach dem Verschieben geändert. Rückgängig wurde übersprungen.",
+    'keybindings.redo': "Wiederholen",
+    'common.redoConflict': "Die Aufgabe wurde seit dem Rückgängigmachen geändert. Wiederholen wurde übersprungen.",
     'timeline.dateUndoFailed': "Datumsänderungen konnten nicht rückgängig gemacht werden. Erneut versuchen.",
     "timeline.reorderTask": "Aufgabe neu anordnen",
     "timeline.reorderProject": "Projekt neu anordnen",

@@ -6,9 +6,9 @@ import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } f
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import type { FoldAction } from '../../../lib/keyboard-view-commands';
 import { reportError } from '../../../lib/report-error';
-import { showUndoToast } from '../../../lib/undo-registry';
+import { settleUndo, showUndoToast } from '../../../lib/undo-registry';
 import { reopenTask, undoTaskCompletion } from '../../../lib/undo-task-completion';
-import { undoTaskStatusMoveOrReport } from '../../../lib/undo-task-status-move';
+import { statusMoveRedoPlan, undoTaskStatusMoveOrReport } from '../../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 import { requestTaskRowAction, type TaskRowAction } from '../../../lib/task-row-actions';
 import { copyTaskTitles } from '../../../lib/task-clipboard';
@@ -243,10 +243,12 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                 .then((result) => {
                     assertStoreActionSucceeded(result, 'Failed to change task status');
                     openProjectNextActionPrompt(task.id);
-                    showUndoToast(formatTaskMarkedDoneMessage(deps.t, task.title), () => {
-                        void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
-                            .catch((error) => reportError('Failed to undo task completion', error));
-                    }, deps.t);
+                    showUndoToast(
+                        formatTaskMarkedDoneMessage(deps.t, task.title),
+                        () => settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task completion'),
+                        deps.t,
+                        { taskIds: [task.id], redo: () => moveTask(task.id, 'done') },
+                    );
                 })
                 .catch((error) => reportError('Failed to change task status', error));
             selectNextAfterCompletion();
@@ -282,9 +284,12 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             void Promise.resolve(useTaskStore.getState().deleteTask(task.id))
                 .then((result) => {
                     assertStoreActionSucceeded(result, 'Failed to delete task');
-                    showUndoToast(translate('list.taskDeleted', 'Task deleted'), () => {
-                        void useTaskStore.getState().restoreTask(task.id);
-                    }, deps.t);
+                    showUndoToast(
+                        translate('list.taskDeleted', 'Task deleted'),
+                        () => useTaskStore.getState().restoreTask(task.id),
+                        deps.t,
+                        { taskIds: [task.id], redo: () => useTaskStore.getState().deleteTask(task.id) },
+                    );
                 })
                 .catch((error) => reportError('Failed to delete task', error));
         },
@@ -303,17 +308,13 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                         status === 'done'
                             ? formatTaskMarkedDoneMessage(deps.t, task.title)
                             : formatTaskMovedMessage(deps.t, task.title, status),
-                        () => {
-
-
-                            if (status === 'done') {
-                                void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
-                                    .catch((error) => reportError('Failed to undo task status change', error));
-                                return;
-                            }
-                            undoTaskStatusMoveOrReport(task.id, result.undo);
-                        },
+                        () => (status === 'done'
+                            ? settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task status change')
+                            : undoTaskStatusMoveOrReport(task.id, result.undo)),
                         deps.t,
+                        status === 'done'
+                            ? { taskIds: [task.id], redo: () => moveTask(task.id, status) }
+                            : statusMoveRedoPlan(task.id, status),
                     );
                 })
                 .catch((error) => reportError('Failed to change task status', error));

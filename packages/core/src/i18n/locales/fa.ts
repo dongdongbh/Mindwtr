@@ -100,6 +100,8 @@ export const faOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "به‌روزرسانی تاریخ‌ها ممکن نشد. بازه را بررسی کنید و دوباره تلاش کنید.",
     'timeline.dateUndoConflict': "تاریخ‌ها پس از ویرایش تغییر کرده‌اند. تغییر برگردانده نشد.",
     'task.statusMoveUndoConflict': "این کار پس از جابه‌جایی تغییر کرده است. تغییر برگردانده نشد.",
+    'keybindings.redo': "انجام دوباره",
+    'common.redoConflict': "کار پس از واگرد تغییر کرده است. انجام دوباره رد شد.",
     'timeline.dateUndoFailed': "بازگرداندن تاریخ‌ها ممکن نشد. دوباره تلاش کنید.",
     "timeline.reorderTask": "تغییر ترتیب کار",
     "timeline.reorderProject": "تغییر ترتیب پروژه",

@@ -70,9 +70,9 @@ import { usePomodoroStore } from '../store/pomodoro-store';
 import { dispatchContextsTokenSelection } from '../lib/contexts-view-state';
 import { reportError } from '../lib/report-error';
 import { logInfo } from '../lib/app-log';
-import { registerUndoableAction } from '../lib/undo-registry';
+import { registerUndoableAction, settleUndo } from '../lib/undo-registry';
 import { reopenTask, undoTaskCompletion } from '../lib/undo-task-completion';
-import { undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
+import { statusMoveRedoPlan, undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
 import { undoTaskToSection } from '../lib/undo-task-to-section';
 import { createSomedaySection } from '../lib/someday-section-actions';
 import { resolveNativeDateInputLocale } from '../lib/native-date-input-locale';
@@ -1032,10 +1032,10 @@ export const TaskItem = memo(function TaskItem({
         deleteTaskWithUndo(task.id, { t, onBeforeDelete: closeQuickEditSession });
     }, [closeQuickEditSession, t, task.id]);
     const handleTaskCompleted = useCallback((previousStatus: TaskStatus, wasFocusedToday: boolean) => {
-        const undo = registerUndoableAction(() => {
-            void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
-                .catch((error) => reportError('Failed to undo task completion', error));
-        });
+        const undo = registerUndoableAction(
+            () => settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task completion'),
+            { taskIds: [task.id], redo: () => trackInboxCompletion([task.id], () => useTaskStore.getState().moveTask(task.id, 'done')) },
+        );
         if (undoNotificationsEnabled) {
             showToast(
                 formatTaskMarkedDoneMessage(t, task.title),
@@ -1053,6 +1053,7 @@ export const TaskItem = memo(function TaskItem({
         t,
         task.id,
         task.title,
+        trackInboxCompletion,
         undoLabel,
         undoNotificationsEnabled,
     ]);
@@ -1147,7 +1148,10 @@ export const TaskItem = memo(function TaskItem({
                 } else if (nextStatus === 'next' && (previousStatus === 'someday' || previousStatus === 'waiting')) {
 
 
-                    const undo = registerUndoableAction(() => undoTaskStatusMoveOrReport(task.id, result.undo));
+                    const undo = registerUndoableAction(
+                        () => undoTaskStatusMoveOrReport(task.id, result.undo),
+                        statusMoveRedoPlan(task.id, 'next'),
+                    );
                     if (undoNotificationsEnabled) {
                         showToast(
                             formatTaskMovedMessage(t, task.title, 'next'),

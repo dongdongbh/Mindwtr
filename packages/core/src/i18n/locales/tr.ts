@@ -73,6 +73,8 @@ export const trOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Tarihler güncellenemedi. Tarih aralığını kontrol edip tekrar deneyin.",
     'timeline.dateUndoConflict': "Düzenlemeden sonra tarihler değişti. Geri alma atlandı.",
     'task.statusMoveUndoConflict': "Taşındıktan sonra görev değişti. Geri alma atlandı.",
+    'keybindings.redo': "Yinele",
+    'common.redoConflict': "Geri almadan sonra görev değişti. Yineleme atlandı.",
     'timeline.dateUndoFailed': "Tarih değişiklikleri geri alınamadı. Tekrar deneyin.",
     "timeline.reorderTask": "Görevi yeniden sırala",
     "timeline.reorderProject": "Projeyi yeniden sırala",

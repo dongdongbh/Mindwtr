@@ -6,7 +6,7 @@ import { isFlatpakRuntime, isLinuxRuntime, isTauriRuntime } from '../lib/runtime
 import { reportError } from '../lib/report-error';
 import { isImeComposing } from '../lib/ime';
 import { nextDensityMode } from '../lib/density';
-import { takeUndoableAction } from '../lib/undo-registry';
+import { takeRedoableAction, takeUndoableAction } from '../lib/undo-registry';
 import { logInfo, logWarn } from '../lib/app-log';
 import { useUiStore } from '../store/ui-store';
 import { saveStoredFullscreen } from '../lib/window-state';
@@ -601,6 +601,18 @@ export function KeybindingProvider({
             return true;
         };
 
+        const runUndo = (e: KeyboardEvent) => {
+            const undo = takeUndoableAction();
+            if (!undo) return;
+            e.preventDefault();
+            undo();
+        };
+        const runRedo = (e: KeyboardEvent) => {
+            const redo = takeRedoableAction();
+            if (!redo) return;
+            e.preventDefault();
+            redo();
+        };
         const handleVim = (e: KeyboardEvent) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === 'F11') {
@@ -682,6 +694,9 @@ export function KeybindingProvider({
                 case 'G':
                     e.preventDefault();
                     navigationScope?.selectLast();
+                    break;
+                case 'u':
+                    runUndo(e);
                     break;
                 case 'e':
                     e.preventDefault();
@@ -820,14 +835,9 @@ export function KeybindingProvider({
                     e.preventDefault();
                     if (!projectListOwnsFocus) scope?.deleteSelected();
                     break;
-                case 'z': {
-                    const undo = takeUndoableAction();
-                    if (undo) {
-                        e.preventDefault();
-                        undo();
-                    }
+                case 'z':
+                    runUndo(e);
                     break;
-                }
                 case 'Enter':
                     if (e.shiftKey && (!hasInteractiveFocus() || hasTaskRowFocus())) {
                         e.preventDefault();
@@ -969,8 +979,12 @@ export function KeybindingProvider({
                 navigateHistory(e.button === 3 ? -1 : 1, isWryGtkMouseRelease ? 'gtk-mouse' : 'mouse');
             }
         };
+        const isVimReloadKey = (e: KeyboardEvent) => (
+            style === 'vim' && e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'r'
+        );
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.defaultPrevented || isImeComposing(e)) return;
+            if (isVimReloadKey(e)) e.preventDefault();
             if (onNavigateHistory && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
                 const back = e.altKey ? e.key === 'ArrowLeft' : e.key === 'BrowserBack';
                 const forward = e.altKey ? e.key === 'ArrowRight' : e.key === 'BrowserForward';
@@ -1053,12 +1067,14 @@ export function KeybindingProvider({
                 onNavigate('settings');
                 return;
             }
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z' && !isEditableTarget(e.target)) {
-                const undo = takeUndoableAction();
-                if (undo) {
-                    e.preventDefault();
-                    undo();
-                }
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z' && !isEditableTarget(e.target)) {
+                if (e.shiftKey) runRedo(e);
+                else runUndo(e);
+                return;
+            }
+            if (isVimReloadKey(e) && !isEditableTarget(e.target)) {
+                const redo = takeRedoableAction();
+                redo?.();
                 return;
             }
             const reorderDirection = reorderShortcutDirection(e, style, isMac);

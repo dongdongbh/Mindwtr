@@ -26,9 +26,9 @@ import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { resolveNativeDateInputLocale } from '../../lib/native-date-input-locale';
 import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { reportError } from '../../lib/report-error';
-import { registerUndoableAction } from '../../lib/undo-registry';
+import { registerUndoableAction, settleUndo } from '../../lib/undo-registry';
 import { undoTaskCompletion } from '../../lib/undo-task-completion';
-import { undoTaskStatusMoveOrReport } from '../../lib/undo-task-status-move';
+import { statusMoveRedoPlan, undoTaskStatusMoveOrReport } from '../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from './ProjectNextActionPromptHost';
 import { useUiStore } from '../../store/ui-store';
 import { runAfterTaskEditExit } from './task-edit-session';
@@ -64,9 +64,10 @@ export function deleteTaskWithUndo(
 ): void {
     onBeforeDelete?.();
     void useTaskStore.getState().deleteTask(taskId);
-    const undo = registerUndoableAction(() => {
-        void useTaskStore.getState().restoreTask(taskId);
-    });
+    const undo = registerUndoableAction(
+        () => useTaskStore.getState().restoreTask(taskId),
+        { taskIds: [taskId], redo: () => useTaskStore.getState().deleteTask(taskId) },
+    );
     if (useTaskStore.getState().settings?.undoNotificationsEnabled === false) return;
     useUiStore.getState().showToast(
 
@@ -336,14 +337,14 @@ export function useTaskQuickActionMenuProps(
                     throw new Error(result.error || 'Failed to change task status');
                 }
                 if (nextStatus === 'done') openProjectNextActionPrompt(task.id);
-                const undo = registerUndoableAction(() => {
-                    if (nextStatus === 'done') {
-                        void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
-                            .catch((error) => reportError('Failed to undo task status change', error));
-                        return;
-                    }
-                    undoTaskStatusMoveOrReport(task.id, result.undo);
-                });
+                const undo = registerUndoableAction(
+                    () => (nextStatus === 'done'
+                        ? settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task status change')
+                        : undoTaskStatusMoveOrReport(task.id, result.undo)),
+                    nextStatus === 'done'
+                        ? { taskIds: [task.id], redo: () => useTaskStore.getState().moveTask(task.id, nextStatus) }
+                        : statusMoveRedoPlan(task.id, nextStatus),
+                );
                 if (useTaskStore.getState().settings?.undoNotificationsEnabled === false) return;
                 useUiStore.getState().showToast(
                     nextStatus === 'done'

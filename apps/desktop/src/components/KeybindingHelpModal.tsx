@@ -77,6 +77,7 @@ export function KeybindingHelpModal({
         { keys: `${primary}+Shift+D`, labelKey: 'keybindings.list.toggleDetails' },
         { keys: `${primary}+Shift+C`, labelKey: 'keybindings.list.toggleDensity' },
         { keys: `${primary}+Z`, labelKey: 'keybindings.undo', fallbackLabel: 'Undo last complete/delete' },
+        { keys: `${primary}+Shift+Z`, labelKey: 'keybindings.redo', fallbackLabel: 'Redo' },
         { keys: 'F11', labelKey: 'keybindings.toggleFullscreen' },
         ...(appLockEnabled ? [{ keys: `${primary}+Shift+L`, labelKey: 'appLock.lockNow' }] : []),
     ];
@@ -119,6 +120,8 @@ export function KeybindingHelpModal({
         { keys: 'dd', labelKey: 'keybindings.list.delete' },
         { keys: 'yy', labelKey: 'keybindings.list.copyTitle' },
         { keys: 'yi', labelKey: 'keybindings.list.copyWithDescription' },
+        { keys: 'u', labelKey: 'keybindings.undo', fallbackLabel: 'Undo last complete/delete' },
+        { keys: 'Ctrl+R', labelKey: 'keybindings.redo', fallbackLabel: 'Redo' },
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
         { keys: 'Insert', labelKey: 'keybindings.list.newTask', fallbackLabel: 'Focus add-task input' },
         { keys: 'za / zo / zc', labelKey: 'keybindings.list.foldSection', fallbackLabel: "Fold or unfold the selected task's section" },

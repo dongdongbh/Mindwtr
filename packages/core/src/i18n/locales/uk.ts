@@ -115,6 +115,8 @@ export const ukOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Не вдалося оновити дати. Перевірте період і спробуйте ще раз.",
     'timeline.dateUndoConflict': "Дати змінилися після редагування. Скасування пропущено.",
     'task.statusMoveUndoConflict': "Завдання змінилося після переміщення. Скасування пропущено.",
+    'keybindings.redo': "Повторити",
+    'common.redoConflict': "Завдання змінилося після скасування. Повтор пропущено.",
     'timeline.dateUndoFailed': "Не вдалося скасувати зміну дат. Спробуйте ще раз.",
     "timeline.reorderTask": "Змінити порядок завдання",
     "timeline.reorderProject": "Змінити порядок проєкту",

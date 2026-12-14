@@ -97,6 +97,8 @@ export const huOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "A dátumok nem frissíthetők. Ellenőrizze az időszakot, és próbálja újra.",
     'timeline.dateUndoConflict': "A dátumok azóta megváltoztak. A visszavonás kimaradt.",
     'task.statusMoveUndoConflict': "A feladat az áthelyezés óta megváltozott. A visszavonás kimaradt.",
+    'keybindings.redo': "Újra",
+    'common.redoConflict': "A feladat a visszavonás óta megváltozott. Az újra végrehajtás kimaradt.",
     'timeline.dateUndoFailed': "A dátumváltozások nem vonhatók vissza. Próbálja újra.",
     "timeline.reorderTask": "Feladat átrendezése",
     "timeline.reorderProject": "Projekt átrendezése",

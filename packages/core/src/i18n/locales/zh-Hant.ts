@@ -90,6 +90,8 @@ export const zhHant: Record<string, string> = {
     'timeline.dateEditFailed': "無法更新日期。請檢查日期範圍後重試。",
     'timeline.dateUndoConflict': "日期在本次編輯後發生變更，已略過復原。",
     'task.statusMoveUndoConflict': "任務在移動後發生變更，已略過復原。",
+    'keybindings.redo': "重做",
+    'common.redoConflict': "復原後任務已變更，已略過重做。",
     'timeline.dateUndoFailed': "無法復原日期變更。請重試。",
     "timeline.reorderTask": "調整任務順序",
     "timeline.reorderProject": "調整專案順序",

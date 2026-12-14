@@ -76,6 +76,8 @@ export const arOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "تعذر تحديث التواريخ. تحقق من النطاق وحاول مجددًا.",
     'timeline.dateUndoConflict': "تغيرت التواريخ بعد التعديل. لم يتم التراجع.",
     'task.statusMoveUndoConflict': "تغيرت المهمة بعد النقل. لم يتم التراجع.",
+    'keybindings.redo': "إعادة",
+    'common.redoConflict': "تغيرت المهمة بعد التراجع. لم تتم الإعادة.",
     'timeline.dateUndoFailed': "تعذر التراجع عن التواريخ. حاول مجددًا.",
     "timeline.reorderTask": "إعادة ترتيب المهمة",
     "timeline.reorderProject": "إعادة ترتيب المشروع",

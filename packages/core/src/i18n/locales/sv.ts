@@ -100,6 +100,8 @@ export const svOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Det gick inte att uppdatera datumen. Kontrollera intervallet och försök igen.",
     'timeline.dateUndoConflict': "Datumen har ändrats sedan redigeringen. Ångra hoppades över.",
     'task.statusMoveUndoConflict': "Uppgiften har ändrats sedan flytten. Ångra hoppades över.",
+    'keybindings.redo': "Gör om",
+    'common.redoConflict': "Uppgiften har ändrats sedan ångringen. Gör om hoppades över.",
     'timeline.dateUndoFailed': "Det gick inte att ångra datumändringarna. Försök igen.",
     "timeline.reorderTask": "Ändra uppgiftens ordning",
     "timeline.reorderProject": "Ändra projektets ordning",

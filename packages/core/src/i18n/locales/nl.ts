@@ -114,6 +114,8 @@ export const nlOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "De datums konden niet worden bijgewerkt. Controleer de periode en probeer opnieuw.",
     'timeline.dateUndoConflict': "De datums zijn sinds deze wijziging veranderd. Ongedaan maken is overgeslagen.",
     'task.statusMoveUndoConflict': "De taak is sinds het verplaatsen veranderd. Ongedaan maken is overgeslagen.",
+    'keybindings.redo': "Opnieuw",
+    'common.redoConflict': "De taak is sinds het ongedaan maken veranderd. Opnieuw uitvoeren is overgeslagen.",
     'timeline.dateUndoFailed': "De datumwijzigingen konden niet ongedaan worden gemaakt. Probeer opnieuw.",
     "timeline.reorderTask": "Taak opnieuw ordenen",
     "timeline.reorderProject": "Project opnieuw ordenen",

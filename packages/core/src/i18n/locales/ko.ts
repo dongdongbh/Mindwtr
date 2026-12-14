@@ -51,6 +51,8 @@ export const koOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "날짜를 업데이트하지 못했습니다. 날짜 범위를 확인하고 다시 시도하세요.",
     'timeline.dateUndoConflict': "편집 후 날짜가 변경되어 실행 취소를 건너뛰었습니다.",
     'task.statusMoveUndoConflict': "이동 후 작업이 변경되어 실행 취소를 건너뛰었습니다.",
+    'keybindings.redo': "다시 실행",
+    'common.redoConflict': "실행 취소 후 작업이 변경되어 다시 실행을 건너뛰었습니다.",
     'timeline.dateUndoFailed': "날짜 변경을 취소하지 못했습니다. 다시 시도하세요.",
     "timeline.reorderTask": "작업 순서 변경",
     "timeline.reorderProject": "프로젝트 순서 변경",

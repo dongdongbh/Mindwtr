@@ -95,6 +95,8 @@ export const daOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Kunne ikke opdatere datoerne. Kontroller intervallet og prøv igen.",
     'timeline.dateUndoConflict': "Datoerne er ændret siden redigeringen. Fortryd blev sprunget over.",
     'task.statusMoveUndoConflict': "Opgaven er ændret efter flytningen. Fortryd blev sprunget over.",
+    'keybindings.redo': "Gentag",
+    'common.redoConflict': "Opgaven er ændret siden fortrydelsen. Gentag blev sprunget over.",
     'timeline.dateUndoFailed': "Kunne ikke fortryde datoændringerne. Prøv igen.",
     "timeline.reorderTask": "Omarranger opgave",
     "timeline.reorderProject": "Omarranger projekt",

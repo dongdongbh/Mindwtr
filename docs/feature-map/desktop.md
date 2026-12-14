@@ -362,12 +362,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Checks: `e2e/timeline-ordering.spec.ts`, `apps/desktop/src/components/Layout.test.tsx`, `apps/desktop/src/components/views/ProjectsView.test.tsx`, `apps/desktop/src/components/views/BoardView.test.tsx`, `apps/desktop/src/components/views/ContextsView.test.tsx`
 - Notes: Dropping on History marks the task done. Dropping on a project or area is a Move and keeps the status. Rows cannot be dragged while editing, expanded, or in selection mode.
 
-## Undo
+## Undo and redo
 
 - Reach: The toast after a complete, delete, or move shows Undo. Settings › General › Input › Undo notifications.
-- Shortcuts: `Ctrl+Z` (`Cmd+Z`) outside text fields. `z` (Standard).
+- Shortcuts: `Ctrl+Z` (`Cmd+Z`) undo and `Ctrl+Shift+Z` (`Cmd+Shift+Z`) redo, outside text fields, in every style. `z` undo (Standard). `u` undo and `Ctrl+R` redo (Vim; `Ctrl+R` never reloads the window there).
+- Redo: one step, like undo. After an undo, redo runs the original action again through the store (complete, status change, delete, bulk delete), then offers Undo again. Any new undoable action drops the redo, and so does any other local edit (an editor save, a drag, a settings change), because each one moves the store's `lastDataChangeAt`. Redo refuses with "The task changed since the undo. Redo was skipped." when a task's revision changed after the undo. Undos for projects, sections, calendar and timeline dates, context drops, checklist moves, cancellations and Someday sections offer no redo.
 - Code: `apps/desktop/src/components/ToastHost.tsx`, `apps/desktop/src/lib/undo-registry.ts`
-- Checks: `e2e/someday-sections.spec.ts`, `apps/desktop/src/components/ToastHost.test.tsx`
+- Checks: `e2e/someday-sections.spec.ts`, `apps/desktop/src/components/ToastHost.test.tsx`, `apps/desktop/src/lib/undo-registry.test.ts`, the redo cases in `apps/desktop/src/contexts/keybinding-context.test.tsx`
 
 ## Daily Review
 

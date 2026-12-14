@@ -263,6 +263,8 @@ export const en: Record<string, string> = {
         'timeline.dateEditFailed': "Could not update dates. Check the date range and try again.",
         'timeline.dateUndoConflict': "Dates changed since this edit. Undo was skipped.",
         'task.statusMoveUndoConflict': "The task changed after the move. Undo was skipped.",
+        'keybindings.redo': "Redo",
+        'common.redoConflict': "The task changed since the undo. Redo was skipped.",
         'timeline.dateUndoFailed': "Could not undo date changes. Try again.",
         "timeline.reorderTask": "Reorder task",
         "timeline.reorderProject": "Reorder project",

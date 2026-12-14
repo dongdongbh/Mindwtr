@@ -8,6 +8,7 @@ import { useTaskListScope } from '../components/views/list/task-list-scope';
 import { KeybindingProvider, TOGGLE_PROJECTS_PANEL_EVENT } from './keybinding-context';
 import { useKeybindings } from './keybinding-context';
 import { useUiStore } from '../store/ui-store';
+import { clearUndoableAction, registerUndoableAction, takeUndoableAction } from '../lib/undo-registry';
 import { AREA_FILTER_ALL } from '@mindwtr/core';
 import {
     GLOBAL_QUICK_ADD_SHORTCUT_ALTERNATE_N,
@@ -1855,5 +1856,106 @@ describe('KeybindingProvider (standard)', () => {
         fireEvent.keyDown(window, { key: 'z' });
 
         expect(restoreTask).toHaveBeenCalledWith('1');
+    });
+});
+
+describe('KeybindingProvider redo', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const armRedo = async () => {
+        const redo = vi.fn(async () => ({ success: true }));
+        registerUndoableAction(async () => ({ success: true }), { taskIds: [], redo });
+        takeUndoableAction()?.();
+        await settle();
+        return redo;
+    };
+    const renderStyle = (style: 'vim' | 'emacs' | 'standard') => {
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: style } }));
+        return render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <DummyList />
+                    <input aria-label="Field" />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+    };
+
+    beforeEach(() => clearUndoableAction());
+
+    it.each([
+        ['vim', { ctrlKey: true }],
+        ['emacs', { ctrlKey: true }],
+        ['standard', { ctrlKey: true }],
+        ['standard', { metaKey: true }],
+    ] as const)('redoes with Shift+Z and the primary modifier in %s style', async (style, modifier) => {
+        renderStyle(style);
+        const redo = await armRedo();
+
+        const handled = !fireEvent.keyDown(window, { key: 'Z', code: 'KeyZ', shiftKey: true, ...modifier });
+        await settle();
+
+        expect(handled).toBe(true);
+        expect(redo).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves Ctrl+Shift+Z to a text field', async () => {
+        const { getByLabelText } = renderStyle('standard');
+        const redo = await armRedo();
+        const field = getByLabelText('Field');
+        field.focus();
+
+        fireEvent.keyDown(field, { key: 'Z', code: 'KeyZ', shiftKey: true, ctrlKey: true });
+        await settle();
+
+        expect(redo).not.toHaveBeenCalled();
+    });
+
+    it('undoes with u in Vim style only', () => {
+        renderStyle('vim');
+        const undo = vi.fn();
+        registerUndoableAction(undo);
+
+        fireEvent.keyDown(window, { key: 'u' });
+
+        expect(undo).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not undo with u in Standard style', () => {
+        renderStyle('standard');
+        const undo = vi.fn();
+        registerUndoableAction(undo);
+
+        fireEvent.keyDown(window, { key: 'u' });
+
+        expect(undo).not.toHaveBeenCalled();
+    });
+
+    it('redoes with Ctrl+R in Vim style and never lets it reload the window', async () => {
+        renderStyle('vim');
+        expect(fireEvent.keyDown(window, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(false);
+        const redo = await armRedo();
+
+        expect(fireEvent.keyDown(window, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(false);
+        await settle();
+
+        expect(redo).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps Vim Ctrl+R from reloading inside a text field without redoing there', async () => {
+        const { getByLabelText } = renderStyle('vim');
+        const redo = await armRedo();
+        const field = getByLabelText('Field');
+        field.focus();
+
+        expect(fireEvent.keyDown(field, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(false);
+        await settle();
+
+        expect(redo).not.toHaveBeenCalled();
+    });
+
+    it('leaves Ctrl+R alone in Standard style', () => {
+        renderStyle('standard');
+
+        expect(fireEvent.keyDown(window, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(true);
     });
 });

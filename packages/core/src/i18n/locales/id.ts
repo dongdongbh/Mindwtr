@@ -260,6 +260,8 @@ export const idOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Tidak dapat memperbarui tanggal. Periksa rentang tanggal lalu coba lagi.",
     'timeline.dateUndoConflict': "Tanggal telah berubah sejak pengeditan ini. Urungkan dilewati.",
     'task.statusMoveUndoConflict': "Tugas telah berubah sejak dipindahkan. Urungkan dilewati.",
+    'keybindings.redo': "Ulangi",
+    'common.redoConflict': "Tugas berubah sejak diurungkan. Ulangi dilewati.",
     'timeline.dateUndoFailed': "Tidak dapat mengurungkan perubahan tanggal. Coba lagi.",
     "timeline.reorderTask": "Urutkan ulang tugas",
     "timeline.reorderProject": "Urutkan ulang proyek",

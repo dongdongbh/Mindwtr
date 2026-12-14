@@ -90,6 +90,8 @@ export const zhHans: Record<string, string> = {
     'timeline.dateEditFailed': "无法更新日期。请检查日期范围后重试。",
     'timeline.dateUndoConflict': "日期在本次编辑后发生更改，已跳过撤销。",
     'task.statusMoveUndoConflict': "任务在移动后发生更改，已跳过撤销。",
+    'keybindings.redo': "重做",
+    'common.redoConflict': "撤销后任务已更改，已跳过重做。",
     'timeline.dateUndoFailed': "无法撤销日期更改。请重试。",
     "timeline.reorderTask": "调整任务顺序",
     "timeline.reorderProject": "调整项目顺序",

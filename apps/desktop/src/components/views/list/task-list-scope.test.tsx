@@ -3,7 +3,7 @@ import { useTaskStore } from '@mindwtr/core';
 import type { Task } from '@mindwtr/core';
 
 import { useUiStore } from '../../../store/ui-store';
-import { takeUndoableAction, clearUndoableAction } from '../../../lib/undo-registry';
+import { takeRedoableAction, takeUndoableAction, clearUndoableAction } from '../../../lib/undo-registry';
 import { createTaskListScope, type TaskListScopeDeps } from './task-list-scope';
 
 type ShowToast = ReturnType<typeof useUiStore.getState>['showToast'];
@@ -333,6 +333,40 @@ describe.each(SCOPE_CASES)('createTaskListScope — $name', ({ extraDeps }) => {
 
         await vi.waitFor(() => expect(showToast).toHaveBeenLastCalledWith('The task changed after the move. Undo was skipped.', 'error'));
         expect(useTaskStore.getState()._tasksById.get('1')).toMatchObject({ title: 'Edited after the move', status: 'reference' });
+    });
+
+    it('redoes a status chord move after its undo, and the next undo restores what the redo cleared', async () => {
+        const rich = makeTask('1', { dueDate: '2027-01-20', priority: 'high', rev: 1 });
+        tasks = [rich];
+        setStore({ moveTask: realStore.moveTask, updateTask: realStore.updateTask, _allTasks: [rich] });
+        const stored = () => useTaskStore.getState()._tasksById.get('1');
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+        build().setStatusSelected?.('reference');
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
+        firstToastAction().onClick();
+        await vi.waitFor(() => expect(stored()).toMatchObject({ status: 'next', dueDate: '2027-01-20' }));
+        await settle();
+        takeRedoableAction()?.();
+        await vi.waitFor(() => expect(stored()).toMatchObject({ status: 'reference', dueDate: undefined }));
+        await settle();
+        takeUndoableAction()?.();
+        await vi.waitFor(() => expect(stored()).toMatchObject({ status: 'next', dueDate: '2027-01-20', priority: 'high' }));
+    });
+
+    it('redoes a delete after its undo', async () => {
+        const deleteTask = vi.fn(async () => ({ success: true }));
+        const restoreTask = vi.fn(async () => ({ success: true }));
+        setStore({ deleteTask, restoreTask });
+        const scope = build();
+
+        scope.deleteSelected();
+        await vi.waitFor(() => expect(deleteTask).toHaveBeenCalledTimes(1));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        takeUndoableAction()?.();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        takeRedoableAction()?.();
+        await vi.waitFor(() => expect(deleteTask).toHaveBeenCalledTimes(2));
     });
 
     it('ignores the status chord when the task is already in that status', () => {

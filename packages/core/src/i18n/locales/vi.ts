@@ -61,6 +61,8 @@ export const viOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Không thể cập nhật ngày. Kiểm tra khoảng ngày và thử lại.",
     'timeline.dateUndoConflict': "Ngày đã thay đổi sau khi chỉnh sửa. Đã bỏ qua hoàn tác.",
     'task.statusMoveUndoConflict': "Công việc đã thay đổi sau khi di chuyển. Đã bỏ qua hoàn tác.",
+    'keybindings.redo': "Làm lại",
+    'common.redoConflict': "Công việc đã thay đổi sau khi hoàn tác. Đã bỏ qua làm lại.",
     'timeline.dateUndoFailed': "Không thể hoàn tác thay đổi ngày. Hãy thử lại.",
     "timeline.reorderTask": "Sắp xếp lại nhiệm vụ",
     "timeline.reorderProject": "Sắp xếp lại dự án",

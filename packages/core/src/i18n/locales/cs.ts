@@ -57,6 +57,8 @@ export const csOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Data nelze aktualizovat. Zkontrolujte rozsah a zkuste znovu.",
     'timeline.dateUndoConflict': "Data se od úpravy změnila. Změna nebyla vrácena.",
     'task.statusMoveUndoConflict': "Úkol se po přesunu změnil. Změna nebyla vrácena.",
+    'keybindings.redo': "Znovu",
+    'common.redoConflict': "Úkol se od vrácení změnil. Opakování bylo přeskočeno.",
     'timeline.dateUndoFailed': "Změnu dat nelze vrátit. Zkuste to znovu.",
     "timeline.reorderTask": "Změnit pořadí úkolu",
     "timeline.reorderProject": "Změnit pořadí projektu",

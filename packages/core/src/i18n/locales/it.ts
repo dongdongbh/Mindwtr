@@ -136,6 +136,8 @@ export const itOverrides: Record<string, string> = {
     'timeline.dateEditFailed': "Impossibile aggiornare le date. Controlla l’intervallo e riprova.",
     'timeline.dateUndoConflict': "Le date sono cambiate dopo questa modifica. Annullamento saltato.",
     'task.statusMoveUndoConflict': "L'attività è cambiata dopo lo spostamento. Annullamento saltato.",
+    'keybindings.redo': "Ripeti",
+    'common.redoConflict': "L'attività è cambiata dopo l'annullamento. Ripristino saltato.",
     'timeline.dateUndoFailed': "Impossibile annullare le modifiche alle date. Riprova.",
     "timeline.reorderTask": "Riordina attività",
     "timeline.reorderProject": "Riordina progetto",

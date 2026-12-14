@@ -77,6 +77,18 @@ describe('KeybindingHelpModal', () => {
         expect(queryByText(/Shift\+J/)).not.toBeInTheDocument();
     });
 
+    it.each(['vim', 'standard', 'emacs'] as const)('lists redo in %s help', (style) => {
+        const { getByText, queryByText } = renderModal(style);
+        const primary = /mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl';
+        expect(getByText(`${primary}+Shift+Z`).parentElement).toHaveTextContent('Redo');
+        if (style === 'vim') {
+            expect(getByText('u').parentElement).toHaveTextContent('Undo last complete/delete');
+            expect(getByText('Ctrl+R').parentElement).toHaveTextContent('Redo');
+        } else {
+            expect(queryByText('Ctrl+R')).not.toBeInTheDocument();
+        }
+    });
+
     it('shows Standard focus and rename shortcuts', () => {
         const { getByText } = renderModal('standard');
 
