@@ -404,6 +404,7 @@ const technicalTermsByKey: Record<string, readonly string[]> = {
     'settings.localApiTokenDesc': ['Authorization'],
     'settings.networkProxyInvalid': ['http(s)'],
     'settings.calendarChooseLocalFile': ['.ics'],
+    'settings.fileSyncHowToIos': ['ownCloud', 'Nextcloud'],
     'settings.cloudRememberTokenHint': ['localStorage'],
     'settings.obsidianDataviewMetadataHint': ['project::', 'context::', 'due::', 'scheduled::', 'priority::', 'estimate::'],
     'settings.obsidianMissingMarker': ['.obsidian'],
