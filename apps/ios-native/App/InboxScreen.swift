@@ -3165,7 +3165,7 @@ struct TaskCard: View {
                 checklistView = view
             } catch is CancellationError {} catch {
                 guard !Task.isCancelled, checklistReadID == readID, checklistExpanded, identity == checklistIdentity else { return }
-                checklistError = error.localizedDescription
+                checklistError = model.userMessage(error)
             }
         }
     }

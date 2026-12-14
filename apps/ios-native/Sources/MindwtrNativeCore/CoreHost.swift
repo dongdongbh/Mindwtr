@@ -27147,6 +27147,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-ordinary-project-next-action", tokens: ["completionSource", "outcome", "scope"])
         case "Native iOS Preview task completion saved":
             valid = Self.clientDiagnostic(context, "v1.3.9/preview-mark-done", fixed: ["platform": "ios", "outcome": "saved"])
+        case "Native iOS error message replaced":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-error-message-localized", tokens: ["code", "type"])
         case "Native iOS host read refused":
             valid = Set(context.keys) == ["level", "method", "code"] && context["level"] as? String == "warn"
                 && Self.clientDiagnostic(["releaseCheck": "", "method": context["method"] as Any, "code": context["code"] as Any], "", tokens: ["method", "code"])

@@ -2012,6 +2012,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var trash: CoreObject = [:]
     private(set) var trashCurrent = false
     private(set) var trashError: String?
+    @ObservationIgnored private var trashReadStaleRevision = false
     private var trashRestoreRequest: (project: Bool, json: String)?
     private(set) var trashSelectionMode = false
     private(set) var trashSelectedTaskIDs: [String] = []
@@ -2070,7 +2071,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var theme: CoreObject = [:]
     private(set) var area: CoreObject = [:] { didSet { dropCapturePreread() } }
     private var rowSwipeLanguageGeneration = 0
-    private(set) var strings: CoreObject = [:] { didSet { rowSwipeLanguageGeneration += 1; registerReminderActionTitles() } }
+    private(set) var strings: CoreObject = [:] {
+        didSet {
+            rowSwipeLanguageGeneration += 1
+            registerReminderActionTitles()
+            translatedTexts = Set(strings.values.compactMap { $0 as? String })
+        }
+    }
+    @ObservationIgnored private var translatedTexts: Set<String> = []
+    @ObservationIgnored private var lastReplacedErrorLog: (code: String, type: String, at: Date)?
     private(set) var currentLanguage = "" {
         didSet { if currentLanguage != oldValue { retireReviewAI(); retireProcessInboxAI(); retireTaskAI(clearOptions: true); retireCaptureCopilot(clearApplied: false); dropCapturePreread() } }
     }
@@ -2193,6 +2202,38 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func operationBusy(shown: Bool) -> Bool { shown ? busyShown : busy }
+
+    func userMessage(_ failure: Error) -> String {
+        let raw = failure.localizedDescription
+        let prefix = String(raw.prefix { $0 != ":" })
+        let code = prefix.range(of: "^[A-Z][A-Z_]+$", options: .regularExpression) == nil ? nil : prefix
+        let detail = code.map { String(raw.dropFirst($0.count + 1).drop(while: { $0 == " " })) } ?? raw
+        let english = currentLanguage.isEmpty || currentLanguage == "en"
+        if translatedTexts.contains(detail) || (code == nil && english && !raw.isEmpty) { return detail }
+        logReplacedErrorMessage(code: code ?? "unknown", type: String(describing: type(of: failure)))
+        let generic = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
+        return Self.shownErrorReason(detail).map { generic + " (" + $0 + ")" } ?? generic
+    }
+
+    nonisolated static func shownErrorReason(_ detail: String) -> String? {
+        let reason = String(detail.split(whereSeparator: \.isNewline).first ?? "").trimmingCharacters(in: .whitespaces)
+        guard !reason.isEmpty, reason.count <= 160, !reason.contains(where: { "/\\@".contains($0) }) else { return nil }
+        return reason
+    }
+
+    private func logReplacedErrorMessage(code: String, type: String) {
+        let typeToken = type.range(of: "^[A-Za-z][A-Za-z0-9_]{0,63}$", options: .regularExpression) == nil ? "other" : type
+        let now = Date()
+        if let last = lastReplacedErrorLog, last.code == code, last.type == typeToken, now.timeIntervalSince(last.at) < 1 { return }
+        lastReplacedErrorLog = (code, typeToken, now)
+        guard let currentHost = host else { return }
+        Task {
+            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                "Native iOS error message replaced",
+                try self.json(["releaseCheck": "v1.4.1/ios-error-message-localized", "code": code, "type": typeToken]),
+            ]))
+        }
+    }
 
     private func refusalLogged<Value>(_ method: String, _ run: () async throws -> Value) async -> Value? {
         do { return try await run() } catch is CancellationError { return nil } catch {
@@ -5344,7 +5385,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
                 requireSettingsSyncRestart(owner.host)
                 if taskRecoverySession == owner.session, viewedTaskID == owner.taskID { taskAttachmentState = .interrupted }
-            } else if scope() { taskAttachmentError = error.localizedDescription }
+            } else if scope() { taskAttachmentError = self.userMessage(error) }
         }
     }
 
@@ -5413,7 +5454,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if taskFileImportAdmission == admission, host === currentHost,
                taskRecoverySession == session, viewedTaskID == taskID, !Task.isCancelled {
-                taskAttachmentError = error.localizedDescription
+                taskAttachmentError = self.userMessage(error)
                 try? await readTaskAttachmentInventory(currentHost)
             }
             return nil
@@ -5465,7 +5506,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             source = selection
         case .failure(let failure):
             let value = failure as NSError
-            if value.domain != NSCocoaErrorDomain || value.code != NSUserCancelledError { taskAttachmentError = failure.localizedDescription }
+            if value.domain != NSCocoaErrorDomain || value.code != NSUserCancelledError { taskAttachmentError = self.userMessage(failure) }
             cancelTaskFileImport()
             return
         }
@@ -5520,7 +5561,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if host === claim.host {
 
                     taskAttachmentState = .interrupted
-                    taskAttachmentError = error.localizedDescription
+                    taskAttachmentError = self.userMessage(error)
                     taskRecoveryGateVisible = !taskPresented
                 }
             }
@@ -5556,7 +5597,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             Task { [currentHost] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "remove") }
         } catch {
             taskAttachmentState = .interrupted
-            taskAttachmentError = error.localizedDescription
+            taskAttachmentError = self.userMessage(error)
         }
     }
 
@@ -5623,9 +5664,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentSavedResult = try? decode(pending.resultJSON)
             taskAttachmentSavedHost = currentHost
             taskAttachmentState = .savedCleanup
-            taskAttachmentError = pending.localizedDescription
+            taskAttachmentError = self.userMessage(pending)
         } catch {
-            taskAttachmentError = error.localizedDescription
+            taskAttachmentError = self.userMessage(error)
         }
     }
 
@@ -5643,7 +5684,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskRecoveryGateVisible = false
             taskAttachmentError = nil
             if taskPresented { dismissTask() }
-        } catch { taskAttachmentError = error.localizedDescription }
+        } catch { taskAttachmentError = self.userMessage(error) }
     }
 
     private func acceptTaskAttachmentSave(_ result: CoreObject, request: String, currentHost: CoreHost) async throws {
@@ -5753,7 +5794,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               taskRecoverySnapshot == nil else { return }
         if taskOwnedMenuSelection != nil {
             do { try await prepareReleasedTaskMenuPresentation() }
-            catch { taskAttachmentError = error.localizedDescription; return }
+            catch { taskAttachmentError = self.userMessage(error); return }
         } else if taskPresented, !receipt.text("sessionID").isEmpty {
             guard viewedTaskID == receipt.object("result").text("id"),
                   taskRecoverySession == receipt.text("sessionID") else { return }
@@ -5797,7 +5838,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
         do { try await prepareReleasedTaskMenuPresentation() }
-        catch { taskAttachmentError = error.localizedDescription; return }
+        catch { taskAttachmentError = self.userMessage(error); return }
         guard taskPresented, viewedTaskID == selection.taskID, !taskEditor.isEmpty,
               !taskEditor.flag("readOnly"), !busy, !retryNeeded, selectedSurface == selection.caller,
               host === selection.host, !appLock.concealed,
@@ -5858,18 +5899,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 } catch {
                     if owned, self.host === host, taskRecoverySession == snapshot.sessionID {
                         taskAttachmentCheckpointFailed = snapshot
-                        taskRecoveryCheckpointError = error.localizedDescription
+                        taskRecoveryCheckpointError = self.userMessage(error)
                         taskAttachmentState = .interrupted
-                        taskAttachmentError = error.localizedDescription
+                        taskAttachmentError = self.userMessage(error)
                         return
                     }
                     if self.host === host, taskRecoverySession == snapshot.sessionID,
                        taskRecoveryGeneration == snapshot.generation {
-                        taskRecoveryCheckpointError = error.localizedDescription
+                        taskRecoveryCheckpointError = self.userMessage(error)
                     }
                 }
             }
-        } catch { taskRecoveryCheckpointError = error.localizedDescription }
+        } catch { taskRecoveryCheckpointError = self.userMessage(error) }
     }
 
     func flushTaskDraftCheckpoint() async {
@@ -5933,7 +5974,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         taskRecoveryCheckpointError = nil
                     }
                 } catch {
-                    if taskRecoveryGeneration == retry.generation { taskRecoveryCheckpointError = error.localizedDescription }
+                    if taskRecoveryGeneration == retry.generation { taskRecoveryCheckpointError = self.userMessage(error) }
                 }
             }
         }
@@ -5982,8 +6023,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentError = nil
             Task { [currentHost] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "recover") }
         } catch {
-            taskRecoveryCheckpointError = error.localizedDescription
-            taskAttachmentError = error.localizedDescription
+            taskRecoveryCheckpointError = self.userMessage(error)
+            taskAttachmentError = self.userMessage(error)
             taskAttachmentState = .interrupted
         }
     }
@@ -8315,7 +8356,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             catch {
                 taskAttachmentState = .blocked
-                taskAttachmentError = error.localizedDescription
+                taskAttachmentError = self.userMessage(error)
                 taskRecoveryGateVisible = true
             }
             let recovery = startup.object("recovery")
@@ -8737,9 +8778,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentSavedResult = try? decode(pending.resultJSON)
             taskAttachmentSavedHost = host
             taskAttachmentState = .savedCleanup
-            taskAttachmentError = pending.localizedDescription
+            taskAttachmentError = self.userMessage(pending)
             ready = false
-            self.error = pending.localizedDescription
+            self.error = self.userMessage(pending)
         } catch {
             appLockRecoveryPending = error is CoreHostAppLockRecovery
             taskRecoveryStartupCorrupt = error is EditorDraftStoreError
@@ -8747,7 +8788,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 ready = false
                 self.error = Self.productionStartupRecoveryEnglish
             } else {
-                self.error = taskRecoveryStartupCorrupt ? self.labelWithFallback("taskRecovery.unreadable", fallback: "The saved task draft is unreadable.") : error.localizedDescription
+                self.error = taskRecoveryStartupCorrupt ? self.labelWithFallback("taskRecovery.unreadable", fallback: "The saved task draft is unreadable.") : self.userMessage(error)
             }
             if let pending = calendarSubscriptionRuntimeRecovery, host === pending.host {
                 ready = false
@@ -11353,7 +11394,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             ]))
         } catch {
             if dispatched, host === owner.host, !isDefiniteRejection(error) {
-                retryNeeded = true; self.error = error.localizedDescription
+                retryNeeded = true; self.error = self.userMessage(error)
             }
         }
     }
@@ -11417,7 +11458,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return settled
         } catch {
             if dispatched, host === owner.host, !isDefiniteRejection(error) {
-                retryNeeded = true; self.error = error.localizedDescription
+                retryNeeded = true; self.error = self.userMessage(error)
             }
             throw error
         }
@@ -12420,7 +12461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if error != nil { error = nil }
         } catch {
             await settleUnlockSurfaceRead(outcome: "failed")
-            self.error = error.localizedDescription
+            self.error = self.userMessage(error)
         }
     }
 
@@ -12493,7 +12534,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             moreMenu = try await query("menuRead", ["more", "{}"])
             morePresented = true
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     private func admitOwedMoreMenuRead() {
@@ -12508,7 +12549,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 self.moreMenu = try await self.query("menuRead", ["more", "{}"])
                 self.error = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = self.userMessage(error) }
         }
     }
 
@@ -12539,7 +12580,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 error = nil
                 return
             } catch {
-                if attempt == 1 { self.error = error.localizedDescription }
+                if attempt == 1 { self.error = self.userMessage(error) }
             }
         }
     }
@@ -12592,7 +12633,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busyReadOnly = true
         defer { finishOperation() }
         do { try await readSettingsMenu() }
-        catch { settingsReadError = error.localizedDescription }
+        catch { settingsReadError = self.userMessage(error) }
     }
 
     func closeSettings() async {
@@ -12614,7 +12655,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSelectedSurface() }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = self.userMessage(error) }
     }
 
     var settingsAICanOpen: Bool { settingsVoiceTask == nil && settingsVoiceLocalTask == nil && settingsVoiceOwner == nil && settingsAITask == nil && settingsAITextTask == nil && (settingsAITextOwner == nil || settingsAITextHasRetainedConsentRetry) && settingsAITextRetirementTasks.isEmpty && settingsAIWrite == nil }
@@ -14082,7 +14123,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard !Task.isCancelled, selectedSurface == .settings, !settingsAboutPresented, !settingsManagePresented,
                   settingsSearchGeneration == generation else { return }
             do { try await readSettingsMenu(generation: generation) }
-            catch { if settingsSearchGeneration == generation { settingsReadError = error.localizedDescription } }
+            catch { if settingsSearchGeneration == generation { settingsReadError = self.userMessage(error) } }
         }
     }
 
@@ -14401,7 +14442,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         appleRemindersError = nil; appleRemindersStatus = nil
         busy = true; defer { finishOperation() }
         do { try adoptAppleRemindersOptions(decode(try await currentHost.readAppleRemindersSettings()), from: currentHost) }
-        catch { appleRemindersError = error.localizedDescription }
+        catch { appleRemindersError = self.userMessage(error) }
     }
 
     func closeAppleRemindersSettings() {
@@ -14472,7 +14513,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             appleRemindersPendingEdit = (try json(edit), appleRemindersRaw, currentHost)
             beginAppleRemindersWork(.save)
-        } catch { appleRemindersError = error.localizedDescription }
+        } catch { appleRemindersError = self.userMessage(error) }
     }
     func importAppleRemindersNow() {
         guard appleRemindersCanEdit else { return }
@@ -14548,7 +14589,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             } catch {
                 guard self.host === currentHost else { return }
-                if current() && !Task.isCancelled { self.appleRemindersError = error.localizedDescription }
+                if current() && !Task.isCancelled { self.appleRemindersError = self.userMessage(error) }
                 if work == .save || work == .importAll || work == .recover {
                     do {
                         guard !Task.isCancelled else { throw CancellationError() }
@@ -15341,7 +15382,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readGtdSettings() }
-        catch { gtdWorkflowReadError = error.localizedDescription }
+        catch { gtdWorkflowReadError = self.userMessage(error) }
     }
 
     func openGtdSubpage(_ page: String) async {
@@ -15368,7 +15409,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readGtdSettings() }
-        catch { gtdWorkflowReadError = error.localizedDescription }
+        catch { gtdWorkflowReadError = self.userMessage(error) }
     }
 
     func closeGtdSettings() async {
@@ -15393,7 +15434,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             busy = true
             defer { finishOperation() }
             do { try await readGtdSettings() }
-            catch { gtdWorkflowReadError = error.localizedDescription }
+            catch { gtdWorkflowReadError = self.userMessage(error) }
             return
         }
         if gtdWorkflowDraftDirty {
@@ -15480,7 +15521,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 expected["taskEditorReset"] = presetExpected
             } catch {
                 guard isDefiniteRejection(error), error.localizedDescription.hasPrefix("INVALID_INPUT:") else { throw error }
-                gtdTaskEditorPresetError = error.localizedDescription
+                gtdTaskEditorPresetError = self.userMessage(error)
             }
             do {
                 let fieldOptions = try await query("gtdTaskEditorFieldOptions", ["{}"])
@@ -15504,7 +15545,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
 
                 guard isDefiniteRejection(error), error.localizedDescription.hasPrefix("INVALID_INPUT:") else { throw error }
-                if gtdTaskEditorPresetError == nil { gtdTaskEditorPresetError = error.localizedDescription }
+                if gtdTaskEditorPresetError == nil { gtdTaskEditorPresetError = self.userMessage(error) }
             }
             let sectionOpen = fields.map { expected.object($0) }
             let resetKey = try json(sectionOpen.map { $0.flag("present") ? $0.flag("value") as Any : NSNull() as Any })
@@ -15544,7 +15585,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             preferenceDefaults.set(option.text("value"), forKey: taskOpenModePreference)
             gtdTaskEditor["openMode"] = mode
             gtdTaskEditorPresetError = nil
-        } catch { gtdTaskEditorPresetError = error.localizedDescription }
+        } catch { gtdTaskEditorPresetError = self.userMessage(error) }
     }
 
     func toggleGtdTaskEditorGroup(_ id: String) {
@@ -15587,7 +15628,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let rows = options.object("capture").object("defaultArea").objects("options")
             guard !rows.isEmpty else { throw CocoaError(.coderReadCorrupt) }
             gtdCaptureAreaOptions += rows
-        } catch { gtdWorkflowReadError = error.localizedDescription }
+        } catch { gtdWorkflowReadError = self.userMessage(error) }
     }
 
     func chooseGtdCaptureArea(_ edit: CoreObject) async {
@@ -15623,7 +15664,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             finishOperation()
             await saveGtdWorkflow(["type": "pomodoroDurations", "value": normalized.object("value")])
         } catch {
-            gtdWorkflowError = error.localizedDescription
+            gtdWorkflowError = self.userMessage(error)
             finishOperation()
         }
     }
@@ -15653,7 +15694,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) {
                 gtdScheduleDraft = gtdWorkflow.object("defaultScheduleTime").text("value")
                 gtdWorkflowError = gtdWorkflow.object("defaultScheduleTime").text("invalidMessage")
-            } else { gtdWorkflowError = error.localizedDescription }
+            } else { gtdWorkflowError = self.userMessage(error) }
             finishOperation()
         }
     }
@@ -15676,8 +15717,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             gtdWorkflowWrite.stage(try json(["requestId": UUID().uuidString.lowercased(), "edit": edit, "expected": expected]), on: currentHost)
         } catch {
-            gtdWorkflowError = error.localizedDescription
-            gtdWorkflowReadError = error.localizedDescription
+            gtdWorkflowError = self.userMessage(error)
+            gtdWorkflowReadError = self.userMessage(error)
             return
         }
         await runGtdWorkflowWrite(retry: false)
@@ -15690,15 +15731,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("gtdWorkflowRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeGtdWorkflow(reply) },
             fail: { failure, definite in
-                self.gtdWorkflowError = failure.localizedDescription
+                self.gtdWorkflowError = self.userMessage(failure)
                 if definite { self.gtdWorkflowAwaitingRefresh = true }
-                return failure.localizedDescription
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 do { try await self.readGtdSettings() }
                 catch {
-                    if acknowledged && !retry { self.gtdWorkflowError = error.localizedDescription }
-                    self.gtdWorkflowReadError = error.localizedDescription
+                    if acknowledged && !retry { self.gtdWorkflowError = self.userMessage(error) }
+                    self.gtdWorkflowReadError = self.userMessage(error)
                 }
             },
             ended: { _ in }))
@@ -15735,7 +15776,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readGtdSettings(); gtdWorkflowError = nil }
-        catch { gtdWorkflowReadError = error.localizedDescription }
+        catch { gtdWorkflowReadError = self.userMessage(error) }
     }
 
     private func observeDiagnosticsConcealment() {
@@ -16258,7 +16299,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readDataSettings() }
-        catch { diagnosticsReadError = error.localizedDescription }
+        catch { diagnosticsReadError = self.userMessage(error) }
     }
 
     private func readDataSettings() async throws {
@@ -16312,7 +16353,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readDataSettings() }
-        catch { diagnosticsReadError = error.localizedDescription }
+        catch { diagnosticsReadError = self.userMessage(error) }
     }
 
     func setDiagnosticsDebugLogging(_ value: Bool) async {
@@ -16390,7 +16431,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { handleDataSettingError(error); return }
         if settingsDataPresented, diagnosticsSession != nil {
             do { try await readDataSettings() }
-            catch { diagnosticsReadError = error.localizedDescription }
+            catch { diagnosticsReadError = self.userMessage(error) }
         }
     }
 
@@ -16501,13 +16542,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func handleDataSettingError(_ failure: Error) {
-        diagnosticsReadError = failure.localizedDescription
+        diagnosticsReadError = self.userMessage(failure)
         if isDefiniteRejection(failure) {
             dataSettingRequest = nil
             dataSettingAwaitingRefresh = true
             retryNeeded = false
         } else { retryNeeded = dataSettingRequest != nil }
-        error = failure.localizedDescription
+        error = self.userMessage(failure)
     }
 
     func shareDiagnostics(owner: UUID) async {
@@ -17171,13 +17212,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do { response["calendar"] = try self.decode(await currentHost.calendarRead(requestJSON: "{\"op\":\"openSettings\"}")) }
             catch {
                 try Task.checkCancellation()
-                response["calendarError"] = error.localizedDescription
+                response["calendarError"] = self.userMessage(error)
             }
             try Task.checkCancellation()
             do { response["subscriptions"] = try self.decode(await currentHost.getCalendarSubscriptionOptions()) }
             catch {
                 try Task.checkCancellation()
-                response["subscriptionError"] = error.localizedDescription
+                response["subscriptionError"] = self.userMessage(error)
             }
             try Task.checkCancellation()
             return try self.json(response)
@@ -17201,7 +17242,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarSettingReadError = failureText.isEmpty ? nil : failureText
         } else {
             calendarSettings = [:]
-            calendarSettingReadError = (response["calendarError"] as? String) ?? CocoaError(.coderReadCorrupt).localizedDescription
+            calendarSettingReadError = (response["calendarError"] as? String) ?? self.userMessage(CocoaError(.coderReadCorrupt))
         }
         let subscriptions = response.object("subscriptions"), model = subscriptions.object("model")
         if Set(subscriptions.keys) == Set(["model", "expected"]), !model.text("title").isEmpty,
@@ -17212,7 +17253,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } else {
             calendarSubscriptions = [:]
             calendarSubscriptionExpected = [:]
-            calendarSubscriptionReadError = (response["subscriptionError"] as? String) ?? CocoaError(.coderReadCorrupt).localizedDescription
+            calendarSubscriptionReadError = (response["subscriptionError"] as? String) ?? self.userMessage(CocoaError(.coderReadCorrupt))
         }
         calendarSettingAwaitingRefresh = calendarSettingReadError != nil
     }
@@ -17270,7 +17311,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarSettingHost = currentHost
             calendarSettingKind = .device
             beginCalendarSettingOperation(retry: false)
-        } catch { calendarSettingError = error.localizedDescription }
+        } catch { calendarSettingError = self.userMessage(error) }
     }
 
     func saveCalendarPushSetting(_ edit: CoreObject) {
@@ -17281,7 +17322,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarSettingHost = currentHost; calendarSettingKind = .push
             calendarPushSettingRetry = nil; calendarPushSettingToasts = []
             beginCalendarSettingOperation(retry: false)
-        } catch { calendarSettingError = error.localizedDescription }
+        } catch { calendarSettingError = self.userMessage(error) }
     }
 
     func prepareCalendarPushDelete() -> Bool {
@@ -17329,7 +17370,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarSettingHost = currentHost
             calendarSettingKind = .subscription
             beginCalendarSettingOperation(retry: false)
-        } catch { calendarSettingError = error.localizedDescription }
+        } catch { calendarSettingError = self.userMessage(error) }
     }
 
     func addCalendarSubscription() {
@@ -17345,7 +17386,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarSubscriptionAddDraft = (request, calendarSubscriptionDraftID)
             calendarSettingsTestResult = [:]
             beginCalendarSettingOperation(retry: false)
-        } catch { calendarSettingError = error.localizedDescription }
+        } catch { calendarSettingError = self.userMessage(error) }
     }
 
     private func calendarFileImportCurrent(_ claim: CalendarFileImportClaim) -> Bool {
@@ -17565,7 +17606,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         }
                     }
                     if !Task.isCancelled, self.calendarSettingsPageCurrent(currentHost, session: session) {
-                        self.calendarSettingError = error.localizedDescription
+                        self.calendarSettingError = self.userMessage(error)
                         self.calendarSettingAwaitingRefresh = true
                         await self.refreshCalendarSettings()
                     }
@@ -17579,7 +17620,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         guard self.host === currentHost, self.calendarSettingHost === currentHost,
                               self.calendarSettingRequest == request else { return }
                     }
-                    self.calendarSettingError = error.localizedDescription
+                    self.calendarSettingError = self.userMessage(error)
                     if self.isDefiniteRejection(error) {
                         self.calendarSettingRequest = nil
                         self.calendarSettingHost = nil
@@ -17587,9 +17628,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         self.retryNeeded = false
                         self.error = nil
                         self.calendarSettingAwaitingRefresh = self.calendarSettingsPageCurrent(currentHost, session: session)
-                    } else { self.retryNeeded = true; self.error = error.localizedDescription }
+                    } else { self.retryNeeded = true; self.error = self.userMessage(error) }
                 } else if !Task.isCancelled, self.calendarSettingsPageCurrent(currentHost, session: session) {
-                    self.calendarSettingError = error.localizedDescription
+                    self.calendarSettingError = self.userMessage(error)
                 }
                 if !Task.isCancelled, self.calendarSettingRequest == nil,
                    self.calendarSettingsPageCurrent(currentHost, session: session) { await self.refreshCalendarSettings() }
@@ -17644,7 +17685,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 calendarSettingRequest = nil
                 calendarSettingHost = nil
                 if calendarSubscriptionAddDraft?.request == pending.request { calendarSubscriptionAddDraft = nil }
-                calendarSettingError = error.localizedDescription
+                calendarSettingError = self.userMessage(error)
                 calendarSettingAwaitingRefresh = calendarSettingsPageCurrent(currentHost, session: calendarSettingsSession)
                 retryNeeded = false
                 self.error = nil
@@ -17717,7 +17758,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do { try await readCalendarSettings() }
         catch {
             if !Task.isCancelled, calendarSettingsPageCurrent(currentHost, session: session) {
-                calendarSettingReadError = error.localizedDescription
+                calendarSettingReadError = self.userMessage(error)
             }
         }
     }
@@ -17760,7 +17801,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readNotificationSettings() }
-        catch { notificationSettingReadError = error.localizedDescription }
+        catch { notificationSettingReadError = self.userMessage(error) }
     }
 
     func closeNotificationSettings() {
@@ -17864,7 +17905,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             notificationSettingWrite.stage(try json(["requestId": UUID().uuidString.lowercased(), "edit": edit, "expected": expected]), on: currentHost)
             notificationSettingEdit = edit
             beginNotificationSettingOperation(retry: false)
-        } catch { notificationSettingError = error.localizedDescription }
+        } catch { notificationSettingError = self.userMessage(error) }
     }
 
     private func beginNotificationSettingOperation(retry: Bool) {
@@ -17898,12 +17939,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func recordNotificationSettingFailure(_ failure: Error, definite: Bool) -> String {
-        notificationSettingError = failure.localizedDescription
+        notificationSettingError = self.userMessage(failure)
         if definite {
             notificationSettingEdit = [:]
             notificationSettingAwaitingRefresh = settingsNotificationsPresented
         }
-        return failure.localizedDescription
+        return self.userMessage(failure)
     }
 
     private func resumeNotificationSettingWaiter(owner: UUID) {
@@ -17916,7 +17957,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard settingsNotificationsPresented, selectedSurface == .settings, !appLock.concealed,
               notificationSettingWrite.pending == nil else { return }
         do { try await readNotificationSettings() }
-        catch { notificationSettingReadError = error.localizedDescription }
+        catch { notificationSettingReadError = self.userMessage(error) }
     }
 
     func retryNotificationSettings() {
@@ -17940,7 +17981,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readGeneralSettings() }
-        catch { generalPreferenceReadError = error.localizedDescription }
+        catch { generalPreferenceReadError = self.userMessage(error) }
     }
 
     func closeGeneralSettings() {
@@ -17980,7 +18021,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         generalPreferenceExpected = expected
         generalPreferenceReadError = nil
         do { try await readAppLock() }
-        catch { appLockError = error.localizedDescription }
+        catch { appLockError = self.userMessage(error) }
     }
 
     private func readAppLock(justEnabled: Bool = false) async throws {
@@ -18027,7 +18068,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if host === currentHost {
                 preferencesReadHost = nil
                 appLock.readFailed()
-                appLockError = error.localizedDescription
+                appLockError = self.userMessage(error)
             }
             throw error
         }
@@ -18055,7 +18096,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             finishOperation()
             await start()
         } catch {
-            self.error = error.localizedDescription
+            self.error = self.userMessage(error)
             finishOperation()
         }
     }
@@ -18067,7 +18108,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             busy = true
             defer { finishOperation() }
             do { try await readAppLock() }
-            catch { appLockError = error.localizedDescription }
+            catch { appLockError = self.userMessage(error) }
             return
         }
         if !ready { await start(); return }
@@ -18075,7 +18116,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readAppLock() }
-        catch { appLockError = error.localizedDescription }
+        catch { appLockError = self.userMessage(error) }
     }
 
     func saveAppLock(_ value: Bool) async {
@@ -18116,16 +18157,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func handleAppLockError(_ failure: Error) async {
-        appLockError = failure.localizedDescription
+        appLockError = self.userMessage(failure)
         if appLockRequest != nil && isDefiniteRejection(failure) {
             appLockRequest = nil
             retryNeeded = false
             error = nil
             do { try await readAppLock() }
-            catch { appLockError = error.localizedDescription }
+            catch { appLockError = self.userMessage(error) }
         } else {
             retryNeeded = appLockRequest != nil
-            if retryNeeded { error = failure.localizedDescription }
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -18230,8 +18271,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             generalPreferenceWrite.stage(try json(["requestId": UUID().uuidString.lowercased(), "edit": edit, "expected": expected]), on: currentHost)
         } catch {
-            generalPreferenceError = error.localizedDescription
-            self.error = error.localizedDescription
+            generalPreferenceError = self.userMessage(error)
+            self.error = self.userMessage(error)
             return
         }
         await runGeneralPreferenceWrite(retry: false)
@@ -18244,9 +18285,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("generalPreferenceRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeGeneralPreference(reply) },
             fail: { failure, definite in
-                self.generalPreferenceError = failure.localizedDescription
+                self.generalPreferenceError = self.userMessage(failure)
                 if definite { self.generalPreferenceAwaitingRefresh = true }
-                return failure.localizedDescription
+                return self.userMessage(failure)
             },
             refresh: { _ in await self.refreshGeneralPreference() },
             ended: { _ in }))
@@ -18285,8 +18326,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             error = nil
         } catch {
-            generalPreferenceReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            generalPreferenceReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -18312,7 +18353,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readManageSettings()
             settingsManagePresented = true
             manageReadError = nil
-        } catch { manageReadError = error.localizedDescription }
+        } catch { manageReadError = self.userMessage(error) }
     }
 
     func closeManageSettings() {
@@ -18457,7 +18498,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readManageSettings() }
-        catch { manageReadError = error.localizedDescription }
+        catch { manageReadError = self.userMessage(error) }
     }
 
     func openManagedPersonSearch(index: Int) async {
@@ -18476,7 +18517,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             searchFilters = filters
             searchView = [:]
             requestSearch(delay: 0)
-        } catch { manageReadError = error.localizedDescription }
+        } catch { manageReadError = self.userMessage(error) }
     }
 
     func openManagedPersonReference(index: Int) async {
@@ -18512,7 +18553,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readManageSettings(openSections: candidate) }
-        catch { manageReadError = error.localizedDescription }
+        catch { manageReadError = self.userMessage(error) }
     }
 
     func loadMoreManagedSomedaySections() async {
@@ -18530,7 +18571,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             managedSomedaySections = pages.rows
             managedSomedayTotal = pages.total
             manageReadError = nil
-        } catch { manageReadError = error.localizedDescription }
+        } catch { manageReadError = self.userMessage(error) }
     }
 
     func loadMoreManagedAreas() async {
@@ -18548,7 +18589,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             managedAreas = pages.rows
             managedAreasTotal = pages.total
             manageReadError = nil
-        } catch { manageReadError = error.localizedDescription }
+        } catch { manageReadError = self.userMessage(error) }
     }
 
     func retryManageSettingsRead() async {
@@ -18569,8 +18610,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsReadError = nil
             manageReadError = nil
         } catch {
-            if settingsManagePresented { manageReadError = error.localizedDescription }
-            else { settingsReadError = error.localizedDescription }
+            if settingsManagePresented { manageReadError = self.userMessage(error) }
+            else { settingsReadError = self.userMessage(error) }
         }
     }
 
@@ -18668,13 +18709,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             unassignedAreaColorAwaitingRefresh = false
             clearUnassignedAreaColorEditor()
             error = nil
-        } catch { unassignedAreaColorError = error.localizedDescription }
+        } catch { unassignedAreaColorError = self.userMessage(error) }
     }
 
     private func recoverUnassignedAreaColorRead(_ failure: Error) async {
         clearUnassignedAreaColorEditor()
         unassignedAreaColorAwaitingRefresh = true
-        unassignedAreaColorError = failure.localizedDescription
+        unassignedAreaColorError = self.userMessage(failure)
     }
 
     private func handleUnassignedAreaColorError(_ failure: Error) async {
@@ -18685,8 +18726,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await recoverUnassignedAreaColorRead(failure)
         } else {
             retryNeeded = unassignedAreaColorRequest != nil
-            unassignedAreaColorError = failure.localizedDescription
-            if retryNeeded { error = failure.localizedDescription }
+            unassignedAreaColorError = self.userMessage(failure)
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -18716,7 +18757,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         do {
             try await readSomedaySectionRenameOptions(id: id, index: index)
-        } catch { somedaySectionRenameError = error.localizedDescription }
+        } catch { somedaySectionRenameError = self.userMessage(error) }
     }
 
     private func readSomedaySectionRenameOptions(id: String, index: Int) async throws {
@@ -18794,7 +18835,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             manageReadError = nil
             error = nil
         } catch {
-            somedaySectionRenameError = error.localizedDescription
+            somedaySectionRenameError = self.userMessage(error)
         }
     }
 
@@ -18804,15 +18845,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryNeeded = false
             error = nil
             somedaySectionRenameOptions = [:]
-            somedaySectionRenameError = failure.localizedDescription
+            somedaySectionRenameError = self.userMessage(failure)
             if let id = somedaySectionRenameID {
                 do { somedaySectionRenameOptions = try await query("somedaySectionRenameOptions", [try json(["id": id])]) }
-                catch { manageReadError = error.localizedDescription }
+                catch { manageReadError = self.userMessage(error) }
             }
         } else {
             retryNeeded = somedaySectionRenamePending
-            somedaySectionRenameError = failure.localizedDescription
-            if retryNeeded { error = failure.localizedDescription }
+            somedaySectionRenameError = self.userMessage(failure)
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -18828,13 +18869,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } else if let index = somedaySectionRenameOpeningIndex,
                   let id = somedaySectionRenameID {
             do { try await readSomedaySectionRenameOptions(id: id, index: index) }
-            catch { somedaySectionRenameError = error.localizedDescription }
+            catch { somedaySectionRenameError = self.userMessage(error) }
         } else if let id = somedaySectionRenameID {
             do {
                 somedaySectionRenameOptions = try await query("somedaySectionRenameOptions", [try json(["id": id])])
                 manageReadError = nil
                 somedaySectionRenameError = nil
-            } catch { somedaySectionRenameError = error.localizedDescription }
+            } catch { somedaySectionRenameError = self.userMessage(error) }
         }
     }
 
@@ -18853,7 +18894,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSomedaySectionDeleteOptions(id: id) }
-        catch { somedaySectionDeleteError = error.localizedDescription }
+        catch { somedaySectionDeleteError = self.userMessage(error) }
     }
 
     private func readSomedaySectionDeleteOptions(id: String) async throws {
@@ -18925,7 +18966,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             clearSomedaySectionDelete()
             manageReadError = nil
             error = nil
-        } catch { somedaySectionDeleteError = error.localizedDescription }
+        } catch { somedaySectionDeleteError = self.userMessage(error) }
     }
 
     private func handleSomedaySectionDeleteError(_ failure: Error) async {
@@ -18935,13 +18976,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             error = nil
         } else {
             retryNeeded = somedaySectionDeletePending
-            if retryNeeded { error = failure.localizedDescription }
+            if retryNeeded { error = self.userMessage(failure) }
         }
         if !somedaySectionDeletePending && !somedaySectionDeleteAwaitingRefresh {
 
             somedaySectionDeleteOptions = [:]
         }
-        somedaySectionDeleteError = failure.localizedDescription
+        somedaySectionDeleteError = self.userMessage(failure)
     }
 
     func retrySomedaySectionDelete() async {
@@ -18955,7 +18996,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await refreshManageAfterSomedayDelete()
         } else if let id = somedaySectionDeleteID, somedaySectionDeleteIndex != nil {
             do { try await readSomedaySectionDeleteOptions(id: id) }
-            catch { somedaySectionDeleteError = error.localizedDescription }
+            catch { somedaySectionDeleteError = self.userMessage(error) }
         }
     }
 
@@ -19014,7 +19055,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             somedaySectionOrderID = nil
             somedaySectionOrderError = nil
             error = nil
-        } catch { somedaySectionOrderError = error.localizedDescription }
+        } catch { somedaySectionOrderError = self.userMessage(error) }
     }
 
     private func handleSomedaySectionOrderError(_ failure: Error) {
@@ -19024,9 +19065,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             error = nil
         } else {
             retryNeeded = somedaySectionOrderPending
-            if retryNeeded { error = failure.localizedDescription }
+            if retryNeeded { error = self.userMessage(failure) }
         }
-        somedaySectionOrderError = failure.localizedDescription
+        somedaySectionOrderError = self.userMessage(failure)
     }
 
     func retrySomedaySectionOrder() async {
@@ -19056,7 +19097,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try await readManageSettings()
                 somedaySectionOrderID = nil
                 somedaySectionOrderError = nil
-            } catch { somedaySectionOrderError = error.localizedDescription }
+            } catch { somedaySectionOrderError = self.userMessage(error) }
         }
     }
 
@@ -19101,7 +19142,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             try await readProjectsWithCreateOptions()
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     func beginProjectCreate() -> Bool {
@@ -19112,7 +19153,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             request = try json(["requestId": id, "title": projectCreateTitle,
                                 "areaId": projectCreateAreaID as Any? ?? NSNull()])
         } catch {
-            projectCreateError = error.localizedDescription
+            projectCreateError = self.userMessage(error)
             return false
         }
         projectCreateRequest = request
@@ -19135,8 +19176,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch {
 
 
-            projectCreateReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectCreateReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -19150,8 +19191,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectCreateReadError = nil
             error = nil
         } catch {
-            projectCreateReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectCreateReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -19179,14 +19220,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectCreateRequest = nil
             projectCreateRequestID = nil
             retryNeeded = false
-            projectCreateError = failure.localizedDescription
+            projectCreateError = self.userMessage(failure)
             error = nil
             do { try await readProjectCreateOptions() }
-            catch { projectCreateReadError = error.localizedDescription }
+            catch { projectCreateReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectCreateRequest != nil
-            projectCreateError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectCreateError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -19233,7 +19274,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             pendingProjectTagFilter = nil
             projectFocusReadError = nil
         } catch {
-            projectCreateReadError = error.localizedDescription
+            projectCreateReadError = self.userMessage(error)
             throw error
         }
     }
@@ -19426,10 +19467,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     self.error = visibleWriteFailure(error, undispatched: !dispatched)
                     return false
                 }
-                retryNeeded = true; self.error = error.localizedDescription
+                retryNeeded = true; self.error = self.userMessage(error)
             }
             return true
-        } catch { self.error = error.localizedDescription; return false }
+        } catch { self.error = self.userMessage(error); return false }
     }
 
     private func inlineChecklistWarm(_ owner: InlineChecklistOwner) -> Bool {
@@ -19444,7 +19485,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         inlineChecklistPending = nil; retryNeeded = false; error = nil
         if inlineChecklistWarm(owner) {
             do { try await readSelectedSurface() }
-            catch { if inlineChecklistWarm(owner) { self.error = error.localizedDescription } }
+            catch { if inlineChecklistWarm(owner) { self.error = self.userMessage(error) } }
         }
     }
 
@@ -19473,7 +19514,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inlineChecklistPending = nil; retryNeeded = false
                 if inlineChecklistWarm(owner) { try? await readSelectedSurface() }
             }
-            self.error = error.localizedDescription; retryNeeded = inlineChecklistPending != nil
+            self.error = self.userMessage(error); retryNeeded = inlineChecklistPending != nil
         }
     }
 
@@ -19669,7 +19710,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         rowSwipeFailureContext = nil; rowSwipeMutationError = nil; busy = true
         defer { if host === context.host { finishOperation() } }
         do { try await readSelectedSurface() }
-        catch { if rowSwipeWarm(context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowSwipeWarm(context), self.error == nil { self.error = self.userMessage(error) } }
     }
     func focusRowTask(_ displayed: CoreObject, focused: Bool, activation: TaskRowSwipeActivation) async {
         guard taskRowSwipeActivationCurrent(activation, row: displayed) else { return }
@@ -19683,7 +19724,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard request.utf8.count <= 4_096 else { throw CocoaError(.coderReadCorrupt) }
             await performRowSwipeMutation(.init(context: context, operation: .focus, request: request,
                 requestID: requestID, focused: focused, deleteRequestID: nil))
-        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = error.localizedDescription } }
+        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = self.userMessage(error) } }
     }
     func deleteRowTask(_ displayed: CoreObject, activation: TaskRowSwipeActivation) async {
         guard taskRowSwipeActivationCurrent(activation, row: displayed) else { return }
@@ -19696,7 +19737,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard request.utf8.count <= 4_096 else { throw CocoaError(.coderReadCorrupt) }
             await performRowSwipeMutation(.init(context: context, operation: .delete, request: request,
                 requestID: requestID, focused: nil, deleteRequestID: requestID))
-        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = error.localizedDescription } }
+        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = self.userMessage(error) } }
     }
     private func rowSwipeDeleteNoticeMatches(_ origin: RowSwipeDeleteOrigin) -> Bool {
         taskActionNoticeGeneration == origin.noticeGeneration && taskActionNotice.text("source") == "rowDelete"
@@ -19722,7 +19763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let request = try json(["requestId": requestID, "deleteRequestId": origin.deletion.requestID])
             await performRowSwipeMutation(.init(context: context, operation: .undoDelete, request: request,
                 requestID: requestID, focused: nil, deleteRequestID: origin.deletion.requestID))
-        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = error.localizedDescription } }
+        } catch { if rowSwipeWarm(context) { rowSwipeFailureContext = context; rowSwipeMutationError = self.userMessage(error) } }
     }
     private func performRowSwipeMutation(_ owner: RowSwipeOwner) async {
         guard !busy, !retryNeeded, !rowSwipeMutationPending, rowSwipeWarm(owner.context) else { return }
@@ -19749,7 +19790,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 rowSwipeDeleteOrigin = nil
             }
         } else { markRowSwipeRetry(owner) }
-        rowSwipeMutationError = owner.operation == .undoDelete ? failure.localizedDescription
+        rowSwipeMutationError = owner.operation == .undoDelete ? self.userMessage(failure)
             : visibleWriteFailure(failure, undispatched: undispatched)
     }
     private func acknowledgeRowSwipeMutation(_ result: CoreObject, owner: RowSwipeOwner, allowingBlocked: Bool = false) async throws {
@@ -19783,7 +19824,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         do { try await readSelectedSurface() }
-        catch { if rowSwipeWarm(owner.context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowSwipeWarm(owner.context), self.error == nil { self.error = self.userMessage(error) } }
         guard rowSwipeWarm(owner.context), owner.operation == .delete else { return }
         let notice = result.object("deletion").merging(["requestId": owner.requestID, "id": result.text("id"),
             "operation": "delete", "source": "rowDelete"]) { _, new in new }
@@ -19818,7 +19859,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await acknowledgeRowSwipeMutation(result, owner: owner)
         } catch {
             guard rowSwipeOwned(owner) else { return }
-            if host !== owner.context.host { markRowSwipeRetry(owner); rowSwipeMutationError = error.localizedDescription }
+            if host !== owner.context.host { markRowSwipeRetry(owner); rowSwipeMutationError = self.userMessage(error) }
             else { handleRowSwipeMutationError(error, owner: owner) }
         }
     }
@@ -19979,7 +20020,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try validateRowTaskDatesModel(value, context: context)
                 rowTaskDatesScheduleBase = value.object("scheduleBase"); rowTaskDatesModel = value
             } catch {
-                if current() { rowTaskDatesError = error.localizedDescription }
+                if current() { rowTaskDatesError = self.userMessage(error) }
             }
         }
     }
@@ -20025,7 +20066,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     rowTaskDatesModel = value; rowTaskDatesEdits.removeFirst()
                 }
             } catch {
-                if current() { rowTaskDatesError = error.localizedDescription }
+                if current() { rowTaskDatesError = self.userMessage(error) }
             }
         }
     }
@@ -20067,7 +20108,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return true
             } catch { handleRowTaskDatesError(error, owner: owner, undispatched: !dispatched); return false }
         } catch {
-            if rowTaskDatesPresentationCurrent { rowTaskDatesError = error.localizedDescription }
+            if rowTaskDatesPresentationCurrent { rowTaskDatesError = self.userMessage(error) }
             return false
         }
     }
@@ -20097,7 +20138,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         rowTaskDatesError = nil; rowTaskDatesFailureContext = nil; busy = true
         defer { if host === context.host { finishOperation() } }
         do { try await readSelectedSurface() }
-        catch { if rowTaskDatesWarm(context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowTaskDatesWarm(context), self.error == nil { self.error = self.userMessage(error) } }
     }
     private func handleRowTaskDatesError(_ failure: Error, owner: RowTaskDatesOwner, undispatched: Bool = false) {
         guard rowTaskDatesOwned(owner) else { return }
@@ -20121,7 +20162,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if rowTaskDatesContext?.presentation == owner.context.presentation { retireRowTaskDatesPresentation() }
         guard rowTaskDatesWarm(owner.context) else { return }
         do { try await readSelectedSurface() }
-        catch { if rowTaskDatesWarm(owner.context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowTaskDatesWarm(owner.context), self.error == nil { self.error = self.userMessage(error) } }
     }
     private func settleRowTaskDatesReceipt(on receiptHost: CoreHost) async throws -> Bool {
         guard let owner = rowTaskDatesOwner else { return false }
@@ -20148,7 +20189,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await acknowledgeRowTaskDates(result, owner: owner)
         } catch {
             guard rowTaskDatesOwned(owner) else { return }
-            if host !== owner.context.host { markRowTaskDatesRetry(owner); rowTaskDatesError = error.localizedDescription }
+            if host !== owner.context.host { markRowTaskDatesRetry(owner); rowTaskDatesError = self.userMessage(error) }
             else { handleRowTaskDatesError(error, owner: owner) }
         }
     }
@@ -20278,7 +20319,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             return options
         } catch {
-            if current() { rowTaskDestinationError = error.localizedDescription }
+            if current() { rowTaskDestinationError = self.userMessage(error) }
             return nil
         }
     }
@@ -20308,7 +20349,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         rowTaskDestinationError = nil; rowTaskDestinationFailureContext = nil; busy = true
         defer { if host === context.host { finishOperation() } }
         do { try await readSelectedSurface() }
-        catch { if rowTaskDestinationWarm(context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowTaskDestinationWarm(context), self.error == nil { self.error = self.userMessage(error) } }
     }
     func moveRowTaskDestination(_ destination: CoreObject) async -> Bool {
         guard rowTaskDestinationPresentationCurrent, !busy, !retryNeeded, !rowTaskDestinationPending,
@@ -20340,7 +20381,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return false
             }
         } catch {
-            if rowTaskDestinationPresentationCurrent { rowTaskDestinationError = error.localizedDescription }
+            if rowTaskDestinationPresentationCurrent { rowTaskDestinationError = self.userMessage(error) }
             return false
         }
     }
@@ -20366,7 +20407,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if rowTaskDestinationContext?.presentation == owner.context.presentation { retireRowTaskDestinationPresentation() }
         guard rowTaskDestinationWarm(owner.context) else { return }
         do { try await readSelectedSurface() }
-        catch { if rowTaskDestinationWarm(owner.context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if rowTaskDestinationWarm(owner.context), self.error == nil { self.error = self.userMessage(error) } }
     }
     private func settleRowTaskDestinationReceipt(on receiptHost: CoreHost) async throws -> Bool {
         guard let owner = rowTaskDestinationOwner else { return false }
@@ -20393,7 +20434,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await acknowledgeRowTaskDestination(result, owner: owner)
         } catch {
             guard rowTaskDestinationOwned(owner) else { return }
-            if host !== owner.context.host { markRowTaskDestinationRetry(owner); rowTaskDestinationError = error.localizedDescription }
+            if host !== owner.context.host { markRowTaskDestinationRetry(owner); rowTaskDestinationError = self.userMessage(error) }
             else { handleRowTaskDestinationError(error, owner: owner) }
         }
     }
@@ -20506,7 +20547,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   rowQuickStatusMenuCurrent(presentation, row: row) else { return nil }
             let message = (error as? CoreHostRejection)?.message ?? error.localizedDescription
             if message.hasPrefix("INVALID_INPUT:") { return [:] }
-            if self.error == previousError { self.error = message }
+            if self.error == previousError { self.error = self.userMessage(error) }
             return nil
         }
     }
@@ -20558,7 +20599,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskChecklistMoveItems = entries; taskChecklistMoveOptions = value; taskChecklistMovePickerCurrent = true
             } catch {
                 guard !Task.isCancelled, taskChecklistMoveReadGeneration == generation, taskChecklistMovePresentationCurrent else { return }
-                taskChecklistMoveError = error.localizedDescription
+                taskChecklistMoveError = self.userMessage(error)
             }
         }
     }
@@ -20594,7 +20635,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskChecklistMoveError = nil; taskChecklistMoveFailureContext = nil; busy = true
         defer { if host === context.host { finishOperation() } }
         do { try await readSelectedSurface() }
-        catch { if taskChecklistMoveWarm(context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if taskChecklistMoveWarm(context), self.error == nil { self.error = self.userMessage(error) } }
     }
     func chooseTaskChecklistMoveTarget(_ target: CoreObject) async {
         guard taskChecklistMovePresentationCurrent, taskChecklistMovePickerCurrent, !taskChecklistMoveReading,
@@ -20609,7 +20650,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 targetID: target.text("id"), moveRequestID: requestID, message: taskChecklistMoveOptions.text("addedMessage"),
                 undoLabel: taskChecklistMoveOptions.text("undoLabel"))
             await runTaskChecklistMove(owner)
-        } catch { if taskChecklistMovePresentationCurrent { taskChecklistMoveError = error.localizedDescription } }
+        } catch { if taskChecklistMovePresentationCurrent { taskChecklistMoveError = self.userMessage(error) } }
     }
     private func taskChecklistMoveNoticeMatches(_ origin: TaskChecklistMoveOrigin) -> Bool {
         taskActionNoticeGeneration == origin.noticeGeneration && taskActionNotice.text("operation") == "checklistMove"
@@ -20638,7 +20679,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await runTaskChecklistMove(.init(context: context, operation: .undo, request: request, sourceID: move.sourceID,
                 targetID: move.targetID, moveRequestID: move.moveRequestID, message: move.message,
                 undoLabel: move.undoLabel))
-        } catch { taskChecklistMoveError = error.localizedDescription }
+        } catch { taskChecklistMoveError = self.userMessage(error) }
     }
     private func runTaskChecklistMove(_ owner: TaskChecklistMoveOwner) async {
         guard !busy, !retryNeeded, !taskChecklistMovePending, taskChecklistMoveWarm(owner.context) else { return }
@@ -20677,7 +20718,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard taskChecklistMoveWarm(owner.context) else { return }
         do { try await readSelectedSurface() }
-        catch { if taskChecklistMoveWarm(owner.context), self.error == nil { self.error = error.localizedDescription } }
+        catch { if taskChecklistMoveWarm(owner.context), self.error == nil { self.error = self.userMessage(error) } }
         guard taskChecklistMoveWarm(owner.context), owner.operation == .move else { return }
         taskChecklistMoveOrigin = .init(move: owner, noticeGeneration: taskActionNoticeGeneration + 1)
         showTaskActionNotice(["operation": "checklistMove", "source": "inbox", "id": owner.sourceID, "targetId": owner.targetID,
@@ -20713,7 +20754,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard taskChecklistMoveOwned(owner) else { return }
             if host !== owner.context.host {
-                markTaskChecklistMoveRetry(owner); taskChecklistMoveError = error.localizedDescription
+                markTaskChecklistMoveRetry(owner); taskChecklistMoveError = self.userMessage(error)
             } else { handleTaskChecklistMoveError(error, owner: owner) }
         }
     }
@@ -20819,7 +20860,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard !Task.isCancelled, rowTaskBackdateReadGeneration == generation,
                       rowTaskBackdatePresentationCurrent else { return }
-                rowTaskBackdateError = error.localizedDescription
+                rowTaskBackdateError = self.userMessage(error)
             }
         }
     }
@@ -20870,7 +20911,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return false
             }
         } catch {
-            if rowTaskBackdatePresentationCurrent { rowTaskBackdateError = error.localizedDescription }
+            if rowTaskBackdatePresentationCurrent { rowTaskBackdateError = self.userMessage(error) }
             return false
         }
     }
@@ -20895,7 +20936,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if rowTaskBackdateWarm(owner.context) {
             queueReferenceProjectNextAction(kind: "backdate", submitted: submitted)
             do { try await readSelectedSurface() }
-            catch { if rowTaskBackdateWarm(owner.context) { self.error = error.localizedDescription } }
+            catch { if rowTaskBackdateWarm(owner.context) { self.error = self.userMessage(error) } }
         } else {
             let origin = try json(["kind": "backdate", "id": submitted.text("id"), "requestId": submitted.text("requestId")])
             await owner.context.host.retireReferenceProjectNextActionOrigin(origin)
@@ -21001,7 +21042,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return options
         } catch {
             if host === currentHost && owner.context == taskCardPresentationContext && !Task.isCancelled {
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
             retireRowQuickStatusOptions(presentation)
             return nil
@@ -21051,7 +21092,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 self.error = visibleWriteFailure(error, undispatched: !dispatched); retryNeeded = rowQuickStatusPending != nil
             }
-        } catch { if host === menu.host { self.error = error.localizedDescription } }
+        } catch { if host === menu.host { self.error = self.userMessage(error) } }
     }
 
     private func rowQuickStatusWarm(_ owner: RowQuickStatusOwner) -> Bool {
@@ -21066,7 +21107,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         rowQuickStatusPending = nil; retryNeeded = false; error = nil
         if rowQuickStatusWarm(owner) {
             do { try await readSelectedSurface() }
-            catch { if rowQuickStatusWarm(owner) { self.error = error.localizedDescription } }
+            catch { if rowQuickStatusWarm(owner) { self.error = self.userMessage(error) } }
         }
     }
 
@@ -21095,7 +21136,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 rowQuickStatusPending = nil; retryNeeded = false
                 if rowQuickStatusWarm(owner) { try? await readSelectedSurface() }
             }
-            self.error = error.localizedDescription; retryNeeded = rowQuickStatusPending != nil
+            self.error = self.userMessage(error); retryNeeded = rowQuickStatusPending != nil
         }
     }
 
@@ -21204,9 +21245,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskFocusDesired = nil
             retryNeeded = false
             do { try await readSelectedSurface() }
-            catch { self.error = error.localizedDescription; return }
+            catch { self.error = self.userMessage(error); return }
         } else { retryNeeded = taskFocusRequest != nil }
-        error = failure.localizedDescription
+        error = self.userMessage(failure)
     }
 
     func setProjectFocus(_ displayed: CoreObject) async {
@@ -21240,16 +21281,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             selected = project
         } catch {
-            projectFocusReadError = error.localizedDescription
+            projectFocusReadError = self.userMessage(error)
             do { try await readSelectedSurface() }
-            catch { projectFocusReadError = error.localizedDescription }
+            catch { projectFocusReadError = self.userMessage(error) }
             return
         }
         guard selected.text("title") == displayed.text("title"),
               selected.text("status") == displayed.text("status"),
               selected.flag("isFocused") == displayed.flag("isFocused") else {
             do { try await readSelectedSurface() }
-            catch { projectFocusReadError = error.localizedDescription }
+            catch { projectFocusReadError = self.userMessage(error) }
             return
         }
         let desired = !displayed.flag("isFocused")
@@ -21263,7 +21304,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFocusExpectedID = id
             projectFocusDesired = desired
         } catch {
-            projectFocusReadError = error.localizedDescription
+            projectFocusReadError = self.userMessage(error)
             return
         }
         writeOwnsBusy = true
@@ -21281,14 +21322,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     self.projectFocusExpectedID = nil
                     self.projectFocusDesired = nil
                 }
-                self.projectFocusError = failure.localizedDescription
-                return failure.localizedDescription
+                self.projectFocusError = self.userMessage(failure)
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 do { try await self.readSelectedSurface() }
                 catch {
-                    self.projectFocusReadError = error.localizedDescription
-                    if acknowledged { self.error = error.localizedDescription }
+                    self.projectFocusReadError = self.userMessage(error)
+                    if acknowledged { self.error = self.userMessage(error) }
                 }
             },
             ended: { _ in }))
@@ -21324,7 +21365,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readSelectedSurface()
             projectFocusReadError = nil
             error = nil
-        } catch { projectFocusReadError = error.localizedDescription }
+        } catch { projectFocusReadError = self.userMessage(error) }
     }
 
     func moveProjectRow(_ row: CoreObject, direction: String) async {
@@ -21339,7 +21380,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                              "direction": direction, "tagFilter": projects.text("tagFilter"),
                                              "order": group.objects("projects").map { $0.text("id") }]), on: currentHost)
         } catch {
-            projectRowError = error.localizedDescription
+            projectRowError = self.userMessage(error)
             return
         }
         projectRowError = nil
@@ -21353,14 +21394,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("projectMoveRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeProjectMove(reply) },
             fail: { failure, _ in
-                self.projectRowError = failure.localizedDescription
-                return failure.localizedDescription
+                self.projectRowError = self.userMessage(failure)
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 do { try await self.readSelectedSurface() }
                 catch {
-                    self.projectRowError = error.localizedDescription
-                    if acknowledged { self.error = error.localizedDescription }
+                    self.projectRowError = self.userMessage(error)
+                    if acknowledged { self.error = self.userMessage(error) }
                 }
             },
             ended: { _ in }))
@@ -21393,8 +21434,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if isDefiniteRejection(error) { projectDuplicateRequest = nil }
             retryNeeded = projectDuplicateRequest != nil
-            projectRowError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            projectRowError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
             else { _ = try? await readSelectedSurface() }
         }
     }
@@ -21415,15 +21456,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDeleteRequest = request
             let result = try await query("projectDeleteWrite", [request])
             try acknowledgeProjectDelete(result)
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         } catch {
             if isDefiniteRejection(error) {
                 projectDeleteRequest = nil
                 projectDeleteFromList = false
             }
             retryNeeded = projectDeleteRequest != nil
-            projectRowError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            projectRowError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
             else { _ = try? await readSelectedSurface() }
         }
     }
@@ -21471,9 +21512,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectRenameTitle = visibleTitle
             projectRenameEditing = true
         } catch {
-            projectRenameReadError = error.localizedDescription
+            projectRenameReadError = self.userMessage(error)
             do { try await readSelectedSurface() }
-            catch { projectRenameReadError = error.localizedDescription }
+            catch { projectRenameReadError = self.userMessage(error) }
         }
     }
 
@@ -21508,7 +21549,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectRenameRequest = request
             projectRenameExpectedID = id
         } catch {
-            projectRenameError = error.localizedDescription
+            projectRenameError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -21518,8 +21559,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectRenameWriteError(error); return }
         do { try await refreshProjectRenameAfterWrite() }
         catch {
-            projectRenameReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectRenameReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -21550,14 +21591,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectRenameExpectedID = nil
             projectRenameOptionsCurrent = false
             retryNeeded = false
-            projectRenameError = failure.localizedDescription
+            projectRenameError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectRenameAfterWrite() }
-            catch { projectRenameReadError = error.localizedDescription }
+            catch { projectRenameReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectRenameRequest != nil
-            projectRenameError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectRenameError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -21603,7 +21644,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await refreshProjectRenameAfterWrite()
             projectRenameReadError = nil
             error = nil
-        } catch { projectRenameReadError = error.localizedDescription }
+        } catch { projectRenameReadError = self.userMessage(error) }
     }
 
     func openProjectFlowMode() async {
@@ -21626,7 +21667,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard canChange.boolValue else { return }
             projectFlowMode = options.text("mode")
             projectFlowModePresented = true
-        } catch { projectFlowReadError = error.localizedDescription }
+        } catch { projectFlowReadError = self.userMessage(error) }
     }
 
     func closeProjectFlowMode() {
@@ -21687,7 +21728,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             }
         } catch {
-            projectFlowReadError = error.localizedDescription
+            projectFlowReadError = self.userMessage(error)
             return
         }
         let request: String
@@ -21708,7 +21749,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFlowExpectedResult = ["id": id, "isSequential": afterSequential,
                                          "sequentialScope": afterScope]
         } catch {
-            projectFlowReadError = error.localizedDescription
+            projectFlowReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -21718,8 +21759,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectFlowWriteError(error); return }
         do { try await refreshProjectFlowAfterWrite() }
         catch {
-            projectFlowReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectFlowReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -21752,14 +21793,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFlowRequest = nil
             projectFlowExpectedResult = nil
             retryNeeded = false
-            projectFlowError = failure.localizedDescription
+            projectFlowError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectFlowAfterWrite() }
-            catch { projectFlowReadError = error.localizedDescription }
+            catch { projectFlowReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectFlowRequest != nil
-            projectFlowError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectFlowError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -21783,7 +21824,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFlowReadError = nil
             projectFlowError = nil
             error = nil
-        } catch { projectFlowReadError = error.localizedDescription }
+        } catch { projectFlowReadError = self.userMessage(error) }
     }
 
     func openProjectTaskOrder() async {
@@ -21880,7 +21921,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard projectTaskOrderPresented, selectedSurface == .project, session == projectFilterSession,
                       projectHeader.text("id").utf8.elementsEqual(id.utf8) else { return }
-                if attempt == 1 { projectTaskOrderError = error.localizedDescription }
+                if attempt == 1 { projectTaskOrderError = self.userMessage(error) }
             }
         }
     }
@@ -21940,12 +21981,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryNeeded = false
             await readProjectDetail()
             await readProjectTaskOrder()
-            projectTaskOrderError = failure.localizedDescription
+            projectTaskOrderError = self.userMessage(failure)
             error = nil
         } else {
             retryNeeded = projectTaskOrderRequest != nil
-            projectTaskOrderError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectTaskOrderError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22001,7 +22042,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                               "sortBy": sortBy, "expected": expected])
             projectTaskSortExpectedResult = ["id": id, "taskSortBy": sortBy == "default" ? NSNull() : sortBy as Any]
         } catch {
-            projectTaskSortReadError = error.localizedDescription
+            projectTaskSortReadError = self.userMessage(error)
             return
         }
         do {
@@ -22009,7 +22050,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try acknowledgeProjectTaskSort(result)
         } catch { await handleProjectTaskSortWriteError(error); return }
         do { try await refreshProjectFlowAfterWrite() }
-        catch { projectTaskSortReadError = error.localizedDescription }
+        catch { projectTaskSortReadError = self.userMessage(error) }
     }
 
     private func acknowledgeProjectTaskSort(_ result: CoreObject) throws {
@@ -22038,14 +22079,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectTaskSortRequest = nil
             projectTaskSortExpectedResult = nil
             retryNeeded = false
-            projectTaskSortError = failure.localizedDescription
+            projectTaskSortError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectFlowAfterWrite() }
-            catch { projectTaskSortReadError = error.localizedDescription }
+            catch { projectTaskSortReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectTaskSortRequest != nil
-            projectTaskSortError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectTaskSortError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22058,7 +22099,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await refreshProjectFlowAfterWrite()
             projectTaskSortReadError = nil
             error = nil
-        } catch { projectTaskSortReadError = error.localizedDescription }
+        } catch { projectTaskSortReadError = self.userMessage(error) }
     }
 
     func openProjectStatus() async {
@@ -22071,7 +22112,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readProjectStatusOptions() }
-        catch { projectStatusReadError = error.localizedDescription }
+        catch { projectStatusReadError = self.userMessage(error) }
     }
 
     func closeProjectStatusSelector() { projectStatusOpen = false }
@@ -22168,7 +22209,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch let failure {
             do { try await refreshProjectStatusAfterWrite() }
             catch {                                                                                }
-            self.error = failure.localizedDescription
+            self.error = self.userMessage(failure)
             return
         }
         let result: CoreObject
@@ -22177,7 +22218,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do { try acknowledgeProjectStatus(result) }
         catch { await handleProjectStatusWriteError(error); return }
         do { try await refreshProjectStatusAfterWrite() }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = self.userMessage(error) }
     }
 
     private func deferredProjectRow(_ id: String, on surface: Surface) -> CoreObject? {
@@ -22237,7 +22278,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectStatusExpectedID = id
             projectStatusExpectedStatus = status
         } catch {
-            projectStatusReadError = error.localizedDescription
+            projectStatusReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -22247,8 +22288,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectStatusWriteError(error); return }
         do { try await refreshProjectStatusAfterWrite() }
         catch {
-            projectStatusReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectStatusReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -22285,14 +22326,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectStatusExpectedStatus = nil
             projectStatusOptionsCurrent = false
             retryNeeded = false
-            projectStatusError = failure.localizedDescription
-            error = [.waiting, .someday, .review].contains(selectedSurface) ? failure.localizedDescription : nil
+            projectStatusError = self.userMessage(failure)
+            error = [.waiting, .someday, .review].contains(selectedSurface) ? self.userMessage(failure) : nil
             do { try await refreshProjectStatusAfterWrite() }
-            catch { projectStatusReadError = error.localizedDescription }
+            catch { projectStatusReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectStatusRequest != nil
-            projectStatusError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectStatusError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22320,7 +22361,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectStatusReadError = nil
             projectStatusError = nil
             error = nil
-        } catch { projectStatusReadError = error.localizedDescription }
+        } catch { projectStatusReadError = self.userMessage(error) }
     }
 
     func openProjectSections() async {
@@ -22348,7 +22389,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readProjectSectionOrderOptions(projectID: id)
             try await readProjectSectionFlowOptions(projectID: id)
         }
-        catch { projectSectionReadError = error.localizedDescription }
+        catch { projectSectionReadError = self.userMessage(error) }
     }
 
     func closeProjectSections() {
@@ -22404,7 +22445,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectSectionEditID == sectionID {
                 projectSectionTitle = projectSectionRenameOptions.object("section").text("title")
             }
-        } catch { projectSectionReadError = error.localizedDescription }
+        } catch { projectSectionReadError = self.userMessage(error) }
     }
 
     func cancelProjectSection() {
@@ -22649,7 +22690,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionDeleteReadyID = sectionID
             return true
         } catch {
-            projectSectionReadError = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
             return false
         }
     }
@@ -22669,7 +22710,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               projectSectionDeleteOptionsFresh,
               projectSectionDeleteOptions.object("token").text("id") == sectionID else {
             cancelProjectSectionDelete()
-            projectSectionReadError = CocoaError(.coderReadCorrupt).localizedDescription
+            projectSectionReadError = self.userMessage(CocoaError(.coderReadCorrupt))
             return
         }
         let token = projectSectionDeleteOptions.object("token")
@@ -22686,7 +22727,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionDeleteExpectedID = sectionID
             projectSectionDeleteExpectedProjectID = id
         } catch {
-            projectSectionReadError = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -22696,8 +22737,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectSectionDeleteWriteError(error); return }
         do { try await refreshProjectSectionsAfterWrite() }
         catch {
-            projectSectionReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -22728,15 +22769,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionDeleteOptions = [:]
             projectSectionDeleteOptionsCurrent = false
             retryNeeded = false
-            projectSectionError = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
             error = nil
 
             do { try await refreshProjectSectionsAfterWrite() }
-            catch { projectSectionReadError = error.localizedDescription }
+            catch { projectSectionReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectSectionDeleteRequest != nil
-            projectSectionError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22764,7 +22805,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionOrderExpectedProjectID = id
             projectSectionOrderExpectedIDs = orderedIDs
         } catch {
-            projectSectionReadError = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -22774,8 +22815,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectSectionOrderWriteError(error); return }
         do { try await refreshProjectSectionsAfterWrite() }
         catch {
-            projectSectionReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -22804,14 +22845,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionOrderExpectedIDs = nil
             projectSectionOrderOptionsCurrent = false
             retryNeeded = false
-            projectSectionError = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectSectionsAfterWrite() }
-            catch { projectSectionReadError = error.localizedDescription }
+            catch { projectSectionReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectSectionOrderRequest != nil
-            projectSectionError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22838,7 +22879,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionExpectedID = requestID
             projectSectionExpectedProjectID = id
         } catch {
-            projectSectionReadError = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -22848,8 +22889,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectSectionWriteError(error); return }
         do { try await refreshProjectSectionsAfterWrite() }
         catch {
-            projectSectionReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -22862,7 +22903,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               projectSectionCloseEnabled, !title.isEmpty, projectSectionRenameRequest == nil else { return }
         guard projectSectionRenameOptionsFresh else {
             projectSectionRenameOptionsCurrent = false
-            projectSectionReadError = CocoaError(.coderReadCorrupt).localizedDescription
+            projectSectionReadError = self.userMessage(CocoaError(.coderReadCorrupt))
             return
         }
         busy = true
@@ -22881,7 +22922,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionRenameExpectedID = sectionID
             projectSectionRenameExpectedProjectID = id
         } catch {
-            projectSectionReadError = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -22891,8 +22932,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectSectionRenameWriteError(error); return }
         do { try await refreshProjectSectionsAfterWrite() }
         catch {
-            projectSectionReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectSectionReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -22923,16 +22964,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionRenameExpectedProjectID = nil
             projectSectionRenameOptionsCurrent = false
             retryNeeded = false
-            projectSectionError = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
             error = nil
 
 
             do { try await refreshProjectSectionsAfterWrite() }
-            catch { projectSectionReadError = error.localizedDescription }
+            catch { projectSectionReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectSectionRenameRequest != nil
-            projectSectionError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -22961,14 +23002,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionExpectedProjectID = nil
             projectSectionOptionsCurrent = false
             retryNeeded = false
-            projectSectionError = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectSectionsAfterWrite() }
-            catch { projectSectionReadError = error.localizedDescription }
+            catch { projectSectionReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectSectionRequest != nil
-            projectSectionError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectSectionError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -23002,7 +23043,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectSectionReadError = nil
             projectSectionError = nil
             error = nil
-        } catch { projectSectionReadError = error.localizedDescription }
+        } catch { projectSectionReadError = self.userMessage(error) }
     }
 
     func readProjectRepeat() async {
@@ -23016,7 +23057,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             options["projectId"] = id
             if projectRepeat.text("projectId") != id { projectRepeatError = nil }
             projectRepeat = options
-        } catch { projectRepeatError = error.localizedDescription }
+        } catch { projectRepeatError = self.userMessage(error) }
     }
 
     func clearProjectRepeatError() { projectRepeatError = nil }
@@ -23077,7 +23118,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectCalendarReferenceError = nil
             return true
         } catch {
-            projectCalendarReferenceError = error.localizedDescription
+            projectCalendarReferenceError = self.userMessage(error)
             return false
         }
     }
@@ -23098,7 +23139,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   projectCalendarReferenceQuery == query, options.text("revision") == projectDetail.text("mutationRevision") else { return }
             projectCalendarReferenceOptions = options
             projectCalendarReferenceError = nil
-        } catch { projectCalendarReferenceError = error.localizedDescription }
+        } catch { projectCalendarReferenceError = self.userMessage(error) }
     }
 
     func openProjectCalendarReference() async {
@@ -23138,7 +23179,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) { projectCalendarReferenceRequest = nil; retryNeeded = false }
             else { retryNeeded = projectCalendarReferencePending }
             projectCalendarReferenceSaveFailed = true
-            self.error = retryNeeded ? error.localizedDescription : nil
+            self.error = retryNeeded ? self.userMessage(error) : nil
         }
     }
 
@@ -23173,7 +23214,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readProjectDateOptions(field, projectID: id) }
-        catch { projectDateReadError = error.localizedDescription }
+        catch { projectDateReadError = self.userMessage(error) }
     }
 
     func cancelProjectDate() {
@@ -23298,7 +23339,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDateExpectedField = field
             projectDateExpectedValue = requested
         } catch {
-            projectDateReadError = error.localizedDescription
+            projectDateReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -23308,8 +23349,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectDateWriteError(error); return }
         do { try await refreshProjectDateAfterWrite() }
         catch {
-            projectDateReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectDateReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -23348,14 +23389,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDateExpectedValue = nil
             projectDateOptionsCurrent = false
             retryNeeded = false
-            projectDateError = failure.localizedDescription
+            projectDateError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectDateAfterWrite() }
-            catch { projectDateReadError = error.localizedDescription }
+            catch { projectDateReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectDateRequest != nil
-            projectDateError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectDateError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -23381,7 +23422,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDateReadError = nil
             projectDateError = nil
             error = nil
-        } catch { projectDateReadError = error.localizedDescription }
+        } catch { projectDateReadError = self.userMessage(error) }
     }
 
     func openProjectArea() async {
@@ -23404,7 +23445,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readProjectAreaOptions(projectID: id) }
-        catch { projectAreaReadError = error.localizedDescription }
+        catch { projectAreaReadError = self.userMessage(error) }
     }
 
     func closeProjectArea() {
@@ -23562,7 +23603,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAreaExpectedID = id
             projectAreaExpectedAreaID = selectedID
         } catch {
-            projectAreaReadError = error.localizedDescription
+            projectAreaReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -23573,8 +23614,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         catch { await handleProjectAreaWriteError(error); return }
         do { try await refreshProjectAreaAfterWrite() }
         catch {
-            projectAreaReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectAreaReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -23628,7 +23669,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectAreaError = nil
         error = nil
         do { try await refreshProjectAreaAfterWrite() }
-        catch { projectAreaReadError = error.localizedDescription }
+        catch { projectAreaReadError = self.userMessage(error) }
         return true
     }
 
@@ -23641,14 +23682,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAreaExpectedAreaID = nil
             projectAreaOptionsCurrent = false
             retryNeeded = false
-            projectAreaError = failure.localizedDescription
+            projectAreaError = self.userMessage(failure)
             error = nil
             do { try await refreshProjectAreaAfterWrite() }
-            catch { projectAreaReadError = error.localizedDescription }
+            catch { projectAreaReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectAreaRequest != nil
-            projectAreaError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectAreaError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -23676,7 +23717,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectAreaReadError = nil
             projectAreaError = nil
             error = nil
-        } catch { projectAreaReadError = error.localizedDescription }
+        } catch { projectAreaReadError = self.userMessage(error) }
     }
 
     private func sameRawProjectTags(_ lhs: [String], _ rhs: [String]) -> Bool {
@@ -23701,7 +23742,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readProjectTagsOptions(projectID: id) }
-        catch { projectTagsReadError = error.localizedDescription }
+        catch { projectTagsReadError = self.userMessage(error) }
     }
 
     func closeProjectTags() {
@@ -23773,7 +23814,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectTagsError = nil
             projectTagsReadError = nil
             error = nil
-        } catch { projectTagsReadError = error.localizedDescription }
+        } catch { projectTagsReadError = self.userMessage(error) }
     }
 
     func openProjectTagsAdd() {
@@ -23861,7 +23902,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                            "projectId": id, "intent": intent, "expected": expected])
             projectTagsExpectedID = id
         } catch {
-            projectTagsReadError = error.localizedDescription
+            projectTagsReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -23875,7 +23916,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         } catch {
             if projectTagsRequest != nil { await handleProjectTagsWriteError(error) }
-            else { projectTagsReadError = error.localizedDescription; self.error = error.localizedDescription }
+            else { projectTagsReadError = self.userMessage(error); self.error = self.userMessage(error) }
         }
     }
 
@@ -23918,16 +23959,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectTagsExpectedID = nil
             projectTagsOptionsCurrent = false
             retryNeeded = false
-            projectTagsError = failure.localizedDescription
+            projectTagsError = self.userMessage(failure)
             error = nil
             do {
                 try await refreshProjectTagsAfterWrite()
                 try await readProjectTagsOptions(projectID: projectHeader.text("id"))
-            } catch { projectTagsReadError = error.localizedDescription }
+            } catch { projectTagsReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectTagsRequest != nil
-            projectTagsError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectTagsError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -23958,7 +23999,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readAreaCreateOptions() }
-        catch { areaCreateReadError = error.localizedDescription }
+        catch { areaCreateReadError = self.userMessage(error) }
     }
 
     func cancelProjectAreaCreate() {
@@ -24005,7 +24046,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             scheduleAreaCreateNameCheck()
             areaCreateReadError = nil
             projectAreaReadError = nil
-        } catch { areaCreateReadError = error.localizedDescription }
+        } catch { areaCreateReadError = self.userMessage(error) }
     }
 
     func openSettingsTaxonomy(kind: String, index: Int = -1, deleting: Bool = false, creating: Bool = false) async {
@@ -24027,7 +24068,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsTaxonomyOptions(preserveDraft: false) }
-        catch { settingsTaxonomyReadError = error.localizedDescription }
+        catch { settingsTaxonomyReadError = self.userMessage(error) }
     }
 
     private func readSettingsTaxonomyOptions(preserveDraft: Bool) async throws {
@@ -24093,7 +24134,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard generation == settingsTaxonomyNameGeneration, settingsTaxonomyPresented,
                       settingsTaxonomyWrite.pending == nil else { return }
                 settingsTaxonomyChecking = false
-                settingsTaxonomyReadError = error.localizedDescription
+                settingsTaxonomyReadError = self.userMessage(error)
             }
         }
     }
@@ -24120,7 +24161,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "action": settingsTaxonomyAction, "name": settingsTaxonomyAction == "create" ? settingsTaxonomyName : settingsTaxonomyOriginalName,
                 "to": settingsTaxonomyAction == "rename" ? settingsTaxonomyName as Any : NSNull(),
                 "expected": settingsTaxonomyOptions.object("expected")]), on: currentHost)
-        } catch { settingsTaxonomyReadError = error.localizedDescription; return }
+        } catch { settingsTaxonomyReadError = self.userMessage(error); return }
         await runSettingsTaxonomyWrite(retry: false)
     }
 
@@ -24131,12 +24172,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("manageTaxonomyRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeSettingsTaxonomy(reply) },
             fail: { failure, definite in
-                self.settingsTaxonomyError = failure.localizedDescription
+                self.settingsTaxonomyError = self.userMessage(failure)
                 if definite {
                     self.settingsTaxonomyCheckCurrent = false
                     self.settingsTaxonomyAwaitingRefresh = true
                 }
-                return failure.localizedDescription
+                return self.userMessage(failure)
             },
             refresh: { _ in await self.refreshSettingsTaxonomy() },
             ended: { _ in }))
@@ -24168,8 +24209,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsTaxonomyReadError = nil
             error = nil
         } catch {
-            settingsTaxonomyReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            settingsTaxonomyReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -24189,7 +24230,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 settingsTaxonomyReadError = nil
                 error = nil
-            } catch { settingsTaxonomyReadError = error.localizedDescription }
+            } catch { settingsTaxonomyReadError = self.userMessage(error) }
         }
     }
 
@@ -24212,7 +24253,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsPersonEditOptions(preserveDraft: false) }
-        catch { settingsPersonEditReadError = error.localizedDescription }
+        catch { settingsPersonEditReadError = self.userMessage(error) }
     }
 
     private func readSettingsPersonEditOptions(preserveDraft: Bool) async throws {
@@ -24294,7 +24335,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard generation == settingsPersonEditNameGeneration, settingsPersonEditPresented,
                       settingsPersonEditWrite.pending == nil else { return }
                 settingsPersonEditChecking = false
-                settingsPersonEditReadError = error.localizedDescription
+                settingsPersonEditReadError = self.userMessage(error)
             }
         }
     }
@@ -24320,7 +24361,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "expected": settingsPersonEditExpected, "name": settingsPersonEditName,
                 "note": settingsPersonEditNote, "referenceLink": settingsPersonEditReference]), on: currentHost)
         } catch {
-            settingsPersonEditReadError = error.localizedDescription
+            settingsPersonEditReadError = self.userMessage(error)
             return
         }
         await runSettingsPersonEditWrite(retry: false)
@@ -24333,12 +24374,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("managePersonEditRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeSettingsPersonEdit(reply) },
             fail: { failure, definite in
-                self.settingsPersonEditError = failure.localizedDescription
+                self.settingsPersonEditError = self.userMessage(failure)
                 if definite {
                     self.settingsPersonEditCheckCurrent = false
                     self.settingsPersonEditAwaitingRefresh = true
                 }
-                return failure.localizedDescription
+                return self.userMessage(failure)
             },
             refresh: { _ in await self.refreshSettingsPersonEditing() },
             ended: { _ in }))
@@ -24368,8 +24409,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsPersonEditReadError = nil
             error = nil
         } catch {
-            settingsPersonEditReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            settingsPersonEditReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -24385,7 +24426,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if settingsPersonEditExpected.isEmpty { try await readSettingsPersonEditOptions(preserveDraft: false) }
                 else { try await readSettingsPersonEditCheck(generation: settingsPersonEditNameGeneration) }
                 error = nil
-            } catch { settingsPersonEditReadError = error.localizedDescription }
+            } catch { settingsPersonEditReadError = self.userMessage(error) }
         }
     }
 
@@ -24408,7 +24449,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsPersonCreateCheck(generation: settingsPersonCreateNameGeneration) }
-        catch { settingsPersonCreateReadError = error.localizedDescription }
+        catch { settingsPersonCreateReadError = self.userMessage(error) }
     }
 
     func cancelSettingsPersonCreate() {
@@ -24469,7 +24510,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard generation == settingsPersonCreateNameGeneration, settingsPersonCreatePresented,
                       settingsPersonCreateWrite.pending == nil else { return }
                 settingsPersonCreateChecking = false
-                settingsPersonCreateReadError = error.localizedDescription
+                settingsPersonCreateReadError = self.userMessage(error)
             }
         }
     }
@@ -24508,7 +24549,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsPersonCreateExpectedID = expected
         } catch {
             settingsPersonCreateCheckCurrent = false
-            settingsPersonCreateReadError = error.localizedDescription
+            settingsPersonCreateReadError = self.userMessage(error)
             finishOperation()
             return
         }
@@ -24522,13 +24563,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryOutcome: { _, request in try self.json(await self.query("managePersonCreateRetryOutcome", [request])) },
             acknowledge: { reply in try self.acknowledgeSettingsPersonCreate(reply) },
             fail: { failure, definite in
-                self.settingsPersonCreateError = failure.localizedDescription
+                self.settingsPersonCreateError = self.userMessage(failure)
                 if definite {
                     self.settingsPersonCreateExpectedID = nil
                     self.settingsPersonCreateCheckCurrent = false
                     self.settingsPersonCreateAwaitingRefresh = true
                 }
-                return failure.localizedDescription
+                return self.userMessage(failure)
             },
             refresh: { _ in await self.refreshSettingsPersonCreation() },
             ended: { _ in }))
@@ -24561,8 +24602,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsPersonCreateReadError = nil
             error = nil
         } catch {
-            settingsPersonCreateReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            settingsPersonCreateReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -24577,7 +24618,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 try await readSettingsPersonCreateCheck(generation: settingsPersonCreateNameGeneration)
                 error = nil
-            } catch { settingsPersonCreateReadError = error.localizedDescription }
+            } catch { settingsPersonCreateReadError = self.userMessage(error) }
         }
     }
 
@@ -24605,7 +24646,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readAreaCreateOptions() }
-        catch { areaCreateReadError = error.localizedDescription }
+        catch { areaCreateReadError = self.userMessage(error) }
     }
 
     func cancelSettingsAreaCreate() {
@@ -24686,7 +24727,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if forProject && error.localizedDescription.hasPrefix("INVALID_INPUT:") {
                     projectAreaCreateNameValid = false
                     areaCreateReadError = nil
-                } else { areaCreateReadError = error.localizedDescription }
+                } else { areaCreateReadError = self.userMessage(error) }
             }
             if forProject { projectAreaCreateNameChecking = false }
             else { areaCreateNameChecking = false }
@@ -24737,7 +24778,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try await refreshProjectAreaAfterWrite()
                 try await readProjectAreaOptions(projectID: projectID)
                 guard projectAreaOptions.flag("canEdit") else { throw CocoaError(.coderReadCorrupt) }
-            } catch { areaCreateReadError = error.localizedDescription; return }
+            } catch { areaCreateReadError = self.userMessage(error); return }
         }
         let name = fromProjectForm ? projectAreaCreateName
             : areaCreateName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -24758,7 +24799,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaCreateRequest = request
             areaCreateExpectedID = expected
         } catch {
-            areaCreateReadError = error.localizedDescription
+            areaCreateReadError = self.userMessage(error)
             return
         }
         let result: CoreObject
@@ -24803,7 +24844,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaCreateRequest = nil
             areaCreateExpectedID = nil
             retryNeeded = false
-            areaCreateError = failure.localizedDescription
+            areaCreateError = self.userMessage(failure)
             error = nil
             if settingsAreaCreatePresented {
                 settingsAreaCreateAwaitingRefresh = true
@@ -24815,11 +24856,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try await refreshProjectAreaAfterWrite()
                 try await readProjectAreaOptions(projectID: id)
                 try await readAreaCreateOptions()
-            } catch { areaCreateReadError = error.localizedDescription }
+            } catch { areaCreateReadError = self.userMessage(error) }
         } else {
             retryNeeded = areaCreateRequest != nil
-            areaCreateError = failure.localizedDescription
-            error = failure.localizedDescription
+            areaCreateError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -24846,8 +24887,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaCreateReadError = nil
             error = nil
         } catch {
-            areaCreateReadError = error.localizedDescription
-            self.error = error.localizedDescription
+            areaCreateReadError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -24864,7 +24905,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 scheduleAreaCreateNameCheck()
                 areaCreateReadError = nil
                 error = nil
-            } catch { areaCreateReadError = error.localizedDescription }
+            } catch { areaCreateReadError = self.userMessage(error) }
         }
     }
 
@@ -24873,7 +24914,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               projectAreaCreateProjectID == projectID,
               selectedSurface == .project, projectAreaPresented,
               projectHeader.text("id") == projectID else {
-            projectAreaReadError = CocoaError(.coderReadCorrupt).localizedDescription
+            projectAreaReadError = self.userMessage(CocoaError(.coderReadCorrupt))
             return
         }
         do {
@@ -24885,7 +24926,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             let selectedName = row.text("label")
             await performProjectAreaWrite(id, name: selectedName, projectID: projectID)
-        } catch { projectAreaReadError = error.localizedDescription }
+        } catch { projectAreaReadError = self.userMessage(error) }
     }
 
     private func readAreaColorOptions() async throws {
@@ -24922,7 +24963,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                            "color": NSNull(), "expected": expected]), on: currentHost)
             areaColorExpectedID = id
         } catch {
-            areaColorReadError = error.localizedDescription
+            areaColorReadError = self.userMessage(error)
             return
         }
         writeOwnsBusy = true
@@ -24937,14 +24978,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             acknowledge: { reply in try self.acknowledgeAreaColor(reply) },
             fail: { failure, definite in
                 if definite { self.areaColorExpectedID = nil }
-                self.areaColorError = failure.localizedDescription
-                return failure.localizedDescription
+                self.areaColorError = self.userMessage(failure)
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 do { try await self.refreshSettingsAreas() }
                 catch {
-                    self.areaColorReadError = error.localizedDescription
-                    if acknowledged { self.error = error.localizedDescription }
+                    self.areaColorReadError = self.userMessage(error)
+                    if acknowledged { self.error = self.userMessage(error) }
                 }
             },
             ended: { _ in }))
@@ -24968,7 +25009,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func readSettingsAreaOrder() async {
         guard ready, selectedSurface == .settings, settingsManagePresented else { return }
         do { try await readAreaOrderOptions() }
-        catch { areaOrderReadError = error.localizedDescription }
+        catch { areaOrderReadError = self.userMessage(error) }
     }
 
     func retrySettingsAreaRead() async {
@@ -24983,7 +25024,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaColorReadError = nil
             areaOrderError = nil
             error = nil
-        } catch { areaOrderReadError = error.localizedDescription }
+        } catch { areaOrderReadError = self.userMessage(error) }
     }
 
     private func readAreaOrderOptions() async throws {
@@ -25033,7 +25074,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                            "intent": intent, "expectedAreas": rows]), on: currentHost)
             areaOrderExpectedIDs = rows.map { $0.text("id") }
         } catch {
-            areaOrderReadError = error.localizedDescription
+            areaOrderReadError = self.userMessage(error)
             return
         }
         writeOwnsBusy = true
@@ -25048,14 +25089,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             acknowledge: { reply in try self.acknowledgeAreaOrder(reply) },
             fail: { failure, definite in
                 if definite { self.areaOrderExpectedIDs = nil }
-                self.areaOrderError = failure.localizedDescription
-                return failure.localizedDescription
+                self.areaOrderError = self.userMessage(failure)
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 do { try await self.refreshSettingsAreas() }
                 catch {
-                    self.areaOrderReadError = error.localizedDescription
-                    if acknowledged { self.error = error.localizedDescription }
+                    self.areaOrderReadError = self.userMessage(error)
+                    if acknowledged { self.error = self.userMessage(error) }
                 }
             },
             ended: { _ in }))
@@ -25129,7 +25170,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsAreaEditOpening(id: id) }
-        catch { areaRenameReadError = error.localizedDescription }
+        catch { areaRenameReadError = self.userMessage(error) }
     }
 
     private func readSettingsAreaEditOpening(id: String) async throws {
@@ -25172,7 +25213,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                 "expected": expected])
             areaRenameRequest = request
             areaRenameExpectedSourceID = id
-        } catch { areaRenameReadError = error.localizedDescription; return }
+        } catch { areaRenameReadError = self.userMessage(error); return }
         let result: CoreObject
         do { result = try await query("manageAreaEdit", [request]) }
         catch { await handleAreaRenameWriteError(error); return }
@@ -25187,7 +25228,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readManageSettings()
             completeAreaRenameAfterRefresh()
             error = nil
-        } catch { areaRenameReadError = error.localizedDescription }
+        } catch { areaRenameReadError = self.userMessage(error) }
     }
 
     private func refreshSettingsAreaEditOpening() async {
@@ -25197,7 +25238,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readManageSettings()
             settingsAreaEditIndex = managedAreas.firstIndex(where: { $0.text("id") == id })
             try await readSettingsAreaEditOpening(id: id)
-        } catch { areaRenameReadError = error.localizedDescription }
+        } catch { areaRenameReadError = self.userMessage(error) }
     }
 
     func retrySettingsAreaEdit() async {
@@ -25240,14 +25281,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaRenameExpectedSourceID = nil
             areaRenameCloseAfterRefresh = false
             retryNeeded = false
-            areaRenameError = failure.localizedDescription
-            areaRenameReadError = failure.localizedDescription
+            areaRenameError = self.userMessage(failure)
+            areaRenameReadError = self.userMessage(failure)
             error = nil
             await refreshSettingsAreaEditOpening()
         } else {
             retryNeeded = areaRenameRequest != nil
-            areaRenameError = failure.localizedDescription
-            error = failure.localizedDescription
+            areaRenameError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -25286,7 +25327,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsPersonDeleteOptions(id: id) }
-        catch { settingsPersonDeleteError = error.localizedDescription }
+        catch { settingsPersonDeleteError = self.userMessage(error) }
     }
 
     private func readSettingsPersonDeleteOptions(id: String) async throws {
@@ -25321,8 +25362,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsPersonDeleteWrite.stage(try json(["requestId": UUID().uuidString.lowercased(), "personId": id,
                                                       "expected": settingsPersonDeleteOptions.object("expected")]), on: currentHost)
         } catch {
-            settingsPersonDeleteError = error.localizedDescription
-            self.error = error.localizedDescription
+            settingsPersonDeleteError = self.userMessage(error)
+            self.error = self.userMessage(error)
             return
         }
         await runSettingsPersonDeleteWrite(retry: false)
@@ -25336,13 +25377,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             acknowledge: { reply in try self.acknowledgeSettingsPersonDelete(reply) },
             fail: { failure, definite in
                 if definite { self.settingsPersonDeleteOptions = [:] }
-                self.settingsPersonDeleteError = failure.localizedDescription
-                return failure.localizedDescription
+                self.settingsPersonDeleteError = self.userMessage(failure)
+                return self.userMessage(failure)
             },
             refresh: { acknowledged in
                 if acknowledged { await self.refreshManageAfterPersonDelete(); return }
                 do { try await self.readManageSettings() }
-                catch { self.manageReadError = error.localizedDescription }
+                catch { self.manageReadError = self.userMessage(error) }
             },
             ended: { _ in }))
     }
@@ -25365,7 +25406,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             clearSettingsPersonDelete()
             manageReadError = nil
             error = nil
-        } catch { settingsPersonDeleteError = error.localizedDescription }
+        } catch { settingsPersonDeleteError = self.userMessage(error) }
     }
 
     func retrySettingsPersonDelete() async {
@@ -25381,7 +25422,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 try await readManageSettings()
                 try await readSettingsPersonDeleteOptions(id: id)
-            } catch { settingsPersonDeleteError = error.localizedDescription }
+            } catch { settingsPersonDeleteError = self.userMessage(error) }
         }
     }
 
@@ -25399,7 +25440,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await readSettingsAreaDeleteOptions(id: id) }
-        catch { settingsAreaDeleteError = error.localizedDescription }
+        catch { settingsAreaDeleteError = self.userMessage(error) }
     }
 
     private func readSettingsAreaDeleteOptions(id: String) async throws {
@@ -25470,7 +25511,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             clearSettingsAreaDelete()
             manageReadError = nil
             error = nil
-        } catch { settingsAreaDeleteError = error.localizedDescription }
+        } catch { settingsAreaDeleteError = self.userMessage(error) }
     }
 
     func retrySettingsAreaDelete() async {
@@ -25490,7 +25531,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 settingsAreaDeleteIndex = index
                 try await readSettingsAreaDeleteOptions(id: id)
-            } catch { settingsAreaDeleteError = error.localizedDescription }
+            } catch { settingsAreaDeleteError = self.userMessage(error) }
         }
     }
 
@@ -25511,14 +25552,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             areaDeleteExpectedID = nil
             retryNeeded = false
             settingsAreaDeleteOptions = [:]
-            settingsAreaDeleteError = failure.localizedDescription
+            settingsAreaDeleteError = self.userMessage(failure)
             error = nil
             do { try await readManageSettings() }
-            catch { manageReadError = error.localizedDescription }
+            catch { manageReadError = self.userMessage(error) }
         } else {
             retryNeeded = areaDeleteRequest != nil
-            settingsAreaDeleteError = failure.localizedDescription
-            error = failure.localizedDescription
+            settingsAreaDeleteError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -25586,7 +25627,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             request = try json(["requestId": UUID().uuidString,
                                 "action": ["type": action, "taskId": taskID]])
-        } catch { self.error = error.localizedDescription; return }
+        } catch { self.error = self.userMessage(error); return }
         await performBoardAction(request)
     }
 
@@ -25639,7 +25680,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             request = try json(["requestId": UUID().uuidString,
                 "action": ["type": "moveCard", "taskId": row.text("id"), "status": status,
                            "taskRevision": row.text("taskRevision"), "filters": boardFilters]])
-        } catch { self.error = error.localizedDescription; return }
+        } catch { self.error = self.userMessage(error); return }
         await performBoardAction(request)
     }
 
@@ -25700,7 +25741,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "type": "orderCard", "taskId": row.text("id"), "taskRevision": row.text("taskRevision"),
                 "status": column.text("status"), "afterId": after, "filters": filters,
                 "expectedOrder": column.object("order").text("expectedOrder")]])
-        } catch { self.error = error.localizedDescription; return }
+        } catch { self.error = self.userMessage(error); return }
         await performBoardAction(request)
     }
 
@@ -25926,7 +25967,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard host === actionHost else { return }
             retryNeeded = boardActionPending
             if foregroundSyncGeneration == foreground, !appLock.concealed,
-               UIApplication.shared.applicationState == .active { self.error = error.localizedDescription }
+               UIApplication.shared.applicationState == .active { self.error = self.userMessage(error) }
             return
         }
         guard host === actionHost, boardActionHost === actionHost, boardActionRequest?.utf8.elementsEqual(request.utf8) == true else { return }
@@ -25964,7 +26005,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 && !appLock.concealed && !Task.isCancelled && UIApplication.shared.applicationState == .active
         }
         guard warm() else { return false }
-        do { try await readSelectedSurface() } catch { if warm() { self.error = error.localizedDescription } }
+        do { try await readSelectedSurface() } catch { if warm() { self.error = self.userMessage(error) } }
         guard warm() else { return false }
         return presentAcknowledgedBoardTask(result)
     }
@@ -26154,7 +26195,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
                 if error.localizedDescription.hasPrefix("INVALID_INPUT:") {
                     boardPendingEdit = nil
-                    boardError = error.localizedDescription
+                    boardError = self.userMessage(error)
                     return
                 }
                 guard boardReadAllowed(generation, ownsOperation: ownsOperation) else { return }
@@ -26166,7 +26207,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if edit != nil {
                         NSLog("Native iOS Board filter retry releaseCheck=v1.3.4/ios-board-filter-retry outcome=retained")
                     }
-                    boardError = error.localizedDescription
+                    boardError = self.userMessage(error)
                 }
             }
         }
@@ -26223,7 +26264,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let request: String
         do {
             request = try json(["requestId": UUID().uuidString, "field": field, "before": before, "value": value])
-        } catch { calendarError = error.localizedDescription; return }
+        } catch { calendarError = self.userMessage(error); return }
         busy = true
         calendarPreferencePending = true
         calendarPreferenceTarget = target
@@ -26238,10 +26279,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 calendarPreferenceTarget = nil
 
                 await readCalendar()
-                calendarError = error.localizedDescription
+                calendarError = self.userMessage(error)
             } else {
                 retryNeeded = true
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
             return
         }
@@ -26359,7 +26400,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarComposerPresented = true
         } catch {
             if calendarComposerOpeningCurrent(host: openingHost, session: openingSession, query: openingQuery, revision: openingRevision, state: openingState) {
-                calendarError = error.localizedDescription
+                calendarError = self.userMessage(error)
             }
         }
     }
@@ -26411,7 +26452,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             calendarComposerPresented = true
         } catch {
             if calendarComposerOpeningCurrent(host: openingHost, session: openingSession, query: openingQuery, revision: openingRevision, state: openingState) {
-                calendarError = error.localizedDescription
+                calendarError = self.userMessage(error)
             }
         }
     }
@@ -26549,7 +26590,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     continue
                 }
                 calendarComposerEdits.insert(edit, at: 0)
-                calendarComposerError = error.localizedDescription
+                calendarComposerError = self.userMessage(error)
                 return
             }
         }
@@ -26577,7 +26618,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             request = try calendarInputJSON(["requestId": UUID().uuidString.lowercased(),
                 "composer": calendarComposerView.object("composer"), "calendar": calendarComposerFeed])
-        } catch { calendarComposerError = error.localizedDescription; return }
+        } catch { calendarComposerError = self.userMessage(error); return }
         calendarComposerSaveRequest = request
         busy = true
         calendarComposerError = nil
@@ -26589,8 +26630,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if isDefiniteRejection(error) { calendarComposerSaveRequest = nil }
             retryNeeded = calendarComposerSaveRequest != nil
-            calendarComposerError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            calendarComposerError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -26603,7 +26644,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if !refused.isEmpty {
             guard calendarComposerPresented,
                   ["new", "existing"].contains(refused.object("composer").text("mode")) else {
-                calendarError = CocoaError(.coderReadCorrupt).localizedDescription
+                calendarError = self.userMessage(CocoaError(.coderReadCorrupt))
                 return
             }
             calendarComposerView = refused
@@ -26616,7 +26657,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard next.text("viewMode") == "day", !next.text("selectedDate").isEmpty,
               !next.text("visibleMonth").isEmpty, let minute = result["scrollToMinutes"] as? NSNumber,
               !result.text("taskId").isEmpty else {
-            calendarComposerError = CocoaError(.coderReadCorrupt).localizedDescription
+            calendarComposerError = self.userMessage(CocoaError(.coderReadCorrupt))
             return
         }
         calendarComposerGeneration += 1
@@ -26650,14 +26691,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func persistComposerDayMode() async {
         guard let navigation = calendarComposerNavigation else { return }
         guard let before = calendarPreferenceValues["viewMode"] as? String else {
-            calendarError = CocoaError(.coderReadCorrupt).localizedDescription
+            calendarError = self.userMessage(CocoaError(.coderReadCorrupt))
             return
         }
         if before == "day" { calendarComposerNavigation = nil; return }
         let request: String
         do {
             request = try json(["requestId": UUID().uuidString, "field": "viewMode", "before": before, "value": "day"])
-        } catch { calendarError = error.localizedDescription; return }
+        } catch { calendarError = self.userMessage(error); return }
         calendarPreferencePending = true
         calendarPreferenceTarget = navigation.state
         do {
@@ -26671,10 +26712,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 calendarPreferencePending = false
                 calendarPreferenceTarget = nil
                 calendarComposerNavigation = nil
-                calendarError = error.localizedDescription
+                calendarError = self.userMessage(error)
             } else {
                 retryNeeded = true
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
         }
     }
@@ -26765,7 +26806,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard current() else { return }
                 self.calendarFeed = ["status": "error", "message": self.label("settings.calendarMobile.failedToLoadEvents")]
-                self.calendarError = error.localizedDescription
+                self.calendarError = self.userMessage(error)
             }
             guard current() else { return }
             self.calendarNeedsRead = true
@@ -26867,7 +26908,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 } catch {
                     guard current() else { return }
 
-                    calendarError = error.localizedDescription
+                    calendarError = self.userMessage(error)
                     frozenFeed = ["status": "error", "message": label("settings.calendarMobile.failedToLoadEvents")]
                     calendarFeed = frozenFeed
                     input["calendar"] = frozenFeed
@@ -26911,7 +26952,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             } catch {
                 guard current() else { return }
-                if attempt == 1 { calendarError = error.localizedDescription }
+                if attempt == 1 { calendarError = self.userMessage(error) }
             }
         }
     }
@@ -27186,7 +27227,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let template = try bindCalendarEventSheet(sheet, to: intent)
             calendarEventTemplateJSON = template
             calendarItemSheet = sheet
-        } catch { if current() { calendarItemError = error.localizedDescription } }
+        } catch { if current() { calendarItemError = self.userMessage(error) } }
     }
 
     private func createCalendarEventTask() async {
@@ -27201,7 +27242,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             request["requestId"] = requestId
             pending = CalendarEventTaskPending(host: intent.host, requestId: requestId,
                 requestJSON: try calendarInputJSON(request), viewMode: intent.state.text("viewMode"), intent: intent)
-        } catch { calendarItemError = error.localizedDescription; return }
+        } catch { calendarItemError = self.userMessage(error); return }
         calendarEventTaskPending = pending
         busy = true
         calendarItemError = nil
@@ -27220,8 +27261,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard host === pending.host, calendarEventTaskPending?.requestId == pending.requestId else { return }
             if !dispatched || isDefiniteRejection(error) { calendarEventTaskPending = nil }
             retryNeeded = calendarEventTaskPending != nil
-            if calendarEventIntentCurrent(intent) { calendarItemError = error.localizedDescription }
-            if retryNeeded { self.error = error.localizedDescription }
+            if calendarEventIntentCurrent(intent) { calendarItemError = self.userMessage(error) }
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -27315,7 +27356,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 throw CocoaError(.coderReadCorrupt)
             }
             calendarItemSheet = sheet
-        } catch { if current() { calendarItemError = error.localizedDescription } }
+        } catch { if current() { calendarItemError = self.userMessage(error) } }
     }
 
     func closeCalendarItem() {
@@ -27368,10 +27409,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) {
                 calendarItemWriteRequest = nil
                 calendarItemSheet = [:]
-                calendarItemError = error.localizedDescription
+                calendarItemError = self.userMessage(error)
             } else {
                 retryNeeded = calendarItemWriteRequest != nil
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
         }
     }
@@ -27511,7 +27552,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     self.retryNeeded = self.reviewAIApplyPending != nil
                     if self.host === owner.host {
                         self.reviewAIError = self.label("task.updateFailed")
-                        if self.retryNeeded { self.error = error.localizedDescription }
+                        if self.retryNeeded { self.error = self.userMessage(error) }
                     }
                 }
             }
@@ -27587,11 +27628,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if isDefiniteRejection(error) { reviewTaskWritePending = false }
             retryNeeded = reviewTaskWritePending
-            self.error = error.localizedDescription
+            self.error = self.userMessage(error)
             return false
         }
         if selectedSurface == .focus {
-            do { try await readSelectedSurface() } catch { if self.error == nil { self.error = error.localizedDescription } }
+            do { try await readSelectedSurface() } catch { if self.error == nil { self.error = self.userMessage(error) } }
         } else {
             await readReview()
         }
@@ -27725,7 +27766,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             reviewProjectTaskOptions = options
             reviewProjectTaskText = ""
             reviewProjectTaskError = nil
-        } catch { if reviewProjectTaskOwned(owner), !appLock.concealed { reviewError = error.localizedDescription } }
+        } catch { if reviewProjectTaskOwned(owner), !appLock.concealed { reviewError = self.userMessage(error) } }
     }
 
     func cancelWeeklyReviewProjectTask() {
@@ -27740,7 +27781,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             owner.request = try json(["requestId": UUID().uuidString.lowercased(), "projectId": owner.projectID,
                 "projectRevision": reviewProjectTaskOptions.text("projectRevision"), "title": reviewProjectTaskText, "openAfterSave": openAfterSave])
-        } catch { reviewProjectTaskError = error.localizedDescription; return }
+        } catch { reviewProjectTaskError = self.userMessage(error); return }
         reviewProjectTaskOwner = owner
         if reviewGuide.object("content").text("step") == "stale" { reviewKeepStaleStep = true }
         busy = true
@@ -27775,7 +27816,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard reviewProjectTaskOwned(owner) else { return }
         retryNeeded = reviewProjectTaskOwner?.request != nil
-        reviewProjectTaskError = failure.localizedDescription
+        reviewProjectTaskError = self.userMessage(failure)
     }
 
     func retryWeeklyReviewProjectTask() async {
@@ -27854,7 +27895,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   options["requiresConfirmation"] is Bool else { throw CocoaError(.coderReadCorrupt) }
             if options.flag("requiresConfirmation") { reviewProjectCompletionOptions = options }
             else { await writeWeeklyReviewProjectCompletion(options) }
-        } catch { reviewError = error.localizedDescription }
+        } catch { reviewError = self.userMessage(error) }
     }
 
     func cancelWeeklyReviewProjectCompletion() {
@@ -27893,8 +27934,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 projectLifecycleReviewSession = nil
             }
             retryNeeded = projectLifecycleRequest != nil
-            reviewError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            reviewError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -27968,7 +28009,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             reviewFinishPending = true
             reviewCurrent = false
-            reviewError = error.localizedDescription
+            reviewError = self.userMessage(error)
         }
     }
 
@@ -28045,7 +28086,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if !reviewGuidePresented { await pruneStatusListSelection(.review) }
                 return
             } catch {
-                if attempt == 1 { reviewError = error.localizedDescription }
+                if attempt == 1 { reviewError = self.userMessage(error) }
             }
         }
     }
@@ -28517,7 +28558,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             } catch {
                 guard allowed() else { return }
-                if attempt == 1 { contextsError = error.localizedDescription }
+                if attempt == 1 { contextsError = self.userMessage(error) }
             }
         }
     }
@@ -28656,7 +28697,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         somedaySectionCreateReadError = nil
         defer { finishOperation() }
         do { try await fetchSomedaySectionCreateOptions() }
-        catch { somedaySectionCreateReadError = error.localizedDescription }
+        catch { somedaySectionCreateReadError = self.userMessage(error) }
     }
 
     func saveSomedaySectionCreate() async {
@@ -28731,13 +28772,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             somedaySectionCreateOptions = [:]
             retryNeeded = false
             error = nil
-            somedaySectionCreateError = failure.localizedDescription
+            somedaySectionCreateError = self.userMessage(failure)
             do { try await fetchSomedaySectionCreateOptions() }
-            catch { somedaySectionCreateReadError = error.localizedDescription }
+            catch { somedaySectionCreateReadError = self.userMessage(error) }
         } else {
             retryNeeded = somedaySectionCreatePending
-            somedaySectionCreateError = failure.localizedDescription
-            if retryNeeded { error = failure.localizedDescription }
+            somedaySectionCreateError = self.userMessage(failure)
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -28805,7 +28846,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         somedaySectionTaskReadError = nil
         defer { finishOperation() }
         do { try await fetchSomedaySectionTaskOptions() }
-        catch { somedaySectionTaskReadError = error.localizedDescription }
+        catch { somedaySectionTaskReadError = self.userMessage(error) }
     }
 
     func saveSomedaySectionTask() async {
@@ -28873,13 +28914,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             somedaySectionTaskOptions = [:]
             retryNeeded = false
             error = nil
-            somedaySectionTaskError = failure.localizedDescription
+            somedaySectionTaskError = self.userMessage(failure)
             do { try await fetchSomedaySectionTaskOptions() }
-            catch { somedaySectionTaskReadError = error.localizedDescription }
+            catch { somedaySectionTaskReadError = self.userMessage(error) }
         } else {
             retryNeeded = somedaySectionTaskPending
-            somedaySectionTaskError = failure.localizedDescription
-            if retryNeeded { error = failure.localizedDescription }
+            somedaySectionTaskError = self.userMessage(failure)
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -28975,7 +29016,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         somedayMoveReadError = nil
         defer { finishOperation() }
         do { somedayMoveOptions = try await fetchSomedayMovePage(offset: 0) }
-        catch { somedayMoveReadError = error.localizedDescription }
+        catch { somedayMoveReadError = self.userMessage(error) }
     }
 
     private func appendedSomedayMovePage(_ options: CoreObject) async throws -> CoreObject {
@@ -29013,7 +29054,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             somedayMoveOptions = try await appendedSomedayMovePage(somedayMoveOptions)
         } catch {
             somedayMoveOptions = [:]
-            somedayMoveReadError = error.localizedDescription
+            somedayMoveReadError = self.userMessage(error)
         }
     }
 
@@ -29034,7 +29075,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 options = try await appendedSomedayMovePage(options)
             }
         } catch {
-            somedayMoveReadError = error.localizedDescription
+            somedayMoveReadError = self.userMessage(error)
         }
     }
 
@@ -29070,7 +29111,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeSomedayMove(result)
                 await refreshSomedayAfterMove()
             } catch { await handleSomedayMoveError(error) }
-        } catch { somedayMoveError = error.localizedDescription }
+        } catch { somedayMoveError = self.userMessage(error) }
     }
 
     private func acknowledgeSomedayMove(_ result: CoreObject) throws {
@@ -29136,13 +29177,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             somedayMoveOptions = [:]
             retryNeeded = false
             error = nil
-            somedayMoveError = failure.localizedDescription
+            somedayMoveError = self.userMessage(failure)
             do { somedayMoveOptions = try await fetchSomedayMovePage(offset: 0) }
-            catch { somedayMoveReadError = error.localizedDescription }
+            catch { somedayMoveReadError = self.userMessage(error) }
         } else {
             retryNeeded = somedayMoveRequest != nil
-            somedayMoveError = failure.localizedDescription
-            if retryNeeded { error = failure.localizedDescription }
+            somedayMoveError = self.userMessage(failure)
+            if retryNeeded { error = self.userMessage(failure) }
         }
     }
 
@@ -29207,7 +29248,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeSomedayMoveUndo(result)
                 await refreshSomedayAfterUndo()
             } catch { handleSomedayMoveUndoError(error) }
-        } catch { somedayMoveUndoError = error.localizedDescription }
+        } catch { somedayMoveUndoError = self.userMessage(error) }
     }
 
     private func acknowledgeSomedayMoveUndo(_ result: CoreObject) throws {
@@ -29254,9 +29295,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             clearSomedayMoveNotice()
         } else {
             retryNeeded = somedayMoveUndoRequest != nil
-            if retryNeeded { error = failure.localizedDescription }
+            if retryNeeded { error = self.userMessage(failure) }
         }
-        somedayMoveUndoError = failure.localizedDescription
+        somedayMoveUndoError = self.userMessage(failure)
     }
 
     func retrySomedayMoveUndo() async {
@@ -29405,7 +29446,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             dialog["fromSectionId"] = from.isEmpty ? NSNull() as Any : from as Any
             somedayProjectMoveProject = project
             somedayProjectMove = dialog
-        } catch { somedayError = error.localizedDescription }
+        } catch { somedayError = self.userMessage(error) }
     }
 
     func closeSomedayProjectMove() {
@@ -29459,9 +29500,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             error = nil
         } else {
             retryNeeded = somedayProjectMoveRequest != nil
-            if retryNeeded { error = failure.localizedDescription }
+            if retryNeeded { error = self.userMessage(failure) }
         }
-        somedayProjectMoveError = failure.localizedDescription
+        somedayProjectMoveError = self.userMessage(failure)
     }
 
     private func somedayPage(params: CoreObject, offset: Int, limit: Int, revision: String? = nil,
@@ -29526,7 +29567,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await pruneStatusListSelection(.someday)
                 return true
             } catch {
-                if attempt == 1 { somedayError = error.localizedDescription }
+                if attempt == 1 { somedayError = self.userMessage(error) }
             }
         }
         return false
@@ -29648,7 +29689,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     continue
                 }
                 somedayPickerNeedsRead = false
-                somedayPickerError = error.localizedDescription
+                somedayPickerError = self.userMessage(error)
                 return
             }
         }
@@ -29878,7 +29919,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await readContexts(ownsOperation: true, ownedGuard: current)
         } else {
             do { try await readInbox(ownedGuard: current) }
-            catch { if current() { self.error = error.localizedDescription } }
+            catch { if current() { self.error = self.userMessage(error) } }
         }
     }
 
@@ -30495,7 +30536,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 projectSelectionMode = true
                 return
             }
-        } catch { if current(projection: false) { projectBulkError = error.localizedDescription } }
+        } catch { if current(projection: false) { projectBulkError = self.userMessage(error) } }
     }
     func toggleProjectTaskRange() async {
         guard projectBulkRangeEnabled, let owner = host else { return }
@@ -30553,7 +30594,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectBulkComposerContext = context; projectBulkComposerOperation = operation
             projectBulkComposerOptions = options; projectBulkComposerPresented = true
             if operation == .addTag { validateProjectBulkTag() } else { readProjectBulkRemove(reset: true) }
-        } catch { projectBulkError = error.localizedDescription }
+        } catch { projectBulkError = self.userMessage(error) }
     }
     func closeProjectBulkComposer() {
         guard !busy, !retryNeeded else { return }
@@ -30669,7 +30710,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 projectBulkRemoveItems = combined; projectBulkRemoveTotal = total.intValue
                 projectBulkRemoveRevision = bulk.text("revision"); projectBulkRemoveCurrent = true
-            } catch { if current() { projectBulkComposerReadError = error.localizedDescription } }
+            } catch { if current() { projectBulkComposerReadError = self.userMessage(error) } }
         }
     }
     func saveProjectBulkComposer() async {
@@ -30695,7 +30736,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let request = try json(["requestId": UUID().uuidString.lowercased(), "source": "project", "taskIds": projectSelectedIDs,
                 "taskRevisions": projectSelectedRevisions, "params": try decode(context.params)])
             projectBulkDeleteConfirmationOwner = (context, request, copy); projectBulkDeleteConfirmation = copy
-        } catch { projectBulkError = error.localizedDescription }
+        } catch { projectBulkError = self.userMessage(error) }
     }
     func cancelProjectBulkDeleteConfirmation() {
         projectBulkDeleteConfirmationOwner = nil; projectBulkDeleteConfirmation = [:]
@@ -30745,7 +30786,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let owner: ProjectDeleteUndoOwner
         do { owner = ProjectDeleteUndoOwner(origin: origin, request: try json([
             "requestId": UUID().uuidString.lowercased(), "deleteRequestId": origin.deleteRequestID])) }
-        catch { projectBulkError = error.localizedDescription; return }
+        catch { projectBulkError = self.userMessage(error); return }
         projectDeleteUndoOwner = owner; projectDeleteUndoError = nil; busy = true
         var dispatched = false
         defer { if host === origin.context.host { finishOperation() } }
@@ -30800,7 +30841,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDeleteUndoOwner = nil; releaseProjectDeleteUndoRetryGate(owner.request)
         } else if host === owner.origin.context.host { markProjectDeleteUndoRetry(owner) }
         guard projectDeleteUndoWarm(owner.origin), taskActionNoticeGeneration == owner.origin.noticeGeneration else { return }
-        projectDeleteUndoError = (owner.request, failure.localizedDescription); projectBulkError = failure.localizedDescription
+        projectDeleteUndoError = (owner.request, self.userMessage(failure)); projectBulkError = self.userMessage(failure)
     }
     private func projectDeleteUndoOutcomeResult(_ outcome: CoreObject, owner: ProjectDeleteUndoOwner) throws -> CoreObject? {
         if Set(outcome.keys) == Set(["kind"]), outcome.text("kind") == "unproven" { return nil }
@@ -30862,7 +30903,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func moveSelectedProjectTasks(status: String) async {
         guard projectBulkStatusEnabled(status), let owner = host else { return }
         do { await writeProjectBulk(.move, fields: ["status": status], context: try projectBulkContext(on: owner)) }
-        catch { projectBulkError = error.localizedDescription }
+        catch { projectBulkError = self.userMessage(error) }
     }
     private func writeProjectBulk(_ operation: ProjectBulkOperation, fields: CoreObject, context: ProjectBulkContext, frozenRequest: String? = nil) async {
         guard projectBulkOwner == nil, !busy, !retryNeeded,
@@ -30879,7 +30920,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     "taskRevisions": revisions, "params": try decode(context.params)]
                 input.merge(fields) { _, new in new }; request = try json(input)
             }
-        } catch { projectBulkError = error.localizedDescription; return }
+        } catch { projectBulkError = self.userMessage(error); return }
         guard projectBulkFrozenRequestCurrent(request, operation: operation, context: context, generation: organizeGeneration) else { return }
         busy = true; projectBulkError = nil; projectBulkOwner = (context, operation, request, organizeGeneration)
         retireProjectBulkComposer()
@@ -30959,7 +31000,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard current() else { return }
             inboxBulkOrganizeCurrent = false; inboxBulkOrganizePickerCurrent = false
-            inboxBulkOrganizeReadError = error.localizedDescription
+            inboxBulkOrganizeReadError = self.userMessage(error)
         }
     }
 
@@ -31073,10 +31114,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard projectBulkContextCurrent(context, allowingOrganize: operation.isOrganize) else { return }
         if operation.isOrganize, bulkOrganizeIsProject {
             inboxBulkOrganizeCurrent = false; inboxBulkOrganizePickerCurrent = false
-            inboxBulkOrganizeReadError = failure.localizedDescription
+            inboxBulkOrganizeReadError = self.userMessage(failure)
         }
-        if operation != .delete, projectBulkRetryRequest?.utf8.elementsEqual(request.utf8) == true { error = failure.localizedDescription }
-        projectBulkError = failure.localizedDescription
+        if operation != .delete, projectBulkRetryRequest?.utf8.elementsEqual(request.utf8) == true { error = self.userMessage(failure) }
+        projectBulkError = self.userMessage(failure)
     }
     private func settleProjectBulkReceipt(on receiptHost: CoreHost) async throws -> Bool {
         guard let pending = projectBulkOwner else { return false }
@@ -31240,7 +31281,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             archiveBulkDeleteConfirmationRequest = try json(request)
             statusListBulkDeleteContext = try statusListDeleteContext()
             archiveBulkDeleteConfirmation = copy
-        } catch { statusListBulkError = error.localizedDescription }
+        } catch { statusListBulkError = self.userMessage(error) }
     }
     private func statusListDeleteConfirmationCurrent(_ context: String?, frozen: CoreObject) -> Bool {
         guard let context, statusListActionsEnabled, statusListSelectionMode, !retryNeeded,
@@ -31366,7 +31407,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             }
         } catch {
-            if host === owner, statusListSelectionGeneration == generation { statusListBulkError = error.localizedDescription }
+            if host === owner, statusListSelectionGeneration == generation { statusListBulkError = self.userMessage(error) }
         }
     }
 
@@ -31425,7 +31466,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                      "taskRevisions": revisions, "params": params]
             input.merge(fields) { _, new in new }
             request = try json(input)
-        } catch { statusListBulkError = error.localizedDescription; return }
+        } catch { statusListBulkError = self.userMessage(error); return }
         func current() -> Bool {
             statusListBulkWarm(context) && statusListCurrent(surface)
                 && statusListSnapshot(surface).text("revision").utf8.elementsEqual(revision.utf8)
@@ -31532,7 +31573,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard current() else { return }
             inboxBulkOrganizeCurrent = false; inboxBulkOrganizePickerCurrent = false
-            inboxBulkOrganizeReadError = error.localizedDescription
+            inboxBulkOrganizeReadError = self.userMessage(error)
         }
     }
     private func handleStatusListMoveError(_ failure: Error, context: StatusListBulkContext, request: String) {
@@ -31543,10 +31584,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 statusListBulkRetryRequest = nil; retryNeeded = false; error = nil
             }
         } else if host === context.host, !retryNeeded || statusListBulkRetryRequest?.utf8.elementsEqual(request.utf8) == true {
-            statusListBulkRetryRequest = request; retryNeeded = true; error = failure.localizedDescription
+            statusListBulkRetryRequest = request; retryNeeded = true; error = self.userMessage(failure)
         }
         guard statusListBulkWarm(context) else { return }
-        statusListBulkError = failure.localizedDescription
+        statusListBulkError = self.userMessage(failure)
     }
     private func settleStatusListMoveReceipt(on receiptHost: CoreHost) async throws -> Bool {
         guard let pending = statusListMoveOwner else { return false }
@@ -31625,7 +31666,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #if DEBUG && targetEnvironment(simulator)
             holdBusyForTextInputTest()
             #endif
-        } catch { statusListBulkError = error.localizedDescription }
+        } catch { statusListBulkError = self.userMessage(error) }
     }
     #if DEBUG && targetEnvironment(simulator)
     private func holdBusyForTextInputTest() {
@@ -31862,7 +31903,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             }
         } catch {
-            if host === owner, inboxSelectionGeneration == selectionGeneration { inboxReadError = error.localizedDescription }
+            if host === owner, inboxSelectionGeneration == selectionGeneration { inboxReadError = self.userMessage(error) }
         }
     }
 
@@ -31884,7 +31925,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         do {
             try await readInbox(ownedGuard: { self.host === owner && self.inboxSelectionGeneration == generation })
-        } catch { if host === owner { inboxReadError = error.localizedDescription } }
+        } catch { if host === owner { inboxReadError = self.userMessage(error) } }
     }
 
     func requestDeleteSelectedInboxTasks() {
@@ -31901,7 +31942,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 revision: inbox.text("revision"), selectionGeneration: inboxSelectionGeneration,
                 filterSequence: inboxFilterSequence, foregroundGeneration: foregroundSyncGeneration)
             archiveBulkDeleteConfirmation = copy
-        } catch { inboxReadError = error.localizedDescription }
+        } catch { inboxReadError = self.userMessage(error) }
     }
 
     private func inboxBulkConfirmationCurrent(_ context: InboxBulkConfirmation) -> Bool {
@@ -31947,7 +31988,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 foregroundGeneration: foregroundSyncGeneration)
             request = try json(["requestId": UUID().uuidString.lowercased(), "source": "inbox", "taskIds": ids,
                                 "taskRevisions": revisions, "status": status, "params": params])
-        } catch { inboxReadError = error.localizedDescription; return }
+        } catch { inboxReadError = self.userMessage(error); return }
         func current() -> Bool {
             inboxBulkConfirmationCurrent(context)
                 && inboxTasksMoveWarm(on: owner, generation: context.selectionGeneration, foreground: context.foregroundGeneration)
@@ -32013,8 +32054,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if isDefiniteRejection(failure) { inboxTasksMoveOwner = nil }
         guard warm else { return }
         retryNeeded = inboxTasksMoveOwner != nil
-        error = retryNeeded ? failure.localizedDescription : nil
-        inboxReadError = failure.localizedDescription
+        error = retryNeeded ? self.userMessage(failure) : nil
+        inboxReadError = self.userMessage(failure)
     }
 
     private func retryInboxTasksMove(on owner: CoreHost, acknowledgment: String?, selectionGeneration: Int,
@@ -32220,8 +32261,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard warm else { return }
         retryNeeded = inboxTasksAddTagOwner != nil
         inboxBulkTagWriteError = true
-        error = retryNeeded ? failure.localizedDescription : nil
-        inboxReadError = failure.localizedDescription
+        error = retryNeeded ? self.userMessage(failure) : nil
+        inboxReadError = self.userMessage(failure)
     }
 
     private func retryInboxTasksAddTag(on owner: CoreHost, acknowledgment: String?, selectionGeneration: Int,
@@ -32401,7 +32442,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             } catch {
                 guard current() else { return }
-                inboxBulkRemoveReadError = error.localizedDescription
+                inboxBulkRemoveReadError = self.userMessage(error)
             }
         }
     }
@@ -32486,8 +32527,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if isDefiniteRejection(failure) { inboxTasksRemoveTagOwner = nil }
         guard warm else { return }
         retryNeeded = inboxTasksRemoveTagOwner != nil
-        error = retryNeeded ? failure.localizedDescription : nil
-        inboxReadError = failure.localizedDescription
+        error = retryNeeded ? self.userMessage(failure) : nil
+        inboxReadError = self.userMessage(failure)
     }
 
     private func retryInboxTasksRemoveTag(on owner: CoreHost, acknowledgment: String?, selectionGeneration: Int,
@@ -32592,7 +32633,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             inboxBulkOrganizeIDs = projectSelectedIDs; inboxBulkOrganizeRevisions = projectSelectedRevisions
             inboxBulkOrganizeParams = try decode(context.params); inboxBulkOrganizePresented = true
             inboxBulkOrganizePendingEdits = [[:]]; drainInboxBulkOrganizeEdits()
-        } catch { projectBulkError = error.localizedDescription }
+        } catch { projectBulkError = self.userMessage(error) }
     }
     func openInboxBulkOrganize() {
         guard inboxBulkOrganizeEnabled, let owner = host else { return }
@@ -32722,7 +32763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         $0.text("type") == "setText" && $0.text("field") == edit.text("field")
                     }) { continue }
                     inboxBulkOrganizePendingEdits.insert(edit, at: 0)
-                    inboxBulkOrganizeCurrent = false; inboxBulkOrganizeReadError = error.localizedDescription
+                    inboxBulkOrganizeCurrent = false; inboxBulkOrganizeReadError = self.userMessage(error)
                     return
                 }
             }
@@ -32793,7 +32834,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inboxBulkOrganizePickerCurrent = true
             } catch {
                 guard !Task.isCancelled, current() else { return }
-                inboxBulkOrganizePickerError = error.localizedDescription
+                inboxBulkOrganizePickerError = self.userMessage(error)
             }
         }
     }
@@ -32830,7 +32871,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await writeStatusListBulk(.destinationCreate, fields: ["kind": kind, "name": name,
                     "draft": inboxBulkOrganizeView.object("draft"), "offerRevision": inboxBulkOrganizeRevision])
             }
-        } catch { inboxBulkOrganizeReadError = error.localizedDescription }
+        } catch { inboxBulkOrganizeReadError = self.userMessage(error) }
     }
     func applyInboxBulkOrganize() async {
         guard inboxBulkOrganizeApplyEnabled, let context = inboxBulkOrganizeContext else { return }
@@ -32843,7 +32884,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             case .project(let value): await writeProjectBulk(.organize, fields: [:], context: value, frozenRequest: request)
             case .statusList: await writeStatusListBulk(.organize, fields: ["draft": inboxBulkOrganizeView.object("draft")])
             }
-        } catch { inboxBulkOrganizeReadError = error.localizedDescription }
+        } catch { inboxBulkOrganizeReadError = self.userMessage(error) }
     }
     private func inboxOrganizeOwned(_ owner: CoreHost, request: String, creation: Bool) -> Bool {
         let debt = creation ? inboxOrganizeDestinationCreateOwner : inboxTasksOrganizeOwner
@@ -32911,7 +32952,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard current() else { return }
 
                 inboxBulkOrganizeCurrent = false; inboxBulkOrganizePickerCurrent = false
-                inboxBulkOrganizeReadError = error.localizedDescription
+                inboxBulkOrganizeReadError = self.userMessage(error)
             }
             return
         }
@@ -32934,12 +32975,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard warm else { return }
         retryNeeded = inboxOrganizeOwned(owner, request: request, creation: creation)
-        error = retryNeeded ? failure.localizedDescription : nil
+        error = retryNeeded ? self.userMessage(failure) : nil
 
 
-        inboxReadError = retryNeeded || !inboxBulkOrganizePresented ? failure.localizedDescription : nil
+        inboxReadError = retryNeeded || !inboxBulkOrganizePresented ? self.userMessage(failure) : nil
         inboxBulkOrganizeCurrent = false; inboxBulkOrganizePickerCurrent = false
-        inboxBulkOrganizeReadError = failure.localizedDescription
+        inboxBulkOrganizeReadError = self.userMessage(failure)
     }
     private func retryInboxOrganize(on owner: CoreHost, acknowledgment: String?, creation: Bool,
                                    selectionGeneration: Int, foreground: Int, surface: Surface) async throws {
@@ -33040,7 +33081,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } else {
             try acknowledgeTaskActionUndo(result, inboxWarm: warm)
             guard warm else { return }
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         }
     }
 
@@ -33268,7 +33309,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return true
             } catch {
                 guard ownedGuard?() != false else { return false }
-                if attempt == 1 { referenceError = error.localizedDescription }
+                if attempt == 1 { referenceError = self.userMessage(error) }
             }
         }
         return false
@@ -33385,7 +33426,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     continue
                 }
                 referencePickerNeedsRead = false
-                referencePickerError = error.localizedDescription
+                referencePickerError = self.userMessage(error)
                 return
             }
         }
@@ -33489,7 +33530,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readSelectedSurface()
         } catch {
             if savedSearchWriteRequest != nil { handleSavedSearchWriteError(error) }
-            else { self.error = error.localizedDescription }
+            else { self.error = self.userMessage(error) }
         }
     }
 
@@ -33632,7 +33673,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             } catch {
                 guard current() else { return }
-                if attempt == 1 { savedSearchError = error.localizedDescription }
+                if attempt == 1 { savedSearchError = self.userMessage(error) }
             }
         }
     }
@@ -33731,7 +33772,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             } catch {
                 guard current() else { return }
-                if attempt == 1 { widgetListError = error.localizedDescription }
+                if attempt == 1 { widgetListError = self.userMessage(error) }
             }
         }
     }
@@ -33797,9 +33838,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await readTrash()
         } else {
             retryNeeded = trashRestoreRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        trashError = failure.localizedDescription
+        trashError = self.userMessage(failure)
     }
 
     func loadMoreTrash() async {
@@ -33888,7 +33929,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let accepted = await readTrash(requestedSelection: proposed, displayedRevision: revisionBeforeToggle)
         if !accepted {
             guard host === operationHost, presentation == trashPresentationGeneration, selectedSurface == .trash,
-                  trashError?.hasPrefix("STALE_REVISION:") == true else { return }
+                  trashReadStaleRevision else { return }
             let warning = trashError
 
 
@@ -33985,7 +34026,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "projectIds": project ? [id] : [], "projectRevisions": project ? [id: revision] : [:]],
                 copy: trash.object("confirmations").object("purgeItem"), host: operationHost,
                 presentation: trashPresentationGeneration)
-        } catch { trashError = error.localizedDescription }
+        } catch { trashError = self.userMessage(error) }
     }
 
     func requestSelectedTrashPurge() {
@@ -33995,7 +34036,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "projectIds": trashSelectedProjectIDs, "projectRevisions": trashSelectedProjectRevisions],
                 copy: trash.object("confirmations").object("purgeSelection"), host: operationHost,
                 presentation: trashPresentationGeneration)
-        } catch { trashError = error.localizedDescription }
+        } catch { trashError = self.userMessage(error) }
     }
 
     func requestClearTrashPurge() async {
@@ -34035,7 +34076,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard current() else { return }
                 if attempt == 0, error.localizedDescription.hasPrefix("STALE_REVISION:") { continue }
-                trashError = error.localizedDescription
+                trashError = self.userMessage(error)
                 return
             }
         }
@@ -34076,7 +34117,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let request = TrashBulkRequest(operation: .restore, selectionMode: true, id: UUID(), host: operationHost,
                 json: encoded, count: trashSelectedCount, presentation: trashPresentationGeneration)
             await performTrashBulkRequest(request)
-        } catch { trashError = error.localizedDescription }
+        } catch { trashError = self.userMessage(error) }
     }
 
     private func performTrashBulkRequest(_ request: TrashBulkRequest) async {
@@ -34108,7 +34149,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if let current = trashBulkRequest, current.id == owner {
                 await handleTrashBulkError(error, request: current, retry: false)
-            } else if host === operationHost, trashBusyOwner == owner { trashError = error.localizedDescription }
+            } else if host === operationHost, trashBusyOwner == owner { trashError = self.userMessage(error) }
         }
     }
 
@@ -34146,11 +34187,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 _ = await readTrash()
                 guard host === request.host, trashBulkRequest == nil, selectedSurface == .trash,
                       trashPresentationGeneration == request.presentation else { return }
-                trashError = failure.localizedDescription
+                trashError = self.userMessage(failure)
             }
         } else {
-            retryNeeded = true; error = failure.localizedDescription
-            if selectedSurface == .trash { trashError = failure.localizedDescription }
+            retryNeeded = true; error = self.userMessage(failure)
+            if selectedSurface == .trash { trashError = self.userMessage(failure) }
         }
     }
 
@@ -34208,6 +34249,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         trashCurrent = false
         trashError = nil
+        trashReadStaleRevision = false
         for attempt in 0..<2 {
             do {
                 var selected: CoreObject = ["taskIds": requestedTasks, "projectIds": requestedProjects]
@@ -34304,7 +34346,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard current() else { return false }
                 if displayedRevision == nil, attempt == 0, error.localizedDescription.hasPrefix("STALE_REVISION:") { continue }
-                trashError = error.localizedDescription
+                trashReadStaleRevision = error.localizedDescription.hasPrefix("STALE_REVISION:")
+                trashError = self.userMessage(error)
                 return false
             }
         }
@@ -34380,7 +34423,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 guard self.host === confirmation.host else { return }
                 self.trashPurgeTestMutationCompleted = true
-            } catch { self.trashPurgeTestMutationError = error.localizedDescription }
+            } catch { self.trashPurgeTestMutationError = self.userMessage(error) }
             self.publishTrashBulkTestState()
         }
     }
@@ -34416,7 +34459,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.trashBulkTestReplaced = true
                 self.releaseTrashBulkFixtureResponse()
                 await self.refresh()
-            } catch { self.error = error.localizedDescription; self.releaseTrashBulkFixtureResponse() }
+            } catch { self.error = self.userMessage(error); self.releaseTrashBulkFixtureResponse() }
         }
     }
     #endif
@@ -34457,7 +34500,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             history = [:]
             historyNeedsRead = false
             await readHistory()
-        } catch { historyCurrent = false; historyError = error.localizedDescription }
+        } catch { historyCurrent = false; historyError = self.userMessage(error) }
     }
 
     func setHistoryPanel(_ panel: String) {
@@ -34637,7 +34680,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
                 guard !Task.isCancelled, doneBulkTagPresented, doneBulkTagInput.isCurrent(ticket) else { return }
                 doneBulkTagInput.fail(ticket)
-                doneBulkTagReadError = error.localizedDescription
+                doneBulkTagReadError = self.userMessage(error)
             }
         }
     }
@@ -34805,7 +34848,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             } catch {
                 guard !Task.isCancelled, generation == doneBulkRemoveGeneration, doneBulkRemovePresented else { return }
-                doneBulkRemoveReadError = error.localizedDescription
+                doneBulkRemoveReadError = self.userMessage(error)
             }
         }
     }
@@ -34922,7 +34965,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 referenceRangeSelectMode = false
                 return
             }
-        } catch { referenceError = error.localizedDescription }
+        } catch { referenceError = self.userMessage(error) }
     }
 
     func toggleReferenceTaskRange() async {
@@ -34945,7 +34988,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "taskIds": referenceSelectedIDs, "taskRevisions": referenceSelectedRevisions, "source": "reference"])
             referenceBulkDeleteConfirmationContext = try json(referenceParams)
             archiveBulkDeleteConfirmation = copy
-        } catch { referenceError = error.localizedDescription }
+        } catch { referenceError = self.userMessage(error) }
     }
 
     private func referenceBulkTagContextIsCurrent() throws -> Bool {
@@ -35018,7 +35061,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard !Task.isCancelled, referenceBulkTagPresented, referenceBulkTagInput.isCurrent(ticket),
                       selectedSurface == .reference else { return }
                 referenceBulkTagInput.fail(ticket)
-                referenceBulkTagReadError = error.localizedDescription
+                referenceBulkTagReadError = self.userMessage(error)
             }
         }
     }
@@ -35081,9 +35124,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTasksAddTagRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func openReferenceBulkRemove() {
@@ -35223,7 +35266,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             } catch {
                 guard !Task.isCancelled, generation == referenceBulkRemoveGeneration, referenceBulkRemovePresented else { return }
-                referenceBulkRemoveReadError = error.localizedDescription
+                referenceBulkRemoveReadError = self.userMessage(error)
             }
         }
     }
@@ -35286,9 +35329,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTasksRemoveTagRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func moveSelectedReferenceTasks(status: String) async {
@@ -35349,9 +35392,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTasksMoveRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     private func doneTaskBulkInput(params: CoreObject) -> CoreObject {
@@ -35437,7 +35480,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 historyDoneRangeSelectMode = false
                 return
             }
-        } catch { historyError = error.localizedDescription }
+        } catch { historyError = self.userMessage(error) }
     }
 
     func toggleDoneTaskRange() async {
@@ -35528,7 +35571,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard await readHistory() else { return }
                 }
             }
-        } catch { historyError = error.localizedDescription }
+        } catch { historyError = self.userMessage(error) }
     }
 
     func restoreSelectedArchiveTasks(doneStatus: String? = nil) async {
@@ -35565,7 +35608,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if done { request["source"] = "done" }
             archiveBulkDeleteConfirmationRequest = try json(request)
             archiveBulkDeleteConfirmation = copy
-        } catch { historyError = error.localizedDescription }
+        } catch { historyError = self.userMessage(error) }
     }
 
     func cancelArchiveBulkDeleteConfirmation() {
@@ -35613,9 +35656,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
         } catch {
-            if statusListContext != nil { statusListBulkError = error.localizedDescription }
-            else if inboxContext != nil { inboxReadError = error.localizedDescription }
-            else if referenceContext != nil { referenceError = error.localizedDescription } else { historyError = error.localizedDescription }
+            if statusListContext != nil { statusListBulkError = self.userMessage(error) }
+            else if inboxContext != nil { inboxReadError = self.userMessage(error) }
+            else if referenceContext != nil { referenceError = self.userMessage(error) } else { historyError = self.userMessage(error) }
             return
         }
         busy = true
@@ -35725,12 +35768,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } else {
             if !inboxSource || inboxWarm {
                 retryNeeded = archivedTasksDeleteRequest != nil
-                error = failure.localizedDescription
+                error = self.userMessage(failure)
             }
         }
-        if inboxSource { if inboxWarm { inboxReadError = failure.localizedDescription } }
-        else if statusListSource { statusListBulkError = failure.localizedDescription }
-        else if referenceSource { referenceError = failure.localizedDescription } else { historyError = failure.localizedDescription }
+        if inboxSource { if inboxWarm { inboxReadError = self.userMessage(failure) } }
+        else if statusListSource { statusListBulkError = self.userMessage(failure) }
+        else if referenceSource { referenceError = self.userMessage(failure) } else { historyError = self.userMessage(failure) }
     }
 
     private func acknowledgeArchivedTasksRestore(_ result: CoreObject, allowNoop: Bool = false) throws {
@@ -35772,9 +35815,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = archivedTasksRestoreRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
     private var doneTaskDeleteRequest: String?
@@ -35812,7 +35855,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             return options
         } catch {
-            historyError = error.localizedDescription
+            historyError = self.userMessage(error)
             return nil
         }
     }
@@ -35858,9 +35901,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = doneTaskCompletedAtRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
 
@@ -35887,7 +35930,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             return options
         } catch {
-            historyError = error.localizedDescription
+            historyError = self.userMessage(error)
             return nil
         }
     }
@@ -35933,9 +35976,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = archiveTaskCompletedAtRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
     func doneTaskStatusOptions(_ displayed: CoreObject) async -> CoreObject? {
@@ -35960,7 +36003,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   }) else { throw CocoaError(.coderReadCorrupt) }
             return options
         } catch {
-            historyError = error.localizedDescription
+            historyError = self.userMessage(error)
             return nil
         }
     }
@@ -36002,9 +36045,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = doneTaskStatusRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
 
@@ -36055,7 +36098,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return options
         } catch {
             if !Task.isCancelled, referenceTaskStatusContext(displayed)?.utf8.elementsEqual(context.utf8) == true {
-                referenceError = error.localizedDescription
+                referenceError = self.userMessage(error)
             }
             return nil
         }
@@ -36082,7 +36125,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return options
         } catch {
             if !Task.isCancelled, referenceTaskStatusContext(displayed)?.utf8.elementsEqual(context.utf8) == true {
-                referenceError = error.localizedDescription
+                referenceError = self.userMessage(error)
             }
             return nil
         }
@@ -36126,7 +36169,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return options
         } catch {
             if !Task.isCancelled, referenceTaskStatusContext(displayed)?.utf8.elementsEqual(context.utf8) == true {
-                referenceError = error.localizedDescription
+                referenceError = self.userMessage(error)
             }
             return nil
         }
@@ -36167,9 +36210,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTaskDestinationPending
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func backdateReferenceTask(_ displayed: CoreObject, completedAt: String, timeSpentText: String?) async -> Bool {
@@ -36210,9 +36253,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTaskBackdatePending
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func changeReferenceTaskStatus(_ displayed: CoreObject, status: String) async {
@@ -36254,9 +36297,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTaskStatusRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func moveReferenceTaskToNext(expectedID: String, expectedRevision: String) async {
@@ -36305,9 +36348,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTaskNextRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func deleteReferenceTask(expectedID: String, expectedRevision: String) async {
@@ -36366,9 +36409,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = referenceTaskDeleteRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func deleteDoneTask(expectedID: String, expectedRevision: String) async {
@@ -36427,9 +36470,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = doneTaskDeleteRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
     func deleteArchivedTask(expectedID: String, expectedRevision: String) async {
@@ -36489,9 +36532,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 _ = await readHistory()
             } else {
                 retryNeeded = projectDeleteRequest != nil
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
-            historyError = error.localizedDescription
+            historyError = self.userMessage(error)
         }
     }
 
@@ -36522,9 +36565,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = archivedTaskDeleteRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
     func restoreArchivedProject(_ id: String) async {
@@ -36551,9 +36594,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 _ = await readHistory()
             } else {
                 retryNeeded = projectLifecycleRequest != nil
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
-            historyError = error.localizedDescription
+            historyError = self.userMessage(error)
         }
     }
 
@@ -36599,9 +36642,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readHistory()
         } else {
             retryNeeded = archivedTaskRestoreRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        historyError = failure.localizedDescription
+        historyError = self.userMessage(failure)
     }
 
     private func scheduleHistoryRead(delay: UInt64 = 200_000_000) {
@@ -36790,7 +36833,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if !historyPickerName.isEmpty { historyPickerNeedsRead = true }
                 return true
             } catch {
-                if attempt == 1 { historyError = error.localizedDescription }
+                if attempt == 1 { historyError = self.userMessage(error) }
             }
         }
         return false
@@ -36895,7 +36938,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     continue
                 }
                 historyPickerNeedsRead = false
-                historyPickerError = error.localizedDescription
+                historyPickerError = self.userMessage(error)
                 return
             }
         }
@@ -36992,7 +37035,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await pruneStatusListSelection(.waiting)
                 return
             } catch {
-                if attempt == 1 { waitingError = error.localizedDescription }
+                if attempt == 1 { waitingError = self.userMessage(error) }
             }
         }
     }
@@ -37365,12 +37408,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectFilterSession += 1
             projectFilterReadTask?.cancel()
             resetProjectAttachments()
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         } catch {
             if isDefiniteRejection(error) { projectDeleteRequest = nil }
             retryNeeded = projectDeleteRequest != nil
-            projectDeleteError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            projectDeleteError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -37427,15 +37470,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectDeleteUndoRequest = request
             let result = try await query("projectDeleteUndo", [request])
             try acknowledgeProjectDeleteUndo(result)
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         } catch {
             if isDefiniteRejection(error) {
                 projectDeleteUndoRequest = nil
                 projectDeleteNotice = [:]
             }
             retryNeeded = projectDeleteUndoRequest != nil
-            projectDeleteError = error.localizedDescription
-            self.error = error.localizedDescription
+            projectDeleteError = self.userMessage(error)
+            self.error = self.userMessage(error)
         }
     }
 
@@ -37474,8 +37517,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if isDefiniteRejection(error) { projectLifecycleRequest = nil }
             retryNeeded = projectLifecycleRequest != nil
-            projectLifecycleError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            projectLifecycleError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -37577,7 +37620,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectConvertDestination.isEmpty { projectConvertDestinationID = ""; projectConvertReviewing = false }
         } catch {
             guard projectConvertSession == session, projectConvertPresented else { return }
-            projectConvertError = error.localizedDescription
+            projectConvertError = self.userMessage(error)
         }
     }
 
@@ -37643,7 +37686,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func handleProjectConvertError(_ error: Error) async {
         if isDefiniteRejection(error) { projectConvertRequest = nil }
         retryNeeded = projectConvertRequest != nil
-        projectConvertError = error.localizedDescription
+        projectConvertError = self.userMessage(error)
         guard projectConvertRequest == nil, projectConvertPresented else { return }
         projectConvertReviewing = false
         let id = projectConvertOptions.text("projectId")
@@ -37651,7 +37694,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let revision = projectDetail.text("projectRevision")
         guard projectConvertPresented, !id.isEmpty, projectHeader.text("id") == id, !revision.isEmpty else { return }
         await readProjectConvertOptions(projectID: id, revision: revision)
-        projectConvertError = error.localizedDescription
+        projectConvertError = self.userMessage(error)
     }
 
     private func acknowledgeProjectConvert(_ result: CoreObject) async throws {
@@ -37725,7 +37768,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if sectionMoveDestination.isEmpty { sectionMoveDestinationID = "" }
         } catch {
             guard sectionMoveSession == session, sectionMovePresented else { return }
-            sectionMoveError = error.localizedDescription
+            sectionMoveError = self.userMessage(error)
         }
     }
 
@@ -37774,7 +37817,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func handleSectionMoveError(_ error: Error) async {
         if isDefiniteRejection(error) { sectionMoveRequest = nil }
         retryNeeded = sectionMoveRequest != nil
-        sectionMoveError = error.localizedDescription
+        sectionMoveError = self.userMessage(error)
         guard sectionMoveRequest == nil, sectionMovePresented else { return }
         let id = sectionMoveOptions.text("projectId")
         let sectionID = sectionMoveOptions.text("sectionId")
@@ -37782,7 +37825,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let revision = projectDetail.text("projectRevision")
         guard sectionMovePresented, !id.isEmpty, !sectionID.isEmpty, projectHeader.text("id") == id, !revision.isEmpty else { return }
         await readSectionMoveOptions(projectID: id, revision: revision, sectionID: sectionID)
-        sectionMoveError = error.localizedDescription
+        sectionMoveError = self.userMessage(error)
     }
 
     private func acknowledgeSectionMove(_ result: CoreObject) async throws {
@@ -37802,7 +37845,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         sectionMoveDestinationID = ""
         sectionMoveError = nil
         projectSectionsPresented = false
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         showTaskActionNotice(["message": result.text("message"), "undoLabel": result.text("undoLabel"),
                               "undoEnabled": true, "operation": "sectionMoveToProject",
                               "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
@@ -37832,9 +37875,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func handleSectionConvertError(_ failure: Error) async {
         if isDefiniteRejection(failure) { sectionConvertRequest = nil }
         retryNeeded = sectionConvertRequest != nil
-        projectSectionError = failure.localizedDescription
+        projectSectionError = self.userMessage(failure)
         guard sectionConvertRequest == nil, projectSectionsPresented else { return }
-        do { try await refreshProjectSectionsAfterWrite() } catch { projectSectionReadError = error.localizedDescription }
+        do { try await refreshProjectSectionsAfterWrite() } catch { projectSectionReadError = self.userMessage(error) }
     }
 
     private func acknowledgeSectionConvert(_ result: CoreObject) async throws {
@@ -37850,7 +37893,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         error = nil
         projectSectionError = nil
         projectSectionsPresented = false
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         showTaskActionNotice(["message": result.text("message"), "undoLabel": result.text("undoLabel"),
                               "undoEnabled": true, "operation": "sectionToProject",
                               "requestId": decoded.text("requestId"), "id": decoded.text("projectId")])
@@ -37877,8 +37920,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if isDefiniteRejection(error) { projectDuplicateRequest = nil }
             retryNeeded = projectDuplicateRequest != nil
-            projectDuplicateError = error.localizedDescription
-            if retryNeeded { self.error = error.localizedDescription }
+            projectDuplicateError = self.userMessage(error)
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -38215,7 +38258,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       projectFiltersPresented, projectFilterPickerName == "tokens",
                       text.utf8.elementsEqual(projectFilterPickerQuery.utf8) else { return }
                 if attempt == 0, await readProjectDetail() { continue }
-                projectFilterPickerError = error.localizedDescription
+                projectFilterPickerError = self.userMessage(error)
                 return
             }
         }
@@ -38262,7 +38305,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectNotesExpanded && projectCurrent {
                 if projectNotesEditMode {
                     do { try await readProjectNotesEditOptions() }
-                    catch { projectNotesEditReadError = error.localizedDescription }
+                    catch { projectNotesEditReadError = self.userMessage(error) }
                 }
                 await readProjectNotes()
             }
@@ -38440,7 +38483,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard ownedGuard?() != false && selectionCurrent(), session == projectFilterSession, selectedSurface == .project,
                       id == projectHeader.text("id"), sheetOpen == projectFiltersPresented else { return false }
                 if attempt == 1 {
-                    projectError = ownedGuard == nil ? error.localizedDescription : label("settings.feedback.actionFailed")
+                    projectError = ownedGuard == nil ? self.userMessage(error) : label("settings.feedback.actionFailed")
                     if sheetOpen { projectFilterError = projectError }
                 }
             }
@@ -38559,7 +38602,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectNotesEditReadError != nil { return }
             if !projectNotesEditConflict { projectNotesEditError = nil }
             projectNotesEditReadError = nil
-        } catch { projectNotesEditReadError = error.localizedDescription }
+        } catch { projectNotesEditReadError = self.userMessage(error) }
     }
 
     func discardProjectNotesDraft() async {
@@ -38583,7 +38626,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readProjectNotesEditOptions()
             if projectNotesEditOptionsCurrent && projectNotesEditOptions.flag("canEdit")
                 && !projectNotesEditConflict { projectNotesEditMode = true }
-        } catch { projectNotesEditReadError = error.localizedDescription }
+        } catch { projectNotesEditReadError = self.userMessage(error) }
     }
 
     func showProjectNotesPreview() async {
@@ -38613,7 +38656,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         if projectNotesEditMode {
             do { try await readProjectNotesEditOptions() }
-            catch { projectNotesEditReadError = error.localizedDescription }
+            catch { projectNotesEditReadError = self.userMessage(error) }
         }
         await readProjectNotes()
     }
@@ -39889,7 +39932,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard projectCurrent, projectNotesEditReadError == nil else { throw CocoaError(.coderReadCorrupt) }
             return true
         } catch {
-            projectNotesEditReadError = error.localizedDescription
+            projectNotesEditReadError = self.userMessage(error)
             return false
         }
     }
@@ -39926,14 +39969,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectNotesExpectedRaw = nil
             projectNotesEditOptionsCurrent = false
             retryNeeded = false
-            projectNotesEditError = failure.localizedDescription
+            projectNotesEditError = self.userMessage(failure)
             do {
                 try await readSelectedSurface()
-            } catch { projectNotesEditReadError = error.localizedDescription }
+            } catch { projectNotesEditReadError = self.userMessage(error) }
         } else {
             retryNeeded = projectNotesWriteRequest != nil
-            projectNotesEditError = failure.localizedDescription
-            error = failure.localizedDescription
+            projectNotesEditError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -39958,7 +40001,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectNotes["blocks"] = projectNotes.objects("blocks") + window.objects("blocks")
             projectNotesCurrent = true
             projectNotesError = nil
-        } catch { projectNotesError = error.localizedDescription }
+        } catch { projectNotesError = self.userMessage(error) }
     }
 
     var projectNotesReferenceEnabled: Bool {
@@ -40086,7 +40129,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 projectNotes = next
                 projectNotesCurrent = true
                 return
-            } catch { projectNotesError = error.localizedDescription; return }
+            } catch { projectNotesError = self.userMessage(error); return }
         }
     }
 
@@ -40234,7 +40277,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   ownsOperation || !busy else { return }
             searchNeedsRead = false
             searchLoading = false
-            searchError = error.localizedDescription
+            searchError = self.userMessage(error)
         }
     }
 
@@ -40253,7 +40296,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             area = try await query("areaFilter")
             areaPickerPresented = true
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     func closeAreaPicker() {
@@ -40276,10 +40319,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = try await query("setAreaFilter", [try json(next)])
         } catch {
             retryNeeded = !isDefiniteRejection(error)
-            self.error = error.localizedDescription
+            self.error = self.userMessage(error)
             return
         }
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
     }
 
     func loadMore(automaticRow: [String]? = nil) async {
@@ -40368,7 +40411,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         "Native iOS Inbox paging recovered", self.json([
                             "releaseCheck": "v1.3.5/ios-inbox-paging", "outcome": "recovered", "count": count])]))
                 }
-            } catch { if current() { self.error = error.localizedDescription } }
+            } catch { if current() { self.error = self.userMessage(error) } }
         }
     }
 
@@ -40590,7 +40633,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     try await host.discardEditorDraft(expectedSession: taskRecoverySession)
                 }
             }
-            catch { taskRecoveryCheckpointError = error.localizedDescription; return }
+            catch { taskRecoveryCheckpointError = self.userMessage(error); return }
             taskRecoverySnapshot = nil
         }
         dismissTask(refreshCaller: refreshCaller)
@@ -40658,7 +40701,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
             try? await readTaskAttachmentInventory(currentHost, adoptEditor: true)
-            taskAttachmentError = error.localizedDescription
+            taskAttachmentError = self.userMessage(error)
             taskRecoveryGateVisible = true
             if taskAttachmentState == .discardedCleanup, taskRecoverySnapshot == nil {
                 taskAttachmentCheckpointFailed = nil
@@ -40699,7 +40742,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             NSLog("Native iOS editor recovery outcome=discarded releaseCheck=v1.3.4/ios-editor-draft-recovery")
             if close && taskPresented { dismissTask() }
         } catch {
-            taskRecoveryCheckpointError = error.localizedDescription
+            taskRecoveryCheckpointError = self.userMessage(error)
             taskRecoveryGateVisible = true
         }
     }
@@ -40987,7 +41030,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskRecoveryReviewOptions = editor.object("options")
                 await readTaskEditorSectionHelp(editor)
             }
-            taskRecoveryConflict = error.localizedDescription
+            taskRecoveryConflict = self.userMessage(error)
             NSLog("Native iOS editor recovery outcome=retained releaseCheck=v1.3.4/ios-editor-draft-recovery")
         }
     }
@@ -41004,7 +41047,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 "attachments": taskAttachments, "offset": 0, "limit": pageSize])])
             if taskPresented, taskRecoverySession == session, viewedTaskID == id,
                !owned || (host === currentHost && !appLock.concealed && !Task.isCancelled) { taskView = view }
-        } catch { taskError = error.localizedDescription }
+        } catch { taskError = self.userMessage(error) }
     }
 
     private func dismissTask(refreshCaller: Bool = true, resumeProcessing: Bool = true) {
@@ -41141,7 +41184,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if refreshPreview { Task { await readTaskView() } }
         } catch {
             if taskPresented, viewedTaskID == id, taskChecklistSession == session {
-                taskError = error.localizedDescription
+                taskError = self.userMessage(error)
             }
         }
     }
@@ -41267,7 +41310,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskChecklistResetPending = false
             }
             retryNeeded = taskChecklistWriteKind != nil
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
         }
     }
 
@@ -41304,7 +41347,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do { try await acceptTaskChecklistReset(result, id: viewedTaskID, session: taskChecklistSession) }
-        catch { taskError = error.localizedDescription }
+        catch { taskError = self.userMessage(error) }
     }
 
     private(set) var referenceProjectNextActionPresented = false
@@ -41455,7 +41498,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard referenceProjectNextActionOwnerWarm, referenceProjectNextActionContextClean else {
                 retireReferenceProjectNextActionOffer(); return
             }
-            referenceProjectNextActionError = error.localizedDescription
+            referenceProjectNextActionError = self.userMessage(error)
         }
     }
 
@@ -41482,7 +41525,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard referenceProjectNextActionOwnerWarm, referenceProjectNextActionContextClean else {
                     retireReferenceProjectNextActionOffer(); return
                 }
-                referenceProjectNextActionError = error.localizedDescription
+                referenceProjectNextActionError = self.userMessage(error)
             }
         }
     }
@@ -41560,15 +41603,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if isDefiniteRejection(failure) {
             referenceProjectNextActionRequest = nil
             retryNeeded = false
-            referenceProjectNextActionError = failure.localizedDescription
+            referenceProjectNextActionError = self.userMessage(failure)
 
 
             await readReferenceProjectNextAction()
-            if referenceProjectNextActionPresented { referenceProjectNextActionError = failure.localizedDescription }
+            if referenceProjectNextActionPresented { referenceProjectNextActionError = self.userMessage(failure) }
         } else {
             retryNeeded = referenceProjectNextActionPending
-            referenceProjectNextActionError = failure.localizedDescription
-            error = failure.localizedDescription
+            referenceProjectNextActionError = self.userMessage(failure)
+            error = self.userMessage(failure)
         }
     }
 
@@ -41745,7 +41788,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if let conversionUndo { Task { await self.reopenAfterConversionUndo(conversionUndo) }; return }
             do { try await readSelectedSurface() } catch {
                 if boardAttempt.map({ boardCompletionUndoWarm($0, foreground: boardForeground) }) ?? true {
-                    self.error = error.localizedDescription
+                    self.error = self.userMessage(error)
                 }
             }
         } catch {
@@ -41759,7 +41802,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 guard host === owner.host else { return }
                 retryNeeded = taskActionUndoRequest != nil
-                if boardCompletionUndoWarm(owner, foreground: boardForeground) { self.error = error.localizedDescription }
+                if boardCompletionUndoWarm(owner, foreground: boardForeground) { self.error = self.userMessage(error) }
                 return
             }
             if inboxUndo, !inboxDispatched, let request = inboxAttemptRequest,
@@ -41788,10 +41831,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 || inboxSelectionGeneration != inboxSelection || foregroundSyncGeneration != inboxForeground
                 || Task.isCancelled || appLock.concealed || UIApplication.shared.applicationState != .active { return }
             retryNeeded = taskActionUndoRequest != nil
-            self.error = error.localizedDescription
-            if historyUndo { historyError = error.localizedDescription }
-            if referenceUndo { referenceError = error.localizedDescription }
-            if inboxUndo { inboxReadError = error.localizedDescription }
+            self.error = self.userMessage(error)
+            if historyUndo { historyError = self.userMessage(error) }
+            if referenceUndo { referenceError = self.userMessage(error) }
+            if inboxUndo { inboxReadError = self.userMessage(error) }
         }
     }
 
@@ -41808,7 +41851,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         if selectedSurface == .project { await closeProject() }
-        else { do { try await readSelectedSurface() } catch { self.error = error.localizedDescription } }
+        else { do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) } }
         guard !taskPresented, !busy, !retryNeeded else { return }
         prepareTaskPresentation(target.id, initialTab: "task")
         await readTaskView()
@@ -41881,7 +41924,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) { taskDeleteRequest = nil }
             retryNeeded = taskDeleteRequest != nil
             taskRecoverySaving = retryNeeded
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
         }
     }
 
@@ -41897,7 +41940,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskError = nil
         showTaskAction(result, operation: "delete")
         dismissTask(refreshCaller: false)
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
     }
 
     private var taskDuplicateRequest: String?
@@ -41932,7 +41975,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) { taskDuplicateRequest = nil }
             retryNeeded = taskDuplicateRequest != nil
             taskRecoverySaving = retryNeeded
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
         }
     }
 
@@ -41950,7 +41993,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         retryNeeded = false
         taskError = nil
         dismissTask(refreshCaller: false, resumeProcessing: false)
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         prepareTaskPresentation(copiedID, initialTab: "task")
         if processInboxEditorReturn != nil {
             processInboxEditorReturn?.editorTaskID = copiedID
@@ -42013,7 +42056,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskPromotionBlockedMessage = options["blockedMessage"] is NSNull ? nil : options.text("blockedMessage")
         } catch {
             guard taskPromotionOptionsSession == session else { return }
-            taskPromotionBlockedMessage = error.localizedDescription
+            taskPromotionBlockedMessage = self.userMessage(error)
         }
         taskPromotionOptionsPending = false
     }
@@ -42077,7 +42120,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if isDefiniteRejection(error) { taskPromotionRequest = nil }
             retryNeeded = taskPromotionRequest != nil
             taskRecoverySaving = retryNeeded
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
         }
     }
 
@@ -42142,7 +42185,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskPreviewCompletionOwner = (id, session)
             await saveTask(previewCompletion: true)
         } catch {
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
             finishOperation()
         }
     }
@@ -42360,7 +42403,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskAttachmentSavedResult = result
             taskAttachmentSavedHost = attachmentHost
             taskAttachmentState = .savedCleanup
-            taskAttachmentError = pending.localizedDescription
+            taskAttachmentError = self.userMessage(pending)
             taskRecoverySaving = true
             retryNeeded = true
             return
@@ -42376,8 +42419,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryNeeded = taskSavePending || taskChecklistWriteKind != nil || taskAttachmentSaveRequest != nil
             if taskRecoveryCheckpointError != nil { retryNeeded = false; taskRecoverySaving = false }
             if !retryNeeded { taskRecoverySaving = false }
-            taskError = error.localizedDescription
-            if ownedSave { taskAttachmentError = error.localizedDescription }
+            taskError = self.userMessage(error)
+            if ownedSave { taskAttachmentError = self.userMessage(error) }
             return
         }
         taskRecoverySaving = false
@@ -42385,7 +42428,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         recordTaskPreviewCompletionSaved()
         lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: attachmentHost)
         dismissTask()
-        do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+        do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
     }
 
     func editTaskMetadata(_ field: String, value: String) async {
@@ -42408,7 +42451,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskEditor = editor
             resetTaskEstimateInput()
             try await refreshTaskDestination()
-        } catch { taskError = error.localizedDescription }
+        } catch { taskError = self.userMessage(error) }
     }
 
     var taskEditorSession: Int { taskScheduleSession }
@@ -42460,7 +42503,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskEditor = editor
             return true
         } catch {
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
             return false
         }
     }
@@ -42500,10 +42543,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskTokenNeedsRead.insert(field)
             }
             do { try await refreshTaskDestination() }
-            catch { taskError = error.localizedDescription }
+            catch { taskError = self.userMessage(error) }
             return true
         } catch {
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
             return false
         }
     }
@@ -42531,13 +42574,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if timeSpentText != nil { resetTaskTimeSpentInput() }
             NSLog("Native iOS backdated completion draft confirmed releaseCheck=v1.3.4/ios-editor-backdate outcome=confirmed")
             do { try await refreshTaskDestination() }
-            catch { taskError = error.localizedDescription }
+            catch { taskError = self.userMessage(error) }
             guard taskPresented, viewedTaskID == expectedID, taskScheduleSession == expectedSession else {
                 throw CancellationError()
             }
             return true
         } catch {
-            taskError = error.localizedDescription
+            taskError = self.userMessage(error)
             return false
         }
     }
@@ -42563,7 +42606,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             try await resolveTaskEditorInputs()
             try await refreshTaskDestination()
-        } catch { taskError = error.localizedDescription }
+        } catch { taskError = self.userMessage(error) }
     }
 
     func commitTaskTimeSpentInput() async {
@@ -42575,7 +42618,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             try await resolveTaskEditorInputs()
             try await refreshTaskDestination()
-        } catch { taskError = error.localizedDescription }
+        } catch { taskError = self.userMessage(error) }
     }
 
     private func resolveTaskEstimateInput() async throws {
@@ -42875,7 +42918,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     taskScheduleFailure = error
                     taskScheduleFailedID = operation.id
-                    taskError = error.localizedDescription
+                    taskError = self.userMessage(error)
                     checkpointTaskDraft()
                     return
                 }
@@ -42931,7 +42974,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             try await resolveTaskEditorInputs()
             return true
-        } catch { taskError = error.localizedDescription; return false }
+        } catch { taskError = self.userMessage(error); return false }
     }
 
     func editTaskDate(_ field: String, action: String, preset: String = "") {
@@ -42973,7 +43016,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func reportTaskDatePickerFailure() {
-        taskError = CocoaError(.coderReadCorrupt).localizedDescription
+        taskError = self.userMessage(CocoaError(.coderReadCorrupt))
     }
 
     func taskTokenChoicesCurrent(_ field: String) -> Bool {
@@ -43020,7 +43063,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                              requestID: requestID, requestJSON: request, expectedID: expected)
             taskPersonCreatePending = frozen
         } catch {
-            taskPersonCreateReadError = error.localizedDescription
+            taskPersonCreateReadError = self.userMessage(error)
             return
         }
         do {
@@ -43064,9 +43107,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             requestTaskTokenRead("assignedTo", delay: 0)
         } else {
             retryNeeded = taskPersonCreatePending != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        taskError = failure.localizedDescription
+        taskError = self.userMessage(failure)
     }
 
     private func finishTaskPersonCreateRead(_ frozen: TaskPersonCreateRequest) async {
@@ -43088,7 +43131,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard taskPresented, viewedTaskID == frozen.taskID, taskRecoverySession == frozen.session,
                   taskTokenInputs["assignedTo"] == frozen.rawName else { return }
-            taskPersonCreateReadError = error.localizedDescription
+            taskPersonCreateReadError = self.userMessage(error)
         }
     }
 
@@ -43231,7 +43274,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard taskPresented, viewedTaskID == id, taskRecoverySession == sessionID,
                       taskTokenGenerations[field] == generation,
                       taskTokenInputs[field] == raw else { return }
-                taskTokenErrors[field] = error.localizedDescription
+                taskTokenErrors[field] = self.userMessage(error)
             }
         }
     }
@@ -43283,7 +43326,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard taskPresented, viewedTaskID == id, taskScheduleSession == session else { throw CancellationError() }
                     if taskTokenInputs[field] == raw { try acceptTaskTokenRead(result, field: field, raw: raw) }
                 } catch {
-                    if taskTokenInputs[field] == raw { taskTokenErrors[field] = error.localizedDescription }
+                    if taskTokenInputs[field] == raw { taskTokenErrors[field] = self.userMessage(error) }
                     throw error
                 }
             }
@@ -43325,7 +43368,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             try await resolveTaskEditorInputs()
             try await refreshTaskDestination()
-        } catch { taskDestinationError = error.localizedDescription }
+        } catch { taskDestinationError = self.userMessage(error) }
     }
 
     func closeTaskDestination() {
@@ -43376,8 +43419,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskDestinationQuery = ""
             try await refreshTaskDestination()
         } catch {
-            if taskDestinationKind.isEmpty { taskError = error.localizedDescription }
-            else { taskDestinationError = error.localizedDescription }
+            if taskDestinationKind.isEmpty { taskError = self.userMessage(error) }
+            else { taskDestinationError = self.userMessage(error) }
         }
     }
 
@@ -43397,7 +43440,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await applyTaskDestinationPatch(none.object("patch"), id: taskID)
             guard taskPresented, viewedTaskID == taskID else { return }
             try await refreshTaskDestination()
-        } catch { taskError = error.localizedDescription }
+        } catch { taskError = self.userMessage(error) }
     }
 
     private func applyTaskDestinationPatch(_ patch: CoreObject, id: String) async throws {
@@ -43444,7 +43487,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do { try await readTaskDestination(generation: generation) }
             catch {
                 guard generation == taskDestinationGeneration, taskPresented else { return }
-                taskDestinationError = error.localizedDescription
+                taskDestinationError = self.userMessage(error)
             }
         }
     }
@@ -43701,7 +43744,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard ownedGuard?() != false else { return }
                 attempt += 1
                 if attempt == 2, taskPresented, viewedTaskID == id, taskChecklistSession == session {
-                    taskError = error.localizedDescription
+                    taskError = self.userMessage(error)
                 }
             }
         }
@@ -44471,7 +44514,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             presentCapture()
             return true
         } catch {
-            if admission?() != false { self.error = error.localizedDescription }
+            if admission?() != false { self.error = self.userMessage(error) }
             return false
         }
     }
@@ -44604,7 +44647,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxAfterRequestID = nil
             syncProcessInboxInputs()
             processInboxPresented = true
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     private func processInboxEditorOwned(_ owner: ProcessInboxEditorReturn) -> Bool {
@@ -44652,7 +44695,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard host === originalHost, completedStartupToken == startup, processInboxSessionID == session,
                   processInboxPresented, workspaceAdmissionsOpen, !appLock.concealed else { return }
-            processInboxReadError = error.localizedDescription
+            processInboxReadError = self.userMessage(error)
         }
     }
 
@@ -44688,7 +44731,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             ]))
         } catch {
             guard processInboxEditorReturn?.id == owner.id, processInboxEditorCurrent(owner) else { return }
-            processInboxReadError = error.localizedDescription
+            processInboxReadError = self.userMessage(error)
         }
     }
 
@@ -44928,7 +44971,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch {
 
 
-                processInboxReadError = error.localizedDescription
+                processInboxReadError = self.userMessage(error)
                 return
             }
         }
@@ -44973,7 +45016,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxReadError = nil
             processInboxError = nil
             syncProcessInboxInputs()
-        } catch { processInboxReadError = error.localizedDescription }
+        } catch { processInboxReadError = self.userMessage(error) }
     }
 
     private var inboxProcessingModePreference: String { devicePreferencePrefix + "mindwtr:view:inboxProcessingMode:v1" }
@@ -44999,7 +45042,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxReadError = nil
             syncProcessInboxInputs()
             preferenceDefaults.set(NativeRNStartupPreferences.inboxProcessingMode(next.text("mode")), forKey: inboxProcessingModePreference)
-        } catch { processInboxReadError = error.localizedDescription }
+        } catch { processInboxReadError = self.userMessage(error) }
     }
 
     func decideProcessInbox(_ choice: String) async {
@@ -45063,10 +45106,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxRequestTaskID = nil
             processInboxUndoPending = nil
             retryNeeded = false
-            processInboxError = failure.localizedDescription
+            processInboxError = self.userMessage(failure)
         } else {
             retryNeeded = processInboxRequest != nil
-            processInboxError = failure.localizedDescription
+            processInboxError = self.userMessage(failure)
         }
     }
 
@@ -45097,7 +45140,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxRequestTaskID = nil
             retryNeeded = false
             do { try installProcessInboxResult(wrapper.object("result")) }
-            catch { processInboxReadError = error.localizedDescription }
+            catch { processInboxReadError = self.userMessage(error) }
         case "saved":
             guard processInboxRequest != nil, let requestID = processInboxRequestID,
                   wrapper.object("result").text("taskId") == processInboxRequestTaskID else {
@@ -45214,7 +45257,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             syncProcessInboxInputs()
         } catch {
             guard host === owner.host, processInboxSessionID == owner.session else { return }
-            processInboxReadError = error.localizedDescription
+            processInboxReadError = self.userMessage(error)
         }
     }
 
@@ -45232,7 +45275,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxAfterRequestID = nil
         } catch {
             guard current() else { return }
-            processInboxReadError = error.localizedDescription
+            processInboxReadError = self.userMessage(error)
         }
     }
 
@@ -45267,7 +45310,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
             await drainProcessInboxEdits()
-        } catch { processInboxReadError = error.localizedDescription }
+        } catch { processInboxReadError = self.userMessage(error) }
     }
 
     func closeProcessInbox() async {
@@ -45299,10 +45342,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxAfterRequestID = nil
             if caller == .inbox {
                 do { try await readInbox() }
-                catch { self.error = error.localizedDescription }
+                catch { self.error = self.userMessage(error) }
             }
             else if caller == .review { await readReview() }
-        } catch { processInboxReadError = error.localizedDescription }
+        } catch { processInboxReadError = self.userMessage(error) }
     }
 
     func openMindSweep() async {
@@ -45339,7 +45382,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             mindSweepGuideError = nil
             mindSweepCaller = caller
             mindSweepPresented = true
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     func setMindSweepScope(_ scope: String) async {
@@ -45364,7 +45407,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try validateMindSweepGuide(guide, scope: scope)
             mindSweepGuide = guide
             mindSweepGuideError = nil
-        } catch { mindSweepGuideError = error.localizedDescription }
+        } catch { mindSweepGuideError = self.userMessage(error) }
     }
 
     private func validateMindSweepGuide(_ guide: CoreObject, scope: String) throws {
@@ -45443,7 +45486,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.error = nil
             } else {
                 retryNeeded = mindSweepRequest != nil
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
         }
     }
@@ -45770,7 +45813,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await refreshCaptureCopilotOptions()
             } catch {
                 guard !Task.isCancelled, generation == previewGeneration else { return }
-                notice = error.localizedDescription
+                notice = self.userMessage(error)
             }
         }
     }
@@ -45834,7 +45877,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             capture = try await readCapture(text: draft, note: noteDraft, options: capture.object("options"), picker: nil)
             previewedText = draft
-        } catch { draft = typed; notice = error.localizedDescription; return }
+        } catch { draft = typed; notice = self.userMessage(error); return }
         captureImportTypedDraft = typed
         await saveCapture()
         guard !captureLinesConfirmationPresented else { return }
@@ -45852,7 +45895,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             request = try json(["picker": capturePickerKind, "query": contextQuery, "text": draft,
                                 "options": capture.object("options"), "requestId": UUID().uuidString.lowercased()])
-        } catch { notice = error.localizedDescription; return }
+        } catch { notice = self.userMessage(error); return }
         busy = true
         defer { finishOperation() }
         capturePickerRequest = request
@@ -45867,7 +45910,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         retryNeeded = false
         error = nil
         let options = result.object("options")
-        guard !options.isEmpty, result["created"] is Bool else { notice = CocoaError(.coderReadCorrupt).localizedDescription; return }
+        guard !options.isEmpty, result["created"] is Bool else { notice = self.userMessage(CocoaError(.coderReadCorrupt)); return }
         contextPickerPresented = false
         contextQuery = ""
         if capturePresented {
@@ -45875,21 +45918,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 capture = try await readCapture(text: draft, note: noteDraft, options: options, picker: nil)
                 previewedText = draft
-            } catch { notice = error.localizedDescription }
+            } catch { notice = self.userMessage(error) }
         }
         if result.flag("created") {
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
         }
     }
 
     private func handleCapturePickerFailure(_ failure: Error) {
         if isDefiniteRejection(failure) {
             capturePickerRequest = nil
-            notice = failure.localizedDescription
+            notice = self.userMessage(failure)
         } else {
             retryNeeded = true
             contextPickerPresented = false
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
     }
 
@@ -45951,7 +45994,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             notice = result.object("notice").text("message").nilIfEmpty
             preferenceDefaults.set(capture.object("options").flag("addAnother"), forKey: preference)
             await refreshCaptureCopilotOptions()
-        } catch { notice = error.localizedDescription }
+        } catch { notice = self.userMessage(error) }
     }
 
     private func readCapture(text: String, note: String, options: CoreObject, picker: [String: String]?) async throws -> CoreObject {
@@ -45985,7 +46028,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 navigationID: captureNavigationID, captureID: captureID, request: payload,
                 kind: applied ? .copilot(next: next) : .single(next: next))
             await submitCapture(submission)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     func requestCaptureClose() {
@@ -46045,7 +46088,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let submission = CaptureSubmission(id: UUID(), host: original.host, presentationID: original.presentationID,
                 navigationID: original.navigationID, captureID: original.captureID, request: request, kind: .lines(ids: ids))
             await submitCapture(submission)
-        } catch { notice = error.localizedDescription }
+        } catch { notice = self.userMessage(error) }
     }
 
     private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
@@ -46128,7 +46171,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard result["changed"] is Bool else { throw CocoaError(.coderReadCorrupt) }
             try await readGeneralSettings()
         } catch {
-            linkTitleSettingError = error.localizedDescription
+            linkTitleSettingError = self.userMessage(error)
         }
     }
 
@@ -46193,7 +46236,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if !dispatched || isDefiniteRejection(error) { capturePending = false; captureSubmission = nil }
             retryNeeded = capturePending
-            self.error = error.localizedDescription
+            self.error = self.userMessage(error)
         }
     }
 
@@ -46236,9 +46279,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             _ = await readReference()
         } else {
             retryNeeded = taskCompletionRequest != nil
-            error = failure.localizedDescription
+            error = self.userMessage(failure)
         }
-        referenceError = failure.localizedDescription
+        referenceError = self.userMessage(failure)
     }
 
     func complete(_ id: String, taskRevision: String) async {
@@ -46351,7 +46394,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } else { owner = nil }
             retainTaskCompletion(request, requestID: requestID, boardOwner: owner)
             await runTaskCompletion(request, source: source, boardOwner: owner)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = self.userMessage(error) }
     }
 
     private func runTaskCompletion(_ request: String, source: String?, boardOwner: BoardCompletionOwner?) async {
@@ -46390,18 +46433,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 guard host === owner.host else { return }
                 retryNeeded = taskCompletionRequest != nil
-                if boardCompletionWarm(owner) { self.error = error.localizedDescription }
+                if boardCompletionWarm(owner) { self.error = self.userMessage(error) }
             } else {
                 if isDefiniteRejection(error) { taskCompletionRequest = nil; taskActionRequestID = nil }
                 retryNeeded = taskCompletionRequest != nil
-                self.error = error.localizedDescription
+                self.error = self.userMessage(error)
             }
             return
         }
         if let owner = boardOwner {
             await publishBoardCompletion(acknowledgment, owner: owner, foreground: owner.foreground)
         } else {
-            do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+            do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
             showTaskAction(acknowledgment, operation: "completion", source: source)
         }
     }
@@ -46411,7 +46454,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { if boardCompletionOwned(owner), taskActionRequestID == owner.requestID { taskActionRequestID = nil } }
         guard boardCompletionWarm(owner, foreground: foreground) else { return }
         do { try await readSelectedSurface() }
-        catch { if boardCompletionWarm(owner, foreground: foreground) { self.error = error.localizedDescription } }
+        catch { if boardCompletionWarm(owner, foreground: foreground) { self.error = self.userMessage(error) } }
         guard boardCompletionWarm(owner, foreground: foreground), taskActionRequestID == owner.requestID else { return }
         showTaskAction(result, operation: "completion", source: "board")
     }
@@ -46613,7 +46656,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeDataSetting(decode(acknowledgment))
                 if settingsDataPresented {
                     do { try await readDataSettings() }
-                    catch { diagnosticsReadError = error.localizedDescription }
+                    catch { diagnosticsReadError = self.userMessage(error) }
                 }
                 return
             }
@@ -46701,7 +46744,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 do { try await readSelectedSurface() } catch {
                     if boardUndoRetry.map({ boardCompletionUndoWarm($0, foreground: boardRetryForeground) }) ?? true {
-                        self.error = error.localizedDescription
+                        self.error = self.userMessage(error)
                     }
                 }
                 return
@@ -46741,7 +46784,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if let owner = completionRetry {
                     await publishBoardCompletion(result, owner: owner, foreground: boardRetryForeground)
                 } else {
-                    do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+                    do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
                     showTaskAction(result, operation: "completion", source: scopedCompletion ? completionSource : nil)
                 }
                 return
@@ -46751,7 +46794,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if let acknowledgment { result = try decode(acknowledgment) }
                 else { result = try await query("projectDeleteUndoRetryOutcome", [request]) }
                 try acknowledgeProjectDeleteUndo(result)
-                do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+                do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
                 return
             }
             if let request = projectDeleteRequest {
@@ -46788,7 +46831,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     projectFilterReadTask?.cancel()
                     resetProjectAttachments()
                 }
-                do { try await readSelectedSurface() } catch { self.error = error.localizedDescription }
+                do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
                 return
             }
             if let request = projectDuplicateRequest {
@@ -46966,8 +47009,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectRename(result)
                 do { try await refreshProjectRenameAfterWrite() }
                 catch {
-                    projectRenameReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectRenameReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -46986,7 +47029,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 else { result = try await query("projectTaskSortRetryOutcome", [request]) }
                 try acknowledgeProjectTaskSort(result)
                 do { try await refreshProjectFlowAfterWrite() }
-                catch { projectTaskSortReadError = error.localizedDescription }
+                catch { projectTaskSortReadError = self.userMessage(error) }
                 return
             }
             if let request = projectFlowRequest {
@@ -46996,8 +47039,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectFlow(result)
                 do { try await refreshProjectFlowAfterWrite() }
                 catch {
-                    projectFlowReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectFlowReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47008,8 +47051,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectStatus(result)
                 do { try await refreshProjectStatusAfterWrite() }
                 catch {
-                    projectStatusReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectStatusReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47029,8 +47072,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectDate(result)
                 do { try await refreshProjectDateAfterWrite() }
                 catch {
-                    projectDateReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectDateReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47042,8 +47085,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectArea(result)
                 do { try await refreshProjectAreaAfterWrite() }
                 catch {
-                    projectAreaReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectAreaReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47058,8 +47101,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         try await readProjectTagsOptions(projectID: projectHeader.text("id"))
                     }
                 } catch {
-                    projectTagsReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectTagsReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47085,8 +47128,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectSection(result)
                 do { try await refreshProjectSectionsAfterWrite() }
                 catch {
-                    projectSectionReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectSectionReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47097,8 +47140,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectSectionRename(result)
                 do { try await refreshProjectSectionsAfterWrite() }
                 catch {
-                    projectSectionReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectSectionReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47109,8 +47152,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectSectionDelete(result)
                 do { try await refreshProjectSectionsAfterWrite() }
                 catch {
-                    projectSectionReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectSectionReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47121,8 +47164,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectSectionOrder(result)
                 do { try await refreshProjectSectionsAfterWrite() }
                 catch {
-                    projectSectionReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectSectionReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47136,8 +47179,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         try await readSelectedSurface()
                         if projectNotesEditReadError != nil { throw CocoaError(.coderReadCorrupt) }
                     } catch {
-                        projectNotesEditReadError = error.localizedDescription
-                        self.error = error.localizedDescription
+                        projectNotesEditReadError = self.userMessage(error)
+                        self.error = self.userMessage(error)
                     }
                 }
                 return
@@ -47631,8 +47674,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 try acknowledgeProjectCreate(result, retrying: true)
                 do { try await readSelectedSurface() }
                 catch {
-                    projectCreateReadError = error.localizedDescription
-                    self.error = error.localizedDescription
+                    projectCreateReadError = self.userMessage(error)
+                    self.error = self.userMessage(error)
                 }
                 return
             }
@@ -47713,7 +47756,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard boardCompletionPending(owner) else { return }
                 if isDefiniteRejection(error) { taskCompletionRequest = nil; taskActionRequestID = nil }
                 retryNeeded = taskCompletionRequest != nil
-                if boardCompletionWarm(owner, foreground: boardRetryForeground) { self.error = error.localizedDescription }
+                if boardCompletionWarm(owner, foreground: boardRetryForeground) { self.error = self.userMessage(error) }
                 return
             }
             if let owner = boardUndoRetry {
@@ -47722,7 +47765,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskActionUndoRequest = nil; taskActionNotice = [:]; boardCompletionNoticeHost = nil
                 }
                 retryNeeded = taskActionUndoRequest != nil
-                if boardCompletionUndoWarm(owner, foreground: boardRetryForeground) { self.error = error.localizedDescription }
+                if boardCompletionUndoWarm(owner, foreground: boardRetryForeground) { self.error = self.userMessage(error) }
                 return
             }
             if let inboxRetryHost {
@@ -47752,7 +47795,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     if warm {
                         retryNeeded = taskActionUndoRequest != nil
-                        self.error = error.localizedDescription; inboxReadError = error.localizedDescription
+                        self.error = self.userMessage(error); inboxReadError = self.userMessage(error)
                     }
                 }
                 return
@@ -47763,8 +47806,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard calendarEventTaskPending?.requestId == pending.requestId else { return }
                 if isDefiniteRejection(error) { calendarEventTaskPending = nil }
                 retryNeeded = calendarEventTaskPending != nil
-                if calendarEventIntentCurrent(pending.intent) { calendarItemError = error.localizedDescription }
-                self.error = retryNeeded ? error.localizedDescription : nil
+                if calendarEventIntentCurrent(pending.intent) { calendarItemError = self.userMessage(error) }
+                self.error = retryNeeded ? self.userMessage(error) : nil
                 return
             }
             if backupDocumentPending, let currentHost = host, backupDocumentHost === currentHost {
@@ -47899,18 +47942,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if inboxUndo { inboxBulkUndoOwner = nil; inboxBulkNoticeHost = nil }
                 }
                 retryNeeded = taskActionUndoRequest != nil
-                self.error = error.localizedDescription
-                if inboxUndo { inboxReadError = error.localizedDescription }
-                else if referenceUndo { referenceError = error.localizedDescription }
-                else if Self.statusListSources.contains(taskActionNotice.text("source")) { statusListBulkError = error.localizedDescription }
-                else { historyError = error.localizedDescription }
+                self.error = self.userMessage(error)
+                if inboxUndo { inboxReadError = self.userMessage(error) }
+                else if referenceUndo { referenceError = self.userMessage(error) }
+                else if Self.statusListSources.contains(taskActionNotice.text("source")) { statusListBulkError = self.userMessage(error) }
+                else { historyError = self.userMessage(error) }
                 return
             }
             if taskActionUndoRequest != nil, taskActionNotice.text("source") == "reference" {
                 if isDefiniteRejection(error) { taskActionUndoRequest = nil; taskActionNotice = [:] }
                 retryNeeded = taskActionUndoRequest != nil
-                self.error = error.localizedDescription
-                referenceError = error.localizedDescription
+                self.error = self.userMessage(error)
+                referenceError = self.userMessage(error)
                 return
             }
             if archivedTasksDeleteRequest != nil {
@@ -48025,7 +48068,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     processInboxRequestID = nil
                     processInboxRequestTaskID = nil
                     processInboxUndoPending = nil
-                    processInboxError = error.localizedDescription
+                    processInboxError = self.userMessage(error)
                 }
                 reviewAIApplyPending = nil
                 reviewTaskWritePending = false
@@ -48049,24 +48092,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     projectDeleteRequest = nil
                     if projectDeleteFromList {
                         projectDeleteFromList = false
-                        projectRowError = error.localizedDescription
+                        projectRowError = self.userMessage(error)
                     }
                     if projectDeleteFromHistory {
                         projectDeleteFromHistory = false
-                        historyError = error.localizedDescription
+                        historyError = self.userMessage(error)
                     }
                 }
                 if projectDuplicateRequest != nil { projectDuplicateRequest = nil }
                 if projectConvertRequest != nil {
                     projectConvertRequest = nil
                     projectConvertReviewing = false
-                    projectConvertError = error.localizedDescription
+                    projectConvertError = self.userMessage(error)
                 }
                 if projectLifecycleRequest != nil {
                     projectLifecycleRequest = nil
-                    if projectLifecycleOrigin == .history { historyError = error.localizedDescription }
-                    else if projectLifecycleOrigin == .weeklyReview { reviewError = error.localizedDescription }
-                    else { projectLifecycleError = error.localizedDescription }
+                    if projectLifecycleOrigin == .history { historyError = self.userMessage(error) }
+                    else if projectLifecycleOrigin == .weeklyReview { reviewError = self.userMessage(error) }
+                    else { projectLifecycleError = self.userMessage(error) }
                     projectLifecycleOrigin = .project
                     projectLifecycleReviewSession = nil
                 }
@@ -48092,12 +48135,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if calendarItemWriteRequest != nil {
                     calendarItemWriteRequest = nil
                     calendarItemSheet = [:]
-                    calendarItemError = error.localizedDescription
+                    calendarItemError = self.userMessage(error)
                     self.error = nil
                 }
                 if calendarComposerSaveRequest != nil {
                     calendarComposerSaveRequest = nil
-                    calendarComposerError = error.localizedDescription
+                    calendarComposerError = self.userMessage(error)
                     self.error = nil
                 }
                 retryNeeded = false
@@ -48109,22 +48152,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     calendarNeedsRead = true
                 }
             }
-            if taskPresented { taskError = error.localizedDescription }
+            if taskPresented { taskError = self.userMessage(error) }
             else if calendarComposerPresented {
-                calendarComposerError = error.localizedDescription
-                if retryNeeded { self.error = error.localizedDescription }
+                calendarComposerError = self.userMessage(error)
+                if retryNeeded { self.error = self.userMessage(error) }
             }
             else if mindSweepPresented {
-                if !mindSweepRefused { self.error = error.localizedDescription }
+                if !mindSweepRefused { self.error = self.userMessage(error) }
             }
             else if processInboxPresented {
-                processInboxError = error.localizedDescription
-                if retryNeeded { self.error = error.localizedDescription }
+                processInboxError = self.userMessage(error)
+                if retryNeeded { self.error = self.userMessage(error) }
             }
             else {
-                if projectLifecycleOrigin == .history { historyError = error.localizedDescription }
-                else if projectLifecycleOrigin == .weeklyReview { reviewError = error.localizedDescription }
-                self.error = error.localizedDescription
+                if projectLifecycleOrigin == .history { historyError = self.userMessage(error) }
+                else if projectLifecycleOrigin == .weeklyReview { reviewError = self.userMessage(error) }
+                self.error = self.userMessage(error)
             }
         }
     }
@@ -48349,7 +48392,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.textChanged()
                 self.captureSaveEditTestReplaced = true
                 self.publishCaptureSaveEditFixtureState()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = self.userMessage(error) }
         }
     }
     #endif
@@ -48953,8 +48996,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard host === owner else { return }
             if isDefiniteRejection(error) { pomodoroCommand = nil }
-            if pomodoroCommand != nil { retryNeeded = true; self.error = error.localizedDescription }
-            pomodoroError = error.localizedDescription
+            if pomodoroCommand != nil { retryNeeded = true; self.error = self.userMessage(error) }
+            pomodoroError = self.userMessage(error)
         }
     }
 
@@ -49019,9 +49062,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             guard host === command.host else { return }
             if isDefiniteRejection(error) { pomodoroCommand = nil }
-            pomodoroError = error.localizedDescription
+            pomodoroError = self.userMessage(error)
             retryNeeded = pomodoroCommand != nil
-            if retryNeeded { self.error = error.localizedDescription }
+            if retryNeeded { self.error = self.userMessage(error) }
         }
     }
 
@@ -49058,7 +49101,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 pomodoroError = nil
                 return
             } catch {
-                pomodoroError = error.localizedDescription
+                pomodoroError = self.userMessage(error)
                 guard attempt == 0, pomodoroPickerPresented, !Task.isCancelled else { return }
                 await readFocus(ownsOperation: true)
                 guard pomodoroPickerPresented, focusCurrent else { return }
@@ -49429,7 +49472,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                 continue
                             }
                             focusRefusedLocationID = sequence
-                            focusError = error.localizedDescription
+                            focusError = self.userMessage(error)
                             return
                         }
                         throw error
@@ -49505,7 +49548,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             } catch {
                 guard focusReadAllowed(generation, ownsOperation: ownsOperation) else { return }
-                if attempt == 1 { focusError = error.localizedDescription }
+                if attempt == 1 { focusError = self.userMessage(error) }
             }
         }
     }
@@ -49565,7 +49608,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if projectNotesExpanded && projectCurrent {
                 if projectNotesEditMode {
                     do { try await readProjectNotesEditOptions() }
-                    catch { projectNotesEditReadError = error.localizedDescription }
+                    catch { projectNotesEditReadError = self.userMessage(error) }
                 }
                 await readProjectNotes()
             }
@@ -49576,24 +49619,24 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readSettingsMenu()
             if settingsGtdPresented {
                 do { try await readGtdSettings() }
-                catch { gtdWorkflowReadError = error.localizedDescription; throw error }
+                catch { gtdWorkflowReadError = self.userMessage(error); throw error }
             }
             if settingsDataPresented {
                 if diagnosticsSession == nil { beginDiagnostics(owner: settingsDiagnosticsOwner) }
                 do { try await readDataSettings() }
-                catch { diagnosticsReadError = error.localizedDescription; throw error }
+                catch { diagnosticsReadError = self.userMessage(error); throw error }
             }
             if settingsNotificationsPresented {
                 do { try await readNotificationSettings() }
-                catch { notificationSettingReadError = error.localizedDescription; throw error }
+                catch { notificationSettingReadError = self.userMessage(error); throw error }
             }
             if settingsGeneralPresented {
                 do { try await readGeneralSettings() }
-                catch { generalPreferenceReadError = error.localizedDescription; throw error }
+                catch { generalPreferenceReadError = self.userMessage(error); throw error }
             }
             if settingsManagePresented {
                 do { try await readManageSettings() }
-                catch { manageReadError = error.localizedDescription; throw error }
+                catch { manageReadError = self.userMessage(error); throw error }
             }
         case .reference: await readReference()
         case .history: await readHistory()
@@ -50029,7 +50072,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func invalidatePreview() { previewGeneration += 1; previewTask?.cancel() }
     private func visibleWriteFailure(_ failure: Error, undispatched: Bool) -> String? {
-        undispatched && failure is CancellationError ? nil : failure.localizedDescription
+        undispatched && failure is CancellationError ? nil : self.userMessage(failure)
     }
     private func isDefiniteRejection(_ error: Error) -> Bool {
         #if DEBUG && targetEnvironment(simulator)
@@ -50339,7 +50382,7 @@ extension CoreModel {
             try await readSelectedSurface()
         } catch {
             if dispatched, host === owner.host, !isDefiniteRejection(error) {
-                retryNeeded = true; self.error = error.localizedDescription
+                retryNeeded = true; self.error = self.userMessage(error)
             }
         }
     }

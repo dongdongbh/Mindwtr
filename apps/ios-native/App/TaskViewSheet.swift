@@ -3216,7 +3216,7 @@ private struct TaskWaitingAssignmentDialog: View {
                 suggestions = result.objects("matches")
             } catch {
                 guard open, generation == requestedGeneration, input == raw, !(error is CancellationError) else { return }
-                readError = error.localizedDescription
+                readError = model.userMessage(error)
             }
         }
     }

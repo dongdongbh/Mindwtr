@@ -32338,7 +32338,9 @@ extension FoundationUITests {
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "Task195 failed state AX " + phase; tree.lifetime = .keepAlways; add(tree)
         let failure = task192Reveal(app, "reference-bulk-tag-error")
-        XCTAssertTrue(failure.label.contains("SAVE_FAILED"), "The exact Reference error must retain the save failure")
+        XCTAssertFalse(failure.label.contains("SAVE_FAILED"), "The Reference error must hide the raw save failure code")
+        XCTAssertTrue(failure.label.contains(" (") && failure.label.hasSuffix(")"),
+                      "The Reference error must keep the failure reason after the translated message: " + failure.label)
         task195SelectedRows(app, phase: phase)
     }
 
@@ -33223,7 +33225,9 @@ extension FoundationUITests {
 
     private func task196FailedState(_ app: XCUIApplication, phase: String) {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = "Task196 failed state AX " + phase; tree.lifetime = .keepAlways; add(tree)
-        XCTAssertTrue(task192Reveal(app, "reference-bulk-remove-tag-error").label.contains("SAVE_FAILED"))
+        let failure = task192Reveal(app, "reference-bulk-remove-tag-error")
+        XCTAssertFalse(failure.label.contains("SAVE_FAILED"))
+        XCTAssertTrue(failure.label.contains(" (") && failure.label.hasSuffix(")"), failure.label)
         task196SelectedRows(app, phase: phase)
     }
 
@@ -34402,8 +34406,7 @@ extension FoundationUITests {
             task503Wait(app) { $0["busy"] as? Bool == false }
             if task503State(app)["selectedCount"] as? Int == selectedCount { return }
 
-            guard attempt == 0, app.staticTexts["trash-error"].exists,
-                  app.staticTexts["trash-error"].label.hasPrefix("STALE_REVISION:") else { break }
+            guard attempt == 0, app.staticTexts["trash-error"].exists else { break }
             revealPagedElement(app, row, in: list)
         }
         XCTAssertEqual(task503State(app)["selectedCount"] as? Int, selectedCount, "Trash selection did not settle for " + id)

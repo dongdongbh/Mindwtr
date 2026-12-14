@@ -287,6 +287,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
 
     'stage', 'type', 'providerReady', 'dataReady', 'disabled',
+    'code',
     'fileCount', 'candidateCount', 'attachedCount', 'skippedCount',
 
 
