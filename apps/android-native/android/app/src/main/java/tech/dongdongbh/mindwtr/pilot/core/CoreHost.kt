@@ -827,6 +827,7 @@ class CoreHost(
 
 
     fun swipeTrays(): JSONObject = callAsync("swipeTrays")
+    fun clockFormat(): JSONObject = callAsync("clockFormat")
 
     fun theme(stored: String): JSONObject = callAsync("theme", stored)
 

@@ -1,6 +1,5 @@
 package tech.dongdongbh.mindwtr.pilot
 
-import android.app.DatePickerDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +106,7 @@ fun FocusRowMenuDialog(model: InboxViewModel, open: FocusRowMenu, close: (FocusR
             val dark = LocalTheme.current.isDark
             val custom = open.menu.getJSONObject("custom")
             DisposableEffect(open, dark) {
-                val dialog = DatePickerDialog(systemDialogContext(context, dark))
+                val dialog = appDatePickerDialog(context, dark)
                 pickerMillis(custom.getString("min"))?.let { dialog.datePicker.minDate = it }
                 pickerMillis(custom.menuText("max"))?.let { dialog.datePicker.maxDate = it }
                 dialog.setOnDateSetListener { _, year, month, day -> model.pickFocusDefer(open, pickedDay(year, month, day)) }

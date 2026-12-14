@@ -186,4 +186,5 @@ object SwipeTrays {
 fun loadLabels(runtime: CoreHost) {
     Labels.load(runtime.strings(LABEL_KEYS))
     runCatching { SwipeTrays.load(runtime.swipeTrays()) }.onFailure { Log.w(CoreHost.TAG, "Native Android swipe trays not read ${failureForLog(it)}") }
+    AppClock.load(runtime)
 }

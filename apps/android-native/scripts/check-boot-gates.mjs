@@ -2080,9 +2080,15 @@ assert.match(editorUi, PICKER_START);
 assert.equal(editorUi.match(/pickerStart\(/g).length, 2, 'defined once, used once: the date dialog\'s start');
 
 
-assert.match(editorUi, /val dialog = DatePickerDialog\(systemDialogContext\(context, dark\)\)\s+pickerStart\(start\)\?\.let \{ \(year, month, day\) -> dialog\.updateDate\(year, month, day\) \}\s+dialog\.setOnDateSetListener \{ _, year, month, day -> picked\(pickedDay\(year, month, day\)\) \}/);
-assert.match(editorUi, /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, hour, minute -> picked\(pickedTime\(hour, minute\)\) \}, hour, minute, is24Hour \?: DateFormat\.is24HourFormat\(context\)\)/);
-assert.match(editorUi, /^import android\.app\.DatePickerDialog$/m);
+assert.match(editorUi, /val dialog = appDatePickerDialog\(context, dark\)\s+pickerStart\(start\)\?\.let \{ \(year, month, day\) -> dialog\.updateDate\(year, month, day\) \}\s+dialog\.setOnDateSetListener \{ _, year, month, day -> picked\(pickedDay\(year, month, day\)\) \}/);
+assert.match(editorUi, /appTimePickerDialog\(context, dark, hour, minute, is24Hour\) \{ h, m -> picked\(pickedTime\(h, m\)\) \}/);
+{
+    const pickerLocale = source('PickerLocale.kt');
+    assert.match(pickerLocale, /^import android\.app\.DatePickerDialog$/m);
+    assert.match(pickerLocale, /DatePickerDialog\(dialogContext\)\.apply \{ datePicker\.dispatchConfigurationChanged\(dialogContext\.resources\.configuration\) \}/);
+    assert.match(pickerLocale, /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, h, m -> picked\(h, m\) \}, hour, minute,\s+is24Hour \?: AppClock\.is24Hour \?: DateFormat\.is24HourFormat\(context\)\)/);
+    assert.match(pickerLocale, /themed\.applyOverrideConfiguration\(Configuration\(\)\.apply \{ setLocale\(appLocale\(Labels\.language\)\) \}\)/);
+}
 {
     const { readdirSync } = await import('node:fs');
     const dir = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
@@ -2092,8 +2098,8 @@ assert.match(editorUi, /^import android\.app\.DatePickerDialog$/m);
 }
 
 
-assert.match(editorUi, /internal fun systemDialogContext\(context: Context, dark: Boolean\): Context =\s+ContextThemeWrapper\(context, if \(dark\) android\.R\.style\.Theme_Material_NoActionBar else android\.R\.style\.Theme_Material_Light_NoActionBar\)/);
-assert.match(source('NotificationsSettings.kt'), /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, hour, minute -> picked\(coreTime\(hour, minute\)\) \}/);
+assert.match(source('PickerLocale.kt'), /internal fun systemDialogContext\(context: Context, dark: Boolean\): Context \{\s+val themed = ContextThemeWrapper\(context, if \(dark\) android\.R\.style\.Theme_Material_NoActionBar else android\.R\.style\.Theme_Material_Light_NoActionBar\)/);
+assert.match(source('NotificationsSettings.kt'), /appTimePickerDialog\(context, dark, row\.getInt\("hour"\), row\.getInt\("minute"\), null\) \{ hour, minute -> picked\(coreTime\(hour, minute\)\) \}/);
 assert.match(editorUi, /val \(hour, minute\) = pickerClock\(editor\.view\.fields\.dates\.getValue\(target\)\.pickerTime\)/);
 assert.doesNotMatch([editorUi.replace(PICKER_START, ''), model, activity, focusUi, projectsUi, rowUi, areaUi, viewStateKt, menuModel, ...Object.values(menuScreens)].join('\n'),
     /java\.time|LocalDate|Instant|DateTimeFormatter|java\.util\.Calendar|GregorianCalendar|Calendar\.getInstance|(?<!InboxPage|FocusView|ProjectsView|ProjectDetail|AreaFilter|EditorSuggestions|SearchView)\.parse\(|DateFormat\.get|SimpleDateFormat\(\)/);
@@ -3455,7 +3461,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.doesNotMatch(code(settingsModel), /menuCommand\(|\bsend\(|shell\.perform\(action|\.perform\([A-Za-z]/, 'SettingsModel writes only through MenuModel.command or create');
 
     assert.match(menuModel, /if \(action\.kind in SETTINGS_KINDS\) settings\.applied\(runtime, reply\)\s+shell\.acknowledged\(action\)/);
-    assert.match(settingsModel, /internal fun applied\(runtime: CoreHost, reply: JSONObject\) \{\s+reply\.optJSONObject\("persistentCapture"\)\?\.let \{ PersistentCapture\.switched\(shell\.getApplication<Application>\(\), it, runtime::logLine\) \}\s+val writes = reply\.optJSONArray\("deviceWrites"\) \?: return\s+val keys = /);
+    assert.match(settingsModel, /internal fun applied\(runtime: CoreHost, reply: JSONObject\) \{\s+AppClock\.load\(runtime\)\s+reply\.optJSONObject\("persistentCapture"\)\?\.let \{ PersistentCapture\.switched\(shell\.getApplication<Application>\(\), it, runtime::logLine\) \}\s+val writes = reply\.optJSONArray\("deviceWrites"\) \?: return\s+val keys = /);
 
 
     assert.doesNotMatch(settingsModel.slice(settingsModel.indexOf('internal fun applied(')), /^\s+store\(writes\)/m);
@@ -11039,7 +11045,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         'RN asks Cancel, Discard, Save through its themed alert');
     const rnAlert = readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8');
     assert.match(rnAlert, /const horizontalActions = request\.buttons\.length <= 2;/, 'RN stacks three alert buttons');
-    const leave = code(editorUi.slice(editorUi.indexOf('if (confirmLeave) {'), editorUi.indexOf('internal fun systemDialogContext(')));
+    const leave = code(editorUi.slice(editorUi.indexOf('if (confirmLeave) {'), editorUi.indexOf('fun DayPickerDialog(')));
     assert.match(leave, /ThemedAlert\(t\("taskEdit\.discardChanges"\), t\("taskEdit\.discardChangesDesc"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", stay\),\s+AlertButton\(t\("common\.discard"\), "destructive"\) \{[\s\S]*?\},\s+AlertButton\(t\("common\.save"\), "default"\) \{ stay\(\); saveEditor\(\) \},\s+\), onDismiss = stay\)/,
         'the editor\'s discard question is RN\'s themed alert: Cancel, Discard (red), Save (tint), stacked');
     assert.doesNotMatch(leave, /AlertDialog\(/, 'the discard question is not a one-row Material dialog');

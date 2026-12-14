@@ -3640,6 +3640,12 @@ globalThis.MindwtrHost = {
     swipeTrays(): string {
         return submit(async () => unwrap(contract.getTaskRowSwipeTrays()));
     },
+    clockFormat(): string {
+        return submit(async () => {
+            const timeFormat = useTaskStore.getState().settings?.timeFormat;
+            return { is24Hour: timeFormat === '24h' ? true : timeFormat === '12h' ? false : null };
+        });
+    },
     theme(stored: string): string {
         return submit(async () => {
             const state = useTaskStore.getState();

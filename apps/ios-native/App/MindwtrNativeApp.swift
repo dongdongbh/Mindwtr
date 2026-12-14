@@ -1162,6 +1162,7 @@ struct MindwtrNativeApp: App {
     var body: some Scene {
         WindowGroup {
             AppLockRoot(model: model, lock: model.appLock, workspace: workspace)
+                .environment(\.locale, NativeAppLocale.locale(language: model.currentLanguage))
                 .environment(\.nativeExternalLinkLabels, model.strings)
                 .environment(\.nativeExternalLinkAdmission, { model.workspaceAdmissionsOpen })
                 .environment(\.openURL, OpenURLAction { _ in

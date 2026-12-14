@@ -28,6 +28,7 @@ export const ANDROID_HOST_METHODS = [
     'bootSandbox',
     'calendarRequest',
     'cancel',
+    'clockFormat',
     'captureAutocomplete',
     'captureAudioAdmit',
     'captureEdit',

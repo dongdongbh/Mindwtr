@@ -81,6 +81,7 @@ fun applySyncedChoices(runtime: CoreHost, prefs: SharedPreferences) {
     }.onFailure { Log.w(CoreHost.TAG, "Native Android synced language not applied ${failureForLog(it)}") }
     runCatching { ThemeChoice.load(runtime.theme(prefs.getString(THEME_KEY, null).orEmpty())) }
         .onFailure { Log.w(CoreHost.TAG, "Native Android synced theme not applied ${failureForLog(it)}") }
+    AppClock.load(runtime)
 }
 
 
@@ -484,6 +485,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
 
 
     internal fun applied(runtime: CoreHost, reply: JSONObject) {
+        AppClock.load(runtime)
 
 
         reply.optJSONObject("persistentCapture")?.let { PersistentCapture.switched(shell.getApplication<Application>(), it, runtime::logLine) }

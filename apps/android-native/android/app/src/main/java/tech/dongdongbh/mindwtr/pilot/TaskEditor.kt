@@ -108,12 +108,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
-import android.content.Context
 import android.content.Intent
-import android.view.ContextThemeWrapper
-import android.text.format.DateFormat
 import org.json.JSONArray
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -814,10 +809,6 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 }
 
 
-internal fun systemDialogContext(context: Context, dark: Boolean): Context =
-    ContextThemeWrapper(context, if (dark) android.R.style.Theme_Material_NoActionBar else android.R.style.Theme_Material_Light_NoActionBar)
-
-
 @Composable
 fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit) {
     val context = LocalContext.current
@@ -825,7 +816,7 @@ fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit)
     val picked by rememberUpdatedState(pick)
     val dismissed by rememberUpdatedState(dismiss)
     DisposableEffect(start, dark) {
-        val dialog = DatePickerDialog(systemDialogContext(context, dark))
+        val dialog = appDatePickerDialog(context, dark)
         pickerStart(start)?.let { (year, month, day) -> dialog.updateDate(year, month, day) }
         dialog.setOnDateSetListener { _, year, month, day -> picked(pickedDay(year, month, day)) }
         dialog.setOnDismissListener { dismissed() }
@@ -843,7 +834,7 @@ fun ClockPickerDialog(hour: Int, minute: Int, dismiss: () -> Unit, is24Hour: Boo
     val picked by rememberUpdatedState(pick)
     val dismissed by rememberUpdatedState(dismiss)
     DisposableEffect(hour, minute, dark, is24Hour) {
-        val dialog = TimePickerDialog(systemDialogContext(context, dark), { _, hour, minute -> picked(pickedTime(hour, minute)) }, hour, minute, is24Hour ?: DateFormat.is24HourFormat(context))
+        val dialog = appTimePickerDialog(context, dark, hour, minute, is24Hour) { h, m -> picked(pickedTime(h, m)) }
         dialog.setOnDismissListener { dismissed() }
         dialog.show()
         onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
