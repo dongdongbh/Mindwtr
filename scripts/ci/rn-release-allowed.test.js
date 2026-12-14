@@ -32,7 +32,6 @@ test('an RC at 1.4.0 or higher builds the native iOS client instead of React Nat
   expect(ios({ event_name: 'push' }, {}, needs('true'))).toBe(true);
   expect(ios({ event_name: 'push' }, {}, needs('false'))).toBe(true);
   expect(ios({ event_name: 'workflow_dispatch' }, { run_ios_testflight: false }, needs('false'))).toBe(false);
-  expect(rc.jobs['ios-appstore'].with.ios_client).toBe("${{ needs.validate.outputs.rn_ios == 'true' && 'rn' || 'native' }}");
   expect(rc.jobs.prerelease.if).toContain("needs.ios-appstore.result == 'skipped'");
 });
 
@@ -60,7 +59,6 @@ test('a stable tag builds the native iOS and Android apps from 1.4.0, and React 
   for (const version of ['1.4.0', '1.4.1', '2.0.0']) expect(stableClient(version)).toBe('client=native');
   expect(stable.jobs.validate.outputs.mobile_client).toBe('${{ steps.mobile.outputs.client }}');
   const client = '${{ needs.validate.outputs.mobile_client }}';
-  expect(stable.jobs['ios-appstore'].with.ios_client).toBe(client);
   const secrets = (source) => source.jobs.validate.steps.find((step) => step.name === 'Require Android signing secrets');
   expect(secrets(stable).if).toBe("${{ steps.mobile.outputs.client == 'native' }}");
   expect(secrets(stable).env).toEqual(secrets(workflow('release-rc')).env);
@@ -70,7 +68,7 @@ test('a stable tag builds the native iOS and Android apps from 1.4.0, and React 
 test('a native stable release keeps the stable store destinations', () => {
   const stable = workflow('release');
   expect(stable.jobs.android.with.play_track).toBe('production');
-  expect(stable.jobs['ios-appstore'].with).toMatchObject({ upload: true, submit_for_review: true, testflight_only: false, include_watch: true, distribute_testflight: true });
+  expect(stable.jobs['ios-appstore'].with).toMatchObject({ upload: true, submit_for_review: true, testflight_only: false, distribute_testflight: true });
   expect(stable.jobs['update-flathub'].with.channel).toBeUndefined();
   expect(stable.jobs['update-aur'].steps.some((step) => String(step.run).includes('aur.archlinux.org/mindwtr-bin.git'))).toBe(true);
 });

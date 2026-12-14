@@ -522,10 +522,8 @@ jobs:
     uses: ./.github/workflows/release-ios-appstore.yml
     with:
       tag: ${{ needs.validate.outputs.tag }}
-      ios_client: ${{ needs.validate.outputs.mobile_client }}
       upload: true
       submit_for_review: true
-      include_watch: true
       phased_release: ${{ needs.validate.outputs.rollout_mode == 'staged' }}
       testflight_only: false
       distribute_testflight: true

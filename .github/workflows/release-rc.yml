@@ -329,10 +329,8 @@ jobs:
     uses: ./.github/workflows/release-ios-appstore.yml
     with:
       tag: ${{ needs.validate.outputs.tag }}
-      ios_client: ${{ needs.validate.outputs.rn_ios == 'true' && 'rn' || 'native' }}
       upload: true
       submit_for_review: false
-      include_watch: true
       testflight_only: true
       distribute_testflight: true
       testflight_group: ${{ github.event_name == 'workflow_dispatch' && inputs.testflight_group || 'external_testing' }}

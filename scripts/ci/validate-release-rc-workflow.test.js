@@ -53,7 +53,6 @@ test('Watch release routing embeds Watch in stable and RC archives', () => {
   const stable = parse(readFileSync('.github/workflows/release.yml', 'utf8'));
   const rc = parse(readFileSync('.github/workflows/release-rc.yml', 'utf8'));
   const stableIos = stable.jobs['ios-appstore'];
-  expect(stableIos.with.include_watch).toBe(true);
   expect(stableIos.with.testflight_only).toBe(false);
   expect(stableIos.with.submit_for_review).toBe(true);
   expect(stableIos.with.distribute_testflight).toBe(true);
@@ -61,17 +60,15 @@ test('Watch release routing embeds Watch in stable and RC archives', () => {
   expect(stable.on.workflow_dispatch.inputs.run_ios_watch_testflight).toBeUndefined();
 
   const rcIos = rc.jobs['ios-appstore'];
-  expect(rcIos.with.include_watch).toBe(true);
   expect(rcIos.with.testflight_only).toBe(true);
   expect(rcIos.with.submit_for_review).toBe(false);
   expect(rcIos.with.distribute_testflight).toBe(true);
   expect(rcIos.with.force_appstore_upload ?? false).toBe(false);
 
   const ios = readIosRelease();
-  expect(ios.jobs['ios-appstore'].env.MINDWTR_WATCH_ENABLED)
-    .toBe("${{ (inputs.include_watch || inputs.ios_client == 'native') && 'true' || 'false' }}");
+  expect(ios.jobs['ios-appstore'].env.MINDWTR_WATCH_ENABLED).toBe('true');
   for (const trigger of ['workflow_call', 'workflow_dispatch']) {
-    expect(ios.on[trigger].inputs.include_watch.default).toBe(false);
+    expect(ios.on[trigger].inputs.include_watch).toBeUndefined();
     expect(ios.on[trigger].inputs.testflight_only.default).toBe(false);
   }
   expect(ios.on.workflow_call.outputs.app_build_number.value)

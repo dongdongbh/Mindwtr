@@ -12,11 +12,6 @@ on:
         required: false
         type: boolean
         default: true
-      include_watch:
-        description: Include the Apple Watch app and complications in the iOS archive
-        required: false
-        type: boolean
-        default: false
       testflight_only:
         description: Upload through TestFlight without editing or submitting the App Store version
         required: false
@@ -36,11 +31,6 @@ on:
         required: false
         type: string
         default: ''
-      ios_client:
-        description: iOS client to build, rn (apps/mobile, 1.3.x only) or native (apps/ios-native, 1.4.0 and later, version from the tag)
-        required: false
-        type: string
-        default: 'rn'
       upload:
         description: Upload to App Store Connect
         required: false
@@ -78,11 +68,6 @@ on:
         required: false
         type: boolean
         default: true
-      include_watch:
-        description: Include the Apple Watch app and complications in the iOS archive
-        required: false
-        type: boolean
-        default: false
       testflight_only:
         description: Upload through TestFlight without editing or submitting the App Store version
         required: false
@@ -102,14 +87,6 @@ on:
         required: false
         type: string
         default: ''
-      ios_client:
-        description: iOS client to build, rn (apps/mobile, 1.3.x only) or native (apps/ios-native, 1.4.0 and later, version from the tag)
-        required: false
-        type: choice
-        options:
-          - rn
-          - native
-        default: 'rn'
       upload:
         description: Upload to App Store Connect
         required: false
@@ -174,8 +151,7 @@ jobs:
       MINDWTR_RELEASE_VERSION: ${{ inputs.tag || github.ref_name }}
       FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
       DONATION_PROMPT_ENABLED: "true"
-      IOS_CLIENT: ${{ inputs.ios_client }}
-      MINDWTR_WATCH_ENABLED: ${{ (inputs.include_watch || inputs.ios_client == 'native') && 'true' || 'false' }}
+      MINDWTR_WATCH_ENABLED: "true"
       IOS_ARTIFACT_VARIANT: ${{ inputs.testflight_only && 'watch-testflight' || 'appstore' }}
       EXPECTED_WATCH_BUNDLE_ID: tech.dongdongbh.mindwtr.watchkitapp
       EXPECTED_WATCH_WIDGET_BUNDLE_ID: tech.dongdongbh.mindwtr.watchkitapp.widgets
@@ -195,8 +171,8 @@ jobs:
             exit 1
           fi
           if [ -n "${SOURCE_REF:-}" ]; then
-            if [ "$TESTFLIGHT_ONLY" != "true" ] || [ "$IOS_CLIENT" != "native" ]; then
-              echo "::error::source_ref is only for a native TestFlight-only rebuild."
+            if [ "$TESTFLIGHT_ONLY" != "true" ]; then
+              echo "::error::source_ref is only for a TestFlight-only rebuild."
               exit 1
             fi
             if ! [[ "$SOURCE_REF" =~ ^[0-9a-f]{40}$ ]]; then
@@ -208,13 +184,6 @@ jobs:
             echo "::error::A TestFlight-only upload cannot submit for App Store review or force an App Store upload."
             exit 1
           fi
-          case "$IOS_CLIENT" in
-            rn | native) ;;
-            *)
-              echo "::error::ios_client must be rn or native, got '$IOS_CLIENT'."
-              exit 1
-              ;;
-          esac
 
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -337,31 +306,17 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ "$IOS_CLIENT" = "native" ]; then
-            if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
-              echo "::error::A native iOS build takes its version from a release tag like v1.4.0-rc.1, got '$RELEASE_TAG'."
-              exit 1
-            fi
-            APP_VERSION="${RELEASE_TAG#v}"
-            APP_VERSION="${APP_VERSION%%-*}"
-            APP_BUILD_NUMBER_BASE=0
-          else
-            APP_VERSION="$(jq -r '.expo.version // empty' apps/mobile/app.json)"
-            APP_BUILD_NUMBER_BASE="$(jq -r '.expo.ios.buildNumber // "0"' apps/mobile/app.json)"
-            if [ -z "${APP_VERSION}" ]; then
-              echo "::error::Missing expo.version in apps/mobile/app.json"
-              exit 1
-            fi
-          fi
-          RN_ALLOWED="$(bash scripts/ci/rn-release-allowed.sh "$APP_VERSION")"
-          if [ "$IOS_CLIENT" = "native" ] && [ "$RN_ALLOWED" = "true" ]; then
-            echo "::error::Native iOS builds start at 1.4.0, so React Native 1.3.x updates can never replace them; got $APP_VERSION."
+          if ! [[ "$RELEASE_TAG" =~ ^v([0-9]+)\.([0-9]+)\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::The iOS build takes its version from a release tag like v1.4.0-rc.1, got '$RELEASE_TAG'."
             exit 1
           fi
-          if [ "$IOS_CLIENT" = "rn" ] && [ "$RN_ALLOWED" != "true" ]; then
-            echo "::error::React Native never ships $APP_VERSION; 1.4.0 and later ship native apps only."
+          if (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 4) )); then
+            echo "::error::Native iOS builds start at 1.4.0, so React Native 1.3.x updates can never replace them; got $RELEASE_TAG."
             exit 1
           fi
+          APP_VERSION="${RELEASE_TAG#v}"
+          APP_VERSION="${APP_VERSION%%-*}"
+          APP_BUILD_NUMBER_BASE=0
 
           APPSTORE_APP_ID=""
           REMOTE_MAX_BUILD=0
@@ -642,7 +597,6 @@ jobs:
         run: bash scripts/ci/install-watch-profiles.sh
 
       - name: Check native signing profile names
-        if: env.IOS_CLIENT == 'native'
         run: |
           set -euo pipefail
           PROJECT_FILE=apps/ios-native/MindwtrNative.xcodeproj/project.pbxproj
@@ -662,55 +616,10 @@ jobs:
           exit "$status"
 
       - name: Build native iOS core bundle
-        if: env.IOS_CLIENT == 'native'
         run: |
           set -euo pipefail
           python3 apps/mobile/modules/whisper-engine/scripts/prepare_vendor.py node_modules/whisper.rn
           node apps/ios-native/scripts/build-bundle.mjs
-
-      - name: Generate iOS native project for release channel
-        if: env.IOS_CLIENT == 'rn'
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform ios --non-interactive --no-install
-
-      - name: Cache CocoaPods dependencies
-        if: env.IOS_CLIENT == 'rn'
-        uses: actions/cache@9255dc7a253b0ccc959486e2bca901246202afeb
-        with:
-          path: |
-            apps/mobile/ios/Pods
-            ~/Library/Caches/CocoaPods
-            ~/.cocoapods/repos
-          key: ${{ runner.os }}-cocoapods-${{ hashFiles('apps/mobile/ios/Podfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cocoapods-
-
-      - name: Install CocoaPods dependencies
-        if: env.IOS_CLIENT == 'rn'
-        run: |
-          set -euo pipefail
-          if [ ! -d apps/mobile/ios ]; then
-            echo "::error::apps/mobile/ios still missing after prebuild."
-            exit 1
-          fi
-          cd apps/mobile/ios
-          pod install
-
-      - name: Apply iOS version and build number
-        if: env.IOS_CLIENT == 'rn'
-        run: |
-          set -euo pipefail
-          APP_INFO_PLIST="apps/mobile/ios/Mindwtr/Info.plist"
-          if [ ! -f "$APP_INFO_PLIST" ]; then
-            echo "::error::Info.plist not found at $APP_INFO_PLIST"
-            exit 1
-          fi
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $APP_VERSION" "$APP_INFO_PLIST" \
-            || /usr/libexec/PlistBuddy -c "Add :CFBundleShortVersionString string $APP_VERSION" "$APP_INFO_PLIST"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $APP_BUILD_NUMBER" "$APP_INFO_PLIST" \
-            || /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $APP_BUILD_NUMBER" "$APP_INFO_PLIST"
-          echo "Info.plist version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_INFO_PLIST")"
-          echo "Info.plist build: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_INFO_PLIST")"
 
       - name: Prepare ExportOptions.plist
         env:
@@ -778,165 +687,6 @@ jobs:
 
           echo "EXPORT_OPTIONS_PATH=$EXPORT_OPTIONS_PATH" >> "$GITHUB_ENV"
 
-      - name: Apply CI signing settings to Xcode project
-        if: env.IOS_CLIENT == 'rn'
-        run: |
-          set -euo pipefail
-          export PROJECT_FILE="apps/mobile/ios/Mindwtr.xcodeproj/project.pbxproj"
-          ruby <<'RUBY'
-          project_file = ENV.fetch('PROJECT_FILE')
-          targets = {
-            'Mindwtr' => {
-              bundle: ENV.fetch('EXPECTED_BUNDLE_ID'),
-              profile_name: ENV.fetch('APP_PROFILE_NAME'),
-              profile_uuid: ENV.fetch('APP_PROFILE_UUID')
-            },
-            'MindwtrWidgets' => {
-              bundle: ENV.fetch('EXPECTED_WIDGET_BUNDLE_ID'),
-              profile_name: ENV.fetch('WIDGET_PROFILE_NAME'),
-              profile_uuid: ENV.fetch('WIDGET_PROFILE_UUID')
-            },
-            'ShareExtension' => {
-              bundle: ENV.fetch('EXPECTED_SHARE_EXTENSION_BUNDLE_ID'),
-              profile_name: ENV.fetch('SHARE_EXTENSION_PROFILE_NAME'),
-              profile_uuid: ENV.fetch('SHARE_EXTENSION_PROFILE_UUID')
-            }
-          }
-          if ENV['MINDWTR_WATCH_ENABLED'] == 'true'
-            targets['MindwtrWatch'] = {
-              bundle: ENV.fetch('EXPECTED_WATCH_BUNDLE_ID'),
-              profile_name: ENV.fetch('WATCH_PROFILE_NAME'),
-              profile_uuid: ENV.fetch('WATCH_PROFILE_UUID')
-            }
-            targets['MindwtrWatchWidgets'] = {
-              bundle: ENV.fetch('EXPECTED_WATCH_WIDGET_BUNDLE_ID'),
-              profile_name: ENV.fetch('WATCH_WIDGET_PROFILE_NAME'),
-              profile_uuid: ENV.fetch('WATCH_WIDGET_PROFILE_UUID')
-            }
-          end
-          team_id = ENV.fetch('EXPECTED_TEAM_ID')
-          signing_identity = ENV.fetch('IOS_SIGNING_IDENTITY')
-
-          lines = File.readlines(project_file, chomp: false)
-
-          # Map XCBuildConfiguration IDs to target names via XCConfigurationList entries.
-          config_to_target = {}
-          i = 0
-          while i < lines.length
-            m = lines[i].match(/^\s*([A-F0-9]{24})\s*\/\*\s*Build configuration list for PBXNativeTarget \"([^\"]+)\"\s*\*\/\s*=\s*\{/)
-            if m
-              target_name = m[2]
-              if targets.key?(target_name)
-                j = i + 1
-                in_build_configs = false
-                while j < lines.length
-                  in_build_configs = true if lines[j].match?(/^\s*buildConfigurations\s*=\s*\(/)
-                  if in_build_configs
-                    lines[j].scan(/([A-F0-9]{24})\s*\/\*.*?\*\//) do |cfg|
-                      config_to_target[cfg[0]] = target_name
-                    end
-                    break if lines[j].match?(/^\s*\);\s*$/)
-                  end
-                  break if lines[j].match?(/^\s*};\s*$/) && !in_build_configs
-                  j += 1
-                end
-              end
-            end
-            i += 1
-          end
-
-          missing_targets = targets.keys - config_to_target.values.uniq
-          unless missing_targets.empty?
-            abort("Missing signing configuration for targets: #{missing_targets.join(', ')}")
-          end
-
-          if config_to_target.empty?
-            puts "DEBUG: Could not map any build configurations to Mindwtr targets."
-            lines.each do |line|
-              if line.include?('Build configuration list for PBXNativeTarget')
-                puts "DEBUG: #{line.strip}"
-              end
-            end
-            abort("No target build configuration IDs resolved in #{project_file}.")
-          end
-
-          modified_blocks = 0
-          i = 0
-          while i < lines.length
-            m = lines[i].match(/^\s*([A-F0-9]{24})\s*\/\*.*?\*\/\s*=\s*\{/)
-            if m
-              config_id = m[1]
-              target_name = config_to_target[config_id]
-              if target_name
-                target_info = targets.fetch(target_name)
-
-                # Find buildSettings block boundaries for this XCBuildConfiguration block.
-                bs_start = nil
-                j = i + 1
-                while j < lines.length
-                  if lines[j].match?(/^\s*buildSettings\s*=\s*\{/)
-                    bs_start = j
-                    break
-                  end
-                  break if lines[j].match?(/^\s*};\s*$/)
-                  j += 1
-                end
-
-                if bs_start
-                  brace_depth = lines[bs_start].count('{') - lines[bs_start].count('}')
-                  k = bs_start + 1
-                  while k < lines.length && brace_depth > 0
-                    brace_depth += lines[k].count('{') - lines[k].count('}')
-                    k += 1
-                  end
-                  bs_end = k - 1
-
-                  if brace_depth == 0 && bs_end > bs_start
-                    block = lines[(bs_start + 1)...bs_end]
-                    indent = block.find { |line| line.match?(/\S/) }&.match(/^\s*/)&.to_s || "\t\t\t\t\t"
-                    updates = {
-                      'MARKETING_VERSION' => ENV.fetch('APP_VERSION'),
-                      'CURRENT_PROJECT_VERSION' => ENV.fetch('APP_BUILD_NUMBER'),
-                      'CODE_SIGN_STYLE' => 'Manual',
-                      'DEVELOPMENT_TEAM' => team_id,
-                      'CODE_SIGN_IDENTITY' => "\"#{signing_identity}\"",
-                      'PROVISIONING_PROFILE_SPECIFIER' => "\"#{target_info[:profile_name]}\"",
-                      'PROVISIONING_PROFILE' => "\"#{target_info[:profile_uuid]}\"",
-                      'PRODUCT_BUNDLE_IDENTIFIER' => "\"#{target_info[:bundle]}\""
-                    }
-
-                    updates.each do |key, value|
-                      replacement = "#{indent}#{key} = #{value};\n"
-                      idx = block.index { |line| line.match?(/^\s*#{Regexp.escape(key)}\s*=/) }
-                      if idx
-                        block[idx] = replacement
-                      else
-                        block << replacement
-                      end
-                    end
-
-                    lines[(bs_start + 1)...bs_end] = block
-                    modified_blocks += 1
-                  end
-                end
-              end
-            end
-            i += 1
-          end
-
-          if modified_blocks == 0
-            abort("No signing blocks were updated in #{project_file}.")
-          end
-
-          File.write(project_file, lines.join)
-          puts "Updated signing settings in #{modified_blocks} buildSettings blocks."
-          RUBY
-          if command -v rg >/dev/null 2>&1; then
-            rg -n 'PRODUCT_BUNDLE_IDENTIFIER = "|CODE_SIGN_STYLE =|DEVELOPMENT_TEAM =|CODE_SIGN_IDENTITY =|PROVISIONING_PROFILE_SPECIFIER =' "$PROJECT_FILE" | sed -n '1,120p'
-          else
-            grep -nE 'PRODUCT_BUNDLE_IDENTIFIER = "|CODE_SIGN_STYLE =|DEVELOPMENT_TEAM =|CODE_SIGN_IDENTITY =|PROVISIONING_PROFILE_SPECIFIER =' "$PROJECT_FILE" | sed -n '1,120p'
-          fi
-
       - name: Archive iOS app
         timeout-minutes: 60
         run: |
@@ -945,17 +695,11 @@ jobs:
           ARCHIVE_LOG="$RUNNER_TEMP/ios-xcodebuild-archive.log"
           echo "ARCHIVE_LOG=$ARCHIVE_LOG" >> "$GITHUB_ENV"
 
-          if [ "$IOS_CLIENT" = "native" ]; then
-            BUILD_SOURCE=(-project apps/ios-native/MindwtrNative.xcodeproj -scheme MindwtrNative CODE_SIGNING_ALLOWED=YES)
-            APP_BUNDLE_NAME=MindwtrNative.app
-          else
-            BUILD_SOURCE=(-workspace apps/mobile/ios/Mindwtr.xcworkspace -scheme Mindwtr)
-            APP_BUNDLE_NAME=Mindwtr.app
-          fi
-
           set +e
           xcodebuild \
-            "${BUILD_SOURCE[@]}" \
+            -project apps/ios-native/MindwtrNative.xcodeproj \
+            -scheme MindwtrNative \
+            CODE_SIGNING_ALLOWED=YES \
             -configuration "Release" \
             -destination "generic/platform=iOS" \
             -archivePath "$ARCHIVE_PATH" \
@@ -978,7 +722,7 @@ jobs:
             exit "$ARCHIVE_STATUS"
           fi
 
-          ARCHIVE_INFO_PLIST="$ARCHIVE_PATH/Products/Applications/$APP_BUNDLE_NAME/Info.plist"
+          ARCHIVE_INFO_PLIST="$ARCHIVE_PATH/Products/Applications/MindwtrNative.app/Info.plist"
           if [ ! -f "$ARCHIVE_INFO_PLIST" ]; then
             echo "::error::Archived app Info.plist not found: $ARCHIVE_INFO_PLIST"
             exit 1
@@ -991,22 +735,20 @@ jobs:
             echo "::error::Archive build number mismatch (expected $APP_BUILD_NUMBER, got $ARCHIVE_BUILD_NUMBER)."
             exit 1
           fi
-          if [ "$IOS_CLIENT" = "native" ]; then
-            BUNDLE_COUNT=0
-            while IFS= read -r -d '' bundle; do
-              BUNDLE_COUNT=$((BUNDLE_COUNT + 1))
-              BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist")"
-              BUNDLE_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")"
-              echo "${bundle#"$ARCHIVE_PATH"/}: $BUNDLE_VERSION ($BUNDLE_BUILD)"
-              if [ "$BUNDLE_VERSION" != "$APP_VERSION" ] || [ "$BUNDLE_BUILD" != "$APP_BUILD_NUMBER" ]; then
-                echo "::error::$bundle must carry version $APP_VERSION ($APP_BUILD_NUMBER)."
-                exit 1
-              fi
-            done < <(find "$ARCHIVE_PATH/Products/Applications" -type d \( -name '*.app' -o -name '*.appex' \) -print0)
-            if [ "$BUNDLE_COUNT" -ne 5 ]; then
-              echo "::error::The native archive must hold the app, widgets, share extension, Watch app and Watch widgets; found $BUNDLE_COUNT bundles."
+          BUNDLE_COUNT=0
+          while IFS= read -r -d '' bundle; do
+            BUNDLE_COUNT=$((BUNDLE_COUNT + 1))
+            BUNDLE_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$bundle/Info.plist")"
+            BUNDLE_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")"
+            echo "${bundle#"$ARCHIVE_PATH"/}: $BUNDLE_VERSION ($BUNDLE_BUILD)"
+            if [ "$BUNDLE_VERSION" != "$APP_VERSION" ] || [ "$BUNDLE_BUILD" != "$APP_BUILD_NUMBER" ]; then
+              echo "::error::$bundle must carry version $APP_VERSION ($APP_BUILD_NUMBER)."
               exit 1
             fi
+          done < <(find "$ARCHIVE_PATH/Products/Applications" -type d \( -name '*.app' -o -name '*.appex' \) -print0)
+          if [ "$BUNDLE_COUNT" -ne 5 ]; then
+            echo "::error::The native archive must hold the app, widgets, share extension, Watch app and Watch widgets; found $BUNDLE_COUNT bundles."
+            exit 1
           fi
           echo "ARCHIVE_PATH=$ARCHIVE_PATH" >> "$GITHUB_ENV"
 
