@@ -16086,30 +16086,29 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func backupTransferFailure(mode: String = "merge") -> String {
-        let localized = mode == "restore" ? label("settings.backupMobile.failedToRestoreBackup")
-            : mode == "replace" ? label("settings.backupMobile.restoreFailed")
+        let localized = ["restore", "replace"].contains(mode) ? label("settings.backupMobile.restoreFailed")
             : ["csv", "todoist", "ticktick", "dgt", "omnifocus"].contains(mode) ? label("settings.backupMobile.importFailed") : dataSettings.object("backup").text("mergeFailed")
         return localized.isEmpty ? label("settings.feedback.actionFailed") : localized
+    }
+
+    private var backupTooLargeReason: String {
+        label("settings.backupDiagnostics.tooLarge").replacingOccurrences(of: "{{maxSizeMb}}", with: "128")
     }
 
     private func backupControlledFailure(_ failure: Error, mode: String = "merge") -> String {
         let reason: String
         switch failure.localizedDescription {
         case "Backup exceeds the supported byte limit", "INVALID_INPUT: Import source exceeds supported limit":
-            reason = ["csv", "todoist", "ticktick", "dgt", "omnifocus"].contains(mode) ? label("settings.importDiagnostics.limitExceeded") : "Backup source exceeds 128 MiB"
+            reason = ["csv", "todoist", "ticktick", "dgt", "omnifocus"].contains(mode) ? label("settings.importDiagnostics.limitExceeded") : backupTooLargeReason
         case "INVALID_INPUT: CSV source exceeds 16 MiB", "INVALID_INPUT: Todoist source exceeds 16 MiB", "INVALID_INPUT: Todoist import result exceeds 64 KiB",
              "INVALID_INPUT: TickTick source exceeds 16 MiB", "INVALID_INPUT: TickTick import result exceeds 64 KiB",
              "INVALID_INPUT: DGT source exceeds 16 MiB", "INVALID_INPUT: DGT import result exceeds 64 KiB",
              "INVALID_INPUT: OmniFocus source exceeds 16 MiB", "INVALID_INPUT: OmniFocus import result exceeds 64 KiB":
             reason = label("settings.importDiagnostics.limitExceeded")
         case "INVALID_INPUT: CSV import result exceeds 64 KiB":
-            reason = "CSV import result exceeds 64 KiB"
+            reason = label("settings.importDiagnostics.limitExceeded")
         case "INVALID_INPUT: Backup source exceeds 128 MiB":
-            reason = "Backup source exceeds 128 MiB"
-        case "INVALID_INPUT: Recovery snapshot exceeds 128 MiB":
-            reason = "Recovery snapshot exceeds 128 MiB"
-        case "INVALID_INPUT: Prepared backup plan exceeds 512 MiB":
-            reason = "Prepared backup plan exceeds 512 MiB"
+            reason = backupTooLargeReason
         default:
             return backupTransferFailure(mode: mode)
         }
