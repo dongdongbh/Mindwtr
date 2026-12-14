@@ -1371,6 +1371,12 @@ private struct AppLockRoot: View {
     @State private var observedApplicationActive: Bool?
     @State private var startupPrompts = NativeStartupPrompts()
     @Environment(\.scenePhase) private var phase
+    private var recoveryOpenTitle: String {
+        let cleanupOnly = model.taskAttachmentState == .savedCleanup
+            || (model.taskAttachmentState == .discardedCleanup && !model.taskAttachmentHasIndependentDraft)
+        return model.label(cleanupOnly ? "taskRecovery.fileCleanup" : "taskEdit.resumeDraft")
+    }
+    private var startupText: StartupRecoveryText { StartupRecoveryText(model: model) }
     @Environment(\.colorScheme) private var scheme
     private var palette: AppPalette { AppPalette(theme: model.theme, system: scheme) }
 
@@ -1384,9 +1390,7 @@ private struct AppLockRoot: View {
         phase == .active && !lock.concealed && !workspace.isActive && model.startupPromptsCanShow ? model.completedStartupToken : nil
     }
 
-    var body: some View {
-        let startupToken = model.completedStartupToken
-        let foreground = ForegroundState(token: startupToken, active: applicationActive, concealed: lock.concealed)
+    private var gate: some View {
         Group {
             if workspaceReady && !lock.concealed {
                 if workspace.isActive {
@@ -1395,7 +1399,7 @@ private struct AppLockRoot: View {
                     VStack(spacing: 16) {
                         Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
                             .font(.system(size: 32)).accessibilityHidden(true)
-                        Text("The operation could not be confirmed. Close and reopen Mindwtr before trying again.")
+                        Text(model.label("settings.syncRestartRequired"))
                             .rnFont(17, .semibold).multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1409,9 +1413,7 @@ private struct AppLockRoot: View {
                     InboxScreen(model: model)
                         .overlay(alignment: .bottomTrailing) {
                             if model.taskRecoveryAvailable {
-                                Button(model.taskAttachmentState == .savedCleanup
-                                    || (model.taskAttachmentState == .discardedCleanup && !model.taskAttachmentHasIndependentDraft)
-                                    ? "File cleanup" : model.label("taskEdit.resumeDraft")) { model.showTaskRecovery() }
+                                Button(recoveryOpenTitle) { model.showTaskRecovery() }
                                     .buttonStyle(.borderedProminent)
                                     .padding(.trailing, 16).padding(.bottom, 74)
                                     .accessibilityIdentifier("task-recovery-open")
@@ -1439,15 +1441,15 @@ private struct AppLockRoot: View {
                             } else if !model.ready && model.taskAttachmentState == .savedCleanup {
                                 TaskAttachmentRecoveryStatus(model: model, palette: palette)
                             } else if model.taskRecoveryStartupCorrupt {
-                                Text("An unreadable task draft prevents startup. Its contents cannot be shown.")
+                                Text(startupText.unreadable)
                                     .rnFont(15).multilineTextAlignment(.center).padding(.bottom, 12)
                                     .accessibilityIdentifier("task-recovery-startup-corrupt")
-                                Button("Discard unreadable draft") { confirmingCorruptDraftDiscard = true }
+                                Button(startupText.discardUnreadable) { confirmingCorruptDraftDiscard = true }
                                     .accessibilityIdentifier("task-recovery-startup-discard")
                             } else if model.appLockRecoveryPending {
-                                Text("The pending App lock change could not be confirmed. Cancel it to continue with the saved setting.")
+                                Text(startupText.appLockPending)
                                     .rnFont(15).multilineTextAlignment(.center).padding(.bottom, 20)
-                                Button("Cancel pending change") { Task { await model.cancelAppLockRecovery() } }
+                                Button(startupText.cancelPendingChange) { Task { await model.cancelAppLockRecovery() } }
                                     .foregroundStyle(palette.onTint)
                                     .accessibilityIdentifier("app-lock-recovery-cancel")
                             } else if !model.ready && model.projectFileAvailabilityPending && lock.enabled != nil {
@@ -1470,9 +1472,7 @@ private struct AppLockRoot: View {
                                 }
                             } else if !workspaceReady || lock.enabled == nil {
                                 if !model.ready && model.error != nil {
-                                    Text(model.productionStartupRecoveryReason ?? (model.label("settings.feedback.actionFailed").isEmpty
-                                        ? "Couldn't complete this action. Try again."
-                                        : model.label("settings.feedback.actionFailed")))
+                                    Text(startupText.failure)
                                         .rnFont(15).foregroundStyle(palette.danger).multilineTextAlignment(.center).padding(.bottom, 12)
                                         .accessibilityIdentifier("app-lock-read-error")
                                 }
@@ -1495,6 +1495,12 @@ private struct AppLockRoot: View {
                 .accessibilityIdentifier("app-lock-gate")
             }
         }
+    }
+
+    var body: some View {
+        let startupToken = model.completedStartupToken
+        let foreground = ForegroundState(token: startupToken, active: applicationActive, concealed: lock.concealed)
+        gate
         .overlay {
             if workspaceReady && !lock.concealed && !workspace.isActive {
                 NativeStartupPromptOverlay(model: model, prompts: startupPrompts, palette: palette)
@@ -1795,15 +1801,51 @@ private struct AppLockRoot: View {
             guard workspaceReady, phase == .active else { return }
             await lock.autoUnlock(label: model.label)
         }
-        .alert("Discard unreadable draft?", isPresented: $confirmingCorruptDraftDiscard) {
-            Button("Discard draft", role: .destructive) {
+        .modifier(CorruptDraftDiscardAlert(model: model, isPresented: $confirmingCorruptDraftDiscard))
+    }
+}
+
+@MainActor
+private struct CorruptDraftDiscardAlert: ViewModifier {
+    let model: CoreModel
+    @Binding var isPresented: Bool
+
+    func body(content: Content) -> some View {
+        let text = StartupRecoveryText(model: model)
+        content.alert(text.discardTitle, isPresented: $isPresented) {
+            Button(text.discardDraft, role: .destructive) {
                 Task { await model.discardCorruptStartupDraft() }
             }
             .accessibilityIdentifier("task-recovery-startup-discard-confirm")
-            Button("Cancel", role: .cancel) {}
+            Button(text.cancel, role: .cancel) {}
         } message: {
-            Text("This removes the unsaved editor draft from this device. A pending save will prevent removal until it is settled.")
+            Text(text.discardMessage)
         }
+    }
+}
+
+@MainActor
+private struct StartupRecoveryText {
+    let model: CoreModel
+    var unreadable: String {
+        model.labelWithFallback("taskRecovery.unreadableStartup", fallback: "An unreadable task draft prevents startup. Its contents cannot be shown.")
+    }
+    var discardUnreadable: String { model.labelWithFallback("taskRecovery.discardUnreadable", fallback: "Discard unreadable draft") }
+    var appLockPending: String {
+        model.labelWithFallback("appLock.recoveryPending",
+            fallback: "The pending App lock change could not be confirmed. Cancel it to continue with the saved setting.")
+    }
+    var cancelPendingChange: String { model.labelWithFallback("appLock.cancelPendingChange", fallback: "Cancel pending change") }
+    var failure: String {
+        model.productionStartupRecoveryReason
+            ?? model.labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
+    }
+    var discardTitle: String { model.labelWithFallback("taskRecovery.discardUnreadableTitle", fallback: "Discard unreadable draft?") }
+    var discardDraft: String { model.labelWithFallback("taskRecovery.discardDraft", fallback: "Discard draft") }
+    var cancel: String { model.labelWithFallback("common.cancel", fallback: "Cancel") }
+    var discardMessage: String {
+        model.labelWithFallback("taskRecovery.discardUnreadableMessage",
+            fallback: "This removes the unsaved editor draft from this device. A pending save will prevent removal until it is settled.")
     }
 }
 
@@ -1825,14 +1867,16 @@ private struct TaskRecoveryGate: View {
         GeometryReader { geometry in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(model.taskAttachmentState == .savedCleanup ? "Task saved"
-                        : retainedCleanup ? "Draft discarded" : "Saved task draft")
+                    Text(model.label(model.taskAttachmentState == .savedCleanup ? "taskRecovery.taskSaved"
+                        : retainedCleanup ? "taskRecovery.draftDiscarded" : "taskRecovery.title"))
                         .rnFont(24, .bold)
                         .accessibilityAddTraits(.isHeader)
                     if !retainedCleanup {
-                        Text(model.taskRecoveryReviewTitle.isEmpty ? "Untitled task" : model.taskRecoveryReviewTitle)
-                            .rnFont(17, .semibold)
-                            .accessibilityIdentifier("task-recovery-title")
+                        if !model.taskRecoveryReviewTitle.isEmpty {
+                            Text(model.taskRecoveryReviewTitle)
+                                .rnFont(17, .semibold)
+                                .accessibilityIdentifier("task-recovery-title")
+                        }
                         if !model.taskRecoveryReviewNote.isEmpty {
                             Text(model.taskRecoveryReviewNote).rnFont(15)
                                 .foregroundStyle(palette.secondary)
@@ -1861,7 +1905,7 @@ private struct TaskRecoveryGate: View {
                             .accessibilityIdentifier("task-recovery-loading")
                     }
                     if canResume {
-                        Button("Resume editing") { Task { await model.restoreTaskRecovery() } }
+                        Button(model.label("taskEdit.resumeDraft")) { Task { await model.restoreTaskRecovery() } }
                             .buttonStyle(.borderedProminent)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .disabled(model.busy)
@@ -1872,7 +1916,7 @@ private struct TaskRecoveryGate: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .disabled(model.busy || model.taskRecoveryCheckpointError != nil)
                             .accessibilityIdentifier("task-recovery-keep")
-                        Button("Discard draft", role: .destructive) { confirmingDiscard = true }
+                        Button(model.label("taskRecovery.discardDraft"), role: .destructive) { confirmingDiscard = true }
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .disabled(model.busy)
                             .accessibilityIdentifier("task-recovery-discard")
@@ -1887,14 +1931,14 @@ private struct TaskRecoveryGate: View {
         .background(palette.bg)
         .tint(palette.tint)
         .accessibilityIdentifier("task-recovery-gate")
-        .alert("Discard saved draft?", isPresented: $confirmingDiscard) {
-            Button("Discard draft", role: .destructive) {
+        .alert(model.label("taskRecovery.discardSavedTitle"), isPresented: $confirmingDiscard) {
+            Button(model.label("taskRecovery.discardDraft"), role: .destructive) {
                 Task { await model.discardTaskRecoveryDraft(close: true) }
             }
             .accessibilityIdentifier("task-recovery-discard-confirm")
             Button(model.label("common.cancel"), role: .cancel) {}
         } message: {
-            Text("This removes the unsaved task changes from this device.")
+            Text(model.label("taskRecovery.discardSavedMessage"))
         }
         .task(id: model.busy) {
             guard !automaticResumeTried, !model.busy, canResume, model.taskRecoveryConflict == nil else { return }
@@ -1917,14 +1961,20 @@ struct TaskAttachmentRecoveryStatus: View {
     private var message: String? {
         switch model.taskAttachmentState {
         case .none: return nil
-        case .active: return "File editing is active. Save or discard this draft to finish."
-        case .interrupted: return "File editing was interrupted. Retry to confirm the result before continuing."
-        case .savedCleanup: return "Task saved. File cleanup still needs to finish. Retry will finish cleanup."
+        case .active: return model.labelWithFallback("taskRecovery.fileEditingActive",
+            fallback: "File editing is active. Save or discard this draft to finish.")
+        case .interrupted: return model.labelWithFallback("taskRecovery.fileEditingInterrupted",
+            fallback: "File editing was interrupted. Try again to confirm the result before continuing.")
+        case .savedCleanup: return model.labelWithFallback("taskRecovery.savedCleanupPending",
+            fallback: "Task saved. File cleanup still needs to finish. Try again to finish it.")
         case .discardedCleanup:
             return model.taskAttachmentHasIndependentDraft
-                ? "An earlier draft was discarded. Its file cleanup still needs to finish."
-                : "Draft changes were discarded. File cleanup still needs to finish."
-        case .blocked: return "This draft needs a recovery decision before file editing can continue."
+                ? model.labelWithFallback("taskRecovery.earlierDraftCleanupPending",
+                    fallback: "An earlier draft was discarded. Its file cleanup still needs to finish.")
+                : model.labelWithFallback("taskRecovery.discardedCleanupPending",
+                    fallback: "Draft changes were discarded. File cleanup still needs to finish.")
+        case .blocked: return model.labelWithFallback("taskRecovery.fileEditingBlocked",
+            fallback: "This draft needs a recovery decision before file editing can continue.")
         }
     }
 
@@ -1936,9 +1986,8 @@ struct TaskAttachmentRecoveryStatus: View {
                         .accessibilityIdentifier("task-attachment-status")
                 }
                 if model.taskAttachmentError != nil {
-                    Text(model.label("settings.feedback.actionFailed").isEmpty
-                        ? "Couldn't complete this action. Try again."
-                        : model.label("settings.feedback.actionFailed")).rnFont(14).foregroundStyle(palette.danger)
+                    Text(model.labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again."))
+                        .rnFont(14).foregroundStyle(palette.danger)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("task-attachment-error")
                 }
@@ -1949,7 +1998,8 @@ struct TaskAttachmentRecoveryStatus: View {
                     || model.taskAttachmentState == .discardedCleanup || model.taskAttachmentState == .blocked {
                     if model.taskAttachmentState == .discardedCleanup
                         && (model.taskPresented || model.taskAttachmentHasIndependentDraft) {
-                        Text("Save or discard the current draft before retrying file cleanup.")
+                        Text(model.labelWithFallback("taskRecovery.finishDraftBeforeCleanup",
+                            fallback: "Save or discard the current draft before retrying file cleanup."))
                             .rnFont(14).foregroundStyle(palette.secondary)
                     }
                     Button(model.label("common.retry").isEmpty ? "Retry" : model.label("common.retry")) {
@@ -1963,7 +2013,7 @@ struct TaskAttachmentRecoveryStatus: View {
                 }
                 if model.taskAttachmentState == .discardedCleanup && !model.taskPresented
                     && !model.taskAttachmentHasIndependentDraft {
-                    Button("Continue") { Task { await model.continueAfterTaskAttachmentDiscard() } }
+                    Button(model.labelWithFallback("common.continue", fallback: "Continue")) { Task { await model.continueAfterTaskAttachmentDiscard() } }
                         .frame(minWidth: 44, minHeight: 44)
                         .disabled(model.busy || model.taskAttachmentWorking)
                         .accessibilityIdentifier("task-attachment-continue")

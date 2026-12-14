@@ -2384,11 +2384,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     private(set) var error: String?
-    private static let productionStartupRecoveryMessage = "Existing library requires recovery. Try again."
+    private static let productionStartupRecoveryEnglish = "Existing library requires recovery. Try again."
     var productionStartupRecoveryReason: String? {
-        guard !ready, error == Self.productionStartupRecoveryMessage,
+        guard !ready, error == Self.productionStartupRecoveryEnglish,
               let selection = try? NativeAppLaunch.selection.get(), case .production = selection else { return nil }
-        return Self.productionStartupRecoveryMessage
+        return labelWithFallback("settings.startupRecoveryNeeded", fallback: Self.productionStartupRecoveryEnglish)
     }
     var capturePresented = false {
         didSet {
@@ -4748,6 +4748,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return captureAutocomplete.objects("items")
     }
     func label(_ key: String) -> String { strings.text(key) }
+    func labelWithFallback(_ key: String, fallback: String) -> String {
+        let translated = strings.text(key)
+        return translated.isEmpty ? fallback : translated
+    }
 
     private func registerReminderActionTitles() {
         let titles = NativeReminderResponse.ActionTitles(complete: label("os.notification.complete"),
@@ -4799,10 +4803,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     var taskRecoveryReviewTitle: String {
         guard let snapshot = taskRecoverySnapshot,
-              let payload = try? decode(snapshot.payloadJSON) else { return "Saved task draft" }
+              let payload = try? decode(snapshot.payloadJSON) else { return "" }
         let raw = payload.object("raw")
         let title = raw.text("title").isEmpty ? payload.object("edited").text("title") : raw.text("title")
-        return title.isEmpty ? "Saved task draft" : String(title.prefix(500))
+        return String(title.prefix(500))
     }
 
     var taskRecoveryReviewNote: String {
@@ -4828,23 +4832,42 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             "dueReminderLeadMinutes": ("taskEdit.advanceReminderLabel", "Advance reminder"),
             "startReminderLeadMinutes": ("taskEdit.startAdvanceReminderLabel", "Before start"),
             "recurrence": ("taskEdit.recurrenceLabel", "Recurrence"),
-            "recurrenceStrategy": ("taskEdit.recurrenceLabel", "Recurrence strategy"),
-            "recurrenceRRule": ("taskEdit.recurrenceLabel", "Recurrence rule"),
-            "showFutureRecurrence": ("recurrence.showFutureInCalendar", "Show future recurrence")]
+            "recurrenceStrategy": ("taskEdit.recurrenceLabel", "Recurrence"),
+            "recurrenceRRule": ("taskEdit.recurrenceLabel", "Recurrence"),
+            "showFutureRecurrence": ("recurrence.showFutureInCalendar", "Show future recurrence"),
+            "checklist": ("taskEdit.checklist", "Checklist"), "attachments": ("attachments.title", "Attachments"),
+            "schedule": ("calendar.schedule", "Schedule")]
         let (key, fallback) = labels[field] ?? ("", field)
-        let translated = strings.text(key)
-        return translated.isEmpty ? fallback : translated
+        return labelWithFallback(key, fallback: fallback)
+    }
+
+    private var taskRecoveryChangedValue: String { labelWithFallback("taskRecovery.changed", fallback: "Changed") }
+
+    private func taskRecoveryReviewLine(_ field: String, _ value: String) -> String {
+        taskRecoveryReviewLabel(field) + ": " + value
+    }
+
+    private func taskRecoveryMoreLine(_ count: Int) -> String {
+        labelWithFallback("taskRecovery.moreNotShown", fallback: "{{count}} more not shown").replacingOccurrences(of: "{{count}}", with: String(count))
+    }
+
+    private func taskRecoveryRelativeStart(amount: String, unit: String) -> String {
+        let units = ["minute": "taskEdit.relativeStartMinutes", "hour": "taskEdit.relativeStartHours",
+                     "day": "taskEdit.relativeStartDays", "week": "taskEdit.relativeStartWeeks"]
+        guard let key = units[unit], !label(key).isEmpty else { return taskRecoveryChangedValue }
+        return String("\(amount) \(label(key))".prefix(300))
     }
 
     private func taskRecoveryReviewValue(_ value: Any?, field: String = "") -> String {
-        guard let value, !(value is NSNull) else { return strings.text("common.none").isEmpty ? "None" : strings.text("common.none") }
+        let none = labelWithFallback("common.none", fallback: "None")
+        guard let value, !(value is NSNull) else { return none }
         if let text = value as? String {
             if ["projectId", "areaId", "sectionId"].contains(field) {
-                if text.isEmpty { return strings.text("common.none").isEmpty ? "None" : strings.text("common.none") }
+                if text.isEmpty { return none }
                 let collection = field == "projectId" ? "projects" : field == "areaId" ? "areas" : "sections"
                 let match = taskRecoveryReviewOptions.objects(collection).first { $0.text("id") == text }
                 let name = match?.text(field == "areaId" ? "name" : "title") ?? ""
-                return name.isEmpty ? "Destination unavailable" : String(name.prefix(300))
+                return name.isEmpty ? labelWithFallback("taskRecovery.destinationUnavailable", fallback: "Destination unavailable") : String(name.prefix(300))
             }
             if field == "status" {
                 let translated = strings.text("status." + text)
@@ -4853,59 +4876,41 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return String(text.prefix(300))
         }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "On" : "Off" }
+            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                return number.boolValue ? labelWithFallback("settings.on", fallback: "On") : labelWithFallback("settings.off", fallback: "Off")
+            }
             return number.stringValue
         }
-        if let object = value as? CoreObject {
-            if field == "relativeStartOffset" {
-                return String("\(object.number("amount")) \(object.text("unit")) before due".prefix(300))
-            }
-            return "Changed"
+        if let object = value as? CoreObject, field == "relativeStartOffset" {
+            return taskRecoveryRelativeStart(amount: "\(object.number("amount"))", unit: object.text("unit"))
         }
         if let list = value as? [String] {
             return String(list.prefix(8).joined(separator: ", ").prefix(300))
         }
-        return "Changed"
+        return taskRecoveryChangedValue
     }
 
     private func taskRecoveryPendingLine(_ operation: CoreObject) -> String {
         let edit = operation.object("edit")
         let field = edit.text("field")
-        let label = ["startTime", "dueDate", "reviewAt"].contains(field)
-            ? taskRecoveryReviewLabel(field) : "Schedule"
+        let dateField = ["startTime", "dueDate", "reviewAt"].contains(field) ? field : "schedule"
         switch edit.text("type") {
         case "dateAction":
-            let action = edit.text("action")
-            let detail = action == "clear" ? "Clear date" : action == "dateOnly" ? "Date only"
-                : edit.text("preset").replacingOccurrences(of: "_", with: " ").capitalized
-            return "Pending \(label): \(detail)"
-        case "pickDate": return "Pending \(label): Date \(edit.text("date"))"
-        case "pickTime": return "Pending \(label): Time \(edit.text("time"))"
+            let dateOnly = edit.text("action") == "dateOnly"
+            return taskRecoveryReviewLine(dateField, dateOnly ? labelWithFallback("taskEdit.dateOnly", fallback: "Date only") : taskRecoveryChangedValue)
+        case "pickDate": return taskRecoveryReviewLine(dateField, edit.text("date"))
+        case "pickTime": return taskRecoveryReviewLine(dateField, edit.text("time"))
         case "relativeStart":
-            return "Pending \(taskRecoveryReviewLabel("relativeStartOffset")): \(edit.text("amount")) \(edit.text("unit")) before due"
-        case "monthlyCustom":
-            return "Pending \(taskRecoveryReviewLabel("recurrence")): Custom monthly, every \(edit.text("intervalText")) months"
-        case "toggleFutureRecurrence":
-            return "Pending \(taskRecoveryReviewLabel("showFutureRecurrence")): Toggle"
-        case "recurrence":
-            let value = edit.object("edit")
-            let kind = value.text("kind")
-            let detail: String
-            switch kind {
-            case "interval": detail = "Every \(value.text("text"))"
-            case "count": detail = "Ends after \(value.text("text"))"
-            case "until": detail = "Ends on \(value.text("date"))"
-            case "monthlyCustom": detail = "Custom monthly"
-            default: detail = kind.replacingOccurrences(of: "_", with: " ").capitalized
-            }
-            return "Pending \(taskRecoveryReviewLabel("recurrence")): \(detail)"
+            return taskRecoveryReviewLine("relativeStartOffset", taskRecoveryRelativeStart(amount: edit.text("amount"), unit: edit.text("unit")))
+        case "monthlyCustom", "recurrence": return taskRecoveryReviewLine("recurrence", taskRecoveryChangedValue)
+        case "toggleFutureRecurrence": return taskRecoveryReviewLine("showFutureRecurrence", taskRecoveryChangedValue)
         case "fields":
             let patch = edit.object("patch")
             if let field = patch.keys.sorted().first {
-                return "Pending \(taskRecoveryReviewLabel(field)): \(taskRecoveryReviewValue(patch[field], field: field))"
+                return taskRecoveryReviewLine(field, taskRecoveryReviewValue(patch[field], field: field))
             }
-            return "Pending scheduling change"
-        default: return "Pending scheduling change"
+            return taskRecoveryReviewLine("schedule", taskRecoveryChangedValue)
+        default: return taskRecoveryReviewLine("schedule", taskRecoveryChangedValue)
         }
     }
 
@@ -4916,47 +4921,45 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var lines: [String] = []
         let edited = payload.object("edited")
         for field in edited.keys.sorted() {
-            lines.append(taskRecoveryReviewLabel(field) + ": " + taskRecoveryReviewValue(edited[field], field: field))
+            lines.append(taskRecoveryReviewLine(field, taskRecoveryReviewValue(edited[field], field: field)))
         }
-        for (field, title) in [("location", "Location"), ("estimate", "Estimate"),
-                               ("timeSpent", "Time Spent")] {
-            if !raw.text(field).isEmpty { lines.append(title + " input: " + String(raw.text(field).prefix(300))) }
+        for (input, field) in [("location", "location"), ("estimate", "timeEstimate"), ("timeSpent", "timeSpentMinutes")] {
+            if !raw.text(input).isEmpty { lines.append(taskRecoveryReviewLine(field, String(raw.text(input).prefix(300)))) }
         }
         let tokens = raw.object("tokens")
-        for (field, title) in [("contexts", "Contexts"), ("tags", "Tags"),
-                               ("assignedTo", "Assigned To")] {
-            if !tokens.text(field).isEmpty { lines.append(title + " input: " + String(tokens.text(field).prefix(300))) }
+        for field in ["contexts", "tags", "assignedTo"] {
+            if !tokens.text(field).isEmpty { lines.append(taskRecoveryReviewLine(field, String(tokens.text(field).prefix(300)))) }
         }
         if !raw.text("relativeAmount").isEmpty {
-            lines.append("Relative Start input: " + String(raw.text("relativeAmount").prefix(300)))
+            lines.append(taskRecoveryReviewLine("relativeStartOffset", String(raw.text("relativeAmount").prefix(300))))
         }
-        for (field, value) in raw.object("recurrenceInputs").sorted(by: { $0.key < $1.key }) {
+        for (_, value) in raw.object("recurrenceInputs").sorted(by: { $0.key < $1.key }) {
             if let input = value as? String, !input.isEmpty {
-                lines.append("Recurrence \(field.capitalized) input: " + taskRecoveryReviewValue(input))
+                lines.append(taskRecoveryReviewLine("recurrence", taskRecoveryReviewValue(input)))
             }
         }
         if let checklist = payload["checklistValue"] as? [CoreObject] {
-            for item in checklist.prefix(20) { lines.append("Checklist: " + String(item.text("title").prefix(300))) }
-            if checklist.count > 20 { lines.append("\(checklist.count - 20) more checklist items omitted") }
+            for item in checklist.prefix(20) { lines.append(taskRecoveryReviewLine("checklist", String(item.text("title").prefix(300)))) }
+            if checklist.count > 20 { lines.append(taskRecoveryMoreLine(checklist.count - 20)) }
         }
         let checklistInputs = raw.object("checklistInputs")
         for (_, title) in checklistInputs.sorted(by: { $0.key < $1.key }).prefix(20) {
-            lines.append("Checklist input: " + taskRecoveryReviewValue(title))
+            lines.append(taskRecoveryReviewLine("checklist", taskRecoveryReviewValue(title)))
         }
-        if checklistInputs.count > 20 { lines.append("\(checklistInputs.count - 20) more checklist inputs omitted") }
+        if checklistInputs.count > 20 { lines.append(taskRecoveryMoreLine(checklistInputs.count - 20)) }
         if !raw.text("checklistAppend").isEmpty {
-            lines.append("Checklist input: " + String(raw.text("checklistAppend").prefix(300)))
+            lines.append(taskRecoveryReviewLine("checklist", String(raw.text("checklistAppend").prefix(300))))
         }
         if let links = payload["attachments"] as? [CoreObject] {
-            lines.append("Attachment changes: \(links.count) records")
+            lines.append(taskRecoveryReviewLine("attachments", String(links.count)))
         }
-        if !payload.object("linkSheet").text("text").isEmpty { lines.append("Pending link input") }
+        if !payload.object("linkSheet").text("text").isEmpty { lines.append(taskRecoveryReviewLine("attachments", taskRecoveryChangedValue)) }
         let scheduleEdits = payload.objects("scheduleEdits")
         for operation in scheduleEdits.prefix(20) {
             lines.append(String(taskRecoveryPendingLine(operation).prefix(300)))
         }
-        if scheduleEdits.count > 20 { lines.append("\(scheduleEdits.count - 20) more scheduling changes omitted") }
-        if lines.count > 80 { return Array(lines.prefix(80)) + ["\(lines.count - 80) more changes omitted"] }
+        if scheduleEdits.count > 20 { lines.append(taskRecoveryMoreLine(scheduleEdits.count - 20)) }
+        if lines.count > 80 { return Array(lines.prefix(80)) + [taskRecoveryMoreLine(lines.count - 80)] }
         return lines
     }
 
@@ -6055,7 +6058,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             : ["project", "contexts", "tags"].contains(position.text("field")) ? position.text("field") : "description"
         taskReferenceSection = section
         guard !taskDirty else {
-            taskReferenceError = "Save or discard this task's changes before opening an internal link."
+            taskReferenceError = label("taskEdit.saveOrDiscardFirst")
             return
         }
         let id = viewedTaskID, session = taskRecoverySession, caller = selectedSurface
@@ -6212,7 +6215,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await flushTaskDraftCheckpoint()
             guard current() else { return }
             guard taskRecoveryProtected else {
-                taskAttachmentOpenError = "The task draft could not be saved for recovery."
+                taskAttachmentOpenError = label("taskEdit.draftNotSavedForRecovery")
                 return
             }
         }
@@ -8304,7 +8307,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             } catch is EditorDraftStoreError {
                 taskRecoveryCorrupt = true
                 taskRecoveryGateVisible = true
-                taskRecoveryConflict = "The saved task draft is unreadable."
+                taskRecoveryConflict = labelWithFallback("taskRecovery.unreadable", fallback: "The saved task draft is unreadable.")
             }
             do {
                 try await readTaskAttachmentInventory(host!, adoptEditor: taskAttachmentCheckpointFailed == nil)
@@ -8742,9 +8745,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskRecoveryStartupCorrupt = error is EditorDraftStoreError
             if let selection = try? NativeAppLaunch.selection.get(), case .production = selection {
                 ready = false
-                self.error = Self.productionStartupRecoveryMessage
+                self.error = Self.productionStartupRecoveryEnglish
             } else {
-                self.error = taskRecoveryStartupCorrupt ? "Saved editor draft is unreadable" : error.localizedDescription
+                self.error = taskRecoveryStartupCorrupt ? self.labelWithFallback("taskRecovery.unreadable", fallback: "The saved task draft is unreadable.") : error.localizedDescription
             }
             if let pending = calendarSubscriptionRuntimeRecovery, host === pending.host {
                 ready = false
@@ -12304,7 +12307,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await host.discardCorruptEditorDraft()
         } catch {
             busy = false
-            self.error = "The unreadable draft could not be discarded. Retry after resolving the pending save."
+            self.error = self.labelWithFallback("taskRecovery.discardUnreadableFailed", fallback: "The unreadable draft could not be discarded. Try again after the pending save finishes.")
             return
         }
         busy = false
@@ -25973,7 +25976,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               open.text("tab") == "task", !open.text("taskId").isEmpty else { return false }
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt {
             taskRecoveryConflict = taskRecoverySnapshot?.taskID == open.text("taskId")
-                ? nil : "A saved task draft needs a decision before another task can open."
+                ? nil : label("taskRecovery.decideFirst")
             taskRecoveryGateVisible = true
             return false
         }
@@ -39993,7 +39996,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt {
-            taskRecoveryConflict = "A saved task draft needs a decision before following a Notes link."
+            taskRecoveryConflict = label("taskRecovery.decideFirst")
             taskRecoveryGateVisible = true
             return
         }
@@ -40433,7 +40436,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt
             || (taskAttachmentState != .none && taskAttachmentState != .discardedCleanup) {
             taskRecoveryConflict = taskRecoverySnapshot?.taskID == id
-                ? nil : "A saved task draft needs a decision before another task can open."
+                ? nil : label("taskRecovery.decideFirst")
             taskRecoveryGateVisible = true
             return
         }
@@ -40596,7 +40599,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func discardTaskAttachmentOwner(_ currentHost: CoreHost, close: Bool) async {
         guard taskAttachmentSaveRequest == nil, taskAttachmentState != .savedCleanup else {
-            taskAttachmentError = "Task saved. Finish attachment cleanup before continuing."
+            taskAttachmentError = label("taskRecovery.savedCleanupPending")
             return
         }
         let wasBusy = busy
@@ -40732,11 +40735,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func restoreTaskRecovery() async {
         guard taskRecoveryRestoreAdmitted, let host else { return }
         guard !taskRecoveryCorrupt, var snapshot = taskRecoverySnapshot else {
-            taskRecoveryConflict = "The saved task draft is unreadable."
+            taskRecoveryConflict = labelWithFallback("taskRecovery.unreadable", fallback: "The saved task draft is unreadable.")
             return
         }
         guard taskAttachmentCheckpointFailed == nil else {
-            taskRecoveryConflict = "Retry the latest draft changes before reopening."
+            taskRecoveryConflict = label("taskEdit.draftNotSavedForRecovery")
             return
         }
         let owned = !taskAttachmentSummary.isEmpty && taskAttachmentSummary.text("sessionID") == snapshot.sessionID
@@ -41201,7 +41204,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               taskChecklistWriteKind == nil, !taskChecklistReadPending else { return }
         if taskRecoverySnapshot != nil, taskDirty {
             guard !taskHasActiveAttachmentOwner else {
-                taskRecoveryConflict = "Save or discard this task draft before resetting its checklist."
+                taskRecoveryConflict = label("taskRecovery.decideFirst")
                 taskRecoveryGateVisible = true
                 return
             }
@@ -42171,7 +42174,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !taskAttachmentWorking, taskFileImporterID == nil else { return }
         let ownedSave = taskHasActiveAttachmentOwner
         guard !ownedSave || (taskAttachmentState == .active && [3, 4, 5].contains(taskAttachmentSummary.number("version"))) else {
-            taskAttachmentError = "Finish the interrupted attachment change before saving."
+            taskAttachmentError = label("taskRecovery.fileEditingInterrupted")
             return
         }
         guard !cancel || taskEditor.flag("canCancel") else { return }
@@ -42352,7 +42355,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   let result = try? decode(pending.resultJSON),
                   let request = try? decode(payload), result.text("id") == request.text("id") else {
                 taskAttachmentState = .blocked
-                taskAttachmentError = "The saved task outcome needs review."
+                taskAttachmentError = label("settings.feedback.actionFailed")
                 return
             }
             taskAttachmentSavedResult = result
@@ -43003,7 +43006,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               taskTokenInputs["assignedTo"] == rawName,
               taskRecoverySnapshot?.sessionID == session, taskRecoverySnapshot?.taskID == taskID,
               taskRecoveryProtected else {
-            taskPersonCreateReadError = taskRecoveryCheckpointError ?? "The task draft could not be saved for recovery."
+            taskPersonCreateReadError = taskRecoveryCheckpointError ?? label("taskEdit.draftNotSavedForRecovery")
             return
         }
         let frozen: TaskPersonCreateRequest
@@ -43076,7 +43079,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 return
             }
             guard resolved.flag("taken"), resolved.text("expectedPersonId") == frozen.expectedID else {
-                taskPersonCreateReadError = "Person changed after creation. Review the assignment before saving."
+                taskPersonCreateReadError = label("taskEdit.personChangedReview")
                 return
             }
             taskPersonCreateReadRetry = nil
@@ -44621,7 +44624,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let caller = processInboxCaller, let session = processInboxSessionID else { return }
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt
             || (taskAttachmentState != .none && taskAttachmentState != .discardedCleanup) {
-            taskRecoveryConflict = "A saved task draft needs a decision before another task can open."
+            taskRecoveryConflict = label("taskRecovery.decideFirst")
             taskRecoveryGateVisible = true
             return
         }
@@ -46913,7 +46916,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskChecklistWriteKind = nil
                     taskChecklistWriteRequest = nil
                     retryNeeded = false
-                    taskError = "The save was not submitted. Review the draft and save again."
+                    taskError = label("taskEdit.saveNotSubmitted")
                     return
                 }
                 taskRecoverySaving = false
@@ -48229,7 +48232,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if taskRecoverySnapshot != nil || taskRecoveryCorrupt
             || (taskAttachmentState != .none && taskAttachmentState != .discardedCleanup) {
             taskRecoveryConflict = taskRecoverySnapshot?.taskID == handoff.taskID
-                ? nil : "A saved task draft needs a decision before another task can open."
+                ? nil : label("taskRecovery.decideFirst")
             taskRecoveryGateVisible = true
             return
         }
