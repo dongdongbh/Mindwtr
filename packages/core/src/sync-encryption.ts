@@ -1298,6 +1298,18 @@ export const summarizeUpgradeDocumentDiff = (
 
 export type SyncEncryptionUpgradeOutcome = 'upgraded' | 'already-upgraded' | 'finished-remote-upgraded';
 
+export type SyncEncryptionUpgradeResult = {
+    outcome: SyncEncryptionUpgradeOutcome;
+    remoteOnlyAttachments: number;
+    unverifiedAttachments: number;
+    unreferencedAttachments: number;
+};
+
+const liveCloudAttachments = (data: Pick<AppData, 'tasks' | 'projects'>) => [...data.tasks, ...data.projects]
+    .flatMap((entity) => entity.attachments ?? [])
+    .flatMap((attachment) => attachment.kind !== 'link' && !attachment.deletedAt && attachment.cloudKey
+        ? [{ name: attachment.cloudKey, fileHash: attachment.fileHash }] : []);
+
 export const isLegacySyncPreservationName = (name: string): boolean => /^\.mindwtr-legacy-(?:[a-f0-9]{64}\.bin|inventory-[a-f0-9]{64}\.json\.enc)$/.test(name);
 
 export async function runUpgradeSyncEncryptionOverRemote(
@@ -1309,7 +1321,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
     onProgress?: (progress: SyncEncryptionTransitionProgress) => void,
     prims: SyncCryptoPrimitives = defaultSyncCryptoPrimitives,
     upgradeOptions: SyncEncryptionUpgradeOptions = {},
-): Promise<SyncEncryptionUpgradeOutcome> {
+): Promise<SyncEncryptionUpgradeResult> {
     requireMatchingIncompleteTransition(localState, 'upgrade');
     const resumingUpgrade = localState.read()?.incompleteTransition === 'upgrade';
     const local = await readTrustedLocalData();
@@ -1366,13 +1378,8 @@ export async function runUpgradeSyncEncryptionOverRemote(
             },
         );
     }
-    let unhashedLocalAttachments = 0;
-    for (const entity of [...parsedLocal.data.tasks, ...parsedLocal.data.projects]) {
-        for (const attachment of entity.attachments ?? []) {
-            if (attachment.kind === 'link' || attachment.deletedAt || !attachment.cloudKey) continue;
-            if (!isSha256Hex(attachment.fileHash)) unhashedLocalAttachments += 1;
-        }
-    }
+    const localAttachments = liveCloudAttachments(parsedLocal.data);
+    const unhashedLocalAttachments = localAttachments.filter((attachment) => !isSha256Hex(attachment.fileHash)).length;
     if (unhashedLocalAttachments > 0 && !canCheckAlreadyUpgradedOnly) {
         throw new SyncEncryptionReconciliationRequiredError(
             'every remote attachment needs a trusted content hash',
@@ -1391,11 +1398,13 @@ export async function runUpgradeSyncEncryptionOverRemote(
         if (read.bytes) requireExistingRemoteVersion(entry.name, read);
         snapshot.set(entry.name, read);
     }
-    const everyEntryFormat2 = entries.every((entry) => {
-        const bytes = snapshot.get(entry.name)?.bytes;
-        if (!bytes) return true;
+    const isFormat2 = (bytes: Uint8Array) => {
         const header = inspectSyncArtifact(bytes);
         return header.kind === 'encrypted' && header.formatVersion === 2;
+    };
+    const everyEntryFormat2 = entries.every((entry) => {
+        const bytes = snapshot.get(entry.name)?.bytes;
+        return !bytes || isFormat2(bytes);
     });
     const everyEntryOpensWithKey = async () => {
         for (const entry of entries) {
@@ -1407,7 +1416,12 @@ export async function runUpgradeSyncEncryptionOverRemote(
     if (everyEntryFormat2 && (!resumingUpgrade || await everyEntryOpensWithKey())) {
         await keyCache.setKey(material.key);
         await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
-        return resumingUpgrade ? 'finished-remote-upgraded' : 'already-upgraded';
+        return {
+            outcome: resumingUpgrade ? 'finished-remote-upgraded' : 'already-upgraded',
+            remoteOnlyAttachments: 0,
+            unverifiedAttachments: 0,
+            unreferencedAttachments: 0,
+        };
     }
     if (!documentsEqual && !upgradeOptions.allowTrustedLocalPublish) {
         throw new SyncEncryptionReconciliationRequiredError(
@@ -1422,24 +1436,20 @@ export async function runUpgradeSyncEncryptionOverRemote(
     const planned = new Map<string, Uint8Array>();
     let missingOrUnhashedAttachments = 0;
     let mismatchedAttachments = 0;
-    for (const entity of [...parsedLocal.data.tasks, ...parsedLocal.data.projects]) {
-        for (const attachment of entity.attachments ?? []) {
-            if (attachment.kind === 'link' || attachment.deletedAt || !attachment.cloudKey) continue;
-            const name = attachment.cloudKey;
-            const current = snapshot.get(name);
-            if (!current?.bytes || !isSha256Hex(attachment.fileHash)) {
-                missingOrUnhashedAttachments += 1;
-                continue;
-            }
-            const context: SyncArtifactContext = { kind: 'attachment', cloudKey: name };
-            const plain = await openForUpgrade(current.bytes, context);
-            const digest = await computeSha256Hex(plain);
-            if (!digest || digest.toLowerCase() !== attachment.fileHash.toLowerCase()) {
-                mismatchedAttachments += 1;
-                continue;
-            }
-            planned.set(name, await encryptSyncArtifact(plain, material, prims, context));
+    for (const { name, fileHash } of localAttachments) {
+        const current = snapshot.get(name);
+        if (!current?.bytes || !isSha256Hex(fileHash)) {
+            missingOrUnhashedAttachments += 1;
+            continue;
         }
+        const context: SyncArtifactContext = { kind: 'attachment', cloudKey: name };
+        const plain = await openForUpgrade(current.bytes, context);
+        const digest = await computeSha256Hex(plain);
+        if (!digest || digest.toLowerCase() !== fileHash.toLowerCase()) {
+            mismatchedAttachments += 1;
+            continue;
+        }
+        planned.set(name, await encryptSyncArtifact(plain, material, prims, context));
     }
     if (missingOrUnhashedAttachments > 0) {
         throw new SyncEncryptionReconciliationRequiredError(
@@ -1460,6 +1470,37 @@ export async function runUpgradeSyncEncryptionOverRemote(
                 mismatchedAttachments,
             },
         );
+    }
+    const attachmentEntryNames = new Set(entries.filter((entry) => entry.kind === 'attachment').map((entry) => entry.name));
+    const remoteOnlyNames = new Set<string>();
+    const keptInPlace = new Set<string>();
+    let remoteOnlyAttachments = 0;
+    for (const { name, fileHash } of liveCloudAttachments(parsedRemote.data)) {
+        const bytes = snapshot.get(name)?.bytes;
+        if (planned.has(name) || remoteOnlyNames.has(name) || !attachmentEntryNames.has(name) || !bytes) continue;
+        remoteOnlyNames.add(name);
+        const context: SyncArtifactContext = { kind: 'attachment', cloudKey: name };
+        const plain = await openForUpgrade(bytes, context).catch((error: unknown) => {
+            if (error instanceof SyncCryptoAuthError || error instanceof SyncCryptoUnsupportedError) return null;
+            throw error;
+        });
+        if (!plain) continue;
+        const verified = isSha256Hex(fileHash)
+            ? (await computeSha256Hex(plain))?.toLowerCase() === fileHash.toLowerCase()
+            : isFormat2(bytes);
+        if (!verified) continue;
+        remoteOnlyAttachments += 1;
+        if (isFormat2(bytes)) keptInPlace.add(name);
+        else planned.set(name, await encryptSyncArtifact(plain, material, prims, context));
+    }
+    let unreferencedAttachments = 0;
+    for (const entry of entries) {
+        const bytes = snapshot.get(entry.name)?.bytes;
+        if (entry.kind !== 'attachment' || !bytes || planned.has(entry.name) || remoteOnlyNames.has(entry.name)) continue;
+        if (isFormat2(bytes) && await triesDecryptEntry(bytes, material.key, prims, entry)) {
+            keptInPlace.add(entry.name);
+            unreferencedAttachments += 1;
+        }
     }
     const document = await encryptSyncArtifact(new TextEncoder().encode(JSON.stringify(trusted)), material, prims, { kind: 'document' });
     const preservedInventory: { name: string; preservedName: string; sourceSha256: string; encoding: 'recovery-v2' }[] = [];
@@ -1550,14 +1591,19 @@ export async function runUpgradeSyncEncryptionOverRemote(
         });
     snapshot.set('data.json.enc', written);
     for (const entry of entries) {
-        if (entry.name === 'data.json.enc' || planned.has(entry.name)) continue;
+        if (entry.name === 'data.json.enc' || planned.has(entry.name) || keptInPlace.has(entry.name)) continue;
         const current = snapshot.get(entry.name)!;
         if (current.bytes) await remote.remove(entry.name, requireExistingRemoteVersion(entry.name, current));
     }
     await assertLocalUnchanged();
     await keyCache.setKey(material.key);
     await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
-    return 'upgraded';
+    return {
+        outcome: 'upgraded',
+        remoteOnlyAttachments,
+        unverifiedAttachments: remoteOnlyNames.size - remoteOnlyAttachments,
+        unreferencedAttachments,
+    };
 }
 
 export async function runProvideSyncEncryptionPassphraseOverRemote(

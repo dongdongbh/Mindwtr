@@ -203,6 +203,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'scheduled', 'cancelled',
 
     'keptAside', 'openedAsTarget', 'rewrappedWithOriginalName', 'hadJournal',
+    'remoteOnlyAttachments', 'unverifiedAttachments', 'unreferencedAttachments',
     'groups',
 
     'tagged', 'replaced', 'taggedRemoved',
@@ -456,6 +457,18 @@ describe('release diagnostics field names', () => {
             publishMode: 'trusted-local',
         };
         expect(sanitizeLogContext(upgradedReceipt)).toEqual(upgradedReceipt);
+    });
+
+    it('preserves the content-free kept remote attachments upgrade receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/encryption-upgrade-keeps-remote-attachments',
+            outcome: 'upgraded',
+            publishMode: 'trusted-local',
+            remoteOnlyAttachments: '1',
+            unverifiedAttachments: '0',
+            unreferencedAttachments: '0',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });
 
     it('preserves the content-free resumed encryption upgrade receipt', () => {

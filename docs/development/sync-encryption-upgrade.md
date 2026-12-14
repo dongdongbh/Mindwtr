@@ -12,6 +12,23 @@ Normal readers reject version 1 and reject plaintext attachments while encryptio
 
 When `data.json.enc` decrypts and parses validly but differs from the trusted local copy, the upgrade stops immediately with a count-only difference summary (`reason=document-mismatch`, `canPublishTrustedLocal=true`) before downloading attachments. The UI then offers an explicit secondary confirmation (**Upgrade using this local library**, `allowTrustedLocalPublish: true`). That confirmation still never adopts or merges legacy remote document data, still archives every existing legacy remote file into `.mindwtr-legacy-*.bin` and `.mindwtr-legacy-inventory-*.json.enc`, and still requires every referenced remote attachment to match its trusted local `fileHash`. After the upgrade publishes the trusted local library in format 2, other devices run normal format-2 sync to merge their changes. Missing/invalid remote documents, local changes during upgrade, and missing or mismatched attachment hashes always refuse (`canPublishTrustedLocal=false`).
 
+### Which remote files the upgrade keeps
+
+The upgrade never deletes an attachment that a known library may still need and that it can verify. It decides per remote attachment:
+
+| Remote attachment | Result |
+| --- | --- |
+| Referenced by the trusted local library | Must match its local `fileHash`, or the upgrade refuses before any write. Rewritten in format 2. |
+| Referenced only by the remote library being replaced, already format 2, opens under its own name with the key, and matches the remote `fileHash` when there is one | Kept in place without a rewrite. Another device that still has the task merges it back through normal sync, and the file is still there for it. |
+| Referenced only by the remote library, format 1 or plaintext, and its bytes match the remote `fileHash` | Rewritten in format 2 and kept. |
+| Referenced only by the remote library, any other case: no hash on a format 1 or plaintext file, a different hash, or bytes that do not open with the key | Archived, then removed. Format 1 does not bind a file to its name, so without a hash match two swapped format 1 files could be sealed under the wrong names. A plaintext file is never rewritten as authenticated data without a hash match. If the owning device still has the file, its attachment presence check clears the cloud reference and uploads it again in format 2. |
+| Referenced by neither library, format 2, and opens under its own name with the key | Kept in place. This covers a file whose task another device has not published yet, and a file kept by an earlier run whose cleanup was interrupted. |
+| Referenced by neither library, any other case | Archived, then removed. |
+
+Only a wrong key or an unreadable format counts as "does not open". Any other error while opening a file, such as a crypto bridge that is busy, stops the run before any remote write.
+
+Every non-canonical document entry (`data.json`, `data.json.bak`, `data.json.enc.bak`) is archived and then removed. All removals run only after `data.json.enc` is published, and a remote change seen before publication stops the run with no removals. Normal sync deletes remote attachment files only for attachment tombstones, so files kept here stay on the server until a library deletes them.
+
 The desktop source reader opens canonical SQLite read-only without initialization, migration or JSON/backup fallback. Mobile source readers use their canonical SQLite adapter. File Sync keeps its existing lease through the operation; other transports retain conditional-write and mutation-fence checks. Publication of the new canonical document follows attachment verification and preservation of the old artifacts. An incomplete upgrade can be retried; ordinary sync cannot bypass its transition journal. A retry finishes locally, with no remote write, when every remote entry is already version 2 and opens with the derived key: another device finished the upgrade, or this device's own run finished remotely before its local state was saved. It saves the key, clears the journal, and lets the next ordinary sync merge the libraries. If any remote entry is still version 1 or does not open with the key, the retry keeps the document-match requirement.
 
 This upgrade requires an encrypted canonical document matching the trusted local library. It does not automatically repair older incomplete enable or passphrase-change operations, mixed-key histories, or a partially enabled location with only a plaintext canonical document and legacy encrypted attachments. Those states refuse without deleting bytes and require assisted reconciliation from trusted local copies and retained artifacts. Retrying an old transition is not permission to bypass version-1 rejection.

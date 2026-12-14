@@ -4,7 +4,8 @@ import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import {
     defaultSyncCryptoPrimitives, decryptSyncArtifact, deriveSyncKeyMaterial,
-    encryptSyncArtifact, decryptLegacySyncArtifactForUpgrade,
+    encryptSyncArtifact, decryptLegacySyncArtifactForUpgrade, inspectSyncArtifact,
+    type SyncKeyMaterial,
 } from './sync-crypto';
 import {
     isLegacySyncPreservationName,
@@ -50,12 +51,35 @@ async function legacySeal(plaintext: Uint8Array, key: Uint8Array, salt: Uint8Arr
     return bytes;
 }
 
-async function fixture(source: AppData = local, plaintextAttachment = false) {
+const otherDeviceBytes = utf8('attachment added on another device');
+const otherDeviceTask: AppData['tasks'][number] = {
+    id: 'other-device-task', title: 'Added on the phone', status: 'inbox', tags: [], contexts: [],
+    createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
+    attachments: [{
+        id: 'other-device-file', kind: 'file', title: 'phone.txt', uri: '/phone/phone.txt', cloudKey: 'attachments/phone.txt',
+        fileHash: bytesToHex(sha256(otherDeviceBytes)), createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z',
+    }],
+};
+const remoteWithOtherDevice: AppData = { ...local, tasks: [...local.tasks, otherDeviceTask] };
+const trustedLocalEdit: AppData = { ...local, tasks: [{ ...local.tasks[0], title: 'Trusted local edit' }] };
+const trustedLocalPublish = { allowTrustedLocalPublish: true };
+const openAttachment = (bytes: Uint8Array, key: Uint8Array, cloudKey: string) =>
+    decryptSyncArtifact(bytes, key, defaultSyncCryptoPrimitives, { kind: 'attachment', cloudKey });
+const formatVersionOf = (bytes: Uint8Array) => {
+    const header = inspectSyncArtifact(bytes);
+    return header.kind === 'encrypted' ? header.formatVersion : header.kind;
+};
+
+async function fixture(
+    source: AppData = local,
+    plaintextAttachment = false,
+    extraFiles: (material: SyncKeyMaterial) => Promise<[string, Uint8Array][]> = async () => [],
+) {
     const material = await deriveSyncKeyMaterial('phrase', new Uint8Array(16).fill(4), params);
     const originalDocument = await legacySeal(utf8(JSON.stringify(toRemoteSyncDocument(source))), material.key, material.salt);
     const originalAttachment = plaintextAttachment ? attachmentBytes : await legacySeal(attachmentBytes, material.key, material.salt);
     const files = new Map([['data.json.enc', originalDocument], ['attachments/file.txt', originalAttachment],
-        ['data.json.enc.bak', utf8('untrusted old backup bytes')]]);
+        ['data.json.enc.bak', utf8('untrusted old backup bytes')], ...await extraFiles(material)]);
     const revision = new Map([...files.keys()].map((name) => [name, 1]));
     const writes: string[] = [];
     let failAfterCanonical = false;
@@ -413,7 +437,7 @@ describe('explicit trusted-local encryption upgrade', () => {
             }],
         };
         await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => secondDeviceLocal, f.remote, cache, f.statePort))
-            .resolves.toBe('finished-remote-upgraded');
+            .resolves.toMatchObject({ outcome: 'finished-remote-upgraded' });
         expect(f.files).toEqual(beforeFiles);
         expect(f.writes).toHaveLength(writeCount);
         expect(savedKeys).toEqual([f.material.key]);
@@ -449,5 +473,159 @@ describe('explicit trusted-local encryption upgrade', () => {
             .rejects.toMatchObject({ details: { reason: 'document-mismatch' } });
         expect(f.writes).toHaveLength(writeCount);
         expect(f.statePort.read()?.incompleteTransition).toBe('upgrade');
+    });
+
+    it('keeps an attachment that only the replaced remote library references when publishing this device library', async () => {
+        const f = await fixture(remoteWithOtherDevice, false, async (m) => [
+            ['attachments/phone.txt', await legacySeal(otherDeviceBytes, m.key, m.salt)],
+        ]);
+        const result = await runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, defaultSyncCryptoPrimitives, trustedLocalPublish);
+        const kept = f.files.get('attachments/phone.txt')!;
+        expect(formatVersionOf(kept)).toBe(2);
+        expect(await openAttachment(kept, f.material.key, 'attachments/phone.txt')).toEqual(otherDeviceBytes);
+        expect(result).toMatchObject({ outcome: 'upgraded', remoteOnlyAttachments: 1, unverifiedAttachments: 0 });
+        await expect(openAttachment(kept, f.material.key, 'attachments/file.txt')).rejects.toThrow();
+        expect(await openAttachment(f.files.get('attachments/file.txt')!, f.material.key, 'attachments/file.txt')).toEqual(attachmentBytes);
+        expect(JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(f.files.get('data.json.enc')!, f.material.key, undefined, { kind: 'document' }))))
+            .toEqual(toRemoteSyncDocument(trustedLocalEdit));
+        expect(f.files.has('data.json.enc.bak')).toBe(false);
+        expect([...f.files.values()].map(formatVersionOf).every((version) => version === 2)).toBe(true);
+        expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
+        const completedBytes = new Map(f.files);
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort))
+            .resolves.toMatchObject({ outcome: 'already-upgraded' });
+        expect(f.files).toEqual(completedBytes);
+    });
+
+    it.each([{}, trustedLocalPublish])('keeps the other device attachment when a trusted-local publish resumes after interrupted cleanup (retry %o)', async (retryOptions) => {
+        const f = await fixture(remoteWithOtherDevice, false, async (m) => [
+            ['attachments/phone.txt', await legacySeal(otherDeviceBytes, m.key, m.salt)],
+        ]);
+        f.interruptCleanup(true);
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, defaultSyncCryptoPrimitives, trustedLocalPublish)).rejects.toThrow('interrupted');
+        expect(f.statePort.read()?.incompleteTransition).toBe('upgrade');
+        f.interruptCleanup(false);
+        await runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, defaultSyncCryptoPrimitives, retryOptions);
+        expect(await openAttachment(f.files.get('attachments/phone.txt')!, f.material.key, 'attachments/phone.txt')).toEqual(otherDeviceBytes);
+        expect(f.files.has('data.json.enc.bak')).toBe(false);
+        expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
+    });
+
+    it('removes an old-format file no library references and keeps a format 2 upload whose task is not published yet', async () => {
+        const orphanBytes = utf8('attachment deleted long ago');
+        const pendingBytes = utf8('uploaded before its task synced');
+        let pending: Uint8Array | undefined;
+        const f = await fixture(local, false, async (m) => {
+            pending = await encryptSyncArtifact(pendingBytes, m, defaultSyncCryptoPrimitives, { kind: 'attachment', cloudKey: 'attachments/pending.txt' });
+            return [['attachments/orphan.txt', await legacySeal(orphanBytes, m.key, m.salt)], ['attachments/pending.txt', pending]];
+        });
+        const orphan = f.files.get('attachments/orphan.txt')!;
+        const result = await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, f.remote, f.cache, f.statePort);
+        expect(f.files.get('attachments/pending.txt')).toEqual(pending);
+        expect(f.files.has('attachments/orphan.txt')).toBe(false);
+        const digest = archiveIdentifier(f.material.key, orphan);
+        expect(await decryptSyncArtifact(f.files.get(`.mindwtr-legacy-${digest}.bin`)!, f.material.key, defaultSyncCryptoPrimitives,
+            { kind: 'recovery', artifactName: digest })).toEqual(orphan);
+        expect(f.files.has('data.json.enc.bak')).toBe(false);
+        expect(result).toMatchObject({ outcome: 'upgraded', remoteOnlyAttachments: 0, unverifiedAttachments: 0, unreferencedAttachments: 1 });
+    });
+
+    it.each([
+        { source: 'format 1', hash: 'matching', expected: 'rewritten' },
+        { source: 'format 1', hash: 'missing', expected: 'removed' },
+        { source: 'format 1', hash: 'other', expected: 'removed' },
+        { source: 'plaintext', hash: 'matching', expected: 'rewritten' },
+        { source: 'plaintext', hash: 'missing', expected: 'removed' },
+        { source: 'plaintext', hash: 'other', expected: 'removed' },
+        { source: 'format 2', hash: 'matching', expected: 'in place' },
+        { source: 'format 2', hash: 'missing', expected: 'in place' },
+        { source: 'format 2', hash: 'other', expected: 'removed' },
+        { source: 'format 2 under another passphrase', hash: 'matching', expected: 'removed' },
+    ] as const)('handles a remote-only $source attachment with a $hash hash as $expected', async ({ source, hash, expected }) => {
+        const fileHash = hash === 'matching' ? bytesToHex(sha256(otherDeviceBytes))
+            : hash === 'other' ? bytesToHex(sha256(utf8('other bytes'))) : undefined;
+        const remoteLibrary: AppData = { ...local, tasks: [...local.tasks, {
+            ...otherDeviceTask, attachments: [{ ...otherDeviceTask.attachments![0], fileHash }],
+        }] };
+        let original = otherDeviceBytes;
+        const f = await fixture(remoteLibrary, false, async (m) => {
+            const context = { kind: 'attachment' as const, cloudKey: 'attachments/phone.txt' };
+            if (source === 'format 1') original = await legacySeal(otherDeviceBytes, m.key, m.salt);
+            if (source === 'format 2') original = await encryptSyncArtifact(otherDeviceBytes, m, defaultSyncCryptoPrimitives, context);
+            if (source === 'format 2 under another passphrase') {
+                original = await encryptSyncArtifact(otherDeviceBytes, await deriveSyncKeyMaterial('other phrase', m.salt, params),
+                    defaultSyncCryptoPrimitives, context);
+            }
+            return [['attachments/phone.txt', original]];
+        });
+        const result = await runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, defaultSyncCryptoPrimitives, trustedLocalPublish);
+        const kept = f.files.get('attachments/phone.txt');
+        if (expected === 'removed') {
+            expect(kept).toBeUndefined();
+            const digest = archiveIdentifier(f.material.key, original);
+            expect(await decryptSyncArtifact(f.files.get(`.mindwtr-legacy-${digest}.bin`)!, f.material.key, defaultSyncCryptoPrimitives,
+                { kind: 'recovery', artifactName: digest })).toEqual(original);
+            expect([...f.files.values()].map(formatVersionOf).every((version) => version === 2)).toBe(true);
+            expect(result).toMatchObject({ outcome: 'upgraded', remoteOnlyAttachments: 0, unverifiedAttachments: 1, unreferencedAttachments: 0 });
+            return;
+        }
+        expect(await openAttachment(kept!, f.material.key, 'attachments/phone.txt')).toEqual(otherDeviceBytes);
+        expect(f.writes.includes('attachments/phone.txt')).toBe(expected === 'rewritten');
+        if (expected === 'in place') expect(kept).toEqual(original);
+        expect(result).toMatchObject({ outcome: 'upgraded', remoteOnlyAttachments: 1, unverifiedAttachments: 0, unreferencedAttachments: 0 });
+    });
+
+    it('stops before any remote write when opening a remote-only attachment fails for a reason other than the key', async () => {
+        const f = await fixture(remoteWithOtherDevice, false, async (m) => [
+            ['attachments/phone.txt', await legacySeal(otherDeviceBytes, m.key, m.salt)],
+        ]);
+        const before = new Map(f.files);
+        let failed = false;
+        const prims = { ...defaultSyncCryptoPrimitives, aesGcmOpen: async (key: Uint8Array, nonce: Uint8Array, sealed: Uint8Array, aad: Uint8Array) => {
+            if (!failed && sealed.length === otherDeviceBytes.length + 16) {
+                failed = true;
+                throw new Error('Crypto bridge is unavailable or at capacity');
+            }
+            return defaultSyncCryptoPrimitives.aesGcmOpen(key, nonce, sealed, aad);
+        } };
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, prims, trustedLocalPublish)).rejects.toThrow('unavailable or at capacity');
+        expect(failed).toBe(true);
+        expect(f.writes).toEqual([]);
+        expect(f.files).toEqual(before);
+    });
+
+    it('archives and removes an unreferenced format 2 attachment that does not open under its own name with this key', async () => {
+        const f = await fixture(local, false, async (m) => [
+            ['attachments/foreign.txt', await encryptSyncArtifact(utf8('foreign'), await deriveSyncKeyMaterial('other phrase', m.salt, params),
+                defaultSyncCryptoPrimitives, { kind: 'attachment', cloudKey: 'attachments/foreign.txt' })],
+            ['attachments/renamed.txt', await encryptSyncArtifact(utf8('renamed'), m, defaultSyncCryptoPrimitives,
+                { kind: 'attachment', cloudKey: 'attachments/elsewhere.txt' })],
+        ]);
+        const foreign = f.files.get('attachments/foreign.txt')!;
+        const result = await runUpgradeSyncEncryptionOverRemote('phrase', async () => local, f.remote, f.cache, f.statePort);
+        expect(f.files.has('attachments/foreign.txt')).toBe(false);
+        expect(f.files.has('attachments/renamed.txt')).toBe(false);
+        const digest = archiveIdentifier(f.material.key, foreign);
+        expect(await decryptSyncArtifact(f.files.get(`.mindwtr-legacy-${digest}.bin`)!, f.material.key, defaultSyncCryptoPrimitives,
+            { kind: 'recovery', artifactName: digest })).toEqual(foreign);
+        expect(result).toMatchObject({ outcome: 'upgraded', unreferencedAttachments: 0 });
+    });
+
+    it('refuses before any write when a remote-only attachment is larger than the backend accepts', async () => {
+        const large = new Uint8Array(4096).fill(7);
+        const remoteLibrary: AppData = { ...local, tasks: [...local.tasks, {
+            ...otherDeviceTask, attachments: [{ ...otherDeviceTask.attachments![0], fileHash: bytesToHex(sha256(large)) }],
+        }] };
+        const f = await fixture(remoteLibrary, false, async (m) => [['attachments/phone.txt', await legacySeal(large, m.key, m.salt)]]);
+        f.remote.maxEncryptedArtifactBytes = 2048;
+        await expect(runUpgradeSyncEncryptionOverRemote('phrase', async () => trustedLocalEdit, f.remote, f.cache, f.statePort,
+            undefined, defaultSyncCryptoPrimitives, trustedLocalPublish)).rejects.toThrow('ARTIFACT_CAPACITY');
+        expect(f.writes).toEqual([]);
+        expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
     });
 });

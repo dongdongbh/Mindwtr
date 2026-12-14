@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 
 import { defaultSyncCryptoPrimitives, type SyncCryptoPrimitives } from './sync-crypto';
 import {
@@ -393,6 +395,48 @@ describe('sync encryption service', () => {
             extra: expect.objectContaining({ outcome: 'finished-remote-upgraded', hadJournal: 'true' }),
             force: true,
         }]);
+    });
+
+    it('logs how many attachments only the replaced remote library uses when publishing this device library', async () => {
+        const phoneBytes = new TextEncoder().encode('added on the phone');
+        const remoteLibrary: AppData = {
+            tasks: [{
+                id: 'phone-task', title: 'Phone task', status: 'inbox', tags: [], contexts: [],
+                createdAt: '2026-12-13T00:00:00Z', updatedAt: '2026-12-13T00:00:00Z',
+                attachments: [{
+                    id: 'phone-file', kind: 'file', title: 'phone.txt', uri: '/phone/phone.txt', cloudKey: 'attachments/phone.txt',
+                    fileHash: bytesToHex(sha256(phoneBytes)), createdAt: '2026-12-13T00:00:00Z', updatedAt: '2026-12-13T00:00:00Z',
+                }],
+            }],
+            projects: [], areas: [], sections: [], people: [], settings: {},
+        };
+        const folder = createMemoryFolder({ 'data.json': encode(remoteLibrary), 'attachments/phone.txt': phoneBytes });
+        const { service, transitionLines } = createHarness(
+            { [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: '/sync' },
+            folder.port,
+            { readTrustedLocalData: async () => ({ ...remoteLibrary, tasks: [] }) },
+        );
+        await service.enableSyncEncryption('correct horse');
+        folder.files.set('data.json.enc.bak', { bytes: encode({ old: 'backup' }), version: 'old-backup' });
+
+        await service.upgradeSyncEncryption('correct horse', { allowTrustedLocalPublish: true });
+
+        expect(folder.files.has('attachments/phone.txt')).toBe(true);
+        expect(folder.files.has('data.json.enc.bak')).toBe(false);
+        expect(transitionLines().filter((line) => line.extra.releaseCheck === 'v1.4.1/encryption-upgrade-keeps-remote-attachments'))
+            .toEqual([{
+                level: 'info',
+                message: expect.any(String),
+                extra: {
+                    releaseCheck: 'v1.4.1/encryption-upgrade-keeps-remote-attachments',
+                    outcome: 'upgraded',
+                    publishMode: 'trusted-local',
+                    remoteOnlyAttachments: '1',
+                    unverifiedAttachments: '0',
+                    unreferencedAttachments: '0',
+                },
+                force: true,
+            }]);
     });
 
     it('releases the lease when the folder cannot be opened', async () => {
