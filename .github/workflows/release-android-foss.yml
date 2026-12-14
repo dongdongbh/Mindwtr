@@ -34,7 +34,7 @@ jobs:
     name: Android Native FOSS Build
     timeout-minutes: 75
     env:
-      EXPECTED_SIGNER_SHA256: 1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5
+      EXPECTED_SIGNER_SHA256: ${{ github.repository == 'dongdongbh/Mindwtr' && '1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5' || vars.FOSS_EXPECTED_SIGNER_SHA256 }}
 
     steps:
       - name: Checkout code

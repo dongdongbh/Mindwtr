@@ -20,7 +20,7 @@ An ABI (application binary interface) is a processor type that a native library 
 
 `scripts/ci/build-android-native-release.sh <aab|apk|foss> <output-dir>` builds and checks each file. It first checks that `RELEASE_VERSION` (the tag without `v`) and `RELEASE_VERSION_CODE` equal the committed native version (see **Version source** below). For the AAB and the APK, it runs Gradle in `apps/android-native/android` with the signing key. For FOSS, it runs the FOSS entry point (see **FOSS build** below) and then signs the unsigned APK with `apksigner`. Then it checks:
 
-- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known EAS or maintainer certificate);
+- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known EAS or maintainer certificate; in a fork, the FOSS workflow reads it from the repository variable `FOSS_EXPECTED_SIGNER_SHA256`, and the build stops if it is not set);
 - the APK package name, versionCode, and versionName (with `aapt2 dump badging`);
 - 16 KB alignment of the 64-bit native libraries;
 - for FOSS, that no Google Play library class is in the APK.

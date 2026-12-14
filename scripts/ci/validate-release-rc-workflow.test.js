@@ -664,7 +664,7 @@ test("Android releases build only the native app, signed by the expected keys", 
   expect(Object.keys(foss.jobs)).toEqual(["android-foss-native"]);
   expect(foss.on.workflow_call.inputs.android_client).toBeUndefined();
   expect(foss.on.workflow_dispatch.inputs.android_client).toBeUndefined();
-  expect(foss.jobs["android-foss-native"].env.EXPECTED_SIGNER_SHA256).toBe("1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5");
+  expect(foss.jobs["android-foss-native"].env.EXPECTED_SIGNER_SHA256).toBe("${{ github.repository == 'dongdongbh/Mindwtr' && '1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5' || vars.FOSS_EXPECTED_SIGNER_SHA256 }}");
   const fossNative = foss.jobs["android-foss-native"].steps;
   expect(fossNative.find((step) => step.id === "version_code").env).toEqual({ REQUESTED_VERSION_CODE: "${{ inputs.version_code }}" });
   expect(fossNative.map((step) => step.run ?? "").join("\n")).toContain("scripts/ci/build-android-native-release.sh foss release-artifacts");
