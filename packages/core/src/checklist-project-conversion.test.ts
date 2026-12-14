@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { checklistProjectBlockReason, prepareChecklistProjectConversion } from './checklist-project-conversion';
+import { settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
 import type { AppData, Task } from './types';
 
 let saved: AppData | undefined;
@@ -93,6 +94,92 @@ describe('optional checklist project conversion', () => {
         useTaskStore.setState({ settings: { taskReminderDefault: 'send' } });
         expect(prepareChecklistProjectConversion(useTaskStore.getState(), command.source, 'Launch'))
             .toEqual({ success: false, error: 'task.expandChecklistSchedule' });
+    });
+    it('turns an item into a project with its notes, a typed first next action and its checklist, and undoes it exactly', async () => {
+        const item: Task = { ...source(), status: 'inbox', assignedTo: 'Sam', location: 'Garage', timeEstimate: '30min',
+            timeSpentMinutes: 15, priority: 'high', energyLevel: 'low', textDirection: 'rtl' };
+        useTaskStore.setState({ _allTasks: [item] });
+        const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), item, 'Buy car', undefined, undefined, undefined, {
+            nextActions: [{ title: ' Call the dealer ', contexts: ['@phone'], tags: ['car'], dueDate: '2026-11-20', assignedTo: null }],
+            project: { supportNotes: 'Brainstorm', dueDate: '2026-12-24', startDate: null, reviewAt: null },
+        });
+        if (!prepared.success) throw new Error(prepared.error);
+        const command = prepared.command;
+        expect(await useTaskStore.getState().convertChecklistToProject(command)).toMatchObject({ success: true });
+        const project = useTaskStore.getState().projects[0];
+        expect(project).toMatchObject({ title: 'Buy car', supportNotes: 'Brainstorm', dueDate: '2026-12-24', tagIds: ['work'],
+            attachments: item.attachments });
+        expect(project.startDate).toBeUndefined();
+        expect(project.reviewAt).toBeUndefined();
+        const actions = useTaskStore.getState().tasks;
+        expect(actions.map(task => [task.title, task.status, task.projectId])).toEqual([
+            ['Call the dealer', 'next', project.id], ['First', 'done', project.id], ['Second', 'next', project.id]]);
+        expect(actions.some(task => task.title === 'Buy car' || task.description)).toBe(false);
+        expect(actions[0]).toMatchObject({ contexts: ['@phone'], tags: ['car'], dueDate: '2026-11-20', priority: 'high', energyLevel: 'low',
+            location: 'Garage', timeEstimate: '30min', timeSpentMinutes: 15, textDirection: 'rtl' });
+        expect(actions[0].assignedTo).toBeUndefined();
+        expect(actions[1]).toMatchObject({ contexts: ['@computer'], tags: ['work'] });
+        expect(actions[1].location).toBeUndefined();
+        expect(saved?.tasks.find(task => task.id === 'source')?.deletedAt).toBeTruthy();
+        expect(await useTaskStore.getState().convertChecklistToProject(command)).toMatchObject({ success: true });
+        expect(useTaskStore.getState()._allTasks).toHaveLength(4);
+        expect(await useTaskStore.getState().undoChecklistToProject(command)).toMatchObject({ success: true });
+        const restored = useTaskStore.getState()._tasksById.get('source')!;
+        const { rev, revBy: _revBy, updatedAt: _updatedAt, ...restoredFields } = restored;
+        const { rev: _rev, revBy: _itemRevBy, updatedAt: _itemUpdatedAt, ...itemFields } = item;
+        expect(restoredFields).toEqual(itemFields);
+        expect(rev).toBeGreaterThan(command.retired.rev!);
+        expect(useTaskStore.getState().tasks).toEqual([restored]);
+        expect(useTaskStore.getState().projects).toHaveLength(0);
+    });
+    it('makes a project from an item with no checklist once a next action is typed', () => {
+        const item: Task = { ...source(), checklist: undefined };
+        const state = useTaskStore.getState();
+        expect(checklistProjectBlockReason(item, {}, { nextActions: [] })).toBe('task.expandChecklistInvalid');
+        expect(checklistProjectBlockReason(item, {}, { nextActions: [{ title: 'Call' }] })).toBeNull();
+        const prepared = prepareChecklistProjectConversion(state, item, 'Launch plan', undefined, undefined, undefined,
+            { nextActions: [{ title: 'Call' }] });
+        expect(prepared.success && prepared.command.tasks.map(task => task.title)).toEqual(['Call']);
+        expect(prepareChecklistProjectConversion(state, item, 'Launch plan', undefined, undefined, undefined,
+            { nextActions: [{ title: '  ' }] })).toEqual({ success: false, error: 'task.expandChecklistInvalid' });
+    });
+    it('moves task details to the first next action instead of refusing, and keeps reminders when the dates stay on actions', () => {
+        const busy: Task = { ...source(), assignedTo: 'Someone', location: 'Office', timeSpentMinutes: 10,
+            dueDate: '2026-11-01T10:00:00Z', dueReminderLeadMinutes: 30 };
+        expect(checklistProjectBlockReason(busy)).not.toBeNull();
+        expect(checklistProjectBlockReason(busy, {}, { nextActions: [] })).toBe('task.expandChecklistSchedule');
+        expect(checklistProjectBlockReason(busy, {}, { nextActions: [], project: { dueDate: null } })).toBeNull();
+        const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), busy, 'Launch', undefined, undefined, undefined,
+            { nextActions: [{ title: 'Call', dueDate: busy.dueDate }], project: { dueDate: null, startDate: null, reviewAt: null } });
+        if (!prepared.success) throw new Error(prepared.error);
+        expect(prepared.command.tasks[0]).toMatchObject({ title: 'Call', dueDate: busy.dueDate, dueReminderLeadMinutes: 30,
+            assignedTo: 'Someone', location: 'Office', timeSpentMinutes: 10 });
+        for (const patch of [{ recurrence: 'daily' }, { relativeStartOffset: { amount: 1, unit: 'day' } }]) {
+            expect(checklistProjectBlockReason({ ...busy, ...patch } as Task, {}, { nextActions: [{ title: 'Call' }], project: {} }))
+                .toBe('task.expandChecklistSchedule');
+        }
+    });
+    it('converts a Someday or Waiting item when the caller chose the project, which plain expansion still refuses', () => {
+        for (const status of ['someday', 'waiting'] as const) {
+            const item: Task = { ...source(), status };
+            expect(checklistProjectBlockReason(item)).toBe('task.expandChecklistInactive');
+            expect(checklistProjectBlockReason(item, {}, { nextActions: [{ title: 'Call' }] })).toBeNull();
+        }
+    });
+    it('keeps a file the project shares with the trashed item when that item is purged', async () => {
+        const shared = { ...source().attachments![0], cloudKey: 'shared-key' };
+        useTaskStore.setState({ _allTasks: [{ ...source(), attachments: [shared] }] });
+        const prepared = prepareChecklistProjectConversion(useTaskStore.getState(), useTaskStore.getState()._tasksById.get('source')!,
+            'Launch', undefined, undefined, undefined, { nextActions: [{ title: 'Call' }] });
+        if (!prepared.success) throw new Error(prepared.error);
+        await useTaskStore.getState().convertChecklistToProject(prepared.command);
+        const state = useTaskStore.getState();
+        const trashed = state._tasksById.get('source')!;
+        const purge = (projects: typeof state._allProjects) => settingsWithPurgedParentAttachmentDeletes({},
+            [trashed, ...state.tasks], projects, new Set(['source']), new Set()).attachments?.pendingRemoteDeletes ?? [];
+        expect(state._allProjects[0].attachments?.[0].cloudKey).toBe('shared-key');
+        expect(purge(state._allProjects)).toEqual([]);
+        expect(purge([])).toEqual([{ cloudKey: 'shared-key' }]);
     });
     it('retains one conversion across a failed save and retry', async () => {
         const command = prepare(); failSave = true;

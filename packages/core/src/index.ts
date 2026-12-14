@@ -433,7 +433,7 @@ export { prepareNativeAttachmentDraftDiscardCandidatesV5 } from './native-attach
 export type { NativeAttachmentDraftDiscardInputV5, NativeAttachmentDraftDiscardCandidatesV5 } from './native-attachment-draft-discard';
 
 export { checklistProjectBlockReason, prepareChecklistProjectConversion } from './checklist-project-conversion';
-export type { ChecklistProjectConversion } from './checklist-project-conversion';
+export type { ChecklistProjectConversion, ProjectConversionNextAction, ProjectConversionOptions } from './checklist-project-conversion';
 
 export * from './task-reminder-policy';
 
