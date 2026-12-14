@@ -1267,7 +1267,7 @@ struct TaskViewSheet: View {
                 AppIcon(name: "x", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .foregroundStyle(palette.secondary).disabled(frozen)
-            .accessibilityLabel(strings.text("common.remove"))
+            .accessibilityLabel(strings.text("common.delete"))
             .accessibilityIdentifier("task-checklist-remove-\(index)")
         }
 
