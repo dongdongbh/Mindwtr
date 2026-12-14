@@ -287,6 +287,7 @@ interface UiState {
     projectView: {
         selectedProjectId: string | null;
         revealSectionId?: string;
+        createProjectRequested?: boolean;
     };
     setProjectView: (partial: Partial<UiState['projectView']>) => void;
     projectLayouts: Record<string, ProjectLayout>;

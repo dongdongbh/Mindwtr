@@ -82,8 +82,10 @@ vi.mock('./projects/ProjectsSidebar', () => ({
         navigationVisible,
         onRequestNavigationVisible,
         onMoveProject,
+        isCreating,
     }: {
         onMoveProject?: (projectId: string, direction: 'up' | 'down') => { commit: () => Promise<unknown>; restore: () => Promise<unknown> } | null;
+        isCreating?: boolean;
         collapseLabel?: string;
         onToggleCollapsed?: () => void;
         onSelectProject?: (projectId: string) => void;
@@ -94,6 +96,7 @@ vi.mock('./projects/ProjectsSidebar', () => ({
         <div data-testid="projects-sidebar">
             Projects sidebar
             <span data-testid="projects-sidebar-navigation-visible">{String(navigationVisible)}</span>
+            <span data-testid="projects-sidebar-creating">{String(isCreating)}</span>
             {onSelectProject && (
                 <button type="button" onClick={() => onSelectProject('project-1')}>Select project</button>
             )}
@@ -192,9 +195,10 @@ vi.mock('../../config/performanceBudgets', () => ({
     checkBudget: vi.fn(),
 }));
 
+const uiProjectView = vi.hoisted(() => ({ current: { selectedProjectId: null } as Record<string, unknown> }));
 vi.mock('../../store/ui-store', () => ({
     useUiStore: (selector: (state: unknown) => unknown) => selector({
-        projectView: { selectedProjectId: null },
+        projectView: uiProjectView.current,
         setProjectView,
         showToast,
     }),
@@ -265,6 +269,7 @@ describe('ProjectsView', () => {
         animationFrameId = 0;
         queuedAnimationFrames.clear();
         projectsViewStoreOverrides.current = {};
+        uiProjectView.current = { selectedProjectId: null };
         quickAreaName.current = 'Created area';
         window.localStorage.clear();
         Object.defineProperty(window, 'requestAnimationFrame', {
@@ -753,6 +758,18 @@ describe('ProjectsView', () => {
             configurable: true,
             value: originalInnerWidth,
         });
+    });
+
+    it('opens the new-project form and shows a collapsed projects panel when a new project is requested (#1683)', async () => {
+        window.localStorage.setItem('mindwtr:view:projects:v1', JSON.stringify({ projectsSidebarCollapsed: true }));
+        uiProjectView.current = { selectedProjectId: null, createProjectRequested: true };
+
+        render(<ProjectsView />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('projects-sidebar-creating')).toHaveTextContent('true');
+        });
+        expect(setProjectView).toHaveBeenCalledWith({ createProjectRequested: false });
     });
 
     it('collapses and restores the projects panel from its keyboard shortcut', async () => {

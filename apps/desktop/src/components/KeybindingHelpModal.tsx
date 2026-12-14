@@ -68,6 +68,7 @@ export function KeybindingHelpModal({
         { keys: isMac ? 'Cmd+Option+S' : 'Ctrl+Alt+S', labelKey: 'settings.syncNow', fallbackLabel: 'Sync now' },
         { keys: `${primary}+,`, labelKey: 'keybindings.openSettings' },
         { keys: `${primary}+F`, labelKey: 'keybindings.focusViewFilter', fallbackLabel: 'Filter this view' },
+        { keys: `${primary}+Shift+N`, labelKey: 'projects.new', fallbackLabel: 'New project' },
         { keys: `${alt}+←`, labelKey: 'common.back' },
         { keys: `${alt}+→`, labelKey: 'keybindings.goForward', fallbackLabel: 'Forward' },
         { keys: `${primary}+B / ${primary}+\\`, labelKey: 'keybindings.toggleSidebar' },

@@ -214,3 +214,28 @@ describe('saved search shortcuts (#1683)', () => {
         expect(onNavigate).toHaveBeenCalledWith('savedSearch:first');
     });
 });
+
+describe('new project shortcut (#1683)', () => {
+    beforeEach(() => {
+        useUiStore.setState({ projectView: { selectedProjectId: null } });
+    });
+
+    it.each(styles)('requests the new-project form and opens Projects on Ctrl+Shift+N in %s style', (style) => {
+        const onNavigate = vi.fn();
+        renderWithStyle(style, <div data-main-content tabIndex={-1} />, onNavigate);
+
+        fireEvent.keyDown(window, { key: 'N', code: 'KeyN', ctrlKey: true, shiftKey: true });
+
+        expect(onNavigate).toHaveBeenCalledWith('projects');
+        expect(useUiStore.getState().projectView.createProjectRequested).toBe(true);
+    });
+
+    it('accepts Cmd+Shift+N', () => {
+        const onNavigate = vi.fn();
+        renderWithStyle('vim', <div data-main-content tabIndex={-1} />, onNavigate);
+
+        fireEvent.keyDown(window, { key: 'N', code: 'KeyN', metaKey: true, shiftKey: true });
+
+        expect(onNavigate).toHaveBeenCalledWith('projects');
+    });
+});

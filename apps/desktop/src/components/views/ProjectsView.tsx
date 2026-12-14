@@ -273,6 +273,15 @@ export function ProjectsView() {
         }));
     }, [focusModeOwnsSidebar, isCompactProjectsLayout, setPersistedViewState]);
 
+    const createProjectRequested = useUiStore((state) => state.projectView.createProjectRequested === true);
+    useEffect(() => {
+        if (!createProjectRequested) return;
+        setProjectView({ createProjectRequested: false });
+        setIsCreating(true);
+        if (projectsSidebarEffectivelyCollapsed) toggleProjectsSidebarCollapsed();
+        window.setTimeout(() => document.getElementById('new-project-title')?.focus(), 0);
+    }, [createProjectRequested, projectsSidebarEffectivelyCollapsed, setProjectView, toggleProjectsSidebarCollapsed]);
+
     useEffect(() => {
         window.addEventListener(TOGGLE_PROJECTS_PANEL_EVENT, toggleProjectsSidebarCollapsed);
         return () => window.removeEventListener(TOGGLE_PROJECTS_PANEL_EVENT, toggleProjectsSidebarCollapsed);

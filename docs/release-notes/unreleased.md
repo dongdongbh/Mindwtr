@@ -54,3 +54,4 @@ Changes collected since the latest stable release.
 - Desktop: Ctrl+F (Cmd+F on a Mac) puts the cursor in the current view's filter box in every keybinding style. In Focus it opens the filter panel first. Esc goes back to the list. (#1683)
 - Desktop: gP (Alt+Shift+P in the Emacs keybinding style) opens the selected task's project, with the task highlighted, as when you open it from search. (#1683)
 - Desktop: g1 to g9 open your saved searches in the order the sidebar lists them. In the Emacs keybinding style, use Alt+1 to Alt+9 (Option on a Mac). The digits alone still switch areas. (#1683)
+- Desktop: Ctrl+Shift+N (Cmd+Shift+N on a Mac) starts a new project in every keybinding style. The app opens Projects, shows the projects panel if it was hidden and puts the cursor in the name field. (#1683)

@@ -1189,6 +1189,12 @@ export function KeybindingProvider({
                     toggleDensity();
                     return;
                 }
+                if (e.code === 'KeyN') {
+                    e.preventDefault();
+                    useUiStore.getState().setProjectView({ createProjectRequested: true });
+                    onNavigate('projects');
+                    return;
+                }
                 if (e.code === 'KeyB' && currentView === 'projects') {
                     e.preventDefault();
                     window.dispatchEvent(new Event(TOGGLE_PROJECTS_PANEL_EVENT));
