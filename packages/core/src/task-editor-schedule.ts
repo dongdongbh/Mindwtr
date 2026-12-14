@@ -1,9 +1,9 @@
 import {
     createCustomTimeEstimate,
-    formatTimeEstimateLabel,
     isCustomTimeEstimate,
     parseTimeEstimateInput,
     timeEstimateToMinutes,
+    formatTimeEstimateInput,
 } from './calendar-scheduling';
 import {
     getQuickDate,
@@ -377,7 +377,7 @@ export function getTaskEditorTimeEstimate(current: TimeEstimate | '', t: Transla
         customSelected,
         customValue: createCustomTimeEstimate(timeEstimateToMinutes(current || undefined)),
 
-        customText: customSelected && current ? formatTimeEstimateLabel(current) : '',
+        customText: customSelected && current ? formatTimeEstimateInput(current, t) : '',
     };
 }
 

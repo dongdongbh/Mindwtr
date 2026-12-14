@@ -260,9 +260,9 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         }
         if (recurrenceLabel) add({ kind: 'recurrence', text: recurrenceLabel });
         if (features.timeEstimates && task.timeEstimate) {
-            add({ kind: 'estimate', text: formatTimeEstimateLabel(task.timeEstimate) });
+            add({ kind: 'estimate', text: formatTimeEstimateLabel(task.timeEstimate, { t }) });
         }
-        const timeSpentLabel = features.timeSpent ? formatTimeSpentLabel(task.timeSpentMinutes) : null;
+        const timeSpentLabel = features.timeSpent ? formatTimeSpentLabel(task.timeSpentMinutes, t) : null;
         if (timeSpentLabel) {
             add({
                 kind: 'timeSpent',

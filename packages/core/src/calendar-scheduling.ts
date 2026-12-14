@@ -6,6 +6,7 @@ import { parseQuickAdd, type QuickAddParseOptions } from './quick-add';
 import { isSelectableProjectForTaskAssignment } from './project-utils';
 import { getTaskDateCoherenceIssues, type TaskDateCoherenceIssue } from './task-date-coherence';
 import { isTaskActionable } from './task-status';
+import { formatDurationLabel, translateUnit } from './time-spent';
 import type { Area, CustomTimeEstimate, Project, Task, TimeEstimate, TimeEstimateFilterValue, TimeEstimatePreset } from './types';
 
 
@@ -172,28 +173,9 @@ export function timeEstimateToFilterBucket(estimate: TimeEstimate | undefined): 
 }
 
 export function formatTimeEstimateLabel(estimate: TimeEstimate, options?: CalendarLabelOptions): string {
-    const t = options?.t ?? defaultTranslate;
-    switch (estimate) {
-        case '5min': return formatI18nTemplate(t('units.minutesShort'), { minutes: 5 });
-        case '10min': return formatI18nTemplate(t('units.minutesShort'), { minutes: 10 });
-        case '15min': return formatI18nTemplate(t('units.minutesShort'), { minutes: 15 });
-        case '30min': return formatI18nTemplate(t('units.minutesShort'), { minutes: 30 });
-        case '1hr': return formatI18nTemplate(t('units.hoursShort'), { hours: 1 });
-        case '2hr': return formatI18nTemplate(t('units.hoursShort'), { hours: 2 });
-        case '3hr': return formatI18nTemplate(t('units.hoursShort'), { hours: 3 });
-        case '4hr': return formatI18nTemplate(t('units.hoursShort'), { hours: 4 });
-        case '4hr+': return formatI18nTemplate(t('units.hoursPlusShort'), { hours: 4 });
-        default: {
-
-
-            const minutes = timeEstimateToMinutes(estimate);
-            const hours = Math.floor(minutes / 60);
-            const remainder = minutes % 60;
-            if (hours <= 0) return formatI18nTemplate(t('units.minutesShort'), { minutes });
-            if (remainder === 0) return formatI18nTemplate(t('units.hoursShort'), { hours });
-            return formatI18nTemplate(t('units.hoursMinutesShort'), { hours, minutes: remainder });
-        }
-    }
+    return estimate === '4hr+'
+        ? formatI18nTemplate(translateUnit('units.hoursPlusShort', options?.t), { hours: 4 })
+        : formatDurationLabel(timeEstimateToMinutes(estimate), options?.t);
 }
 
 export function formatTimeEstimateFilterLabel(value: TimeEstimateFilterValue, options?: CalendarLabelOptions): string {
@@ -204,6 +186,12 @@ export function formatTimeEstimateFilterLabel(value: TimeEstimateFilterValue, op
     if (value !== 'none') return formatTimeEstimateLabel(value, { t });
     const label = t('filters.noEstimate');
     return label !== 'filters.noEstimate' ? label : 'No estimate';
+}
+
+export function formatTimeEstimateInput(estimate: TimeEstimate, t?: TranslateFn): string {
+    const minutes = timeEstimateToMinutes(estimate);
+    const label = formatTimeEstimateLabel(estimate, { t });
+    return parseTimeEstimateInput(label) === minutes ? label : String(minutes);
 }
 
 export function parseTimeEstimateInput(value: string): number | null {

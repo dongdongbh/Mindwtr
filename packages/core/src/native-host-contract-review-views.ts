@@ -838,7 +838,7 @@ export function createReviewViewMethods(deps: ReviewViewDeps) {
                 weeklyProjects().forEach((entry) => pushProject(entry));
                 content = { step, empty: buckets.projectEntries.length === 0 ? labels.noActiveProjects : null };
             } else {
-                const completion = getWeeklyReviewCompletion(buckets, state.settings, labels);
+                const completion = getWeeklyReviewCompletion(buckets, state.settings, labels, t);
                 const recap = buckets.weekRecap;
                 if (completion.week && recapGroupBy) {
                     const groups = recapGroupBy === 'area' ? recap.areas : recap.projects;

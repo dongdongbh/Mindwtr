@@ -19,6 +19,7 @@ import { TASK_STATUS_ICONS } from '../../../lib/task-status-icons';
 import {
     createCustomTimeEstimate,
     formatTaskTokenInput,
+    formatTimeEstimateInput,
     formatTimeEstimateLabel,
     getTaskContextMatches,
     getTaskTokenInputSegments,
@@ -835,7 +836,7 @@ export function TimeEstimateField({
 
         if (customDraftSourceRef.current !== value) {
             customDraftSourceRef.current = value;
-            setCustomDraft(formatTimeEstimateLabel(value as TimeEstimate));
+            setCustomDraft(formatTimeEstimateInput(value as TimeEstimate, t));
         }
     }, [isCustom, value]);
 
@@ -851,7 +852,7 @@ export function TimeEstimateField({
     const beginCustomEstimate = () => {
         const next = createCustomTimeEstimate(timeEstimateToMinutes(value || undefined));
         customDraftSourceRef.current = next;
-        setCustomDraft(formatTimeEstimateLabel(next));
+        setCustomDraft(formatTimeEstimateInput(next, t));
         onChange(next);
     };
 
@@ -896,7 +897,7 @@ export function TimeEstimateField({
                     }}
                     onBlur={() => {
                         if (!applyCustomDraft(customDraft)) {
-                            setCustomDraft(formatTimeEstimateLabel(value as TimeEstimate));
+                            setCustomDraft(formatTimeEstimateInput(value as TimeEstimate, t));
                         }
                     }}
                     placeholder="2h30"

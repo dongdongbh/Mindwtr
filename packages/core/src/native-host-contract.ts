@@ -5323,7 +5323,7 @@ function createListViewMethods(deps: ListViewDeps) {
                     buttonLabel: resolved.hasActive ? `${view.menu.filtersLabel} · ${resolved.activeCount}` : null,
                     chips: resolved.chips.map(({ id, label, excluded }) => ({ id, label, excluded })),
                     tokenOptions: view.options.tokens,
-                    timeEstimateOptions: TIME_ESTIMATE_OPTIONS.map((value) => ({ value, label: formatTimeEstimateLabel(value) })),
+                    timeEstimateOptions: TIME_ESTIMATE_OPTIONS.map((value) => ({ value, label: formatTimeEstimateLabel(value, { t }) })),
                 },
                 chips: resolved.chips.map((chip) => ({ id: chip.id, label: chip.label, excluded: chip.excluded, action: { filterEdit: chip.edit } })),
                 summary: getArchiveSummary(segment, view.shownCount, t),

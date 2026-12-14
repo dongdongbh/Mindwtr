@@ -296,8 +296,8 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
     );
     const reviewSummary = weeklyBuckets.summary;
     const reviewLookBack = weeklyBuckets.lookBack;
-    const estimatedDuration = formatTimeSpentLabel(reviewLookBack.estimatedMinutes);
-    const trackedDuration = formatTimeSpentLabel(reviewLookBack.trackedMinutes);
+    const estimatedDuration = formatTimeSpentLabel(reviewLookBack.estimatedMinutes, t);
+    const trackedDuration = formatTimeSpentLabel(reviewLookBack.trackedMinutes, t);
 
 
     const { pomodoro: pomodoroEnabled, timeEstimates: timeEstimatesEnabled } = resolveFeatureFlags(settings);

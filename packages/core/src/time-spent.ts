@@ -1,3 +1,5 @@
+import { formatI18nTemplate } from './i18n';
+import { en } from './i18n/locales/en';
 
 
 
@@ -12,13 +14,24 @@ export function normalizeTimeSpentMinutes(value: unknown): number | undefined {
 }
 
 
-export function formatTimeSpentLabel(value: unknown): string | null {
+type Translate = (key: string) => string;
+
+export const translateUnit = (key: string, t?: Translate): string => {
+    const translated = t?.(key);
+    return translated && translated !== key ? translated : en[key] ?? key;
+};
+
+export function formatDurationLabel(minutes: number, t?: Translate): string {
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    if (hours <= 0) return formatI18nTemplate(translateUnit('units.minutesShort', t), { minutes });
+    if (remainder === 0) return formatI18nTemplate(translateUnit('units.hoursShort', t), { hours });
+    return formatI18nTemplate(translateUnit('units.hoursMinutesShort', t), { hours, minutes: remainder });
+}
+
+export function formatTimeSpentLabel(value: unknown, t?: Translate): string | null {
     const minutes = normalizeTimeSpentMinutes(value);
-    if (minutes === undefined) return null;
-    const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    if (hrs <= 0) return `${mins}m`;
-    return mins > 0 ? `${hrs}h ${mins}m` : `${hrs}h`;
+    return minutes === undefined ? null : formatDurationLabel(minutes, t);
 }
 
 

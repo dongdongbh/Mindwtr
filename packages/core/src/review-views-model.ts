@@ -681,10 +681,11 @@ export function getWeeklyReviewCompletion(
     buckets: Pick<WeeklyReviewBuckets, 'lookBack' | 'summary'>,
     settings: AppSettings | undefined,
     labels: WeeklyReviewLabels,
+    t?: Translate,
 ) {
     const { lookBack, summary } = buckets;
-    const estimated = formatTimeSpentLabel(lookBack.estimatedMinutes);
-    const tracked = formatTimeSpentLabel(lookBack.trackedMinutes);
+    const estimated = formatTimeSpentLabel(lookBack.estimatedMinutes, t);
+    const tracked = formatTimeSpentLabel(lookBack.trackedMinutes, t);
 
     const features = resolveFeatureFlags(settings);
     const showEstimates = lookBack.estimatedTaskCount > 0 && features.timeEstimates;
