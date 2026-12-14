@@ -61,7 +61,8 @@ const isNativeStableName = (name) => {
 };
 const releaseKind = (release) => {
   const name = String(release.name ?? '').trim();
-  if (release.track === 'production') return isNativeStableName(name) ? 'native' : 'rn';
+  if (isNativeStableName(name)) return 'native';
+  if (release.track === 'production') return 'rn';
   if (NATIVE_RELEASE_NAME.test(name)) return 'native';
   if (REACT_NATIVE_RELEASE_NAMES.some((pattern) => pattern.test(name))) return 'rn';
   if (codesOf([release]).every((code) => code <= productionMaxCode)) return 'ignored';

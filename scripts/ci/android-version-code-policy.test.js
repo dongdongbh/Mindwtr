@@ -103,6 +103,12 @@ test("native production from 1.4.0 counts as native, so later native releases st
   expect(bumpNative(165, 179, "1.4.1-rc.1", afterStable).nativeVersion).toBe(committed(180, "1.4.1-rc.1"));
 });
 
+test("a stable native release promoted to the testing tracks still steps the next native code by one", () => {
+  const promoted = [release("production", "1.4.0", 179), release("beta", "1.4.0", 179), release("internal", "1.4.0", 179)];
+  expect(nativeMinimum(164, promoted)).toBe(180);
+  expect(bumpNative(164, 179, "1.4.1-rc.1", promoted).nativeVersion).toBe(committed(180, "1.4.1-rc.1"));
+});
+
 test("React Native never goes to Play once native is on production", () => {
   for (const releases of [[release("production", "1.4.0", 179)], [release("production", "1.3.9", 161), release("production", "1.4.0", 179)]]) {
     for (const localCode of [170, 180]) {
