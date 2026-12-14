@@ -15,7 +15,9 @@ import {
     planFocusFilterDelete,
     planFocusFilterMove,
     planFocusGroupChange,
+    planFocusSortChange,
     reconcileFocusReorderOrder,
+    resolveFocusPerspective,
     resolveFocusFilterState,
     selectFocusSavedFilters,
 } from './focus-controls';
@@ -99,21 +101,36 @@ describe('Focus controls', () => {
         expect(getFocusGroupByOptions(false)).not.toContain('priority');
     });
 
-    it('detaches a saved filter on any picker change, a sort or a grouping, and clears the sort with Clear', () => {
+    it('detaches a saved filter on any picker change, a sort or a grouping, and keeps the own sort through a saved filter and Clear (#1302)', () => {
         const saved: SavedFilter = { id: 's', name: 'S', view: 'focus', criteria: { contexts: ['@a'] }, sortBy: 'due', createdAt: 'x', updatedAt: 'x' };
-        const applied = applyFocusControlEdit({ state: DEFAULT_FOCUS_CONTROL_STATE, activeSavedFilter: null, effectiveSortBy: 'default' }, { type: 'applySavedFilter', id: 's' }, [saved])!;
-        expect(applied).toEqual({ filters: { ...EMPTY_LIST_FILTER_STATE, tokens: ['@a'] }, savedFilterId: 's', sortBy: 'due' });
+        const own = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'start' as const };
+        const applied = applyFocusControlEdit({ state: own, activeSavedFilter: null, effectiveSortBy: 'start' }, { type: 'applySavedFilter', id: 's' }, [saved])!;
+        expect(applied).toEqual({ filters: { ...EMPTY_LIST_FILTER_STATE, tokens: ['@a'] }, savedFilterId: 's', sortBy: 'start' });
         const resolved = { state: applied, activeSavedFilter: saved, effectiveSortBy: 'due' as const };
         expect(applyFocusControlEdit(resolved, { type: 'filter', edit: { type: 'toggleToken', value: '@b' } }, [saved])?.savedFilterId).toBeNull();
 
-        expect(applyFocusControlEdit(resolved, { type: 'sort', sortBy: 'due' }, [saved])).toEqual({ ...applied, savedFilterId: null });
-        expect(applyFocusControlEdit({ ...resolved, activeSavedFilter: null, state: { ...applied, savedFilterId: null } }, { type: 'sort', sortBy: 'due' }, [saved]))
-            .toEqual({ ...applied, savedFilterId: null });
-        expect(applyFocusControlEdit(resolved, { type: 'filter', edit: { type: 'clear' } }, [saved])).toEqual(DEFAULT_FOCUS_CONTROL_STATE);
+        expect(applyFocusControlEdit(resolved, { type: 'sort', sortBy: 'due' }, [saved])).toEqual({ ...applied, savedFilterId: null, sortBy: 'due' });
+        expect(applyFocusControlEdit({ ...resolved, effectiveSortBy: 'start', activeSavedFilter: null, state: { ...applied, savedFilterId: null } }, { type: 'sort', sortBy: 'due' }, [saved]))
+            .toEqual({ ...applied, savedFilterId: null, sortBy: 'due' });
+        expect(applyFocusControlEdit(resolved, { type: 'filter', edit: { type: 'clear' } }, [saved])).toEqual(own);
         expect(applyFocusControlEdit(resolved, { type: 'applySavedFilter', id: 'gone' }, [saved])).toBeNull();
         expect(planFocusGroupChange('context', { effectiveGroupBy: 'context', hasActiveSavedFilter: false, settings: {} })).toBeNull();
         expect(planFocusGroupChange('context', { effectiveGroupBy: 'context', hasActiveSavedFilter: true, settings: { gtd: { focusTaskLimit: 5 } } }))
             .toEqual({ settingsUpdate: { gtd: { focusTaskLimit: 5, focusGroupBy: 'context' } } });
+    });
+
+    it('keeps the Focus sort in synced GTD settings next to the grouping (#1302)', () => {
+        const perspective = (settings: Parameters<typeof resolveFocusPerspective>[0]['settings'], activeSavedFilter: SavedFilter | null = null) => resolveFocusPerspective({
+            activeSavedFilter, settings, hasActiveFilters: false, hasCurrentCriteria: false, activeSavedFilterId: activeSavedFilter?.id ?? null,
+        }).effectiveSortBy;
+        expect(perspective({ gtd: { focusSortBy: 'created-desc' } })).toBe('created-desc');
+        expect(perspective({ gtd: { focusSortBy: 'completed' } })).toBe('default');
+        expect(perspective({})).toBe('default');
+        const saved: SavedFilter = { id: 's', name: 'S', view: 'focus', criteria: {}, sortBy: 'due', createdAt: 'x', updatedAt: 'x' };
+        expect(perspective({ gtd: { focusSortBy: 'created-desc' } }, saved)).toBe('due');
+        expect(planFocusSortChange('due', { effectiveSortBy: 'due', hasActiveSavedFilter: false, settings: {} })).toBeNull();
+        expect(planFocusSortChange('start', { effectiveSortBy: 'due', hasActiveSavedFilter: false, settings: { gtd: { focusGroupBy: 'project' } } }))
+            .toEqual({ sortBy: 'start', settingsUpdate: { gtd: { focusGroupBy: 'project', focusSortBy: 'start' } } });
     });
 
     it('filters from an applied saved filter\'s own criteria and hides its location chip', () => {

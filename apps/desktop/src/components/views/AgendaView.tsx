@@ -16,7 +16,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -31,6 +31,7 @@ import { checkBudget } from '../../config/performanceBudgets';
 import { isTaskVisibleInArea, taskMatchesAreaFilterSelection, projectMatchesAreaFilterSelection } from '@mindwtr/core';
 import { useAreaVisibility } from '../../hooks/useVisibleTaskContext';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
+import { reportError } from '../../lib/report-error';
 import { PomodoroPanel } from './PomodoroPanel';
 import { AgendaFiltersPanel, type AgendaActiveFilterChip, type AgendaProjectFilterOption } from './agenda/AgendaFiltersPanel';
 import { AgendaHeader } from './agenda/AgendaHeader';
@@ -475,17 +476,17 @@ export function AgendaView() {
     const { t } = useLanguage();
     const { requestConfirmation, confirmModal } = useConfirmDialog();
     const localDayKey = useLocalDayKey();
-    const { showListDetails, focusGroupBy, setListOptions, collapseAllTaskDetails, setProjectView, showToast } = useUiStore((state) => ({
+    const { showListDetails, legacyFocusGroupBy, setListOptions, collapseAllTaskDetails, setProjectView, showToast } = useUiStore((state) => ({
         showListDetails: state.listOptions.showDetails,
-        focusGroupBy: state.listOptions.focusGroupBy,
+        legacyFocusGroupBy: state.listOptions.focusGroupBy,
         setListOptions: state.setListOptions,
         collapseAllTaskDetails: state.collapseAllTaskDetails,
         setProjectView: state.setProjectView,
         showToast: state.showToast,
     }));
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [focusSortBy, setFocusSortBy] = useState<SortField>(DEFAULT_FOCUS_SORT_BY);
-    const resetFocusSort = useCallback(() => setFocusSortBy(DEFAULT_FOCUS_SORT_BY), []);
+    const focusSortBy = normalizeFocusSortBy(settings?.gtd?.focusSortBy);
+    const focusGroupBy = normalizeAgendaGroupBy(settings?.gtd?.focusGroupBy ?? legacyFocusGroupBy);
     const [saveFilterPromptOpen, setSaveFilterPromptOpen] = useState(false);
     const [bulkOrganizeOpen, setBulkOrganizeOpen] = useState(false);
     const [tagPromptOpen, setTagPromptOpen] = useState(false);
@@ -576,7 +577,6 @@ export function AgendaView() {
         visibility: metadataFilterVisibility,
         savedFilters: savedFocusFilters,
         rawSavedFilters: settings?.savedFilters,
-        onClear: resetFocusSort,
     });
     const {
         anyDateRange,
@@ -810,19 +810,20 @@ export function AgendaView() {
     }, [setMatchMode]);
     const updateFocusSortBy = useCallback((value: SortField) => {
         unbindSavedFilter();
-        setFocusSortBy(value);
+        void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusSortBy: value } }))
+            .catch((error) => reportError('Failed to save Focus sort', error));
     }, [unbindSavedFilter]);
     const updateFocusGroupBy = useCallback((value: NextGroupBy) => {
         unbindSavedFilter();
-        setListOptions({ focusGroupBy: value });
-    }, [setListOptions, unbindSavedFilter]);
+        void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusGroupBy: value } }))
+            .catch((error) => reportError('Failed to save Focus grouping', error));
+    }, [unbindSavedFilter]);
     const applySavedFocusFilter = useCallback((filter: SavedFilter) => {
         if (activeSavedFilterId === filter.id) {
             clearAllFilters();
             return;
         }
         applySavedSelections(filter);
-        setFocusSortBy(filter.sortBy ?? DEFAULT_FOCUS_SORT_BY);
         setFiltersOpen(false);
     }, [activeSavedFilterId, applySavedSelections, clearAllFilters]);
     const handleSaveFilterConfirm = useCallback((name: string) => {

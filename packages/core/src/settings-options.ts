@@ -205,6 +205,7 @@ export const GTD_SYNCED_FIELD_KEYS = [
     'focusTaskLimit',
     'focusIncludeStartDates',
     'focusGroupBy',
+    'focusSortBy',
     'defaultProjectFlowMode',
     'naturalLanguageDates',
     'viewSections',

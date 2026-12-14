@@ -69,11 +69,9 @@ for (const theme of ['dark', 'light']) {
         const areaOption = page.locator('[role="option"][data-value="area"]');
         const areaLabel = await areaOption.innerText();
         await areaOption.click();
-        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr:list-options:v1') ?? '{}').focusGroupBy)).toBe('area');
+        await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') ?? '{}').settings?.gtd)).toMatchObject({ focusSortBy: 'due', focusGroupBy: 'area' });
         await page.reload();
-
-
-        await expect(focusSort).toContainText('Default');
+        await expect(focusSort).toContainText('Due date');
         await expect(focusGroup).toContainText(areaLabel);
         await expect(focusGroup).toHaveClass(/(?:^|\s)border-primary(?:\s|$)/);
         const data = await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') ?? '{}'));

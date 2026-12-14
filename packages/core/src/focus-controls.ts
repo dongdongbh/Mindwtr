@@ -135,14 +135,14 @@ export function getFocusProjectFilterLabel(projectId: string, projectById: Reado
 
 export function resolveFocusPerspective(input: {
     activeSavedFilter: SavedFilter | null;
-    sortBy: SortField;
+    sortBy?: SortField;
     settings: AppSettings | undefined;
     hasActiveFilters: boolean;
     hasCurrentCriteria: boolean;
     activeSavedFilterId: string | null;
 }): TaskPerspectiveFeatureState<SortField, FocusGroupBy> {
     return resolveTaskPerspectiveForFeatures({
-        sortBy: input.activeSavedFilter?.sortBy ?? input.sortBy,
+        sortBy: input.activeSavedFilter?.sortBy ?? input.sortBy ?? normalizeFocusSortBy(input.settings?.gtd?.focusSortBy),
         groupBy: normalizeFocusGroupBy(input.activeSavedFilter?.groupBy ?? normalizeFocusGroupBy(input.settings?.gtd?.focusGroupBy)),
         settings: input.settings,
         hasActiveFilters: input.hasActiveFilters,
@@ -152,9 +152,17 @@ export function resolveFocusPerspective(input: {
 }
 
 
-export function planFocusSortChange(next: SortField, current: { effectiveSortBy: SortField; hasActiveSavedFilter: boolean }): { sortBy: SortField } | null {
+export function normalizeFocusSortBy(value: unknown): SortField {
+    return FOCUS_SORT_OPTIONS.includes(value as SortField) ? value as SortField : DEFAULT_FOCUS_SORT_BY;
+}
+
+
+export function planFocusSortChange(
+    next: SortField,
+    current: { effectiveSortBy: SortField; hasActiveSavedFilter: boolean; settings?: AppSettings },
+): { sortBy: SortField; settingsUpdate: Pick<AppSettings, 'gtd'> } | null {
     if (next === current.effectiveSortBy && !current.hasActiveSavedFilter) return null;
-    return { sortBy: next };
+    return { sortBy: next, settingsUpdate: { gtd: { ...(current.settings?.gtd ?? {}), focusSortBy: next } } };
 }
 
 
@@ -519,7 +527,7 @@ export function applyFocusSavedFilter(state: FocusControlState, filter: SavedFil
             ...(selections.anyDateRange ? { anyDateRange: selections.anyDateRange } : {}),
         },
         savedFilterId: filter.id,
-        sortBy: filter.sortBy ?? DEFAULT_FOCUS_SORT_BY,
+        sortBy: state.sortBy,
     };
 }
 
@@ -533,7 +541,7 @@ export function applyFocusControlEdit(
     const { state } = resolved;
     switch (edit.type) {
         case 'filter': {
-            if (edit.edit.type === 'clear') return DEFAULT_FOCUS_CONTROL_STATE;
+            if (edit.edit.type === 'clear') return { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: state.sortBy };
             const preserved = { ...(resolved.activeSavedFilter
                 ? rawSavedFilters.find((filter) => filter.id === resolved.activeSavedFilter!.id)?.criteria ?? resolved.activeSavedFilter.criteria
                 : state.preservedCriteria) };

@@ -115,7 +115,10 @@ beforeEach(() => {
   storeState.deleteTask.mockClear();
   storeState.reorderFocusedTasks.mockReset();
   storeState.reorderFocusedTasks.mockResolvedValue({ success: true });
-  storeState.updateSettings.mockClear();
+  storeState.updateSettings.mockReset();
+  storeState.updateSettings.mockImplementation(async (update: Partial<AppSettings>) => {
+    storeState.settings = { ...storeState.settings, ...update };
+  });
   storeState.highlightTaskId = null;
   showToastMock.mockClear();
   openProjectScreenMock.mockClear();
@@ -2332,7 +2335,7 @@ describe('FocusScreen', () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 
-  it('treats a hidden Priority sort as All/default after Priorities is disabled', () => {
+  it('treats a hidden Priority sort as All/default after Priorities is disabled', async () => {
     storeState.settings = {
       appearance: {},
       features: { priorities: true },
@@ -2353,8 +2356,11 @@ describe('FocusScreen', () => {
     act(() => {
       findButtonByLabel(tree, 'Filters').props.onPress();
     });
-    act(() => {
+    await act(async () => {
       findButtonByText(tree, 'Priority').props.onPress();
+    });
+    act(() => {
+      tree.update(<FocusScreen />);
     });
     expect(() => findButtonByText(tree, 'Save')).not.toThrow();
     expect(findButtonByText(tree, 'All').props.accessibilityState.selected).toBe(false);
@@ -3238,7 +3244,7 @@ describe('FocusScreen', () => {
     expect(tree.root.findAllByProps({ testID: 'focus-reorder-list' })).toHaveLength(0);
   });
 
-  it('hides the reorder toggle when a non-default Focus sort is active', () => {
+  it('hides the reorder toggle when a non-default Focus sort is active', async () => {
     storeState.tasks = [
       makeTask('focus-a', { title: 'A', isFocusedToday: true, focusOrder: 0 }),
       makeTask('focus-b', { title: 'B', isFocusedToday: true, focusOrder: 1 }),
@@ -3255,8 +3261,11 @@ describe('FocusScreen', () => {
     act(() => {
       findButtonByLabel(tree, 'Filters').props.onPress();
     });
-    act(() => {
+    await act(async () => {
       findButtonByText(tree, 'due').props.onPress();
+    });
+    act(() => {
+      tree.update(<FocusScreen />);
     });
 
     expect(tree.root.findAllByProps({ testID: 'focus-reorder-toggle' })).toHaveLength(0);

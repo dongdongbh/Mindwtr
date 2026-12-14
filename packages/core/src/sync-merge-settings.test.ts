@@ -776,6 +776,22 @@ describe('sanitizeMergedSettingsForSync', () => {
         expect(merged.theme).toBe('dark');
         expect(merged.gtd?.focusTaskLimit).toBe(5);
     });
+
+    it('syncs the Focus sort with the GTD group and keeps the local one for an unknown value (#1302)', () => {
+        const local: Settings = stamp({ gtd: { focusSortBy: 'due' } }, 'gtd', OLDER);
+        const incoming: Settings = stamp({ gtd: { focusSortBy: 'created-desc' } }, 'gtd', NEWER);
+        expect(mergeSettingsForSync(local, incoming).gtd?.focusSortBy).toBe('created-desc');
+
+        const sanitized = sanitizeMergedSettingsForSync({ gtd: { focusSortBy: 'shuffle' as 'due' } }, local);
+        expect(sanitized.gtd?.focusSortBy).toBe('due');
+    });
+
+    it('keeps the local Focus sort when a newer GTD change comes from a device that does not know it (#1302)', () => {
+        const local: Settings = stamp({ gtd: { focusSortBy: 'due', focusTaskLimit: 5 } }, 'gtd', OLDER);
+        const incoming: Settings = stamp({ gtd: { focusTaskLimit: 7 } }, 'gtd', NEWER);
+        const merged = mergeSettingsForSync(local, incoming);
+        expect(merged.gtd).toMatchObject({ focusSortBy: 'due', focusTaskLimit: 7 });
+    });
 });
 
 

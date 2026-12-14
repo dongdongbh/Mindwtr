@@ -20814,7 +20814,7 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "focus-controls-close")
             XCTAssertFalse(app.buttons["focus-saved-task71-filter"].isSelected)
             boardTap(app, "focus-view-options")
-            XCTAssertTrue(app.buttons["focus-sort-due"].isSelected)
+            XCTAssertTrue(app.buttons["focus-sort-default"].isSelected)
         }
         for value in largest ? ["project", "tag", "none", "project"] : ["context", "energy", "priority", "person", "tag", "none", "project"] {
             focusGroupChoice(app, value)

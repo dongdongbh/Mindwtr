@@ -387,6 +387,7 @@ export interface GtdSettings {
     focusTaskLimit?: number;
     focusIncludeStartDates?: boolean;
     focusGroupBy?: FocusGroupBy;
+    focusSortBy?: SortField;
     focusGroupByDefaultsVersion?: number;
     defaultProjectFlowMode?: DefaultProjectFlowMode;
     viewSections?: Partial<Record<ViewSectionScope, ViewSectionDefinition[]>>;

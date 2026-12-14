@@ -273,7 +273,8 @@ describe('native host contract: Focus controls', () => {
         const host = await openHost('base');
         const controls = withFilters({}, { savedFilterId: 'sf-phone' });
         const view = value(host.getFocus({ limit: 1, controls: DEFAULT_FOCUS_CONTROL_STATE, controlEdit: { type: 'applySavedFilter', id: 'sf-phone' } }));
-        expect(view.controls.state).toMatchObject({ savedFilterId: 'sf-phone', sortBy: 'due' });
+        expect(view.controls.state).toMatchObject({ savedFilterId: 'sf-phone', sortBy: 'default' });
+        expect(view.controls.view.sort.options.find((option) => option.selected)?.value).toBe('due');
         const next = view.sections.find((section) => section.key === 'next')!;
 
         expect({ total: next.total, rowTotal: next.rowTotal, rows: next.rows.map((row) => row.id), groups: next.groups }).toEqual({
@@ -286,7 +287,20 @@ describe('native host contract: Focus controls', () => {
         });
 
         expect(host.getFocusSectionWindow({ key: 'next', offset: 0, limit: 1, revision: view.revision })).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
-        expect(view.controls.state).toEqual({ ...controls, filters: { ...controls.filters, tokens: ['@phone'] }, sortBy: 'due' });
+        expect(view.controls.state).toEqual({ ...controls, filters: { ...controls.filters, tokens: ['@phone'] }, sortBy: 'default' });
+    });
+
+    it('stores the Focus sort in synced settings and starts a fresh session with it (#1302)', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        const sorted = value(await host.setFocusSortBy({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'created-desc' }));
+        expect(sorted.controls).toMatchObject({ sortBy: 'created-desc', savedFilterId: null });
+        expect(useTaskStore.getState().settings.gtd?.focusSortBy).toBe('created-desc');
+        const fresh = value(host.getFocus({ limit: 1, controls: {} }));
+        expect(fresh.controls.state.sortBy).toBe('created-desc');
+        expect(fresh.controls.view.sort.options.find((option) => option.selected)?.value).toBe('created-desc');
+        expect(await host.setFocusSortBy({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'completed' as never }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
     it('keeps a read without controls flat after a stored grouping: each task once, sections and paging unchanged', async () => {
@@ -433,7 +447,7 @@ describe('native host contract: Focus controls', () => {
         const first = value(host.getFocus({
             limit: 1, controls: DEFAULT_FOCUS_CONTROL_STATE, controlEdit: { type: 'applySavedFilter', id: 'sf-phone' },
         }));
-        expect(first.controls.state).toMatchObject({ savedFilterId: 'sf-phone', sortBy: 'title' });
+        expect(first.controls.state).toMatchObject({ savedFilterId: 'sf-phone', sortBy: 'default' });
         expect(first.controls.view.sort.options.map((option) => option.value)).not.toContain('title');
         expect(value(host.getFocus({ limit: 1, controls: first.controls.state }))).toEqual(first);
         const page = value(host.getFocusSectionWindow({ key: 'next', offset: 1, limit: 1, revision: first.revision, controls: first.controls.state }));
@@ -445,7 +459,7 @@ describe('native host contract: Focus controls', () => {
         const office = first.controls.filterSheet.tokens.items.find((token) => token.value === '@office')!;
         const changed = value(host.getFocus({ limit: 100, controls: first.controls.state, controlEdit: office.edit }));
 
-        expect(changed.controls.state).toMatchObject({ savedFilterId: null, sortBy: 'title' });
+        expect(changed.controls.state).toMatchObject({ savedFilterId: null, sortBy: 'default' });
         expect(value(host.getFocus({ limit: 100, controls: changed.controls.state }))).toEqual(changed);
         expect(host.getFocusControlsList({ list: 'projects', offset: 0, limit: 100, revision: changed.revision, controls: changed.controls.state })).toMatchObject({ ok: true });
         const cleared = value(host.getFocus({ limit: 100, controls: changed.controls.state, controlEdit: changed.controls.filterSheet.clear.edit }));

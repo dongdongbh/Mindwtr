@@ -1,4 +1,4 @@
-import type { AiSettings, AppData, GtdSettings, SavedFilter, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings, TaskEditorFieldId } from './types';
+import type { AiSettings, AppData, GtdSettings, SavedFilter, SortField, SettingsSyncGroup, SettingsSyncPreferences, SupportPromptSettings, TaskEditorFieldId } from './types';
 import { mergeTaxonomyCatalog } from './taxonomy-catalog';
 import {
     AI_PROVIDER_VALUE_SET,
@@ -32,6 +32,7 @@ import { keepSavedFilters, normalizeSavedFilter, normalizeSavedFilters } from '.
 import { chooseDeterministicWinner } from './sync-signatures';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 import { normalizeExternalCalendarColor } from './external-calendar-colors';
+import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
 import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
 import { isDefaultTaskEditorHiddenList } from './task-editor-layout';
 import { logInfo } from './logger';
@@ -944,6 +945,16 @@ export const sanitizeMergedSettingsForSync = (
             };
             if (next.gtd.focusGroupBy === undefined) {
                 delete next.gtd.focusGroupBy;
+            }
+        }
+
+        if (next.gtd.focusSortBy !== undefined && !FOCUS_SORT_OPTIONS.includes(next.gtd.focusSortBy as SortField)) {
+            next.gtd = {
+                ...next.gtd,
+                focusSortBy: localSettings.gtd?.focusSortBy,
+            };
+            if (next.gtd.focusSortBy === undefined) {
+                delete next.gtd.focusSortBy;
             }
         }
 

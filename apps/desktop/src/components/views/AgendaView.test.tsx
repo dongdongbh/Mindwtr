@@ -2657,6 +2657,47 @@ describe('AgendaView', () => {
         });
     });
 
+    it('keeps the chosen Focus sort and group in synced settings across a remount and a saved filter toggle (#1302)', async () => {
+        useTaskStore.setState({
+            tasks: [],
+            _allTasks: [],
+            projects: [],
+            _allProjects: [],
+            areas: [],
+            _allAreas: [],
+            settings: {
+                savedFilters: [{
+                    id: 'filter-due',
+                    name: 'Due first',
+                    view: 'focus',
+                    criteria: {},
+                    sortBy: 'due',
+                    createdAt: nowIso,
+                    updatedAt: nowIso,
+                }],
+            },
+            highlightTaskId: null,
+        });
+
+        const first = renderAgenda();
+        selectToolbarOption('Sort', 'Start date', { getByRole: first.getByRole });
+        selectToolbarOption('Group', 'Project', { getByRole: first.getByRole });
+        await waitFor(() => {
+            expect(useTaskStore.getState().settings.gtd).toMatchObject({ focusSortBy: 'start', focusGroupBy: 'project' });
+        });
+        expect(useUiStore.getState().listOptions.focusGroupBy).toBe('none');
+        first.unmount();
+
+        const { getByRole } = renderAgenda();
+        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Start date');
+        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Project');
+        fireEvent.click(getByRole('button', { name: 'Due first' }));
+        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Due date');
+        fireEvent.click(getByRole('button', { name: 'Due first' }));
+        expect(getByRole('combobox', { name: 'Sort' })).toHaveTextContent('Start date');
+        expect(useTaskStore.getState().settings.gtd?.focusSortBy).toBe('start');
+    });
+
     it('treats a hidden Priority sort as Default after Priorities is disabled', async () => {
         useTaskStore.setState({
             tasks: [],

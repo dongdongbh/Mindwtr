@@ -5031,7 +5031,7 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(try ids(applied), ["focus-c", "focus-c"])
         XCTAssertEqual((try sheet(applied)["advancedChips"] as? [[String: Any]])?.count, 1)
         let appliedState = try XCTUnwrap(controls(applied)["state"] as? [String: Any])
-        XCTAssertEqual(appliedState["sortBy"] as? String, "title")
+        XCTAssertEqual(appliedState["sortBy"] as? String, "default")
         let titleRoundtrip = try await read(["limit": 50, "controls": appliedState])
         XCTAssertEqual(try json(titleRoundtrip), try json(applied))
         let titlePage = try object(await core.call("menuRead", argumentsJSON: json(["focusSection", json([
@@ -5045,7 +5045,7 @@ final class CoreHostTests: XCTestCase {
         let detached = try await apply(applied, XCTUnwrap(token(applied, "@office")["edit"]))
         let detachedState = try XCTUnwrap(controls(detached)["state"] as? [String: Any])
         XCTAssertTrue(detachedState["savedFilterId"] is NSNull)
-        XCTAssertEqual(detachedState["sortBy"] as? String, "title")
+        XCTAssertEqual(detachedState["sortBy"] as? String, "default")
         let detachedRoundtrip = try await read(["limit": 50, "controls": detachedState])
         XCTAssertEqual(try json(detachedRoundtrip), try json(detached))
         let clearedTitle = try await apply(detached, XCTUnwrap((sheet(detached)["clear"] as? [String: Any])?["edit"]))

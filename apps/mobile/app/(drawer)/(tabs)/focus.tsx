@@ -282,7 +282,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
   const [viewOptionsVisible, setViewOptionsVisible] = useState(false);
   const [deferPickerTask, setDeferPickerTask] = useState<Task | null>(null);
   const [deferPickerDate, setDeferPickerDate] = useState<Date>(() => getStartDateOffset(1));
-  const [focusSortBy, setFocusSortBy] = useState<SortField>(DEFAULT_FOCUS_SORT_BY);
   const [focusReorderMode, setFocusReorderMode] = useState(false);
   const [focusReorderDraft, setFocusReorderDraft] = useState<Task[]>([]);
   const [focusReorderPosition, setFocusReorderPosition] = useState<number | null>(null);
@@ -344,7 +343,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     (projectId: string) => getFocusProjectFilterLabel(projectId, projectById, t),
     [projectById, t],
   );
-  const resetFocusSortBy = useCallback(() => setFocusSortBy(DEFAULT_FOCUS_SORT_BY), []);
   const selections = useTaskFilterSelections({
     view: 'focus',
     t,
@@ -354,7 +352,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     retainTokens: tokenOptions,
     retainProjects: projectFilterOptionIds,
     getProjectLabel: getProjectFilterLabel,
-    onClear: resetFocusSortBy,
   });
   const {
     activeSavedFilter,
@@ -372,7 +369,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     canSavePerspective: canSaveFocusPerspective,
   } = resolveFocusPerspective({
     activeSavedFilter,
-    sortBy: focusSortBy,
     settings,
     hasActiveFilters: hasFilters,
     hasCurrentCriteria: selections.hasCurrentCriteria,
@@ -416,8 +412,12 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     });
     if (!plan) return;
     unbindSavedFilter();
-    setFocusSortBy(plan.sortBy);
-  }, [activeSavedFilter, effectiveFocusSortBy, unbindSavedFilter]);
+    void updateSettingsFromLatest((latest) => planFocusSortChange(nextSortBy, {
+      effectiveSortBy: effectiveFocusSortBy,
+      hasActiveSavedFilter: Boolean(activeSavedFilter),
+      settings: latest,
+    })?.settingsUpdate, { write: updateSettings, read: () => useTaskStore.getState().settings }).catch(() => undefined);
+  }, [activeSavedFilter, effectiveFocusSortBy, unbindSavedFilter, updateSettings]);
   const updateFocusGroupBy = useCallback((nextGroupBy: FocusGroupBy) => {
     const plan = planFocusGroupChange(nextGroupBy, {
       effectiveGroupBy: effectiveFocusGroupBy,
@@ -622,7 +622,6 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
   }, [deferPickerTask, deferTaskUntil]);
   const applySavedFocusFilter = useCallback((filter: SavedFilter) => {
     applySavedSelections(filter);
-    setFocusSortBy(filter.sortBy ?? DEFAULT_FOCUS_SORT_BY);
     setFiltersVisible(false);
   }, [applySavedSelections]);
   useEffect(() => {
