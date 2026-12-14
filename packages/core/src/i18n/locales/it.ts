@@ -828,6 +828,8 @@ export const itOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'anno/i',
         'recurrence.onLabel': 'Il',
         'recurrence.summaryOnDays': 'il {{days}}',
+        'recurrence.onlyInMonths': 'Solo in questi mesi',
+        'recurrence.summaryOnlyInMonths': 'Solo nei mesi: {{months}}',
         'recurrence.onDayOfMonth': 'Giorno {day}',
     "recurrence.lastDay": "Ultimo giorno",
     "recurrence.lastDayOfMonth": "Ultimo giorno del mese",

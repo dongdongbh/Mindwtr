@@ -785,6 +785,8 @@ export const nlOverrides: Record<string, string> = {
         'process.removeAction': 'Actie verwijderen',
         'recurrence.onLabel': 'Op',
         'recurrence.summaryOnDays': 'op {{days}}',
+        'recurrence.onlyInMonths': 'Alleen in deze maanden',
+        'recurrence.summaryOnlyInMonths': 'Alleen in {{months}}',
         'taskEdit.remindersSummaryOn': 'Herinneringen aan',
         'recurrence.ordinal.last': 'laatste',
         'recurrence.ordinal.fourth': 'vierde',

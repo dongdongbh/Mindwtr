@@ -747,6 +747,8 @@ export const ukOverrides: Record<string, string> = {
     "recurrence.yearUnit": "рік(и)",
     "recurrence.onLabel": "Увімкнено",
     "recurrence.summaryOnDays": "у {{days}}",
+    "recurrence.onlyInMonths": "Лише в ці місяці",
+    "recurrence.summaryOnlyInMonths": "Лише в місяці: {{months}}",
     "recurrence.onDayOfMonth": "День {day}",
     "recurrence.lastDay": "Останній день",
     "recurrence.lastDayOfMonth": "Останній день місяця",

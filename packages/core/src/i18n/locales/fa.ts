@@ -751,6 +751,8 @@ export const faOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'سال',
         'recurrence.onLabel': 'در',
         'recurrence.summaryOnDays': 'در {{days}}',
+        'recurrence.onlyInMonths': 'فقط در این ماه‌ها',
+        'recurrence.summaryOnlyInMonths': 'فقط در {{months}}',
         'recurrence.onDayOfMonth': 'روز {day}',
         'recurrence.lastDay': 'آخرین روز',
         'recurrence.lastDayOfMonth': 'آخرین روز ماه',

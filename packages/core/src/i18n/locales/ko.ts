@@ -742,6 +742,8 @@ export const koOverrides: Record<string, string> = {
         'recurrence.yearUnit': '년',
         'recurrence.onLabel': '날짜 지정',
         'recurrence.summaryOnDays': '{{days}}에',
+        'recurrence.onlyInMonths': '선택한 달에만',
+        'recurrence.summaryOnlyInMonths': '{{months}}에만',
         'recurrence.onDayOfMonth': '{day}일',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': '순서',

@@ -459,6 +459,7 @@ export type TaskDraftRecurrenceEdit =
 
     | { kind: 'until'; date: string }
     | { kind: 'strategy' }
+    | { kind: 'months'; months: number[] | undefined }
     | { kind: 'monthlyCustom'; custom: TaskEditorMonthlyCustom };
 
 const normalizeRecurrenceInterval = (value: number): number => (
@@ -481,6 +482,22 @@ export function getTaskDraftRecurrenceWeekdays(recurrence: RecurrenceRule | '', 
     if (recurrence !== 'weekly') return [];
     return (parseRRuleString(rrule).byDay ?? [])
         .filter((day): day is RecurrenceWeekday => WEEKDAY_ORDER.includes(day as RecurrenceWeekday));
+}
+
+
+export function canLimitRecurrenceMonths(recurrence: RecurrenceRule | ''): recurrence is 'daily' | 'weekly' | 'monthly' {
+    return recurrence === 'daily' || recurrence === 'weekly' || recurrence === 'monthly';
+}
+
+
+export function getTaskDraftRecurrenceMonths(recurrence: RecurrenceRule | '', rrule: string): number[] {
+    return canLimitRecurrenceMonths(recurrence) ? parseRRuleString(rrule).byMonth ?? [] : [];
+}
+
+
+export function toggleRecurrenceMonth(months: readonly number[], month: number): number[] {
+    if (!months.includes(month)) return [...months, month].sort((a, b) => a - b);
+    return months.length > 1 ? months.filter((value) => value !== month) : [...months];
 }
 
 
@@ -529,7 +546,7 @@ export function buildTaskEditorMonthlyCustomRRule(rrule: string, custom: TaskEdi
     const parsed = parseRRuleString(rrule);
     const intervalValue = Number(custom.interval);
     const interval = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 1;
-    const ends = { count: parsed.count, until: parsed.until };
+    const ends = { count: parsed.count, until: parsed.until, byMonth: parsed.byMonth };
 
     return custom.mode === 'nth'
         ? buildRRuleString('monthly', custom.weekday === 'WEEKDAY'
@@ -570,7 +587,12 @@ export function editTaskDraftRecurrence(
             if (edit.rule === rule) return current;
             if (!edit.rule) return { recurrence: '', recurrenceStrategy: 'strict', recurrenceRRule: '' };
             if (edit.rule === 'weekly') return build('weekly', { byDay: undefined, byMonthDay: undefined, interval: undefined });
-            return build(edit.rule, { byDay: undefined, byMonthDay: undefined, interval: sameRuleInterval(edit.rule) });
+            return build(edit.rule, {
+                byDay: undefined,
+                byMonthDay: undefined,
+                interval: sameRuleInterval(edit.rule),
+                ...(canLimitRecurrenceMonths(edit.rule) ? {} : { byMonth: undefined }),
+            });
         case 'weekdays':
             return build('weekly', { byDay: [...edit.weekdays], byMonthDay: undefined });
         case 'monthlyOnDay':
@@ -607,6 +629,8 @@ export function editTaskDraftRecurrence(
         }
         case 'until':
             return build(rule, { count: undefined, until: edit.date });
+        case 'months':
+            return canLimitRecurrenceMonths(rule) ? build(rule, { byMonth: edit.months }) : current;
         case 'strategy':
             return build(
                 rule,

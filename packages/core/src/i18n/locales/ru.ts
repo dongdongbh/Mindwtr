@@ -560,6 +560,8 @@ export const ruOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'год(а)',
         'recurrence.onLabel': 'На',
         'recurrence.summaryOnDays': 'по {{days}}',
+        'recurrence.onlyInMonths': 'Только в эти месяцы',
+        'recurrence.summaryOnlyInMonths': 'Только в месяцы: {{months}}',
         'recurrence.ordinal.first': 'Первый',
         'recurrence.ordinal.second': 'Второй',
         'recurrence.ordinal.third': 'Третий',

@@ -201,6 +201,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         recurrence: task.recurrence,
         t,
         formatDate: (value) => formatDate(value, 'P'),
+        locale: input.language,
     });
     const visibleAttachmentCount = (task.attachments ?? []).filter((attachment) => !attachment.deletedAt).length;
 

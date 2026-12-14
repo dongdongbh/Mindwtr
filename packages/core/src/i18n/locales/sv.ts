@@ -748,6 +748,8 @@ export const svOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'år',
         'recurrence.onLabel': 'På',
         'recurrence.summaryOnDays': 'på {{days}}',
+        'recurrence.onlyInMonths': 'Bara under dessa månader',
+        'recurrence.summaryOnlyInMonths': 'Bara i {{months}}',
         'recurrence.onDayOfMonth': 'Dag {day}',
         'recurrence.lastDay': 'Sista dagen',
         'recurrence.lastDayOfMonth': 'Sista dagen i månaden',

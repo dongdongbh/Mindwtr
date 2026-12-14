@@ -635,6 +635,8 @@ export const frOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'an(s)',
         'recurrence.onLabel': 'le',
         'recurrence.summaryOnDays': 'le {{days}}',
+        'recurrence.onlyInMonths': 'Uniquement ces mois-ci',
+        'recurrence.summaryOnlyInMonths': 'Uniquement en {{months}}',
         'recurrence.onDayOfMonth': 'Jour {day}',
         'recurrence.onNthWeekday': 'Le {ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': 'Rang',

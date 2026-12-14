@@ -758,6 +758,8 @@ export const en: Record<string, string> = {
         'recurrence.yearUnit': 'year(s)',
         'recurrence.onLabel': 'On',
         'recurrence.summaryOnDays': 'on {{days}}',
+        'recurrence.onlyInMonths': 'Only in these months',
+        'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
         'recurrence.onDayOfMonth': 'Day {day}',
         'recurrence.lastDay': 'Last day',
         'recurrence.lastDayOfMonth': 'Last day of the month',

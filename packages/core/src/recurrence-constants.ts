@@ -91,3 +91,15 @@ export const getLocalizedWeekdayButtons = (
         label: getLocalizedWeekdayLabel(weekday, locale, width),
     }));
 };
+
+const MONTH_SHORT_FALLBACK = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export const RECURRENCE_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+
+export const getLocalizedMonthLabel = (month: number, locale: string | undefined): string => {
+    try {
+        return new Intl.DateTimeFormat(locale || 'en', { month: 'short' }).format(new Date(2024, month - 1, 15, 12));
+    } catch {
+        return MONTH_SHORT_FALLBACK[month - 1] ?? String(month);
+    }
+};

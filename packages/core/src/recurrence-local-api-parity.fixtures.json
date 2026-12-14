@@ -413,6 +413,41 @@
     "localApiExpected": null
   },
   {
+    "name": "daily only in January defers on the local API instead of repeating all year",
+    "completedAt": "2027-01-31T12:00:00.000Z",
+    "previousStatus": "next",
+    "task": {
+      "id": "parity-daily-bymonth-defer",
+      "title": "Water the winter plants",
+      "status": "next",
+      "dueDate": "2027-01-31",
+      "recurrence": {
+        "rule": "daily",
+        "rrule": "FREQ=DAILY;BYMONTH=1"
+      },
+      "tags": [],
+      "contexts": [],
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "updatedAt": "2026-12-01T00:00:00.000Z"
+    },
+    "expected": {
+      "title": "Water the winter plants",
+      "status": "next",
+      "dueDate": "2028-01-01",
+      "recurrence": {
+        "rule": "daily",
+        "rrule": "FREQ=DAILY;BYMONTH=1",
+        "seriesId": "parity-daily-bymonth-defer"
+      },
+      "tags": [],
+      "contexts": [],
+      "isFocusedToday": false,
+      "createdAt": "2027-01-31T12:00:00.000Z",
+      "updatedAt": "2027-01-31T12:00:00.000Z"
+    },
+    "localApiExpected": null
+  },
+  {
     "kind": "action",
     "name": "complete a non-recurring task",
     "action": "complete",

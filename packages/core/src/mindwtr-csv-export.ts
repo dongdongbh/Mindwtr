@@ -36,6 +36,7 @@ const formatRecurrence = (task: Task): string => {
         parseRRuleString(recurrence.rrule ?? '').interval,
         {
             byMonthDay: recurrence.byMonthDay,
+            byMonth: parseRRuleString(recurrence.rrule ?? '').byMonth,
             weekStart: recurrence.weekStart,
             count: recurrence.count,
             until: recurrence.until,

@@ -761,6 +761,8 @@ export const jaOverrides: Record<string, string> = {
         'recurrence.yearUnit': '年',
         'recurrence.onLabel': '対象',
         'recurrence.summaryOnDays': '{{days}}',
+        'recurrence.onlyInMonths': 'この月のみ',
+        'recurrence.summaryOnlyInMonths': '{{months}}のみ',
         'recurrence.onDayOfMonth': '{day}日',
         'recurrence.lastDay': '月末',
         'recurrence.lastDayOfMonth': '毎月末日',

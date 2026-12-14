@@ -654,6 +654,8 @@ export const csOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'roků',
         'recurrence.onLabel': 'V',
         'recurrence.summaryOnDays': 'v {{days}}',
+        'recurrence.onlyInMonths': 'Jen v těchto měsících',
+        'recurrence.summaryOnlyInMonths': 'Jen v měsících {{months}}',
         'recurrence.onDayOfMonth': '{day}. den',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': 'Pořadí opakování',

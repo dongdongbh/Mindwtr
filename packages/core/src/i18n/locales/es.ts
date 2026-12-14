@@ -732,6 +732,8 @@ export const esOverrides: Record<string, string> = {
 'recurrence.yearUnit': "año(s)",
 'recurrence.onLabel': "El",
 'recurrence.summaryOnDays': "los {{days}}",
+'recurrence.onlyInMonths': "Solo en estos meses",
+'recurrence.summaryOnlyInMonths': "Solo en {{months}}",
 'recurrence.onDayOfMonth': "Día {day}",
 'recurrence.lastDay': "El último día",
 'recurrence.lastDayOfMonth': "El último día del mes",

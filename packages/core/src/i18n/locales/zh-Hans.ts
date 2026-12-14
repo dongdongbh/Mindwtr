@@ -775,6 +775,8 @@ export const zhHans: Record<string, string> = {
         'recurrence.yearUnit': '年',
         'recurrence.onLabel': '在',
         'recurrence.summaryOnDays': '{{days}}',
+        'recurrence.onlyInMonths': '仅在这些月份',
+        'recurrence.summaryOnlyInMonths': '仅在 {{months}}',
         'recurrence.onDayOfMonth': '每月第{day}天',
         'recurrence.lastDay': '最后一天',
         'recurrence.lastDayOfMonth': '每月最后一天',

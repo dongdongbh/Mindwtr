@@ -567,6 +567,8 @@ export const hiOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'साल',
         'recurrence.onLabel': 'पर',
         'recurrence.summaryOnDays': '{{days}} को',
+        'recurrence.onlyInMonths': 'केवल इन महीनों में',
+        'recurrence.summaryOnlyInMonths': 'केवल {{months}} में',
         'recurrence.ordinal.first': 'पहला',
         'recurrence.ordinal.second': 'दूसरा',
         'recurrence.ordinal.third': 'तीसरा',

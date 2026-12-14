@@ -558,6 +558,8 @@ export const ptOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'ano(s)',
         'recurrence.onLabel': 'Sobre',
         'recurrence.summaryOnDays': 'em {{days}}',
+        'recurrence.onlyInMonths': 'Apenas nestes meses',
+        'recurrence.summaryOnlyInMonths': 'Apenas em {{months}}',
         'recurrence.onDayOfMonth': 'Dia {day}',
         'recurrence.onNthWeekday': 'O {ordinal} {weekday}',
         'recurrence.ordinal.first': 'Primeiro',

@@ -749,6 +749,8 @@ export const daOverrides: Record<string, string> = {
     'recurrence.yearUnit': 'år',
     'recurrence.onLabel': 'På',
     'recurrence.summaryOnDays': 'på {{days}}',
+    'recurrence.onlyInMonths': 'Kun i disse måneder',
+    'recurrence.summaryOnlyInMonths': 'Kun i {{months}}',
     'recurrence.onDayOfMonth': 'Dag {day}',
     'recurrence.lastDay': 'Sidste dag',
     'recurrence.lastDayOfMonth': 'Sidste dag i måneden',

@@ -361,6 +361,12 @@ describe('serializeMindwtrCsv', () => {
             imported: { rule: 'monthly', byDay: ['-1FR'], strategy: 'fluid', rrule: 'FREQ=MONTHLY;BYDAY=-1FR' },
         },
         {
+            name: 'weekly only in chosen months (#1664)',
+            recurrence: { rule: 'weekly', byDay: ['SA'], rrule: 'FREQ=WEEKLY;BYMONTH=1,7;BYDAY=SA' },
+            cell: 'FREQ=WEEKLY;BYMONTH=1,7;BYDAY=SA',
+            imported: { rule: 'weekly', byDay: ['SA'], rrule: 'FREQ=WEEKLY;BYMONTH=1,7;BYDAY=SA' },
+        },
+        {
             name: 'every other year',
             recurrence: { rule: 'yearly', rrule: 'FREQ=YEARLY;INTERVAL=2' },
             cell: 'FREQ=YEARLY;INTERVAL=2',

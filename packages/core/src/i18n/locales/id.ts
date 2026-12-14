@@ -744,6 +744,8 @@ export const idOverrides: Record<string, string> = {
     'recurrence.yearUnit': 'tahun',
     'recurrence.onLabel': 'Pada',
     'recurrence.summaryOnDays': 'pada {{days}}',
+    'recurrence.onlyInMonths': 'Hanya pada bulan-bulan ini',
+    'recurrence.summaryOnlyInMonths': 'Hanya pada {{months}}',
     'recurrence.onDayOfMonth': 'Tanggal {day}',
     'recurrence.lastDay': 'Hari terakhir',
     'recurrence.lastDayOfMonth': 'Hari terakhir bulan',

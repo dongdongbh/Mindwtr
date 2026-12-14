@@ -574,6 +574,8 @@ export const arOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'سنوات',
         'recurrence.onLabel': 'على',
         'recurrence.summaryOnDays': 'في {{days}}',
+        'recurrence.onlyInMonths': 'فقط في هذه الأشهر',
+        'recurrence.summaryOnlyInMonths': 'فقط في {{months}}',
         'recurrence.ordinal.first': 'أولاً',
         'recurrence.ordinal.second': 'ثانية',
         'recurrence.ordinal.third': 'ثالث',

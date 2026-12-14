@@ -736,6 +736,8 @@ export const huOverrides: Record<string, string> = {
     'recurrence.yearUnit': 'év',
     'recurrence.onLabel': 'Ekkor',
     'recurrence.summaryOnDays': 'ekkor: {{days}}',
+    'recurrence.onlyInMonths': 'Csak ezekben a hónapokban',
+    'recurrence.summaryOnlyInMonths': 'Csak ezekben a hónapokban: {{months}}',
     'recurrence.onDayOfMonth': '{day}. nap',
     'recurrence.lastDay': 'Utolsó nap',
     'recurrence.lastDayOfMonth': 'A hónap utolsó napja',

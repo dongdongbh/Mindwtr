@@ -626,6 +626,8 @@ export const deOverrides: Record<string, string> = {
         'recurrence.yearUnit': 'Jahr(e)',
         'recurrence.onLabel': 'Am',
         'recurrence.summaryOnDays': 'am {{days}}',
+        'recurrence.onlyInMonths': 'Nur in diesen Monaten',
+        'recurrence.summaryOnlyInMonths': 'Nur in den Monaten {{months}}',
         'recurrence.onDayOfMonth': 'Tag {day}',
         'recurrence.onNthWeekday': 'Dem {ordinal} {weekday}',
         'recurrence.ordinal.first': 'Ersten',

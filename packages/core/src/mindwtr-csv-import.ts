@@ -423,7 +423,7 @@ type MindwtrCsvRowSource = {
 };
 
 
-const SUPPORTED_RRULE_KEYS = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'COUNT', 'UNTIL', 'WKST']);
+const SUPPORTED_RRULE_KEYS = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY', 'BYMONTH', 'COUNT', 'UNTIL', 'WKST']);
 const UNSUPPORTED_RECURRENCE_SAMPLE_LIMIT = 3;
 
 const parseRecurrenceCell = (

@@ -4,6 +4,8 @@ import { safeFormatDate, safeParseDate } from './date';
 import { generateUUID as uuidv4 } from './uuid';
 import { computeRelativeStartTime } from './task-relative-start';
 import { logInfo } from './logger';
+import { formatI18nTemplate } from './i18n';
+import { getLocalizedMonthLabel } from './recurrence-constants';
 import { isTaskActionable } from './task-status';
 import type { Recurrence, RecurrenceByDay, RecurrenceRule, RecurrenceStrategy, RecurrenceWeekday, Task, TaskStatus, ChecklistItem, Attachment } from './types';
 
@@ -31,6 +33,7 @@ type ParsedRRule = {
     rule?: RecurrenceRule;
     byDay?: RecurrenceByDay[];
     byMonthDay?: number[];
+    byMonth?: number[];
     bySetPos?: number;
     interval?: number;
     weekStart?: RecurrenceWeekday;
@@ -40,6 +43,7 @@ type ParsedRRule = {
 
 type BuildRRuleOptions = {
     byMonthDay?: number[];
+    byMonth?: number[];
     bySetPos?: number;
     weekStart?: RecurrenceWeekday;
     count?: number;
@@ -55,6 +59,7 @@ type FormatRecurrenceLabelOptions = {
     recurrence: Task['recurrence'];
     t: (key: string) => string;
     formatDate?: (value: string) => string;
+    locale?: string;
 };
 
 const getSeriesIdFromRRule = (rrule: string | undefined): string | undefined => {
@@ -151,6 +156,15 @@ const normalizeMonthDays = (days?: string[] | null): number[] | undefined => {
     return unique.length > 0 ? unique : undefined;
 };
 
+const normalizeRecurrenceMonths = (months?: readonly (string | number)[] | null): number[] | undefined => {
+    if (!months || months.length === 0) return undefined;
+    const valid = months
+        .map((month) => Number(month))
+        .filter((month) => Number.isInteger(month) && month >= 1 && month <= 12);
+    const unique = Array.from(new Set(valid)).sort((a, b) => a - b);
+    return unique.length > 0 ? unique : undefined;
+};
+
 const normalizeAnchorDay = (value: unknown): number | undefined => {
     if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
     const day = Math.floor(value);
@@ -208,6 +222,7 @@ const parseRRuleSelectors = (rrule: string): Omit<ParsedRRule, 'until'> => {
     const freq = tokens.FREQ ? RRULE_FREQ_MAP[tokens.FREQ.toUpperCase()] : undefined;
     const byDay = tokens.BYDAY ? normalizeWeekdays(tokens.BYDAY.split(',')) : undefined;
     const byMonthDay = tokens.BYMONTHDAY ? normalizeMonthDays(tokens.BYMONTHDAY.split(',')) : undefined;
+    const byMonth = tokens.BYMONTH ? normalizeRecurrenceMonths(tokens.BYMONTH.split(',')) : undefined;
     const rawSetPos = tokens.BYSETPOS ? Number(tokens.BYSETPOS) : undefined;
     const bySetPos = rawSetPos && Number.isInteger(rawSetPos) && Math.abs(rawSetPos) <= 366
         ? rawSetPos
@@ -219,6 +234,7 @@ const parseRRuleSelectors = (rrule: string): Omit<ParsedRRule, 'until'> => {
         rule: freq,
         byDay,
         byMonthDay,
+        byMonth,
         bySetPos,
         interval: interval && interval > 0 ? interval : undefined,
         weekStart,
@@ -351,6 +367,10 @@ export function buildRRuleString(
     if (interval && interval > 1) {
         parts.push(`INTERVAL=${interval}`);
     }
+    const months = normalizeRecurrenceMonths(options.byMonth);
+    if (months) {
+        parts.push(`BYMONTH=${months.join(',')}`);
+    }
     const normalizedDays = normalizeWeekdays(byDay as string[] | null);
     if (normalizedDays && normalizedDays.length > 0) {
         if (rule === 'weekly') {
@@ -394,6 +414,7 @@ const EDITABLE_RRULE_TOKEN_KEYS = new Set([
     'INTERVAL',
     'BYDAY',
     'BYMONTHDAY',
+    'BYMONTH',
     'BYSETPOS',
     'COUNT',
     'WKST',
@@ -417,6 +438,7 @@ export function editRRuleString(
     const byMonthDay = hasRRuleEditOverride(overrides, 'byMonthDay')
         ? overrides.byMonthDay
         : parsed.byMonthDay;
+    const byMonth = hasRRuleEditOverride(overrides, 'byMonth') ? overrides.byMonth : parsed.byMonth;
     const bySetPos = hasRRuleEditOverride(overrides, 'bySetPos')
         ? overrides.bySetPos
         : hasRRuleEditOverride(overrides, 'byDay') || hasRRuleEditOverride(overrides, 'byMonthDay')
@@ -429,6 +451,7 @@ export function editRRuleString(
     const until = hasRRuleEditOverride(overrides, 'until') ? overrides.until : parsed.until;
     const edited = buildRRuleString(rule, byDay, interval, {
         byMonthDay,
+        byMonth,
         bySetPos,
         count,
         weekStart,
@@ -538,6 +561,12 @@ function getRecurrenceByMonthDay(value: Task['recurrence']): number[] | undefine
     return undefined;
 }
 
+function getRecurrenceByMonth(value: Task['recurrence']): number[] | undefined {
+    return value && typeof value === 'object' && value.rrule
+        ? parseRRuleSelectors(value.rrule).byMonth
+        : undefined;
+}
+
 function getRecurrenceBySetPos(value: Task['recurrence']): number | undefined {
     return value && typeof value === 'object' && value.rrule
         ? parseRRuleSelectors(value.rrule).bySetPos
@@ -609,7 +638,17 @@ export function formatRecurrenceCountLabel(
     return `${t('recurrence.endsAfterCount')} ${progress}${count} ${t('recurrence.occurrenceUnit')}`;
 }
 
-export function formatRecurrenceLabel({ recurrence, t, formatDate }: FormatRecurrenceLabelOptions): string {
+export function formatRecurrenceMonthsLabel(
+    months: readonly number[],
+    t: (key: string) => string,
+    locale: string | undefined,
+): string {
+    return formatI18nTemplate(t('recurrence.summaryOnlyInMonths'), {
+        months: months.map((month) => getLocalizedMonthLabel(month, locale)).join(', '),
+    });
+}
+
+export function formatRecurrenceLabel({ recurrence, t, formatDate, locale }: FormatRecurrenceLabelOptions): string {
     const rule = getRecurrenceRule(recurrence);
     if (!rule) return '';
 
@@ -619,6 +658,7 @@ export function formatRecurrenceLabel({ recurrence, t, formatDate }: FormatRecur
     const count = getRecurrenceCountValue(recurrence);
     const completed = getRecurrenceCompletedOccurrencesValue(recurrence);
     const bySetPos = getRecurrenceBySetPos(recurrence);
+    const byMonth = getRecurrenceByMonth(recurrence);
     const ordinalKey = ({ 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' } as Record<number, string>)[bySetPos ?? 0];
     const weekdayPosition = rule === 'monthly' && ordinalKey && isMonthlyWeekdaySet(getRecurrenceByDay(recurrence))
         ? t('recurrence.onNthWeekday')
@@ -641,6 +681,7 @@ export function formatRecurrenceLabel({ recurrence, t, formatDate }: FormatRecur
             ? `${t('recurrence.repeatEvery')} ${interval} ${t(unitKey)}`
             : undefined,
         weekdayPosition,
+        byMonth ? formatRecurrenceMonthsLabel(byMonth, t, locale) : undefined,
         until ? `${t('recurrence.endsOnDate')} ${(formatDate ?? ((value: string) => safeFormatDate(value, 'P')))(until)}` : undefined,
         count ? formatRecurrenceCountLabel(count, completed, t) : undefined,
     ].filter(Boolean).join(' · ');
@@ -931,6 +972,20 @@ function nextMonthlyByMonthDay(base: Date, byMonthDay: number[], interval: numbe
     return addMonths(base, safeInterval);
 }
 
+const MONTH_LIMITED_MAX_STEPS = 4000;
+
+function nextYearlyByMonth(base: Date, months: number[], interval: number, anchorDay: number): Date {
+    const safeInterval = interval > 0 ? interval : 1;
+    for (let yearOffset = 0; ; yearOffset += safeInterval) {
+        const year = base.getFullYear() + yearOffset;
+        for (const month of months) {
+            const day = Math.min(anchorDay, getLastDayOfMonth(year, month - 1));
+            const candidate = buildDateWithTime(year, month - 1, day, base);
+            if (candidate > base) return candidate;
+        }
+    }
+}
+
 function nextIsoFrom(
     baseIso: string | undefined,
     rule: RecurrenceRule,
@@ -942,19 +997,33 @@ function nextIsoFrom(
     searchBase?: Date,
     anchorDay?: number,
     bySetPos?: number,
+    byMonth?: number[],
 ): string | undefined {
     const parsed = safeParseDate(baseIso);
     const formatBase = parsed || fallbackBase;
     const base = searchBase ?? formatBase;
     const effectiveByDay = byDay && byDay.length > 0 ? byDay : undefined;
     const effectiveByMonthDay = byMonthDay && byMonthDay.length > 0 ? byMonthDay : undefined;
-    let nextDate = rule === 'weekly' && effectiveByDay
-        ? nextWeeklyByDay(base, effectiveByDay, interval, weekStart)
-        : rule === 'monthly' && effectiveByDay
-            ? nextMonthlyByDay(base, effectiveByDay, interval, bySetPos)
-            : rule === 'monthly' && effectiveByMonthDay
-                ? nextMonthlyByMonthDay(base, effectiveByMonthDay, interval, bySetPos)
-                : addInterval(base, rule, interval, anchorDay ?? formatBase.getDate());
+    const effectiveAnchorDay = anchorDay ?? formatBase.getDate();
+    const stepFrom = (from: Date): Date => (
+        rule === 'weekly' && effectiveByDay
+            ? nextWeeklyByDay(from, effectiveByDay, interval, weekStart)
+            : rule === 'monthly' && effectiveByDay
+                ? nextMonthlyByDay(from, effectiveByDay, interval, bySetPos)
+                : rule === 'monthly' && effectiveByMonthDay
+                    ? nextMonthlyByMonthDay(from, effectiveByMonthDay, interval, bySetPos)
+                    : addInterval(from, rule, interval, effectiveAnchorDay)
+    );
+    const months = byMonth && byMonth.length > 0 ? byMonth : undefined;
+    let nextDate = months && rule === 'yearly'
+        ? nextYearlyByMonth(base, months, interval, effectiveAnchorDay)
+        : stepFrom(base);
+    if (months && rule !== 'yearly') {
+        for (let steps = 0; !months.includes(nextDate.getMonth() + 1); steps += 1) {
+            if (steps >= MONTH_LIMITED_MAX_STEPS) return undefined;
+            nextDate = stepFrom(nextDate);
+        }
+    }
 
 
     const isDateOnly = !!baseIso && /^\d{4}-\d{2}-\d{2}$/.test(baseIso);
@@ -979,17 +1048,18 @@ function nextFluidIsoFrom(
     byMonthDay?: number[],
     weekStart?: RecurrenceWeekday,
     bySetPos?: number,
+    byMonth?: number[],
 ): string | undefined {
     const hasByDay = !!byDay && byDay.length > 0;
     const hasByMonthDay = !!byMonthDay && byMonthDay.length > 0;
     const dayAligned = (rule === 'weekly' && hasByDay)
         || (rule === 'monthly' && (hasByDay || hasByMonthDay));
     if (!dayAligned || interval <= 1) {
-        return nextIsoFrom(baseIso, rule, fallbackBase, byDay, interval, byMonthDay, weekStart, undefined, undefined, bySetPos);
+        return nextIsoFrom(baseIso, rule, fallbackBase, byDay, interval, byMonthDay, weekStart, undefined, undefined, bySetPos, byMonth);
     }
     const base = safeParseDate(baseIso) || fallbackBase;
     const shiftedBase = rule === 'weekly' ? addWeeks(base, interval - 1) : addMonths(base, interval - 1);
-    return nextIsoFrom(baseIso, rule, fallbackBase, byDay, 1, byMonthDay, weekStart, shiftedBase, undefined, bySetPos);
+    return nextIsoFrom(baseIso, rule, fallbackBase, byDay, 1, byMonthDay, weekStart, shiftedBase, undefined, bySetPos, byMonth);
 }
 
 const preserveDateOnlyFormat = (
@@ -1106,10 +1176,11 @@ function projectStrictIsoFrom(
     weekStart?: RecurrenceWeekday,
     anchorDay?: number,
     bySetPos?: number,
+    byMonth?: number[],
 ): ProjectedIsoResult {
     const parsedBase = safeParseDate(baseIso);
     const safeInterval = interval > 0 ? interval : 1;
-    const hasComplexCalendarRule = Boolean(byDay?.length) || Boolean(byMonthDay?.length);
+    const hasComplexCalendarRule = Boolean(byDay?.length) || Boolean(byMonthDay?.length) || Boolean(byMonth?.length);
     let skippedSteps = 0;
     let fastForwardedBaseIso = baseIso;
 
@@ -1157,6 +1228,7 @@ function projectStrictIsoFrom(
         undefined,
         anchorDay,
         bySetPos,
+        byMonth,
     );
     if (!nextIso) return { iso: undefined, steps: 0 };
 
@@ -1164,8 +1236,9 @@ function projectStrictIsoFrom(
     for (let guard = 0; guard < 1000; guard += 1) {
         const parsedNext = safeParseDate(nextIso);
         if (!parsedNext || parsedNext > projectionBase) break;
-        const followingIso = nextIsoFrom(nextIso, rule, projectionBase, byDay, interval, byMonthDay, weekStart, undefined, anchorDay, bySetPos);
-        if (!followingIso || followingIso === nextIso) break;
+        const followingIso = nextIsoFrom(nextIso, rule, projectionBase, byDay, interval, byMonthDay, weekStart, undefined, anchorDay, bySetPos, byMonth);
+        if (!followingIso) return emptyProjectedIsoResult();
+        if (followingIso === nextIso) break;
         nextIso = followingIso;
         steps += 1;
     }
@@ -1197,6 +1270,7 @@ function projectFluidIsoFrom(
     byMonthDay?: number[],
     weekStart?: RecurrenceWeekday,
     bySetPos?: number,
+    byMonth?: number[],
 ): ProjectedIsoResult {
     const { baseIso: fluidBaseIso, fallbackBase: fluidFallbackBase } = resolveFluidRecurrenceBase(
         baseIso,
@@ -1204,7 +1278,7 @@ function projectFluidIsoFrom(
         projectionBase,
     );
     let nextIso = preserveDateOnlyFormat(
-        nextFluidIsoFrom(fluidBaseIso, rule, fluidFallbackBase, byDay, interval, byMonthDay, weekStart, bySetPos),
+        nextFluidIsoFrom(fluidBaseIso, rule, fluidFallbackBase, byDay, interval, byMonthDay, weekStart, bySetPos, byMonth),
         baseIso,
     );
     if (!nextIso) return emptyProjectedIsoResult();
@@ -1218,7 +1292,8 @@ function projectFluidIsoFrom(
     const safeInterval = interval > 0 ? interval : 1;
     const canFastForwardByCalendarDays = (rule === 'daily' || rule === 'weekly')
         && !byDay?.length
-        && !byMonthDay?.length;
+        && !byMonthDay?.length
+        && !byMonth?.length;
     if (canFastForwardByCalendarDays) {
         const calendarDayNumber = (date: Date) => (
             Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000
@@ -1250,10 +1325,11 @@ function projectFluidIsoFrom(
 
     for (let guard = 0; guard < 1000 && parsedNext && parsedNext <= catchUpBase; guard += 1) {
         const followingIso = preserveDateOnlyFormat(
-            nextFluidIsoFrom(nextIso, rule, parsedNext, byDay, safeInterval, byMonthDay, weekStart, bySetPos),
+            nextFluidIsoFrom(nextIso, rule, parsedNext, byDay, safeInterval, byMonthDay, weekStart, bySetPos, byMonth),
             baseIso,
         );
-        if (!followingIso || followingIso === nextIso) break;
+        if (!followingIso) return emptyProjectedIsoResult();
+        if (followingIso === nextIso) break;
         nextIso = followingIso;
         parsedNext = safeParseDate(nextIso);
         steps += 1;
@@ -1270,12 +1346,20 @@ function projectUnscheduledStart(
     byMonthDay?: number[],
     weekStart?: RecurrenceWeekday,
     bySetPos?: number,
+    byMonth?: number[],
 ): ProjectedIsoResult {
     const seedIso = format(projectionBase, 'yyyy-MM-dd');
-    if (rule === 'daily') return { iso: seedIso, steps: 1 };
+    if (rule === 'daily') {
+        const iso = byMonth?.length
+            ? nextIsoFrom(seedIso, rule, projectionBase, undefined, 1, undefined, undefined, addDays(projectionBase, -1),
+                undefined, undefined, byMonth)
+            : seedIso;
+        return iso ? { iso, steps: 1 } : emptyProjectedIsoResult();
+    }
     if (rule === 'weekly' && normalizeWeeklyByDay(byDay)?.length) {
 
-        const iso = nextIsoFrom(seedIso, rule, projectionBase, byDay, 1, undefined, weekStart, addDays(projectionBase, -1));
+        const iso = nextIsoFrom(seedIso, rule, projectionBase, byDay, 1, undefined, weekStart, addDays(projectionBase, -1),
+            undefined, undefined, byMonth);
         return iso ? { iso, steps: 1 } : emptyProjectedIsoResult();
     }
 
@@ -1283,7 +1367,7 @@ function projectUnscheduledStart(
         return emptyProjectedIsoResult();
     }
 
-    const iso = nextIsoFrom(seedIso, rule, projectionBase, byDay, interval, byMonthDay, weekStart, undefined, undefined, bySetPos);
+    const iso = nextIsoFrom(seedIso, rule, projectionBase, byDay, interval, byMonthDay, weekStart, undefined, undefined, bySetPos, byMonth);
     return iso ? { iso, steps: 1 } : emptyProjectedIsoResult();
 }
 
@@ -1319,6 +1403,7 @@ function projectNextRecurringOccurrenceFields(
     const byDay = getRecurrenceByDay(task.recurrence);
     const byMonthDay = getRecurrenceByMonthDay(task.recurrence);
     const bySetPos = getRecurrenceBySetPos(task.recurrence);
+    const byMonth = getRecurrenceByMonth(task.recurrence);
     const interval = getRecurrenceInterval(task.recurrence);
     const weekStart = getRecurrenceWeekStart(task.recurrence);
 
@@ -1337,10 +1422,11 @@ function projectNextRecurringOccurrenceFields(
                 byMonthDay,
                 weekStart,
                 bySetPos,
+                byMonth,
             );
         }
         return projectStrictIsoFrom(baseIso, rule, getStrictCatchUpBoundary(field, baseIso, projectionBase),
-            byDay, interval, byMonthDay, weekStart, anchors[field], bySetPos);
+            byDay, interval, byMonthDay, weekStart, anchors[field], bySetPos, byMonth);
     };
 
     const hasScheduleFields = Boolean(baseTask.startTime || baseTask.dueDate || baseTask.reviewAt);
@@ -1353,6 +1439,7 @@ function projectNextRecurringOccurrenceFields(
             byMonthDay,
             weekStart,
             bySetPos,
+            byMonth,
         );
         return nextStart.iso
             ? { startTime: nextStart.iso, dueDate: undefined, reviewAt: undefined, steps: nextStart.steps }
@@ -1469,6 +1556,7 @@ export function createCurrentRecurringCalendarTask(
         getRecurrenceByMonthDay(task.recurrence),
         getRecurrenceWeekStart(task.recurrence),
         getRecurrenceBySetPos(task.recurrence),
+        getRecurrenceByMonth(task.recurrence),
     );
     if (!currentStart.iso) return null;
     if (shouldStopAtUntil(currentStart.iso, getRecurrenceUntilValue(task.recurrence))) return null;
@@ -1811,6 +1899,7 @@ export function projectNextRecurringTask(
     const byDay = getRecurrenceByDay(task.recurrence);
     const byMonthDay = getRecurrenceByMonthDay(task.recurrence);
     const bySetPos = getRecurrenceBySetPos(task.recurrence);
+    const byMonth = getRecurrenceByMonth(task.recurrence);
     const interval = getRecurrenceInterval(task.recurrence);
     const weekStart = getRecurrenceWeekStart(task.recurrence);
     const until = getRecurrenceUntilValue(task.recurrence);
@@ -1838,6 +1927,7 @@ export function projectNextRecurringTask(
                     byMonthDay,
                     weekStart,
                     bySetPos,
+                    byMonth,
                 )
                 : nextIsoFrom(
                     sourceAnchorIso,
@@ -1850,6 +1940,7 @@ export function projectNextRecurringTask(
                     undefined,
                     recurrenceAnchorDays[anchorField!],
                     bySetPos,
+                    byMonth,
                 ),
             sourceAnchorIso,
         )
@@ -1894,6 +1985,7 @@ export function projectNextRecurringTask(
                 weekStart,
                 recurrenceAnchorDays[anchorField],
                 bySetPos,
+                byMonth,
             ).iso;
             if (caughtUpAnchor) {
                 nextAnchorIso = preserveDateOnlyFormat(caughtUpAnchor, sourceAnchorIso);
@@ -1917,12 +2009,12 @@ export function projectNextRecurringTask(
             nextRelativeStartOffset = undefined;
         }
     }
-    if (!nextStartTime && !nextDueDate && !nextReviewAt) {
+    if (!anchorField && !nextStartTime && !nextDueDate && !nextReviewAt) {
 
 
         const completedAtDatePart = /^\d{4}-\d{2}-\d{2}/.exec(completedAtIso)?.[0]
             ?? format(completedAtDate, 'yyyy-MM-dd');
-        nextStartTime = nextFluidIsoFrom(completedAtDatePart, rule, completedAtDate, byDay, interval, byMonthDay, weekStart, bySetPos);
+        nextStartTime = nextFluidIsoFrom(completedAtDatePart, rule, completedAtDate, byDay, interval, byMonthDay, weekStart, bySetPos, byMonth);
     }
 
     const nextOccurrenceAnchor = nextDueDate ?? nextStartTime ?? nextReviewAt;
@@ -1944,7 +2036,7 @@ export function projectNextRecurringTask(
     const rruleUntilToken = formatUntilToken(until);
     const rruleText = task.recurrence && typeof task.recurrence === 'object' && task.recurrence.rrule
         ? buildRRuleString(rule, byDay, interval, {
-            byMonthDay, bySetPos, weekStart, count: getRecurrenceCountValue(task.recurrence), until,
+            byMonthDay, byMonth, bySetPos, weekStart, count: getRecurrenceCountValue(task.recurrence), until,
         })
         : undefined;
     return {
@@ -2015,6 +2107,7 @@ export function buildNextRecurringTask(
     const byDay = getRecurrenceByDay(task.recurrence);
     const byMonthDay = getRecurrenceByMonthDay(task.recurrence);
     const bySetPos = getRecurrenceBySetPos(task.recurrence);
+    const byMonth = getRecurrenceByMonth(task.recurrence);
     const interval = getRecurrenceInterval(task.recurrence);
     const weekStart = getRecurrenceWeekStart(task.recurrence);
     const count = getRecurrenceCountValue(task.recurrence);
@@ -2038,12 +2131,13 @@ export function buildNextRecurringTask(
     }
     if (!until && projection.until !== null) throw new Error('Invalid recurrence UNTIL projection');
     if (recurrence?.rrule) {
-        const base = buildRRuleString(rule, byDay, interval, { byMonthDay, bySetPos, weekStart, count });
+        const base = buildRRuleString(rule, byDay, interval, { byMonthDay, byMonth, bySetPos, weekStart, count });
         const expected = projection.until?.rruleUntilToken ? `${base};UNTIL=${projection.until.rruleUntilToken}` : base;
         if (projection.rruleText !== expected) throw new Error('Invalid recurrence RRULE projection');
     } else if (projection.rruleText !== undefined) throw new Error('Unexpected recurrence RRULE projection');
 
     const candidate = projection.candidate;
+    if (byMonth && !candidate.startTime && !candidate.dueDate && !candidate.reviewAt) return null;
     if (candidate.relativeStartOffset !== undefined
         && JSON.stringify(candidate.relativeStartOffset) !== JSON.stringify(task.relativeStartOffset)) {
         throw new Error('Invalid recurrence relative start offset');
@@ -2180,6 +2274,19 @@ export function createNextRecurringTask(
             scope: 'recurrence',
             category: 'storage',
             context: { releaseCheck: 'v1.3.3/monthly-weekday-position', position: getRecurrenceBySetPos(task.recurrence) },
+        });
+    }
+    const byMonth = getRecurrenceByMonth(task.recurrence);
+    if (byMonth) {
+        logInfo('Month-limited recurrence advanced', {
+            scope: 'recurrence',
+            category: 'storage',
+            context: {
+                releaseCheck: 'v1.4.1/recurrence-only-in-months',
+                rule: getRecurrenceRule(task.recurrence) ?? 'none',
+                monthCount: byMonth.length,
+                outcome: next ? 'advanced' : 'ended',
+            },
         });
     }
     if (next && getRecurrenceStrategy(task.recurrence) === 'fluid') {
