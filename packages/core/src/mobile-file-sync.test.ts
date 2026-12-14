@@ -1467,6 +1467,39 @@ describe('File Sync encryption after a transition cut off mid-write', () => {
             .toEqual([['.mindwtr-et-q-mvn0-1-old', 'plain leftover']]);
     });
 
+    for (const transition of ['enable', 'disable', 'change'] as const) {
+        it(`finishes ${transition} beside a format 1 moved-aside attachment and keeps that copy as it was`, async () => {
+            const run = seeded();
+            if (transition !== 'enable') expect(await run.enable()).toBe('ok');
+            const material = await deriveSyncKeyMaterial(PHRASE, new Uint8Array(16).fill(7), CHEAP_KDF);
+            const legacy = await encryptSyncArtifact(encodeText('older generation'), material, defaultSyncCryptoPrimitives,
+                { kind: 'attachment', cloudKey: 'attachments/.mindwtr-et-q-mvn0-1-old' });
+            legacy[6] = 1;
+            expect(inspectSyncArtifact(legacy)).toMatchObject({ kind: 'encrypted', formatVersion: 1 });
+            run.folder.add(run.attachmentsDir, '.mindwtr-et-q-mvn0-1-old', legacy.slice());
+
+            const leftovers = captureLeftoverLines();
+            const result = transition === 'enable' ? await run.enable() : transition === 'disable' ? await disable(run) : await change(run);
+            expect(result).toBe('ok');
+            expect(run.named('.mindwtr-et-q-').map((doc) => [doc.name, doc.bytes])).toEqual([['.mindwtr-et-q-mvn0-1-old', legacy]]);
+            expect(leftovers.map(({ context }) => context)).toEqual([expect.objectContaining({
+                operation: transition === 'change' ? 'change-passphrase' : transition, keptAside: 1,
+            })]);
+        });
+    }
+
+    it('keeps refusing a format 1 attachment that is not a moved-aside copy', async () => {
+        const run = seeded();
+        expect(await run.enable()).toBe('ok');
+        const material = await deriveSyncKeyMaterial(PHRASE, new Uint8Array(16).fill(7), CHEAP_KDF);
+        const legacy = await encryptSyncArtifact(encodeText('older generation'), material, defaultSyncCryptoPrimitives,
+            { kind: 'attachment', cloudKey: 'attachments/notes.txt' });
+        legacy[6] = 1;
+        run.folder.add(run.attachmentsDir, 'notes.txt', legacy.slice());
+        expect(await change(run)).not.toBe('ok');
+        expect(run.folder.named(run.attachmentsDir).filter((doc) => doc.name === 'notes.txt').map((doc) => doc.bytes)).toEqual([legacy]);
+    });
+
     it('keeps a moved-aside copy of a moved-aside copy when a Change passphrase rewrap of it was cut off, and the retry finishes', async () => {
         const run = seeded();
         expect(await run.enable()).toBe('ok');

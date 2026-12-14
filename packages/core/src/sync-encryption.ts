@@ -348,7 +348,13 @@ async function triesDecrypt(bytes: Uint8Array, key: Uint8Array, prims: SyncCrypt
     }
 }
 
+const isLegacyEncryptedArtifact = (bytes: Uint8Array): boolean => {
+    const header = inspectSyncArtifact(bytes);
+    return header.kind === 'encrypted' && header.formatVersion === 1;
+};
+
 async function triesDecryptEntry(bytes: Uint8Array, key: Uint8Array, prims: SyncCryptoPrimitives, entry: SyncEncryptionRemoteEntry): Promise<boolean> {
+    if (entry.leftover && isLegacyEncryptedArtifact(bytes)) return false;
     return await triesDecrypt(bytes, key, prims, entryContext(entry))
         || (entry.sealedAsTarget !== undefined && await triesDecrypt(bytes, key, prims, entry.sealedAsTarget));
 }
