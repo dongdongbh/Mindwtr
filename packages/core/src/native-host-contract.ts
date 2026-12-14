@@ -61,10 +61,13 @@ import { configureDateFormatting, createDateFormatter, hasTimeComponent, normali
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes } from './schedule-utils';
 import { WEEKDAY_ORDER } from './recurrence-constants';
 import {
+    canLimitRecurrenceMonths,
     editTaskDraftRecurrence,
     getTaskDraftDateEdit,
+    getTaskDraftRecurrenceMonths,
     getTaskDraftRecurrenceWeekdays,
     getTaskDraftRelativeStartEdit,
+    getTaskEditorRecurrenceDefaultMonth,
     getTaskEditorRecurrenceDefaultUntil,
     parseRecurrenceIntervalInput,
     parseTaskEditorTimeEstimate,
@@ -72,6 +75,7 @@ import {
     setTaskDraftDate,
     setTaskDraftReviewTime,
     setTaskDraftTime,
+    toggleRecurrenceMonth,
     type TaskDraftRecurrenceEdit,
     type TaskEditorDateField,
     type TaskEditorMonthlyCustom,
@@ -916,6 +920,8 @@ export type NativeTaskDraftRecurrenceEdit =
     | { kind: 'interval'; text: string }
 
     | { kind: 'weekday'; day: RecurrenceWeekday }
+    | { kind: 'month'; month: number }
+    | { kind: 'limitMonths'; enabled: boolean }
     | { kind: 'monthlyCustom'; custom: TaskEditorMonthlyCustom; intervalText?: string };
 
 const EDITOR_DATE_FIELDS: readonly string[] = ['startTime', 'dueDate', 'reviewAt'];
@@ -952,7 +958,7 @@ const readTaskDraft = (value: unknown, source?: Task): TaskDraft | null => {
     )) ? draft : null;
 };
 
-const readRecurrenceEdit = (value: unknown, draft: TaskDraft): TaskDraftRecurrenceEdit | null => {
+const readRecurrenceEdit = (value: unknown, draft: TaskDraft, context: { task: Task; now: Date }): TaskDraftRecurrenceEdit | null => {
     if (!isObjectRecord(value)) return null;
     switch (value.kind) {
         case 'rule':
@@ -969,6 +975,19 @@ const readRecurrenceEdit = (value: unknown, draft: TaskDraft): TaskDraftRecurren
                 kind: 'weekdays',
                 weekdays: weekdays.includes(day) ? weekdays.filter((entry) => entry !== day) : [...weekdays, day],
             };
+        }
+        case 'month': {
+            if (!Number.isSafeInteger(value.month) || (value.month as number) < 1 || (value.month as number) > 12) return null;
+            const months = getTaskDraftRecurrenceMonths(draft.recurrence, draft.recurrenceRRule);
+            if (!canLimitRecurrenceMonths(draft.recurrence) && months.length === 0) return null;
+            return { kind: 'months', months: toggleRecurrenceMonth(months, value.month as number) };
+        }
+        case 'limitMonths': {
+            if (!isBoolean(value.enabled)) return null;
+            const months = getTaskDraftRecurrenceMonths(draft.recurrence, draft.recurrenceRRule);
+            if (!canLimitRecurrenceMonths(draft.recurrence) && months.length === 0) return null;
+            if (!value.enabled) return { kind: 'months', months: undefined };
+            return { kind: 'months', months: months.length > 0 ? months : [getTaskEditorRecurrenceDefaultMonth(draft, context.task, context.now)] };
         }
         case 'monthlyOnDay':
         case 'strategy':
@@ -1046,7 +1065,7 @@ const applyNativeTaskDraftEdit = (
             return withPatch(patch);
         }
         case 'recurrence': {
-            const recurrenceEdit = readRecurrenceEdit(edit.edit, draft);
+            const recurrenceEdit = readRecurrenceEdit(edit.edit, draft, context);
             if (!recurrenceEdit) return null;
             return withPatch(editTaskDraftRecurrence(draft, recurrenceEdit, {
                 weekdays: getTaskDraftRecurrenceWeekdays(draft.recurrence, draft.recurrenceRRule),

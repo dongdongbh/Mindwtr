@@ -17,7 +17,7 @@ import {
 } from './date';
 import { tFallback } from './i18n';
 import { buildRRuleString, editRRuleString, getProjectedRecurringTaskCalendarDate, isMonthlyWeekdaySet, MONTHLY_WEEKDAYS, parseRRuleString, RECURRENCE_INTERVAL_MAX, type RRuleEditOverrides } from './recurrence';
-import { getLocalizedWeekdayButtons, getLocalizedWeekdayLabels, WEEKDAY_ORDER } from './recurrence-constants';
+import { getLocalizedMonthLabel, getLocalizedWeekdayButtons, getLocalizedWeekdayLabels, RECURRENCE_MONTHS, WEEKDAY_ORDER } from './recurrence-constants';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { normalizeDueReminderLeadMinutes, normalizeStartReminderLeadMinutes, resolveTaskReminderDate, REPEAT_REMINDER_INTERVAL_OPTIONS } from './schedule-utils';
 import type { TaskDraft } from './task-draft';
@@ -688,6 +688,39 @@ export function getTaskEditorRecurrenceDetails(input: {
         until,
         untilLabel: formatTaskEditorDate(until, formatDate, input.t('common.notSet')),
     };
+}
+
+
+export type TaskEditorMonthLimit = {
+    shown: boolean;
+    enabled: boolean;
+    months: Array<{ month: number; label: string; longLabel: string; selected: boolean; lastChosen: boolean }>;
+};
+
+export function getTaskEditorMonthLimit(
+    language: string | undefined,
+    draft: Pick<TaskDraft, 'recurrence' | 'recurrenceRRule'>,
+): TaskEditorMonthLimit {
+    const selected = getTaskDraftRecurrenceMonths(draft.recurrence, draft.recurrenceRRule);
+    return {
+        shown: canLimitRecurrenceMonths(draft.recurrence) || selected.length > 0,
+        enabled: selected.length > 0,
+        months: RECURRENCE_MONTHS.map((month) => ({
+            month,
+            label: getLocalizedMonthLabel(month, language),
+            longLabel: getLocalizedMonthLabel(month, language, 'long'),
+            selected: selected.includes(month),
+            lastChosen: selected.length === 1 && selected[0] === month,
+        })),
+    };
+}
+
+export function getTaskEditorRecurrenceDefaultMonth(
+    draft: Pick<TaskDraft, 'dueDate' | 'startTime'>,
+    task: Pick<Task, 'dueDate' | 'startTime'> | null,
+    now: Date,
+): number {
+    return (safeParseDate(draft.dueDate || draft.startTime || task?.dueDate || task?.startTime) ?? now).getMonth() + 1;
 }
 
 

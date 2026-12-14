@@ -44,6 +44,7 @@ import {
     getTaskEditorReminders,
     getTaskEditorTimeEstimate,
     formatTaskEditorDate,
+    getTaskEditorMonthLimit,
     getTaskEditorWeekdayButtons,
     isTaskEditorTimeSpentEnabled,
     parseTaskEditorTimeSpent,
@@ -614,6 +615,7 @@ export type TaskEditorModel = {
             calendarPreviewHint: string;
             weekdays: ReturnType<typeof getTaskEditorWeekdayButtons>;
             monthlyCustom: TaskEditorMonthlyCustom;
+            monthLimit: ReturnType<typeof getTaskEditorMonthLimit>;
         };
         reminders: TaskEditorReminders;
         timeEstimate: TaskEditorTimeEstimate;
@@ -923,6 +925,7 @@ export function buildTaskEditorModel(input: TaskEditorModelInput): TaskEditorMod
                     getTaskDraftRecurrenceWeekdays(draft.recurrence, draft.recurrenceRRule),
                 ),
                 monthlyCustom: getTaskEditorMonthlyCustom(draft.recurrenceRRule, anchorDate),
+                monthLimit: getTaskEditorMonthLimit(input.language, draft),
             },
             reminders: getTaskEditorReminders(draft, t, input.settings),
             timeEstimate: getTaskEditorTimeEstimate(draft.timeEstimate, t),

@@ -2539,6 +2539,76 @@ describe('native host contract', () => {
                 expect(lastWeekday.fields.recurrence.monthlyCustom).toMatchObject({ mode: 'nth', ordinal: '-1', weekday: 'WEEKDAY' });
             });
 
+            it('limits a repeat to chosen months through the native month controls (#1664)', async () => {
+                freezeClock();
+                const host = await activateEditor([editTask({
+                    dueDate: '2026-07-06', recurrence: { rule: 'weekly', strategy: 'strict', rrule: 'FREQ=WEEKLY;BYDAY=MO' },
+                })]);
+                const draft = openDraft(host);
+                const recurrence = (value: NativeTaskDraftRecurrenceEdit, from = draft) => {
+                    const result = host.editTaskDraft({ id: 'edit', draft: from, edit: { type: 'recurrence', edit: value }, displayValues: true });
+                    if (!result.ok) throw new Error(result.error.message);
+                    return result.value;
+                };
+                const selected = (model: ReturnType<typeof recurrence>) => model.fields.recurrence.monthLimit.months
+                    .filter((month) => month.selected).map((month) => month.month);
+
+                const open = edited(host, draft).fields.recurrence.monthLimit;
+                expect(open).toMatchObject({ shown: true, enabled: false });
+                expect(open.months).toHaveLength(12);
+                expect(open.months[6]).toEqual({ month: 7, label: 'Jul', longLabel: 'July', selected: false, lastChosen: false });
+
+                const july = recurrence({ kind: 'limitMonths', enabled: true });
+                expect(july.draft.recurrenceRRule).toBe('FREQ=WEEKLY;BYMONTH=7;BYDAY=MO');
+                expect(july.fields.recurrence.monthLimit.enabled).toBe(true);
+                expect(july.fields.recurrence.monthLimit.months[6]).toMatchObject({ selected: true, lastChosen: true });
+                expect(july.displayValues?.recurrence.text).toBe('Weekly · Only in Jul');
+                expect(recurrence({ kind: 'limitMonths', enabled: true }, july.draft).draft.recurrenceRRule).toBe('FREQ=WEEKLY;BYMONTH=7;BYDAY=MO');
+                expect(recurrence({ kind: 'month', month: 7 }, july.draft).draft.recurrenceRRule).toBe('FREQ=WEEKLY;BYMONTH=7;BYDAY=MO');
+
+                const summer = recurrence({ kind: 'month', month: 8 }, july.draft);
+                expect(selected(summer)).toEqual([7, 8]);
+                expect(summer.fields.recurrence.monthLimit.months[6].lastChosen).toBe(false);
+                expect(selected(recurrence({ kind: 'month', month: 7 }, summer.draft))).toEqual([8]);
+                expect(recurrence({ kind: 'limitMonths', enabled: false }, summer.draft).draft.recurrenceRRule).toBe('FREQ=WEEKLY;BYDAY=MO');
+                expect(recurrence({ kind: 'rule', rule: 'monthly' }, summer.draft).draft.recurrenceRRule).toBe('FREQ=MONTHLY;BYMONTH=7,8');
+
+                const yearly = recurrence({ kind: 'rule', rule: 'yearly' });
+                expect(yearly.fields.recurrence.monthLimit.shown).toBe(false);
+                const none = recurrence({ kind: 'rule', rule: '' });
+                for (const from of [yearly.draft, none.draft]) {
+                    for (const edit of [{ kind: 'limitMonths', enabled: true }, { kind: 'month', month: 7 }]) {
+                        expect(host.editTaskDraft({ id: 'edit', draft: from, edit: { type: 'recurrence', edit } }))
+                            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+                    }
+                }
+
+                let everyMonth = july;
+                for (const month of [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12]) everyMonth = recurrence({ kind: 'month', month }, everyMonth.draft);
+                expect(everyMonth.draft.recurrenceRRule).toBe('FREQ=WEEKLY;BYDAY=MO');
+                expect(everyMonth.fields.recurrence.monthLimit).toMatchObject({ shown: true, enabled: false });
+
+                for (const month of [0, 13, 1.5, '7']) {
+                    expect(host.editTaskDraft({ id: 'edit', draft, edit: { type: 'recurrence', edit: { kind: 'month', month } } }))
+                        .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+                }
+                expect(host.editTaskDraft({ id: 'edit', draft, edit: { type: 'recurrence', edit: { kind: 'limitMonths', enabled: 'yes' } } }))
+                    .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+            });
+
+            it('shows the months of an imported yearly rule so they can be removed (#1664)', async () => {
+                freezeClock();
+                const host = await activateEditor([editTask({
+                    dueDate: '2026-03-10', recurrence: { rule: 'yearly', strategy: 'strict', rrule: 'FREQ=YEARLY;BYMONTH=3,9' },
+                })]);
+                const draft = openDraft(host);
+                const limit = edited(host, draft).fields.recurrence.monthLimit;
+                expect(limit).toMatchObject({ shown: true, enabled: true });
+                expect(limit.months.filter((month) => month.selected).map((month) => month.month)).toEqual([3, 9]);
+                expect(edited(host, draft, { type: 'recurrence', edit: { kind: 'limitMonths', enabled: false } }).draft.recurrenceRRule)
+                    .toBe('FREQ=YEARLY');
+            });
+
             it('saves the custom monthly dialog choices as RN stores them, with the interval as typed (#1271)', async () => {
                 const originalTz = process.env.TZ;
                 const cases: Array<{ tz?: string; storedRRule?: string; dueDate: string; custom: TaskEditorMonthlyCustom; intervalText: string; rrule: string; next: string }> = [
