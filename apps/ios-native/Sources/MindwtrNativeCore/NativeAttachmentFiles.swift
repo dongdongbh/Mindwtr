@@ -1544,7 +1544,8 @@ final class NativeAttachmentFiles {
     #if DEBUG
     private static func statFields(_ value: stat) -> String {
         "dev=\(value.st_dev) ino=\(value.st_ino) size=\(value.st_size) mtime=\(value.st_mtimespec.tv_sec).\(value.st_mtimespec.tv_nsec) "
-            + "ctime=\(value.st_ctimespec.tv_sec).\(value.st_ctimespec.tv_nsec) mode=\(String(value.st_mode, radix: 8)) nlink=\(value.st_nlink)"
+            + "ctime=\(value.st_ctimespec.tv_sec).\(value.st_ctimespec.tv_nsec) mode=\(String(value.st_mode, radix: 8)) nlink=\(value.st_nlink) "
+            + "flags=\(String(value.st_flags, radix: 16)) uid=\(value.st_uid) gid=\(value.st_gid) gen=\(value.st_gen)"
     }
     private static func extendedAttributeNames(_ fd: Int32) -> String {
         let size = Darwin.flistxattr(fd, nil, 0, 0)
@@ -1553,7 +1554,7 @@ final class NativeAttachmentFiles {
         let read = Darwin.flistxattr(fd, &buffer, size, 0)
         guard read > 0 else { return "unreadable(\(errno))" }
         let names = buffer[..<read].split(separator: 0).map { String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
-        return "[" + names.joined(separator: ",") + "]"
+        return "[" + names.map { "\($0)=\(Darwin.fgetxattr(fd, $0, nil, 0, 0, 0))B" }.joined(separator: ",") + "]"
     }
     static func logStatChange(_ site: String, _ before: stat, _ after: stat, fd: Int32) {
         NSLog("NativeAttachmentFiles stat check failed at %@: before %@; after %@; xattrs %@",
