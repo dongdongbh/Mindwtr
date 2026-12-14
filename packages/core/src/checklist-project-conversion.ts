@@ -199,7 +199,10 @@ export function createChecklistProjectConversionActions({ set, get, debouncedSav
         if (command.options) logInfo('Task made into a project with typed next actions', { scope: 'store', category: 'storage', force: true,
             context: { releaseCheck: 'v1.4.1/task-to-project-next-actions', operation: undo ? 'undo' : 'convert',
                 typedActions: command.options.nextActions.length, checklistActions: command.tasks.length - command.options.nextActions.length,
-                projectDatesSet: Boolean(command.options.project), projectAttachments: command.project.attachments?.length ?? 0 } });
+                projectDatesSet: Boolean(command.options.project) } });
+        if (!undo) logInfo('Project made from a task got its attachments', { scope: 'store', category: 'storage', force: true,
+            context: { releaseCheck: 'v1.4.1/task-to-project-attachments', conversion: command.options ? 'typed' : 'checklist',
+                projectAttachments: command.project.attachments?.length ?? 0 } });
         return { success: true, id: undo ? command.source.id : command.project.id };
     };
     return { convertChecklistToProject: command => run(command, false), undoChecklistToProject: command => run(command, true) };

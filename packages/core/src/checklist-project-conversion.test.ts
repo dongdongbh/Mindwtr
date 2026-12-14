@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as logger from './logger';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { checklistProjectBlockReason, prepareChecklistProjectConversion, type ProjectConversionOptions } from './checklist-project-conversion';
 import { runAttachmentCleanupLifecycle, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
@@ -300,6 +301,19 @@ describe('task to project review fixes', () => {
             .toMatchObject({ parentKind: 'project', parentID: command.project.id, attachmentID: projectCopy.id });
         const deleted = await cleanup(bothGone);
         expect(deleted).toMatchObject({ local: [file.uri, file.uri], remote: [file.cloudKey] });
+    });
+    it('logs how many attachments the project got on both the typed and the plain checklist path', async () => {
+        const info = vi.spyOn(logger, 'logInfo');
+        const copies = () => info.mock.calls.filter(([message]) => message === 'Project made from a task got its attachments')
+            .map(([, options]) => options?.context);
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        await convertItem({ ...inboxItem({ status: 'next', attachments: [file, { ...file, id: 'att2', uri: '/data/two.pdf' }] }), id: 'plain',
+            checklist: [{ id: 'c', title: 'Step', isCompleted: false }] }, undefined, 'Plain project');
+        expect(copies()).toEqual([
+            { releaseCheck: 'v1.4.1/task-to-project-attachments', conversion: 'typed', projectAttachments: 1 },
+            { releaseCheck: 'v1.4.1/task-to-project-attachments', conversion: 'checklist', projectAttachments: 2 },
+        ]);
+        info.mockRestore();
     });
     it('skips blank checklist rows when the caller chose the next actions', () => {
         const item = inboxItem({ checklist: [{ id: 'c1', title: 'Step', isCompleted: false }, { id: 'c2', title: '  ', isCompleted: false }] });
