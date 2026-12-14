@@ -2128,6 +2128,7 @@ export const esOverrides: Record<string, string> = {
 'search.showingFirst': "Mostrando {shown} de {total} resultados",
 'search.saveSearch': "Guardar búsqueda",
 'search.saveSearchPrompt': "Dale un nombre a esta búsqueda",
+'search.savedWithoutFilters': "Guardada sin estos filtros: {filters}",
 'search.savedSearches': "Búsquedas guardadas",
 'search.noSavedSearches': "Todavía no hay búsquedas guardadas.",
 'search.sortUseGlobal': 'Usar ajuste global ({sort})',

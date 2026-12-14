@@ -2166,6 +2166,7 @@ export const faOverrides: Record<string, string> = {
         'search.showingFirst': 'نمایش {shown} از {total} نتیجه',
         'search.saveSearch': 'ذخیره جستجو',
         'search.saveSearchPrompt': 'نامی برای این جستجو انتخاب کنید',
+        'search.savedWithoutFilters': 'بدون این فیلترها ذخیره شد: {filters}',
         'search.savedSearches': 'جستجوهای ذخیره‌شده',
         'search.noSavedSearches': 'هنوز جستجوی ذخیره‌شده‌ای نیست.',
         'search.sortUseGlobal': 'استفاده از تنظیم سراسری ({sort})',

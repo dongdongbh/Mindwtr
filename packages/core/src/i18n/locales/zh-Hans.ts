@@ -2052,6 +2052,7 @@ export const zhHans: Record<string, string> = {
         'search.showingFirst': '显示前 {shown} 条，共 {total} 条结果',
         'search.saveSearch': '保存搜索',
         'search.saveSearchPrompt': '为此搜索命名',
+        'search.savedWithoutFilters': '已保存，但未包含这些筛选条件：{filters}',
         'search.savedSearches': '已保存的搜索',
         'search.noSavedSearches': '暂无已保存的搜索。',
         'search.sortUseGlobal': '使用全局设置（{sort}）',

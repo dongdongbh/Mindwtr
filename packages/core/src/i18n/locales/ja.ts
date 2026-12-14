@@ -2192,6 +2192,7 @@ export const jaOverrides: Record<string, string> = {
         'search.showingFirst': '{total}件中{shown}件を表示',
         'search.saveSearch': '検索条件を保存',
         'search.saveSearchPrompt': 'この検索に名前を付ける',
+        'search.savedWithoutFilters': '次のフィルターを除いて保存しました: {filters}',
         'search.savedSearches': '保存した検索',
         'search.noSavedSearches': '保存した検索はまだありません。',
         'search.sortUseGlobal': 'グローバル設定を使用（{sort}）',

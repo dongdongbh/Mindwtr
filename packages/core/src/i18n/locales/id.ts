@@ -2162,6 +2162,7 @@ export const idOverrides: Record<string, string> = {
     'search.showingFirst': 'Menampilkan {shown} dari {total} hasil',
     'search.saveSearch': 'Simpan Pencarian',
     'search.saveSearchPrompt': 'Beri nama pencarian ini',
+    'search.savedWithoutFilters': 'Disimpan tanpa filter berikut: {filters}',
     'search.savedSearches': 'Pencarian Tersimpan',
     'search.noSavedSearches': 'Belum ada pencarian tersimpan.',
     'search.sortUseGlobal': 'Gunakan pengaturan global ({sort})',

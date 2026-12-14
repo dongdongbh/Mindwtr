@@ -2238,6 +2238,7 @@ export const daOverrides: Record<string, string> = {
     'search.showingFirst': 'Viser {shown} af {total} resultater',
     'search.saveSearch': 'Gem søgning',
     'search.saveSearchPrompt': 'Navngiv denne søgning',
+    'search.savedWithoutFilters': 'Gemt uden disse filtre: {filters}',
     'search.savedSearches': 'Gemte søgninger',
     'search.noSavedSearches': 'Ingen gemte søgninger endnu.',
     'search.sortUseGlobal': 'Brug global indstilling ({sort})',

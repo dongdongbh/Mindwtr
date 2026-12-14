@@ -2161,6 +2161,7 @@ export const svOverrides: Record<string, string> = {
         'search.showingFirst': 'Visar {shown} av {total} resultat',
         'search.saveSearch': 'Spara sökning',
         'search.saveSearchPrompt': 'Namnge den här sökningen',
+        'search.savedWithoutFilters': 'Sparad utan dessa filter: {filters}',
         'search.savedSearches': 'Sparade sökningar',
         'search.noSavedSearches': 'Inga sparade sökningar än.',
         'search.sortUseGlobal': 'Använd global inställning ({sort})',

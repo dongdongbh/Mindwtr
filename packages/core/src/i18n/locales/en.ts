@@ -2194,6 +2194,7 @@ export const en: Record<string, string> = {
         'search.showingFirst': 'Showing {shown} of {total} results',
         'search.saveSearch': 'Save Search',
         'search.saveSearchPrompt': 'Name this search',
+        'search.savedWithoutFilters': 'Saved without these filters: {filters}',
         'search.savedSearches': 'Saved Searches',
         'search.noSavedSearches': 'No saved searches yet.',
         'search.sortUseGlobal': 'Use global setting ({sort})',

@@ -2052,6 +2052,7 @@ export const zhHant: Record<string, string> = {
         'search.showingFirst': '顯示前 {shown} 條，共 {total} 條結果',
         'search.saveSearch': '保存搜索',
         'search.saveSearchPrompt': '爲此搜索命名',
+        'search.savedWithoutFilters': '已儲存，但未包含這些篩選條件：{filters}',
         'search.savedSearches': '已保存的搜索',
         'search.noSavedSearches': '暫無已保存的搜索。',
         'search.sortUseGlobal': '使用全域設定（{sort}）',

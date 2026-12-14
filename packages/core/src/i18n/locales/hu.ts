@@ -2132,6 +2132,7 @@ export const huOverrides: Record<string, string> = {
     'search.showingFirst': '{shown} / {total} találat megjelenítve',
     'search.saveSearch': 'Keresés mentése',
     'search.saveSearchPrompt': 'Nevezze el ezt a keresést',
+    'search.savedWithoutFilters': 'Mentve, ezek a szűrők nélkül: {filters}',
     'search.savedSearches': 'Mentett keresések',
     'search.noSavedSearches': 'Még nincsenek mentett keresések.',
     'search.sortUseGlobal': 'Globális beállítás használata ({sort})',

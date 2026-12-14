@@ -128,6 +128,24 @@ function compareDates(date: Date, comparator: SearchComparator, target: Date): b
     }
 }
 
+const isOrToken = (rawToken: string): boolean =>
+    rawToken.toUpperCase() === 'OR' || rawToken === '|' || rawToken === '||';
+
+export function splitSearchQueryClauses(query: string): string[] {
+    const clauses: string[] = [];
+    let current: string[] = [];
+    for (const rawToken of tokenize(query)) {
+        if (isOrToken(rawToken)) {
+            if (current.length > 0) clauses.push(current.join(' '));
+            current = [];
+        } else {
+            current.push(rawToken);
+        }
+    }
+    if (current.length > 0) clauses.push(current.join(' '));
+    return clauses;
+}
+
 export function parseSearchQuery(query: string): SearchQuery {
     const tokens = tokenize(query);
     const clauses: SearchClause[] = [];
@@ -141,8 +159,7 @@ export function parseSearchQuery(query: string): SearchQuery {
     };
 
     for (const rawToken of tokens) {
-        const tokenUpper = rawToken.toUpperCase();
-        if (tokenUpper === 'OR' || rawToken === '|' || rawToken === '||') {
+        if (isOrToken(rawToken)) {
             pushClause();
             continue;
         }

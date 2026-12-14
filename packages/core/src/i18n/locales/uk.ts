@@ -2134,6 +2134,7 @@ export const ukOverrides: Record<string, string> = {
     "search.showingFirst": "Показано {shown} із {total} результатів",
     "search.saveSearch": "Зберегти пошук",
     "search.saveSearchPrompt": "Назвіть цей пошук",
+    "search.savedWithoutFilters": "Збережено без цих фільтрів: {filters}",
     "search.savedSearches": "Збережені пошуки",
     "search.noSavedSearches": "Ще немає збережених пошуків.",
     "search.deleteConfirm": "Видалити цей збережений пошук?",

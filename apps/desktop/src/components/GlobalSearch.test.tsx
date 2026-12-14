@@ -557,6 +557,63 @@ describe('GlobalSearch', () => {
         expect(screen.getByRole('textbox', { name: 'Search' })).toBeInTheDocument();
     });
 
+    it.each([
+        { typed: 'report', expected: 'report status:done OR report status:archived' },
+        { typed: '', expected: 'status:done OR status:archived' },
+    ])('saves the filter buttons with the typed query "$typed"', async ({ typed, expected }) => {
+        const updateSettings = vi.fn().mockResolvedValue(undefined);
+        const onNavigate = vi.fn();
+        useTaskStore.setState((state) => ({ ...state, settings: {}, updateSettings }));
+        render(<LanguageProvider><GlobalSearch onNavigate={onNavigate} /></LanguageProvider>);
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:open-search', { detail: { query: typed } }));
+            await vi.advanceTimersByTimeAsync(200);
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save Search' }));
+        const prompt = screen.getByRole('dialog', { name: 'Save Search' });
+        expect(within(prompt).getByRole('combobox')).toHaveValue(expected);
+        fireEvent.change(within(prompt).getByRole('combobox'), { target: { value: 'Finished reports' } });
+        await act(async () => {
+            fireEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+            await vi.advanceTimersByTimeAsync(0);
+        });
+
+        expect(updateSettings).toHaveBeenCalledExactlyOnceWith({
+            savedSearches: [{ id: expect.any(String), name: 'Finished reports', query: expected }],
+        });
+        expect(onNavigate).toHaveBeenCalledWith(expect.stringMatching(/^savedSearch:/));
+    });
+
+    it('tells the user which filters a saved search leaves out', async () => {
+        const updateSettings = vi.fn().mockResolvedValue(undefined);
+        const showToast = vi.fn();
+        useTaskStore.setState((state) => ({ ...state, settings: {}, updateSettings }));
+        useUiStore.setState({ showToast });
+        render(<LanguageProvider><GlobalSearch onNavigate={vi.fn()} /></LanguageProvider>);
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:open-search', { detail: { query: 'report' } }));
+            await vi.advanceTimersByTimeAsync(200);
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Hide future tasks' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save Search' }));
+        const prompt = screen.getByRole('dialog', { name: 'Save Search' });
+        await act(async () => {
+            fireEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+            await vi.advanceTimersByTimeAsync(0);
+        });
+
+        expect(updateSettings).toHaveBeenCalledExactlyOnceWith({
+            savedSearches: [{ id: expect.any(String), name: 'report', query: 'report' }],
+        });
+        expect(showToast).toHaveBeenCalledExactlyOnceWith('Saved without these filters: Hide future tasks', 'info');
+    });
+
     it('keeps Escape for the IME and answers typing and arrows after a reopen that cut off a composition', async () => {
         const searchAll = vi.fn(async (value: string) => ({
             tasks: tasks.filter((task) => task.title.toLowerCase().includes(value.toLowerCase())),

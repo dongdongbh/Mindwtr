@@ -35,6 +35,7 @@ import { PromptModal } from './PromptModal';
 import { Dialog } from './ui/Dialog';
 import { useUiStore } from '../store/ui-store';
 import {
+    buildSavedSearchQuery,
     computeGlobalSearchResults,
     getGlobalSearchFilterPresentation,
     type DuePreset,
@@ -431,17 +432,28 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
     if (!isOpen) return null;
 
     const savedSearches = settings?.savedSearches || [];
-    const canSave = trimmedQuery.length > 0;
+    const savedSearchDraft = buildSavedSearchQuery({
+        query: searchQuery,
+        includeReference,
+        hideFutureTasks,
+        selectedStatuses,
+        selectedArea,
+        selectedTokens,
+        locationQuery,
+        duePreset,
+        scope,
+    });
+    const canSave = savedSearchDraft.query.length > 0;
 
     const handleSaveSearch = async () => {
         if (!canSave) return;
-        const existing = savedSearches.find(s => s.query === trimmedQuery);
+        const existing = savedSearches.find(s => s.query === savedSearchDraft.query);
         if (existing) {
             setIsOpen(false);
             onNavigate(`savedSearch:${existing.id}`);
             return;
         }
-        setSavePromptDefault(trimmedQuery);
+        setSavePromptDefault(savedSearchDraft.query);
         setShowSavePrompt(true);
     };
 
@@ -892,9 +904,22 @@ export function GlobalSearch({ onNavigate, defaultIncludeCompleted = false }: Gl
                 const newSearch: SavedSearch = {
                     id: generateUUID(),
                     name,
-                    query: trimmedQuery,
+                    query: savedSearchDraft.query,
                 };
                 await updateSettings({ savedSearches: [...savedSearches, newSearch] });
+                if (savedSearchDraft.unsavedFilters.length > 0) {
+                    const unsavedLabels = savedSearchDraft.unsavedFilters.map((filter) => ({
+                        area: filterPresentation.sections.area,
+                        due: `${filterPresentation.sections.due}: ${filterPresentation.due[duePreset]}`,
+                        hideFutureTasks: hideFutureTasksText,
+                        scope: filterPresentation.scope[scope],
+                    })[filter]);
+                    showToast(
+                        tFallback(t, 'search.savedWithoutFilters', 'Saved without these filters: {filters}')
+                            .replace('{filters}', unsavedLabels.join(', ')),
+                        'info',
+                    );
+                }
                 setShowSavePrompt(false);
                 setIsOpen(false);
                 onNavigate(`savedSearch:${newSearch.id}`);

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+    buildSavedSearchQuery,
     computeGlobalSearchResults,
     getGlobalSearchFilterPresentation,
     type ComputeGlobalSearchResultsInput,
 } from './global-search-filter';
+import { filterTasksBySearch } from './search';
 import type { Project, Task } from './types';
 
 const now = '2026-05-03T00:00:00.000Z';
@@ -505,6 +507,98 @@ describe('computeGlobalSearchResults', () => {
             expect(fromFts.isTruncated).toBe(true);
             expect(fromFallback.totalResultsLabel).toBe('2');
             expect(fromFallback.isTruncated).toBe(false);
+        });
+    });
+});
+
+describe('buildSavedSearchQuery', () => {
+    const dayKey = (offset: number) => {
+        const date = new Date();
+        date.setDate(date.getDate() + offset);
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    };
+    const savedTask = (id: string, overrides: Partial<Task>): Task => ({ ...task(id, `Alpha ${id}`), ...overrides });
+    const fixtureProjects = [project('project-a', 'Launch')];
+    const fixtureTasks: Task[] = [
+        savedTask('inbox-home', { status: 'inbox', contexts: ['@home'] }),
+        savedTask('inbox-office', { status: 'inbox', location: 'Main office', contexts: ['@two words'] }),
+        savedTask('next-colon', { status: 'next', location: 'Pier >dock 4', contexts: ['@work:urgent'] }),
+        savedTask('next-dock', { status: 'next', location: 'Dock B', contexts: ['@work'] }),
+        savedTask('next-urgent', { status: 'next', tags: ['#urgent'], contexts: ['@home'], projectId: 'project-a' }),
+        savedTask('waiting-overdue', { status: 'waiting', dueDate: dayKey(-2) }),
+        savedTask('next-today', { status: 'next', dueDate: dayKey(0), projectId: 'project-a' }),
+        savedTask('next-tomorrow', { status: 'next', dueDate: dayKey(1) }),
+        savedTask('reference-item', { status: 'reference' }),
+        savedTask('someday-beta', { status: 'someday', title: 'Beta plan' }),
+        savedTask('done-alpha', { status: 'done', completedAt: now }),
+    ];
+    const filters = (overrides: Partial<ComputeGlobalSearchResultsInput>) => ({
+        query: '',
+        includeCompleted: true,
+        includeReference: true,
+        hideFutureTasks: false,
+        selectedStatuses: [],
+        selectedArea: 'all',
+        selectedTokens: [],
+        locationQuery: '',
+        duePreset: 'any' as const,
+        scope: 'tasks' as const,
+        ...overrides,
+    });
+    const visibleIds = (input: ReturnType<typeof filters>) => computeGlobalSearchResults({
+        ...input,
+        tasks: fixtureTasks,
+        projects: fixtureProjects,
+        areas: [],
+        weekStart: 'sunday',
+        limit: Number.POSITIVE_INFINITY,
+    }).results.map((result) => result.item.id).sort();
+    const savedIds = (query: string) => filterTasksBySearch(fixtureTasks, fixtureProjects, query).map((item) => item.id).sort();
+
+    it('keeps a typed-only query byte-identical', () => {
+        expect(buildSavedSearchQuery(filters({ query: 'status:inbox  -project:"Work"' }))).toEqual({
+            query: 'status:inbox  -project:"Work"',
+            unsavedFilters: [],
+        });
+    });
+
+    it.each([
+        ['one status', { selectedStatuses: ['inbox'] }],
+        ['two statuses with a typed OR query', { query: 'alpha OR beta', selectedStatuses: ['inbox', 'someday'] }],
+        ['context and tag chips', { selectedTokens: ['@home', '#urgent'] }],
+        ['a context with a space', { selectedTokens: ['@two words'] }],
+        ['a context with a colon', { selectedTokens: ['@work:urgent'] }],
+        ['a location that starts with a comparator', { locationQuery: '>dock' }],
+        ['location', { locationQuery: 'office' }],
+        ['no due date', { duePreset: 'none' }],
+        ['overdue', { duePreset: 'overdue' }],
+        ['due today', { duePreset: 'today' }],
+        ['due tomorrow', { duePreset: 'tomorrow' }],
+        ['tasks in projects', { scope: 'project_tasks' }],
+        ['reference hidden', { includeReference: false }],
+        ['everything combined', { query: 'alpha', selectedStatuses: ['next', 'inbox'], selectedTokens: ['@home'], scope: 'project_tasks' }],
+    ] as Array<[string, Partial<ComputeGlobalSearchResultsInput>]>)('saves %s so the saved search lists what Search shows', (_label, overrides) => {
+        const input = filters(overrides);
+        const saved = buildSavedSearchQuery(input);
+        const expected = visibleIds(input);
+
+        expect(expected.length).toBeGreaterThan(0);
+        expect(expected.length).toBeLessThan(fixtureTasks.length);
+        expect(saved.unsavedFilters).toEqual([]);
+        expect(savedIds(saved.query)).toEqual(expected);
+    });
+
+    it('names the filters a saved query cannot express', () => {
+        expect(buildSavedSearchQuery(filters({
+            query: 'alpha',
+            selectedArea: 'area-work',
+            duePreset: 'this_week',
+            hideFutureTasks: true,
+            scope: 'projects',
+            selectedStatuses: ['next'],
+        }))).toEqual({
+            query: 'alpha status:next',
+            unsavedFilters: ['area', 'due', 'hideFutureTasks', 'scope'],
         });
     });
 });
