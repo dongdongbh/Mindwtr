@@ -230,6 +230,7 @@ export function useListSelection({
         const active = document.activeElement;
         const activeToggle = active && typeof active.closest === 'function'
             ? (active.closest('[data-task-view-toggle]') as HTMLElement | null)
+                ?? (active.matches('[data-task-id]') ? active as HTMLElement : null)
             : null;
         if (!activeToggle) return;
 

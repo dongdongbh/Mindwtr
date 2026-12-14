@@ -113,6 +113,21 @@ describe('useListSelection keyboard focus follows selection (#860)', () => {
         expect(document.activeElement).toBe(toggles.get('two'));
     });
 
+    it('moves DOM focus to the next task when a click left focus on the row itself', () => {
+        const tasks = [makeTask('one'), makeTask('two')];
+        const toggles = mountTaskRows(tasks);
+        const { getScope } = renderListSelection(tasks);
+        const clickedRow = toggles.get('one')!.parentElement!;
+        clickedRow.tabIndex = -1;
+        clickedRow.focus();
+
+        act(() => {
+            getScope()!.selectNext();
+        });
+
+        expect(document.activeElement).toBe(toggles.get('two'));
+    });
+
     it('does not move focus when the active element is not a task toggle', () => {
         const tasks = [makeTask('one'), makeTask('two')];
         const toggles = mountTaskRows(tasks);
