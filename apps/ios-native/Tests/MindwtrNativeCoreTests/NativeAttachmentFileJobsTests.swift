@@ -254,8 +254,9 @@ final class NativeAttachmentFileJobsTests: XCTestCase {
         try FileManager.default.createDirectory(at: sibling, withIntermediateDirectories: true)
         let other = try NativeAttachmentFileJobs(libraryRoot: sibling)
         defer { other.shutdown() }
-        let otherDirectories = try object(other.directoriesJSON)
-        _ = try submit(["op": "getInfo", "uri": otherDirectories["cache"]!])
+        let otherFile = try XCTUnwrap(URL(string: XCTUnwrap(object(other.directoriesJSON)["cache"] as? String))).appendingPathComponent("value")
+        try Data([1]).write(to: otherFile)
+        _ = try submit(["op": "readBytes", "uri": otherFile.absoluteString])
         XCTAssertNotNil(try answer()["error"])
         let link = root.appendingPathComponent("linked")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: sibling)

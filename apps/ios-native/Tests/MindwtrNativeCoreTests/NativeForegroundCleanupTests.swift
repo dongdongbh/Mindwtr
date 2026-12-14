@@ -366,7 +366,7 @@ final class NativeForegroundCleanupTests: XCTestCase {
         try await configured(value, counter: counter); _ = try await value.start(); let before = try rows(), outer = try input([request()])
         let pending = try json(["version": 2, "method": "complete", "argumentsJSON": json([taskID])])
         try Data(pending.utf8).write(to: journal)
-        await assertFailure(foregroundFailure) { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
+        await assertFailure("NOT_READY: Sync is busy (save-journal)") { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
         XCTAssertEqual(try Data(contentsOf: journal), Data(pending.utf8)); try FileManager.default.removeItem(at: journal)
         let raw: [String: Any] = ["title": "", "note": "", "location": "", "estimate": "", "estimateResolved": "", "timeSpent": "", "timeSpentResolved": "",
             "tokens": [:], "tokenCanonical": [:], "tokenResolved": [:], "tokenEdited": [], "checklistInputs": [:], "checklistAppend": "", "relativeAmount": "", "relativeUnit": "", "relativeOwned": false,
@@ -376,10 +376,10 @@ final class NativeForegroundCleanupTests: XCTestCase {
         let snapshot = EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: taskID, generation: 1, payloadJSON: try json(payload))
         try await value.checkpointEditorDraft(snapshot)
         let editor = EditorDraftStore(databaseURL: database), editorBefore = try Data(contentsOf: editor.url)
-        await assertFailure(foregroundFailure) { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
+        await assertFailure("NOT_READY: Sync is busy (editor-drafts)") { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
         _ = try await value.beginAttachmentDraftV3(expectedSession: snapshot.sessionID, expectedGeneration: 1)
         let sidecar = NativeAttachmentDraftStore(databaseURL: database), sidecarBefore = try Data(contentsOf: sidecar.url)
-        await assertFailure(foregroundFailure) { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
+        await assertFailure("NOT_READY: Sync is busy (editor-drafts)") { try await value.foregroundSync(command: "syncNow", requestJSON: outer) }
         XCTAssertEqual(try Data(contentsOf: editor.url), editorBefore); XCTAssertEqual(try Data(contentsOf: sidecar.url), sidecarBefore)
         XCTAssertEqual(counter.submitted, 0); XCTAssertEqual(try rows(), before); XCTAssertEqual(try Data(contentsOf: target), bytes)
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); await value.close()
