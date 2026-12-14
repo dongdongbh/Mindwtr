@@ -463,8 +463,6 @@ jobs:
         env:
           GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
           USE_PLAY_TRACKS: ${{ github.event_name != 'workflow_dispatch' || inputs.run_android }}
-          ANDROID_CLIENT: ${{ needs.validate.outputs.mobile_client }}
-          ALLOW_UNTRACKED_VERSION_CODE: "0"
         run: |
           set -euo pipefail
           if [ "$USE_PLAY_TRACKS" = "true" ]; then
@@ -495,7 +493,6 @@ jobs:
       rollout_mode: ${{ needs.validate.outputs.rollout_mode }}
       rollout_percentage: ${{ fromJSON(needs.validate.outputs.rollout_percentage) }}
       version_code: ${{ needs['android-version-code'].outputs.version_code }}
-      android_client: ${{ needs.validate.outputs.mobile_client }}
     secrets: inherit
 
   android-play-testing:
@@ -517,7 +514,6 @@ jobs:
     with:
       tag: ${{ needs.validate.outputs.tag }}
       version_code: ${{ needs['android-version-code'].outputs.version_code }}
-      android_client: ${{ needs.validate.outputs.mobile_client }}
     secrets: inherit
 
   ios-appstore:

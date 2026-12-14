@@ -17,11 +17,6 @@ on:
         required: false
         default: ''
         type: string
-      android_client:
-        description: 'Android client to build: rn (React Native, EAS) or native (Kotlin, Gradle)'
-        required: false
-        default: 'rn'
-        type: string
       internal_test_release:
         description: 'Compatibility mode: publish the standard AAB only to the Google Play internal track'
         required: false
@@ -52,7 +47,7 @@ on:
         description: Resolved Android versionCode used by release builds
         value: ${{ jobs.preflight.outputs.version_code }}
       local_version_code:
-        description: Android versionCode from apps/mobile/app.json before CI override
+        description: Committed native Android versionCode from apps/android-native/version.properties
         value: ${{ jobs.preflight.outputs.local_version_code }}
       remote_max_version_code:
         description: Highest versionCode found in Google Play tracks during preflight
@@ -76,14 +71,6 @@ on:
         required: false
         default: ''
         type: string
-      android_client:
-        description: 'Android client to build: native (Kotlin, Gradle) or rn (React Native, <= 1.3.9 only)'
-        required: false
-        type: choice
-        options:
-          - native
-          - rn
-        default: 'native'
       internal_test_release:
         description: 'Compatibility mode: publish the standard AAB only to the Google Play internal track'
         required: true
@@ -158,17 +145,6 @@ jobs:
           GITHUB_EVENT_INPUTS_TAG="${{ github.event.inputs.tag }}"
           scripts/ci/resolve-release-version.sh "$INPUT_TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Refuse a React Native Android release at 1.4.0 or higher
-        if: ${{ inputs.android_client != 'native' }}
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          if [ "$(bash scripts/ci/rn-release-allowed.sh "$VERSION")" != true ]; then
-            echo "Android ${VERSION} cannot build the React Native client; 1.4.0 and later ship native apps only." >&2
-            exit 1
-          fi
-
       - name: Resolve Android publish plan
         id: publish_plan
         env:
@@ -179,8 +155,6 @@ jobs:
           GITHUB_REF_VALUE: ${{ github.ref }}
           RESOLVED_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
-          ANDROID_CLIENT: ${{ inputs.android_client == 'native' && 'native' || 'rn' }}
-          NATIVE_RELEASE_CANDIDATE: ${{ inputs.android_client == 'native' && 'true' || 'false' }}
           ROLLOUT_MODE: ${{ inputs.rollout_mode }}
           ROLLOUT_PERCENTAGE: ${{ inputs.rollout_percentage }}
         run: |
@@ -202,8 +176,6 @@ jobs:
             --internal-test-release "$INTERNAL_TEST_RELEASE" \
             --stable-production-tag "$stable_production_tag" \
             --version "$RELEASE_VERSION" \
-            --android-client "$ANDROID_CLIENT" \
-            --native-release-candidate "$NATIVE_RELEASE_CANDIDATE" \
             --rollout-mode "${ROLLOUT_MODE:-staged}" \
             --rollout-percentage "${ROLLOUT_PERCENTAGE:-5}" \
             --github-output "$GITHUB_OUTPUT"
@@ -222,8 +194,6 @@ jobs:
         id: provided_version_code
         env:
           REQUESTED_VERSION_CODE: ${{ inputs.version_code }}
-          ANDROID_CLIENT: ${{ inputs.android_client == 'native' && 'native' || 'rn' }}
-          ALLOW_UNTRACKED_VERSION_CODE: ${{ (contains(inputs.tag || github.event.inputs.tag || github.ref_name, '-') || inputs.internal_test_release || inputs.play_track != 'production') && 'true' || 'false' }}
         run: node scripts/ci/android-version-code-policy.js
 
       - name: Ensure Android versionCode is unique
@@ -231,7 +201,6 @@ jobs:
         id: version_code
         env:
           GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
-          ANDROID_CLIENT: ${{ inputs.android_client == 'native' && 'native' || 'rn' }}
         run: |
           set -euo pipefail
           PACKAGE="tech.dongdongbh.mindwtr"
@@ -239,9 +208,7 @@ jobs:
           python3 scripts/ci/google-play-edit.py max-version-code \
             --package "$PACKAGE" \
             --result "$RESULT_FILE"
-          PLAY_RELEASES_FILE="$RESULT_FILE" \
-            ALLOW_UNTRACKED_VERSION_CODE=${{ (contains(inputs.tag || github.event.inputs.tag || github.ref_name, '-') || inputs.internal_test_release || inputs.play_track != 'production') && 'true' || 'false' }} \
-            node scripts/ci/android-version-code-policy.js
+          PLAY_RELEASES_FILE="$RESULT_FILE" node scripts/ci/android-version-code-policy.js
 
       - name: Resolve compatibility internal versionCode
         if: ${{ steps.publish_plan.outputs.has_internal == 'true' }}
@@ -257,198 +224,7 @@ jobs:
           echo "version_code=$RELEASE_VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "Internal track shares standard versionCode: $RELEASE_VERSION_CODE"
 
-  build-aab:
-    if: ${{ inputs.android_client != 'native' }}
-    needs: preflight
-
-
-    runs-on: ubuntu-24.04
-    name: Android AAB Build
-    timeout-minutes: 75
-    env:
-      DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY || secrets.DROPBOX_APP_KEY }}
-      DONATION_PROMPT_ENABLED: "true"
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
-        with:
-          ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
-
-      - name: Free Android build disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
-          df -h /
-
-      - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with:
-          node-version: 22
-
-      - name: Setup Java
-        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Android SDK
-        run: bash scripts/ci/setup-android-sdk.sh
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: ".bun-version"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Install repository-locked EAS CLI
-        run: |
-          set -euo pipefail
-          npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps
-          tools/eas-cli/node_modules/.bin/eas --version
-
-      - name: Apply resolved Android versionCode
-        if: ${{ needs.preflight.outputs.version_code != '' }}
-        env:
-          REQUESTED_VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
-          ALLOW_UNTRACKED_VERSION_CODE: ${{ (contains(inputs.tag || github.event.inputs.tag || github.ref_name, '-') || inputs.internal_test_release || inputs.play_track != 'production') && 'true' || 'false' }}
-          WRITE_APP_JSON: "1"
-        run: node scripts/ci/android-version-code-policy.js
-
-      - name: Build Android AAB (local EAS)
-        timeout-minutes: 60
-        run: |
-          set -euo pipefail
-          VERSION=${{ needs.preflight.outputs.version }}
-          cd apps/mobile
-          OUTPUT="./build/mindwtr-${VERSION}.aab"
-          MINDWTR_ANDROID_ARCHS=arm64-v8a,armeabi-v7a "$GITHUB_WORKSPACE/tools/eas-cli/node_modules/.bin/eas" build --platform android --profile production --local --non-interactive --output "$OUTPUT"
-          ls -la ./build
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          ANALYTICS_HEARTBEAT_URL: ${{ secrets.ANALYTICS_HEARTBEAT_URL }}
-
-
-          ANALYTICS_HEARTBEAT_CHANNEL: ${{ contains(inputs.tag || github.event.inputs.tag || github.ref_name, '-') && 'android-internal-test' || 'play-store' }}
-          ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
-          FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
-
-      - name: Verify 16 KB native library alignment
-        run: |
-          VERSION=${{ needs.preflight.outputs.version }}
-          bash scripts/ci/check-android-16kb-page-size.sh "apps/mobile/build/mindwtr-${VERSION}.aab"
-
-      - name: Upload Android AAB build artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: android-aab-build
-          path: apps/mobile/build/*.aab
-          if-no-files-found: error
-          retention-days: ${{ inputs.retention_days }}
-
-  build-apk:
-    if: ${{ !inputs.internal_test_release && inputs.android_client != 'native' }}
-    needs: preflight
-
-
-    runs-on: ubuntu-24.04
-    name: Android APK Build
-    timeout-minutes: 75
-    env:
-      DROPBOX_APP_KEY: ${{ vars.DROPBOX_APP_KEY || secrets.DROPBOX_APP_KEY }}
-      DONATION_PROMPT_ENABLED: "true"
-
-
-      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx6144m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"'
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
-        with:
-          ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with:
-          node-version: 22
-
-      - name: Setup Java
-        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - name: Setup Android SDK
-        run: bash scripts/ci/setup-android-sdk.sh
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
-        with:
-          bun-version-file: ".bun-version"
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      - name: Install repository-locked EAS CLI
-        run: |
-          set -euo pipefail
-          npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps
-          tools/eas-cli/node_modules/.bin/eas --version
-
-      - name: Apply resolved Android versionCode
-        if: ${{ needs.preflight.outputs.version_code != '' }}
-        env:
-          REQUESTED_VERSION_CODE: ${{ needs.preflight.outputs.version_code }}
-          ALLOW_UNTRACKED_VERSION_CODE: ${{ (contains(inputs.tag || github.event.inputs.tag || github.ref_name, '-') || inputs.internal_test_release || inputs.play_track != 'production') && 'true' || 'false' }}
-          WRITE_APP_JSON: "1"
-        run: node scripts/ci/android-version-code-policy.js
-
-      - name: Build Android APK (local EAS)
-        timeout-minutes: 60
-        run: |
-          set -euo pipefail
-          VERSION=${{ needs.preflight.outputs.version }}
-          cd apps/mobile
-          MINDWTR_ANDROID_ARCHS=arm64-v8a,armeabi-v7a "$GITHUB_WORKSPACE/tools/eas-cli/node_modules/.bin/eas" build --platform android --profile production-apk --local --non-interactive --output ./build/mindwtr-${VERSION}.apk
-          ls -la ./build
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          ANALYTICS_HEARTBEAT_URL: ${{ secrets.ANALYTICS_HEARTBEAT_URL }}
-
-          ANALYTICS_HEARTBEAT_CHANNEL: android-direct
-          ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
-          FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
-
-      - name: Verify 16 KB native library alignment
-        run: |
-          VERSION=${{ needs.preflight.outputs.version }}
-          bash scripts/ci/check-android-16kb-page-size.sh "apps/mobile/build/mindwtr-${VERSION}.apk"
-
-      - name: Collect Android release artifacts
-        run: |
-          set -euo pipefail
-          VERSION=${{ needs.preflight.outputs.version }}
-          APK_PATH="apps/mobile/build/mindwtr-${VERSION}.apk"
-          if [ ! -f "${APK_PATH}" ]; then
-            echo "Missing APK artifact: ${APK_PATH}" >&2
-            exit 1
-          fi
-          mkdir -p release-artifacts
-          cp "${APK_PATH}" "release-artifacts/mindwtr-${VERSION}.apk"
-          ls -la release-artifacts
-
-      - name: Upload Android release artifacts
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: release-android
-          path: release-artifacts/*
-          if-no-files-found: error
-          retention-days: 28
-
   build-native:
-    if: ${{ inputs.android_client == 'native' }}
     needs: preflight
     runs-on: ubuntu-24.04
     name: Android Native AAB and APK Build
@@ -538,8 +314,8 @@ jobs:
           retention-days: 28
 
   publish:
-    if: ${{ always() && needs.preflight.result == 'success' && needs.preflight.outputs.play_tracks != 'none' && ((inputs.android_client != 'native' && needs.build-aab.result == 'success' && ((inputs.internal_test_release && needs.build-apk.result == 'skipped') || (!inputs.internal_test_release && needs.build-apk.result == 'success'))) || (inputs.android_client == 'native' && needs.build-native.result == 'success')) && (needs.preflight.outputs.publishes_production != 'true' || needs.preflight.outputs.stable_production_tag == 'true') }}
-    needs: [preflight, build-aab, build-apk, build-native]
+    if: ${{ needs.preflight.outputs.play_tracks != 'none' && (needs.preflight.outputs.publishes_production != 'true' || needs.preflight.outputs.stable_production_tag == 'true') }}
+    needs: [preflight, build-native]
     runs-on: ubuntu-latest
     name: Android Publish
     timeout-minutes: 30
@@ -662,7 +438,6 @@ jobs:
         env:
           GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
           PLAY_TRACKS: ${{ needs.preflight.outputs.play_tracks }}
-          ANDROID_CLIENT: ${{ inputs.android_client == 'native' && 'native' || 'rn' }}
           ROLLOUT_MODE: ${{ needs.preflight.outputs.rollout_mode }}
           ROLLOUT_PERCENTAGE: ${{ needs.preflight.outputs.rollout_percentage }}
         run: |
@@ -683,7 +458,6 @@ jobs:
             --artifact "$AAB_PATH" \
             --expected-version-code "$EXPECTED_VERSION_CODE" \
             --version "$VERSION" \
-            --android-client "$ANDROID_CLIENT" \
             --tracks "$PLAY_TRACKS" \
             --stable-production \
             --rollout-mode "$ROLLOUT_MODE" \
@@ -716,8 +490,6 @@ jobs:
           GOOGLE_PLAY_ACCESS_TOKEN: ${{ steps.play_auth.outputs.access_token }}
           PLAY_TRACKS: ${{ needs.preflight.outputs.play_tracks }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
-          ANDROID_CLIENT: ${{ inputs.android_client == 'native' && 'native' || 'rn' }}
-          NATIVE_RELEASE_CANDIDATE: ${{ inputs.android_client == 'native' && 'true' || '' }}
         run: |
           set -euo pipefail
           PACKAGE="tech.dongdongbh.mindwtr"
@@ -733,10 +505,8 @@ jobs:
             --artifact "$AAB_PATH" \
             --expected-version-code "$EXPECTED_VERSION_CODE" \
             --version "$VERSION" \
-            --android-client "$ANDROID_CLIENT" \
             --tracks "$PLAY_TRACKS" \
-            --testing-release-notes "$RELEASE_NOTES" \
-            ${NATIVE_RELEASE_CANDIDATE:+--native-release-candidate}
+            --testing-release-notes "$RELEASE_NOTES"
 
           python3 scripts/ci/google-play-edit.py publish \
             --plan "$PLAN_FILE" \

@@ -60,10 +60,7 @@ test('a stable tag builds the native iOS and Android apps from 1.4.0, and React 
   for (const version of ['1.4.0', '1.4.1', '2.0.0']) expect(stableClient(version)).toBe('client=native');
   expect(stable.jobs.validate.outputs.mobile_client).toBe('${{ steps.mobile.outputs.client }}');
   const client = '${{ needs.validate.outputs.mobile_client }}';
-  expect(stable.jobs.android.with.android_client).toBe(client);
-  expect(stable.jobs['android-foss'].with.android_client).toBe(client);
   expect(stable.jobs['ios-appstore'].with.ios_client).toBe(client);
-  expect(stable.jobs['android-version-code'].steps.find((step) => step.id === 'version_code').env.ANDROID_CLIENT).toBe(client);
   const secrets = (source) => source.jobs.validate.steps.find((step) => step.name === 'Require Android signing secrets');
   expect(secrets(stable).if).toBe("${{ steps.mobile.outputs.client == 'native' }}");
   expect(secrets(stable).env).toEqual(secrets(workflow('release-rc')).env);
@@ -81,20 +78,6 @@ test('a native stable release keeps the stable store destinations', () => {
 test('every React Native mobile build path refuses 1.4.0 and later, so stable can never ship React Native 1.4.x', () => {
   const stableText = readFileSync('.github/workflows/release.yml', 'utf8');
   for (const rnOnly of ['eas build', 'expo prebuild', 'android_build.sh', 'fdroid_prep.sh']) expect(stableText).not.toContain(rnOnly);
-  const refusals = [
-    [workflow('release-android').jobs.preflight, 'Refuse a React Native Android release at 1.4.0 or higher', "${{ inputs.android_client != 'native' }}"],
-    [workflow('release-android-foss').jobs['android-foss'], 'Refuse a React Native Android FOSS release at 1.4.0 or higher', undefined],
-  ];
-  for (const [job, name, condition] of refusals) {
-    const step = job.steps.find((item) => item.name === name);
-    expect(step.if).toBe(condition);
-    const run = (version) => spawnSync('bash', ['-c', step.run], { encoding: 'utf8', env: { PATH: process.env.PATH, VERSION: version } });
-    expect(run('1.3.9').status).toBe(0);
-    expect(run('1.4.0').status).not.toBe(0);
-    expect(run('1.4.0').stderr).toContain('1.4.0 and later ship native apps only');
-  }
-  expect(workflow('release-android').jobs['build-aab'].if).toBe("${{ inputs.android_client != 'native' }}");
-  expect(workflow('release-android-foss').jobs['android-foss'].if).toBe("${{ inputs.android_client != 'native' }}");
 });
 
 test('a native stable release stops early when the native Android versionName does not match the tag', () => {

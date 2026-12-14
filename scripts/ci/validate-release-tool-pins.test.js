@@ -150,22 +150,12 @@ test("Linux AppImage repair pins and verifies appimagetool and its runtime", () 
   expect(runtimeUseIndex).toBeGreaterThan(runtimeChecksumIndex);
 });
 
-test("Android releases use the isolated, repository-locked EAS CLI", () => {
+test("the isolated EAS CLI stays repository-locked", () => {
   const manifest = JSON.parse(read("tools/eas-cli/package.json"));
   const lock = JSON.parse(read("tools/eas-cli/package-lock.json"));
-  const workflow = read(".github/workflows/release-android.yml");
 
   expect(manifest.dependencies["eas-cli"]).toBe("21.5.0");
   expect(lock.packages["node_modules/eas-cli"].version).toBe("21.5.0");
-  expect(workflow).toContain(
-    "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps",
-  );
-  expect(workflow).toContain(
-    "$GITHUB_WORKSPACE/tools/eas-cli/node_modules/.bin/eas",
-  );
-  expect(workflow).not.toContain("npm install -g eas-cli");
-
-
   expect(read("scripts/ci/governance.sh")).toContain(
     "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run",
   );

@@ -187,9 +187,9 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
     def test_testing_plan_uses_same_release_notes_for_every_track(self) -> None:
         plan = MODULE.build_plan(
             package="tech.dongdongbh.mindwtr",
-            artifact_path="mindwtr-1.3.9-rc.1.aab",
+            artifact_path="mindwtr-1.4.1-rc.1.aab",
             expected_version_code=199,
-            version="1.3.9-rc.1",
+            version="1.4.1-rc.1",
             tracks=["internal", "beta"],
             stable_production=False,
             testing_release_notes="Test this release",
@@ -204,130 +204,64 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
             self.assertNotIn("userFraction", release)
             self.assertEqual(release["releaseNotes"][0]["text"], "Test this release")
 
-    def test_native_release_candidate_names_mark_every_testing_release(self) -> None:
-        common = {
-            "package": "tech.dongdongbh.mindwtr",
-            "artifact_path": "mindwtr-1.4.0-rc.1.aab",
-            "expected_version_code": 175,
-            "version": "1.4.0-rc.1",
-            "tracks": ["internal", "beta"],
-            "stable_production": False,
-        }
-        native = MODULE.build_plan(**common, native_release_candidate=True)
-        react_native = MODULE.build_plan(**{**common, "version": "1.3.9"})
+    def test_testing_releases_keep_the_name_the_version_code_policy_reads_as_native(self) -> None:
+        plan = MODULE.build_plan(
+            package="tech.dongdongbh.mindwtr",
+            artifact_path="mindwtr-1.4.0-rc.1.aab",
+            expected_version_code=175,
+            version="1.4.0-rc.1",
+            tracks=["internal", "beta"],
+            stable_production=False,
+        )
 
         self.assertEqual(
-            [release["name"] for release in native["tracks"]],
+            [release["name"] for release in plan["tracks"]],
             ["1.4.0-rc.1 native testing", "1.4.0-rc.1 native testing"],
         )
-        self.assertEqual(
-            [release["name"] for release in react_native["tracks"]],
-            ["1.3.9 testing", "1.3.9 testing"],
-        )
-        with self.assertRaises(ValueError):
-            MODULE.build_plan(
-                **{**common, "tracks": ["production"], "stable_production": True},
-                native_release_candidate=True,
-            )
+        policy = SCRIPT_PATH.with_name("android-version-code-policy.js").read_text(encoding="utf-8")
+        self.assertIn("const NATIVE_RELEASE_NAME = new RegExp(`^${RELEASE_VERSION} native testing$`);", policy)
 
-    def test_testing_cutover_allows_final_rn_and_native_140_but_refuses_later_rn(self) -> None:
-        for version, native, allowed in [
-            ("1.3.9", False, True), ("1.3.10", False, False),
-            ("1.4.0-rc.1", False, False), ("1.4.0-rc.1", True, True),
-            ("1.3.9-rc.1", True, False),
-        ]:
-            with self.subTest(version=version, native=native):
-                options = dict(internal_test_release=False, stable_production_tag=False,
-                               version=version, native_release_candidate=native)
-                if allowed:
-                    self.assertEqual(MODULE.resolve_tracks("internal,beta", **options), ["internal", "beta"])
-                else:
-                    with self.assertRaises(ValueError):
-                        MODULE.resolve_tracks("internal,beta", **options)
-                    with self.assertRaises(ValueError):
-                        MODULE.build_plan(package="tech.dongdongbh.mindwtr", artifact_path="fixture.aab",
-                                          expected_version_code=161, version=version,
-                                          tracks=["internal", "beta"], stable_production=False,
-                                          native_release_candidate=native)
+    def test_versions_below_140_are_refused_on_every_track(self) -> None:
+        for version in ("1.3.9", "1.3.9-rc.1", "1.3.10", "0.9.0"):
+            for tracks, internal in (("production", False), ("none", False), ("internal,beta", False), ("beta", True)):
+                with self.subTest(version=version, tracks=tracks, internal=internal):
+                    with self.assertRaisesRegex(ValueError, "Native Android releases start at 1.4.0"):
+                        MODULE.resolve_tracks(
+                            tracks,
+                            internal_test_release=internal,
+                            stable_production_tag=tracks == "production",
+                            version=version,
+                        )
+            for tracks, stable in ((["production"], True), (["internal", "beta"], False)):
+                with self.subTest(version=version, plan=tracks):
+                    with self.assertRaisesRegex(ValueError, "Native Android releases start at 1.4.0"):
+                        MODULE.build_plan(
+                            package="tech.dongdongbh.mindwtr",
+                            artifact_path="fixture.aab",
+                            expected_version_code=200,
+                            version=version,
+                            tracks=tracks,
+                            stable_production=stable,
+                        )
 
-    def test_android_client_cutover_blocks_rn_140_across_production_none_and_testing(self) -> None:
-        for version, tracks in [
-            ("1.4.0", "production"),
-            ("1.4.0", "none"),
-            ("1.4.0-rc.1", "internal,beta"),
-            ("1.4.1", "production"),
-        ]:
-            with self.subTest(client="rn", version=version, tracks=tracks):
-                with self.assertRaises(ValueError):
+    def test_versions_from_140_resolve_their_tracks(self) -> None:
+        for version, tracks, stable, expected in (
+            ("1.4.0", "production", True, ["production"]),
+            ("1.4.1", "production", True, ["production"]),
+            ("1.4.0-rc.1", "internal,beta", False, ["internal", "beta"]),
+            ("1.4.0-rc.1", "none", False, []),
+            ("2.0.0", "production", True, ["production"]),
+        ):
+            with self.subTest(version=version, tracks=tracks):
+                self.assertEqual(
                     MODULE.resolve_tracks(
                         tracks,
                         internal_test_release=False,
-                        stable_production_tag=tracks == "production",
+                        stable_production_tag=stable,
                         version=version,
-                        android_client="rn",
-                    )
-
-        with self.assertRaises(ValueError):
-            MODULE.build_plan(
-                package="tech.dongdongbh.mindwtr",
-                artifact_path="mindwtr-1.4.0.aab",
-                expected_version_code=200,
-                version="1.4.0",
-                tracks=["production"],
-                stable_production=True,
-                android_client="rn",
-            )
-
-        with self.assertRaises(ValueError):
-            MODULE.resolve_tracks(
-                "production",
-                internal_test_release=False,
-                stable_production_tag=True,
-                version="1.3.9",
-                android_client="native",
-            )
-
-        self.assertEqual(
-            MODULE.resolve_tracks(
-                "production",
-                internal_test_release=False,
-                stable_production_tag=True,
-                version="1.4.0",
-                android_client="native",
-            ),
-            ["production"],
-        )
-        self.assertEqual(
-            MODULE.resolve_tracks(
-                "production",
-                internal_test_release=False,
-                stable_production_tag=True,
-                version="1.4.0",
-                native_release_candidate=True,
-                android_client="native",
-            ),
-            ["production"],
-        )
-        self.assertEqual(
-            MODULE.resolve_tracks(
-                "none",
-                internal_test_release=False,
-                stable_production_tag=False,
-                version="1.4.0-rc.1",
-                android_client="native",
-            ),
-            [],
-        )
-        native_stable = MODULE.build_plan(
-            package="tech.dongdongbh.mindwtr",
-            artifact_path="mindwtr-1.4.0.aab",
-            expected_version_code=200,
-            version="1.4.0",
-            tracks=["production"],
-            stable_production=True,
-            android_client="native",
-        )
-        self.assertEqual(native_stable["tracks"][0]["track"], "production")
+                    ),
+                    expected,
+                )
 
 
 if __name__ == "__main__":

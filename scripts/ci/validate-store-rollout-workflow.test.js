@@ -30,7 +30,7 @@ test('Play testing promotion is explicit and serialized with every Play edit', (
   expect(step.run).not.toContain('publish --plan');
   const resolver = workflow('release-android').jobs.preflight.steps.find((entry) => entry.id === 'publish_plan');
   expect(resolver.run).toContain('--version "$RELEASE_VERSION"');
-  expect(resolver.run).toContain('--native-release-candidate "$NATIVE_RELEASE_CANDIDATE"');
+  expect(resolver.run).not.toMatch(/--native-release-candidate|--android-client/);
 });
 
 test('Play status discovers production and its maximum without an empty version code', () => {

@@ -571,20 +571,15 @@ test("RC Android Play and FOSS builds share a parallel versionCode preflight", (
   );
 });
 
-test("RC Android is always native and stable Android follows the version's mobile client", () => {
+test("RC and stable Android pass no client choice and resolve the versionCode from Play", () => {
   const rc = parse(readFileSync(".github/workflows/release-rc.yml", "utf8"));
   const stable = parse(readFileSync(".github/workflows/release.yml", "utf8"));
   const resolve = (workflow) => workflow.jobs["android-version-code"].steps.find((step) => step.id === "version_code");
 
-  expect(rc.jobs.android.with.android_client).toBe("native");
-  expect(rc.jobs["android-foss"].with.android_client).toBe("native");
-  expect(rc.on.workflow_dispatch.inputs.android_client).toBeUndefined();
-  expect(resolve(rc).env.ANDROID_CLIENT).toBe("native");
-  const stableClient = "${{ needs.validate.outputs.mobile_client }}";
-  expect(stable.jobs.android.with.android_client).toBe(stableClient);
-  expect(stable.jobs["android-foss"].with.android_client).toBe(stableClient);
-  expect(resolve(stable).env.ANDROID_CLIENT).toBe(stableClient);
   for (const workflow of [rc, stable]) {
+    expect(workflow.jobs.android.with.android_client).toBeUndefined();
+    expect(workflow.jobs["android-foss"].with.android_client).toBeUndefined();
+    expect(resolve(workflow).env.ANDROID_CLIENT).toBeUndefined();
     const run = resolve(workflow).run;
     expect(run).toContain("scripts/ci/google-play-edit.py max-version-code");
     expect(run).toContain("export PLAY_RELEASES_FILE");
@@ -635,7 +630,6 @@ test("an RC dispatch without Play testing uses the committed native versionCode,
             APP_JSON_PATH: join(dir, "app.json"),
             NATIVE_VERSION_PATH: join(dir, "version.properties"),
             GITHUB_OUTPUT: output,
-            ANDROID_CLIENT: "native",
             ...env,
           },
           stdio: "pipe",
@@ -658,40 +652,29 @@ test("an RC dispatch without Play testing uses the committed native versionCode,
   }
 });
 
-test("the native Android client replaces the React Native build jobs only when selected", () => {
+test("Android releases build only the native app, signed by the expected keys", () => {
   const android = parse(readFileSync(".github/workflows/release-android.yml", "utf8"));
   const foss = parse(readFileSync(".github/workflows/release-android-foss.yml", "utf8"));
 
-  expect(android.on.workflow_call.inputs.android_client.default).toBe("rn");
-  expect(android.jobs["build-aab"].if).toContain("inputs.android_client != 'native'");
-  expect(android.jobs["build-apk"].if).toContain("inputs.android_client != 'native'");
-  expect(android.jobs["build-native"].if).toBe("${{ inputs.android_client == 'native' }}");
-  expect(android.jobs.publish.if).toContain("inputs.android_client == 'native' && needs.build-native.result == 'success'");
+  expect(Object.keys(android.jobs)).toEqual(["preflight", "build-native", "publish"]);
+  expect(android.on.workflow_call.inputs.android_client).toBeUndefined();
+  expect(android.on.workflow_dispatch.inputs.android_client).toBeUndefined();
+  expect(android.jobs["build-native"].if).toBeUndefined();
   const nativeRuns = android.jobs["build-native"].steps.map((step) => step.run ?? "").join("\n");
   expect(nativeRuns).toContain("scripts/ci/build-android-native-release.sh aab native-release");
   expect(nativeRuns).toContain("scripts/ci/build-android-native-release.sh apk native-release");
   expect(android.jobs["build-native"].env.EXPECTED_SIGNER_SHA256).toBe("09902a7f33aec074a1fa5642ef360f349dae6e8b67387d36b523f966a3220ef8");
   const uploads = android.jobs["build-native"].steps.filter((step) => step.uses?.startsWith("actions/upload-artifact@"));
   expect(uploads.map((step) => step.with.name)).toEqual(["android-aab-build", "release-android"]);
-  const testing = android.jobs.publish.steps.find((step) => step.name === "Publish to Google Play testing tracks");
-  expect(testing.env.NATIVE_RELEASE_CANDIDATE).toBe("${{ inputs.android_client == 'native' && 'true' || '' }}");
-  expect(testing.run).toContain("${NATIVE_RELEASE_CANDIDATE:+--native-release-candidate}");
+  expect(android.jobs.publish.steps.find((step) => step.name === "Download Android AAB artifact").run).toContain("-n android-aab-build");
 
-  expect(foss.on.workflow_call.inputs.android_client.default).toBe("rn");
-  expect(foss.jobs["android-foss"].if).toBe("${{ inputs.android_client != 'native' }}");
-  expect(foss.jobs["android-foss-native"].if).toBe("${{ inputs.android_client == 'native' }}");
+  expect(Object.keys(foss.jobs)).toEqual(["android-foss-native"]);
+  expect(foss.on.workflow_call.inputs.android_client).toBeUndefined();
+  expect(foss.on.workflow_dispatch.inputs.android_client).toBeUndefined();
   expect(foss.jobs["android-foss-native"].env.EXPECTED_SIGNER_SHA256).toBe("1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5");
   const fossNative = foss.jobs["android-foss-native"].steps;
-  expect(fossNative.find((step) => step.id === "version_code").env.ANDROID_CLIENT).toBe("native");
+  expect(fossNative.find((step) => step.id === "version_code").env).toEqual({ REQUESTED_VERSION_CODE: "${{ inputs.version_code }}" });
   expect(fossNative.map((step) => step.run ?? "").join("\n")).toContain("scripts/ci/build-android-native-release.sh foss release-artifacts");
-});
-
-test("direct-download Android APK build gives R8 a release-sized heap", () => {
-  const workflow = parse(
-    readFileSync(".github/workflows/release-android.yml", "utf8"),
-  );
-
-  expect(workflow.jobs["build-apk"].env.GRADLE_OPTS).toContain("-Xmx6144m");
 });
 
 test("Android release centralizes Google Play edit transactions", () => {
@@ -775,7 +758,7 @@ test("Android Play tracks share the standard AAB and versionCode", () => {
   expect(workflow.jobs["build-internal-test-aab"]).toBeUndefined();
   expect(text).not.toContain("ANDROID_PROFILEABLE");
   expect(text).not.toContain("profileable");
-  expect(publish.needs).toEqual(["preflight", "build-aab", "build-apk", "build-native"]);
+  expect(publish.needs).toEqual(["preflight", "build-native"]);
   expect(preflight.outputs.internal_version_code).toBe(
     "${{ steps.internal_version_code.outputs.version_code }}",
   );
@@ -1233,15 +1216,4 @@ test('Linux desktop template keeps its conditional comment directive intact', ()
   const template = readFileSync('apps/desktop/src-tauri/linux/mindwtr.desktop.template', 'utf8');
   const directives = [...template.matchAll(/{{([\s\S]*?)}}/g)].map((match) => match[1]);
   expect(directives).toEqual(['categories', '#if comment', 'comment', '/if', 'exec', 'exec', 'icon', 'name']);
-});
-
-test('Android AAB clears unused hosted toolchains before the local EAS build', () => {
-  const workflow = parse(readFileSync('.github/workflows/release-android.yml', 'utf8'));
-  const steps = workflow.jobs['build-aab'].steps;
-  const cleanup = steps.findIndex((step) => step.name === 'Free Android build disk space');
-  const build = steps.findIndex((step) => step.name === 'Build Android AAB (local EAS)');
-  expect(cleanup).toBeGreaterThan(0);
-  expect(cleanup).toBeLessThan(build);
-  expect(steps[cleanup].run).toContain('sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL');
-  expect(steps[cleanup].run).not.toContain('/usr/local/lib/android');
 });

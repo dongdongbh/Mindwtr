@@ -76,42 +76,19 @@ test("Android artifact checker accepts 16 KB ELF LOAD segments", () => {
   }
 });
 
-test("all release Android artifacts are checked before upload or signing", () => {
-  const android = parse(
-    readFileSync(".github/workflows/release-android.yml", "utf8"),
-  );
-  for (const [jobName, buildStepName] of [
-    ["build-aab", "Build Android AAB (local EAS)"],
-    ["build-apk", "Build Android APK (local EAS)"],
+test("all release Android artifacts are checked after signing and before upload", () => {
+  const builder = readFileSync("scripts/ci/build-android-native-release.sh", "utf8");
+  expect(builder.indexOf(`bash "\${repo_root}/${checker}" "\${final_path}"`)).toBeGreaterThan(builder.indexOf("signer_digests"));
+  for (const [file, jobName, kinds] of [
+    [".github/workflows/release-android.yml", "build-native", ["aab", "apk"]],
+    [".github/workflows/release-android-foss.yml", "android-foss-native", ["foss"]],
   ]) {
-    const steps = android.jobs[jobName].steps;
-    const buildIndex = steps.findIndex((step) => step.name === buildStepName);
-    const checkIndex = steps.findIndex(
-      (step) => step.name === "Verify 16 KB native library alignment",
-    );
-    const uploadIndex = steps.findIndex((step) =>
-      step.name?.startsWith("Upload Android"),
-    );
-    expect(buildIndex).toBeGreaterThan(-1);
-    expect(checkIndex).toBeGreaterThan(buildIndex);
-    expect(uploadIndex).toBeGreaterThan(checkIndex);
-    expect(steps[checkIndex].run).toContain(checker);
+    const steps = parse(readFileSync(file, "utf8")).jobs[jobName].steps;
+    const firstUpload = steps.findIndex((step) => step.name?.startsWith("Upload Android"));
+    for (const kind of kinds) {
+      const build = steps.findIndex((step) => step.run?.startsWith(`bash scripts/ci/build-android-native-release.sh ${kind} `));
+      expect(build).toBeGreaterThan(-1);
+      expect(firstUpload).toBeGreaterThan(build);
+    }
   }
-
-  const foss = parse(
-    readFileSync(".github/workflows/release-android-foss.yml", "utf8"),
-  );
-  const fossSteps = foss.jobs["android-foss"].steps;
-  const signIndex = fossSteps.findIndex(
-    (step) => step.name === "Sign FOSS APK with release key",
-  );
-  const checkIndex = fossSteps.findIndex(
-    (step) => step.name === "Verify 16 KB native library alignment",
-  );
-  const uploadIndex = fossSteps.findIndex(
-    (step) => step.name === "Upload Android FOSS artifacts",
-  );
-  expect(checkIndex).toBeGreaterThan(signIndex);
-  expect(uploadIndex).toBeGreaterThan(checkIndex);
-  expect(fossSteps[checkIndex].run).toContain(checker);
 });
