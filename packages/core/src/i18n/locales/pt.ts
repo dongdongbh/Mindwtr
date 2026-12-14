@@ -2143,4 +2143,9 @@ export const ptOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Revisar ação",
     "taskEdit.ownedActionContinueMessage": "Continue esta ação da tarefa ou cancele-a.",
     "taskEdit.ownedActionChooseMessage": "Escolha se quer salvar ou descartar este rascunho antes de continuar. Se for necessária uma recuperação, a ação vai aguardar.",
+    "common.continue": "Continuar",
+    "settings.syncReload": "Recarregar configurações",
+    "settings.syncReloadTitle": "Recarregar as configurações salvas?",
+    "settings.syncReloadMessage": "Os campos de sincronização que você digitou serão descartados.",
+    "settings.syncReloadHint": "Recarregue as configurações salvas para revisá-las antes de tentar novamente.",
 };

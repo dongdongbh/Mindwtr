@@ -3059,4 +3059,9 @@ export const koOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "작업 검토",
     "taskEdit.ownedActionContinueMessage": "이 작업을 계속하거나 취소하세요.",
     "taskEdit.ownedActionChooseMessage": "계속하기 전에 이 초안을 저장할지 버릴지 선택하세요. 복구가 필요하면 작업이 기다립니다.",
+    "common.continue": "계속",
+    "settings.syncReload": "설정 다시 불러오기",
+    "settings.syncReloadTitle": "저장된 설정을 다시 불러올까요?",
+    "settings.syncReloadMessage": "입력한 동기화 항목이 삭제됩니다.",
+    "settings.syncReloadHint": "다시 시도하기 전에 저장된 설정을 다시 불러와 검토하세요.",
 };

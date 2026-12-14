@@ -3378,4 +3378,9 @@ export const faOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "بررسی عملیات",
     "taskEdit.ownedActionContinueMessage": "این عملیات کار را ادامه دهید یا آن را لغو کنید.",
     "taskEdit.ownedActionChooseMessage": "پیش از ادامه، انتخاب کنید که این پیش‌نویس ذخیره شود یا دور انداخته شود. اگر بازیابی لازم باشد، عملیات منتظر می‌ماند.",
+    "common.continue": "ادامه",
+    "settings.syncReload": "بارگذاری دوبارهٔ تنظیمات",
+    "settings.syncReloadTitle": "تنظیمات ذخیره‌شده دوباره بارگذاری شود؟",
+    "settings.syncReloadMessage": "فیلدهای همگام‌سازی که وارد کرده‌اید دور انداخته می‌شوند.",
+    "settings.syncReloadHint": "پیش از تلاش دوباره، تنظیمات ذخیره‌شده را دوباره بارگذاری و بررسی کنید.",
 };

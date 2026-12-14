@@ -2048,4 +2048,9 @@ export const ruOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Просмотреть действие",
     "taskEdit.ownedActionContinueMessage": "Продолжите это действие с задачей или отмените его.",
     "taskEdit.ownedActionChooseMessage": "Прежде чем продолжить, решите, сохранить или удалить этот черновик. Если требуется восстановление, действие подождёт.",
+    "common.continue": "Продолжить",
+    "settings.syncReload": "Перезагрузить настройки",
+    "settings.syncReloadTitle": "Перезагрузить сохранённые настройки?",
+    "settings.syncReloadMessage": "Введённые поля синхронизации будут удалены.",
+    "settings.syncReloadHint": "Перезагрузите сохранённые настройки, чтобы проверить их, прежде чем повторить попытку.",
 };

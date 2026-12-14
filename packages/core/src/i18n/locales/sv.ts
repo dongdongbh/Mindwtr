@@ -3377,4 +3377,9 @@ export const svOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Granska åtgärd",
     "taskEdit.ownedActionContinueMessage": "Fortsätt med den här uppgiftsåtgärden eller avbryt den.",
     "taskEdit.ownedActionChooseMessage": "Välj om du vill spara eller slänga utkastet innan du fortsätter. Om återställning behövs väntar åtgärden.",
+    "common.continue": "Fortsätt",
+    "settings.syncReload": "Läs in inställningarna igen",
+    "settings.syncReloadTitle": "Läsa in de sparade inställningarna igen?",
+    "settings.syncReloadMessage": "Synkfälten du har skrivit i slängs.",
+    "settings.syncReloadHint": "Läs in de sparade inställningarna igen och granska dem innan du försöker igen.",
 };

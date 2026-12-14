@@ -3183,4 +3183,9 @@ export const deOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Aktion prüfen",
     "taskEdit.ownedActionContinueMessage": "Setze diese Aufgabenaktion fort oder brich sie ab.",
     "taskEdit.ownedActionChooseMessage": "Entscheide, ob du diesen Entwurf speichern oder verwerfen möchtest, bevor du fortfährst. Wenn eine Wiederherstellung nötig ist, wartet die Aktion.",
+    "common.continue": "Fortfahren",
+    "settings.syncReload": "Einstellungen neu laden",
+    "settings.syncReloadTitle": "Gespeicherte Einstellungen neu laden?",
+    "settings.syncReloadMessage": "Deine eingegebenen Synchronisierungsfelder werden verworfen.",
+    "settings.syncReloadHint": "Lade die gespeicherten Einstellungen neu, um sie zu prüfen, bevor du es erneut versuchst.",
 };

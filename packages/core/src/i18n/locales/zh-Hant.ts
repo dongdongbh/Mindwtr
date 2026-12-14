@@ -3347,4 +3347,9 @@ export const zhHant: Record<string, string> = {
     "taskEdit.reviewAction": "檢視操作",
     "taskEdit.ownedActionContinueMessage": "繼續此任務操作，或將其取消。",
     "taskEdit.ownedActionChooseMessage": "繼續之前，請選擇儲存還是放棄這份草稿。如果需要恢復，此操作會等待。",
+    "common.continue": "繼續",
+    "settings.syncReload": "重新載入設定",
+    "settings.syncReloadTitle": "重新載入已儲存的設定？",
+    "settings.syncReloadMessage": "你輸入的同步欄位將被放棄。",
+    "settings.syncReloadHint": "請重新載入已儲存的設定並檢查後再試一次。",
 };

@@ -2748,4 +2748,9 @@ export const frOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Revoir l’action",
     "taskEdit.ownedActionContinueMessage": "Poursuivez cette action sur la tâche ou annulez-la.",
     "taskEdit.ownedActionChooseMessage": "Choisissez d’enregistrer ou d’abandonner ce brouillon avant de continuer. Si une récupération est nécessaire, l’action attendra.",
+    "common.continue": "Continuer",
+    "settings.syncReload": "Recharger les réglages",
+    "settings.syncReloadTitle": "Recharger les réglages enregistrés ?",
+    "settings.syncReloadMessage": "Les champs de synchronisation que vous avez saisis seront abandonnés.",
+    "settings.syncReloadHint": "Rechargez les réglages enregistrés pour les vérifier avant de réessayer.",
 };

@@ -2924,4 +2924,9 @@ export const viOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Xem lại thao tác",
     "taskEdit.ownedActionContinueMessage": "Tiếp tục thao tác này với công việc hoặc hủy nó.",
     "taskEdit.ownedActionChooseMessage": "Hãy chọn lưu hay bỏ bản nháp này trước khi tiếp tục. Nếu cần khôi phục, thao tác sẽ chờ.",
+    "common.continue": "Tiếp tục",
+    "settings.syncReload": "Tải lại cài đặt",
+    "settings.syncReloadTitle": "Tải lại cài đặt đã lưu?",
+    "settings.syncReloadMessage": "Các trường đồng bộ bạn đã nhập sẽ bị bỏ.",
+    "settings.syncReloadHint": "Hãy tải lại cài đặt đã lưu để xem lại trước khi thử lại.",
 };

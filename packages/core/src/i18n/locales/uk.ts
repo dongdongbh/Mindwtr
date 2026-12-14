@@ -3337,4 +3337,9 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Переглянути дію",
     "taskEdit.ownedActionContinueMessage": "Продовжте цю дію із завданням або скасуйте її.",
     "taskEdit.ownedActionChooseMessage": "Перш ніж продовжити, вирішіть, зберегти чи відкинути цю чернетку. Якщо потрібне відновлення, дія зачекає.",
+    "common.continue": "Продовжити",
+    "settings.syncReload": "Перезавантажити налаштування",
+    "settings.syncReloadTitle": "Перезавантажити збережені налаштування?",
+    "settings.syncReloadMessage": "Введені поля синхронізації буде відкинуто.",
+    "settings.syncReloadHint": "Перезавантажте збережені налаштування, щоб перевірити їх, перш ніж спробувати ще раз.",
 };

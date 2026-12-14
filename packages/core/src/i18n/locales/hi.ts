@@ -2048,4 +2048,9 @@ export const hiOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "कार्रवाई देखें",
     "taskEdit.ownedActionContinueMessage": "इस कार्य की कार्रवाई जारी रखें या उसे रद्द करें।",
     "taskEdit.ownedActionChooseMessage": "जारी रखने से पहले चुनें कि इस ड्राफ़्ट को सहेजना है या छोड़ना है। अगर पुनर्प्राप्ति ज़रूरी है, तो कार्रवाई प्रतीक्षा करेगी।",
+    "common.continue": "जारी रखें",
+    "settings.syncReload": "सेटिंग्स फिर से लोड करें",
+    "settings.syncReloadTitle": "सहेजी गई सेटिंग्स फिर से लोड करें?",
+    "settings.syncReloadMessage": "आपके लिखे सिंक फ़ील्ड छोड़ दिए जाएँगे।",
+    "settings.syncReloadHint": "फिर से कोशिश करने से पहले सहेजी गई सेटिंग्स दोबारा लोड करके जाँचें।",
 };

@@ -3411,4 +3411,9 @@ export const jaOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "操作を確認",
     "taskEdit.ownedActionContinueMessage": "このタスク操作を続けるか、キャンセルしてください。",
     "taskEdit.ownedActionChooseMessage": "続行する前に、この下書きを保存するか破棄するかを選んでください。復元が必要な場合、操作は待機します。",
+    "common.continue": "続行",
+    "settings.syncReload": "設定を再読み込み",
+    "settings.syncReloadTitle": "保存された設定を再読み込みしますか？",
+    "settings.syncReloadMessage": "入力した同期の項目は破棄されます。",
+    "settings.syncReloadHint": "再試行する前に、保存された設定を再読み込みして確認してください。",
 };

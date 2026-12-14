@@ -3382,4 +3382,9 @@ export const idOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Tinjau tindakan",
     "taskEdit.ownedActionContinueMessage": "Lanjutkan tindakan tugas ini, atau batalkan.",
     "taskEdit.ownedActionChooseMessage": "Pilih apakah akan menyimpan atau membuang draf ini sebelum melanjutkan. Jika pemulihan diperlukan, tindakan akan menunggu.",
+    "common.continue": "Lanjutkan",
+    "settings.syncReload": "Muat ulang pengaturan",
+    "settings.syncReloadTitle": "Muat ulang pengaturan yang tersimpan?",
+    "settings.syncReloadMessage": "Kolom sinkronisasi yang Anda ketik akan dibuang.",
+    "settings.syncReloadHint": "Muat ulang pengaturan yang tersimpan untuk meninjaunya sebelum mencoba lagi.",
 };

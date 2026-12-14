@@ -2079,4 +2079,9 @@ export const arOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "مراجعة الإجراء",
     "taskEdit.ownedActionContinueMessage": "تابع هذا الإجراء على المهمة أو ألغِه.",
     "taskEdit.ownedActionChooseMessage": "اختر حفظ هذه المسودة أو تجاهلها قبل المتابعة. إذا لزمت الاستعادة، فسينتظر الإجراء.",
+    "common.continue": "متابعة",
+    "settings.syncReload": "إعادة تحميل الإعدادات",
+    "settings.syncReloadTitle": "إعادة تحميل الإعدادات المحفوظة؟",
+    "settings.syncReloadMessage": "سيتم تجاهل حقول المزامنة التي كتبتها.",
+    "settings.syncReloadHint": "أعد تحميل الإعدادات المحفوظة لمراجعتها قبل المحاولة مجددًا.",
 };

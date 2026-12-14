@@ -3655,4 +3655,9 @@ export const daOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Gennemse handling",
     "taskEdit.ownedActionContinueMessage": "Fortsæt med denne opgavehandling, eller annuller den.",
     "taskEdit.ownedActionChooseMessage": "Vælg, om du vil gemme eller kassere kladden, før du fortsætter. Hvis der kræves gendannelse, venter handlingen.",
+    "common.continue": "Fortsæt",
+    "settings.syncReload": "Genindlæs indstillinger",
+    "settings.syncReloadTitle": "Genindlæs de gemte indstillinger?",
+    "settings.syncReloadMessage": "De synkroniseringsfelter, du har udfyldt, kasseres.",
+    "settings.syncReloadHint": "Genindlæs de gemte indstillinger for at gennemse dem, før du prøver igen.",
 };

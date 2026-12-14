@@ -2073,4 +2073,9 @@ export const plOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Sprawdź akcję",
     "taskEdit.ownedActionContinueMessage": "Kontynuuj tę akcję zadania lub ją anuluj.",
     "taskEdit.ownedActionChooseMessage": "Przed kontynuowaniem zdecyduj, czy zapisać, czy odrzucić ten szkic. Jeśli potrzebne jest przywracanie, akcja poczeka.",
+    "common.continue": "Kontynuuj",
+    "settings.syncReload": "Wczytaj ustawienia ponownie",
+    "settings.syncReloadTitle": "Wczytać ponownie zapisane ustawienia?",
+    "settings.syncReloadMessage": "Wpisane pola synchronizacji zostaną odrzucone.",
+    "settings.syncReloadHint": "Wczytaj ponownie zapisane ustawienia, aby je sprawdzić, zanim spróbujesz ponownie.",
 };

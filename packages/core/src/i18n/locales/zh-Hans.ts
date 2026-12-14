@@ -3347,4 +3347,9 @@ export const zhHans: Record<string, string> = {
     "taskEdit.reviewAction": "查看操作",
     "taskEdit.ownedActionContinueMessage": "继续此任务操作，或将其取消。",
     "taskEdit.ownedActionChooseMessage": "继续之前，请选择保存还是放弃这份草稿。如果需要恢复，此操作会等待。",
+    "common.continue": "继续",
+    "settings.syncReload": "重新加载设置",
+    "settings.syncReloadTitle": "重新加载已保存的设置？",
+    "settings.syncReloadMessage": "你输入的同步字段将被放弃。",
+    "settings.syncReloadHint": "请重新加载已保存的设置并检查后再重试。",
 };

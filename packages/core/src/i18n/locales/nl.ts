@@ -1194,4 +1194,9 @@ export const nlOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Actie bekijken",
     "taskEdit.ownedActionContinueMessage": "Ga door met deze taakactie of annuleer haar.",
     "taskEdit.ownedActionChooseMessage": "Kies of je dit concept wilt opslaan of verwijderen voordat je verdergaat. Als herstel nodig is, wacht de actie.",
+    "common.continue": "Doorgaan",
+    "settings.syncReload": "Instellingen opnieuw laden",
+    "settings.syncReloadTitle": "Opgeslagen instellingen opnieuw laden?",
+    "settings.syncReloadMessage": "De synchronisatievelden die je hebt ingevuld, worden verwijderd.",
+    "settings.syncReloadHint": "Laad de opgeslagen instellingen opnieuw om ze te controleren voordat je het opnieuw probeert.",
 };

@@ -3341,4 +3341,9 @@ export const esOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Revisar acción",
     "taskEdit.ownedActionContinueMessage": "Continúa con esta acción de la tarea o cancélala.",
     "taskEdit.ownedActionChooseMessage": "Elige si quieres guardar o descartar este borrador antes de continuar. Si hace falta una recuperación, la acción esperará.",
+    "common.continue": "Continuar",
+    "settings.syncReload": "Recargar ajustes",
+    "settings.syncReloadTitle": "¿Recargar los ajustes guardados?",
+    "settings.syncReloadMessage": "Se descartarán los campos de sincronización que escribiste.",
+    "settings.syncReloadHint": "Recarga los ajustes guardados para revisarlos antes de volver a intentarlo.",
 };

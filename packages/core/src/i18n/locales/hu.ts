@@ -3341,4 +3341,9 @@ export const huOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Művelet áttekintése",
     "taskEdit.ownedActionContinueMessage": "Folytassa ezt a feladatműveletet, vagy szakítsa meg.",
     "taskEdit.ownedActionChooseMessage": "A folytatás előtt döntse el, hogy menti vagy elveti ezt a piszkozatot. Ha helyreállításra van szükség, a művelet várni fog.",
+    "common.continue": "Folytatás",
+    "settings.syncReload": "Beállítások újratöltése",
+    "settings.syncReloadTitle": "Újratölti a mentett beállításokat?",
+    "settings.syncReloadMessage": "A beírt szinkronizálási mezők el lesznek vetve.",
+    "settings.syncReloadHint": "Töltse újra a mentett beállításokat, és ellenőrizze őket, mielőtt újra próbálkozik.",
 };

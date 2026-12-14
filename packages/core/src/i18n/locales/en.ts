@@ -3419,4 +3419,9 @@ export const en: Record<string, string> = {
     "taskEdit.reviewAction": "Review action",
     "taskEdit.ownedActionContinueMessage": "Continue with this task action, or cancel it.",
     "taskEdit.ownedActionChooseMessage": "Choose whether to save or discard this draft before continuing. If recovery is needed, the action will wait.",
+    "common.continue": "Continue",
+    "settings.syncReload": "Reload settings",
+    "settings.syncReloadTitle": "Reload saved settings?",
+    "settings.syncReloadMessage": "Your typed Sync fields will be discarded.",
+    "settings.syncReloadHint": "Reload saved settings to review them before trying again.",
 };

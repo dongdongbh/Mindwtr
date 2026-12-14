@@ -2094,4 +2094,9 @@ export const trOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Eylemi gözden geçir",
     "taskEdit.ownedActionContinueMessage": "Bu görev eylemine devam edin veya iptal edin.",
     "taskEdit.ownedActionChooseMessage": "Devam etmeden önce bu taslağı kaydetmeyi veya silmeyi seçin. Kurtarma gerekiyorsa eylem bekler.",
+    "common.continue": "Devam et",
+    "settings.syncReload": "Ayarları yeniden yükle",
+    "settings.syncReloadTitle": "Kaydedilmiş ayarlar yeniden yüklensin mi?",
+    "settings.syncReloadMessage": "Yazdığınız eşitleme alanları silinecek.",
+    "settings.syncReloadHint": "Tekrar denemeden önce gözden geçirmek için kaydedilmiş ayarları yeniden yükleyin.",
 };

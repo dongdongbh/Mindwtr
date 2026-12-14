@@ -3384,4 +3384,9 @@ export const itOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Rivedi azione",
     "taskEdit.ownedActionContinueMessage": "Continua con questa azione sull’attività o annullala.",
     "taskEdit.ownedActionChooseMessage": "Scegli se salvare o scartare questa bozza prima di continuare. Se serve un ripristino, l’azione attenderà.",
+    "common.continue": "Continua",
+    "settings.syncReload": "Ricarica impostazioni",
+    "settings.syncReloadTitle": "Ricaricare le impostazioni salvate?",
+    "settings.syncReloadMessage": "I campi di sincronizzazione che hai digitato verranno scartati.",
+    "settings.syncReloadHint": "Ricarica le impostazioni salvate per controllarle prima di riprovare.",
 };

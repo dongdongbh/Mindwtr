@@ -857,8 +857,8 @@ struct SettingsScreen: View {
         .onChange(of: model.settingsCalendarPresented) { presented in
             if !presented { calendarPushDeletePresented = false; model.cancelCalendarPushDelete() }
         }
-        .alert("Reload saved settings?", isPresented: $syncReloadConfirmPresented) {
-            Button("Continue", role: .destructive) {
+        .alert(model.label("settings.syncReloadTitle"), isPresented: $syncReloadConfirmPresented) {
+            Button(model.label("common.continue"), role: .destructive) {
                 syncField = nil
                 let option = syncBackendPending
                 syncBackendPending = nil
@@ -869,7 +869,7 @@ struct SettingsScreen: View {
             }.accessibilityIdentifier("sync-reload-confirm")
             Button(model.label("common.cancel"), role: .cancel) { syncBackendPending = nil }
                 .accessibilityIdentifier("sync-reload-cancel")
-        } message: { Text("Your typed Sync fields will be discarded.") }
+        } message: { Text(model.label("settings.syncReloadMessage")) }
         .alert(model.settingsSyncMissingFiles?.text("title") ?? "", isPresented: syncMissingFilesPresented,
             presenting: model.settingsSyncMissingFiles) { prompt in
             Button(prompt.text("cancelLabel"), role: .cancel) { model.answerSettingsSyncMissingFiles(proceed: false) }
@@ -1164,18 +1164,20 @@ struct SettingsScreen: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sync-status")
             }
             if model.settingsSyncNeedsReload {
-                Text("Reload saved settings to review them before trying again.").rnFont(14)
+                Text(model.label("settings.syncReloadHint")).rnFont(14)
                     .foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Button {
-                syncField = nil
-                if model.settingsSyncDraftDirty { syncBackendPending = nil; syncReloadConfirmPresented = true }
-                else { Task { await model.reloadSyncSettings() } }
-            } label: {
-                Text("Reload settings").rnFont(15, .semibold)
-                    .frame(minHeight: 44).contentShape(Rectangle())
-            }.disabled(!model.settingsSyncCanClose)
-                .accessibilityIdentifier("sync-reload")
+            if model.settingsSyncDraftDirty || model.settingsSyncNeedsReload {
+                Button {
+                    syncField = nil
+                    if model.settingsSyncDraftDirty { syncBackendPending = nil; syncReloadConfirmPresented = true }
+                    else { Task { await model.reloadSyncSettings() } }
+                } label: {
+                    Text(model.label("settings.syncReload")).rnFont(15, .semibold)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }.disabled(!model.settingsSyncCanClose)
+                    .accessibilityIdentifier("sync-reload")
+            }
             if model.busy || model.settingsSyncChecking {
                 ProgressView().frame(maxWidth: .infinity).padding(8)
                     .accessibilityIdentifier(model.settingsSyncEncryptionTypedHeld ? "sync-encryption-typed-held" : "sync-progress")

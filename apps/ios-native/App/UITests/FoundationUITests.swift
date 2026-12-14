@@ -2711,7 +2711,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.textFields["sync-url"].exists)
         XCTAssertFalse(app.secureTextFields["sync-password"].exists)
         XCTAssertFalse(app.buttons["tab-menu"].exists, "Sync remains on its explicit Back-owned settings surface")
-        XCTAssertGreaterThanOrEqual(app.buttons["sync-reload"].frame.height, 44 - 0.01)
+        XCTAssertFalse(app.buttons["sync-reload"].exists, "Reload settings shows only with typed fields or a page that needs a reload")
     }
 
     private func task322WebDav(_ app: XCUIApplication) {

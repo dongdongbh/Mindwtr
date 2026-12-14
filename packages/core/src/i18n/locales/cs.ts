@@ -2858,4 +2858,9 @@ export const csOverrides: Record<string, string> = {
     "taskEdit.reviewAction": "Zkontrolovat akci",
     "taskEdit.ownedActionContinueMessage": "Pokračujte v této akci s úkolem, nebo ji zrušte.",
     "taskEdit.ownedActionChooseMessage": "Než budete pokračovat, rozhodněte se, zda tento koncept uložit, nebo zahodit. Pokud je potřeba obnovení, akce počká.",
+    "common.continue": "Pokračovat",
+    "settings.syncReload": "Znovu načíst nastavení",
+    "settings.syncReloadTitle": "Znovu načíst uložená nastavení?",
+    "settings.syncReloadMessage": "Vámi vyplněná pole synchronizace budou zahozena.",
+    "settings.syncReloadHint": "Než to zkusíte znovu, načtěte uložená nastavení a zkontrolujte je.",
 };
