@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,6 +129,14 @@ internal fun createCameraCaptureFile(cacheDir: File, nowMs: Long = System.curren
 }
 
 
+internal fun addedAttachmentIds(before: String, after: String): List<String> {
+    val known = JSONArray(before).let { list -> (0 until list.length()).map { list.getJSONObject(it).optString("id") }.toSet() }
+    val next = JSONArray(after)
+    return (0 until next.length()).map(next::getJSONObject)
+        .filter { it.optString("kind") == "file" && it.isNull("deletedAt") && it.optString("id") !in known }.map { it.getString("id") }
+}
+
+
 internal fun draftMoved(sent: String, now: String, reply: JSONObject): Boolean = reply.optString("kind") == "saved" && sent != now
 
 
@@ -209,13 +218,29 @@ class AttachmentsModel(private val shell: InboxViewModel) {
 
     fun addCapturedPhoto(owner: AttachmentOwner, file: File) {
         val requestId = UUID.randomUUID().toString()
-        command(owner, "attachmentAddFile", requestId, onDone = { saved ->
+        command(owner, "attachmentAddFile", requestId, onDone = { reply ->
             runCatching { file.delete() }
-            if (saved) Log.i(CoreHost.TAG, "Native Android task photo captured releaseCheck=v1.4.0/android-take-photo outcome=attached")
+            if (reply?.optString("kind") == "saved") Log.i(CoreHost.TAG, "Native Android task photo captured releaseCheck=v1.4.0/android-take-photo outcome=attached")
         }) { context ->
             val uri = FileProvider.getUriForFile(context, attachmentAuthority(context), file)
             JSONObject().put("requestId", requestId).put("source", "image").put("picked", picked(context, uri))
         }
+    }
+
+    fun addPasted(owner: AttachmentOwner, uris: List<Uri>, done: (List<String>) -> Unit) {
+        val ids = mutableListOf<String>()
+        fun next(index: Int) {
+            val uri = uris.getOrNull(index) ?: return done(ids)
+            val before = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: return done(ids)
+            val requestId = UUID.randomUUID().toString()
+            command(owner, "attachmentAddFile", requestId, onDone = { reply ->
+                val added = reply?.optJSONArray("attachments")?.let { addedAttachmentIds(before, it.toString()) }.orEmpty()
+                if (added.size == 1) { ids += added; shell.ui { next(index + 1) } } else done(ids)
+            }) { context ->
+                JSONObject().put("requestId", requestId).put("source", "image").put("picked", picked(context, uri))
+            }
+        }
+        next(0)
     }
 
     fun openLink(owner: AttachmentOwner, editing: String? = null) {
@@ -257,19 +282,19 @@ class AttachmentsModel(private val shell: InboxViewModel) {
         owner: AttachmentOwner,
         kind: String,
         requestId: String,
-        onDone: ((Boolean) -> Unit)? = null,
+        onDone: ((JSONObject?) -> Unit)? = null,
         build: (Context) -> JSONObject,
     ) {
         val context = shell.getApplication<android.app.Application>()
         if (owner.kind == "task") {
-            sendDraft(owner, kind, shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(false); return }, onDone) { build(context) }
+            sendDraft(owner, kind, shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(null); return }, onDone) { build(context) }
             return
         }
 
         Thread({
             val input = runCatching { build(context).put("owner", ownerJson(owner)) }.getOrElse { failure ->
                 Log.w(CoreHost.TAG, "${attachmentLaunchLog("command", null, failure)} kind=$kind")
-                onDone?.invoke(false)
+                onDone?.invoke(null)
                 shell.ui { alert = failure.message }
                 return@Thread
             }
@@ -282,22 +307,23 @@ class AttachmentsModel(private val shell: InboxViewModel) {
         owner: AttachmentOwner,
         kind: String,
         list: String,
-        onDone: ((Boolean) -> Unit)? = null,
+        onDone: ((JSONObject?) -> Unit)? = null,
         build: () -> JSONObject,
     ) {
         val draftOwner = JSONObject().put("kind", "task").put("taskId", owner.id).put("attachments", JSONArray(list))
-        shell.perform { runtime ->
+        val started = shell.tryPerform { runtime ->
             val reply = runtime.attachmentRequest(DRAFT_REQUESTS.getValue(kind), build().put("owner", draftOwner).toString())
             shell.ui {
-                val now = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(false); return@ui }
+                val now = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(null); return@ui }
 
                 if (draftMoved(list, now, reply)) shell.ui { sendDraft(owner, kind, now, onDone, build) }
                 else {
-                    onDone?.invoke(reply.optString("kind") == "saved")
+                    onDone?.invoke(reply)
                     answered(owner, kind, reply)
                 }
             }
         }
+        if (!started) onDone?.invoke(null)
     }
 
 
@@ -735,7 +761,7 @@ private fun ImagePreview(model: InboxViewModel, shown: AttachmentView) = with(mo
 }
 
 
-private fun decodeFitted(context: Context, uri: String, max: Int): Bitmap? = runCatching {
+internal fun decodeFitted(context: Context, uri: String, max: Int): Bitmap? = runCatching {
     val open = { context.contentResolver.openInputStream(if (uri.startsWith("content://")) Uri.parse(uri) else Uri.fromFile(File(requireNotNull(Uri.parse(uri).path)))) }
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -793,4 +819,16 @@ fun AttachmentThumbnail(uri: String, title: String) {
     val context = LocalContext.current
     val image by produceState<Bitmap?>(null, uri) { value = withContext(Dispatchers.IO) { decodeFitted(context, uri, 512) } }
     image?.let { Image(it.asImageBitmap(), title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(90.dp).clip(RoundedCornerShape(10.dp))) }
+}
+
+
+@Composable
+internal fun NoteImage(attachmentId: String, uri: String?, alt: String) {
+    val context = LocalContext.current
+    val c = LocalTheme.current.colors
+    val image by produceState<Bitmap?>(null, uri) { value = uri?.let { withContext(Dispatchers.IO) { decodeFitted(context, it, 1080) } } }
+    val shown = image
+    if (shown != null) Image(shown.asImageBitmap(), alt, contentScale = ContentScale.Fit,
+        modifier = Modifier.padding(vertical = 8.dp).heightIn(max = 320.dp).aspectRatio(shown.width.toFloat() / shown.height.coerceAtLeast(1)).clip(RoundedCornerShape(6.dp)).testTag("markdown-image-$attachmentId"))
+    else Text(alt, style = rnText(13, 400, 18), color = c.secondaryText)
 }

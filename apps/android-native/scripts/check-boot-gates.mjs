@@ -1158,7 +1158,7 @@ assert.match(editorUi, /val leave = \{ if \(editor\.readOnly \|\| \(!editor\.dir
 assert.match(model, /if \(current\.waiting \|\| editsPending\) \{ saveQueued = true; return \}/);
 assert.match(model, /if \(saveQueued && !resolved\.waiting && !editsPending\) \{ saveQueued = false; saveEditor\(\) \}/);
 
-assert.match(editorUi, /if \(field\.text != value\) field = TextFieldValue\(value, TextRange\(value\.length\)\)\s+val rewrite = \{ next: TextFieldValue -> field = next; onChange\(next\.text\) \}\s+assist\?\.let \{ MarkdownReferenceList\(it, field, focused, rewrite\) \}\s+BasicTextField\(field, \{ typed ->\s+val before = field\s+field = typed\s+if \(typed\.text != value\) onChange\(typed\.text\)\s+assist\?\.changed\(before, typed, \{ field \}, rewrite\)/);
+assert.match(editorUi, /if \(field\.text != value\) field = TextFieldValue\(value, TextRange\(value\.length\)\)\s+val rewrite = \{ next: TextFieldValue -> field = next; onChange\(next\.text\) \}\s+assist\?\.let \{ MarkdownReferenceList\(it, field, focused, rewrite\) \}\s+BasicTextField\(field, \{ pasted ->\s+val typed = paste\?\.typed\(pasted, \{ field \}, rewrite\) \?: pasted\s+val before = field\s+field = typed\s+if \(typed\.text != value\) onChange\(typed\.text\)\s+assist\?\.changed\(before, typed, \{ field \}, rewrite\)/);
 
 
 assert.match(editorUi, /LaunchedEffect\(focused, viewport\) \{\s+if \(focused && viewport > 0\) reveal\.bringIntoView\(Rect\(0f, 0f, size\.width\.toFloat\(\), focusRevealBottom\(size\.height, viewport\)\)\)/);
@@ -10622,7 +10622,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(toolbarKt, /DisposableEffect\(assist\) \{ onDispose \{ assist\.close\(\) \} \}/, 'a closed editor drops late typing-help results');
     assert.match(toolbarKt, /if \(searching\) return run \{ searchAgain = true \}/, 'one [[ search in flight; the newest text runs next');
     assert.match(editorUi, /LaunchedEffect\(editor\.tab\) \{\s+if \(dragged\) return@LaunchedEffect\s+paging = true\s+pages\.animateScrollToPage\(editorPage\(editor\.tab\)\)/, 'every tab tap animates to its page, so two quick taps end snapped on the second');
-    assert.match(editorUi, /description = t\("taskEdit\.descriptionLabel"\), assist = rememberMarkdownAssist\(model, pairs = true, editor\.id\)\)/);
+    assert.match(editorUi, /description = t\("taskEdit\.descriptionLabel"\), assist = rememberMarkdownAssist\(model, pairs = true, editor\.id\),\s+paste = paste, tag = "task-editor-note"\)/);
     assert.match(source('ProjectDetails.kt'), /val assist = rememberMarkdownAssist\(model, pairs = false, null\)/, 'inline project notes only continue lists, as RN\'s do');
     assert.match(hostEntry, /markdownTextChange: \(input\) => contract\.applyMarkdownTextChange\(input\),\s+markdownReferences: \(input\) => readMarkdownReferences\(input, /);
     assert.match(toolbarKt, /if \(shown == null \|\| !draft\.focused \|\| !WindowInsets\.isImeVisible\) return/);

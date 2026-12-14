@@ -138,6 +138,7 @@ fun TaskViewTab(model: InboxViewModel, editor: TaskEditor, locked: Boolean, pick
         if (view == null) return@Column
         view.menuText("readOnlyHint")?.let { Text(it, style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 16.dp)) }
         val labels = view.getJSONObject("markdownLabels")
+        val images = noteImages(view)
         for (row in view.menuObjects("rows")) when (row.getString("type")) {
             "title" -> ViewCard(row.getString("label")) { Text(row.getString("value"), style = rnText(17, 700, 23), color = c.text) }
             "status" -> ViewCard {
@@ -190,7 +191,7 @@ fun TaskViewTab(model: InboxViewModel, editor: TaskEditor, locked: Boolean, pick
                 ViewLabel(row.getString("label"))
                 val shape = RoundedCornerShape(10.dp)
                 Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(12.dp)) {
-                    MarkdownBlocks(row.menuObjects("blocks"), labels, follow)
+                    MarkdownBlocks(row.menuObjects("blocks"), labels, follow, images)
                 }
             }
             "checklist" -> ViewChecklist(model, row, labels, locked, follow)
@@ -323,8 +324,13 @@ private fun ChecklistAddInput(model: InboxViewModel, add: JSONObject, enabled: B
 }
 
 
+internal fun noteImages(view: JSONObject): Map<String, String> =
+    view.menuObjects("rows").firstOrNull { it.getString("type") == "attachments" }?.menuObjects("items").orEmpty()
+        .associate { it.getString("id") to it.optString("uri") }
+
+
 @Composable
-internal fun MarkdownBlocks(blocks: List<JSONObject>, labels: JSONObject, follow: (JSONObject) -> Unit) {
+internal fun MarkdownBlocks(blocks: List<JSONObject>, labels: JSONObject, follow: (JSONObject) -> Unit, images: Map<String, String> = emptyMap()) {
     val c = LocalTheme.current.colors
     val clipboard = LocalClipboardManager.current
     val runs = { block: JSONObject -> inline(block.menuObjects("inline"), labels, c.tint, c.secondaryText, c.cardBg, follow) }
@@ -336,6 +342,7 @@ internal fun MarkdownBlocks(blocks: List<JSONObject>, labels: JSONObject, follow
                 Text(runs(block), style = rnText(if (level == 1) 16 else if (level == 2) 15 else 14, 700, 20), color = c.text)
             }
             "rule" -> Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(c.border))
+            "image" -> NoteImage(block.getString("attachmentId"), images[block.getString("attachmentId")], block.getString("alt"))
             "code" -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.filterBg).rnBorder(1.dp, c.border, RoundedCornerShape(8.dp))) {
                 Text(block.getString("text"), style = rnText(12, 400, 18).copy(fontFamily = FontFamily.Monospace), color = c.text,
                     modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 38.dp))

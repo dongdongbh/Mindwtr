@@ -918,8 +918,11 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
                 }
             }
             if (previewing && editor.text("description").isNotEmpty()) DescriptionPreview(model, editor, follow, Modifier.fillMaxWidth())
-            else EditorInput(editor.text("description"), { editText("description", it) }, t("taskEdit.descriptionPlaceholder"), !locked,
-                singleLine = false, minHeight = 44, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id))
+            else NotePasteScope(model, editor.id) { paste ->
+                EditorInput(editor.text("description"), { editText("description", it) }, t("taskEdit.descriptionPlaceholder"), !locked,
+                    singleLine = false, minHeight = 44, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id),
+                    paste = paste, tag = "task-editor-note")
+            }
         }
         "dueDate", "startTime", "reviewAt" -> FormGroup {
             val part = editor.view.fields.dates.getValue(id)
@@ -1293,7 +1296,7 @@ private fun DescriptionPreview(model: InboxViewModel, editor: TaskEditor, follow
     val shape = RoundedCornerShape(10.dp)
     Box(modifier.heightIn(min = 44.dp).clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape).padding(12.dp).testTag("task-description-preview")) {
         val blocks = view?.menuObjects("rows")?.firstOrNull { it.getString("type") == "description" }?.menuObjects("blocks").orEmpty()
-        view?.let { MarkdownBlocks(blocks, it.getJSONObject("markdownLabels"), follow) }
+        view?.let { MarkdownBlocks(blocks, it.getJSONObject("markdownLabels"), follow, noteImages(it)) }
     }
 }
 
@@ -1323,10 +1326,12 @@ private fun DescriptionFullscreen(model: InboxViewModel, editor: TaskEditor, loc
             val store = { text: String -> editText("description", text) }
             if (editing) Box(Modifier.weight(1f).padding(16.dp)) {
                 val shape = RoundedCornerShape(10.dp)
-                MarkdownInput(draft, store, !locked, t("taskEdit.descriptionPlaceholder"), t("taskEdit.descriptionLabel"),
-                    rnText(16, 400).copy(color = if (!locked) c.text else c.secondaryText), Modifier.fillMaxWidth().heightIn(min = 240.dp),
-                    { field -> Box(Modifier.fillMaxWidth().heightIn(min = 240.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(12.dp)) { field() } },
-                    assist = rememberMarkdownAssist(model, pairs = true, editor.id))
+                NotePasteScope(model, editor.id) { paste ->
+                    MarkdownInput(draft, store, !locked, t("taskEdit.descriptionPlaceholder"), t("taskEdit.descriptionLabel"),
+                        rnText(16, 400).copy(color = if (!locked) c.text else c.secondaryText), Modifier.fillMaxWidth().heightIn(min = 240.dp),
+                        { field -> Box(Modifier.fillMaxWidth().heightIn(min = 240.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(12.dp)) { field() } },
+                        assist = rememberMarkdownAssist(model, pairs = true, editor.id), paste = paste)
+                }
             } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
                 DescriptionPreview(model, editor, follow, Modifier.fillMaxWidth().heightIn(min = 120.dp))
             }
@@ -1379,7 +1384,7 @@ private fun TokenInput(value: String, onChange: (String) -> Unit, placeholder: S
 @Composable
 private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: String?, enabled: Boolean, singleLine: Boolean = false,
                         minHeight: Int = 0, description: String? = null, tag: String? = null, commit: (() -> Unit)? = null, number: Boolean = false,
-                        assist: MarkdownAssist? = null) {
+                        assist: MarkdownAssist? = null, paste: NotePaste? = null) {
     val c = LocalTheme.current.colors
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(10.dp)
@@ -1398,7 +1403,8 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     val rewrite = { next: TextFieldValue -> field = next; onChange(next.text) }
     assist?.let { MarkdownReferenceList(it, field, focused, rewrite) }
-    BasicTextField(field, { typed ->
+    BasicTextField(field, { pasted ->
+        val typed = paste?.typed(pasted, { field }, rewrite) ?: pasted
         val before = field
         field = typed
         if (typed.text != value) onChange(typed.text)
