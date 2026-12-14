@@ -76,6 +76,7 @@ const editorActions = () => ({
     timeEstimatesEnabled: true,
     onEditField: vi.fn(),
     onPromoteToProject: vi.fn(),
+    onSetCompletedAt: vi.fn(),
 });
 
 const hotkeys = () => Object.fromEntries(
@@ -151,6 +152,7 @@ describe('task menu letters (#1660, #1683)', () => {
             'Reminders…': 'b',
             'Description…': 'h',
             'Create project from task': 'j',
+            'Completion time…': 'l',
             'Cancel task': 't',
         });
     });
@@ -176,6 +178,7 @@ describe('task menu letters (#1660, #1683)', () => {
             'Reminders…': 'b',
             'Description…': 'h',
             'Create project from task': 'j',
+            'Completion time…': 'l',
         });
         const letters = Object.values(hotkeys());
         expect(new Set(letters).size).toBe(letters.length);
@@ -204,6 +207,8 @@ describe('task menu letters (#1660, #1683)', () => {
         }
         fireEvent.click(screen.getByRole('menuitem', { name: 'Create project from task' }));
         expect(actions.onPromoteToProject).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Completion time…' }));
+        expect(actions.onSetCompletedAt).toHaveBeenCalledTimes(1);
     });
 
     it('hides Time Estimate when time estimates are off and Reminders when the task has no date', () => {
@@ -233,10 +238,19 @@ describe('task menu letters (#1660, #1683)', () => {
         expect(screen.getByRole('menuitem', { name: 'Description…' })).toBeInTheDocument();
     });
 
+    it('keeps only Completion time on a read-only done task', () => {
+        renderMenu({ task: { ...task, status: 'done', completedAt: now }, readOnly: true, ...editorActions() });
+
+        for (const name of ['Tags…', 'Time Estimate…', 'Recurrence…', 'Description…', 'Create project from task']) {
+            expect(screen.queryByRole('menuitem', { name })).toBeNull();
+        }
+        expect(screen.getByRole('menuitem', { name: 'Completion time…' })).toBeInTheDocument();
+    });
+
     it('leaves the new items out when the host has no editor, as in Calendar', () => {
         renderMenu();
 
-        for (const name of ['Tags…', 'Description…', 'Create project from task']) {
+        for (const name of ['Tags…', 'Description…', 'Create project from task', 'Completion time…']) {
             expect(screen.queryByRole('menuitem', { name })).toBeNull();
         }
     });

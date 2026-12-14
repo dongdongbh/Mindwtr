@@ -1064,6 +1064,8 @@ export const TaskItem = memo(function TaskItem({
     }, [recentlyCompletedFrom, task.id]);
     const requestBackdatedComplete = useCallback(() => setCompletedAtPrompt('complete'), []);
     const requestEditCompletedAt = useCallback(() => setCompletedAtPrompt('edit'), []);
+    const canEditCompletedAtFromMenu = task.status === 'done' && Boolean(task.completedAt) && !interactionDisabled;
+    const canBackdateCompleteFromMenu = !effectiveReadOnly && task.status !== 'someday' && isTaskActionable(task);
     const closeCompletedAtPrompt = useCallback(() => setCompletedAtPrompt(null), []);
     const applyCompletedAtPrompt = useCallback((value: string, timeSpentMinutes?: number) => {
         const mode = completedAtPrompt;
@@ -1690,6 +1692,11 @@ export const TaskItem = memo(function TaskItem({
                         onStatusChange: handleStatusChange,
                         onEditField: startEditingAt,
                         onPromoteToProject: effectiveReadOnly ? undefined : handlePromoteTaskToProject,
+                        onSetCompletedAt: canEditCompletedAtFromMenu
+                            ? requestEditCompletedAt
+                            : canBackdateCompleteFromMenu
+                                ? requestBackdatedComplete
+                                : undefined,
                         extraActions: onMoveToSomedaySection && !effectiveReadOnly
                             ? [{
                                 id: 'move-to-someday-section',

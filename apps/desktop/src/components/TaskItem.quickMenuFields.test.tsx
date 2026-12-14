@@ -97,4 +97,16 @@ describe('task menu items that open the editor at a field (#1683)', () => {
             useTaskStore.getState()._allProjects.some((project) => project.title === 'Plan the trip' && !project.deletedAt),
         ).toBe(true));
     });
+
+    it('Completion time… on an open task asks when it was done', async () => {
+        const view = openMenuItem(baseTask, 'Completion time…');
+
+        expect(await view.findByRole('dialog', { name: 'Completion time' })).toBeInTheDocument();
+    });
+
+    it('Completion time… on a done task edits the completion time', async () => {
+        const view = openMenuItem({ ...baseTask, status: 'done', completedAt: now }, 'Completion time…');
+
+        expect(await view.findByRole('dialog', { name: 'Completion time' })).toBeInTheDocument();
+    });
 });

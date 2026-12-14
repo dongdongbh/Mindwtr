@@ -10,7 +10,7 @@ import {
     type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, Calendar, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
+import { Bell, Calendar, CalendarCheck, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
     formatTaskTokenInput,
@@ -90,6 +90,7 @@ export interface TaskQuickActionMenuProps {
 
     onConvertToSection?: () => void;
     onEditField?: (field: TaskQuickEditField) => void;
+    onSetCompletedAt?: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
     onStatusChange: (status: TaskStatus) => void;
@@ -322,6 +323,7 @@ export function TaskQuickActionMenu({
     onRename,
     onPromoteToProject,
     onEditField,
+    onSetCompletedAt,
     onDuplicate,
     onDelete,
     onStatusChange,
@@ -408,6 +410,7 @@ export function TaskQuickActionMenu({
     const remindersLabel = `${tFallback(t, 'taskEdit.remindersLabel', 'Reminders')}…`;
     const descriptionLabel = `${tFallback(t, 'taskEdit.descriptionLabel', 'Description')}…`;
     const createProjectFromTaskLabel = tFallback(t, 'task.createProjectFromTask', 'Create project from task');
+    const completionTimeLabel = `${tFallback(t, 'task.completedAtPromptTitle', 'Completion time')}…`;
     const isReferenceTask = task.status === 'reference';
     const editFieldItems: Array<{ field: TaskQuickEditField; label: string; icon: ReactNode; hotkey: string }> = !readOnly && onEditField
         ? [
@@ -1043,6 +1046,7 @@ export function TaskQuickActionMenu({
             preferredKey: item.hotkey,
         })),
         ...(canPromoteToProject ? [{ id: 'promoteToProject', label: createProjectFromTaskLabel, preferredKey: 'j' }] : []),
+        ...(onSetCompletedAt ? [{ id: 'completedAt', label: completionTimeLabel, preferredKey: 'l' }] : []),
     ];
     const mainHotkeys = new Map([
         ...existingHotkeys,
@@ -1296,6 +1300,15 @@ export function TaskQuickActionMenu({
                     onClick: () => {
                         onStatusChange('next');
                         onClose();
+                    },
+                })}
+                {onSetCompletedAt && renderMenuAction({
+                    icon: <CalendarCheck className="h-4 w-4" />,
+                    label: completionTimeLabel,
+                    hotkey: mainHotkeys.get('completedAt'),
+                    onClick: () => {
+                        onClose({ restoreFocus: false });
+                        onSetCompletedAt();
                     },
                 })}
                 {extraActions.map((action) => renderMenuAction({
