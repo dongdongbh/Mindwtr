@@ -7,7 +7,7 @@ const views = new Set([
     'archived', 'calendar', 'board', 'timeline', 'obsidian', 'projects', 'contexts',
     'review', 'settings', 'trash',
 ]);
-const safeView = (view: string) => view.startsWith('savedSearch:') ? 'saved-search' : views.has(view) ? view : 'other';
+const safeView = (view: string) => view.startsWith('savedSearch:') ? 'saved-search' : view.startsWith('person:') ? 'person' : views.has(view) ? view : 'other';
 const rendererRun = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 let navigationSequence = 0;
 let committedView = 'unknown';

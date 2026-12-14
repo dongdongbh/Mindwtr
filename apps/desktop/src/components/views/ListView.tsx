@@ -1,6 +1,6 @@
 import React, { memo, useState, useMemo, useDeferredValue, useEffect, useRef, useCallback } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { Check, ChevronDown, ChevronRight, HelpCircle, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, HelpCircle, Plus, Sparkles, UserRound } from 'lucide-react';
 import { buildProjectOrderMap,
     buildProjectViewSectionUpdate,
     buildQuickAddParseOptions,
@@ -72,7 +72,7 @@ import { useUiStore } from '../../store/ui-store';
 import { usePerformanceMonitor } from '../../hooks/usePerformanceMonitor';
 import { checkBudget } from '../../config/performanceBudgets';
 import { useListViewOptimizations } from '../../hooks/useListViewOptimizations';
-import { dispatchNavigateEvent } from '../../lib/navigation-events';
+import { dispatchNavigateEvent, personViewId } from '../../lib/navigation-events';
 import { reportError } from '../../lib/report-error';
 import { logInfo } from '../../lib/app-log';
 import { registerUndoableAction } from '../../lib/undo-registry';
@@ -102,7 +102,7 @@ import {
     type TaskGroup,
     type TaskListGroupBy,
 } from './list/next-grouping';
-import { GroupedTaskList } from './list/GroupedTaskSections';
+import { GroupedTaskList, type GroupHeaderAction } from './list/GroupedTaskSections';
 import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTaskGroupCollapse';
 import {
     PRIORITY_FILTER_OPTIONS,
@@ -992,11 +992,23 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
             detail: { initialProps: { status: 'someday', viewSectionIds: { someday: sectionId } } },
         }));
     }, [activeGroupBy, statusFilter]);
-    const getSomedayAddTaskLabel = useCallback((group: TaskGroup) => (
-        group.id === SOMEDAY_NO_SECTION_GROUP_ID
-            ? undefined
-            : formatI18nTemplate(tFallback(t, 'viewSections.addTask', 'Add task to {section}'), { section: group.title })
-    ), [t]);
+    const getGroupAction = useCallback((group: TaskGroup): GroupHeaderAction | undefined => {
+        if (statusFilter === 'someday' && activeGroupBy === 'viewSection' && group.id !== SOMEDAY_NO_SECTION_GROUP_ID) {
+            return {
+                label: formatI18nTemplate(tFallback(t, 'viewSections.addTask', 'Add task to {section}'), { section: group.title }),
+                icon: Plus,
+                onSelect: () => handleAddTaskToSomedaySection(group),
+            };
+        }
+        if (statusFilter === 'waiting' && activeGroupBy === 'person' && !group.muted) {
+            return {
+                label: formatI18nTemplate(tFallback(t, 'people.page.open', 'Open the page for {{name}}'), { name: group.title }),
+                icon: UserRound,
+                onSelect: () => dispatchNavigateEvent(personViewId(group.title)),
+            };
+        }
+        return undefined;
+    }, [activeGroupBy, handleAddTaskToSomedaySection, statusFilter, t]);
     const handleApplyTaskBulkOrganize = useCallback(async (input: BulkOrganizeTaskUpdateInput) => {
         const selectedCount = selectedIdsArray.length;
         await organizeSelectedTasks(input, {
@@ -1591,12 +1603,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                         collapsedGroupIds={collapsedGroupIds}
                         onToggleGroup={isListGrouping ? toggleGroup : undefined}
                         getSectionDomId={getSectionDomId}
-                        onAddTaskToGroup={statusFilter === 'someday' && activeGroupBy === 'viewSection'
-                            ? (group) => {
-                                if (group.id !== SOMEDAY_NO_SECTION_GROUP_ID) handleAddTaskToSomedaySection(group);
-                            }
-                            : undefined}
-                        addTaskLabel={getSomedayAddTaskLabel}
+                        groupAction={getGroupAction}
                         renderProject={deferredProjectsInGroups ? renderSectionProject : undefined}
                         flatRowClassName={densityMode === 'condensed'
                             ? 'pb-0.5'

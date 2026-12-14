@@ -1,44 +1,112 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { dismissOnboarding } from './seed';
 
-test('Manage People opens a combined, deduplicated person review', async ({ page }, testInfo) => {
+const timestamp = '2026-09-01T00:00:00.000Z';
+
+const seedPeople = async (page: Page) => {
     await dismissOnboarding(page);
-    await page.addInitScript(() => {
+    await page.addInitScript((at) => {
         if (localStorage.getItem('mindwtr-data')) return;
-        const timestamp = '2026-09-01T00:00:00.000Z';
+        const waitingSince = new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString();
         localStorage.setItem('mindwtr-data', JSON.stringify({
             tasks: [
-                { id: 'assigned', title: 'Await the budget', status: 'waiting', assignedTo: 'Alex' },
+                { id: 'assigned', title: 'Await the budget', status: 'waiting', assignedTo: 'Alex', waitingSince },
                 { id: 'context', title: 'Discuss the design', status: 'next', contexts: ['@Alex'] },
                 { id: 'both', title: 'Confirm the dates', status: 'waiting', assignedTo: 'Alex', contexts: ['@Alex'] },
-                { id: 'finished', title: 'Previous meeting', status: 'done', assignedTo: 'Alex', completedAt: timestamp },
+                { id: 'captured', title: 'Ask about the venue', status: 'inbox', assignedTo: 'Alex' },
+                { id: 'finished', title: 'Previous meeting', status: 'done', assignedTo: 'Alex', completedAt: at },
                 { id: 'other', title: 'Unrelated action', status: 'next', contexts: ['@Alexander'] },
-            ].map(task => ({ createdAt: timestamp, updatedAt: timestamp, tags: [], contexts: [], ...task })),
-            people: [{ id: 'alex', name: 'Alex', createdAt: timestamp, updatedAt: timestamp }],
+                { id: 'sam', title: 'Signed lease', status: 'waiting', assignedTo: 'Sam' },
+            ].map(task => ({ createdAt: at, updatedAt: at, tags: [], contexts: [], ...task })),
+            people: [
+                { id: 'alex', name: 'Alex', createdAt: at, updatedAt: at },
+                { id: 'sam', name: 'Sam', createdAt: at, updatedAt: at },
+            ],
             projects: [], areas: [], sections: [],
             settings: { gtd: { autoArchiveDays: 0 } },
         }));
-    });
+    }, timestamp);
+};
+
+const expectAlexPage = async (page: Page) => {
+    await expect(page.getByRole('heading', { level: 2, name: 'Alex' })).toBeVisible();
+    const waiting = page.getByRole('region', { name: /Waiting for Alex/ });
+    const discuss = page.getByRole('region', { name: /To discuss with Alex/ });
+    for (const title of ['Await the budget', 'Confirm the dates']) {
+        await expect(waiting.getByText(title, { exact: true })).toHaveCount(1);
+    }
+    await expect(waiting.getByText(/Waiting since .* · 12 days/)).toBeVisible();
+    for (const title of ['Discuss the design', 'Ask about the venue']) {
+        await expect(discuss.getByText(title, { exact: true })).toHaveCount(1);
+    }
+    for (const title of ['Previous meeting', 'Unrelated action', 'Signed lease']) {
+        await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+    }
+};
+
+test('Manage People opens the person page with what you wait for and what to discuss', async ({ page }, testInfo) => {
+    await seedPeople(page);
     await page.goto('/?view=settings');
     await page.getByRole('button', { name: 'Manage', exact: true }).click();
     await page.locator('[data-settings-key="managePeople"]').click();
-    const review = page.getByRole('button', { name: /Alex.*4.*tasks|4.*tasks.*Alex/i });
-    await expect(review).toBeVisible();
-    await review.focus();
-    await review.press('Enter');
+    const open = page.getByRole('button', { name: /Open the page for Alex: 5 tasks/ });
+    await expect(open).toBeVisible();
+    await open.focus();
+    await open.press('Enter');
+
+    await expectAlexPage(page);
+    await page.screenshot({ path: testInfo.outputPath('person-page.png'), fullPage: true });
+
+    await page.getByRole('button', { name: 'All tasks', exact: true }).click();
     const search = page.getByRole('dialog');
-    await expect(search).toBeVisible();
     await expect(search.getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('person:"Alex"');
     for (const title of ['Await the budget', 'Discuss the design', 'Confirm the dates', 'Previous meeting']) {
         await expect(search.getByText(title, { exact: true })).toHaveCount(1);
     }
     await expect(search.getByText('Unrelated action', { exact: true })).toHaveCount(0);
-    await page.screenshot({ path: testInfo.outputPath('combined-person-review.png') });
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Search', exact: true })).toHaveValue('');
 
     const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data')!).tasks);
     expect(persisted.find((task: { id: string }) => task.id === 'context').assignedTo).toBeUndefined();
     expect(persisted.find((task: { id: string }) => task.id === 'both').contexts).toEqual(['@Alex']);
+});
+
+test('the person page works from the keyboard, survives a reload and goes Back to Waiting For', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Mouse side buttons are dispatched through Chromium DevTools.');
+    await seedPeople(page);
+    await page.goto('/?view=waiting');
+    await page.getByRole('combobox', { name: 'Group' }).click();
+    await page.getByRole('option', { name: 'People' }).click();
+    await page.getByRole('button', { name: 'Open the page for Alex' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/view=person(%3A|:)Alex/);
+    await expectAlexPage(page);
+
+    const main = page.locator('main');
+    await main.focus();
+    await page.keyboard.press('j');
+    await page.keyboard.press('e');
+    await expect(page.locator(':focus')).toHaveValue('Await the budget');
+    await page.keyboard.press('Escape');
+
+    await page.reload();
+    await expectAlexPage(page);
+
+    const mouse = await page.context().newCDPSession(page);
+    const point = { x: 900, y: 500, button: 'back' as const, clickCount: 1 };
+    await mouse.send('Input.dispatchMouseEvent', { ...point, type: 'mousePressed', buttons: 8 });
+    await mouse.send('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased', buttons: 0 });
+    await expect(page.getByRole('heading', { name: 'Waiting For' })).toBeVisible();
+});
+
+test('Waiting For grouped by person shows how long each item waits and opens the person page', async ({ page }, testInfo) => {
+    await seedPeople(page);
+    await page.goto('/?view=waiting');
+    await page.getByRole('combobox', { name: 'Group' }).click();
+    await page.getByRole('option', { name: 'People' }).click();
+    await expect(page.getByText(/Waiting since .* · 12 days/)).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('waiting-grouped-by-person.png'), fullPage: true });
+
+    await page.getByRole('button', { name: 'Open the page for Alex' }).click();
+    await expectAlexPage(page);
 });

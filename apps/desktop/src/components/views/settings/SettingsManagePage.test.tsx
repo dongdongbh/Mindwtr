@@ -156,7 +156,7 @@ describe('SettingsManagePage Someday sections', () => {
         expect(input).toHaveValue(' home ');
     });
 
-    it('counts assignment and exact person contexts once and opens a completed-inclusive person review', () => {
+    it('counts assignment and exact person contexts once and opens the person page', () => {
         useTaskStore.setState({
             _allPeople: [{
                 id: 'person-alex',
@@ -178,8 +178,8 @@ describe('SettingsManagePage Someday sections', () => {
                 { id: 'archived-only', title: 'Archived', status: 'archived', assignedTo: 'Casey', tags: [], contexts: [], createdAt: '2026-06-01T00:00:00.000Z', updatedAt: '2026-06-01T00:00:00.000Z' },
             ],
         });
-        const onOpenSearch = vi.fn();
-        window.addEventListener('mindwtr:open-search', onOpenSearch);
+        const onNavigate = vi.fn();
+        window.addEventListener('mindwtr:navigate', onNavigate);
         const view = render(
             <SettingsManagePage
                 t={{ manage: 'Manage' }}
@@ -190,14 +190,11 @@ describe('SettingsManagePage Someday sections', () => {
 
         fireEvent.click(view.getByRole('button', { name: /People\s*2/ }));
         expect(view.getByRole('button', { name: /Casey.*1.*tasks/ })).toBeInTheDocument();
-        fireEvent.click(view.getByRole('button', { name: /Alex.*4.*tasks.*Search/ }));
+        fireEvent.click(view.getByRole('button', { name: /Open the page for Alex: 4 .*tasks/ }));
 
-        expect(onOpenSearch).toHaveBeenCalledTimes(1);
-        expect((onOpenSearch.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({
-            query: 'person:"Alex"',
-            includeCompleted: true,
-        });
-        window.removeEventListener('mindwtr:open-search', onOpenSearch);
+        expect(onNavigate).toHaveBeenCalledTimes(1);
+        expect((onNavigate.mock.calls[0]?.[0] as CustomEvent).detail).toEqual({ view: 'person:Alex' });
+        window.removeEventListener('mindwtr:navigate', onNavigate);
     });
 });
 

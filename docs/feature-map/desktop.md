@@ -156,11 +156,18 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Waiting For
 
-- Reach: Sidebar › Waiting For.
+- Reach: Sidebar › Waiting For. Group › People groups the list by person; the person button on a group heading opens that person's page.
 - Shortcuts: `gw` (Vim, Standard), `Alt+W` (Emacs).
 - Code: `apps/desktop/src/components/views/ListView.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.tsx`
-- Checks: `apps/desktop/src/components/views/ListView.test.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.test.tsx`
+- Checks: `apps/desktop/src/components/views/ListView.test.tsx`, `apps/desktop/src/components/views/ListView.waiting-person.test.tsx`, `apps/desktop/src/components/Task/TaskItemDisplay.test.tsx`, `e2e/person-review.spec.ts`
 - Notes: Starring a review-due waiting task keeps it waiting. Every waiting row shows "Waiting since <date> · <days>", whatever the Show task age setting; the date is the task's `waitingSince` (set when it entered Waiting), or its creation date for a task that has none.
+
+## Person page
+
+- Reach: Settings › Manage › People › a person's task count, or Waiting For › Group › People › the person button on a group heading.
+- Code: `apps/desktop/src/components/views/PersonView.tsx`, `packages/core/src/people.ts`
+- Checks: `apps/desktop/src/components/views/PersonView.test.tsx`, `e2e/person-review.spec.ts`
+- Notes: Two sections: Waiting for <name> (waiting tasks, longest wait first) and To discuss with <name> (Next Actions and Inbox items). A task belongs to a person through Assigned To or an exact `@Name` context. All tasks opens Search with `person:"<name>"`, finished tasks included.
 
 ## Reference
 
@@ -433,7 +440,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Settings › Manage. Areas, People, Someday sections, Contexts, Tags. Each can be renamed, deleted, or reordered.
 - Code: `apps/desktop/src/components/views/settings/SettingsManagePage.tsx`
 - Checks: `e2e/person-review.spec.ts`, `e2e/saved-taxonomy.spec.ts`, `apps/desktop/src/components/views/settings/SettingsManagePage.test.tsx`
-- Notes: Unused contexts and tags saved here survive reload and appear in the task editor.
+- Notes: Unused contexts and tags saved here survive reload and appear in the task editor. A person's task count opens their person page.
 
 ## Settings › Notifications
 

@@ -8,7 +8,7 @@ export const VIEW_URL_PARAM = 'view';
 const URL_KNOWN_VIEWS = new Set([...RESTORABLE_VIEWS, 'settings', 'obsidian']);
 
 const isKnownView = (view: string): boolean =>
-    URL_KNOWN_VIEWS.has(view) || view.startsWith('savedSearch:');
+    URL_KNOWN_VIEWS.has(view) || view.startsWith('savedSearch:') || view.startsWith('person:');
 
 export function readViewFromUrl(
     search: string = typeof window === 'undefined' ? '' : window.location.search,

@@ -16,7 +16,10 @@ export type DesktopViewId =
     | 'settings'
     | 'archived'
     | 'trash'
-    | `savedSearch:${string}`;
+    | `savedSearch:${string}`
+    | `person:${string}`;
+
+export const personViewId = (name: string): DesktopViewId => `person:${name}`;
 
 export type NavigateEventDetail = {
     view: DesktopViewId;

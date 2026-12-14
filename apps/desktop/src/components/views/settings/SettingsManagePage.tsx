@@ -4,12 +4,13 @@ import { DndContext, type DragEndEvent, closestCenter, useSensor, useSensors, Po
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2, ChevronDown, ChevronRight, Pencil, Check, X, ExternalLink } from 'lucide-react';
-import { buildPersonSearchQuery, DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTaskCounts, sortViewSectionDefinitions, translateWithFallback, useTaskStore, type Area, type Person, type ViewSectionDefinition,
+import { DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTaskCounts, sortViewSectionDefinitions, translateWithFallback, useTaskStore, type Area, type Person, type ViewSectionDefinition,
     baseTextCollator, buildSomedaySectionsSettingsUpdate, isManageAreaNameTaken, isSafePersonReferenceLink, orderSomedaySections, removeSomedaySection, renameSomedaySection, updateSettingsFromLatest,
 } from '@mindwtr/core';
 import { AreaColorPicker } from '../projects/AreaColorPicker';
 import { sortAreasByColor, sortAreasByName } from '../projects/projects-utils';
 import { reportError } from '../../../lib/report-error';
+import { dispatchNavigateEvent, personViewId } from '../../../lib/navigation-events';
 import { isImeComposing } from '../../../lib/ime';
 import { isTauriRuntime } from '../../../lib/runtime';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
@@ -321,7 +322,7 @@ function PersonRow({
     onDelete,
     onRename,
     onUpdate,
-    onReview,
+    onOpen,
     resolveText,
     translate,
 }: {
@@ -330,7 +331,7 @@ function PersonRow({
     onDelete: (id: string) => void;
     onRename: (id: string, name: string) => void;
     onUpdate: (id: string, updates: Partial<Person>) => void;
-    onReview: (person: Person) => void;
+    onOpen: (person: Person) => void;
     resolveText: (key: string, fallback: string) => string;
     translate: (key: string) => string;
 }) {
@@ -389,8 +390,8 @@ function PersonRow({
                 />
                 <button
                     type="button"
-                    onClick={() => onReview(person)}
-                    aria-label={`${person.name}: ${taskCount} ${translate('common.tasks')} · ${translate('search.title')}`}
+                    onClick={() => onOpen(person)}
+                    aria-label={`${formatI18nTemplate(resolveText('people.page.open', 'Open the page for {{name}}'), { name: person.name })}: ${taskCount} ${translate('common.tasks')}`}
                     className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                     {taskCount} {translate('common.tasks')}
@@ -531,14 +532,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
     const sortedPeople = [...people].sort((a, b) => baseTextCollator.compare(a.name, b.name));
     const somedaySections = sortViewSectionDefinitions(settings?.gtd?.viewSections?.someday);
     const personTaskCountByName = getPersonTaskCounts(allTasks);
-    const reviewPerson = (person: Person) => {
-        window.dispatchEvent(new CustomEvent('mindwtr:open-search', {
-            detail: {
-                query: buildPersonSearchQuery(person.name),
-                includeCompleted: true,
-            },
-        }));
-    };
+    const openPerson = (person: Person) => dispatchNavigateEvent(personViewId(person.name));
 
 
     const [newAreaName, setNewAreaName] = useState('');
@@ -767,7 +761,7 @@ export function SettingsManagePage({ t: _t, translate, requestConfirmation }: Se
                         taskCount={personTaskCountByName.get(getPersonNameKey(person.name)) ?? 0}
                         onRename={(id, name) => void renamePerson(id, name, { updateTasks: true })}
                         onUpdate={(id, updates) => void updatePerson(id, updates)}
-                        onReview={reviewPerson}
+                        onOpen={openPerson}
                         onDelete={(id) => void confirmDelete('settings.deleteNamed', 'Delete "{{name}}"?', () => void deletePerson(id), { name: person.name })}
                         resolveText={resolveText}
                         translate={translate}

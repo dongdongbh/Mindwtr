@@ -18,6 +18,7 @@ import { HistoryView } from './components/views/HistoryView';
 import { TrashView } from './components/views/TrashView';
 import { AgendaView } from './components/views/AgendaView';
 import { SearchView } from './components/views/SearchView';
+import { PersonView } from './components/views/PersonView';
 import {
     ACTIVE_APP_ANNOUNCEMENT,
     APP_ANNOUNCEMENT_DISMISSED_VALUE,
@@ -1281,6 +1282,9 @@ function App() {
         if (renderedView.startsWith('savedSearch:')) {
             const savedSearchId = renderedView.replace('savedSearch:', '');
             return <SearchView savedSearchId={savedSearchId} />;
+        }
+        if (renderedView.startsWith('person:')) {
+            return <PersonView personName={renderedView.slice('person:'.length)} />;
         }
 
 

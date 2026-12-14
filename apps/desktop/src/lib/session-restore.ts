@@ -29,7 +29,7 @@ export type LastViewSnapshot = {
 };
 
 const isRestorableView = (view: string): boolean =>
-    RESTORABLE_VIEWS.has(view) || view.startsWith('savedSearch:');
+    RESTORABLE_VIEWS.has(view) || view.startsWith('savedSearch:') || view.startsWith('person:');
 
 export function persistLastView(view: string, projectId?: string | null): void {
     try {
