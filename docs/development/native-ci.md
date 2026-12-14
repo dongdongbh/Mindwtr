@@ -8,11 +8,19 @@ This page says which checks run for the native iOS app (`apps/ios-native`) and t
 
 | Job | What it checks | Typical time |
 | --- | --- | --- |
-| `android-client` | Native host typecheck, core bundle, boot gates, Debug Play build, variant identity, JNI symbols, JVM unit tests (Play, FOSS, widget) | about 14 min |
+| `android-client` | Native host typecheck, core bundle, boot gates, Debug Play build, variant identity, JNI symbols, JVM unit tests (Play, FOSS, widget), and the NewApi lint gate | about 14 min before the lint gate |
 | `ios-client` | `apps/ios-native/scripts/validate.sh --build-only`: core bundles, Swift-only helper checks, then `xcodebuild build-for-testing` (arm64) of the app, widgets, Share extension, Watch app, Watch widgets and the UI tests | about 38 min |
 | `ios-modules` | Package tests of the `apps/mobile` Swift modules the native app links, plus widget and Watch receiver typechecks | not yet measured on a hosted runner |
 
 `ci.yml` also runs the iOS and Android bundle tests (`test:native-bundle`) and `governance` on every push. Governance covers the diagnostics ledger, the iOS log allowlist, App Intents availability and the production identity checks.
+
+The NewApi lint gate fails the push when code calls an Android API newer than `minSdk` 24 without a `Build.VERSION.SDK_INT` check. On Android 7 such a call throws `NoClassDefFoundError`, `NoSuchMethodError` or `NoSuchFieldError`. The gate runs `:app:lintPlayDebug` and `:app:lintFossDebug` with `-PnewApiGate`. This property makes lint check only `NewApi`, in the app and in its library modules (widget, whisper, quickjs-wrapper). Other lint findings never fail a push. Run the same command locally from `apps/android-native/android`:
+
+```sh
+./gradlew :app:lintPlayDebug :app:lintFossDebug -PnewApiGate
+```
+
+Lint reads only the Kotlin and Java code. It cannot see a guard in the JavaScript bundle, so put the `SDK_INT` check in Kotlin. For `java.util.Base64` use `kotlin.io.encoding.Base64`. For `java.time` use `java.util` calendars, as `HostCalendars.kt` does.
 
 The full Swift unit suite does not run per push. It needs about 3 hours of test time on one hosted runner.
 

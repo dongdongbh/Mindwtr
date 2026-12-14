@@ -160,6 +160,14 @@ android {
     }
 
 
+    lint {
+        if (providers.gradleProperty("newApiGate").isPresent) {
+            checkOnly += "NewApi"
+            checkDependencies = true
+        }
+    }
+
+
     sourceSets { urlSchemes.keys.forEach { getByName(it).res.srcDir(layout.buildDirectory.dir("generated/shortcuts/$it/res")) } }
 
 
