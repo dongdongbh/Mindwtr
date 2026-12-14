@@ -1,4 +1,5 @@
 import { getClipboardImageFiles, getImageExtension, isEmptyPasteEvent, readAsyncClipboardImageFiles } from '../../lib/clipboard-images';
+import { planNotePaste, resolveRichPasteMarkdown, type RichNotePaste } from '../../lib/rich-paste';
 import { Calendar, CalendarClock, CalendarDays, Navigation, type LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
     continueMarkdownOnEnter,
     computeRelativeStartTime,
     editRRuleString,
+    fillHtmlPasteImages,
     flushPendingSave,
     generateUUID,
     getProjectedRecurringTaskCalendarDate,
@@ -537,19 +539,50 @@ export function TaskItemFieldRenderer({
             if (textarea.isConnected && document.activeElement === textarea) restoreDescriptionTextareaSelection(textarea, selection);
         }).catch((error) => setDescriptionAudioError(error instanceof Error ? error.message : t('attachments.fileNotReadable')));
     };
-    const handleDescriptionPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-        const images = getClipboardImageFiles(event.clipboardData);
-        if (images.length > 0) {
-            event.preventDefault();
-            pasteDescriptionImages(event.currentTarget, images, event.clipboardData.getData('text/plain'));
+    const pasteDescriptionMarkdown = (textarea: HTMLTextAreaElement, paste: RichNotePaste) => {
+        const pastedValue = textarea.value;
+        const pastedSelection = { start: textarea.selectionStart, end: textarea.selectionEnd };
+        const insertMarkdown = (markdown: string) => {
+            if (!markdown) return;
+            const value = latestDescriptionRef.current;
+            const start = value === pastedValue ? pastedSelection.start : value.length;
+            const end = value === pastedValue ? pastedSelection.end : value.length;
+            const selection = { start: start + markdown.length, end: start + markdown.length };
+            lastDescriptionPairSelectionRef.current = null;
+            applyDescriptionValue(`${value.slice(0, start)}${markdown}${value.slice(end)}`, { baseSelection: { start, end }, nextSelection: selection });
+            descriptionSelectionRef.current = selection;
+            if (textarea.isConnected && document.activeElement === textarea) restoreDescriptionTextareaSelection(textarea, selection);
+        };
+        if (paste.files.size === 0) {
+            insertMarkdown(fillHtmlPasteImages(paste.markdown, paste.images, new Map()));
             return;
         }
-        if (isEmptyPasteEvent(event.clipboardData)) {
-            const textarea = event.currentTarget;
-            void readAsyncClipboardImageFiles().then((files) => {
-                if (files.length > 0 && descriptionRendererActiveRef.current) pasteDescriptionImages(textarea, files, '');
-            });
+        void resolveRichPasteMarkdown(paste, (file) => addDroppedFileAttachments([file])).then((markdown) => {
+            if (markdown === null || !descriptionRendererActiveRef.current) return;
+            insertMarkdown(markdown);
+        });
+    };
+    const handleDescriptionPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+        const plan = planNotePaste(event.clipboardData, event.currentTarget);
+        if (plan.kind === 'rich') {
+            event.preventDefault();
+            pasteDescriptionMarkdown(event.currentTarget, plan.paste);
             return;
+        }
+        if (plan.kind === 'default') {
+            const images = getClipboardImageFiles(event.clipboardData);
+            if (images.length > 0) {
+                event.preventDefault();
+                pasteDescriptionImages(event.currentTarget, images, event.clipboardData.getData('text/plain'));
+                return;
+            }
+            if (isEmptyPasteEvent(event.clipboardData)) {
+                const textarea = event.currentTarget;
+                void readAsyncClipboardImageFiles().then((files) => {
+                    if (files.length > 0 && descriptionRendererActiveRef.current) pasteDescriptionImages(textarea, files, '');
+                });
+                return;
+            }
         }
         const pastedText = event.clipboardData.getData('text/plain');
         if (!pastedText) return;

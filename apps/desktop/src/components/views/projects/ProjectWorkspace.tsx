@@ -55,6 +55,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { useMiddleMousePan } from './use-column-pan';
 import { appendProjectAttachments, useProjectAttachmentActions } from './useProjectAttachmentActions';
+import { pasteRichTextWithoutImages } from '../../../lib/rich-paste';
 import { useProjectSectionActions } from './useProjectSectionActions';
 import { useProjectWorkspaceStore } from './useProjectWorkspaceStore';
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
@@ -1531,6 +1532,7 @@ export function ProjectWorkspace({
                     className="min-h-[90px] w-full resize-y rounded border border-border bg-background p-2 text-xs focus:bg-accent/5 focus:outline-none"
                     placeholder={t('projects.sectionNotesPlaceholder')}
                     defaultValue={section.description || ''}
+                    onPaste={pasteRichTextWithoutImages}
                     onKeyDown={(event) => {
                         if (isImeComposing(event)) return;
                         if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {

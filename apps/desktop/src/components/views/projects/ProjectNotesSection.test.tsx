@@ -72,3 +72,21 @@ describe('ProjectNotesSection keyboard', () => {
         expect(textarea.value).toBe('plain text');
     });
 });
+
+describe('ProjectNotesSection rich paste (#1684)', () => {
+    it('pastes email HTML as Markdown with its links and leaves out images it cannot save', () => {
+        const { textarea, onUpdateNotes } = renderNotes('Notes: ');
+        textarea.focus();
+        textarea.setSelectionRange(7, 7);
+        const html = '<div>Call <a href="https://example.com/call">the vendor</a> <b>today</b></div><div><img src="cid:logo@mail" alt="logo"></div><ul><li>Budget</li></ul>';
+
+        const notPrevented = fireEvent.paste(textarea, {
+            clipboardData: { items: [], files: [], types: ['text/html', 'text/plain'], getData: (type: string) => (type === 'text/html' ? html : 'Call the vendor today') },
+        });
+
+        expect(notPrevented).toBe(false);
+        expect(textarea.value).toBe('Notes: Call [the vendor](https://example.com/call) **today**\n\n- Budget');
+        fireEvent.blur(textarea);
+        expect(onUpdateNotes).toHaveBeenLastCalledWith('Notes: Call [the vendor](https://example.com/call) **today**\n\n- Budget');
+    });
+});

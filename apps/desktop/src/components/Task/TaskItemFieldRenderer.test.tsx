@@ -2238,3 +2238,83 @@ describe('browser description image paste', () => {
         delete (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
     });
 });
+
+describe('description rich HTML paste (#1684)', () => {
+    const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    const clipboard = (html: string, text: string, files: File[] = []) => ({
+        items: files.map((file) => ({ kind: 'file', type: file.type, getAsFile: () => file })),
+        files,
+        types: ['text/html', 'text/plain', ...(files.length ? ['Files'] : [])],
+        getData: (type: string) => (type === 'text/html' ? html : type === 'text/plain' ? text : ''),
+    });
+    const attachmentFor = (id: string, file: File) => ({ id, kind: 'file' as const, title: file.name, uri: `/data/attachments/${id}.png`, mimeType: file.type, createdAt: baseTask.createdAt, updatedAt: baseTask.updatedAt });
+
+    afterEach(() => {
+        cleanup();
+        delete (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+    });
+
+    it('converts pasted email HTML to Markdown and saves its embedded image as an attachment', async () => {
+        logMocks.logInfo.mockClear();
+        const addDroppedFileAttachments = vi.fn(async (files: File[]) => [attachmentFor('mail-image', files[0])]);
+        const { getByRole } = render(<DraftFieldHarness fieldId="description" initialDraft={{ description: 'Notes: ' }} attachments={{ addDroppedFileAttachments }} />);
+        const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+        textarea.setSelectionRange(7, 7);
+        const html = `<div>See <a href="https://example.com/plan">the plan</a> and <b>reply</b>.</div><div><img src="${PNG}" alt="chart"></div><img src="https://t.example.com/o.gif" width="1" height="1">`;
+        await act(async () => {
+            fireEvent.paste(textarea, { clipboardData: clipboard(html, 'See the plan and reply.') });
+        });
+        await vi.waitFor(() => expect(textarea.value).toBe('Notes: See [the plan](https://example.com/plan) and **reply**.\n![chart](mindwtr://attachment/mail-image)'));
+        expect(addDroppedFileAttachments).toHaveBeenCalledOnce();
+        expect(addDroppedFileAttachments.mock.calls[0][0][0]).toMatchObject({ type: 'image/png', name: 'pasted-image-1.png' });
+        expect(logMocks.logInfo).toHaveBeenCalledWith('Rich paste images saved as attachments', {
+            scope: 'attachment',
+            extra: { releaseCheck: 'v1.4.1/rich-html-paste-images', images: 1, withData: 1, saved: 1 },
+        });
+    });
+
+    it('fills cid images from clipboard image files and keeps the text when an image fails', async () => {
+        const photo = new File(['photo'], 'image.png', { type: 'image/png' });
+        const addDroppedFileAttachments = vi.fn(async (files: File[]) => (files[0].name === 'pasted-image-1.png' ? [attachmentFor('photo', files[0])] : []));
+        const { getByRole } = render(<DraftFieldHarness fieldId="description" initialDraft={{ description: '' }} attachments={{ addDroppedFileAttachments }} />);
+        const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+        const html = `<div><b>Site visit</b></div><div><img src="cid:one@mail" alt="photo"></div><div><img src="${PNG}" alt="too big"></div><div>End</div>`;
+        await act(async () => {
+            fireEvent.paste(textarea, { clipboardData: clipboard(html, 'Site visit\nEnd', [photo]) });
+        });
+        await vi.waitFor(() => expect(textarea.value).toBe('**Site visit**\n![photo](mindwtr://attachment/photo)\nEnd'));
+        expect(addDroppedFileAttachments).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the single image paste path when the HTML holds only that image', async () => {
+        const image = new File(['image'], 'image.png', { type: 'image/png' });
+        const addDroppedFileAttachments = vi.fn(async () => [attachmentFor('copied-image', image)]);
+        const { getByRole } = render(<DraftFieldHarness fieldId="description" initialDraft={{ description: '' }} attachments={{ addDroppedFileAttachments }} />);
+        const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+        await act(async () => {
+            fireEvent.paste(textarea, { clipboardData: clipboard('<meta charset="utf-8"><img src="https://cdn.example.com/photo.png" alt="">', '', [image]) });
+        });
+        await vi.waitFor(() => expect(textarea.value).toBe('![Image](mindwtr://attachment/copied-image)'));
+    });
+
+    it('leaves plain HTML, code blocks and Ctrl+Shift+V to the plain text paste', () => {
+        const addDroppedFileAttachments = vi.fn(async () => []);
+        const { getByRole } = render(<DraftFieldHarness fieldId="description" initialDraft={{ description: '```\ncode\n```' }} attachments={{ addDroppedFileAttachments }} />);
+        const textarea = getByRole('textbox', { name: 'Description' }) as HTMLTextAreaElement;
+        const rich = clipboard('<p><b>Bold</b> <a href="https://example.com">link</a></p>', 'Bold link');
+
+        textarea.setSelectionRange(5, 5);
+        expect(fireEvent.paste(textarea, { clipboardData: rich })).toBe(true);
+
+        textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        expect(fireEvent.paste(textarea, { clipboardData: clipboard('<p>Just text</p>', 'Just text') })).toBe(true);
+
+        fireEvent.keyDown(textarea, { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true });
+        expect(fireEvent.paste(textarea, { clipboardData: rich })).toBe(true);
+        expect(textarea.value).toBe('```\ncode\n```');
+
+        textarea.setSelectionRange(0, 0);
+        expect(fireEvent.paste(textarea, { clipboardData: rich })).toBe(false);
+        expect(addDroppedFileAttachments).not.toHaveBeenCalled();
+    });
+});

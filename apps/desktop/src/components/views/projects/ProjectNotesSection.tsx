@@ -23,6 +23,7 @@ import { AttachmentProgressIndicator } from '../../AttachmentProgressIndicator';
 import { isFolderLinkAttachment, useBareFileReferenceCheck } from '../../../lib/attachment-reference';
 import { getAttachmentDisplayTitle } from '../../../lib/attachment-utils';
 import { isImeComposing } from '../../../lib/ime';
+import { pasteRichTextWithoutImages } from '../../../lib/rich-paste';
 
 type ProjectNotesSectionProps = {
     project: Project;
@@ -327,6 +328,7 @@ export function ProjectNotesSection({
                                 };
                             }}
                             onKeyDown={handleNotesKeyDown}
+                            onPaste={pasteRichTextWithoutImages}
                             onBlur={(event) => {
                                 if (!isProjectReadOnly()) onUpdateNotes(event.target.value);
                                 event.currentTarget.scrollTop = 0;
@@ -418,6 +420,7 @@ export function ProjectNotesSection({
                         notesSelectionRef.current = selection;
                     }}
                     onEditorKeyDown={handleNotesKeyDown}
+                    onEditorPaste={pasteRichTextWithoutImages}
                 />
             </div>
         </section>
