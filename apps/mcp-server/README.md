@@ -93,7 +93,7 @@ Or let an MCP client launch it through npx:
 }
 ```
 
-The npm package is read-only by default. Add `--write` only when you explicitly want add/update/complete/delete tools enabled.
+The npm package is read-only by default. Add `--write` (or set `MINDWTR_MCP_WRITE=true`) only when you explicitly want add/update/complete/delete tools enabled. The `--write` flag wins when both are set.
 
 ### Container (Cloud/API only)
 
@@ -109,7 +109,7 @@ docker run --rm -i --read-only --cap-drop=ALL --security-opt=no-new-privileges \
 
 Podman accepts the same arguments. Keep stdin open with `-i`; do not allocate a TTY (`-t`). Stdio needs no published port. Add `--write` after the image name only to enable mutations. HTTPS is the default; trusted private HTTP Cloud deployments must explicitly add `--cloud-allow-insecure-http=true`. Backend errors never switch to a local database. Local API mode retains its loopback-only URL restriction, so a separate container network cannot reach a desktop API through an arbitrary service hostname.
 
-For ToolHive on Kubernetes, start with [`docker/mcp/toolhive.yaml`](../../docker/mcp/toolhive.yaml). Install the [ToolHive operator](https://docs.stacklok.com/toolhive/guides-k8s/quickstart), create a Kubernetes Secret named `mindwtr-cloud` with a `token` entry in the same namespace, and replace the example HTTPS Cloud URL before applying the manifest. ToolHive attaches to stdio; no MCP HTTP listener is needed. Use `spec.args: ["--write"]` only when writes are intended, and allow outbound access to the Cloud endpoint in your network policy. No shared task volume is required.
+For ToolHive on Kubernetes, start with [`docker/mcp/toolhive.yaml`](../../docker/mcp/toolhive.yaml). Install the [ToolHive operator](https://docs.stacklok.com/toolhive/guides-k8s/quickstart), create a Kubernetes Secret named `mindwtr-cloud` with a `token` entry in the same namespace, and replace the example HTTPS Cloud URL before applying the manifest. ToolHive attaches to stdio; no MCP HTTP listener is needed. Use `spec.args: ["--write"]` or the environment variable `MINDWTR_MCP_WRITE=true` only when writes are intended, and allow outbound access to the Cloud endpoint in your network policy. No shared task volume is required.
 
 For direct Streamable HTTP, use a separate randomly generated `MINDWTR_MCP_HTTP_TOKEN` of at least 16 characters:
 

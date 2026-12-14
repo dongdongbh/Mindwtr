@@ -181,8 +181,10 @@ const withMcpErrorHandling = <TInput>(
   }
 };
 
-export const resolveServerModeFlags = (flags: FlagMap) => {
-  const allowWrite = parseBooleanFlag(flags.write, 'write') ?? false;
+export const resolveServerModeFlags = (flags: FlagMap, env: FlagEnv = process.env) => {
+  const allowWrite = (flags.write !== undefined
+    ? parseBooleanFlag(flags.write, 'write')
+    : parseBooleanFlag(env.MINDWTR_MCP_WRITE, 'write/MINDWTR_MCP_WRITE')) ?? false;
   const explicitReadonly = parseBooleanFlag(flags.readonly, 'readonly');
   const keepAlive = !(
     (parseBooleanFlag(flags.nowait, 'nowait') ?? false)
@@ -228,7 +230,7 @@ export const resolveServerConfig = (
   flags: FlagMap,
   env: FlagEnv = process.env,
 ): ServerConfig => {
-  const { readonly, keepAlive } = resolveServerModeFlags(flags);
+  const { readonly, keepAlive } = resolveServerModeFlags(flags, env);
   const cloudUrl = readStringFlag(flags, 'cloud-url', 'cloudUrl') ?? env.MINDWTR_MCP_CLOUD_URL;
   const cloudToken = readStringFlag(flags, 'cloud-token', 'cloudToken') ?? env.MINDWTR_MCP_CLOUD_TOKEN;
   const http = resolveHttpConfig(flags, env);

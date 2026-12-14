@@ -174,6 +174,15 @@ describe('mcp server index', () => {
     expect(() => resolveServerModeFlags(parseArgs(['--write=nope']))).toThrow(/--write/);
   });
 
+  test('MINDWTR_MCP_WRITE enables writes like --write, and the CLI flag wins over it', () => {
+    expect(resolveServerModeFlags(parseArgs([]), { MINDWTR_MCP_WRITE: 'true' })).toMatchObject({ allowWrite: true, readonly: false });
+    expect(resolveServerModeFlags(parseArgs([]), { MINDWTR_MCP_WRITE: '0' })).toMatchObject({ allowWrite: false, readonly: true });
+    expect(resolveServerModeFlags(parseArgs(['--write=false']), { MINDWTR_MCP_WRITE: 'true' })).toMatchObject({ allowWrite: false, readonly: true });
+    expect(resolveServerModeFlags(parseArgs(['--readonly']), { MINDWTR_MCP_WRITE: 'true' })).toMatchObject({ allowWrite: true, readonly: true });
+    expect(() => resolveServerModeFlags(parseArgs([]), { MINDWTR_MCP_WRITE: 'nope' })).toThrow(/MINDWTR_MCP_WRITE/);
+    expect(resolveServerConfig(parseArgs([]), { MINDWTR_MCP_WRITE: 'yes' })).toMatchObject({ backend: 'local', readonly: false });
+  });
+
   test('resolves self-hosted Cloud backend as read-only by default and writable with --write', () => {
     expect(resolveServerConfig(
       parseArgs(['--cloud-url', 'https://mindwtr.example.com', '--cloud-token', 'secret', '--cloud-allow-insecure-http=false']),
