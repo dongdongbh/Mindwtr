@@ -442,6 +442,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var inboxBulkNoticeHost: CoreHost?
     private var inboxCollapsedGroups: CoreObject = [:]
     private var initialInboxCollapsedGroupsRaw: String?
+    private var initialInboxProcessingMode: String?
     private var inboxPreferencesLoaded = false
     private var inboxFoldPreferenceWritable = true
     private var inboxPendingFold: (axis: String, ids: [String])?
@@ -2929,7 +2930,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inboxCurrent = false; inboxGroupPresented = false; inboxReadError = nil
                 inboxPreferencesLoaded = false; inboxCollapsedGroups = [:]
                 inboxPendingFold = nil; inboxGroupingOperation = nil
-                if oldValue != nil { initialInboxCollapsedGroupsRaw = nil }
+                if oldValue != nil { initialInboxCollapsedGroupsRaw = nil; initialInboxProcessingMode = nil }
                 projectFolds = nil
                 if oldValue != nil { initialProjectCollapsedGroupsRaw = nil }
                 pomodoroWork?.cancel(); pomodoroWake?.cancel()
@@ -7759,6 +7760,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         initialFocusExpandedSections = preferences.focusExpandedSections
         initialReferenceGroupBy = preferences.referenceGroupBy
         initialInboxCollapsedGroupsRaw = preferences.inboxCollapsedGroupsRaw
+        initialInboxProcessingMode = preferences.inboxProcessingMode
         initialProjectCollapsedGroupsRaw = preferences.projectCollapsedGroupsRaw
         initialReferenceCollapsedGroups = preferences.referenceCollapsedGroups
         initialHistoryViews = preferences.historyViews
@@ -44435,7 +44437,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         do {
-            let started = try await query("inboxStartDetailed", ["guided"])
+            let started = try await query("inboxStartDetailed", [savedInboxProcessingMode])
             guard selectedSurface == caller,
                   caller != .review || (reviewGuidePresented && ["daily", "weekly"].contains(reviewKind)
                       && reviewGuide.object("content").text("step") == "inbox") else { return }
@@ -44833,6 +44835,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { processInboxReadError = error.localizedDescription }
     }
 
+    private var inboxProcessingModePreference: String { devicePreferencePrefix + "mindwtr:view:inboxProcessingMode:v1" }
+
+    private var savedInboxProcessingMode: String {
+        let stored = preferenceDefaults.object(forKey: inboxProcessingModePreference)
+        return NativeRNStartupPreferences.inboxProcessingMode(stored == nil ? initialInboxProcessingMode : stored as? String)
+    }
+
     func changeProcessInboxMode() async {
         retireProcessInboxAI()
         guard processInboxControlsEnabled else { return }
@@ -44848,6 +44857,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxView = next
             processInboxReadError = nil
             syncProcessInboxInputs()
+            preferenceDefaults.set(NativeRNStartupPreferences.inboxProcessingMode(next.text("mode")), forKey: inboxProcessingModePreference)
         } catch { processInboxReadError = error.localizedDescription }
     }
 
