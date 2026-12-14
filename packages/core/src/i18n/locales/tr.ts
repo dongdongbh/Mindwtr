@@ -340,6 +340,7 @@ export const trOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Seçilen görevler silinsin mi?',
         'list.taskDeleted': 'Görev silindi',
         'task.markedDone': '{title} Tamamlandı olarak işaretlendi',
+        'task.markNotDone': 'Tamamlanmadı olarak işaretle',
         'task.movedToStatus': '{{title}}, {{status}} durumuna taşındı',
         'list.tasksDeleted': '{{count}} görev silindi',
         'list.noTasks': 'Hiçbir görev bulunamadı',

@@ -433,6 +433,7 @@ export const svOverrides: Record<string, string> = {
         'task.titlesCopied': 'Titlar kopierade',
         'list.taskCopyFailed': 'Det gick inte att kopiera uppgiften',
         'task.markedDone': '{title} markerad som klar',
+        'task.markNotDone': 'Markera som inte klar',
         'task.movedToStatus': '{{title}} flyttad till {{status}}',
         'list.tasksDeleted': '{{count}} uppgifter borttagna',
         'list.noTasks': 'Inga uppgifter hittades',

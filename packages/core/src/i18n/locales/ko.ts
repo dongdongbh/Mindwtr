@@ -456,6 +456,7 @@ export const koOverrides: Record<string, string> = {
         'list.confirmBatchDelete': '선택한 할 일을 삭제하시겠습니까?',
         'list.taskDeleted': '할 일을 삭제했습니다',
         'task.markedDone': '{title} 완료 표시됨',
+        'task.markNotDone': '완료 취소',
         'task.movedToStatus': '{{title}}이(가) {{status}}(으)로 이동됨',
         'list.tasksDeleted': '{{count}}개의 할 일을 삭제했습니다',
         'list.noTasks': '할 일을 찾을 수 없습니다.',

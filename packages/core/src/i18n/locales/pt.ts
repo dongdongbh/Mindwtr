@@ -317,6 +317,7 @@ export const ptOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Excluir tarefas selecionadas?',
         'list.taskDeleted': 'Tarefa excluída',
         'task.markedDone': '{title} marcada como concluída',
+        'task.markNotDone': 'Marcar como não concluída',
         'task.movedToStatus': '{{title}} movida para {{status}}',
         'list.tasksDeleted': '{{count}} tarefas excluídas',
         'list.noTasks': 'Nenhuma tarefa encontrada',

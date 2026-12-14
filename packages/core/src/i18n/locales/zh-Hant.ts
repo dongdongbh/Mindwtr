@@ -489,6 +489,7 @@ export const zhHant: Record<string, string> = {
         'task.titlesCopied': '多個標題已複製',
         'list.taskCopyFailed': '無法複製任務',
         'task.markedDone': '{title} 已標記為完成',
+        'task.markNotDone': '標記為未完成',
         'task.movedToStatus': '{{title}} 已移至{{status}}',
         'list.tasksDeleted': '已刪除 {{count}} 項任務',
         'list.noTasks': '未找到任務',

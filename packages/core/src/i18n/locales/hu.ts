@@ -423,6 +423,7 @@ export const huOverrides: Record<string, string> = {
     'task.titlesCopied': 'Címek másolva',
     'list.taskCopyFailed': 'Nem sikerült a feladat másolása',
     'task.markedDone': '{title} Késznek jelölve',
+    'task.markNotDone': 'Megjelölés nem késznek',
     'task.movedToStatus': '{{title}} áthelyezve ide: {{status}}',
     'list.tasksDeleted': '{{count}} feladat törölve',
     'list.noTasks': 'Nem található feladat',

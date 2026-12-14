@@ -422,6 +422,7 @@ export const idOverrides: Record<string, string> = {
     'task.titlesCopied': 'Judul-judul disalin',
     'list.taskCopyFailed': 'Tidak dapat menyalin tugas',
     'task.markedDone': '{title} ditandai Selesai',
+    'task.markNotDone': 'Tandai belum selesai',
     'task.movedToStatus': '{{title}} dipindahkan ke {{status}}',
     'list.tasksDeleted': '{{count}} tugas dihapus',
     'list.noTasks': 'Tidak ada tugas ditemukan',

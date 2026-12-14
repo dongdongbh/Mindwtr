@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop: a task you complete now stays in the list, checked and dimmed, until you leave the view. This works in Focus, Inbox, Next, Waiting, Someday, projects, contexts and saved searches, and for every way of completing: the circle, the keyboard, the task menu and bulk complete. The task is done at once, and the counts update. Click the check again to bring the task back. When you complete a task with the keyboard, the selection moves to the next task, so you can work down a list. (#1302)
 - Desktop: Convert to Section now shows what it made. The app opens the project, scrolls to the new section and outlines it for a moment. The message names the section and the project, for example "Created section "Plan the move" in Home", and has Undo. Before, the task just disappeared, and the new section sat at the bottom of the project, often out of sight.
 - Self-hosted Cloud: the Docker image is much smaller, about 190 MB on disk instead of 1.8 GB (61 MB to download instead of 386 MB). It now holds only the server, not the desktop and mobile dependencies. It also shuts down cleanly in under a second when Docker stops it (#1674).
 - Desktop: opening a date panel from the task menu with its letter key, Enter or the right arrow puts the cursor in the date field as soon as the panel appears. (#1660)

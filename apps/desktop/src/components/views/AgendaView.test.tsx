@@ -246,6 +246,31 @@ describe('AgendaView', () => {
         expect(getByText('Plain next action').closest('[data-focus-row]')).toBeNull();
     });
 
+    it('keeps tasks completed in Focus in their sections, checked and dimmed, until Focus is left (#1302)', async () => {
+        setAgendaTasks([
+            makeAgendaTask('star-1', 'First starred', { isFocusedToday: true }),
+            makeAgendaTask('star-2', 'Second starred', { isFocusedToday: true }),
+            makeAgendaTask('plain-next', 'Plain next action'),
+        ]);
+        const view = renderAgenda();
+        const rowOf = (title: string) => view.getByText(title).closest<HTMLElement>('[data-task-id]')!;
+
+        fireEvent.click(rowOf('First starred').querySelector('[data-task-complete]')!);
+        fireEvent.click(rowOf('Plain next action').querySelector('[data-task-complete]')!);
+        await waitFor(() => expect(rowOf('First starred').dataset.recentlyCompleted).toBe('true'));
+        await waitFor(() => expect(rowOf('Plain next action').dataset.recentlyCompleted).toBe('true'));
+        expect(useTaskStore.getState()._tasksById.get('star-1')?.status).toBe('done');
+
+        const focusRows = [...view.getByTestId('todays-focus-section').querySelectorAll<HTMLElement>('[data-task-id]')];
+        expect(focusRows.map((row) => row.dataset.taskId)).toEqual(['star-1', 'star-2']);
+
+        view.unmount();
+        const back = renderAgenda();
+        expect(back.queryByText('First starred')).toBeNull();
+        expect(back.queryByText('Plain next action')).toBeNull();
+        expect(back.getByText('Second starred')).toBeInTheDocument();
+    });
+
     it('keeps the starred highlight on a starred task that shows in another Focus section (#1302)', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(nowIso));

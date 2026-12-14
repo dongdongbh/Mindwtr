@@ -431,6 +431,7 @@ export const en: Record<string, string> = {
         'task.titlesCopied': 'Titles copied',
         'list.taskCopyFailed': 'Could not copy task',
         'task.markedDone': '{title} marked Done',
+        'task.markNotDone': 'Mark as not done',
         'task.movedToStatus': '{{title}} moved to {{status}}',
         'list.tasksDeleted': '{{count}} tasks deleted',
         'list.noTasks': 'No tasks found',

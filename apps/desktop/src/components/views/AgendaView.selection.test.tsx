@@ -127,7 +127,8 @@ describe('Focus bulk selection', () => {
         await waitFor(() => expect(view.getByText('Task second')).toBeInTheDocument());
         expect(useTaskStore.getState()._tasksById.get('first')?.status).toBe('done');
         expect(useTaskStore.getState()._tasksById.get('second')?.status).toBe('next');
-        expect(view.queryByRole('checkbox')).not.toBeInTheDocument();
+        expect(view.container.querySelector('[data-task-selection-checkbox]')).toBeNull();
+        expect(view.getByText('Task first').closest('[data-task-id]')).toHaveAttribute('data-recently-completed', 'true');
     });
 
     it('keeps selected tasks when bulk deletion is canceled', () => {

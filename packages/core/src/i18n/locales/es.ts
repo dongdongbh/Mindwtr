@@ -423,6 +423,7 @@ export const esOverrides: Record<string, string> = {
 'task.titlesCopied': 'Títulos copiados',
 'list.taskCopyFailed': 'No se pudo copiar la tarea',
 'task.markedDone': "{title} marcada como hecha",
+'task.markNotDone': 'Marcar como no hecha',
 'task.movedToStatus': "{{title}} movida a {{status}}",
 'list.tasksDeleted': "Se eliminaron {{count}} tareas",
 'list.noTasks': "No se encontraron tareas",

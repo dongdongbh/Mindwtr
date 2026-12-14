@@ -78,23 +78,23 @@ describe('project next-action prompt after completing the last next action', () 
         }));
     });
 
-    it('opens from Next Actions after the completed row leaves the list', async () => {
+    it('opens from Next Actions while the completed row stays dimmed in the list', async () => {
         const view = render(app(<ListView title="Next" statusFilter="next" />, 'next'));
         completeRow(view.container, 'Book flights');
         await waitFor(() => expect(useTaskStore.getState()._tasksById.get('last-next')?.status).toBe('done'));
         expect(await findPrompt(view.container)).toBeInTheDocument();
-        expect(view.queryByText('Book flights')).not.toBeInTheDocument();
+        expect(view.container.querySelector('[data-task-id="last-next"]')).toHaveAttribute('data-recently-completed', 'true');
         expect(view.getByRole('button', { name: 'Complete project' })).toBeInTheDocument();
     });
 
-    it('opens from the project view after the completed row leaves the list', async () => {
+    it('opens from the project view after a row is completed', async () => {
         const view = render(app(<ProjectsView />, 'projects'));
         completeRow(view.container, 'Book flights');
         await waitFor(() => expect(useTaskStore.getState()._tasksById.get('last-next')?.status).toBe('done'));
         expect(await findPrompt(view.container)).toBeInTheDocument();
     });
 
-    it('opens from Focus after the completed row leaves the list', async () => {
+    it('opens from Focus after a row is completed', async () => {
         useTaskStore.setState({
             _allTasks: [
                 makeTask('last-next', { title: 'Book flights', isFocusedToday: true }),

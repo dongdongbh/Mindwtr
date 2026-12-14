@@ -31,6 +31,8 @@ export type TaskListScopeDeps = {
     focusSelected?: () => boolean;
 
     toggleSelect?: (task: Task) => void;
+
+    getRecentlyCompletedFrom?: (taskId: string) => Task | undefined;
 };
 
 function findTaskRow(taskId: string): HTMLElement | null {
@@ -143,6 +145,10 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         if (task) reveal(task);
     };
 
+    const selectNextAfterCompletion = () => {
+        if (deps.getRecentlyCompletedFrom) move((index, count) => Math.min(index + 1, count - 1));
+    };
+
     const requestRowAction = (action: TaskRowAction) => {
         requestTaskRowAction(selectedRow(), action);
     };
@@ -179,6 +185,12 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         toggleDoneSelected: () => {
             const task = selectedTask();
             if (!task) return;
+            const completedFrom = task.status === 'done' ? deps.getRecentlyCompletedFrom?.(task.id) : undefined;
+            if (completedFrom) {
+                void undoTaskCompletion(task.id, completedFrom.status, completedFrom.isFocusedToday === true)
+                    .catch((error) => reportError('Failed to restore completed task', error));
+                return;
+            }
             const previousStatus = task.status;
             const nextStatus: TaskStatus = previousStatus === 'done' ? 'inbox' : 'done';
             const wasFocusedToday = task.isFocusedToday === true;
@@ -193,6 +205,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                     }, deps.t);
                 })
                 .catch((error) => reportError('Failed to change task status', error));
+            if (nextStatus === 'done') selectNextAfterCompletion();
         },
         toggleSelectSelected: () => {
             const task = selectedTask();
@@ -261,6 +274,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                     );
                 })
                 .catch((error) => reportError('Failed to change task status', error));
+            if (status === 'done') selectNextAfterCompletion();
         },
         focusAddInput: () => {
             const input = deps.addInputRef?.current;
@@ -301,6 +315,8 @@ export function useRegisteredTaskListScope(
         revealSelected: depsRef.current.revealSelected && ((task) => depsRef.current.revealSelected?.(task)),
         focusSelected: depsRef.current.focusSelected && (() => depsRef.current.focusSelected?.() ?? false),
         toggleSelect: depsRef.current.toggleSelect && ((task) => depsRef.current.toggleSelect?.(task)),
+        getRecentlyCompletedFrom: depsRef.current.getRecentlyCompletedFrom
+            && ((taskId) => depsRef.current.getRecentlyCompletedFrom?.(taskId)),
     }), [trackCompletion]);
 
     useEffect(() => {

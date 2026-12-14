@@ -111,6 +111,7 @@ import {
 import { buildActiveFilterChips, type ActiveFilterChipDeps } from './list/active-filter-chips';
 import { useListSelection } from './list/useListSelection';
 import { StoreTaskItem } from './list/StoreTaskItem';
+import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import {
     LIST_VIRTUALIZATION_THRESHOLD,
     LIST_VIRTUAL_HEADER_ESTIMATE,
@@ -684,10 +685,15 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const deferredProjectsInGroups = statusFilter === 'someday'
         && activeGroupBy === 'viewSection'
         && somedaySectionDefinitions.length > 0;
+    const recentlyCompleted = useRecentlyCompletedRows(
+        `${statusFilter}|${deferredFilterFeedbackKey}|${sortBy}|${activeGroupBy}`,
+        filteredTasks,
+    );
+    const listedTasks = recentlyCompleted.shown;
     const groupedTasks = useMemo(() => {
         if (!isListGrouping) return [] as TaskGroup[];
         const groups = groupTasks(activeGroupBy, {
-                tasks: filteredTasks,
+                tasks: listedTasks,
                 areas,
                 projectMap,
                 t,
@@ -715,7 +721,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 ? { id: SOMEDAY_NO_SECTION_GROUP_ID, title: tFallback(t, 'viewSections.noSection', 'No section'), tasks: [], muted: true }
                 : undefined);
         return noSectionGroup ? [...sectionGroups, withProjects(noSectionGroup)] : sectionGroups;
-    }, [activeGroupBy, areas, completedGroupingDayKey, deferredProjects, deferredProjectsInGroups, filteredTasks, isListGrouping, projectMap, settings?.gtd?.viewSections?.someday, settings?.theme, somedaySectionDefinitions, statusFilter, t]);
+    }, [activeGroupBy, areas, completedGroupingDayKey, deferredProjects, deferredProjectsInGroups, isListGrouping, listedTasks, projectMap, settings?.gtd?.viewSections?.someday, settings?.theme, somedaySectionDefinitions, statusFilter, t]);
     const {
         collapsedGroupIds,
         getSectionDomId,
@@ -727,7 +733,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     } = useTaskGroupCollapse({
         axis: activeGroupBy,
         groups: groupedTasks,
-        tasks: filteredTasks,
+        tasks: listedTasks,
         idPrefix: `${statusFilter}-group`,
         collapsedGroups,
         setCollapsedGroups,
@@ -760,7 +766,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     }, [collapsedGroupIds, groupedTasks, highlightTaskId, isListGrouping, toggleGroup, visibleTasks]);
 
     const showDeferredProjectSection = showDeferredProjects && deferredProjects.length > 0 && !deferredProjectsInGroups;
-    const showEmptyState = filteredTasks.length === 0
+    const showEmptyState = listedTasks.length === 0
         && !showDeferredProjectSection
         && !(statusFilter === 'someday' && activeGroupBy === 'viewSection' && somedaySectionDefinitions.length > 0);
     const handleOpenProject = useCallback((projectId: string) => {
@@ -799,7 +805,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
             theme={settings?.theme}
         />
     ), [areaById, handleOpenProject, handleReactivateProject, readOnly, settings?.theme, t]);
-    const virtualRowCount = groupedVirtualRows?.length ?? filteredTasks.length;
+    const virtualRowCount = groupedVirtualRows?.length ?? listedTasks.length;
     const shouldVirtualize = virtualRowCount > LIST_VIRTUALIZATION_THRESHOLD;
     const rowVirtualizer = useVirtualizer({
         count: shouldVirtualize ? virtualRowCount : 0,
@@ -816,7 +822,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
             const row = groupedVirtualRows?.[index];
-            if (!row) return filteredTasks[index]?.id ?? index;
+            if (!row) return listedTasks[index]?.id ?? index;
             if (!row) return index;
             return row.kind === 'header'
                 ? `group:${row.group.id}`
@@ -837,8 +843,10 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         && Boolean(task.projectId && projectMap.get(task.projectId)?.status === 'archived')
     ), [isReferenceView, projectMap]);
     const selectableTaskIds = useMemo(
-        () => visibleTasks.filter((task) => !isHistoricalReferenceTask(task)).map((task) => task.id),
-        [isHistoricalReferenceTask, visibleTasks],
+        () => visibleTasks
+            .filter((task) => !isHistoricalReferenceTask(task) && !recentlyCompleted.retained.has(task.id))
+            .map((task) => task.id),
+        [isHistoricalReferenceTask, recentlyCompleted.retained, visibleTasks],
     );
     const {
         contextPromptMode,
@@ -881,6 +889,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         batchMoveTasks,
         batchUpdateTasks,
         filteredTasks: visibleTasks,
+        recentlyCompleted: recentlyCompleted.retained,
         selectableTaskIds,
         highlightTaskId,
         isProcessing,
@@ -1212,10 +1221,12 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 showProjectBadgeInActions={false}
                 interactionDisabled={isHistoricalReference}
                 onMoveToSomedaySection={statusFilter === 'someday' ? openSomedayMove : undefined}
+                recentlyCompletedFrom={recentlyCompleted.retained.get(task.id)}
             />
         );
     }, [
         handleSelectIndex,
+        recentlyCompleted.retained,
         isHistoricalReferenceTask,
         multiSelectedIds,
         readOnly,
@@ -1574,7 +1585,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                 ) : (
                     <GroupedTaskList
                         groups={groupedTasks}
-                        tasks={filteredTasks}
+                        tasks={listedTasks}
                         virtualRows={groupedVirtualRows}
                         virtualizer={shouldVirtualize ? rowVirtualizer : null}
                         collapsedGroupIds={collapsedGroupIds}

@@ -435,6 +435,7 @@ export const jaOverrides: Record<string, string> = {
         'task.titlesCopied': '複数のタイトルをコピーしました',
         'list.taskCopyFailed': 'タスクをコピーできませんでした',
         'task.markedDone': '{title} を完了にしました',
+        'task.markNotDone': '未完了に戻す',
         'task.movedToStatus': '{{title}} を「{{status}}」に移動しました',
         'list.tasksDeleted': '{{count}}件のタスクを削除しました',
         'list.noTasks': 'タスクが見つかりません',

@@ -386,6 +386,7 @@ export const deOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Ausgewählte Aufgaben löschen?',
         'list.taskDeleted': 'Aufgabe gelöscht',
         'task.markedDone': '{title} als erledigt markiert',
+        'task.markNotDone': 'Als nicht erledigt markieren',
         'task.movedToStatus': '{{title}} verschoben nach {{status}}',
         'list.tasksDeleted': '{{count}} Aufgaben gelöscht',
         'list.noTasks': 'Keine Aufgaben gefunden',

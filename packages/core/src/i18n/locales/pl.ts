@@ -334,6 +334,7 @@ export const plOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Usunąć wybrane zadania?',
         'list.taskDeleted': 'Zadanie usunięte',
         'task.markedDone': '{title} oznaczono jako wykonane',
+        'task.markNotDone': 'Oznacz jako nieukończone',
         'task.movedToStatus': '{{title}} przeniesiono do {{status}}',
         'list.tasksDeleted': 'Usunięto {{count}} zadań',
         'list.noTasks': 'Brak zadań',

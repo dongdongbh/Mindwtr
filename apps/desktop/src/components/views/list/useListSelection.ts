@@ -35,6 +35,7 @@ type UseListSelectionOptions = {
         updates: Array<{ id: string; updates: Partial<Task> }>
     ) => Promise<unknown> | unknown;
     filteredTasks: Task[];
+    recentlyCompleted?: ReadonlyMap<string, Task>;
     selectableTaskIds?: string[];
     highlightTaskId: string | null;
     isProcessing: boolean;
@@ -96,6 +97,7 @@ export function useListSelection({
     batchMoveTasks,
     batchUpdateTasks,
     filteredTasks,
+    recentlyCompleted,
     selectableTaskIds,
     highlightTaskId,
     isProcessing,
@@ -352,6 +354,7 @@ export function useListSelection({
         setSelectedIndex,
         t,
         toggleSelect: toggleSelectTask,
+        getRecentlyCompletedFrom: recentlyCompleted && ((taskId) => recentlyCompleted.get(taskId)),
     });
 
     const handleSelectIndex = useCallback((index: number) => {

@@ -449,6 +449,7 @@ export const ukOverrides: Record<string, string> = {
     "task.titlesCopied": "Назви скопійовано",
     "list.taskCopyFailed": "Не вдалося скопіювати завдання",
     "task.markedDone": "{title} позначено як виконане",
+    "task.markNotDone": "Позначити як невиконане",
     "task.movedToStatus": "{{title}} переміщено в {{status}}",
     "list.tasksDeleted": "{{count}} завдань видалено",
     "list.noTasks": "Завдань не знайдено",

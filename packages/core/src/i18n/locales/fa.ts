@@ -433,6 +433,7 @@ export const faOverrides: Record<string, string> = {
         'task.titlesCopied': 'عنوان‌ها کپی شدند',
         'list.taskCopyFailed': 'کپی کار ممکن نشد',
         'task.markedDone': '{title} انجام‌شده علامت‌گذاری شد',
+        'task.markNotDone': 'علامت‌گذاری به‌عنوان انجام‌نشده',
         'task.movedToStatus': '{{title}} به {{status}} منتقل شد',
         'list.tasksDeleted': '{{count}} کار حذف شد',
         'list.noTasks': 'کاری یافت نشد',

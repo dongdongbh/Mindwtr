@@ -67,6 +67,7 @@ interface TaskItemDisplayProps {
     timeSpentEnabled?: boolean;
     isStagnant: boolean;
     showQuickDone: boolean;
+    onRestoreRecentlyCompleted?: () => void;
     showStatusSelect?: boolean;
     showProjectBadgeInActions?: boolean;
     showProjectBadgeInMetadata?: boolean;
@@ -120,6 +121,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     timeSpentEnabled = false,
     isStagnant,
     showQuickDone,
+    onRestoreRecentlyCompleted,
     showStatusSelect = true,
     showProjectBadgeInActions = true,
     showProjectBadgeInMetadata = true,
@@ -717,8 +719,25 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             {quickActionIsPromote ? <ArrowRight className="w-4 h-4" /> : <Circle className="w-5 h-5" strokeWidth={1.5} />}
         </button>
     );
+    const restoreRecentlyCompletedButton = onRestoreRecentlyCompleted ? (
+        <button
+            type="button"
+            role="checkbox"
+            aria-checked="true"
+            data-task-restore-completed
+            onClick={(event) => {
+                event.stopPropagation();
+                onRestoreRecentlyCompleted();
+            }}
+            title={tFallback(t, 'task.markNotDone', 'Mark as not done')}
+            aria-label={tFallback(t, 'review.markDone', 'Mark Done')}
+            className="p-0.5 rounded-full text-success hover:text-success/80 hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+            <CheckCircle2 className="w-5 h-5" />
+        </button>
+    ) : null;
     const completionControl = showCompletedIndicator
-        ? <span className="p-0.5 text-success" role="img" aria-label={t('status.done')}><CheckCircle2 className="w-5 h-5" /></span>
+        ? restoreRecentlyCompletedButton ?? <span className="p-0.5 text-success" role="img" aria-label={t('status.done')}><CheckCircle2 className="w-5 h-5" /></span>
         : quickDoneButton;
 
     return (
@@ -833,6 +852,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                 aria-expanded={isViewOpen}
                                 aria-label={[
                                     `${tFallback(t, 'task.toggleDetails', 'Toggle task details')}: ${task.title}`,
+                                    onRestoreRecentlyCompleted ? t('status.done') : null,
                                     collapsedPriorityAccessibilityLabel,
                                     !isViewOpen && !showCompactMeta && !isReference && recurrenceLabel
                                         ? `${tFallback(t, 'taskEdit.recurrenceLabel', 'Recurrence')}: ${recurrenceLabel}`

@@ -38,6 +38,7 @@ import { browseForLinkTarget } from '../../../lib/attachment-import';
 import { isTauriRuntime } from '../../../lib/runtime';
 import { TokenPickerModal } from '../../TokenPickerModal';
 import { TaskItem } from '../../TaskItem';
+import { useRecentlyCompletedRows } from '../list/useRecentlyCompletedRows';
 import { InlineMarkdown } from '../../Markdown';
 import { useUiStore } from '../../../store/ui-store';
 import { BulkSelectionToolbar } from '../list/BulkSelectionToolbar';
@@ -703,6 +704,30 @@ export function ProjectWorkspace({
         return sortProjectTasks(projectTasks);
     }, [projectTasks, selectedProject, sortProjectTasks]);
 
+    const activeSortedProjectTasks = useMemo(
+        () => sortedProjectTasks.filter((task) => !isTaskFinished(task)),
+        [sortedProjectTasks],
+    );
+    const recentlyCompleted = useRecentlyCompletedRows(
+        `${selectedProjectId}|${normalizedSearchQuery}|${projectTaskSortBy}|${showCompletedTasks}`,
+        activeSortedProjectTasks,
+    );
+    const recentlyCompletedById = recentlyCompleted.retained;
+    const listedProjectTasks = useMemo(() => {
+        if (recentlyCompletedById.size === 0 || (showCompletedTasks && !shouldGroupCompletedTasks)) return sortedProjectTasks;
+        return [
+            ...recentlyCompleted.shown,
+            ...sortedProjectTasks.filter((task) => isTaskFinished(task) && !recentlyCompletedById.has(task.id)),
+        ];
+    }, [recentlyCompleted.shown, recentlyCompletedById, shouldGroupCompletedTasks, showCompletedTasks, sortedProjectTasks]);
+    const splitListedTasks = useCallback((items: Task[]) => {
+        if (recentlyCompletedById.size === 0) return splitCompletedTasks(items);
+        return {
+            activeTasks: items.filter((task) => !isTaskFinished(task) || recentlyCompletedById.has(task.id)),
+            completedTasks: items.filter((task) => isTaskFinished(task) && !recentlyCompletedById.has(task.id)),
+        };
+    }, [recentlyCompletedById]);
+
     const projectSections = useMemo(
         () => getProjectSectionsForView(selectedProject, sections, allSections),
         [allSections, sections, selectedProject],
@@ -714,14 +739,14 @@ export function ProjectWorkspace({
 
     const { activeTasks: orderedProjectTasks, completedTasks: completedProjectTasks } = useMemo(() => {
         if (!shouldExtractCompletedTasks) {
-            return { activeTasks: sortedProjectTasks, completedTasks: [] as Task[] };
+            return { activeTasks: listedProjectTasks, completedTasks: [] as Task[] };
         }
-        const { activeTasks, completedTasks } = splitCompletedTasks(sortedProjectTasks);
+        const { activeTasks, completedTasks } = splitListedTasks(listedProjectTasks);
         return {
             activeTasks,
             completedTasks: projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks,
         };
-    }, [projectTaskSortBy, shouldExtractCompletedTasks, sortedProjectTasks]);
+    }, [listedProjectTasks, projectTaskSortBy, shouldExtractCompletedTasks, splitListedTasks]);
 
     const columnsLayout = hasProjectSections && storedProjectLayout === 'columns';
     const columnsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -757,12 +782,12 @@ export function ProjectWorkspace({
     const orderSectionTasks = useCallback((items: Task[]) => {
         const sorted = sortProjectTasks(items);
         if (!shouldSortCompletedLastInSection) return sorted;
-        const { activeTasks, completedTasks } = splitCompletedTasks(sorted);
+        const { activeTasks, completedTasks } = splitListedTasks(sorted);
         return [
             ...activeTasks,
             ...(projectTaskSortBy === 'default' ? sortDoneTasksForListView(completedTasks) : completedTasks),
         ];
-    }, [projectTaskSortBy, shouldSortCompletedLastInSection, sortProjectTasks]);
+    }, [projectTaskSortBy, shouldSortCompletedLastInSection, sortProjectTasks, splitListedTasks]);
 
     const sectionTaskGroups = useMemo(() => {
         if (!selectedProjectId || projectSections.length === 0) {
@@ -843,8 +868,8 @@ export function ProjectWorkspace({
         return combined;
     }, [completedProjectTasks, completedTasksCollapsed, orderedProjectTasks, projectSections.length, sectionTaskGroups.sections, sectionTaskGroups.unsectioned]);
     const visibleProjectTaskIds = useMemo(
-        () => visibleProjectTaskList.map((task) => task.id),
-        [visibleProjectTaskList],
+        () => visibleProjectTaskList.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id),
+        [recentlyCompletedById, visibleProjectTaskList],
     );
 
 
@@ -1015,6 +1040,7 @@ export function ProjectWorkspace({
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
         openAddTask: isArchivedProject ? undefined : () => openProjectQuickAdd(),
+        getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
     });
 
     useEffect(() => {
@@ -1062,17 +1088,19 @@ export function ProjectWorkspace({
 
         sectionTaskGroups.sections.forEach((group) => {
             const containerId = getSectionContainerId(group.section.id);
-            const ids = group.tasks.map((task) => task.id);
+            const ids = group.tasks.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id);
             idsByContainer.set(containerId, ids);
             ids.forEach((id) => idToContainer.set(id, containerId));
         });
 
-        const unsectionedIds = sectionTaskGroups.unsectioned.map((task) => task.id);
+        const unsectionedIds = sectionTaskGroups.unsectioned
+            .filter((task) => !recentlyCompletedById.has(task.id))
+            .map((task) => task.id);
         idsByContainer.set(NO_SECTION_CONTAINER, unsectionedIds);
         unsectionedIds.forEach((id) => idToContainer.set(id, NO_SECTION_CONTAINER));
 
         return { taskIdsByContainer: idsByContainer, taskIdToContainer: idToContainer };
-    }, [sectionTaskGroups]);
+    }, [recentlyCompletedById, sectionTaskGroups]);
 
     const canReorderProjectTasks = !isArchivedProject && projectTaskSortBy === 'default';
 
@@ -1161,13 +1189,33 @@ export function ProjectWorkspace({
         };
     }, [handleTaskDragEnd, taskDragEndRef]);
 
+    const renderRecentlyCompletedTask = (task: Task) => (
+        <div key={task.id} className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+                <TaskItem
+                    task={task}
+                    project={selectedProject}
+                    enableDoubleClickEdit
+                    showProjectBadgeInActions={false}
+                    showProjectBadgeInMetadata={false}
+                    interactionDisabled={isArchivedProject}
+                    recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                    dragHandle={isArchivedProject ? undefined : <span aria-hidden="true" className="block h-6 w-6" />}
+                />
+            </div>
+        </div>
+    );
+
     const renderSortableTasks: RenderProjectTasks = (list, scrollRef = projectScrollRef) => (
-        <SortableContext items={list.map((task) => task.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext
+            items={list.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id)}
+            strategy={verticalListSortingStrategy}
+        >
             <ProjectTaskRows
                 tasks={list}
                 scrollRef={scrollRef}
                 pinnedTaskId={editingTaskId ?? highlightTaskId}
-                renderTask={(task) => (
+                renderTask={(task) => recentlyCompletedById.has(task.id) ? renderRecentlyCompletedTask(task) : (
                     <SortableProjectTaskRow
                         key={task.id}
                         task={task}
@@ -1190,7 +1238,7 @@ export function ProjectWorkspace({
             tasks={list}
             scrollRef={scrollRef}
             pinnedTaskId={editingTaskId ?? highlightTaskId}
-            renderTask={(task) => (
+            renderTask={(task) => recentlyCompletedById.has(task.id) ? renderRecentlyCompletedTask(task) : (
                 <DraggableProjectTaskRow
                     key={task.id}
                     task={task}
@@ -1224,6 +1272,7 @@ export function ProjectWorkspace({
                     selectionMode={selectionMode}
                     isMultiSelected={multiSelectedIds.has(task.id)}
                     onToggleSelect={(options) => toggleMultiSelect(task.id, options)}
+                    recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
                 />
             )}
         />

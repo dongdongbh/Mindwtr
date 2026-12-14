@@ -376,6 +376,7 @@ export const csOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Smazat vybrané úkoly?',
         'list.taskDeleted': 'Úkol smazán',
         'task.markedDone': '{title} označeno jako Hotovo',
+        'task.markNotDone': 'Označit jako nedokončené',
         'task.movedToStatus': '{{title}} přesunuto do {{status}}',
         'list.tasksDeleted': 'Smazáno úkolů: {{count}}',
         'list.noTasks': 'Nenalezeny žádné úkoly',

@@ -399,6 +399,7 @@ export const viOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Xóa các nhiệm vụ đã chọn?',
         'list.taskDeleted': 'Đã xóa nhiệm vụ',
         'task.markedDone': '{title} đã được đánh dấu hoàn thành',
+        'task.markNotDone': 'Đánh dấu chưa xong',
         'task.movedToStatus': '{{title}} đã chuyển sang {{status}}',
         'list.tasksDeleted': 'Đã xóa {{count}} nhiệm vụ',
         'list.noTasks': 'Không tìm thấy nhiệm vụ nào',

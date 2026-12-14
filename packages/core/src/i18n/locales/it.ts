@@ -536,6 +536,7 @@ export const itOverrides: Record<string, string> = {
         'list.taskDeleted': 'Attività eliminata',
     "list.taskCopied": "Attività copiata negli appunti",
         'task.markedDone': '{title} contrassegnata come completata',
+        'task.markNotDone': 'Segna come non completata',
         'task.movedToStatus': '{{title}} spostata in {{status}}',
         'list.tasksDeleted': '{{count}} attività eliminate',
         'list.noTasks': 'Nessuna attività trovata',

@@ -364,6 +364,7 @@ export const nlOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Geselecteerde taken verwijderen?',
         'list.taskDeleted': 'Taak verwijderd',
         'task.markedDone': '{title} gemarkeerd als klaar',
+        'task.markNotDone': 'Markeren als niet klaar',
         'task.movedToStatus': '{{title}} verplaatst naar {{status}}',
         'list.tasksDeleted': '{{count}} taken verwijderd',
         'list.noTasks': 'Geen taken gevonden',

@@ -373,6 +373,7 @@ export const frOverrides: Record<string, string> = {
         'list.confirmBatchDelete': 'Supprimer les tâches sélectionnées ?',
         'list.taskDeleted': 'Tâche supprimée',
         'task.markedDone': '{title} marquée comme terminée',
+        'task.markNotDone': 'Marquer comme non terminée',
         'task.movedToStatus': '{{title}} déplacée vers {{status}}',
         'list.tasksDeleted': '{{count}} tâches supprimées',
         'list.noTasks': 'Aucune tâche trouvée',

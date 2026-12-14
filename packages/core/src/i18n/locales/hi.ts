@@ -519,6 +519,7 @@ export const hiOverrides: Record<string, string> = {
         'task.completeBackdateHint': 'अलग समय के साथ पूर्ण करने के लिए राइट-क्लिक करें',
         'task.completeBackdateHintMobile': 'अलग समय के साथ पूर्ण करने के लिए देर तक दबाएँ',
         'task.toggleDetails': 'कार्य विवरण टॉगल करें',
+        'task.markNotDone': 'अधूरा चिह्नित करें',
         'task.hoverHint': 'विवरण टॉगल करने के लिए क्लिक करें / संपादित करने के लिए डबल-क्लिक करें',
         'task.renameTitle': 'कार्य का नाम बदलें',
         'task.select': 'कार्य चुनें',

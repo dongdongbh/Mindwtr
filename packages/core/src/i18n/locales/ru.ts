@@ -512,6 +512,7 @@ export const ruOverrides: Record<string, string> = {
         'task.completeBackdateHint': 'Щёлкните правой кнопкой, чтобы завершить с другим временем',
         'task.completeBackdateHintMobile': 'Удерживайте, чтобы завершить с другим временем',
         'task.toggleDetails': 'Переключить сведения о задаче',
+        'task.markNotDone': 'Отметить как невыполненную',
         'task.hoverHint': 'Нажмите, чтобы переключить детали / Дважды щелкните, чтобы изменить',
         'task.renameTitle': 'Переименовать задачу',
         'task.select': 'Выберите задачу',

@@ -425,6 +425,7 @@ export const daOverrides: Record<string, string> = {
     'task.titlesCopied': 'Titler kopieret',
     'list.taskCopyFailed': 'Kunne ikke kopiere opgaven',
     'task.markedDone': '{title} mærket Udført',
+    'task.markNotDone': 'Markér som ikke udført',
     'task.movedToStatus': '{{title}} flyttet til {{status}}',
     'list.tasksDeleted': '{{count}} opgaver slettet',
     'list.noTasks': 'Ingen opgaver fundet',

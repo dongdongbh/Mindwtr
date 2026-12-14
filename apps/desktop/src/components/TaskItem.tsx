@@ -114,6 +114,7 @@ interface TaskItemProps {
     appearsAtLabel?: string;
     projectDeadlineLabel?: string;
     onMoveToSomedaySection?: (taskId: string) => void;
+    recentlyCompletedFrom?: Task;
 }
 
 export const TaskItem = memo(function TaskItem({
@@ -141,6 +142,7 @@ export const TaskItem = memo(function TaskItem({
     appearsAtLabel,
     projectDeadlineLabel,
     onMoveToSomedaySection,
+    recentlyCompletedFrom,
 }: TaskItemProps) {
     const trackInboxCompletion = useInboxCompletion();
     const [isEditing, setIsEditing] = useState(false);
@@ -1039,6 +1041,12 @@ export const TaskItem = memo(function TaskItem({
         undoLabel,
         undoNotificationsEnabled,
     ]);
+    const isRecentlyCompleted = Boolean(recentlyCompletedFrom) && task.status === 'done';
+    const restoreRecentlyCompleted = useCallback(() => {
+        if (!recentlyCompletedFrom) return;
+        void undoTaskCompletion(task.id, recentlyCompletedFrom.status, recentlyCompletedFrom.isFocusedToday === true)
+            .catch((error) => reportError('Failed to restore completed task', error));
+    }, [recentlyCompletedFrom, task.id]);
     const requestBackdatedComplete = useCallback(() => setCompletedAtPrompt('complete'), []);
     const requestEditCompletedAt = useCallback(() => setCompletedAtPrompt('edit'), []);
     const closeCompletedAtPrompt = useCallback(() => setCompletedAtPrompt(null), []);
@@ -1547,6 +1555,7 @@ export const TaskItem = memo(function TaskItem({
             <div
                 ref={taskRootRef}
                 data-task-id={task.id}
+                data-recently-completed={isRecentlyCompleted || undefined}
                 draggable={canCalendarDrag}
                 tabIndex={-1}
                 onDragStart={handleCalendarDragStart}
@@ -1574,7 +1583,8 @@ export const TaskItem = memo(function TaskItem({
                 }}
                 onContextMenu={interactionDisabled ? undefined : handleOpenQuickActionMenu}
                 className={cn(
-                    "group rounded-lg hover:bg-muted/50 dark:hover:bg-muted/20 transition-colors",
+                    "group rounded-lg hover:bg-muted/50 dark:hover:bg-muted/20 transition-[color,background-color,border-color,opacity]",
+                    isRecentlyCompleted && "opacity-60",
                     isCondensed ? "px-2.5 py-1.5" : isCompact ? "p-2.5" : "px-3 py-3",
                     "focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary/40 focus-within:bg-primary/5",
                     canCalendarDrag && "cursor-grab active:cursor-grabbing",
@@ -1627,6 +1637,7 @@ export const TaskItem = memo(function TaskItem({
                                 timeSpentEnabled={timeSpentEnabled}
                                 isStagnant={isStagnant}
                                 showQuickDone={showQuickDone}
+                                onRestoreRecentlyCompleted={isRecentlyCompleted && !interactionDisabled ? restoreRecentlyCompleted : undefined}
                                 showStatusSelect={showConfiguredStatusSelect}
                                 showProjectBadgeInActions={showProjectBadgeInActions}
                                 showProjectBadgeInMetadata={showProjectBadgeInMetadata}

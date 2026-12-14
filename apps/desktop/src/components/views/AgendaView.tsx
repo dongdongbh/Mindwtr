@@ -37,6 +37,7 @@ import { AgendaHeader } from './agenda/AgendaHeader';
 import { AgendaCollapsibleSection, AgendaProjectSection } from './agenda/AgendaSections';
 import { SortableFocusRow } from './agenda/SortableFocusRow';
 import { StoreTaskItem } from './list/StoreTaskItem';
+import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskSelection } from './list/useTaskSelection';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
 import { TaskBulkOrganizeModal } from './list/TaskBulkOrganizeModal';
@@ -310,8 +311,10 @@ function AgendaTaskList({
     selectionMode,
     multiSelectedIds,
     onToggleSelect,
+    recentlyCompleted,
 }: {
     tasks: Task[];
+    recentlyCompleted: ReadonlyMap<string, Task>;
     buildFocusToggle: (task: Task) => {
         isFocused: boolean;
         canToggle: boolean;
@@ -383,6 +386,7 @@ function AgendaTaskList({
                             enableDoubleClickEdit
                             appearsAtLabel={getAppearsAtLabel?.(task.id)}
                             projectDeadlineLabel={getProjectDeadlineLabel?.(task.id)}
+                            recentlyCompletedFrom={recentlyCompleted.get(task.id)}
                         />
                     </div>
                 ))}
@@ -428,6 +432,7 @@ function AgendaTaskList({
                             enableDoubleClickEdit
                             appearsAtLabel={getAppearsAtLabel?.(task.id)}
                             projectDeadlineLabel={getProjectDeadlineLabel?.(task.id)}
+                            recentlyCompletedFrom={recentlyCompleted.get(task.id)}
                         />
                     </div>
                 );
@@ -863,7 +868,7 @@ export function AgendaView() {
     const focusDragEnabled = effectiveFocusSortBy === DEFAULT_FOCUS_SORT_BY && !hasTaskFilters;
 
 
-    const sections = useMemo(() => {
+    const liveSections = useMemo(() => {
         void localDayKey;
         return deriveFocusTaskLists(focusPools, {
             now: new Date(),
@@ -884,6 +889,34 @@ export function AgendaView() {
         projectSections,
         settings?.gtd?.focusIncludeStartDates,
     ]);
+    const recentlyCompletedScope = useMemo(() => JSON.stringify([
+        effectiveFilterCriteria,
+        searchQuery,
+        effectiveFocusSortBy,
+        effectiveNextGroupBy,
+        resolvedAreaFilter,
+        activeSavedFilter?.id,
+    ]), [activeSavedFilter?.id, effectiveFilterCriteria, effectiveFocusSortBy, effectiveNextGroupBy, resolvedAreaFilter, searchQuery]);
+    const keptFocused = useRecentlyCompletedRows(`focus|${recentlyCompletedScope}`, liveSections.focusedTasks);
+    const keptSchedule = useRecentlyCompletedRows(`schedule|${recentlyCompletedScope}`, liveSections.schedule);
+    const keptReviewDue = useRecentlyCompletedRows(`reviewDue|${recentlyCompletedScope}`, liveSections.reviewDue);
+    const keptNextActions = useRecentlyCompletedRows(`nextActions|${recentlyCompletedScope}`, liveSections.nextActions);
+    const keptUpcoming = useRecentlyCompletedRows(`upcoming|${recentlyCompletedScope}`, liveSections.upcoming);
+    const sections = useMemo(() => ({
+        ...liveSections,
+        focusedTasks: keptFocused.shown,
+        schedule: keptSchedule.shown,
+        reviewDue: keptReviewDue.shown,
+        nextActions: keptNextActions.shown,
+        upcoming: keptUpcoming.shown,
+    }), [keptFocused.shown, keptNextActions.shown, keptReviewDue.shown, keptSchedule.shown, keptUpcoming.shown, liveSections]);
+    const recentlyCompletedById = useMemo(() => new Map([
+        ...keptFocused.retained,
+        ...keptSchedule.retained,
+        ...keptReviewDue.retained,
+        ...keptNextActions.retained,
+        ...keptUpcoming.retained,
+    ]), [keptFocused.retained, keptNextActions.retained, keptReviewDue.retained, keptSchedule.retained, keptUpcoming.retained]);
     const focusedTasks = sections.focusedTasks;
     const nextActionGroups = useMemo(() => (
         groupTasks(effectiveNextGroupBy, { tasks: sections.nextActions, areas, projectMap, t, theme: settings?.theme })
@@ -946,8 +979,8 @@ export function AgendaView() {
         void localDayKey;
         const now = new Date();
         return new Set<FocusSectionKey>((['schedule', 'reviewDue', 'nextActions', 'upcoming'] as const)
-            .filter((sectionKey) => holdsOverdueOrDueTodayWork(sections[sectionKey], now)));
-    }, [localDayKey, sections]);
+            .filter((sectionKey) => holdsOverdueOrDueTodayWork(liveSections[sectionKey], now)));
+    }, [liveSections, localDayKey]);
     const savedExpandedSections = useMemo(() => (focusOnly
         ? Object.fromEntries(Object.entries(storedExpandedSections)
             .map(([sectionKey, open]) => [sectionKey, open || sectionsKeptOpen.has(sectionKey as FocusSectionKey)])) as Record<FocusSectionKey, boolean>
@@ -977,6 +1010,10 @@ export function AgendaView() {
         tasksById,
     ]);
     const visibleTaskIds = useMemo(() => visibleTasks.map((task) => task.id), [visibleTasks]);
+    const selectableTaskIds = useMemo(
+        () => (recentlyCompletedById.size === 0 ? visibleTaskIds : visibleTaskIds.filter((id) => !recentlyCompletedById.has(id))),
+        [recentlyCompletedById, visibleTaskIds],
+    );
     const highlightedTaskVisible = highlightTaskId !== null && visibleTaskIds.includes(highlightTaskId);
 
     useEffect(() => {
@@ -1040,7 +1077,7 @@ export function AgendaView() {
         toggleMultiSelect,
         toggleSelectionMode,
         updateSelectedTaskTokens,
-    } = useTaskSelection(visibleTaskIds, {
+    } = useTaskSelection(selectableTaskIds, {
         batchDeleteTasks,
         batchMoveTasks,
         batchUpdateTasks,
@@ -1065,6 +1102,7 @@ export function AgendaView() {
         getSelectedIndex: () => selectedTaskIndex,
         setSelectedIndex: setSelectedTaskIndex,
         t,
+        getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
     });
 
     const handleToggleFocus = useCallback((taskId: string) => {
@@ -1137,8 +1175,9 @@ export function AgendaView() {
             },
         }));
     }, [setPersistedViewState]);
-    const nextActionsCount = sections.nextActions.length;
+    const nextActionsCount = liveSections.nextActions.length;
     const hasAgendaContent = focusedCount > 0
+        || focusedTasks.length > 0
         || sections.schedule.length > 0
         || sections.nextActions.length > 0
         || sections.upcoming.length > 0
@@ -1153,7 +1192,7 @@ export function AgendaView() {
         ];
         const byId = new Map<string, Task>();
         ordered.forEach((task) => {
-            if (task.deletedAt) return;
+            if (task.deletedAt || recentlyCompletedById.has(task.id)) return;
             byId.set(task.id, task);
         });
         return Array.from(byId.values());
@@ -1179,13 +1218,13 @@ export function AgendaView() {
         setActiveFocusDragId(null);
         const { active, over } = event;
         if (!over || active.id === over.id) return;
-        const ids = focusedTasks.map((task) => task.id);
+        const ids = liveSections.focusedTasks.map((task) => task.id);
         const oldIndex = ids.indexOf(String(active.id));
         const newIndex = ids.indexOf(String(over.id));
         if (oldIndex === -1 || newIndex === -1 || oldIndex === newIndex) return;
 
         void Promise.resolve(reorderFocusedTasks(arrayMove(ids, oldIndex, newIndex))).catch(() => undefined);
-    }, [focusedTasks, reorderFocusedTasks]);
+    }, [liveSections.focusedTasks, reorderFocusedTasks]);
     const focusDragAriaLabel = resolveText('projects.reorderTasks', 'Order');
     const activeFocusDragTask = activeFocusDragId
         ? focusedTasks.find((task) => task.id === activeFocusDragId) ?? null
@@ -1199,9 +1238,21 @@ export function AgendaView() {
             onDragCancel={handleFocusDragCancel}
             onDragEnd={handleFocusDragEnd}
         >
-            <SortableContext items={focusedTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
+            <SortableContext items={liveSections.focusedTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
                 <div className="space-y-2">
-                    {focusedTasks.map(task => (
+                    {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
+                        <div key={task.id} data-focus-row className="rounded-lg">
+                            <StoreTaskItem
+                                taskId={task.id}
+                                buildFocusToggle={buildFocusToggle}
+                                showProjectBadgeInActions={false}
+                                relativeScheduleDates
+                                compactMetaEnabled={showListDetails}
+                                recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                                dragHandle={<span aria-hidden="true" className="block h-6 w-6" />}
+                            />
+                        </div>
+                    ) : (
                         <SortableFocusRow
                             key={task.id}
                             taskId={task.id}
@@ -1213,7 +1264,7 @@ export function AgendaView() {
                             compactMetaEnabled={showListDetails}
                             enableDoubleClickEdit
                         />
-                    ))}
+                    )))}
                 </div>
             </SortableContext>
             <DragOverlay dropAnimation={null}>
@@ -1238,13 +1289,14 @@ export function AgendaView() {
                         relativeScheduleDates
                         compactMetaEnabled={showListDetails}
                         enableDoubleClickEdit
+                        recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
                     />
                 </div>
             ))}
         </div>
     );
 
-    const todaysFocusSection = focusedCount > 0 ? (
+    const todaysFocusSection = focusedCount > 0 || focusedTasks.length > 0 ? (
         <div
             data-testid="todays-focus-section"
             className="rounded-xl border border-border/70 border-l-4 border-l-[hsl(var(--focus-star))] bg-card/70 p-6 shadow-sm dark:border-border/60 dark:bg-card/60"
@@ -1453,13 +1505,14 @@ export function AgendaView() {
                         title={tFallback(t, 'focus.schedule', t('agenda.dueToday'))}
                         icon={Clock}
                         color="text-warning"
-                        count={sections.schedule.length}
+                        count={liveSections.schedule.length}
                         expanded={expandedSections.schedule}
                         onToggle={() => toggleSection('schedule')}
                         controlsId="agenda-section-schedule"
                     >
                         {todayTaskGroups.ready.length > 0 && (
                             <AgendaTaskList
+                                recentlyCompleted={recentlyCompletedById}
                                 tasks={todayTaskGroups.ready}
                                 buildFocusToggle={buildFocusToggle}
                                 getAppearsAtLabel={getScheduleAppearsAtLabel}
@@ -1476,6 +1529,7 @@ export function AgendaView() {
                                     {resolveText('agenda.laterToday', 'Later today')}
                                 </h4>
                                 <AgendaTaskList
+                                    recentlyCompleted={recentlyCompletedById}
                                     tasks={todayTaskGroups.laterToday}
                                     buildFocusToggle={buildFocusToggle}
                                     getAppearsAtLabel={getScheduleAppearsAtLabel}
@@ -1495,12 +1549,13 @@ export function AgendaView() {
                         title={tFallback(t, 'agenda.reviewDue', 'Review Due')}
                         icon={Clock}
                         color="text-status-someday"
-                        count={sections.reviewDue.length}
+                        count={liveSections.reviewDue.length}
                         expanded={expandedSections.reviewDue}
                         onToggle={() => toggleSection('reviewDue')}
                         controlsId="agenda-section-reviewDue"
                     >
                         <AgendaTaskList
+                            recentlyCompleted={recentlyCompletedById}
                             tasks={sections.reviewDue}
                             buildFocusToggle={buildFocusToggle}
                             showListDetails={showListDetails}
@@ -1518,12 +1573,13 @@ export function AgendaView() {
                             title={t('agenda.nextActions')}
                             icon={ArrowRight}
                             color="text-muted-foreground"
-                            count={sections.nextActions.length}
+                            count={liveSections.nextActions.length}
                             expanded={expandedSections.nextActions}
                             onToggle={() => toggleSection('nextActions')}
                             controlsId="agenda-section-nextActions"
                         >
                             <AgendaTaskList
+                                recentlyCompleted={recentlyCompletedById}
                                 tasks={sections.nextActions}
                                 buildFocusToggle={buildFocusToggle}
                                 getProjectDeadlineLabel={getProjectDeadlineLabel}
@@ -1541,7 +1597,7 @@ export function AgendaView() {
                             title={t('agenda.nextActions')}
                             icon={ArrowRight}
                             color="text-muted-foreground"
-                            count={sections.nextActions.length}
+                            count={liveSections.nextActions.length}
                             expanded={expandedSections.nextActions}
                             onToggle={() => toggleSection('nextActions')}
                             controlsId="agenda-section-nextActions"
@@ -1561,6 +1617,7 @@ export function AgendaView() {
                                             {!collapsed && (
                                                 <div id={controlsId} className="ml-4 border-l border-border/40 pl-3">
                                                     <AgendaTaskList
+                                                        recentlyCompleted={recentlyCompletedById}
                                                         tasks={group.tasks}
                                                         buildFocusToggle={buildFocusToggle}
                                                         getProjectDeadlineLabel={getProjectDeadlineLabel}
@@ -1585,12 +1642,13 @@ export function AgendaView() {
                         title={getFocusUpcomingSectionTitle((key) => { const value = t(key); return value === key ? undefined : value; })}
                         icon={CalendarDays}
                         color="text-muted-foreground"
-                        count={sections.upcoming.length}
+                        count={liveSections.upcoming.length}
                         expanded={expandedSections.upcoming}
                         onToggle={() => toggleSection('upcoming')}
                         controlsId="agenda-section-upcoming"
                     >
                         <AgendaTaskList
+                            recentlyCompleted={recentlyCompletedById}
                             tasks={sections.upcoming}
                             buildFocusToggle={buildUpcomingFocusToggle}
                             getAppearsAtLabel={getUpcomingAppearsAtLabel}

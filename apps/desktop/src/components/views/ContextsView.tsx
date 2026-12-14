@@ -60,6 +60,7 @@ import {
     LIST_VIRTUAL_ROW_ESTIMATE,
 } from './list/virtual-list';
 import { StoreTaskItem } from './list/StoreTaskItem';
+import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskListScope } from './list/task-list-scope';
 import { FocusModeFilterChip, ViewChrome } from './list/ViewChrome';
 import { usePersistedViewState } from '../../hooks/usePersistedViewState';
@@ -308,9 +309,15 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
             groupBy: value,
         }));
     }, [setPersistedViewState]);
+    const recentlyCompletedScope = useMemo(() => JSON.stringify([
+        selectedContexts, noContextSelected, matchMode, normalizedSearchQuery, sortBy, groupBy, contextCriteria,
+    ]), [contextCriteria, groupBy, matchMode, noContextSelected, normalizedSearchQuery, selectedContexts, sortBy]);
+    const recentlyCompleted = useRecentlyCompletedRows(recentlyCompletedScope, sortedTasks);
+    const listedTasks = recentlyCompleted.shown;
+    const recentlyCompletedById = recentlyCompleted.retained;
     const groupedTasks = useMemo<TaskGroup[]>(
-        () => groupTasks(groupBy, { tasks: sortedTasks, areas, projectMap, t, theme }),
-        [areas, groupBy, projectMap, sortedTasks, t, theme],
+        () => groupTasks(groupBy, { tasks: listedTasks, areas, projectMap, t, theme }),
+        [areas, groupBy, listedTasks, projectMap, t, theme],
     );
     const {
         collapsedGroupIds,
@@ -323,12 +330,15 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     } = useTaskGroupCollapse({
         axis: groupBy,
         groups: groupedTasks,
-        tasks: sortedTasks,
+        tasks: listedTasks,
         idPrefix: 'contexts-group',
         collapsedGroups,
         setCollapsedGroups,
     });
-    const filteredTaskIds = useMemo(() => visibleTasks.map((task) => task.id), [visibleTasks]);
+    const filteredTaskIds = useMemo(
+        () => visibleTasks.filter((task) => !recentlyCompletedById.has(task.id)).map((task) => task.id),
+        [recentlyCompletedById, visibleTasks],
+    );
     const {
         activeAction,
         allVisibleTasksSelected,
@@ -360,7 +370,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     });
 
 
-    const virtualRowCount = groupedVirtualRows?.length ?? sortedTasks.length;
+    const virtualRowCount = groupedVirtualRows?.length ?? listedTasks.length;
     const shouldVirtualize = virtualRowCount > LIST_VIRTUALIZATION_THRESHOLD;
     const rowVirtualizer = useVirtualizer({
         count: shouldVirtualize ? virtualRowCount : 0,
@@ -373,7 +383,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         overscan: LIST_VIRTUAL_OVERSCAN_ROWS,
         getItemKey: (index) => {
             const row = groupedVirtualRows?.[index];
-            if (!row) return sortedTasks[index]?.id ?? index;
+            if (!row) return listedTasks[index]?.id ?? index;
             return row.kind === 'header'
                 ? `group:${row.group.id}`
                 : `task:${row.group.id}:${row.task.id}`;
@@ -396,6 +406,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         setSelectedIndex: setSelectedTaskIndex,
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
+        getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
     });
     const removableTagOptions = useMemo(
         () => collectBulkTaskTokens(selectedIdsArray, tasksById, 'tags'),
@@ -415,8 +426,9 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
             onToggleSelectId={toggleMultiSelect}
             showProjectBadgeInActions={false}
             compactMetaEnabled={showListDetails}
+            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
         />
-    ), [multiSelectedIds, selectionMode, showListDetails, toggleMultiSelect]);
+    ), [multiSelectedIds, recentlyCompletedById, selectionMode, showListDetails, toggleMultiSelect]);
 
     const handleToggleDetails = useCallback(() => {
         if (showListDetails) {
@@ -988,10 +1000,10 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                             className="flex-1 min-h-0 overflow-y-auto pr-2"
                         >
                             <div data-list-end className={LIST_END_GAP}>
-                            {sortedTasks.length > 0 ? (
+                            {listedTasks.length > 0 ? (
                                 <GroupedTaskList
                                     groups={groupedTasks}
-                                    tasks={sortedTasks}
+                                    tasks={listedTasks}
                                     virtualRows={groupedVirtualRows}
                                     virtualizer={shouldVirtualize ? rowVirtualizer : null}
                                     collapsedGroupIds={collapsedGroupIds}

@@ -249,13 +249,23 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Code: `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/lib/density.ts`
 - Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
 
+## Completed tasks stay until you leave
+
+- Reach: Complete a task in Focus, Inbox, Next, Waiting, Someday, a project, a context, or a saved search. Every completion path counts: the circle, `x`/`e`/`Ctrl+T`, the status keys, the task menu, the editor, bulk complete, and the sidebar drop on Done.
+- What you see: The row stays where it was, checked, struck through and dimmed (`data-recently-completed="true"`). The task is done at once: it saves, syncs, and leaves counts and badges. Leaving the view (another view, project, context or saved search), changing a filter, search, sort or grouping, or reloading drops the row. Coming back does not show it.
+- Undo: Click the green check (`data-task-restore-completed`, a checkbox with `aria-checked="true"`) or press the toggle-done key on the row. The task gets back its old status and its Focus star. The Undo toast still works.
+- Keyboard: After a keyboard completion, the selection moves to the next row, so repeated presses complete down the list. Dimmed rows stay in `j`/`k`, but select-all and bulk actions skip them.
+- Not kept: Cancelled and skipped tasks, tasks completed on another device, Board cards (the card moves to the Done column), and Review lists.
+- Code: `packages/core/src/recently-completed-rows.ts`, `apps/desktop/src/components/views/list/useRecentlyCompletedRows.ts`, `apps/desktop/src/components/Task/TaskItemDisplay.tsx`
+- Checks: `packages/core/src/recently-completed-rows.test.ts`, `apps/desktop/src/components/views/ListView.recently-completed.test.tsx`, `apps/desktop/src/components/views/recently-completed-views.test.tsx`, `apps/desktop/src/components/views/AgendaView.test.tsx`
+
 ## Task list keyboard
 
 - Reach: Any task list.
 - Shortcuts: All styles: `j`/`k` or arrows move, `gg`/`G` first and last, `Enter` expands the selected task, `.` opens the task menu, `s` then `i`/`n`/`w`/`s`/`d`/`a` sets status, `Ctrl+C` copies the title, `Ctrl+Click`/`Shift+Click` selects. Vim: `e` edit, `x` toggle done, `dd` delete, `yy` copy title, `yi` copy with description. Standard: `Shift+Enter` edit, `e` toggle done, `x` select, `F2` rename, `#` delete, `z` undo. Emacs: `Ctrl+N`/`Ctrl+P` move, `Ctrl+E` edit, `Ctrl+T` toggle done, `Ctrl+D` delete, `Ctrl+.` task menu.
 - Code: `apps/desktop/src/contexts/keybinding-context.tsx`, `apps/desktop/src/components/views/list/task-list-scope.ts`
 - Checks: `e2e/keyboard-ui-compat.spec.ts`, `e2e/task-copy-title.spec.ts`, `apps/desktop/src/contexts/keybinding-context.test.tsx`, `apps/desktop/src/contexts/keybinding-copy.test.tsx`, `apps/desktop/src/components/views/list/task-list-scope.test.tsx`
-- Notes: Keys are ignored while an editor, menu, listbox, or modal owns focus. Toggling done on a done task moves it to Inbox.
+- Notes: Keys are ignored while an editor, menu, listbox, or modal owns focus. Toggling done on a done task moves it to Inbox. On a row kept after completion, it restores the old status instead.
 
 ## Keyboard shortcuts help
 

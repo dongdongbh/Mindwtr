@@ -400,6 +400,7 @@ export const arOverrides: Record<string, string> = {
         'taskEdit.aiClarify': 'توضيح',
         'taskEdit.aiBreakdown': 'انهيار الذكاء الاصطناعي',
         'task.markedDone': 'تم وضع علامة منجز على {title}',
+        'task.markNotDone': 'وضع علامة كغير منجز',
         'task.movedToStatus': '{{title}} تم نقله إلى {{status}}',
         'taskEdit.itemNamePlaceholder': 'اسم العنصر',
         'taskEdit.titleLabel': 'عنوان',
