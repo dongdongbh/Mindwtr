@@ -116,7 +116,6 @@ jobs:
       release_notes_path: ${{ steps.release_notes.outputs.body_path }}
       rollout_mode: ${{ steps.rollout.outputs.mode }}
       rollout_percentage: ${{ steps.rollout.outputs.percentage }}
-      mobile_client: ${{ steps.mobile.outputs.client }}
     steps:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -161,27 +160,16 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${{ steps.version.outputs.tag }}"
-          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Expected stable tag like v1.1.5, got: $TAG" >&2
+          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.[0-9]+$ ]]; then
+            echo "Expected stable tag like v1.4.1, got: $TAG" >&2
+            exit 1
+          fi
+          if (( BASH_REMATCH[1] < 1 || (BASH_REMATCH[1] == 1 && BASH_REMATCH[2] < 4) )); then
+            echo "Release tags start at v1.4.0, where only the native mobile apps ship; got: $TAG" >&2
             exit 1
           fi
 
-      - name: Select the mobile client for this version
-        id: mobile
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          if [ "$(bash scripts/ci/rn-release-allowed.sh "$VERSION")" = true ]; then
-            client=rn
-          else
-            client=native
-          fi
-          echo "client=$client" >> "$GITHUB_OUTPUT"
-          echo "Stable ${VERSION} builds the ${client} iOS and Android apps."
-
       - name: Require Android signing secrets
-        if: ${{ steps.mobile.outputs.client == 'native' }}
         env:
           ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
@@ -236,7 +224,6 @@ jobs:
       - name: Verify app versions match the stable tag
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          MOBILE_CLIENT: ${{ steps.mobile.outputs.client }}
         run: |
           set -euo pipefail
           node - <<'NODE'
@@ -263,12 +250,10 @@ jobs:
           if (cargoVersion !== version) {
             failures.push(`${cargoFile}: expected ${version}, got ${cargoVersion || '<missing>'}`);
           }
-          if (process.env.MOBILE_CLIENT === 'native') {
-            const nativeFile = 'apps/android-native/version.properties';
-            const nativeName = /^versionName=(.*)$/m.exec(fs.readFileSync(nativeFile, 'utf8'))?.[1]?.trim();
-            if (nativeName !== version) {
-              failures.push(`${nativeFile}: expected versionName ${version}, got ${nativeName || '<missing>'}`);
-            }
+          const nativeFile = 'apps/android-native/version.properties';
+          const nativeName = /^versionName=(.*)$/m.exec(fs.readFileSync(nativeFile, 'utf8'))?.[1]?.trim();
+          if (nativeName !== version) {
+            failures.push(`${nativeFile}: expected versionName ${version}, got ${nativeName || '<missing>'}`);
           }
           if (failures.length) {
             console.error('Stable release tags and committed app/store versions must match.');
