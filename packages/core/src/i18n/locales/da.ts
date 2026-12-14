@@ -771,7 +771,7 @@ export const daOverrides: Record<string, string> = {
     'recurrence.summaryOnDays': 'på {{days}}',
     'recurrence.onlyInMonths': 'Kun i disse måneder',
     'recurrence.summaryOnlyInMonths': 'Kun i {{months}}',
-    'recurrence.lastMonthHint': 'Behold mindst én måned. Fjern fluebenet for at gentage i alle måneder.',
+    'recurrence.lastMonthHint': 'Vælg en anden måned, før du fjerner denne.',
     'recurrence.onDayOfMonth': 'Dag {day}',
     'recurrence.lastDay': 'Sidste dag',
     'recurrence.lastDayOfMonth': 'Sidste dag i måneden',

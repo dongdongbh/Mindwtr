@@ -643,7 +643,7 @@ export const deOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'am {{days}}',
         'recurrence.onlyInMonths': 'Nur in diesen Monaten',
         'recurrence.summaryOnlyInMonths': 'Nur in den Monaten {{months}}',
-        'recurrence.lastMonthHint': 'Mindestens ein Monat bleibt ausgewählt. Deaktivieren Sie das Kästchen, um in jedem Monat zu wiederholen.',
+        'recurrence.lastMonthHint': 'Wählen Sie einen anderen Monat, bevor Sie diesen entfernen.',
         'recurrence.onDayOfMonth': 'Tag {day}',
         'recurrence.onNthWeekday': 'Dem {ordinal} {weekday}',
         'recurrence.ordinal.first': 'Ersten',

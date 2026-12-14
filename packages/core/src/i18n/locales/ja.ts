@@ -783,7 +783,7 @@ export const jaOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}}',
         'recurrence.onlyInMonths': 'この月のみ',
         'recurrence.summaryOnlyInMonths': '{{months}}のみ',
-        'recurrence.lastMonthHint': '少なくとも 1 か月は選択したままにします。毎月繰り返すにはチェックを外してください。',
+        'recurrence.lastMonthHint': 'この月を外す前に、別の月を選んでください。',
         'recurrence.onDayOfMonth': '{day}日',
         'recurrence.lastDay': '月末',
         'recurrence.lastDayOfMonth': '毎月末日',

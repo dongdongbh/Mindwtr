@@ -141,7 +141,7 @@ const t = (key: string) => {
         'recurrence.custom': 'Custom...',
         'recurrence.onlyInMonths': 'Only in these months',
         'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
-        'recurrence.lastMonthHint': 'Keep at least one month. Uncheck the box to repeat in every month.',
+        'recurrence.lastMonthHint': 'Choose another month before removing this one.',
         'status.inbox': 'Inbox',
         'status.next': 'Next',
         'status.waiting': 'Waiting',
@@ -1598,7 +1598,7 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         fireEvent.click(within(months).getByRole('button', { name: 'July' }));
         const lastMonth = within(months).getByRole('button', { name: 'January' });
         expect(lastMonth).toHaveAttribute('aria-disabled', 'true');
-        expect(lastMonth).toHaveAttribute('title', 'Keep at least one month. Uncheck the box to repeat in every month.');
+        expect(lastMonth).toHaveAttribute('title', 'Choose another month before removing this one.');
         fireEvent.click(lastMonth);
         expect(lastMonth).toHaveAttribute('aria-pressed', 'true');
 

@@ -797,7 +797,7 @@ export const zhHant: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}}',
         'recurrence.onlyInMonths': '僅在這些月份',
         'recurrence.summaryOnlyInMonths': '僅在 {{months}}',
-        'recurrence.lastMonthHint': '至少保留一個月份。取消勾選即可每個月都重複。',
+        'recurrence.lastMonthHint': '請先選擇另一個月份，再移除這個月份。',
         'recurrence.onDayOfMonth': '每月第{day}天',
         'recurrence.lastDay': '最後一天',
         'recurrence.lastDayOfMonth': '每月最後一天',

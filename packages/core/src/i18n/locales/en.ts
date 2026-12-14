@@ -780,7 +780,7 @@ export const en: Record<string, string> = {
         'recurrence.summaryOnDays': 'on {{days}}',
         'recurrence.onlyInMonths': 'Only in these months',
         'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
-        'recurrence.lastMonthHint': 'Keep at least one month. Uncheck the box to repeat in every month.',
+        'recurrence.lastMonthHint': 'Choose another month before removing this one.',
         'recurrence.onDayOfMonth': 'Day {day}',
         'recurrence.lastDay': 'Last day',
         'recurrence.lastDayOfMonth': 'Last day of the month',

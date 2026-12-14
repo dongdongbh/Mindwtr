@@ -769,7 +769,7 @@ export const ukOverrides: Record<string, string> = {
     "recurrence.summaryOnDays": "у {{days}}",
     "recurrence.onlyInMonths": "Лише в ці місяці",
     "recurrence.summaryOnlyInMonths": "Лише в місяці: {{months}}",
-    "recurrence.lastMonthHint": "Має лишитися хоча б один місяць. Зніміть позначку, щоб повторювати щомісяця.",
+    "recurrence.lastMonthHint": "Виберіть інший місяць, перш ніж прибрати цей.",
     "recurrence.onDayOfMonth": "День {day}",
     "recurrence.lastDay": "Останній день",
     "recurrence.lastDayOfMonth": "Останній день місяця",

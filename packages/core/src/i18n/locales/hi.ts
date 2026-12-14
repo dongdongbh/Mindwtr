@@ -583,7 +583,7 @@ export const hiOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}} को',
         'recurrence.onlyInMonths': 'केवल इन महीनों में',
         'recurrence.summaryOnlyInMonths': 'केवल {{months}} में',
-        'recurrence.lastMonthHint': 'कम से कम एक महीना चुना रहना चाहिए। हर महीने दोहराने के लिए बॉक्स से निशान हटाएँ।',
+        'recurrence.lastMonthHint': 'इस महीने को हटाने से पहले कोई दूसरा महीना चुनें।',
         'recurrence.ordinal.first': 'पहला',
         'recurrence.ordinal.second': 'दूसरा',
         'recurrence.ordinal.third': 'तीसरा',

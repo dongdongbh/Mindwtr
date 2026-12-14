@@ -576,7 +576,7 @@ export const ruOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'по {{days}}',
         'recurrence.onlyInMonths': 'Только в эти месяцы',
         'recurrence.summaryOnlyInMonths': 'Только в месяцы: {{months}}',
-        'recurrence.lastMonthHint': 'Должен остаться хотя бы один месяц. Снимите флажок, чтобы повторять каждый месяц.',
+        'recurrence.lastMonthHint': 'Выберите другой месяц, прежде чем убрать этот.',
         'recurrence.ordinal.first': 'Первый',
         'recurrence.ordinal.second': 'Второй',
         'recurrence.ordinal.third': 'Третий',

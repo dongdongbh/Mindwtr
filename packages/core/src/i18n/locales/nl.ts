@@ -802,7 +802,7 @@ export const nlOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'op {{days}}',
         'recurrence.onlyInMonths': 'Alleen in deze maanden',
         'recurrence.summaryOnlyInMonths': 'Alleen in {{months}}',
-        'recurrence.lastMonthHint': 'Er blijft minstens één maand gekozen. Vink het vakje uit om elke maand te herhalen.',
+        'recurrence.lastMonthHint': 'Kies eerst een andere maand voordat u deze verwijdert.',
         'taskEdit.remindersSummaryOn': 'Herinneringen aan',
         'recurrence.ordinal.last': 'laatste',
         'recurrence.ordinal.fourth': 'vierde',

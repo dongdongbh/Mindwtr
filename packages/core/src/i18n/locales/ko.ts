@@ -758,7 +758,7 @@ export const koOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}}에',
         'recurrence.onlyInMonths': '선택한 달에만',
         'recurrence.summaryOnlyInMonths': '{{months}}에만',
-        'recurrence.lastMonthHint': '최소 한 달은 선택되어 있어야 합니다. 매달 반복하려면 체크를 해제하세요.',
+        'recurrence.lastMonthHint': '이 달을 해제하기 전에 다른 달을 선택하세요.',
         'recurrence.onDayOfMonth': '{day}일',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': '순서',

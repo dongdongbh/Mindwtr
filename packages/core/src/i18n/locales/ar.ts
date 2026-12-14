@@ -590,7 +590,7 @@ export const arOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'في {{days}}',
         'recurrence.onlyInMonths': 'فقط في هذه الأشهر',
         'recurrence.summaryOnlyInMonths': 'فقط في {{months}}',
-        'recurrence.lastMonthHint': 'يجب أن يبقى شهر واحد على الأقل. ألغِ تحديد المربع للتكرار في كل شهر.',
+        'recurrence.lastMonthHint': 'اختر شهرًا آخر قبل إزالة هذا الشهر.',
         'recurrence.ordinal.first': 'أولاً',
         'recurrence.ordinal.second': 'ثانية',
         'recurrence.ordinal.third': 'ثالث',

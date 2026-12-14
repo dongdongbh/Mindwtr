@@ -670,7 +670,7 @@ export const csOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'v {{days}}',
         'recurrence.onlyInMonths': 'Jen v těchto měsících',
         'recurrence.summaryOnlyInMonths': 'Jen v měsících {{months}}',
-        'recurrence.lastMonthHint': 'Ponechte alespoň jeden měsíc. Pro opakování v každém měsíci zrušte zaškrtnutí.',
+        'recurrence.lastMonthHint': 'Před odebráním tohoto měsíce vyberte jiný měsíc.',
         'recurrence.onDayOfMonth': '{day}. den',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': 'Pořadí opakování',
