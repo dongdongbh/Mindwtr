@@ -241,6 +241,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'items', 'outcome',
 
+    'store', 'fallback',
+
     'fromVersion', 'toVersion',
     'modeset', 'nvidiaMajor',
 

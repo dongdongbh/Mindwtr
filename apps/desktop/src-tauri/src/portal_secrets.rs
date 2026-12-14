@@ -4,6 +4,8 @@ use std::{
     collections::HashMap, fs::OpenOptions, os::unix::fs::OpenOptionsExt, path::Path, sync::OnceLock,
 };
 
+const PORTAL_TIMED_OUT: &str = "Secret portal timed out";
+
 static PORTAL_SECRET: OnceLock<Result<Vec<u8>, String>> = OnceLock::new();
 
 fn once_per_process(
@@ -20,16 +22,23 @@ async fn retrieve_portal_secret() -> Result<Vec<u8>, String> {
         ashpd::desktop::secret::retrieve(),
     )
     .await
-    .map_err(|_| "Secret portal timed out".to_owned())
+    .map_err(|_| PORTAL_TIMED_OUT.to_owned())
     .and_then(|answer| {
         answer.map_err(|_| "Secret portal is unavailable or access was declined".to_owned())
     });
-    log::info!(
-        "Secret portal asked once for this session outcome={} elapsedMs={}",
-        if result.is_ok() { "answered" } else { "failed" },
-        started.elapsed().as_millis()
-    );
+    log_portal_outcome(&result, started.elapsed().as_millis());
     result
+}
+
+fn log_portal_outcome(result: &Result<Vec<u8>, String>, elapsed_ms: u128) -> String {
+    let outcome = match result {
+        Ok(_) => "answered",
+        Err(error) if error == PORTAL_TIMED_OUT => "timed-out",
+        Err(_) => "unavailable",
+    };
+    let line = format!("Secret portal asked once for this session extra.releaseCheck=v1.4.1/flatpak-portal-outcome outcome={outcome} elapsedMs={elapsed_ms}");
+    log::info!("{line}");
+    line
 }
 
 enum Operation {
@@ -111,7 +120,7 @@ async fn execute(
 ) -> Result<Option<String>, String> {
     let store = Keyring::load(path, secret.clone())
         .await
-        .map_err(|_| "Cannot unlock encrypted credentials".to_owned())?;
+        .map_err(|_| crate::config::ENCRYPTED_CREDENTIALS_LOCKED.to_owned())?;
     let attributes = HashMap::from([("service", service), ("account", account)]);
     match operation {
         Operation::Read => read(&store, &attributes).await,
@@ -162,6 +171,25 @@ mod tests {
         })
         .is_err());
         assert_eq!(asked, 1);
+    }
+
+    #[test]
+    fn the_portal_outcome_line_reaches_the_shared_log_without_the_portal_answer() {
+        let answer = vec![b'z'; 64];
+        for (result, outcome) in [
+            (Ok(answer.clone()), "outcome=answered"),
+            (Err(PORTAL_TIMED_OUT.to_owned()), "outcome=timed-out"),
+            (
+                Err("Secret portal is unavailable or access was declined".to_owned()),
+                "outcome=unavailable",
+            ),
+        ] {
+            let line = log_portal_outcome(&result, 30_000);
+            assert!(line.contains("extra.releaseCheck=v1.4.1/flatpak-portal-outcome"));
+            assert!(line.contains(outcome), "{line}");
+            assert!(line.contains("elapsedMs=30000"));
+            assert!(!line.contains("zzzz"));
+        }
     }
 
     #[tokio::test]

@@ -9,6 +9,7 @@ use std::path::PathBuf;
 const KEYRING_FALLBACK_WARNING_EVENT: &str = "keyring-fallback-warning";
 const CONFIG_CREDENTIAL_STATE_FILE_NAME: &str = "config-credential-state.json";
 const CONFIG_CREDENTIAL_STATE_VERSION: u8 = 1;
+pub(crate) const ENCRYPTED_CREDENTIALS_LOCKED: &str = "Cannot unlock encrypted credentials";
 
 fn keyring_enabled() -> bool {
     !crate::storage::is_portable_mode()
@@ -1341,6 +1342,7 @@ fn select_secret_for_fingerprint(
     expected_fingerprint: &str,
     keyring: Result<Option<String>, String>,
     fallback: Option<String>,
+    secrets_path: &Path,
 ) -> Result<Option<String>, String> {
     if expected_fingerprint == credential_fingerprint(None) {
         return Ok(None);
@@ -1350,12 +1352,35 @@ fn select_secret_for_fingerprint(
             return Ok(Some(secret.clone()));
         }
     }
-    if let Some(secret) = fallback {
-        if credential_fingerprint(Some(&secret)) == expected_fingerprint {
-            return Ok(Some(secret));
+    if let Some(secret) = &fallback {
+        if credential_fingerprint(Some(secret)) == expected_fingerprint {
+            return Ok(fallback);
         }
     }
+    log_unmatched_credential_sources(&keyring, fallback.is_some(), secrets_path.exists());
     Err("Credential binding does not match any available secret authority".to_string())
+}
+
+fn log_unmatched_credential_sources(
+    keyring: &Result<Option<String>, String>,
+    fallback_present: bool,
+    secrets_file_present: bool,
+) -> String {
+    let store = match keyring {
+        Ok(Some(_)) => "other-value",
+        Ok(None) => "no-entry",
+        Err(error) if error == ENCRYPTED_CREDENTIALS_LOCKED => "cannot-unlock",
+        Err(error) if error.starts_with("Secret portal") => "portal-unavailable",
+        Err(_) => "unavailable",
+    };
+    let fallback = match (fallback_present, secrets_file_present) {
+        (true, _) => "other-value",
+        (false, true) => "no-entry",
+        (false, false) => "file-missing",
+    };
+    let line = format!("Credential binding matched no source extra.releaseCheck=v1.4.1/credential-binding-sources store={store} fallback={fallback}");
+    log::warn!("{line}");
+    line
 }
 
 fn select_exact_secret_for_fingerprint(
@@ -1497,6 +1522,7 @@ fn resolve_bound_credential_unlocked(
             &binding.credential_fingerprint,
             keyring,
             service.fallback(config).map(str::to_string),
+            secrets_path,
         );
     }
 
@@ -1714,6 +1740,7 @@ where
             &target_credential_fingerprint,
             read_secret(),
             service.fallback(&readback_config).map(str::to_string),
+            secrets_path,
         )?;
         after_stage(CredentialPublicationStage::ReadBack)?;
 
@@ -6003,6 +6030,45 @@ mod tests {
             read_config_toml(&secrets_path).webdav_password.as_deref(),
             Some("dav-password"),
         );
+    }
+
+    #[test]
+    fn an_unmatched_binding_logs_each_source_state_without_the_secret() {
+        let secret = "hunter2-binding-secret";
+        let fingerprint = credential_fingerprint(Some(secret));
+        for (store, fallback_present, file_present, expected) in [
+            (
+                Ok(Some(secret.to_string())),
+                true,
+                true,
+                "store=other-value fallback=other-value",
+            ),
+            (Ok(None), false, true, "store=no-entry fallback=no-entry"),
+            (
+                Err(ENCRYPTED_CREDENTIALS_LOCKED.to_string()),
+                false,
+                false,
+                "store=cannot-unlock fallback=file-missing",
+            ),
+            (
+                Err("Secret portal timed out".to_string()),
+                false,
+                true,
+                "store=portal-unavailable fallback=no-entry",
+            ),
+            (
+                Err("Platform secure storage failure".to_string()),
+                false,
+                true,
+                "store=unavailable fallback=no-entry",
+            ),
+        ] {
+            let line = log_unmatched_credential_sources(&store, fallback_present, file_present);
+            assert!(line.contains("extra.releaseCheck=v1.4.1/credential-binding-sources"));
+            assert!(line.ends_with(expected), "{line}");
+            assert!(!line.contains(secret));
+            assert!(!line.contains(&fingerprint[..16]));
+        }
     }
 
     #[test]
