@@ -2333,7 +2333,7 @@ export const daOverrides: Record<string, string> = {
     'settings.showTrayDesc': 'Vis app-ikonet i din proceslinje for hurtig adgang.',
     'settings.aiConsentTitle': 'Aktiver AI-funktioner?',
     'settings.aiConsentDescription':
-        'For at bruge denne funktion vil dine opgavedata blive sendt til {provider} til behandling. Disse data er underlagt deres privatlivspolitik. Mindwtr indsamler ikke disse data. Ønsker du at fortsætte?',
+        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge denne funktion vil dine opgavedata blive sendt til {provider} til behandling. Disse data er underlagt deres privatlivspolitik. Mindwtr indsamler ikke disse data. Ønsker du at fortsætte?',
     'settings.aiConsentCancel': 'Annuller',
     'settings.aiConsentAgree': 'Enig',
     'settings.on': 'På',
@@ -2591,9 +2591,9 @@ export const daOverrides: Record<string, string> = {
     'settings.aiMobile.offlineModelPathIsUnsafe': 'Offline modelsti er ikke sikker at ændre ({{path}}).',
     'settings.aiMobile.suggestions': 'Forslag',
     'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes':
-        'For at bruge AI-assistenten sendes din opgavetekst og eventuelle noter direkte til det konfigurerede OpenAI-kompatible slutpunkt (f.eks. en lokal eller selvhostet LLM-server) ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
+        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge AI-assistenten sendes din opgavetekst og eventuelle noter direkte til det konfigurerede OpenAI-kompatible slutpunkt (f.eks. en lokal eller selvhostet LLM-server) ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
     'settings.aiMobile.aiAssistantPrivacyPromptForProvider':
-        'For at bruge AI-assistent vil din opgavetekst og valgfrie noter blive sendt direkte til {{provider}} ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Udbyderens privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
+        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge AI-assistenten sendes din opgavetekst og eventuelle noter direkte til {{provider}} ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Udbyderens privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
     'settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted':
         'Brug nøglen API til din lokale eller selv-hostede OpenAI-kompatible server, hvis den kræver en.',
     'settings.aiMobile.taskTextSentToProvider':
