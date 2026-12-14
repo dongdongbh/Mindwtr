@@ -128,9 +128,8 @@ Native Android first ships as release candidates, starting with `1.4.0-rc.1`. Un
 
 **Version codes keep RC users on native.** Play gives each tester the highest version code among the production and beta releases they can see. So every native RC must have a higher code than every RN stable release:
 
-- A native RC's code is the higher of the newest RN code plus 15, and the highest code on any Play track plus 1. So `rc.1` starts 15 codes above RN, and every later RC goes up by at least 1.
-- An RN stable release takes the newest RN code plus 1. It must stay below the current native RC code. If it would reach that code, the stable workflow stops: cut a new native RC first.
-- The 15-code lead leaves room for RN stable releases between two RCs. The same codes apply to the GitHub APKs, so a native RC APK cannot be replaced by a lower-coded RN stable APK either.
+- During the RC phase, a native RC's code was the higher of the newest RN code plus 15 and the highest Play code plus 1. That lead left room for RN stable releases between two RCs.
+- Since RN releases ended, the lead is gone: every native code is simply one above the highest code on any Play track. Production holds 1.4.0 at 179, so the next native code is 180.
 - A tester who leaves the beta stays on their native RC until native stable ships.
 - **An RN stable release goes to Play production only.** It no longer also replaces the beta and internal tracks, because that would remove the native RC from Play. Testers still get production whenever its code is higher, but the code rule above keeps the RC higher.
 - **Each native RC release on Play is named `<version> native testing`.** The version-code check counts a release as native only when it is on a testing track and carries that name. So older RN releases on the beta track never count as native.

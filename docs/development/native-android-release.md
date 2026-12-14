@@ -48,7 +48,7 @@ versionName=1.4.0-rc.1
 versionCode=177
 ```
 
-- **Gradle reads only this file** for the release versionCode and versionName. `apps/mobile/app.json` keeps the RN code.
+- **Gradle reads only this file** for the release versionCode and versionName.
 - **`scripts/bump-version.sh` writes it** for every version at 1.4.0 or later. It sets versionName to the tag without `v` (for example `1.4.0-rc.2`). It sets versionCode to the larger of (committed code + 1) and the policy minimum below. So two bumps in a row always go up, even without Play data.
 - **CI uses the committed value.** It never computes or overrides the code. A requested `version_code` must equal the committed code.
 - **F-Droid reads it** for automatic updates: `UpdateCheckData: apps/android-native/version.properties|versionCode=(\d+)|.|versionName=([\d.]+)`.
@@ -57,24 +57,21 @@ We chose a properties file because one line per key is easy to read for Gradle (
 
 ## Version codes
 
-`scripts/ci/android-version-code-policy.js` holds every Android versionCode rule. `NATIVE_RC_LEAD` (15) is defined only in that file.
+`scripts/ci/android-version-code-policy.js` holds every Android versionCode rule.
 
-- **The release code** is the committed code in `apps/android-native/version.properties`. The policy checks that it is at least the larger of (highest RN code + 15) and (highest code on any Play track + 1). The highest RN code also counts the tracked `app.json` code. When the committed code is lower, the workflow fails and names the lowest allowed code. With `WRITE_NATIVE_VERSION_NAME`, the policy writes the next native version instead; `scripts/bump-version.sh` uses this.
+- **The release code** is the committed code in `apps/android-native/version.properties`. The policy checks that it is at least one above the highest code on Google Play. That highest code is the largest of: every code in every release on every track (whatever the release name), the `maxVersionCode` that `google-play-edit.py max-version-code` reports, and `PLAY_MAX_VERSION_CODE`. When the committed code is lower, the workflow fails and names the lowest allowed code. With `WRITE_NATIVE_VERSION_NAME`, the policy writes the next native version instead; `scripts/bump-version.sh` uses this.
+- **The RN code in `apps/mobile/app.json` plays no part.** `bump-version.sh` no longer changes it.
 - **One code per release.** The Play AAB, the GitHub APK, and the FOSS APK of one release share the code.
 
-The policy reads the Play track releases from `google-play-edit.py max-version-code`. It sorts each release like this:
+Example: production holds 1.4.0 at 179 (also copied to beta and internal by `promote-play-testing.yml`), so the next native code is 180.
 
-1. A release on any track named with a bare version of 1.4.0 or later (for example `1.4.0`) is native. This covers a stable release that `promote-play-testing.yml` copied to the testing tracks. Any other release on `production` is RN. So after 1.4.0, the next native code is one above production.
-2. A release named `<version> native testing` on a testing track is a native RC. Only native RC publication uses this name.
-3. A release with a name the RN workflows have used is RN: a bare `<version>`, `<version> testing` (any version, for example `1.3.9-beta.1 testing`), `<version> stable <track>`, `<version> release candidate`, `<version> internal diagnostic <n>`, and `<version> (internal)`.
-4. Any other release is ignored when all its codes are at or below the highest production code. A release with no name and no codes is ignored too.
-5. Any other release above production stops the workflow. The policy never guesses whether it is native. Rename or replace that release in Play Console.
+`max-version-code` reads only the track releases. A bundle uploaded to Play but never assigned to a track is not counted.
 
-An RC dispatch with `run_play_testing` off cannot read the codes from Play. It uses the committed code and checks only the RN lead. `android_version_code` is optional; when you give it, it must equal the committed code.
+An RC dispatch with `run_play_testing` off cannot read the codes from Play. It uses the committed code as is. `android_version_code` is optional; when you give it, it must equal the committed code.
 
-The release planner (`scripts/ci/android-play-release-plan.py`) refuses any version below 1.4.0, on every track. It names every testing-track release `<version> native testing`, the name rule 2 reads.
+The release planner (`scripts/ci/android-play-release-plan.py`) refuses any version below 1.4.0, on every track. It names every testing-track release `<version> native testing`.
 
-`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` passes that number as the highest code on any Play track (`PLAY_MAX_VERSION_CODE`), with no 15-code lead. `app.json` only goes up by one. So for 1.4.0, passing the production code 161 or the rc.2 code 178 both give 179.
+`scripts/bump-version.sh` with `ANDROID_REMOTE_MAX_VERSION_CODE` passes that number as `PLAY_MAX_VERSION_CODE`. So for 1.4.1, passing the production code 179 gives 180.
 
 ## Secrets
 

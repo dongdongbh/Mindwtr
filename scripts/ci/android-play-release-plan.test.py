@@ -204,7 +204,7 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
             self.assertNotIn("userFraction", release)
             self.assertEqual(release["releaseNotes"][0]["text"], "Test this release")
 
-    def test_testing_releases_keep_the_name_the_version_code_policy_reads_as_native(self) -> None:
+    def test_testing_releases_are_named_native_testing(self) -> None:
         plan = MODULE.build_plan(
             package="tech.dongdongbh.mindwtr",
             artifact_path="mindwtr-1.4.0-rc.1.aab",
@@ -218,8 +218,6 @@ class AndroidPlayReleasePlanTest(unittest.TestCase):
             [release["name"] for release in plan["tracks"]],
             ["1.4.0-rc.1 native testing", "1.4.0-rc.1 native testing"],
         )
-        policy = SCRIPT_PATH.with_name("android-version-code-policy.js").read_text(encoding="utf-8")
-        self.assertIn("const NATIVE_RELEASE_NAME = new RegExp(`^${RELEASE_VERSION} native testing$`);", policy)
 
     def test_versions_below_140_are_refused_on_every_track(self) -> None:
         for version in ("1.3.9", "1.3.9-rc.1", "1.3.10", "0.9.0"):

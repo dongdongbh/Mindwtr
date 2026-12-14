@@ -614,7 +614,6 @@ test("an RC dispatch without Play testing uses the committed native versionCode,
   expect(step.env.REQUESTED_VERSION_CODE).toBe("${{ github.event_name == 'workflow_dispatch' && inputs.android_version_code || '' }}");
   const dir = mkdtempSync(join(tmpdir(), "rc-version-code-"));
   try {
-    writeFileSync(join(dir, "app.json"), JSON.stringify({ expo: { android: { versionCode: 160 } } }));
     writeFileSync(join(dir, "version.properties"), "versionName=1.4.0-rc.2\nversionCode=180\n");
     const run = (env) => {
       const output = join(dir, "output");
@@ -624,7 +623,6 @@ test("an RC dispatch without Play testing uses the committed native versionCode,
           cwd: process.cwd(),
           env: {
             PATH: process.env.PATH,
-            APP_JSON_PATH: join(dir, "app.json"),
             NATIVE_VERSION_PATH: join(dir, "version.properties"),
             GITHUB_OUTPUT: output,
             ...env,
@@ -642,8 +640,6 @@ test("an RC dispatch without Play testing uses the committed native versionCode,
     expect(explicit.output).toContain("resolved_code=180");
     expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "181" }).status).toBe(1);
     expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "170" }).status).toBe(1);
-    writeFileSync(join(dir, "version.properties"), "versionName=1.4.0-rc.2\nversionCode=174\n");
-    expect(run({ USE_PLAY_TRACKS: "false", REQUESTED_VERSION_CODE: "" }).status).toBe(1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
