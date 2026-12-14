@@ -32,14 +32,16 @@ type UseTaskItemSubmitParams = {
     beginAttachmentSave: () => boolean;
     cancelAttachmentSaveBeforeStoreUpdate: () => void;
     settlePersistedAttachmentSave: (attachments: Attachment[]) => void;
+    onSubmitInFlightChange?: (inFlight: boolean) => void;
+    onSubmitWrite?: (updates: Partial<Task>) => void;
 };
 
 
-const saveDraftOnLatest = async (id: string, base: Task, patch: Partial<Task>, beforeWrite?: () => void) => {
+const saveDraftOnLatest = async (id: string, base: Task, patch: Partial<Task>, beforeWrite?: (updates: Partial<Task>) => void) => {
     let saved: Task | undefined;
     const result = await saveTaskDraftOntoLatest(id, base, patch, {
         write: async (taskId, updates): Promise<StoreActionResult> => {
-            beforeWrite?.();
+            beforeWrite?.(updates);
             const written = Object.keys(updates).length > 0
                 ? await useTaskStore.getState().updateTask(taskId, updates)
                 : { success: true, id: taskId };
@@ -76,6 +78,8 @@ export function useTaskItemSubmit({
     beginAttachmentSave,
     cancelAttachmentSaveBeforeStoreUpdate,
     settlePersistedAttachmentSave,
+    onSubmitInFlightChange,
+    onSubmitWrite,
 }: UseTaskItemSubmitParams) {
     const trackInboxCompletion = useInboxCompletion();
 
@@ -130,9 +134,10 @@ export function useTaskItemSubmit({
                 }
                 let outcome: Awaited<ReturnType<typeof saveDraftOnLatest>>;
                 try {
-                    outcome = await saveDraftOnLatest(task.id, base, patch, () => {
+                    outcome = await saveDraftOnLatest(task.id, base, patch, (updates) => {
                         if (!isCurrent()) throw new Error('attachments.webUploadChanged');
                         retainWebAttachmentsBeforeStore?.(preparedAttachments ?? []);
+                        onSubmitWrite?.(updates);
                     });
                 } catch (error) {
                     if (!isCurrent()) return;
@@ -178,7 +183,12 @@ export function useTaskItemSubmit({
             }
             return result;
         };
-        const running = operation().finally(() => { if (inFlightRef.current === running) inFlightRef.current = null; });
+        onSubmitInFlightChange?.(true);
+        const running = operation().finally(() => {
+            if (inFlightRef.current !== running) return;
+            inFlightRef.current = null;
+            onSubmitInFlightChange?.(false);
+        });
         inFlightRef.current = running;
         return running;
     }, [
@@ -200,5 +210,7 @@ export function useTaskItemSubmit({
         t,
         task,
         trackInboxCompletion,
+        onSubmitInFlightChange,
+        onSubmitWrite,
     ]);
 }
