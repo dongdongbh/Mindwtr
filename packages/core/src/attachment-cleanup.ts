@@ -380,7 +380,7 @@ export function applyAttachmentCleanupResult(appData: AppData, result: Attachmen
     const clearedCloudKeys = new Set(result.clearedCloudKeys ?? []);
     const markProcessed = (attachment: Attachment): Attachment => {
         let next = attachment;
-        if (processedFileTombstoneIds.has(attachment.id) && attachment.localStatus !== 'missing') {
+        if (attachment.deletedAt && processedFileTombstoneIds.has(attachment.id) && attachment.localStatus !== 'missing') {
             next = { ...next, localStatus: 'missing' };
         }
         const cloudKey = sanitizeAttachmentCloudKeyForSyncMerge(next.cloudKey);
@@ -389,19 +389,29 @@ export function applyAttachmentCleanupResult(appData: AppData, result: Attachmen
         }
         return next;
     };
+    const keptRows = [...appData.tasks, ...appData.projects].reduce((count, parent) => count
+        + (parent.attachments ?? []).filter((attachment) => (!parent.purgedAt && removableIds.has(attachment.id))
+            || (!attachment.deletedAt && processedFileTombstoneIds.has(attachment.id))).length, 0);
+    if (keptRows > 0) {
+        try {
+            logInfo('Attachment cleanup kept a row that shares a cleaned id', {
+                scope: 'attachments', force: true, context: { releaseCheck: 'v1.4.1/attachment-cleanup-shared-id', keptRows },
+            });
+        } catch { }
+    }
     const cleaned = removableIds.size > 0 || processedFileTombstoneIds.size > 0 || clearedCloudKeys.size > 0
         ? {
             ...appData,
             tasks: appData.tasks.map((task) => ({
                 ...task,
                 attachments: task.attachments
-                    ?.filter((attachment) => !removableIds.has(attachment.id))
+                    ?.filter((attachment) => !(task.purgedAt && removableIds.has(attachment.id)))
                     .map(markProcessed),
             })),
             projects: appData.projects.map((project) => ({
                 ...project,
                 attachments: project.attachments
-                    ?.filter((attachment) => !removableIds.has(attachment.id))
+                    ?.filter((attachment) => !(project.purgedAt && removableIds.has(attachment.id)))
                     .map(markProcessed),
             })),
         }

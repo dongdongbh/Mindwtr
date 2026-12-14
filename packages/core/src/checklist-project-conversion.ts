@@ -1,10 +1,10 @@
 import type { Attachment, Task, Project, NotificationSettings } from './types';
 import type { TaskStore } from './store-types';
-import { buildNewProject, duplicateProjectAttachmentCopy } from './store-projects/project-actions';
+import { buildNewProject } from './store-projects/project-actions';
 import { buildNewTask } from './task-creation';
 import { createProjectOrderReserver, ensureDeviceId, nextRevision, persist, getNextDataChangeAt } from './store-helpers';
 import { taskEditValuesEqual as same } from './json-value-equality';
-import { generateDeterministicUUID, generateUUID } from './uuid';
+import { generateUUID } from './uuid';
 import { logInfo } from './logger';
 import { shouldSendTaskReminders } from './task-reminder-policy';
 
@@ -84,9 +84,7 @@ export function prepareChecklistProjectConversion(state: State, source: Task, ti
     const projectFields = options?.project ?? {};
     const projectField = (field: ProjectDateOrNotesField, fallback: string | undefined) =>
         hasOwn(projectFields, field) ? projectFields[field] ?? undefined : fallback;
-    const projectAttachments = (projectFields.attachments ?? source.attachments ?? []).filter(attachment => !attachment.deletedAt)
-        .map(attachment => duplicateProjectAttachmentCopy(attachment, now,
-            generateDeterministicUUID(`${rowIds.project}:attachment:${attachment.id}`), true));
+    const projectAttachments = (projectFields.attachments ?? source.attachments ?? []).filter(attachment => !attachment.deletedAt);
     const project = buildNewProject({ title: title.trim(), id: rowIds.project, now, deviceId: device.deviceId,
         initialProps: { areaId, supportNotes: projectField('supportNotes', source.description),
             attachments: projectAttachments.length ? projectAttachments : undefined, startDate: projectField('startDate', source.startTime),

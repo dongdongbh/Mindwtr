@@ -11,6 +11,7 @@ import {
     runAttachmentCleanupLifecycle,
 } from './attachment-cleanup';
 import type { AppData, Attachment } from './types';
+import * as logger from './logger';
 
 const buildData = (): AppData => ({
     tasks: [],
@@ -1351,5 +1352,46 @@ describe('runAttachmentCleanupLifecycle', () => {
         expect(result.reachedBatchLimit).toBe(true);
         expect(result.processedOrphanedIds).toEqual(new Set(['first']));
         expect(onBatchLimitReached).toHaveBeenCalledWith({ limit: 1, total: 2, fresh: 2 });
+    });
+});
+
+describe('applyAttachmentCleanupResult with an attachment id shared by a task and a project', () => {
+    const at = '2026-12-14T00:00:00.000Z';
+    const shared: Attachment = { id: 'shared', kind: 'file', title: 'Brief', uri: '/data/brief.pdf', cloudKey: 'attachments/shared.pdf',
+        localStatus: 'available', createdAt: at, updatedAt: at };
+    const sharedData = (task: Partial<AppData['tasks'][number]>, projectAttachment: Attachment): AppData => ({
+        ...buildData(),
+        tasks: [{ id: 'item', title: 'Item', status: 'inbox', contexts: [], createdAt: at, updatedAt: at, attachments: [shared], ...task }],
+        projects: [{ id: 'project', title: 'Project', status: 'active', color: '#000', order: 0, tagIds: [], createdAt: at, updatedAt: at,
+            attachments: [projectAttachment] }],
+    });
+
+    it('removes a purged task row without dropping the project tombstone that a peer still needs', () => {
+        const tombstone = { ...shared, deletedAt: at };
+        const data = sharedData({ deletedAt: at, purgedAt: at }, tombstone);
+        const cleaned = applyAttachmentCleanupResult(data, { lastCleanupAt: at, removableAttachmentIds: ['shared'] });
+        expect(cleaned.tasks[0].attachments).toEqual([]);
+        expect(cleaned.projects[0].attachments).toEqual([tombstone]);
+    });
+
+    it('logs how many rows that share a cleaned id it kept', () => {
+        const info = vi.spyOn(logger, 'logInfo');
+        applyAttachmentCleanupResult(sharedData({ deletedAt: at, purgedAt: at }, { ...shared, deletedAt: at }),
+            { lastCleanupAt: at, removableAttachmentIds: ['shared'] });
+        applyAttachmentCleanupResult(sharedData({ attachments: [{ ...shared, deletedAt: at }] }, shared),
+            { lastCleanupAt: at, processedFileTombstoneIds: ['shared'] });
+        expect(info.mock.calls.filter(([message]) => message === 'Attachment cleanup kept a row that shares a cleaned id')
+            .map(([, options]) => options?.context)).toEqual([
+            { releaseCheck: 'v1.4.1/attachment-cleanup-shared-id', keptRows: 1 },
+            { releaseCheck: 'v1.4.1/attachment-cleanup-shared-id', keptRows: 1 },
+        ]);
+        info.mockRestore();
+    });
+
+    it('marks only the removed task copy missing, never the live project copy', () => {
+        const data = sharedData({ attachments: [{ ...shared, deletedAt: at }] }, shared);
+        const cleaned = applyAttachmentCleanupResult(data, { lastCleanupAt: at, processedFileTombstoneIds: ['shared'] });
+        expect(cleaned.tasks[0].attachments?.[0].localStatus).toBe('missing');
+        expect(cleaned.projects[0].attachments).toEqual([shared]);
     });
 });

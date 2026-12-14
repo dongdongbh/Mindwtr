@@ -48,7 +48,7 @@ import { buildTaskContainerMovePatch, reserveTaskContainerProjectOrder } from '.
 import type { PreparedAreaAuthority, SelectedProjectAvailabilityWrite } from '../store-types';
 import { getAttachmentAvailabilityPatch } from '../mobile-attachment-availability';
 
-export const duplicateProjectAttachmentCopy = (attachment: NonNullable<Project['attachments']>[number], now: string,
+const duplicateProjectAttachmentCopy = (attachment: NonNullable<Project['attachments']>[number], now: string,
     id: string, keepFileSource: boolean) => ({
     ...attachment,
     id,
