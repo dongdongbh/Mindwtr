@@ -502,7 +502,7 @@ export function TaskItemEditor({
         return false;
     };
 
-    const displayValues = getTaskEditorDisplayValues({ draft, projects, sections, areas, t });
+    const displayValues = getTaskEditorDisplayValues({ draft, projects, sections, areas, t, language });
     const startAfterDue = getTaskDateCoherenceIssues({
         startTime: draft.startTime || undefined,
         dueDate: draft.dueDate || undefined,
