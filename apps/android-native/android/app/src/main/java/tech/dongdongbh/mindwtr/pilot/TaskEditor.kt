@@ -1141,6 +1141,25 @@ private fun RecurrenceField(model: InboxViewModel, editor: TaskEditor, locked: B
 
         Chip(custom, !locked, t("recurrence.custom"), { openPicker(MONTHLY_CUSTOM) }) { color -> Text(t("recurrence.custom"), style = rnText(14, 400), color = color) }
     }
+    val monthLimit = details.getJSONObject("monthLimit")
+    if (monthLimit.getBoolean("shown")) {
+        val limited = monthLimit.getBoolean("enabled")
+        var lastMonthHint by remember(limited) { mutableStateOf(false) }
+        Row(Modifier.padding(top = 8.dp)) {
+            Chip(limited, !locked, t("recurrence.onlyInMonths"), { edit(monthLimitToggle(limited)) }, toggle = true) { color ->
+                Text(t("recurrence.onlyInMonths"), style = rnText(14, 400), color = color)
+            }
+        }
+        if (limited) FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (month in monthLimit.getJSONArray("months").objects()) {
+                Chip(month.getBoolean("selected"), !locked, month.getString("longLabel"), {
+                    lastMonthHint = month.getBoolean("lastChosen")
+                    monthTap(month)?.let(edit)
+                }, toggle = true) { color -> Text(month.getString("label"), style = rnText(14, 400), color = color) }
+            }
+        }
+        if (limited && lastMonthHint) Text(t("recurrence.lastMonthHint"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp))
+    }
     Text(t("recurrence.endsLabel"), style = rnText(13, 600), color = c.secondaryText, modifier = Modifier.padding(top = 8.dp))
     val ends = details.getString("ends")
     FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1538,6 +1557,11 @@ internal val MONTHLY_ORDINALS = listOf("1", "2", "3", "4", "-1")
 
 internal fun ordinalLabel(ordinal: String, t: (String) -> String) =
     t("recurrence.ordinal." + when (ordinal) { "-1" -> "last"; "2" -> "second"; "3" -> "third"; "4" -> "fourth"; else -> "first" })
+
+internal fun monthLimitToggle(limited: Boolean): JSONObject = JSONObject().put("kind", "limitMonths").put("enabled", !limited)
+
+internal fun monthTap(month: JSONObject): JSONObject? =
+    if (month.getBoolean("lastChosen")) null else JSONObject().put("kind", "month").put("month", month.getInt("month"))
 
 internal data class MonthlyCustom(val interval: Int, val mode: String, val ordinal: String, val weekday: String, val monthDays: List<Int>,
                                   val intervalText: String) {

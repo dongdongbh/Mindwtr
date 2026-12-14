@@ -44,6 +44,7 @@ val LABEL_KEYS = listOf(
     "recurrence.customTitle", "recurrence.onLabel", "recurrence.onDayOfMonth", "recurrence.lastDay", "recurrence.lastDayOfMonth",
     "recurrence.onNthWeekday", "recurrence.weekdayMonFri", "recurrence.ordinal.first", "recurrence.ordinal.second",
     "recurrence.ordinal.third", "recurrence.ordinal.fourth", "recurrence.ordinal.last",
+    "recurrence.onlyInMonths", "recurrence.lastMonthHint",
     "taskEdit.resetChecklistOnRepeat", "taskEdit.resetChecklistOnRepeatHint",
     "taskEdit.suppressMindwtrReminders", "taskEdit.suppressMindwtrRemindersHint",
     "taskEdit.startModeAbsolute", "taskEdit.startModeRelative", "taskEdit.relativeStartAmount", "taskEdit.relativeStartBeforeDue",

@@ -1190,7 +1190,7 @@ assert.match(completedAtFlow, /if \(owner\.saveOnPick\) shell\.completeEditor\(e
 assert.match(model, /val queued = current\.previewCompletionQueued\(backdated\)\s+if \(queued === current\) return\s+keepEditor\(queued\)\s+saveQueued = true\s+pumpEdits\(\)/);
 assert.match(completedAtFlow, /ClockPickerDialog\(hour, minute, [^\n]+, open\.opt\("is24Hour"\) as\? Boolean\)/);
 assert.match(completedAtFlow, /\.testTag\("completed-at-timestamp"\)\s+\.clickable\([^\n]+\) \{\s+focus\.clearFocus\(\)\s+flow\.repick\(\)/);
-assert.equal(code(editorUi).match(/toggle = true/g).length, 2, 'only the quick token chips and "Repeat after completion" toggle');
+assert.equal(code(editorUi).match(/toggle = true/g).length, 4, 'only the quick token chips, "Repeat after completion", "Only in these months" and the month chips toggle');
 
 assert.match(editorUi, /if \(status == "waiting" && !active\) openWaitingPrompt\(\) else editFields\(mapOf\("status" to status\)\)/);
 assert.match(model, /keepEditor\(current\.assignWaiting\(person\)\)\s+editFields\(mapOf\("status" to "waiting", "assignedTo" to person\)\)/);
