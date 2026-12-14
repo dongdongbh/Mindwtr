@@ -108,6 +108,7 @@ export const frOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "Les dates ont été modifiées ailleurs. Réessayez.",
     'timeline.dateEditFailed': "Impossible de mettre à jour les dates. Vérifiez la période et réessayez.",
     'timeline.dateUndoConflict': "Les dates ont changé depuis cette modification. Annulation ignorée.",
+    'task.statusMoveUndoConflict': "La tâche a changé depuis son déplacement. Annulation ignorée.",
     'timeline.dateUndoFailed': "Impossible d’annuler les changements de dates. Réessayez.",
     "timeline.reorderTask": "Réorganiser la tâche",
     "timeline.reorderProject": "Réorganiser le projet",

@@ -94,6 +94,7 @@ export const jaOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "日付が別の場所で変更されました。もう一度お試しください。",
     'timeline.dateEditFailed': "日付を更新できませんでした。期間を確認して再試行してください。",
     'timeline.dateUndoConflict': "編集後に日付が変更されたため、元に戻しませんでした。",
+    'task.statusMoveUndoConflict': "移動後にタスクが変更されたため、元に戻しませんでした。",
     'timeline.dateUndoFailed': "日付の変更を元に戻せませんでした。再試行してください。",
     "timeline.reorderTask": "タスクを並べ替え",
     "timeline.reorderProject": "プロジェクトを並べ替え",

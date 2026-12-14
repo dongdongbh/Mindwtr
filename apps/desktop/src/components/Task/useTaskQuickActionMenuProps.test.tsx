@@ -327,3 +327,41 @@ describe('Add to checklist quick action (#1467)', () => {
         expect(undoMoveTaskToChecklist).toHaveBeenCalledExactlyOnceWith('capture', 'target');
     });
 });
+
+describe('status change quick action Undo', () => {
+    beforeEach(() => vi.mocked(reportError).mockReset());
+
+    afterEach(() => {
+        act(() => {
+            useTaskStore.setState(initialTaskState, true);
+            useUiStore.setState(initialUiState, true);
+        });
+    });
+
+    it('restores the due date, recurrence, priority and Focus star that a move to Reference cleared', async () => {
+        const rich: Task = {
+            ...task, rev: 1, dueDate: '2027-01-20', priority: 'high', timeEstimate: '30min',
+            recurrence: { rule: 'weekly' }, isFocusedToday: true, focusOrder: 2, boardOrder: 4,
+        };
+        const showToast = vi.fn();
+        act(() => {
+            useTaskStore.setState({ _allTasks: [rich], settings: { ...initialTaskState.settings, undoNotificationsEnabled: true } });
+            useUiStore.setState({ showToast });
+        });
+        const { result } = renderHook(() => useTaskQuickActionMenuProps(rich));
+
+        await act(async () => { result.current.onStatusChange?.('reference'); });
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith(
+            'Task moved to reference', 'info', 5000, expect.objectContaining({ label: 'Undo' }),
+        ));
+        expect(useTaskStore.getState()._tasksById.get(task.id)).toMatchObject({ status: 'reference', dueDate: undefined });
+
+        await act(async () => { showToast.mock.calls[0][3].onClick(); });
+
+        await vi.waitFor(() => expect(useTaskStore.getState()._tasksById.get(task.id)).toMatchObject({
+            status: 'next', dueDate: '2027-01-20', priority: 'high', timeEstimate: '30min',
+            recurrence: expect.objectContaining({ rule: 'weekly' }), isFocusedToday: true, focusOrder: 2, boardOrder: 4,
+        }));
+        expect(vi.mocked(reportError).mock.calls.map(([label, error]) => [label, String(error)])).toEqual([]);
+    });
+});

@@ -23,10 +23,11 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError } from '@mindwtr/core';
-import type { StoreActionResult, TaskStatus } from '@mindwtr/core';
+import { isSandboxMode, shallow, useTaskStore, resolveFeatureFlags, safeFormatDate, tFallback, formatTaskMovedMessage, isSyncFileLockUnavailableError, moveTaskWithUndo } from '@mindwtr/core';
+import type { StoreActionResult, TaskStatus, TaskStatusMoveSnapshot } from '@mindwtr/core';
 import { showUndoToast } from '../lib/undo-registry';
 import { undoTaskCompletion } from '../lib/undo-task-completion';
+import { undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
 import { useLanguage } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
 import { useObsidianStore } from '../store/obsidian-store';
@@ -588,9 +589,9 @@ export function Layout({
         const previousStatus = task.status;
         const wasFocusedToday = task.isFocusedToday === true;
         const title = task.title;
-        void Promise.resolve(useTaskStore.getState().moveTask(taskId, nextStatus))
+        void Promise.resolve(nextStatus === 'done' ? useTaskStore.getState().moveTask(taskId, nextStatus) : moveTaskWithUndo(taskId, nextStatus))
             .then((result) => {
-                const outcome = result as StoreActionResult | undefined;
+                const outcome = result as (StoreActionResult & { undo?: TaskStatusMoveSnapshot }) | undefined;
                 if (outcome && outcome.success === false) {
                     throw new Error(outcome.error || 'Failed to change task status');
                 }
@@ -603,8 +604,7 @@ export function Layout({
                             .catch((error) => reportError('Failed to undo task status change', error));
                         return;
                     }
-                    void Promise.resolve(useTaskStore.getState().moveTask(taskId, previousStatus))
-                        .catch((error) => reportError('Failed to undo task status change', error));
+                    undoTaskStatusMoveOrReport(taskId, outcome?.undo);
                 }, t);
             })
             .catch((error) => reportError('Failed to change task status', error));

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, translateWithFallback, useTaskStore } from '@mindwtr/core';
+import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
 import { useOptionalKeybindings, type TaskListScope } from '../../../contexts/keybinding-context';
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { undoTaskCompletion } from '../../../lib/undo-task-completion';
+import { undoTaskStatusMoveOrReport } from '../../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 import { requestTaskRowAction, type TaskRowAction } from '../../../lib/task-row-actions';
 import { copyTaskTitles } from '../../../lib/task-clipboard';
@@ -99,9 +100,10 @@ function assertStoreActionSucceeded(result: unknown, fallbackMessage: string): v
 
 export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
     const translate = (key: string, fallback: string) => translateWithFallback(deps.t, key, fallback);
-    const moveTask = (taskId: string, status: TaskStatus) => {
+    const moveTask = (taskId: string, status: TaskStatus): ReturnType<typeof moveTaskWithUndo> => {
+        if (status !== 'done') return moveTaskWithUndo(taskId, status);
         const write = () => useTaskStore.getState().moveTask(taskId, status);
-        return status === 'done' && deps.trackCompletion ? deps.trackCompletion([taskId], write) : write();
+        return deps.trackCompletion ? deps.trackCompletion([taskId], write) : write();
     };
 
 
@@ -275,8 +277,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                                     .catch((error) => reportError('Failed to undo task status change', error));
                                 return;
                             }
-                            void useTaskStore.getState().moveTask(task.id, previousStatus)
-                                .catch((error) => reportError('Failed to undo task status change', error));
+                            undoTaskStatusMoveOrReport(task.id, result.undo);
                         },
                         deps.t,
                     );

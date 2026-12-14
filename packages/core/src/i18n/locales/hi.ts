@@ -67,6 +67,7 @@ export const hiOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "तारीखें कहीं और बदली गई हैं। फिर कोशिश करें।",
     'timeline.dateEditFailed': "तारीखें अपडेट नहीं हो सकीं। अवधि जाँचें और फिर कोशिश करें।",
     'timeline.dateUndoConflict': "संपादन के बाद तारीखें बदली गई हैं। बदलाव वापस नहीं किया गया।",
+    'task.statusMoveUndoConflict': "स्थानांतरण के बाद कार्य बदल गया है। बदलाव वापस नहीं किया गया।",
     'timeline.dateUndoFailed': "तारीखों के बदलाव वापस नहीं हो सके। फिर कोशिश करें।",
     "timeline.reorderTask": "कार्य का क्रम बदलें",
     "timeline.reorderProject": "प्रोजेक्ट का क्रम बदलें",

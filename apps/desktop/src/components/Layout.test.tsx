@@ -1280,16 +1280,13 @@ describe('Layout sync security warning', () => {
         expect(calendarItem.className).not.toContain('outline-dashed');
     });
 
-    it('reclassifies a task dropped on a status list, with undo', async () => {
-        const moveTask = vi.fn().mockResolvedValue({ success: true });
-        const task = { id: 'task-1', title: 'Buy milk', status: 'inbox' };
-        useTaskStore.setState({
-            tasks: [task],
-            _allTasks: [task],
-            _tasksById: new Map([[task.id, task]]),
-            moveTask,
-            settings: {},
-        } as never);
+    it('reclassifies a task dropped on a status list, and its Undo restores what the move cleared', async () => {
+        const task = {
+            id: 'task-1', title: 'Buy milk', status: 'waiting', tags: [], contexts: [], rev: 1,
+            createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+            waitingSince: '2026-11-01T00:00:00.000Z', boardOrder: 3,
+        };
+        useTaskStore.setState({ _allTasks: [task] } as never);
 
         const { container } = renderLayout();
         const dataTransfer = {
@@ -1298,18 +1295,21 @@ describe('Layout sync security warning', () => {
             dropEffect: 'none',
         };
 
-        fireEvent.drop(container.querySelector('[data-view="waiting"]')!, { dataTransfer });
+        fireEvent.drop(container.querySelector('[data-view="someday"]')!, { dataTransfer });
 
-        await waitFor(() => expect(moveTask).toHaveBeenCalledWith('task-1', 'waiting'));
         const latestToast = () => {
             const toasts = useUiStore.getState().toasts;
             return toasts[toasts.length - 1];
         };
         await waitFor(() => expect(latestToast()?.action?.label).toBe('Undo'));
+        expect(useTaskStore.getState()._tasksById.get('task-1')).toMatchObject({ status: 'someday', boardOrder: undefined });
+        expect(useTaskStore.getState()._tasksById.get('task-1')?.waitingSince).toBeUndefined();
 
 
         latestToast()!.action!.onClick();
-        expect(moveTask).toHaveBeenLastCalledWith('task-1', 'inbox');
+        await waitFor(() => expect(useTaskStore.getState()._tasksById.get('task-1')).toMatchObject({
+            status: 'waiting', waitingSince: '2026-11-01T00:00:00.000Z', boardOrder: 3,
+        }));
     });
 
 

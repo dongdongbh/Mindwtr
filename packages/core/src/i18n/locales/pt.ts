@@ -67,6 +67,7 @@ export const ptOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "As datas foram alteradas em outro lugar. Tente novamente.",
     'timeline.dateEditFailed': "Não foi possível atualizar as datas. Verifique o intervalo e tente novamente.",
     'timeline.dateUndoConflict': "As datas mudaram desde esta edição. A alteração não foi desfeita.",
+    'task.statusMoveUndoConflict': "A tarefa mudou depois de ser movida. A alteração não foi desfeita.",
     'timeline.dateUndoFailed': "Não foi possível desfazer as alterações de datas. Tente novamente.",
     "timeline.reorderTask": "Reordenar tarefa",
     "timeline.reorderProject": "Reordenar projeto",

@@ -28,10 +28,11 @@ import { getSystemDefaultLocale } from '../../lib/system-locale';
 import { reportError } from '../../lib/report-error';
 import { registerUndoableAction } from '../../lib/undo-registry';
 import { undoTaskCompletion } from '../../lib/undo-task-completion';
+import { undoTaskStatusMoveOrReport } from '../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from './ProjectNextActionPromptHost';
 import { useUiStore } from '../../store/ui-store';
 import { runAfterTaskEditExit } from './task-edit-session';
-import { formatTaskMarkedDoneMessage, formatTaskMovedMessage } from '@mindwtr/core';
+import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo } from '@mindwtr/core';
 import { TaskQuickActionMenu, type TaskQuickActionMenuProps } from './TaskQuickActionMenu';
 import { useTaskItemProjectContext } from './useTaskItemProjectContext';
 
@@ -323,7 +324,10 @@ export function useTaskQuickActionMenuProps(
         if (task.status === nextStatus) return;
         const previousStatus = task.status;
         const wasFocusedToday = task.isFocusedToday === true;
-        void useTaskStore.getState().moveTask(task.id, nextStatus)
+        const move: ReturnType<typeof moveTaskWithUndo> = nextStatus === 'done'
+            ? useTaskStore.getState().moveTask(task.id, nextStatus)
+            : moveTaskWithUndo(task.id, nextStatus);
+        void move
             .then((result) => {
                 if (!result.success) {
                     throw new Error(result.error || 'Failed to change task status');
@@ -335,8 +339,7 @@ export function useTaskQuickActionMenuProps(
                             .catch((error) => reportError('Failed to undo task status change', error));
                         return;
                     }
-                    void useTaskStore.getState().moveTask(task.id, previousStatus)
-                        .catch((error) => reportError('Failed to undo task status change', error));
+                    undoTaskStatusMoveOrReport(task.id, result.undo);
                 });
                 if (useTaskStore.getState().settings?.undoNotificationsEnabled === false) return;
                 useUiStore.getState().showToast(

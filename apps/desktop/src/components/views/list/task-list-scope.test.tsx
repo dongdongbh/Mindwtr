@@ -81,6 +81,8 @@ const SCOPE_CASES: ScopeCase[] = [
     },
 ];
 
+const realStore = useTaskStore.getState();
+
 const setStore = (overrides: Record<string, unknown>) => {
     useTaskStore.setState((state) => ({ ...state, ...overrides } as never));
 };
@@ -290,23 +292,47 @@ describe.each(SCOPE_CASES)('createTaskListScope — $name', ({ extraDeps }) => {
         expect(successToasts).toHaveLength(0);
     });
 
-    it('moves the selected task with the status chord and undoes back to the previous status', async () => {
-        const moveTask = vi.fn(async () => ({ success: true }));
-        setStore({ moveTask });
+    it('moves the selected task with the status chord and its Undo restores what the move cleared', async () => {
+        const rich = makeTask('1', {
+            dueDate: '2027-01-20', priority: 'high', timeEstimate: '30min', recurrence: { rule: 'weekly' },
+            isFocusedToday: true, focusOrder: 2, boardOrder: 4, rev: 1,
+        });
+        tasks = [rich];
+        setStore({ moveTask: realStore.moveTask, updateTask: realStore.updateTask, _allTasks: [rich] });
         const scope = build();
 
-        scope.setStatusSelected?.('someday');
+        scope.setStatusSelected?.('reference');
 
-        await vi.waitFor(() => expect(moveTask).toHaveBeenCalledWith('1', 'someday'));
-        expect(showToast).toHaveBeenCalledWith(
-            'Task 1 nach IRGENDWANN',
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith(
+            'Task 1 nach reference',
             'info',
             5000,
             expect.objectContaining({ label: 'RUECKGAENGIG' }),
-        );
+        ));
+        expect(useTaskStore.getState()._tasksById.get('1')).toMatchObject({ dueDate: undefined, priority: undefined });
 
         firstToastAction().onClick();
-        expect(moveTask).toHaveBeenCalledWith('1', 'next');
+
+        await vi.waitFor(() => expect(useTaskStore.getState()._tasksById.get('1')).toMatchObject({
+            status: 'next', dueDate: '2027-01-20', priority: 'high', timeEstimate: '30min',
+            recurrence: expect.objectContaining({ rule: 'weekly' }), isFocusedToday: true, focusOrder: 2, boardOrder: 4,
+        }));
+    });
+
+    it('refuses the Undo with a conflict message when the task changed after the move', async () => {
+        const rich = makeTask('1', { dueDate: '2027-01-20', priority: 'high', rev: 1 });
+        tasks = [rich];
+        setStore({ moveTask: realStore.moveTask, updateTask: realStore.updateTask, _allTasks: [rich] });
+        const scope = build();
+
+        scope.setStatusSelected?.('reference');
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledTimes(1));
+        await useTaskStore.getState().updateTask('1', { title: 'Edited after the move' });
+
+        firstToastAction().onClick();
+
+        await vi.waitFor(() => expect(showToast).toHaveBeenLastCalledWith('The task changed after the move. Undo was skipped.', 'error'));
+        expect(useTaskStore.getState()._tasksById.get('1')).toMatchObject({ title: 'Edited after the move', status: 'reference' });
     });
 
     it('ignores the status chord when the task is already in that status', () => {

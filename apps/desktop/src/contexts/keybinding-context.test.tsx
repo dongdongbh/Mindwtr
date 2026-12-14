@@ -115,6 +115,8 @@ const DummyList = ({ focusAddInput, openSelected, setStatusSelected }: { focusAd
     );
 };
 
+const realTaskStore = useTaskStore.getState();
+
 const scopedTask = (id: string): Task => ({
     id,
     title: `Task ${id}`,
@@ -1550,8 +1552,8 @@ describe('KeybindingProvider (vim)', () => {
     });
 
     it('moves the selected task with the status chord and offers undo', async () => {
-        const moveTask = vi.fn(async () => ({ success: true }));
         const showToast = vi.fn();
+        const tasks = [{ ...scopedTask('1'), boardOrder: 2 }, scopedTask('2')];
         useUiStore.setState({ showToast });
         useTaskStore.setState((state) => ({
             ...state,
@@ -1560,13 +1562,15 @@ describe('KeybindingProvider (vim)', () => {
                 keybindingStyle: 'vim',
                 undoNotificationsEnabled: true,
             },
-            moveTask,
+            moveTask: realTaskStore.moveTask,
+            updateTask: realTaskStore.updateTask,
+            _allTasks: tasks,
         }));
 
         render(
             <LanguageProvider>
                 <KeybindingProvider currentView="projects" onNavigate={vi.fn()}>
-                    <ScopedTaskList tasks={[scopedTask('1'), scopedTask('2')]} />
+                    <ScopedTaskList tasks={tasks} />
                 </KeybindingProvider>
             </LanguageProvider>
         );
@@ -1575,7 +1579,7 @@ describe('KeybindingProvider (vim)', () => {
         fireEvent.keyDown(window, { key: 's' });
 
         await waitFor(() => {
-            expect(moveTask).toHaveBeenCalledWith('1', 'someday');
+            expect(useTaskStore.getState()._tasksById.get('1')?.status).toBe('someday');
             expect(showToast).toHaveBeenCalledWith(
                 expect.any(String),
                 'info',
@@ -1586,7 +1590,7 @@ describe('KeybindingProvider (vim)', () => {
 
         const undoAction = showToast.mock.calls[0]?.[3];
         undoAction.onClick();
-        expect(moveTask).toHaveBeenCalledWith('1', 'next');
+        await waitFor(() => expect(useTaskStore.getState()._tasksById.get('1')).toMatchObject({ status: 'next', boardOrder: 2 }));
     });
 });
 

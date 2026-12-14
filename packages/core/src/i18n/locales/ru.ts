@@ -67,6 +67,7 @@ export const ruOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "Даты изменены в другом месте. Попробуйте снова.",
     'timeline.dateEditFailed': "Не удалось обновить даты. Проверьте период и попробуйте снова.",
     'timeline.dateUndoConflict': "Даты изменились после правки. Отмена пропущена.",
+    'task.statusMoveUndoConflict': "Задача изменилась после перемещения. Отмена пропущена.",
     'timeline.dateUndoFailed': "Не удалось отменить изменение дат. Попробуйте снова.",
     "timeline.reorderTask": "Изменить порядок задач",
     "timeline.reorderProject": "Изменить порядок проектов",

@@ -96,6 +96,7 @@ export const esOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "Las fechas cambiaron en otro lugar. Inténtalo de nuevo.",
     'timeline.dateEditFailed': "No se pudieron actualizar las fechas. Revisa el intervalo e inténtalo de nuevo.",
     'timeline.dateUndoConflict': "Las fechas cambiaron desde esta edición. No se deshizo el cambio.",
+    'task.statusMoveUndoConflict': "La tarea cambió después de moverla. No se deshizo el cambio.",
     'timeline.dateUndoFailed': "No se pudieron deshacer las fechas. Inténtalo de nuevo.",
     "timeline.reorderTask": "Reordenar tarea",
     "timeline.reorderProject": "Reordenar proyecto",

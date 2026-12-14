@@ -1178,6 +1178,30 @@ describe('TaskItem', () => {
         });
     });
 
+    it('restores the Board order of a Someday task when its move to Next is undone', async () => {
+        const someday: Task = { ...mockTask, id: 'promote-undo', title: 'Someday idea', status: 'someday', rev: 1, boardOrder: 5 };
+        act(() => {
+            useTaskStore.setState((state) => ({ ...state, _allTasks: [someday] }));
+        });
+        const { getByTitle } = render(
+            <LanguageProvider>
+                <TaskItem task={someday} />
+            </LanguageProvider>
+        );
+        const latestToast = () => {
+            const toasts = useUiStore.getState().toasts;
+            return toasts[toasts.length - 1];
+        };
+
+        fireEvent.click(getByTitle('Move to Next'));
+        await waitFor(() => expect(latestToast()?.action?.label).toBe('Undo'));
+        expect(useTaskStore.getState()._tasksById.get(someday.id)).toMatchObject({ status: 'next', boardOrder: undefined });
+
+        act(() => latestToast()!.action!.onClick());
+
+        await waitFor(() => expect(useTaskStore.getState()._tasksById.get(someday.id)).toMatchObject({ status: 'someday', boardOrder: 5 }));
+    });
+
     it.each([
         { command: 'estimate', value: '45m', enabled: true, expected: 'custom:45' },
         { command: 'duration', value: '1h30m', enabled: true, expected: 'custom:90' },

@@ -67,6 +67,7 @@ export const plOverrides: Record<string, string> = {
     'timeline.dateEditConflict': "Daty zmieniono w innym miejscu. Spróbuj ponownie.",
     'timeline.dateEditFailed': "Nie udało się zaktualizować dat. Sprawdź zakres i spróbuj ponownie.",
     'timeline.dateUndoConflict': "Daty zmieniły się po tej edycji. Cofnięcie pominięto.",
+    'task.statusMoveUndoConflict': "Zadanie zmieniło się po przeniesieniu. Cofnięcie pominięto.",
     'timeline.dateUndoFailed': "Nie udało się cofnąć zmian dat. Spróbuj ponownie.",
     "timeline.reorderTask": "Zmień kolejność zadania",
     "timeline.reorderProject": "Zmień kolejność projektu",

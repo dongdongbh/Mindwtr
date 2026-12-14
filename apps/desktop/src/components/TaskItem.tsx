@@ -63,7 +63,7 @@ import { useTaskItemProjectContext } from './Task/useTaskItemProjectContext';
 import { useTaskItemFieldLayout } from './Task/useTaskItemFieldLayout';
 import { useTaskItemSubmit } from './Task/useTaskItemSubmit';
 import { useInboxCompletion } from '../contexts/inbox-session-context';
-import { formatTaskMarkedDoneMessage, formatTaskMovedMessage } from '@mindwtr/core';
+import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo } from '@mindwtr/core';
 import { dispatchNavigateEvent } from '../lib/navigation-events';
 import { usePomodoroStore } from '../store/pomodoro-store';
 import { dispatchContextsTokenSelection } from '../lib/contexts-view-state';
@@ -71,6 +71,7 @@ import { reportError } from '../lib/report-error';
 import { logInfo } from '../lib/app-log';
 import { registerUndoableAction } from '../lib/undo-registry';
 import { undoTaskCompletion } from '../lib/undo-task-completion';
+import { undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
 import { undoTaskToSection } from '../lib/undo-task-to-section';
 import { createSomedaySection } from '../lib/someday-section-actions';
 import { resolveNativeDateInputLocale } from '../lib/native-date-input-locale';
@@ -1114,9 +1115,10 @@ export const TaskItem = memo(function TaskItem({
         }
         const previousStatus = task.status;
         const wasFocusedToday = task.isFocusedToday === true;
-        void (nextStatus === 'done'
+        const move: ReturnType<typeof moveTaskWithUndo> = nextStatus === 'done'
             ? trackInboxCompletion([task.id], () => moveTask(task.id, nextStatus))
-            : moveTask(task.id, nextStatus))
+            : moveTaskWithUndo(task.id, nextStatus);
+        void move
             .then((result) => {
                 if (!result.success) {
                     throw new Error(result.error || 'Failed to change task status');
@@ -1126,10 +1128,7 @@ export const TaskItem = memo(function TaskItem({
                 } else if (nextStatus === 'next' && (previousStatus === 'someday' || previousStatus === 'waiting')) {
 
 
-                    const undo = registerUndoableAction(() => {
-                        void moveTask(task.id, previousStatus)
-                            .catch((error) => reportError('Failed to undo task promotion', error));
-                    });
+                    const undo = registerUndoableAction(() => undoTaskStatusMoveOrReport(task.id, result.undo));
                     if (undoNotificationsEnabled) {
                         showToast(
                             formatTaskMovedMessage(t, task.title, 'next'),

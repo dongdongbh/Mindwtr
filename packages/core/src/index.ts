@@ -205,6 +205,7 @@ export * from './reference';
 export * from './project-grouping';
 export * from './focus-utils';
 export * from './undo-task-completion';
+export * from './undo-task-status-move';
 export * from './recently-completed-rows';
 export * from './undo-task-cancellation';
 export * from './undo-project-delete';
