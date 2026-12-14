@@ -19,7 +19,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::config::write_config_files;
 use crate::stale_task_merge::{
     is_edit_of_an_outdated_row, is_sync_edit_racing_an_outside_edit, merge_outdated_task_edit,
-    merge_sync_edit_with_outside_edit,
+    merge_sync_edit_with_outside_edit, SyncFieldMergeTally,
 };
 use crate::sync::is_icloud_evicted;
 use crate::{
@@ -3335,6 +3335,7 @@ fn merge_entity_snapshots(
     observed_ids: &HashSet<&str>,
     referenced_ids: &HashSet<String>,
     task_field_merge: TaskFieldMerge,
+    sync_tally: &mut SyncFieldMergeTally,
     merge_now: i128,
 ) -> (Vec<Value>, usize) {
     let incoming_by_id = entities_by_id(incoming);
@@ -3387,6 +3388,7 @@ fn merge_entity_snapshots(
                     canonical,
                     target,
                     incoming_entity_wins_at(canonical, target, merge_now),
+                    sync_tally,
                 ))
             }
             Some(target) if incoming_entity_wins_at(canonical, target, merge_now) => {
@@ -3462,6 +3464,7 @@ fn merge_data_snapshots_reporting_kept_at(
     } else {
         TaskFieldMerge::Off
     };
+    let mut sync_tally = SyncFieldMergeTally::default();
 
     for key in ["tasks", "sections", "projects", "areas", "people"] {
         let current_entities = current
@@ -3511,6 +3514,7 @@ fn merge_data_snapshots_reporting_kept_at(
             } else {
                 TaskFieldMerge::Off
             },
+            &mut sync_tally,
             merge_now,
         );
         if kept > 0 {
@@ -3518,6 +3522,7 @@ fn merge_data_snapshots_reporting_kept_at(
         }
         merged.insert(key.to_string(), Value::Array(entities));
     }
+    sync_tally.log();
 
     let incoming_settings_are_accepted = incoming.get("settings").is_some_and(Value::is_object)
         && match baseline_entities {
@@ -13331,6 +13336,130 @@ mod tests {
         assert_eq!(task["description"], "Outside notes 1");
         assert_eq!(task["rev"], 3);
         assert_eq!(task["revBy"], "phone");
+    }
+
+    fn sync_fixture_with(task: Value) -> (tempfile::TempDir, Connection, Value) {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let conn = Connection::open(temp.path().join("data.db")).expect("open database");
+        conn.execute_batch(SQLITE_SCHEMA).expect("create schema");
+        persist_task_snapshot(&conn, &task, &temp.path().join("data.json"), None)
+            .expect("initial save");
+        let baseline = read_sqlite_snapshot(&conn).expect("baseline snapshot")["tasks"][0].clone();
+        (temp, conn, baseline)
+    }
+
+    fn outside_write(
+        conn: &Connection,
+        temp: &tempfile::TempDir,
+        at: &str,
+        edit: impl Fn(&mut serde_json::Map<String, Value>),
+    ) {
+        let mut row = read_sqlite_snapshot(conn).expect("current snapshot")["tasks"][0].clone();
+        edit(row.as_object_mut().expect("task object"));
+        row["rev"] = serde_json::json!(entity_revision(&row) + 1);
+        row["revBy"] = Value::String("local-api".to_string());
+        row["updatedAt"] = Value::String(at.to_string());
+        persist_task_snapshot(conn, &row, &temp.path().join("data.json"), None)
+            .expect("outside save");
+    }
+
+    #[test]
+    fn second_sync_save_of_a_run_keeps_an_outside_undo_made_after_the_first() {
+        let (temp, mut conn, baseline) = stale_editor_save_fixture(0);
+        outside_write(&conn, &temp, "2026-12-01T11:01:00Z", |task| {
+            task.insert("status".to_string(), Value::String("done".to_string()));
+            task.insert(
+                "completedAt".to_string(),
+                Value::String("2026-12-01T11:01:00Z".to_string()),
+            );
+        });
+        let attempted = synced_row_from(&baseline, 2);
+        let first = sync_save(&mut conn, &attempted, &baseline)["tasks"][0].clone();
+        assert_eq!(first["status"], "done");
+        outside_write(&conn, &temp, "2026-12-01T12:05:00Z", |task| {
+            task.insert("status".to_string(), Value::String("next".to_string()));
+            task.remove("completedAt");
+        });
+
+        let data = snapshot_with_task(&conn, &first);
+        let second_baseline = serde_json::json!({
+            "tasks": [attempted],
+            "observedEntityIds": { "tasks": ["task-1"] }
+        });
+        let second =
+            merge_json_to_sqlite(&mut conn, &data, Some(&second_baseline)).expect("second save");
+
+        let task = &second["tasks"][0];
+        assert_eq!(task["status"], "next");
+        assert!(task.get("completedAt").map_or(true, Value::is_null));
+        assert_eq!(task["title"], "Remote title");
+    }
+
+    #[test]
+    fn sync_waiting_since_against_an_outside_status_change_keeps_the_revision_rule() {
+        let (temp, conn, baseline) = sync_fixture_with(serde_json::json!({
+            "id": "task-1", "title": "Original", "status": "waiting",
+            "waitingSince": "2026-11-01T00:00:00Z", "rev": 1, "revBy": "desktop",
+            "createdAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z"
+        }));
+        outside_write(&conn, &temp, "2026-12-01T11:01:00Z", |task| {
+            task.insert("status".to_string(), Value::String("next".to_string()));
+            task.remove("waitingSince");
+        });
+        let mut synced = synced_row_from(&baseline, 3);
+        synced["waitingSince"] = Value::String("2026-12-01T11:30:00Z".to_string());
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &synced, &baseline);
+    }
+
+    #[test]
+    fn sync_save_that_did_not_move_the_row_keeps_the_revision_rule() {
+        let (_temp, conn, baseline) = stale_editor_save_fixture(1);
+        let mut unstamped = baseline.clone();
+        unstamped["title"] = Value::String("Attachment pass title".to_string());
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &unstamped, &baseline);
+    }
+
+    fn assert_removed_baseline_keeps_the_revision_rule(removed: &[(&str, &str)]) {
+        let mut task = serde_json::json!({
+            "id": "task-1", "title": "Original", "status": "next", "rev": 1, "revBy": "desktop",
+            "createdAt": "2026-12-01T10:00:00Z", "updatedAt": "2026-12-01T10:00:00Z"
+        });
+        for (field, at) in removed {
+            task[*field] = Value::String(at.to_string());
+        }
+        let (temp, conn, baseline) = sync_fixture_with(task);
+        let restored_fields: Vec<String> =
+            removed.iter().map(|(field, _)| field.to_string()).collect();
+        outside_write(&conn, &temp, "2026-12-01T11:01:00Z", |task| {
+            for field in &restored_fields {
+                task.remove(field);
+            }
+            task.insert(
+                "description".to_string(),
+                Value::String("Outside notes".to_string()),
+            );
+        });
+        let mut restored = synced_row_from(&baseline, 3);
+        for field in &restored_fields {
+            restored.as_object_mut().expect("task object").remove(field);
+        }
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &restored, &baseline);
+    }
+
+    #[test]
+    fn sync_save_over_a_deleted_baseline_keeps_the_revision_rule() {
+        assert_removed_baseline_keeps_the_revision_rule(&[("deletedAt", "2026-12-01T09:00:00Z")]);
+    }
+
+    #[test]
+    fn sync_save_over_a_purged_baseline_keeps_the_revision_rule() {
+        assert_removed_baseline_keeps_the_revision_rule(&[
+            ("deletedAt", "2026-12-01T09:00:00Z"),
+            ("purgedAt", "2026-12-01T09:30:00Z"),
+        ]);
     }
 
     #[test]

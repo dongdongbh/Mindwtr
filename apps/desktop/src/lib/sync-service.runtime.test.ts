@@ -988,6 +988,62 @@ describe('desktop sync-service runtime', () => {
         );
     });
 
+    it('asks for the sync field merge only on the first save after a local read', async () => {
+        const syncServiceModule = await syncServiceModulePromise;
+        const task = {
+            id: 'task-1',
+            title: 'Local',
+            status: 'next' as const,
+            tags: [],
+            contexts: [],
+            rev: 1,
+            createdAt: '2026-06-08T00:00:00.000Z',
+            updatedAt: '2026-06-08T00:00:00.000Z',
+        };
+        const localData: AppData = { tasks: [task], projects: [], sections: [], areas: [], people: [], settings: {} };
+        const firstSave: AppData = {
+            ...structuredClone(localData),
+            tasks: [{ ...task, title: 'Remote', rev: 2, updatedAt: '2026-06-08T00:01:00.000Z' }],
+        };
+        const secondSave: AppData = {
+            ...structuredClone(firstSave),
+            tasks: [{ ...firstSave.tasks[0], title: 'Remote again', rev: 3, updatedAt: '2026-06-08T00:02:00.000Z' }],
+        };
+
+        storeStateRef.current = { ...storeStateRef.current, _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], settings: {} };
+        getInMemoryAppDataSnapshotMock.mockImplementation(() => structuredClone(localData));
+        invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+            if (command === 'get_sync_backend') return 'cloud';
+            if (command === 'get_sync_cloud_provider') return 'selfhosted';
+            if (command === 'get_cloud_config') return { url: 'https://sync.example.com', token: 'cloud-token', allowInsecureHttp: false };
+            if (command === 'create_data_snapshot') return undefined;
+            if (command === 'get_data') return structuredClone(localData);
+            if (command === 'save_data') return undefined;
+            if (command === 'cloud_get_json') return structuredClone(localData);
+            if (command === 'cloud_put_json') return true;
+            throw new Error(`Unexpected command: ${command} ${JSON.stringify(args)}`);
+        });
+        performSyncCycleMock.mockImplementation(async (io: {
+            readLocal: () => Promise<AppData>;
+            writeLocal: (data: AppData) => Promise<void>;
+        }) => {
+            await io.readLocal();
+            await io.writeLocal(firstSave);
+            await io.writeLocal(secondSave);
+            return { status: 'success', stats: emptyStats, data: secondSave };
+        });
+
+        await syncServiceModule.SyncService.performSync();
+
+        const syncSaves = invokeMock.mock.calls
+            .filter(([command]) => command === 'save_data')
+            .map(([, args]) => args.baselineEntities);
+        expect(syncSaves).toHaveLength(2);
+        expect(syncSaves[0]).toHaveProperty('mergeSyncTaskEdits', true);
+        expect(syncSaves[1]).toHaveProperty('tasks');
+        expect(syncSaves[1]).not.toHaveProperty('mergeSyncTaskEdits');
+    });
+
     it('uses a session-only WebDAV config for its proving round trip', async () => {
         const syncServiceModule = await syncServiceModulePromise;
         storeStateRef.current = {

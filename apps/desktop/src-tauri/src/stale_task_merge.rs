@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 
 const REVISION_FIELDS: [&str; 4] = ["id", "rev", "revBy", "updatedAt"];
 const MAX_CORE_REVISION: i64 = 2_147_483_647;
+const STATUS_FIELDS: [&str; 3] = ["status", "waitingSince", "completedAt"];
 const ATTACHMENT_CONTENT_FIELDS: [&str; 11] = [
     "uri",
     "cloudKey",
@@ -46,11 +47,39 @@ pub(crate) fn is_sync_edit_racing_an_outside_edit(
     current: &Value,
     incoming: &Value,
 ) -> bool {
-    let status_changed = |task: &Value| !values_equal(task.get("status"), baseline.get("status"));
+    let status_changed = |task: &Value| {
+        STATUS_FIELDS
+            .iter()
+            .any(|field| !values_equal(task.get(*field), baseline.get(*field)))
+    };
     moved_since(baseline, current)
         && moved_since(baseline, incoming)
         && [baseline, current, incoming].into_iter().all(is_live)
         && !(status_changed(current) && status_changed(incoming))
+}
+
+#[derive(Default)]
+pub(crate) struct SyncFieldMergeTally {
+    tasks: usize,
+    merged_fields: usize,
+    same_field_conflicts: usize,
+    sync_wins: usize,
+}
+
+impl SyncFieldMergeTally {
+    pub(crate) fn log(&self) {
+        if self.tasks == 0 {
+            return;
+        }
+        log::info!(
+            "Sync save merged tasks changed outside the sync extra.releaseCheck=v1.4.1/sync-task-field-merge mergedTasks={} mergedFields={} sameFieldConflicts={} syncWins={} storedWins={}",
+            self.tasks,
+            self.merged_fields,
+            self.same_field_conflicts,
+            self.sync_wins,
+            self.tasks - self.sync_wins
+        );
+    }
 }
 
 pub(crate) fn merge_sync_edit_with_outside_edit(
@@ -58,6 +87,7 @@ pub(crate) fn merge_sync_edit_with_outside_edit(
     current: &Value,
     incoming: &Value,
     incoming_wins: bool,
+    tally: &mut SyncFieldMergeTally,
 ) -> Value {
     let (winner, other) = if incoming_wins {
         (incoming, current)
@@ -71,12 +101,10 @@ pub(crate) fn merge_sync_edit_with_outside_edit(
     ) {
         return winner.clone();
     }
-    log::info!(
-        "Sync save merged a task changed outside the sync extra.releaseCheck=v1.4.1/sync-task-field-merge mergedFields={} sameFieldConflicts={} winner={}",
-        merge.merged_fields,
-        merge.same_field_conflicts,
-        if incoming_wins { "sync" } else { "stored" }
-    );
+    tally.tasks += 1;
+    tally.merged_fields += merge.merged_fields;
+    tally.same_field_conflicts += merge.same_field_conflicts;
+    tally.sync_wins += usize::from(incoming_wins);
     merge.task
 }
 

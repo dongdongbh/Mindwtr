@@ -531,12 +531,14 @@ const mergeLocalSyncStatus = (data: AppData): AppData => {
 
 
 let lastObservedPersistedDataForSync: AppData | null = null;
+let lastObservedIsSqliteRead = false;
 
 const readLocalDataForSync = async (): Promise<AppData> => {
     if (isTauriRuntimeEnv()) {
         try {
             const persisted = await invokeSyncNative<AppData>('get_data');
             lastObservedPersistedDataForSync = persisted;
+            lastObservedIsSqliteRead = true;
             return mergeLocalSyncStatus(normalizeAppData(persisted));
         } catch (error) {
             logSyncWarning('Failed to read persisted local data for sync; using in-memory snapshot', error);
@@ -592,19 +594,25 @@ async function persistLocalDataForSync(
     syncServiceDependencies.markLocalWrite(data);
     syncServiceDependencies.markLocalSqliteWrite();
     const baseline = options.baseline ?? lastObservedPersistedDataForSync;
+    const baselineIsSqliteRead = options.baseline !== undefined || lastObservedIsSqliteRead;
     const baselineEntities = options.mode
         ? undefined
         : baseline
             ? buildChangedEntityBaseline(baseline, data)
             : undefined;
     const args: Record<string, unknown> = { data };
-    if (baselineEntities) args.baselineEntities = { ...baselineEntities, mergeSyncTaskEdits: true };
+    if (baselineEntities) {
+        args.baselineEntities = baselineIsSqliteRead
+            ? { ...baselineEntities, mergeSyncTaskEdits: true }
+            : baselineEntities;
+    }
     if (options.mode) args.mode = options.mode;
     if (options.expectedData) args.expectedData = options.expectedData;
     const canonical = await invokeSyncNative<AppData>('save_data', args);
 
 
     lastObservedPersistedDataForSync = data;
+    lastObservedIsSqliteRead = false;
     syncServiceDependencies.markLocalSqliteWrite();
     return canonical;
 }
@@ -3730,6 +3738,7 @@ export const __syncServiceTestUtils = {
             ...defaultSyncServiceDependencies,
         };
         lastObservedPersistedDataForSync = null;
+        lastObservedIsSqliteRead = false;
         lastReportedDropboxStatusFailure = null;
     },
     async persistLocalDataForTests(data: AppData) {

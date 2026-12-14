@@ -38,7 +38,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'restored',
 
-    'mergedFields', 'sameFieldConflicts', 'winner',
+    'mergedTasks', 'mergedFields', 'sameFieldConflicts', 'syncWins', 'storedWins',
 
     'held', 'attempts', 'attempt',
     'tasksWithBoardOrder',
