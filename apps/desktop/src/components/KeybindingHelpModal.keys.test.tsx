@@ -35,4 +35,10 @@ describe('KeybindingHelpModal key list (#1683)', () => {
 
         expect(getByText(`${primary}+F`)).toBeInTheDocument();
     });
+
+    it.each([['vim', 'gP'], ['standard', 'gP'], ['emacs', 'Alt+Shift+P']] as const)('lists the go-to-project key in %s help', (style, keys) => {
+        const { getByText } = renderModal(style);
+
+        expect(getByText(keys)).toBeInTheDocument();
+    });
 });

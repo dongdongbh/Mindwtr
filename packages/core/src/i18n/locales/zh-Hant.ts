@@ -435,6 +435,7 @@ export const zhHant: Record<string, string> = {
         'keybindings.inAppQuickAdd': '應用內快速新增',
         'keybindings.toggleSidebar': '切換側邊欄',
         'keybindings.toggleProjectsPanel': '切換專案面板',
+        'keybindings.goTaskProject': '前往所選任務的專案',
         'keybindings.focusViewFilter': '篩選此檢視',
         'keybindings.toggleFocusMode': '切換專注模式',
         'keybindings.focusSidebar': '將焦點左移一個面板',

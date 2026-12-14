@@ -345,6 +345,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             input.focus();
             return true;
         },
+        getSelectedTask: selectedTask,
         focusSelected: () => {
             if (deps.focusSelected) return deps.focusSelected();
             const task = selectedTask();

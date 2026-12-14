@@ -265,6 +265,7 @@ export const arOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'إضافة سريعة',
         'keybindings.toggleSidebar': 'تبديل الشريط الجانبي',
         'keybindings.toggleProjectsPanel': 'تبديل لوحة المشاريع',
+        'keybindings.goTaskProject': 'الانتقال إلى مشروع المهمة المحددة',
         'keybindings.focusViewFilter': 'تصفية هذا العرض',
         'keybindings.toggleFullscreen': 'تبديل ملء الشاشة',
         'keybindings.toggleFocusMode': 'تبديل وضع التركيز',

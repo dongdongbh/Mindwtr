@@ -100,6 +100,7 @@ export function KeybindingHelpModal({
         { keys: 'gd', labelKey: 'keybindings.goDone' },
         { keys: 'ga', labelKey: 'keybindings.goArchived' },
         { keys: 'gT', labelKey: 'keybindings.goTrash', fallbackLabel: 'Go to Trash' },
+        { keys: 'gP', labelKey: 'keybindings.goTaskProject', fallbackLabel: "Go to the selected task's project" },
         { keys: '1-9 / Shift+A 1-9', labelKey: 'keybindings.switchArea', fallbackLabel: 'Switch to Area 1-9' },
         { keys: '0 / Shift+A 0', labelKey: 'keybindings.clearAreaFilter', fallbackLabel: 'Clear area filter' },
     ];
@@ -157,6 +158,7 @@ export function KeybindingHelpModal({
         { keys: 'Alt+D', labelKey: 'keybindings.goDone' },
         { keys: 'Alt+Shift+A', labelKey: 'keybindings.goArchived' },
         { keys: 'Alt+Shift+T', labelKey: 'keybindings.goTrash', fallbackLabel: 'Go to Trash' },
+        { keys: 'Alt+Shift+P', labelKey: 'keybindings.goTaskProject', fallbackLabel: "Go to the selected task's project" },
         { keys: '1-9 / Shift+A 1-9', labelKey: 'keybindings.switchArea', fallbackLabel: 'Switch to Area 1-9' },
         { keys: '0 / Shift+A 0', labelKey: 'keybindings.clearAreaFilter', fallbackLabel: 'Clear area filter' },
     ];

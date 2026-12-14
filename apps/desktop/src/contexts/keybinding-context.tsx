@@ -19,9 +19,10 @@ import {
     resolveGlobalQuickAddApplyOutcome,
 } from '../lib/global-quick-add-shortcut';
 import { areaFilterSelectionToFilters } from '@mindwtr/core';
-import type { TaskStatus } from '@mindwtr/core';
+import type { Task, TaskStatus } from '@mindwtr/core';
 import { getWorkspaceCache } from '../lib/workspace-cache';
 import { focusViewFilter } from '../lib/keyboard-view-commands';
+import { navigateToTaskView } from '../lib/created-task-follow';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
 
@@ -60,6 +61,7 @@ export interface TaskListScope {
 
 
     focusSelected?: () => boolean;
+    getSelectedTask?: () => Task | null;
 }
 
 export interface ProjectListScope {
@@ -552,6 +554,12 @@ export function KeybindingProvider({
     }), [timelineEnabled]);
 
     useEffect(() => {
+        const goToSelectedTaskProject = () => {
+            if (projectScopeRef.current?.ownsFocus()) return;
+            const task = scopeRef.current?.getSelectedTask?.();
+            if (task?.projectId) navigateToTaskView(task, 'projects');
+        };
+
         const handleVim = (e: KeyboardEvent) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === 'F11') {
@@ -581,6 +589,8 @@ export function KeybindingProvider({
                 if (pending === 'g') {
                     if (e.key === 'g') {
                         navigationScope?.selectFirst();
+                    } else if (e.key === 'P') {
+                        goToSelectedTaskProject();
                     } else if (vimGoMap[e.key]) {
                         onNavigate(vimGoMap[e.key]);
                     }
@@ -703,6 +713,8 @@ export function KeybindingProvider({
                 if (pending === 'g') {
                     if (e.key === 'g') {
                         navigationScope?.selectFirst();
+                    } else if (e.key === 'P') {
+                        goToSelectedTaskProject();
                     } else if (vimGoMap[e.key]) {
                         onNavigate(vimGoMap[e.key]);
                     }
@@ -827,6 +839,11 @@ export function KeybindingProvider({
             }
 
             if (e.altKey && !e.ctrlKey && !e.metaKey) {
+                if (e.shiftKey && e.code === 'KeyP') {
+                    e.preventDefault();
+                    goToSelectedTaskProject();
+                    return;
+                }
                 const view = emacsAltMap[e.key];
                 if (view) {
                     e.preventDefault();

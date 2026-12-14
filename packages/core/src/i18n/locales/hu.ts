@@ -351,6 +351,7 @@ export const huOverrides: Record<string, string> = {
     'keybindings.inAppQuickAdd': 'Alkalmazáson belüli gyors hozzáadás',
     'keybindings.toggleSidebar': 'Oldalsáv be- és kikapcsolása',
     'keybindings.toggleProjectsPanel': 'Projektpanel be- és kikapcsolása',
+    'keybindings.goTaskProject': 'Ugrás a kijelölt feladat projektjére',
     'keybindings.focusViewFilter': 'A nézet szűrése',
     'keybindings.toggleFocusMode': 'Fókuszmód be- és kikapcsolása',
     'keybindings.toggleFullscreen': 'Teljes képernyő be- és kikapcsolása (asztali alkalmazás)',

@@ -10,7 +10,7 @@ export function resolveViewForTask(task: TaskNavigationInput & Pick<Task, 'proje
     return resolveTaskNavigationView(task);
 }
 
-function navigateToTaskView(task: Task, view: DesktopViewId): void {
+export function navigateToTaskView(task: Task, view: DesktopViewId): void {
     useTaskStore.getState().setHighlightTask(task.id);
     if (view === 'projects' && task.projectId) {
         useUiStore.getState().setProjectView({ selectedProjectId: task.projectId });

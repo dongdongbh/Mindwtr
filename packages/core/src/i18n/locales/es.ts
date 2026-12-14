@@ -351,6 +351,7 @@ export const esOverrides: Record<string, string> = {
 'keybindings.inAppQuickAdd': "Captura rápida en la app",
 'keybindings.toggleSidebar': "Mostrar u ocultar la barra lateral",
 'keybindings.toggleProjectsPanel': "Mostrar u ocultar el panel de proyectos",
+'keybindings.goTaskProject': 'Ir al proyecto de la tarea seleccionada',
 'keybindings.focusViewFilter': 'Filtrar esta vista',
 'keybindings.toggleFocusMode': "Activar o desactivar el modo concentración",
 'keybindings.toggleFullscreen': "Activar o desactivar la pantalla completa (app de escritorio)",

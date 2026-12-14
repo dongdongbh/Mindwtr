@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { useTaskStore } from '@mindwtr/core';
+import type { Task } from '@mindwtr/core';
+import { useTaskListScope } from '../components/views/list/task-list-scope';
+import { MINDWTR_NAVIGATE_EVENT } from '../lib/navigation-events';
 import type { KeybindingStyle } from './keybinding-context';
 import { KeybindingProvider } from './keybinding-context';
 import { LanguageProvider } from './language-context';
@@ -85,5 +88,88 @@ describe('Ctrl+F focuses the view filter box (#1683)', () => {
 
         expect(document.activeElement).toBe(title);
         expect(event.defaultPrevented).toBe(false);
+    });
+});
+
+const projectTask = (id: string, projectId?: string): Task => ({
+    id,
+    title: `Task ${id}`,
+    status: 'next',
+    projectId,
+    tags: [],
+    contexts: [],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+} as Task);
+
+const TaskList = ({ tasks }: { tasks: Task[] }) => {
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    useTaskListScope({
+        getTasks: () => tasks,
+        getSelectedIndex: () => selectedIndex,
+        setSelectedIndex,
+        t: (key: string) => key,
+    });
+    return (
+        <div data-main-content tabIndex={-1}>
+            {tasks.map((task) => (
+                <div key={task.id} data-task-id={task.id}>
+                    <button type="button" data-task-view-toggle>{task.title}</button>
+                </div>
+            ))}
+        </div>
+    );
+};
+
+describe('go to the selected task\'s project (#1683)', () => {
+    const navigatedViews: string[] = [];
+    const recordNavigation = (event: Event) => {
+        navigatedViews.push((event as CustomEvent<{ view: string }>).detail.view);
+    };
+
+    beforeEach(() => {
+        navigatedViews.length = 0;
+        window.addEventListener(MINDWTR_NAVIGATE_EVENT, recordNavigation);
+        useTaskStore.setState({ highlightTaskId: null });
+        useUiStore.setState({ projectView: { selectedProjectId: null } });
+    });
+
+    afterEach(() => {
+        window.removeEventListener(MINDWTR_NAVIGATE_EVENT, recordNavigation);
+    });
+
+    const tasks = [projectTask('1'), projectTask('2', 'project-a')];
+
+    it.each(['vim', 'standard'] as const)('opens the project with the task highlighted on gP in %s style', (style) => {
+        renderWithStyle(style, <TaskList tasks={tasks} />);
+
+        fireEvent.keyDown(window, { key: 'j' });
+        fireEvent.keyDown(window, { key: 'g' });
+        fireEvent.keyDown(window, { key: 'Shift', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'P', shiftKey: true });
+
+        expect(navigatedViews).toEqual(['projects']);
+        expect(useUiStore.getState().projectView.selectedProjectId).toBe('project-a');
+        expect(useTaskStore.getState().highlightTaskId).toBe('2');
+    });
+
+    it('opens the project on Alt+Shift+P in Emacs style, matching the physical key', () => {
+        renderWithStyle('emacs', <TaskList tasks={tasks} />);
+
+        fireEvent.keyDown(window, { key: 'n', ctrlKey: true });
+        fireEvent.keyDown(window, { key: '∏', code: 'KeyP', altKey: true, shiftKey: true });
+
+        expect(navigatedViews).toEqual(['projects']);
+        expect(useTaskStore.getState().highlightTaskId).toBe('2');
+    });
+
+    it('does nothing for a task without a project', () => {
+        renderWithStyle('vim', <TaskList tasks={tasks} />);
+
+        fireEvent.keyDown(window, { key: 'g' });
+        fireEvent.keyDown(window, { key: 'P', shiftKey: true });
+
+        expect(navigatedViews).toEqual([]);
+        expect(useTaskStore.getState().highlightTaskId).toBeNull();
     });
 });

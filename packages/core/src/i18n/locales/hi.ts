@@ -286,6 +286,7 @@ export const hiOverrides: Record<string, string> = {
         'keybindings.toggleFocusMode': 'फोकस मोड टॉगल करें',
         'keybindings.focusSidebar': 'फोकस को एक पैनल बाईं ओर ले जाएँ',
         'keybindings.focusContent': 'फोकस को एक पैनल दाईं ओर ले जाएँ',
+        'keybindings.goTaskProject': 'चुने गए कार्य के प्रोजेक्ट पर जाएँ',
         'keybindings.focusViewFilter': 'इस दृश्य को फ़िल्टर करें',
         'keybindings.goInbox': 'इनबॉक्स पर जाएँ',
         'keybindings.goForward': 'आगे जाएँ',
