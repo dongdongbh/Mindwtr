@@ -11769,9 +11769,10 @@ final class CoreHostTests: XCTestCase {
         let cleared = try storedTask(id)
         XCTAssertTrue(cleared["timeSpentMinutes"] is NSNull)
         XCTAssertEqual(cleared["status"] as? String, "waiting")
+        XCTAssertEqual(cleared["waitingSince"] as? String, "2026-09-30T13:00:00.000Z")
         XCTAssertEqual(cleared["rev"] as? Int, (saved["rev"] as? Int ?? 0) + 1)
-        XCTAssertEqual(try datePreservedFields(cleared, excluding: changed.union(["status", "focusOrder", "isFocusedToday"])),
-                       try datePreservedFields(saved, excluding: changed.union(["status", "focusOrder", "isFocusedToday"])))
+        XCTAssertEqual(try datePreservedFields(cleared, excluding: changed.union(["status", "focusOrder", "isFocusedToday", "waitingSince"])),
+                       try datePreservedFields(saved, excluding: changed.union(["status", "focusOrder", "isFocusedToday", "waitingSince"])))
         XCTAssertEqual(confirmations, 2)
         let final = try nineTableSnapshot(sqlite)
         await replay.close()
