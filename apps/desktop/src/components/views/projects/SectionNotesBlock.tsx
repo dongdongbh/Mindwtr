@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { tFallback } from '@mindwtr/core';
-import { Markdown } from '../../Markdown';
+import { tFallback, type Attachment } from '@mindwtr/core';
+import { RichMarkdown } from '../../RichMarkdown';
 import { cn } from '../../../lib/utils';
 
 type SectionNotesBlockProps = {
     markdown: string;
+    attachments?: Attachment[];
     readOnly: boolean;
     compactPadding?: boolean;
     onEdit: () => void;
@@ -13,6 +14,7 @@ type SectionNotesBlockProps = {
 
 export function SectionNotesBlock({
     markdown,
+    attachments,
     readOnly,
     compactPadding = false,
     onEdit,
@@ -62,10 +64,9 @@ export function SectionNotesBlock({
                 data-section-notes-content
                 className={cn(!expanded && 'max-h-[8.5rem] overflow-hidden')}
             >
-                <Markdown
-                    markdown={markdown}
-                    className="space-y-1 text-xs leading-relaxed text-muted-foreground [&_h3]:text-xs [&_h4]:text-xs [&_h5]:text-xs [&_pre]:p-2"
-                />
+                <div className="space-y-1 text-xs leading-relaxed text-muted-foreground [&_h1]:text-xs [&_h2]:text-xs [&_h3]:text-xs [&_h4]:text-xs [&_pre]:p-2">
+                    <RichMarkdown markdown={markdown} attachments={attachments} />
+                </div>
             </div>
             {(isOverflowing || expanded) && (
                 <button

@@ -6,6 +6,17 @@ import { isProcessInboxReturningTask, useTaskStore, type AppData, type Area, typ
 import { useUiStore } from '../../../store/ui-store';
 import { useInboxProcessingController } from './useInboxProcessingController';
 import { holdSyncSave } from '../../../test/hold-sync-save';
+import { isTauriRuntime } from '../../../lib/runtime';
+
+const importDroppedMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/attachment-import', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/attachment-import')>()),
+    importDroppedFileAttachment: importDroppedMock,
+}));
+vi.mock('../../../lib/runtime', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/runtime')>()),
+    isTauriRuntime: vi.fn(() => false),
+}));
 
 type InboxControllerOptions = Parameters<typeof useInboxProcessingController>[0];
 type AddTask = InboxControllerOptions['addTask'];
@@ -209,6 +220,33 @@ describe('useInboxProcessingController not-actionable destinations', () => {
         const saved = useTaskStore.getState()._tasksById.get('one');
         expect(saved?.status).toBe('reference');
         expect(saved?.attachments).toEqual([...remoteAttachments, expect.objectContaining({ title: 'Draft', uri: 'https://draft.example' })]);
+    });
+
+    it('saves a picture pasted into the notes as a task attachment when the item is processed (#1684)', async () => {
+        vi.mocked(isTauriRuntime).mockReturnValue(true);
+        const image = { id: 'inbox-image', kind: 'file' as const, title: 'pasted-image-1.png', uri: '/data/attachments/inbox-image.png', mimeType: 'image/png', createdAt: tasks[0].createdAt, updatedAt: tasks[0].updatedAt };
+        importDroppedMock.mockResolvedValue({ attachment: image });
+        useTaskStore.setState({ _allTasks: tasks });
+        const { result } = renderController((id, updates) => useTaskStore.getState().updateTask(id, updates));
+        await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('one'));
+        let imported: unknown;
+        await act(async () => {
+            imported = await result.current.wizardProps.onImportPastedImage!(new File(['x'], 'pasted-image-1.png', { type: 'image/png' }));
+        });
+        expect(imported).toEqual([image]);
+        expect(useTaskStore.getState()._tasksById.get('one')?.attachments ?? []).toEqual([]);
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(useTaskStore.getState()._tasksById.get('one')?.attachments).toEqual([image]);
+        vi.mocked(isTauriRuntime).mockReturnValue(false);
+    });
+
+    it('leaves pasted pictures out of Inbox notes in the browser (#1684)', async () => {
+        importDroppedMock.mockReset();
+        useTaskStore.setState({ _allTasks: tasks });
+        const { result } = renderController((id, updates) => useTaskStore.getState().updateTask(id, updates));
+        await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('one'));
+        await expect(result.current.wizardProps.onImportPastedImage!(new File(['x'], 'a.png', { type: 'image/png' }))).resolves.toEqual([]);
+        expect(importDroppedMock).not.toHaveBeenCalled();
     });
 
     it('appends a title link to the attachments a sync save published while the write waited', async () => {

@@ -13,6 +13,11 @@ const shellOpenMock = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: shellOpenMock }));
 
 const invokeMock = vi.hoisted(() => vi.fn());
+const importDroppedMock = vi.hoisted(() => vi.fn());
+vi.mock('../../../lib/attachment-import', async (importOriginal) => ({
+    ...(await importOriginal<typeof import('../../../lib/attachment-import')>()),
+    importDroppedFileAttachment: importDroppedMock,
+}));
 
 vi.mock('../../../lib/runtime', () => ({
     isTauriRuntime: vi.fn(() => false),
@@ -136,6 +141,33 @@ describe('useProjectAttachmentActions', () => {
             attachmentId: attachments?.[0].id,
             path: '/Users/dd/Projects/Alpha',
         });
+        vi.mocked(isTauriRuntime).mockReturnValue(false);
+    });
+
+    it('saves a pasted note picture as a project attachment in the desktop app (#1684)', async () => {
+        vi.mocked(isTauriRuntime).mockReturnValue(true);
+        const image: Attachment = { id: 'pasted', kind: 'file', title: 'pasted-image-1.png', uri: '/data/attachments/pasted.png', mimeType: 'image/png', createdAt: baseProject.createdAt, updatedAt: baseProject.updatedAt };
+        importDroppedMock.mockResolvedValue({ attachment: image });
+        const { hook, updateProject } = setup();
+        const file = new File(['x'], 'pasted-image-1.png', { type: 'image/png' });
+        let result: Attachment[] | null = null;
+        await act(async () => {
+            result = await hook.result.current.importPastedProjectImage(file);
+        });
+        expect(importDroppedMock).toHaveBeenCalledWith(file);
+        expect(result).toEqual([image]);
+        expect(updateProject).toHaveBeenCalledWith('project-1', { attachments: [image] });
+        vi.mocked(isTauriRuntime).mockReturnValue(false);
+    });
+
+    it('leaves pasted note pictures out in the browser and in archived projects (#1684)', async () => {
+        importDroppedMock.mockReset();
+        const web = setup();
+        await expect(web.hook.result.current.importPastedProjectImage(new File(['x'], 'a.png', { type: 'image/png' }))).resolves.toEqual([]);
+        vi.mocked(isTauriRuntime).mockReturnValue(true);
+        const archived = setup({ ...baseProject, status: 'archived' });
+        await expect(archived.hook.result.current.importPastedProjectImage(new File(['x'], 'a.png', { type: 'image/png' }))).resolves.toEqual([]);
+        expect(importDroppedMock).not.toHaveBeenCalled();
         vi.mocked(isTauriRuntime).mockReturnValue(false);
     });
 

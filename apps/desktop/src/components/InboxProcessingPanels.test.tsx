@@ -300,6 +300,16 @@ describe('InboxProcessingQuickPanel draft editing', () => {
         expect(getByRole('button', { name: 'process.modeGuided' })).toBeInTheDocument();
     });
 
+    it('saves a picture pasted into the notes through the processing importer (#1684)', async () => {
+        const onImportPastedImage = vi.fn(async () => [{ id: 'inbox-image', kind: 'file' as const, title: 'p.png', uri: '/data/attachments/inbox-image.png', createdAt: '', updatedAt: '' }]);
+        const { getByLabelText } = render(<QuickPanelHarness onImportPastedImage={onImportPastedImage} />);
+        const notes = getByLabelText('taskEdit.descriptionLabel') as HTMLTextAreaElement;
+        const html = '<p><b>Receipt</b></p><p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOQq7hDEmIY1TCqYfhqAAD2K3IQoc2C5QAAAABJRU5ErkJggg==" alt="receipt"></p>';
+        fireEvent.paste(notes, { clipboardData: { items: [], files: [], types: ['text/html'], getData: (type: string) => (type === 'text/html' ? html : 'Receipt') } });
+        await vi.waitFor(() => expect((getByLabelText('taskEdit.descriptionLabel') as HTMLTextAreaElement).value).toBe('**Receipt**\n\n![receipt](mindwtr://attachment/inbox-image)'));
+        expect(onImportPastedImage).toHaveBeenCalledOnce();
+    });
+
     it('writes title edits through the draft', () => {
         const { getByLabelText } = render(<QuickPanelHarness />);
         const title = getByLabelText('taskEdit.titleLabel') as HTMLInputElement;

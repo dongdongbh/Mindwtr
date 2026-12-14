@@ -56,7 +56,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { useMiddleMousePan } from './use-column-pan';
 import { appendProjectAttachments, useProjectAttachmentActions } from './useProjectAttachmentActions';
-import { pasteRichTextWithoutImages } from '../../../lib/rich-paste';
+import { pasteRichNote } from '../../../lib/rich-paste';
 import { useProjectSectionActions } from './useProjectSectionActions';
 import { useProjectWorkspaceStore } from './useProjectWorkspaceStore';
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
@@ -1641,6 +1641,7 @@ export function ProjectWorkspace({
             return (
                 <SectionNotesBlock
                     markdown={section.description || ''}
+                    attachments={selectedProject?.attachments}
                     readOnly={isArchivedProject}
                     compactPadding={compactPadding}
                     onEdit={() => setSectionNotesOpen((prev) => ({ ...prev, [section.id]: true }))}
@@ -1654,6 +1655,7 @@ export function ProjectWorkspace({
             return (
                 <SectionNotesBlock
                     markdown={section.description || ''}
+                    attachments={selectedProject?.attachments}
                     readOnly
                     compactPadding={compactPadding}
                     onEdit={() => undefined}
@@ -1681,7 +1683,7 @@ export function ProjectWorkspace({
                     className="min-h-[90px] w-full resize-y rounded border border-border bg-background p-2 text-xs focus:bg-accent/5 focus:outline-none"
                     placeholder={t('projects.sectionNotesPlaceholder')}
                     defaultValue={section.description || ''}
-                    onPaste={pasteRichTextWithoutImages}
+                    onPaste={(event) => pasteRichNote(event, importPastedProjectImage)}
                     onKeyDown={(event) => {
                         if (isImeComposing(event)) return;
                         if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
@@ -1982,6 +1984,7 @@ export function ProjectWorkspace({
         addProjectLinkAttachment,
         addProjectFolderLinkAttachment,
         removeProjectAttachment,
+        importPastedProjectImage,
     } = useProjectAttachmentActions({
         t,
         selectedProject,
@@ -2276,6 +2279,7 @@ export function ProjectWorkspace({
                                             onOpenAttachment={openAttachment}
                                             onRemoveAttachment={removeProjectAttachment}
                                             onUpdateNotes={(value) => updateMutableSelectedProject({ supportNotes: value })}
+                                            onImportPastedImage={importPastedProjectImage}
                                             t={t}
                                             language={language}
                                             readOnly={isArchivedProject}

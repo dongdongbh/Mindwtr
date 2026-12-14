@@ -1,7 +1,7 @@
 import { isUpNoteHref, showExternalLinkFailure } from '../../../lib/external-link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSandboxMode, updateProjectFromLatest, useTaskStore, type Attachment, type Project } from '@mindwtr/core';
-import { importPickedFileAttachment, pickFolderLinkAttachment } from '../../../lib/attachment-import';
+import { importDroppedFileAttachment, importPickedFileAttachment, pickFolderLinkAttachment } from '../../../lib/attachment-import';
 import { openAttachmentTarget } from '../../../lib/open-attachment-target';
 import { isTauriRuntime } from '../../../lib/runtime';
 import { logWarn } from '../../../lib/app-log';
@@ -151,6 +151,21 @@ export function useProjectAttachmentActions({
         });
     }, [getMutableProject]);
 
+    const importPastedProjectImage = useCallback(async (file: File): Promise<Attachment[] | null> => {
+        if (sandboxMode || !isTauriRuntime()) return [];
+        const projectAtStart = getMutableProject();
+        if (!projectAtStart) return [];
+        const result = await importDroppedFileAttachment(file);
+        if ('errorKey' in result) {
+            setAttachmentError(t(result.errorKey));
+            return [];
+        }
+        const current = getMutableProject(projectAtStart.id);
+        if (!current) return null;
+        await appendProjectAttachments(current.id, [result.attachment]);
+        return [result.attachment];
+    }, [getMutableProject, sandboxMode, t]);
+
     return {
         attachmentError,
         setAttachmentError,
@@ -162,5 +177,6 @@ export function useProjectAttachmentActions({
         addProjectLinkAttachment,
         addProjectFolderLinkAttachment,
         removeProjectAttachment,
+        importPastedProjectImage,
     };
 }

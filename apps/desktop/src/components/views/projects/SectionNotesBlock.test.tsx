@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
+import { LanguageProvider } from '../../../contexts/language-context';
 import { SectionNotesBlock } from './SectionNotesBlock';
 
 const t = (key: string) => ({
@@ -92,5 +93,22 @@ describe('SectionNotesBlock', () => {
         );
         fireEvent.doubleClick(readOnlyView.container.querySelector('[data-section-notes-body]')!);
         expect(onEditReadOnly).not.toHaveBeenCalled();
+    });
+
+    it('shows pictures pasted into section notes from the project attachments (#1684)', () => {
+        const image = { id: 'section-image', kind: 'file' as const, title: 'plan.png', uri: '/managed/section-image.png', mimeType: 'image/png', createdAt: '2026-12-14', updatedAt: '2026-12-14' };
+        const { container } = render(
+            <LanguageProvider>
+                <SectionNotesBlock
+                    markdown={'**Plan**\n\n![plan](mindwtr://attachment/section-image)'}
+                    attachments={[image]}
+                    readOnly={false}
+                    onEdit={vi.fn()}
+                    t={t}
+                />
+            </LanguageProvider>
+        );
+        expect(container.querySelector('img')).toHaveAttribute('src', '/managed/section-image.png');
+        expect(container.querySelector('strong')).toHaveTextContent('Plan');
     });
 });

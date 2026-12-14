@@ -142,11 +142,22 @@ export function insertTextAtSelection(textarea: HTMLTextAreaElement, text: strin
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-export function pasteRichTextWithoutImages(event: ClipboardEvent<HTMLTextAreaElement>): void {
-    const plan = planNotePaste(event.clipboardData, event.currentTarget);
+export type PastedImageImporter = (file: File) => Promise<Attachment[] | null>;
+
+const importNothing: PastedImageImporter = async () => [];
+
+export function pasteRichNote(event: ClipboardEvent<HTMLTextAreaElement>, importImage: PastedImageImporter = importNothing): void {
+    const textarea = event.currentTarget;
+    const plan = planNotePaste(event.clipboardData, textarea);
     if (plan.kind !== 'rich') return;
     event.preventDefault();
-    logRichPasteImages(plan.paste, 0);
-    const markdown = fillHtmlPasteImages(plan.paste.markdown, plan.paste.images, new Map());
-    if (markdown) insertTextAtSelection(event.currentTarget, markdown);
+    const pastedValue = textarea.value;
+    const pastedStart = textarea.selectionStart;
+    const pastedEnd = textarea.selectionEnd;
+    void resolveRichPasteMarkdown(plan.paste, importImage).then((markdown) => {
+        if (!markdown || !textarea.isConnected) return;
+        if (textarea.value === pastedValue) textarea.setSelectionRange(pastedStart, pastedEnd);
+        else textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+        insertTextAtSelection(textarea, markdown);
+    });
 }

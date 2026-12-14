@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPlainPasteShortcut, pasteRichTextWithoutImages } from './rich-paste';
+import { isPlainPasteShortcut, pasteRichNote } from './rich-paste';
 import type { ClipboardEvent as ReactClipboardEvent } from 'react';
 
 const pressPlainPaste = (target: HTMLElement) => {
@@ -57,19 +57,53 @@ describe('plain paste shortcut (#1684)', () => {
     });
 });
 
-describe('pasteRichTextWithoutImages (#1684)', () => {
-    it('inserts Markdown into an uncontrolled note field at the caret', () => {
+const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGOQq7hDEmIY1TCqYfhqAAD2K3IQoc2C5QAAAABJRU5ErkJggg==';
+
+const pasteEvent = (textarea: HTMLTextAreaElement, html: string, preventDefault = vi.fn()) => ({
+    clipboardData: { getData: (type: string) => (type === 'text/html' ? html : 'text'), files: [], items: [], types: ['text/html'] },
+    currentTarget: textarea,
+    preventDefault,
+}) as unknown as ReactClipboardEvent<HTMLTextAreaElement>;
+
+describe('pasteRichNote (#1684)', () => {
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('inserts Markdown into an uncontrolled note field at the caret', async () => {
         const textarea = document.body.appendChild(document.createElement('textarea'));
         textarea.value = 'Section: ';
         textarea.setSelectionRange(9, 9);
         const preventDefault = vi.fn();
-        const html = '<p>See <a href="https://example.com">site</a></p><ol><li>One</li></ol>';
-        pasteRichTextWithoutImages({
-            clipboardData: { getData: (type: string) => (type === 'text/html' ? html : 'See site\nOne'), files: [], items: [], types: ['text/html'] },
-            currentTarget: textarea,
-            preventDefault,
-        } as unknown as ReactClipboardEvent<HTMLTextAreaElement>);
+        pasteRichNote(pasteEvent(textarea, '<p>See <a href="https://example.com">site</a></p><ol><li>One</li></ol>', preventDefault));
         expect(preventDefault).toHaveBeenCalledOnce();
-        expect(textarea.value).toBe('Section: See [site](https://example.com)\n\n1. One');
+        await vi.waitFor(() => expect(textarea.value).toBe('Section: See [site](https://example.com)\n\n1. One'));
+    });
+
+    it('saves pasted pictures through the importer and shows them in place', async () => {
+        const textarea = document.body.appendChild(document.createElement('textarea'));
+        const importImage = vi.fn(async (file: File) => [{ id: 'note-image', kind: 'file' as const, title: file.name, uri: '/a/note-image.png', createdAt: '', updatedAt: '' }]);
+        pasteRichNote(pasteEvent(textarea, `<p><b>Plan</b></p><p><img src="${PNG}" alt="chart"></p>`), importImage);
+        await vi.waitFor(() => expect(textarea.value).toBe('**Plan**\n\n![chart](mindwtr://attachment/note-image)'));
+        expect(importImage.mock.calls[0][0]).toMatchObject({ type: 'image/png', name: 'pasted-image-1.png' });
+    });
+
+    it('leaves pictures out when the field cannot save them', async () => {
+        const textarea = document.body.appendChild(document.createElement('textarea'));
+        pasteRichNote(pasteEvent(textarea, `<p><b>Plan</b></p><p><img src="${PNG}" alt="chart"></p>`));
+        await vi.waitFor(() => expect(textarea.value).toBe('**Plan**'));
+    });
+
+    it('appends the text at the end when the note changed while pictures were saving', async () => {
+        const textarea = document.body.appendChild(document.createElement('textarea'));
+        textarea.value = 'Start';
+        textarea.setSelectionRange(0, 0);
+        let finish!: (value: { id: string; kind: 'file'; title: string; uri: string; createdAt: string; updatedAt: string }[]) => void;
+        const importImage = vi.fn(() => new Promise<{ id: string; kind: 'file'; title: string; uri: string; createdAt: string; updatedAt: string }[]>((resolve) => { finish = resolve; }));
+        pasteRichNote(pasteEvent(textarea, `<p><b>Plan</b><img src="${PNG}" alt="c"></p>`), importImage);
+        await vi.waitFor(() => expect(importImage).toHaveBeenCalled());
+        textarea.value = 'Start typed';
+        finish([{ id: 'late', kind: 'file', title: 'x', uri: '/x.png', createdAt: '', updatedAt: '' }]);
+        await vi.waitFor(() => expect(textarea.value).toBe('Start typed**Plan**![c](mindwtr://attachment/late)'));
     });
 });

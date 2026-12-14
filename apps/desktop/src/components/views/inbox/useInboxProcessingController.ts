@@ -26,6 +26,7 @@ import {
     tFallback,
     useTaskStore,
     type AppData,
+    type Attachment,
     type Area,
     type Project,
     type ProcessInboxDecision,
@@ -38,6 +39,7 @@ import type { InboxProcessingQuickPanelProps } from '../../InboxProcessingQuickP
 import type { InboxProcessingWizardProps, ProcessingStep } from '../../InboxProcessingWizard';
 import { reportError } from '../../../lib/report-error';
 import { isTauriRuntime } from '../../../lib/runtime';
+import { importDroppedFileAttachment } from '../../../lib/attachment-import';
 import { useUiStore } from '../../../store/ui-store';
 import {
     buildDateTimeUpdate,
@@ -212,6 +214,20 @@ export function useInboxProcessingController({
             updatedAt: now,
         }))]);
         return true;
+    }, [setPendingLinks, showToast, t]);
+    const processingTaskIdRef = useRef(processingTask?.id);
+    processingTaskIdRef.current = processingTask?.id;
+    const importPastedImage = useCallback(async (file: File): Promise<Attachment[] | null> => {
+        if (isSandboxMode() || !isTauriRuntime()) return [];
+        const taskIdAtStart = processingTaskIdRef.current;
+        const result = await importDroppedFileAttachment(file);
+        if ('errorKey' in result) {
+            showToast(t(result.errorKey), 'error');
+            return [];
+        }
+        if (processingTaskIdRef.current !== taskIdAtStart) return null;
+        setPendingLinks((current) => [...current, result.attachment]);
+        return [result.attachment];
     }, [setPendingLinks, showToast, t]);
     const linkAttachments = useMemo(() => [...(processingTask?.attachments ?? []), ...pendingLinks], [processingTask, pendingLinks]);
     const isReturningItem = Boolean(processingTask && isProcessInboxReturningTask(processingTask));
@@ -948,6 +964,7 @@ export function useInboxProcessingController({
             similarTasks,
             linkAttachments,
             onAddLinks: addLinks,
+            onImportPastedImage: importPastedImage,
             visibility,
             options,
             settings,
@@ -999,6 +1016,7 @@ export function useInboxProcessingController({
         similarTasks,
         linkAttachments,
         onAddLinks: addLinks,
+        onImportPastedImage: importPastedImage,
         visibility,
         options,
         setIsProcessing,
