@@ -3382,4 +3382,6 @@ export const svOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Läsa in de sparade inställningarna igen?",
     "settings.syncReloadMessage": "Synkfälten du har skrivit i slängs.",
     "settings.syncReloadHint": "Läs in de sparade inställningarna igen och granska dem innan du försöker igen.",
+    "settings.appleRemindersImport.needsRecovery": "Importen från Påminnelser behöver återställas.",
+    "settings.appleRemindersImport.recoveryFinished": "Återställningen är klar. Importera igen för att kontrollera de återstående påminnelserna.",
 };

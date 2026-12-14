@@ -2863,4 +2863,6 @@ export const csOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Znovu načíst uložená nastavení?",
     "settings.syncReloadMessage": "Vámi vyplněná pole synchronizace budou zahozena.",
     "settings.syncReloadHint": "Než to zkusíte znovu, načtěte uložená nastavení a zkontrolujte je.",
+    "settings.appleRemindersImport.needsRecovery": "Import z Připomínek je třeba obnovit.",
+    "settings.appleRemindersImport.recoveryFinished": "Obnovení dokončeno. Importujte znovu a zkontrolujte zbývající připomínky.",
 };

@@ -3424,4 +3424,6 @@ export const en: Record<string, string> = {
     "settings.syncReloadTitle": "Reload saved settings?",
     "settings.syncReloadMessage": "Your typed Sync fields will be discarded.",
     "settings.syncReloadHint": "Reload saved settings to review them before trying again.",
+    "settings.appleRemindersImport.needsRecovery": "Reminders import needs recovery.",
+    "settings.appleRemindersImport.recoveryFinished": "Recovery finished. Import again to check the remaining reminders.",
 };

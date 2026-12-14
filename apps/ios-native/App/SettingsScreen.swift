@@ -1247,7 +1247,7 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier("apple-reminders-error")
                 }
                 if model.appleRemindersNeedsRetry || model.appleRemindersSettings.isEmpty {
-                    Button("Retry") { model.retryAppleReminders() }.buttonStyle(.bordered).frame(minHeight: 44)
+                    Button(model.label("common.retry")) { model.retryAppleReminders() }.buttonStyle(.bordered).frame(minHeight: 44)
                         .disabled(model.busy).accessibilityIdentifier("apple-reminders-retry")
                 }
                 if model.busy { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("apple-reminders-progress") }
@@ -1278,7 +1278,7 @@ struct SettingsScreen: View {
                     }
                     if model.appleRemindersNeedsRetry {
                         if let failure = model.appleRemindersError { Text(failure).rnFont(14).foregroundStyle(palette.danger) }
-                        Button("Retry") { model.retryAppleReminders() }.disabled(model.busy)
+                        Button(model.label("common.retry")) { model.retryAppleReminders() }.disabled(model.busy)
                             .accessibilityIdentifier("apple-reminders-picker-retry")
                     }
                 }.padding(16)

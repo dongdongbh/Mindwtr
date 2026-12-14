@@ -2929,4 +2929,6 @@ export const viOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Tải lại cài đặt đã lưu?",
     "settings.syncReloadMessage": "Các trường đồng bộ bạn đã nhập sẽ bị bỏ.",
     "settings.syncReloadHint": "Hãy tải lại cài đặt đã lưu để xem lại trước khi thử lại.",
+    "settings.appleRemindersImport.needsRecovery": "Việc nhập từ Lời nhắc cần được khôi phục.",
+    "settings.appleRemindersImport.recoveryFinished": "Đã khôi phục xong. Hãy nhập lại để kiểm tra các lời nhắc còn lại.",
 };

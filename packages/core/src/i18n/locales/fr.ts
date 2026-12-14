@@ -2753,4 +2753,6 @@ export const frOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Recharger les réglages enregistrés ?",
     "settings.syncReloadMessage": "Les champs de synchronisation que vous avez saisis seront abandonnés.",
     "settings.syncReloadHint": "Rechargez les réglages enregistrés pour les vérifier avant de réessayer.",
+    "settings.appleRemindersImport.needsRecovery": "L’importation des Rappels doit être récupérée.",
+    "settings.appleRemindersImport.recoveryFinished": "Récupération terminée. Importez à nouveau pour vérifier les rappels restants.",
 };

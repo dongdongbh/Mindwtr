@@ -3352,4 +3352,6 @@ export const zhHans: Record<string, string> = {
     "settings.syncReloadTitle": "重新加载已保存的设置？",
     "settings.syncReloadMessage": "你输入的同步字段将被放弃。",
     "settings.syncReloadHint": "请重新加载已保存的设置并检查后再重试。",
+    "settings.appleRemindersImport.needsRecovery": "提醒事项导入需要恢复。",
+    "settings.appleRemindersImport.recoveryFinished": "恢复已完成。请再次导入以检查剩余的提醒事项。",
 };

@@ -2078,4 +2078,6 @@ export const plOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Wczytać ponownie zapisane ustawienia?",
     "settings.syncReloadMessage": "Wpisane pola synchronizacji zostaną odrzucone.",
     "settings.syncReloadHint": "Wczytaj ponownie zapisane ustawienia, aby je sprawdzić, zanim spróbujesz ponownie.",
+    "settings.appleRemindersImport.needsRecovery": "Import z Przypomnień wymaga przywrócenia.",
+    "settings.appleRemindersImport.recoveryFinished": "Przywracanie zakończone. Zaimportuj ponownie, aby sprawdzić pozostałe przypomnienia.",
 };

@@ -3416,4 +3416,6 @@ export const jaOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "保存された設定を再読み込みしますか？",
     "settings.syncReloadMessage": "入力した同期の項目は破棄されます。",
     "settings.syncReloadHint": "再試行する前に、保存された設定を再読み込みして確認してください。",
+    "settings.appleRemindersImport.needsRecovery": "リマインダーの読み込みには復元が必要です。",
+    "settings.appleRemindersImport.recoveryFinished": "復元が完了しました。もう一度読み込んで、残りのリマインダーを確認してください。",
 };

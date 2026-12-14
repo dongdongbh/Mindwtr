@@ -3660,4 +3660,6 @@ export const daOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Genindlæs de gemte indstillinger?",
     "settings.syncReloadMessage": "De synkroniseringsfelter, du har udfyldt, kasseres.",
     "settings.syncReloadHint": "Genindlæs de gemte indstillinger for at gennemse dem, før du prøver igen.",
+    "settings.appleRemindersImport.needsRecovery": "Importen fra Påmindelser skal gendannes.",
+    "settings.appleRemindersImport.recoveryFinished": "Gendannelsen er færdig. Importér igen for at tjekke de resterende påmindelser.",
 };

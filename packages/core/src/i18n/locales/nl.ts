@@ -1199,4 +1199,6 @@ export const nlOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Opgeslagen instellingen opnieuw laden?",
     "settings.syncReloadMessage": "De synchronisatievelden die je hebt ingevuld, worden verwijderd.",
     "settings.syncReloadHint": "Laad de opgeslagen instellingen opnieuw om ze te controleren voordat je het opnieuw probeert.",
+    "settings.appleRemindersImport.needsRecovery": "De import uit Herinneringen moet worden hersteld.",
+    "settings.appleRemindersImport.recoveryFinished": "Herstel voltooid. Importeer opnieuw om de overige herinneringen te controleren.",
 };

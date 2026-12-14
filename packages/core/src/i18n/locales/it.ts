@@ -3389,4 +3389,6 @@ export const itOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Ricaricare le impostazioni salvate?",
     "settings.syncReloadMessage": "I campi di sincronizzazione che hai digitato verranno scartati.",
     "settings.syncReloadHint": "Ricarica le impostazioni salvate per controllarle prima di riprovare.",
+    "settings.appleRemindersImport.needsRecovery": "L’importazione dei Promemoria richiede un ripristino.",
+    "settings.appleRemindersImport.recoveryFinished": "Ripristino completato. Importa di nuovo per controllare i promemoria rimanenti.",
 };

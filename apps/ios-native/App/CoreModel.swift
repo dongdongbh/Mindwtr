@@ -14381,7 +14381,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let healthy = await Task { (try? await currentHost.readAppleRemindersSettings()) != nil }.value
                 guard self.host === currentHost else { return }
                 self.appleRemindersImportRetry = !healthy
-                if !healthy { self.retryNeeded = true; self.error = "Reminders import needs recovery." }
+                if !healthy { self.retryNeeded = true; self.error = self.label("settings.appleRemindersImport.needsRecovery") }
                 _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
                     "Native Reminders foreground import stopped",
                     #"{"releaseCheck":"v1.3.5/ios-reminders-foreground","outcome":"stopped"}"#,
@@ -14539,7 +14539,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     _ = try await currentHost.retryPending()
                     try self.adoptAppleRemindersOptions(self.decode(try await currentHost.readAppleRemindersSettings()), from: currentHost)
                     self.appleRemindersImportRetry = false; self.retryNeeded = false; self.error = nil; self.refreshRequested = true
-                    if current() { self.appleRemindersStatus = "Recovery finished. Import again to check the remaining reminders." }
+                    if current() { self.appleRemindersStatus = self.label("settings.appleRemindersImport.recoveryFinished") }
                 case .reload:
                     try self.adoptAppleRemindersOptions(self.decode(try await currentHost.readAppleRemindersSettings()), from: currentHost)
                 }

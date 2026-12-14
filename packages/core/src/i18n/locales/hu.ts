@@ -3346,4 +3346,6 @@ export const huOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Újratölti a mentett beállításokat?",
     "settings.syncReloadMessage": "A beírt szinkronizálási mezők el lesznek vetve.",
     "settings.syncReloadHint": "Töltse újra a mentett beállításokat, és ellenőrizze őket, mielőtt újra próbálkozik.",
+    "settings.appleRemindersImport.needsRecovery": "Az Emlékeztetők importálását helyre kell állítani.",
+    "settings.appleRemindersImport.recoveryFinished": "A helyreállítás befejeződött. Importáljon újra a hátralévő emlékeztetők ellenőrzéséhez.",
 };

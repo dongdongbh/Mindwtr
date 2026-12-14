@@ -2099,4 +2099,6 @@ export const trOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Kaydedilmiş ayarlar yeniden yüklensin mi?",
     "settings.syncReloadMessage": "Yazdığınız eşitleme alanları silinecek.",
     "settings.syncReloadHint": "Tekrar denemeden önce gözden geçirmek için kaydedilmiş ayarları yeniden yükleyin.",
+    "settings.appleRemindersImport.needsRecovery": "Anımsatıcılar içe aktarımının kurtarılması gerekiyor.",
+    "settings.appleRemindersImport.recoveryFinished": "Kurtarma tamamlandı. Kalan anımsatıcıları kontrol etmek için yeniden içe aktarın.",
 };

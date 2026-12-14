@@ -2084,4 +2084,6 @@ export const arOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "إعادة تحميل الإعدادات المحفوظة؟",
     "settings.syncReloadMessage": "سيتم تجاهل حقول المزامنة التي كتبتها.",
     "settings.syncReloadHint": "أعد تحميل الإعدادات المحفوظة لمراجعتها قبل المحاولة مجددًا.",
+    "settings.appleRemindersImport.needsRecovery": "يحتاج استيراد التذكيرات إلى استعادة.",
+    "settings.appleRemindersImport.recoveryFinished": "انتهت الاستعادة. استورد مرة أخرى للتحقق من التذكيرات المتبقية.",
 };

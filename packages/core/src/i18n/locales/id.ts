@@ -3387,4 +3387,6 @@ export const idOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Muat ulang pengaturan yang tersimpan?",
     "settings.syncReloadMessage": "Kolom sinkronisasi yang Anda ketik akan dibuang.",
     "settings.syncReloadHint": "Muat ulang pengaturan yang tersimpan untuk meninjaunya sebelum mencoba lagi.",
+    "settings.appleRemindersImport.needsRecovery": "Impor Pengingat memerlukan pemulihan.",
+    "settings.appleRemindersImport.recoveryFinished": "Pemulihan selesai. Impor lagi untuk memeriksa pengingat yang tersisa.",
 };

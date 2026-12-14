@@ -3342,4 +3342,6 @@ export const ukOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Перезавантажити збережені налаштування?",
     "settings.syncReloadMessage": "Введені поля синхронізації буде відкинуто.",
     "settings.syncReloadHint": "Перезавантажте збережені налаштування, щоб перевірити їх, перш ніж спробувати ще раз.",
+    "settings.appleRemindersImport.needsRecovery": "Імпорт із Нагадувань потребує відновлення.",
+    "settings.appleRemindersImport.recoveryFinished": "Відновлення завершено. Імпортуйте ще раз, щоб перевірити решту нагадувань.",
 };

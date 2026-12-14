@@ -2053,4 +2053,6 @@ export const hiOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "सहेजी गई सेटिंग्स फिर से लोड करें?",
     "settings.syncReloadMessage": "आपके लिखे सिंक फ़ील्ड छोड़ दिए जाएँगे।",
     "settings.syncReloadHint": "फिर से कोशिश करने से पहले सहेजी गई सेटिंग्स दोबारा लोड करके जाँचें।",
+    "settings.appleRemindersImport.needsRecovery": "रिमाइंडर्स आयात को पुनर्प्राप्ति की ज़रूरत है।",
+    "settings.appleRemindersImport.recoveryFinished": "पुनर्प्राप्ति पूरी हुई। बाकी रिमाइंडर जाँचने के लिए फिर से आयात करें।",
 };

@@ -3383,4 +3383,6 @@ export const faOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "تنظیمات ذخیره‌شده دوباره بارگذاری شود؟",
     "settings.syncReloadMessage": "فیلدهای همگام‌سازی که وارد کرده‌اید دور انداخته می‌شوند.",
     "settings.syncReloadHint": "پیش از تلاش دوباره، تنظیمات ذخیره‌شده را دوباره بارگذاری و بررسی کنید.",
+    "settings.appleRemindersImport.needsRecovery": "درون‌ریزی یادآورها به بازیابی نیاز دارد.",
+    "settings.appleRemindersImport.recoveryFinished": "بازیابی تمام شد. برای بررسی یادآورهای باقی‌مانده دوباره درون‌ریزی کنید.",
 };

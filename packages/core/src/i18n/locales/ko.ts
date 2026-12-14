@@ -3064,4 +3064,6 @@ export const koOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "저장된 설정을 다시 불러올까요?",
     "settings.syncReloadMessage": "입력한 동기화 항목이 삭제됩니다.",
     "settings.syncReloadHint": "다시 시도하기 전에 저장된 설정을 다시 불러와 검토하세요.",
+    "settings.appleRemindersImport.needsRecovery": "미리 알림 가져오기를 복구해야 합니다.",
+    "settings.appleRemindersImport.recoveryFinished": "복구가 완료되었습니다. 남은 미리 알림을 확인하려면 다시 가져오세요.",
 };

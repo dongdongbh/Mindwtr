@@ -2148,4 +2148,6 @@ export const ptOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Recarregar as configurações salvas?",
     "settings.syncReloadMessage": "Os campos de sincronização que você digitou serão descartados.",
     "settings.syncReloadHint": "Recarregue as configurações salvas para revisá-las antes de tentar novamente.",
+    "settings.appleRemindersImport.needsRecovery": "A importação de Lembretes precisa de recuperação.",
+    "settings.appleRemindersImport.recoveryFinished": "Recuperação concluída. Importe novamente para verificar os lembretes restantes.",
 };

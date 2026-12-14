@@ -2053,4 +2053,6 @@ export const ruOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Перезагрузить сохранённые настройки?",
     "settings.syncReloadMessage": "Введённые поля синхронизации будут удалены.",
     "settings.syncReloadHint": "Перезагрузите сохранённые настройки, чтобы проверить их, прежде чем повторить попытку.",
+    "settings.appleRemindersImport.needsRecovery": "Импорт из Напоминаний требует восстановления.",
+    "settings.appleRemindersImport.recoveryFinished": "Восстановление завершено. Импортируйте ещё раз, чтобы проверить оставшиеся напоминания.",
 };

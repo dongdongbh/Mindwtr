@@ -3188,4 +3188,6 @@ export const deOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "Gespeicherte Einstellungen neu laden?",
     "settings.syncReloadMessage": "Deine eingegebenen Synchronisierungsfelder werden verworfen.",
     "settings.syncReloadHint": "Lade die gespeicherten Einstellungen neu, um sie zu prüfen, bevor du es erneut versuchst.",
+    "settings.appleRemindersImport.needsRecovery": "Der Erinnerungen-Import muss wiederhergestellt werden.",
+    "settings.appleRemindersImport.recoveryFinished": "Wiederherstellung abgeschlossen. Importiere erneut, um die restlichen Erinnerungen zu prüfen.",
 };

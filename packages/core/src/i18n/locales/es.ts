@@ -3346,4 +3346,6 @@ export const esOverrides: Record<string, string> = {
     "settings.syncReloadTitle": "¿Recargar los ajustes guardados?",
     "settings.syncReloadMessage": "Se descartarán los campos de sincronización que escribiste.",
     "settings.syncReloadHint": "Recarga los ajustes guardados para revisarlos antes de volver a intentarlo.",
+    "settings.appleRemindersImport.needsRecovery": "La importación de Recordatorios necesita recuperación.",
+    "settings.appleRemindersImport.recoveryFinished": "Recuperación terminada. Vuelve a importar para revisar los recordatorios restantes.",
 };

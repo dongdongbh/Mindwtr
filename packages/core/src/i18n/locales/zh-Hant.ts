@@ -3352,4 +3352,6 @@ export const zhHant: Record<string, string> = {
     "settings.syncReloadTitle": "重新載入已儲存的設定？",
     "settings.syncReloadMessage": "你輸入的同步欄位將被放棄。",
     "settings.syncReloadHint": "請重新載入已儲存的設定並檢查後再試一次。",
+    "settings.appleRemindersImport.needsRecovery": "提醒事項匯入需要恢復。",
+    "settings.appleRemindersImport.recoveryFinished": "恢復已完成。請再次匯入以檢查剩餘的提醒事項。",
 };
