@@ -1545,7 +1545,7 @@ export const frOverrides: Record<string, string> = {
         'settings.enableTimeEstimates': 'Activer les estimations de temps',
         'settings.features': 'Fonctionnalités',
         'settings.featuresDesc': 'Signaux optionnels que vous pouvez activer en cas de besoin.',
-        'settings.featurePriorities': 'Priorités',
+        'settings.featurePriorities': 'Priorité des tâches',
         'settings.featurePrioritiesDesc': 'Afficher un indicateur de priorité sur les tâches.',
         'settings.featureTimeEstimates': 'Estimations de temps',
         'settings.featureTimeEstimatesDesc': 'Ajoutez des estimations rapides de durée pour le time blocking.',
