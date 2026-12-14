@@ -286,6 +286,7 @@ const getRecurrenceSeriesShape = (value: Task['recurrence']): string | null => {
         ...shape,
         interval: parsed?.interval,
         bySetPos: parsed?.bySetPos,
+        byMonth: parsed?.byMonth,
     });
 };
 

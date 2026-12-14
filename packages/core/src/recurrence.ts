@@ -976,7 +976,7 @@ const MONTH_LIMITED_MAX_STEPS = 4000;
 
 function nextYearlyByMonth(base: Date, months: number[], interval: number, anchorDay: number): Date {
     const safeInterval = interval > 0 ? interval : 1;
-    for (let yearOffset = 0; ; yearOffset += safeInterval) {
+    for (const yearOffset of [0, safeInterval]) {
         const year = base.getFullYear() + yearOffset;
         for (const month of months) {
             const day = Math.min(anchorDay, getLastDayOfMonth(year, month - 1));
@@ -984,6 +984,7 @@ function nextYearlyByMonth(base: Date, months: number[], interval: number, ancho
             if (candidate > base) return candidate;
         }
     }
+    return addYearsClamped(base, safeInterval, anchorDay);
 }
 
 function nextIsoFrom(

@@ -18,6 +18,8 @@ import {
     toggleRecurrenceMonth,
     type TaskDraftRecurrence,
 } from './task-editor-schedule';
+import { applyTaskUpdates } from './store-helpers';
+import { createTaskDraft, setTaskDraftField, taskDraftToUpdatePatch } from './task-draft';
 import type { Recurrence, Task } from './types';
 
 type Strategy = 'strict' | 'fluid';
@@ -269,7 +271,28 @@ describe('recurrence limited to chosen months (#1664)', () => {
         expect(cleared.recurrenceRRule).toBe('FREQ=DAILY');
     });
 
-    it('keeps at least one month when toggling', () => {
+    it('saves the chosen months from the editor draft and keeps them through load and the next edit', () => {
+        const task: Task = {
+            id: 'save-months', title: 'Water the winter plants', status: 'next', tags: [], contexts: [],
+            dueDate: '2027-01-31', recurrence: { rule: 'weekly', byDay: ['SA'], rrule: 'FREQ=WEEKLY;BYDAY=SA' },
+            createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+        };
+        const draft = createTaskDraft(task);
+        const edited = editTaskDraftRecurrence(draft, { kind: 'months', months: [1, 7] }, { weekdays: ['SA'], defaultUntil: '2027-12-31' });
+        const withMonths = setTaskDraftField(draft, 'recurrenceRRule', edited.recurrenceRRule);
+        const patch = taskDraftToUpdatePatch(withMonths, task);
+        const saved = applyTaskUpdates(task, patch!, '2026-12-02T00:00:00.000Z').updatedTask;
+        const stored = normalizeRecurrenceForLoad(JSON.parse(JSON.stringify(saved.recurrence)))!;
+        expect(parseRRuleString(stored.rrule!).byMonth).toEqual([1, 7]);
+
+        const reopened = createTaskDraft({ ...saved, recurrence: stored });
+        expect(getTaskDraftRecurrenceMonths(reopened.recurrence, reopened.recurrenceRRule)).toEqual([1, 7]);
+        const retitled = taskDraftToUpdatePatch(setTaskDraftField(reopened, 'title', 'Water the plants'), saved);
+        const resaved = applyTaskUpdates(saved, retitled!, '2026-12-03T00:00:00.000Z').updatedTask;
+        expect(parseRRuleString((resaved.recurrence as Recurrence).rrule!).byMonth).toEqual([1, 7]);
+    });
+
+        it('keeps at least one month when toggling', () => {
         expect(toggleRecurrenceMonth([1], 7)).toEqual([1, 7]);
         expect(toggleRecurrenceMonth([1, 7], 1)).toEqual([7]);
         expect(toggleRecurrenceMonth([7], 7)).toEqual([7]);

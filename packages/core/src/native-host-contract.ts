@@ -1780,7 +1780,7 @@ export function createNativeHostContract(options: {
             }),
             ...(displayValues ? { displayValues: getTaskEditorDisplayValues({
                 draft, projects: state.projects, sections: state.sections, areas: state.areas, t: translate,
-                formatDate: createDateFormatter(dateFormatting()), now,
+                formatDate: createDateFormatter(dateFormatting()), now, language,
             }) } : {}),
         };
     };
@@ -2031,7 +2031,7 @@ export function createNativeHostContract(options: {
         ...calendarSettingsMethods,
 
 
-        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
+        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, language: () => language, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
 
 
         ...createMindSweepMethods({ readiness, save, t: () => translate, revision: (now) => `${revision()}:${displayRevision(now)}` }),

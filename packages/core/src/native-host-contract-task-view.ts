@@ -84,6 +84,7 @@ type TaskViewDeps = {
     t: () => (key: string) => string;
     dateFormatting: () => DateFormattingConfig;
     revision: () => string;
+    language: () => string;
 
     isReadOnly: (task: Task) => boolean;
 
@@ -282,6 +283,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
                 formatDueDate: (value) => formatTaskEditorDate(value, format, notSet, { due: true }),
                 formatTimeEstimateLabel: (value) => formatTimeEstimateLabel(value, { t }),
                 now,
+                language: deps.language(),
             });
             const revision = `${deps.revision()}:${paramsKey(readOnly ? null : [draft, checklist ?? null, attachmentsInput ?? null])}`;
             if (window.revision !== undefined && window.revision !== revision) {

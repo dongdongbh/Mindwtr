@@ -706,6 +706,7 @@ export function getTaskEditorDisplayValues(input: {
     t: (key: string) => string;
     formatDate?: DateFormatter;
     now?: Date;
+    language?: string;
 }): TaskEditorDisplayValues {
     const { draft, t } = input;
     const formatDate = input.formatDate ?? safeFormatDate;
@@ -724,6 +725,7 @@ export function getTaskEditorDisplayValues(input: {
             recurrence: { rule: draft.recurrence, strategy: draft.recurrenceStrategy, ...(draft.recurrenceRRule ? { rrule: draft.recurrenceRRule } : {}) },
             t,
             formatDate: (value) => formatTaskEditorDate(value, formatDate, value),
+            locale: input.language,
         })
         : '';
     return {

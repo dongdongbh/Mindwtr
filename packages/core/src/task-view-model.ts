@@ -70,6 +70,7 @@ export type TaskViewModelInput = {
     formatTimeEstimateLabel: (value: TimeEstimate) => string;
     isImageAttachment?: (attachment: Attachment) => boolean;
     now?: Date;
+    language?: string;
 };
 
 
@@ -93,7 +94,7 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
     const timeEstimateLabel = task.timeEstimate
         ? (input.formatTimeEstimateLabel(task.timeEstimate) || String(task.timeEstimate))
         : undefined;
-    const recurrenceLabel = formatRecurrenceLabel({ recurrence: task.recurrence, t, formatDate: input.formatDate }) || undefined;
+    const recurrenceLabel = formatRecurrenceLabel({ recurrence: task.recurrence, t, formatDate: input.formatDate, locale: input.language }) || undefined;
     const previewDate = (() => {
         if (!recurrenceLabel || !task.recurrence) return '';
         const nowIso = (input.now ?? new Date()).toISOString();
