@@ -19,6 +19,7 @@ import {
     resolveTaskRowLookup,
     shallow,
     tFallback,
+    reopenTask,
     undoTaskCompletion,
     useTaskStore,
 } from '@mindwtr/core';
@@ -631,6 +632,11 @@ function SwipeableTaskItemInner({
                 return;
             case 'delete':
                 handleDelete();
+                return;
+            case 'restore':
+                void settleStoreAction(() => reopenTask(task.id)).then((outcome) => {
+                    if (!outcome.ok) showActionFailure(outcome.message);
+                });
                 return;
             default:
                 if (action.status) handleStatusChange(action.status);

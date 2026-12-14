@@ -1,3 +1,1 @@
-
-
-export { undoTaskCompletion } from '@mindwtr/core';
+export { reopenTask, undoTaskCompletion } from '@mindwtr/core';

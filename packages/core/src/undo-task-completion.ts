@@ -4,6 +4,7 @@ import { logInfo } from './logger';
 import { useTaskStore } from './store';
 import { logStaleWriteRefused } from './store-latest-updates';
 import { runStoreCommand } from './store-write-gate';
+import { peekTaskReopenSnapshot, takeTaskReopenSnapshot, TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
 import type { Task, TaskStatus } from './types';
 
 type TranslateFn = (key: string) => string;
@@ -58,6 +59,7 @@ async function undoTaskCompletionNow(
     if (options.restoreUpdates && changedElsewhere(taskId)) throw new Error(STALE_RESTORE);
     const state = useTaskStore.getState();
     const completedTask = state._allTasks.find((task) => task.id === taskId);
+    const snapshot = completedTask ? takeTaskReopenSnapshot(completedTask) : null;
     const recurrence = completedTask?.recurrence;
     const seriesId = recurrence && typeof recurrence === 'object'
         ? recurrence.seriesId?.trim() || taskId
@@ -92,9 +94,10 @@ async function undoTaskCompletionNow(
 
     const {
         isFocusedToday: _restoreFocusedToday,
-        focusOrder: previousFocusOrder,
+        focusOrder: restoredFocusOrder,
         ...restoreUpdates
     } = options.restoreUpdates ?? {};
+    const previousFocusOrder = restoredFocusOrder ?? snapshot?.focusOrder;
     const moveResult = options.restoreUpdates
         ? await Promise.resolve(state.updateTask(taskId, {
             ...restoreUpdates,
@@ -121,4 +124,24 @@ async function undoTaskCompletionNow(
     if (!focusResult.success) {
         throw new Error(focusResult.error || 'Failed to restore task focus');
     }
+}
+
+
+export function reopenTask(taskId: string, options: { status?: TaskStatus } = {}): Promise<void> {
+    return runStoreCommand(async () => {
+        const task = useTaskStore.getState()._tasksById.get(taskId);
+        if (!task || task.status !== 'done') return;
+        const snapshot = peekTaskReopenSnapshot(task);
+        logInfo('Reopened a completed task', {
+            scope: 'task', category: 'storage', force: true,
+            context: {
+                releaseCheck: 'v1.4.1/reopen-restores-focus',
+                remembered: snapshot !== null,
+                starred: snapshot?.isFocusedToday === true,
+                explicitStatus: options.status !== undefined,
+            },
+        });
+        await undoTaskCompletionNow(taskId, options.status ?? snapshot?.status ?? TASK_REOPEN_FALLBACK_STATUS,
+            snapshot?.isFocusedToday === true, {});
+    });
 }

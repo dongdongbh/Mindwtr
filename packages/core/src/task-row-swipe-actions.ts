@@ -1,5 +1,6 @@
 import { tFallback, type TranslateFn } from './i18n';
 import type { Task, TaskStatus } from './types';
+import { TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
 
 
 export type TaskRowSwipeActionId = 'done' | 'focus' | 'organize' | 'dates' | 'delete' | 'restore' | 'next';
@@ -57,7 +58,7 @@ export function buildTaskRowSwipeActions(input: TaskRowSwipeActionsInput): TaskR
         case 'done':
 
             return {
-                swipeRight: [action('restore', tFallback(t, 'archived.restoreToInbox', 'Restore'), { status: 'inbox' })],
+                swipeRight: [action('restore', tFallback(t, 'trash.restore', 'Restore'), { status: TASK_REOPEN_FALLBACK_STATUS })],
                 swipeLeft: [organize, remove],
             };
         case 'reference':

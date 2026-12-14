@@ -254,15 +254,15 @@ describe.each(SCOPE_CASES)('createTaskListScope — $name', ({ extraDeps }) => {
         expect(takeUndoableAction()).toEqual(expect.any(Function));
     });
 
-    it('does not toast when a task that was already done is toggled back', async () => {
-        tasks = [makeTask('1', { status: 'done' })];
+    it('reopens a done task to Next without a toast when nothing was remembered (#1302)', async () => {
+        tasks = [makeTask('1', { status: 'done', completedAt: '2026-12-14T08:00:00.000Z' })];
         const moveTask = vi.fn(async () => ({ success: true }));
-        setStore({ moveTask });
+        setStore({ moveTask, _allTasks: tasks });
         const scope = build();
 
         scope.toggleDoneSelected();
 
-        await vi.waitFor(() => expect(moveTask).toHaveBeenCalledWith('1', 'inbox'));
+        await vi.waitFor(() => expect(moveTask).toHaveBeenCalledWith('1', 'next'));
         expect(showToast).not.toHaveBeenCalled();
     });
 

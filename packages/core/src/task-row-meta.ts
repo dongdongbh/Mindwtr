@@ -15,6 +15,7 @@ import { getChecklistProgress, getTaskAgeLabel, getTaskUrgency } from './task-ut
 import { resolveTaskTextDirection } from './text-direction';
 import { formatTimeSpentLabel } from './time-spent';
 import type { AppSettings, Area, Project, Section, Task, TaskPriority, TaskStatus } from './types';
+import { TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
 
 
 export type TaskRowFeatures = {
@@ -143,7 +144,7 @@ const dueToneFor = (task: Task, now: Date): TaskRowDueTone => {
 };
 
 const swipeFor = (status: TaskStatus, t: TranslateFn): TaskRowMeta['swipe'] => {
-    if (status === 'done') return { target: 'inbox', label: tFallback(t, 'archived.restoreToInbox', 'Restore'), icon: 'restore' };
+    if (status === 'done') return { target: TASK_REOPEN_FALLBACK_STATUS, label: tFallback(t, 'trash.restore', 'Restore'), icon: 'restore' };
     if (status === 'next' || status === 'waiting') return { target: 'done', label: tFallback(t, 'common.done', 'Done'), icon: 'done' };
     if (status === 'someday' || status === 'reference' || status === 'inbox') {
         return { target: 'next', label: tFallback(t, 'status.next', 'Next'), icon: 'next' };

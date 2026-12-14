@@ -31,7 +31,7 @@ test('reopening one completed task restores its archived project and section aft
     const selected = page.locator('[data-task-id="reopen-selected"]');
     await expect(selected).toBeVisible();
     await selected.hover();
-    await selected.getByRole('button', { name: 'Move to Next', exact: true }).click();
+    await selected.getByRole('button', { name: 'Restore', exact: true }).click();
 
     const readPersisted = () => page.evaluate(() => JSON.parse(localStorage.getItem('mindwtr-data') || '{}'));
     await expect.poll(async () => (await readPersisted()).projects?.[0]?.status).toBe('active');

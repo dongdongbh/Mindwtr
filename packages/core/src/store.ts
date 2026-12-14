@@ -28,6 +28,7 @@ import { sleep } from './async-utils';
 import { instrumentStoreSubscribe } from './store-notify-profiler';
 import { runAfterStoreWriteLock } from './data-transfer-transaction';
 import { markStoreCommand, runStoreCommand } from './store-write-gate';
+import { recordTaskCompletions } from './task-reopen-snapshots';
 
 export { applyTaskUpdates } from './store-helpers';
 
@@ -340,6 +341,7 @@ const prepareStoreStateUpdate = (
         mapKey: '_tasksById',
         selectVisible: selectVisibleTasks,
     });
+    if (prepared._allTasks && prepared._allTasks !== state._allTasks) recordTaskCompletions(state._tasksById, prepared._allTasks);
     normalizeEntityCollectionUpdate(state, prepared, {
         allKey: '_allProjects',
         visibleKey: 'projects',
@@ -724,6 +726,7 @@ export const useTaskStore = createWithEqualityFn<TaskStore>()(subscribeWithSelec
         }),
     });
 }));
+
 
 const originalSetState = useTaskStore.setState;
 

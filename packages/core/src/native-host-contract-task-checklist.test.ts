@@ -1396,6 +1396,6 @@ describe('prepared task completion and Undo', () => {
         expect(refreshed.effect.guards).toMatchObject({ focusCount: 2, focusLimit: 3 });
         unwrap(await host.commitPreparedTaskCompletionUndo({ request: undoRequest, prepared: refreshed }));
         expect(savedTask()).toMatchObject({ status: 'next', isFocusedToday: true });
-        expect(savedTask().focusOrder).toBeUndefined();
+        expect(savedTask().focusOrder).toBe(4);
     });
 });

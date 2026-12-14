@@ -16,7 +16,7 @@
       { "status": "waiting", "target": "done", "icon": "done", "label": "Done" },
       { "status": "someday", "target": "next", "icon": "next", "label": "Next" },
       { "status": "reference", "target": "next", "icon": "next", "label": "Next" },
-      { "status": "done", "target": "inbox", "icon": "restore", "label": "Restore to Inbox" },
+      { "status": "done", "target": "next", "icon": "restore", "label": "Restore" },
       { "status": "archived", "target": "done", "icon": "done", "label": "Done" }
     ],
     "project": [

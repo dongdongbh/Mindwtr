@@ -7,6 +7,7 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 
 import {
+    configureTaskReopenSnapshotStorage,
     consoleLogger,
     createSandboxData,
     createSandboxStorage,
@@ -22,6 +23,7 @@ import { getSystemShortDatePattern, loadWindowsRegionalDate, syncDesktopDateForm
 import { invokeNative, preloadNativeTransport } from './lib/tauri-invoke';
 import { reportError } from './lib/report-error';
 import { webStorage } from './lib/storage-adapter-web';
+import { createTaskReopenSnapshotStorage } from './lib/task-reopen-storage';
 import { isDiagnosticsEnabled, logError, logInfo, logWarn, setupGlobalErrorLogging } from './lib/app-log';
 import { registerWebServiceWorker } from './lib/web-service-worker';
 import {
@@ -204,6 +206,7 @@ async function bootstrap() {
     } else {
         await initStorage();
     }
+    if (!isQuickAddWindow) configureTaskReopenSnapshotStorage(createTaskReopenSnapshotStorage());
     markDesktopStartup('storage_adapter_ready');
 
 

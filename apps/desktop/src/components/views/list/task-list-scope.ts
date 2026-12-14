@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
+import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, isTaskActionable, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
 import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
@@ -7,7 +7,7 @@ import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../
 import type { FoldAction } from '../../../lib/keyboard-view-commands';
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
-import { undoTaskCompletion } from '../../../lib/undo-task-completion';
+import { reopenTask, undoTaskCompletion } from '../../../lib/undo-task-completion';
 import { undoTaskStatusMoveOrReport } from '../../../lib/undo-task-status-move';
 import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
 import { requestTaskRowAction, type TaskRowAction } from '../../../lib/task-row-actions';
@@ -233,13 +233,15 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                     .catch((error) => reportError('Failed to restore completed task', error));
                 return;
             }
+            if (task.status === 'done') {
+                void reopenTask(task.id).catch((error) => reportError('Failed to reopen completed task', error));
+                return;
+            }
             const previousStatus = task.status;
-            const nextStatus: TaskStatus = previousStatus === 'done' ? 'inbox' : 'done';
             const wasFocusedToday = task.isFocusedToday === true;
-            void Promise.resolve(moveTask(task.id, nextStatus))
+            void Promise.resolve(moveTask(task.id, 'done'))
                 .then((result) => {
                     assertStoreActionSucceeded(result, 'Failed to change task status');
-                    if (nextStatus !== 'done' || previousStatus === 'done') return;
                     openProjectNextActionPrompt(task.id);
                     showUndoToast(formatTaskMarkedDoneMessage(deps.t, task.title), () => {
                         void undoTaskCompletion(task.id, previousStatus, wasFocusedToday)
@@ -247,7 +249,7 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
                     }, deps.t);
                 })
                 .catch((error) => reportError('Failed to change task status', error));
-            if (nextStatus === 'done') selectNextAfterCompletion();
+            selectNextAfterCompletion();
         },
         toggleSelectSelected: () => {
             const task = selectedTask();
@@ -291,6 +293,10 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         setStatusSelected: (status: TaskStatus) => {
             const task = selectedTask();
             if (!task || task.status === status) return;
+            if (task.status === 'done' && isTaskActionable(status)) {
+                void reopenTask(task.id, { status }).catch((error) => reportError('Failed to reopen completed task', error));
+                return;
+            }
             const previousStatus = task.status;
             const wasFocusedToday = task.isFocusedToday === true;
             void Promise.resolve(moveTask(task.id, status))

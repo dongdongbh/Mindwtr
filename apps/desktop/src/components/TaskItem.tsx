@@ -71,7 +71,7 @@ import { dispatchContextsTokenSelection } from '../lib/contexts-view-state';
 import { reportError } from '../lib/report-error';
 import { logInfo } from '../lib/app-log';
 import { registerUndoableAction } from '../lib/undo-registry';
-import { undoTaskCompletion } from '../lib/undo-task-completion';
+import { reopenTask, undoTaskCompletion } from '../lib/undo-task-completion';
 import { undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
 import { undoTaskToSection } from '../lib/undo-task-to-section';
 import { createSomedaySection } from '../lib/someday-section-actions';
@@ -1062,6 +1062,9 @@ export const TaskItem = memo(function TaskItem({
         void undoTaskCompletion(task.id, recentlyCompletedFrom.status, recentlyCompletedFrom.isFocusedToday === true)
             .catch((error) => reportError('Failed to restore completed task', error));
     }, [recentlyCompletedFrom, task.id]);
+    const reopenCompleted = useCallback(() => {
+        void reopenTask(task.id).catch((error) => reportError('Failed to reopen completed task', error));
+    }, [task.id]);
     const requestBackdatedComplete = useCallback(() => setCompletedAtPrompt('complete'), []);
     const requestEditCompletedAt = useCallback(() => setCompletedAtPrompt('edit'), []);
     const canEditCompletedAtFromMenu = task.status === 'done' && Boolean(task.completedAt) && !interactionDisabled;
@@ -1130,6 +1133,11 @@ export const TaskItem = memo(function TaskItem({
             return;
         }
         const previousStatus = task.status;
+        if (previousStatus === 'done' && isTaskActionable(nextStatus)) {
+            void reopenTask(task.id, { status: nextStatus })
+                .catch((error) => reportError('Failed to reopen completed task', error));
+            return;
+        }
         const wasFocusedToday = task.isFocusedToday === true;
         const move: ReturnType<typeof moveTaskWithUndo> = nextStatus === 'done'
             ? trackInboxCompletion([task.id], () => moveTask(task.id, nextStatus))
@@ -1654,6 +1662,7 @@ export const TaskItem = memo(function TaskItem({
                                 isStagnant={isStagnant}
                                 showQuickDone={showQuickDone}
                                 onRestoreRecentlyCompleted={isRecentlyCompleted && !interactionDisabled ? restoreRecentlyCompleted : undefined}
+                                onReopenCompleted={reopenCompleted}
                                 showStatusSelect={showConfiguredStatusSelect}
                                 showProjectBadgeInActions={showProjectBadgeInActions}
                                 showProjectBadgeInMetadata={showProjectBadgeInMetadata}

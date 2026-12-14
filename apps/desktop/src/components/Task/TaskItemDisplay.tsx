@@ -68,6 +68,7 @@ interface TaskItemDisplayProps {
     isStagnant: boolean;
     showQuickDone: boolean;
     onRestoreRecentlyCompleted?: () => void;
+    onReopenCompleted?: () => void;
     showStatusSelect?: boolean;
     showProjectBadgeInActions?: boolean;
     showProjectBadgeInMetadata?: boolean;
@@ -122,6 +123,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     isStagnant,
     showQuickDone,
     onRestoreRecentlyCompleted,
+    onReopenCompleted,
     showStatusSelect = true,
     showProjectBadgeInActions = true,
     showProjectBadgeInMetadata = true,
@@ -466,7 +468,9 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     const readOnlyRestoreStatus: TaskStatus = task.status === 'archived' ? 'inbox' : 'next';
     const readOnlyRestoreLabel = task.status === 'archived'
         ? tFallback(t, 'archived.restoreToInbox', 'Restore to Inbox')
-        : t('waiting.moveToNext');
+        : task.status === 'done' && onReopenCompleted
+            ? tFallback(t, 'trash.restore', 'Restore')
+            : t('waiting.moveToNext');
     const renderCompletionMetadataBadge = () => {
         if (!completionLabel) return null;
         const badge = (
@@ -1030,7 +1034,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => onStatusChange(readOnlyRestoreStatus)}
+                                            onClick={() => (task.status === 'done' && onReopenCompleted ? onReopenCompleted() : onStatusChange(readOnlyRestoreStatus))}
                                             aria-label={readOnlyRestoreLabel}
                                             title={readOnlyRestoreLabel}
                                             className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"

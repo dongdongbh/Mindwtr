@@ -1578,7 +1578,7 @@ const sameSavedTask = (left: Task | undefined, right: Task): boolean =>
 const completionUndoDirect = (completion: NativeTaskCompletionEnvelope, witness: Witness): Partial<Task> => {
     const before = completion.prepared.checklist.witness.source;
     const restoreFocus = before.isFocusedToday === true && witness.focusCount < witness.focusLimit;
-    return { status: before.status, isFocusedToday: restoreFocus, focusOrder: undefined };
+    return { status: before.status, isFocusedToday: restoreFocus, focusOrder: restoreFocus ? before.focusOrder : undefined };
 };
 const planCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: Witness): PreparedChecklistEffect => {
     const planned = plan('save', completion.prepared.checklist.request, witness, false, true);
@@ -1598,6 +1598,8 @@ const planCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: W
         rev: nextRevision(child.rev), revBy: deviceId(witness) };
     return { ...effect, tasks: [...effect.tasks, { before: child, after: tombstone }] };
 };
+
+const focusOrderOf = (task: Task): Pick<Task, 'focusOrder'> => (task.focusOrder === undefined ? {} : { focusOrder: task.focusOrder });
 
 const planRawCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: Witness): PreparedChecklistEffect => {
     const board = completion.prepared.kind === 'boardComplete';
@@ -1621,7 +1623,7 @@ const planRawCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness
     if (starred && witness.focusCount < witness.focusLimit) {
         const source = tasks.find((row) => row.id === witness.source.id)!;
         const focused = plan('save', completion.prepared.checklist.request, { ...witness, source,
-            lists: { ...lists, tasks }, direct: { isFocusedToday: true }, directClears: [] }, false, true).effect;
+            lists: { ...lists, tasks }, direct: { isFocusedToday: true, ...focusOrderOf(completion.prepared.checklist.witness.source) }, directClears: [] }, false, true).effect;
         tasks = tasks.map((row) => focused.tasks.find((item) => item.after.id === row.id)?.after ?? row);
     }
     return { ...moved, sourceBefore: witness.source, tasks: changedRows(witness.lists.tasks, tasks),

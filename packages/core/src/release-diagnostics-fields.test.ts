@@ -217,6 +217,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'presenceDue', 'hasScope', 'check', 'skipped', 'publication',
 
     'checked', 'cleared', 'complete',
+    'remembered', 'starred', 'explicitStatus',
 
     'decision', 'registered', 'storedInterval', 'interval', 'appState',
 

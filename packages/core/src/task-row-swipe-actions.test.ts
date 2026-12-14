@@ -29,7 +29,7 @@ describe('buildTaskRowSwipeActions (#1464)', () => {
 
     it('keeps Restore on a done task, with Organize and Delete', () => {
         expect(ids('done')).toEqual({ swipeRight: ['restore'], swipeLeft: ['organize', 'delete'] });
-        expect(buildTaskRowSwipeActions({ task: { status: 'done' }, t }).swipeRight[0].status).toBe('inbox');
+        expect(buildTaskRowSwipeActions({ task: { status: 'done' }, t }).swipeRight[0].status).toBe('next');
     });
 
     it('keeps the single status action for Reference (with Organize) and Archived', () => {
