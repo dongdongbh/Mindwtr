@@ -1,7 +1,7 @@
 import { useUiStore } from '../store/ui-store';
 import { taskDraftToUpdatePatch } from '@mindwtr/core/task-draft';
 import { TaskProjectConversionDialog } from './TaskProjectConversionDialog';
-import { useState, memo, useEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
+import { useState, memo, useContext, useEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
 import {
     applyTaskChecklistEdit,
     checklistProjectBlockReason,
@@ -66,7 +66,9 @@ import { useTaskItemEditState } from './Task/useTaskItemEditState';
 import { useTaskItemProjectContext } from './Task/useTaskItemProjectContext';
 import { useTaskItemFieldLayout } from './Task/useTaskItemFieldLayout';
 import { useTaskItemSubmit } from './Task/useTaskItemSubmit';
-import { useInboxCompletion } from '../contexts/inbox-session-context';
+import { InboxSessionContext, useInboxCompletion } from '../contexts/inbox-session-context';
+import { TaskEditorPaneContext } from './Task/task-editor-pane-context';
+import { TaskEditorConflictNotice, taskEditorFieldIdsWithConflicts } from './Task/TaskEditorConflictNotice';
 import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo } from '@mindwtr/core';
 import { dispatchNavigateEvent } from '../lib/navigation-events';
 import { usePomodoroStore } from '../store/pomodoro-store';
@@ -120,6 +122,8 @@ interface TaskItemProps {
     projectDeadlineLabel?: string;
     onMoveToSomedaySection?: (taskId: string) => void;
     recentlyCompletedFrom?: Task;
+    inEditorPane?: boolean;
+    onEditorPaneClosed?: () => void;
 }
 
 export const TaskItem = memo(function TaskItem({
@@ -148,8 +152,13 @@ export const TaskItem = memo(function TaskItem({
     projectDeadlineLabel,
     onMoveToSomedaySection,
     recentlyCompletedFrom,
+    inEditorPane = false,
+    onEditorPaneClosed,
 }: TaskItemProps) {
     const trackInboxCompletion = useInboxCompletion();
+    const inboxSession = useContext(InboxSessionContext);
+    const paneRoutesEditor = useContext(TaskEditorPaneContext) && !editorPresentation && !inEditorPane;
+    const isOpenInPane = useUiStore((state) => paneRoutesEditor && state.editorPane?.taskId === task.id);
     const [isEditing, setIsEditing] = useState(false);
     const [autoFocusTitle, setAutoFocusTitle] = useState(false);
     const [revealedQuickEditField, setRevealedQuickEditField] = useState<TaskQuickEditField | null>(null);
@@ -258,10 +267,13 @@ export const TaskItem = memo(function TaskItem({
     const {
         baselineTask: editBaselineTask,
         draft,
+        conflicts: draftConflicts,
         setField: setDraftField,
         showDescriptionPreview,
         setShowDescriptionPreview,
         resetEditState: resetLocalEditState,
+        rebaseOnto: rebaseDraftOnto,
+        resolveConflict: resolveDraftConflict,
     } = useTaskItemEditState({
         task,
         resetAttachmentState,
@@ -589,6 +601,18 @@ export const TaskItem = memo(function TaskItem({
     const editSessionOwnerRef = useRef<object>({});
     const startEditingAt = useCallback((field: TaskQuickEditField | null) => {
         if (effectiveReadOnly || isEditing) return;
+        if (paneRoutesEditor) {
+            if (useUiStore.getState().editorPane?.taskId === task.id) {
+                document.querySelector<HTMLElement>('[data-task-editor-pane] input, [data-task-editor-pane] textarea')?.focus();
+                return;
+            }
+            runAfterTaskEditExit(() => {
+                if (!taskRootRef.current?.isConnected) return;
+                setTaskExpanded(task.id, false);
+                useUiStore.getState().setEditorPane({ taskId: task.id, inboxSession });
+            });
+            return;
+        }
         runAfterTaskEditExit(() => {
             if (!taskRootRef.current?.isConnected) return;
             if (!tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) return;
@@ -599,7 +623,7 @@ export const TaskItem = memo(function TaskItem({
             setIsEditing(true);
             setEditingTaskId(task.id);
         });
-    }, [effectiveReadOnly, isEditing, resetEditState, setEditingTaskId, setTaskExpanded, task.id]);
+    }, [effectiveReadOnly, inboxSession, isEditing, paneRoutesEditor, resetEditState, setEditingTaskId, setTaskExpanded, task.id]);
     const startEditing = useCallback(() => startEditingAt(null), [startEditingAt]);
 
     useEffect(() => {
@@ -766,7 +790,13 @@ export const TaskItem = memo(function TaskItem({
         resetTaskChecklist,
     ]);
 
-    const renderField = (fieldId: TaskEditorFieldId) => (
+    const conflictFieldIds = taskEditorFieldIdsWithConflicts(draftConflicts);
+    const renderField = (fieldId: TaskEditorFieldId) => conflictFieldIds.has(fieldId) ? (
+        <div data-task-editor-conflict={fieldId} className="rounded-sm bg-warning/5 ring-1 ring-inset ring-warning/60">
+            {renderFieldInput(fieldId)}
+        </div>
+    ) : renderFieldInput(fieldId);
+    const renderFieldInput = (fieldId: TaskEditorFieldId) => (
         <TaskItemFieldRenderer
             fieldId={fieldId}
             task={task}
@@ -804,16 +834,41 @@ export const TaskItem = memo(function TaskItem({
     }, [editingTaskId, isEditing, task.id]);
 
     useEffect(() => {
-        if (isEditing) return;
+        if (isEditing || inEditorPane) return;
         if (editingTaskId === task.id && !effectiveReadOnly) {
-
-
+            if (paneRoutesEditor) {
+                const ui = useUiStore.getState();
+                if (ui.editorPane?.taskId !== task.id) ui.setEditorPane({ taskId: task.id, inboxSession });
+                return;
+            }
             if (!tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) return;
             setTaskExpanded(task.id, false);
             setAutoFocusTitle(true);
             setIsEditing(true);
         }
-    }, [editingTaskId, effectiveReadOnly, isEditing, setTaskExpanded, task.id]);
+    }, [editingTaskId, effectiveReadOnly, inEditorPane, inboxSession, isEditing, paneRoutesEditor, setTaskExpanded, task.id]);
+
+    useEffect(() => {
+        if (!inEditorPane) return;
+        if (effectiveReadOnly || !tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) {
+            onEditorPaneClosed?.();
+            return;
+        }
+        resetEditState();
+        setAutoFocusTitle(true);
+        setIsEditing(true);
+        setEditingTaskId(task.id);
+    }, []);
+
+    const paneWasEditingRef = useRef(false);
+    useEffect(() => {
+        if (!inEditorPane) return;
+        if (isEditing) {
+            paneWasEditingRef.current = true;
+            return;
+        }
+        if (paneWasEditingRef.current) onEditorPaneClosed?.();
+    }, [inEditorPane, isEditing, onEditorPaneClosed]);
 
     useEffect(() => {
         if (!isEditing) return;
@@ -830,10 +885,10 @@ export const TaskItem = memo(function TaskItem({
 
     useEffect(() => {
         if (!isEditing) return;
-        lockEditing();
+        if (!inEditorPane) lockEditing();
         const owner = editSessionOwnerRef.current;
         return () => {
-            unlockEditing();
+            if (!inEditorPane) unlockEditing();
             const released = releaseTaskEditSession(task.id, owner);
             const ui = useUiStore.getState();
             if (released && ui.editingTaskId === task.id) {
@@ -844,7 +899,7 @@ export const TaskItem = memo(function TaskItem({
                 });
             }
         };
-    }, [isEditing, lockEditing, task.id, unlockEditing]);
+    }, [inEditorPane, isEditing, lockEditing, task.id, unlockEditing]);
 
 
     const handleDiscardChanges = useCallback(() => {
@@ -855,6 +910,11 @@ export const TaskItem = memo(function TaskItem({
         }
     }, [editingTaskId, resetEditState, setEditingTaskId, task.id]);
 
+    const [submitInFlight, setSubmitInFlight] = useState(false);
+    const submittedUpdatesRef = useRef<Partial<Task> | null>(null);
+    const recordSubmittedUpdates = useCallback((updates: Partial<Task>) => {
+        submittedUpdatesRef.current = updates;
+    }, []);
     const handleSubmit = useTaskItemSubmit({
         baselineTask: editBaselineTask,
         draft,
@@ -873,7 +933,28 @@ export const TaskItem = memo(function TaskItem({
         beginAttachmentSave,
         cancelAttachmentSaveBeforeStoreUpdate,
         settlePersistedAttachmentSave,
+        onSubmitInFlightChange: setSubmitInFlight,
+        onSubmitWrite: recordSubmittedUpdates,
     });
+
+    useEffect(() => {
+        if (!isEditing || submitInFlight) return;
+        const outcome = rebaseDraftOnto(task, {
+            editAttachments,
+            submitted: submittedUpdatesRef.current,
+        });
+        submittedUpdatesRef.current = null;
+        if (!outcome || (outcome.adoptedFields === 0 && outcome.conflicts === 0)) return;
+        void logInfo('Task editor took in an outside change', {
+            scope: 'ui',
+            extra: {
+                releaseCheck: 'v1.4.1/editor-outside-change',
+                presentation: inEditorPane ? 'pane' : editorPresentation ?? settings?.gtd?.taskEditor?.presentation ?? 'inline',
+                adoptedFields: String(outcome.adoptedFields),
+                conflicts: String(outcome.conflicts),
+            },
+        });
+    }, [editAttachments, editorPresentation, inEditorPane, isEditing, rebaseDraftOnto, settings?.gtd?.taskEditor?.presentation, submitInFlight, task]);
 
     const project = currentProject;
     const taskArea = currentTaskArea;
@@ -1325,10 +1406,17 @@ export const TaskItem = memo(function TaskItem({
         return () => clearTimeout(timer);
     }, [isEditing, isModalEditor]);
     const handleEditorCancel = useCallback(() => requestEditorExit(() => {}), [requestEditorExit]);
+    const submitEditor = useCallback((event?: React.FormEvent) => {
+        if (draftConflicts.length > 0) {
+            event?.preventDefault();
+            return;
+        }
+        void handleSubmit(event, inEditorPane ? { keepEditing: true } : undefined);
+    }, [draftConflicts.length, handleSubmit, inEditorPane]);
 
 
     useEffect(() => {
-        if (!isEditing || isModalEditor) return;
+        if (!isEditing || isModalEditor || inEditorPane) return;
         const handlePointerDown = (event: PointerEvent) => {
             const target = event.target;
             if (!(target instanceof Node)) return;
@@ -1341,7 +1429,7 @@ export const TaskItem = memo(function TaskItem({
         };
         document.addEventListener('pointerdown', handlePointerDown, true);
         return () => document.removeEventListener('pointerdown', handlePointerDown, true);
-    }, [handleDiscardChanges, hasPendingEdits, isEditing, isModalEditor]);
+    }, [handleDiscardChanges, hasPendingEdits, inEditorPane, isEditing, isModalEditor]);
     const handleOpenQuickActionMenu = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
         if (selectionMode || isEditing) return;
         event.preventDefault();
@@ -1505,6 +1593,22 @@ export const TaskItem = memo(function TaskItem({
     const renderEditor = () => (
         <TaskItemEditor
             isModalEditor={isModalEditor}
+            isPaneEditor={inEditorPane}
+            saveDisabled={draftConflicts.length > 0 || (inEditorPane && !hasPendingEdits())}
+            saveDisabledReason={draftConflicts.length > 0
+                ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
+                : null}
+            conflictNotice={(
+                <TaskEditorConflictNotice
+                    conflicts={draftConflicts}
+                    onResolve={resolveDraftConflict}
+                    base={editBaselineTask}
+                    projects={projects}
+                    sections={sections}
+                    areas={areas}
+                    t={t}
+                />
+            )}
             t={t}
             createdAt={task.createdAt}
             draft={draft}
@@ -1565,7 +1669,7 @@ export const TaskItem = memo(function TaskItem({
             onConvertToSection={!effectiveReadOnly && Boolean(draft.projectId) ? handleConvertTaskToSection : undefined}
             onCancel={handleEditorCancel}
             isImportingFiles={isImportingFiles}
-            onSubmit={handleSubmit}
+            onSubmit={submitEditor}
             onFilesDropped={(files) => void addDroppedFileAttachments(files)}
         />
     );
@@ -1626,9 +1730,19 @@ export const TaskItem = memo(function TaskItem({
 
     return (
         <>
+            {inEditorPane ? (
+                <div
+                    ref={taskRootRef}
+                    data-task-editor-pane-task={task.id}
+                    className="flex h-full min-h-0 flex-col"
+                >
+                    {isEditing && renderEditor()}
+                </div>
+            ) : (
             <div
                 ref={taskRootRef}
                 data-task-id={task.id}
+                data-open-in-editor-pane={isOpenInPane || undefined}
                 data-recently-completed={isRecentlyCompleted || undefined}
                 draggable={canCalendarDrag}
                 tabIndex={-1}
@@ -1664,6 +1778,7 @@ export const TaskItem = memo(function TaskItem({
                     canCalendarDrag && "cursor-grab active:cursor-grabbing",
                     isSelected && "ring-2 ring-inset ring-primary/40 bg-primary/5",
                     isHighlighted && "ring-2 ring-inset ring-primary/70 bg-primary/5",
+                    isOpenInPane && "ring-2 ring-inset ring-primary/60 bg-primary/10",
 
 
                     quickActionMenu !== null && "ring-2 ring-inset ring-primary/40 bg-primary/5"
@@ -1736,6 +1851,7 @@ export const TaskItem = memo(function TaskItem({
                     />
                 </div>
             </div>
+            )}
             {quickActionMenu && (
                 <TaskQuickActionMenuHost
                     task={task}
@@ -1807,7 +1923,7 @@ export const TaskItem = memo(function TaskItem({
                         <Button variant="destructive-ghost" onClick={() => finishEditorExit('discarded')} disabled={isSavingExit}>
                             {tFallback(t, 'common.discard', 'Discard')}
                         </Button>
-                        <Button onClick={() => void saveAndExitEditor()} loading={isSavingExit}>
+                        <Button onClick={() => void saveAndExitEditor()} loading={isSavingExit} disabled={draftConflicts.length > 0}>
                             {t('common.save')}
                         </Button>
                     </DialogFooter>

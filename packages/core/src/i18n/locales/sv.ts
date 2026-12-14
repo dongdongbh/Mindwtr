@@ -506,6 +506,18 @@ export const svOverrides: Record<string, string> = {
         'energyLevel.high': 'Hög energi',
 
         'taskEdit.editTask': 'Redigera uppgift',
+
+        'taskEdit.conflictTitle': 'Ändrades utanför den här redigeraren',
+
+        'taskEdit.conflictHint': 'Välj ett värde för varje fält och spara sedan.',
+
+        'taskEdit.conflictNow': 'Nu: {{value}}',
+
+        'taskEdit.conflictUseTheirs': 'Använd nytt värde',
+
+        'taskEdit.conflictKeepMine': 'Behåll mitt',
+
+        'taskEdit.resizeEditorPane': 'Ändra storlek på uppgiftsredigeraren',
         'taskEdit.aiAssistant': 'AI-assistent',
         'task.dateIssue.startAfterDue': 'Startar efter förfallodatum',
         'taskEdit.checklist': 'Checklista',
@@ -2973,8 +2985,8 @@ export const svOverrides: Record<string, string> = {
         'settings.localApiPortInvalid': 'Ange en port mellan 1024 och 65535.',
         'settings.taskEditorPresentation': 'Öppning av redigeraren',
         'settings.taskEditorPresentationDesc': 'Välj hur uppgiftsredigeringen öppnas när du använder skrivbordets redigerare.',
-        'settings.taskEditorPresentationInline': 'I raden',
-        'settings.taskEditorPresentationInlineDesc': 'Ersätt uppgiftens rad med redigeraren i den aktuella listan.',
+        'settings.taskEditorPresentationInline': 'I listan',
+        'settings.taskEditorPresentationInlineDesc': 'Redigera i uppgiftens rad. I ett brett fönster öppnas redigeraren bredvid listan.',
         'settings.taskEditorPresentationModal': 'Popup',
         'settings.taskEditorPresentationModalDesc': 'Öppna redigeraren i en centrerad ruta för fokuserad redigering.',
         'settings.taskEditorSection': 'Sektion',

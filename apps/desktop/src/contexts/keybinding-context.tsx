@@ -289,6 +289,13 @@ function hasSidebarNavFocus(): boolean {
     return active instanceof HTMLElement && active.closest('[data-sidebar-nav]') !== null;
 }
 
+function editorBlocksListKeys(target: EventTarget | null): boolean {
+    const editingTaskId = useUiStore.getState().editingTaskId;
+    if (!editingTaskId) return false;
+    if (useUiStore.getState().editorPane?.taskId !== editingTaskId) return true;
+    return target instanceof Element && Boolean(target.closest('[data-task-editor-pane]'));
+}
+
 function triggerTaskEditCancel(taskId: string) {
     const CancelEvent = typeof window.CustomEvent === 'function' ? window.CustomEvent : CustomEvent;
     window.dispatchEvent(new CancelEvent('mindwtr:cancel-task-edit', { detail: { taskId } }));
@@ -652,7 +659,7 @@ export function KeybindingProvider({
                 }
                 return;
             }
-            if (editingTaskIdRef.current) return;
+            if (editorBlocksListKeys(e.target)) return;
             if (isEditableTarget(e.target)) return;
             if (hasModalDialogOpen()) return;
 
@@ -793,7 +800,7 @@ export function KeybindingProvider({
                 }
                 return;
             }
-            if (editingTaskIdRef.current) return;
+            if (editorBlocksListKeys(e.target)) return;
             if (isEditableTarget(e.target)) return;
             if (hasModalDialogOpen()) return;
 
@@ -918,7 +925,7 @@ export function KeybindingProvider({
                 }
                 return;
             }
-            if (editingTaskIdRef.current) return;
+            if (editorBlocksListKeys(e.target)) return;
             if (isEditableTarget(e.target)) return;
             if (hasModalDialogOpen()) return;
             const scope = scopeRef.current;
@@ -1037,7 +1044,7 @@ export function KeybindingProvider({
                 }
             }
             if (pendingRef.current.key === 'y' && (style !== 'vim' || e.key === 'F11' || e.metaKey || e.ctrlKey || e.altKey
-                || CHORD_MODIFIER_KEYS.has(e.key) || editingTaskIdRef.current || isEditableTarget(e.target)
+                || CHORD_MODIFIER_KEYS.has(e.key) || editorBlocksListKeys(e.target) || isEditableTarget(e.target)
                 || hasModalDialogOpen()
                 || hasOpenPopup()
                 || hasProjectNestedControlFocus(e.target)
@@ -1066,8 +1073,9 @@ export function KeybindingProvider({
                 if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === 'Escape') {
                     e.preventDefault();
                     triggerTaskEditCancel(editingTaskIdRef.current);
+                    return;
                 }
-                return;
+                if (editorBlocksListKeys(e.target)) return;
             }
 
 

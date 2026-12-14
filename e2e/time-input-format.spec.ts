@@ -22,6 +22,7 @@ for (const locale of ['en-US', 'en-GB']) {
         });
 
         test('24-hour keyboard entry survives save, reload, and a format change', async ({ page }, testInfo) => {
+            await page.setViewportSize({ width: 1000, height: 720 });
             await dismissOnboarding(page);
             await seedAppData(page, {
                 tasks: [{

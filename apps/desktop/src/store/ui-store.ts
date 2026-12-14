@@ -276,6 +276,8 @@ interface UiState {
     setListOptions: (partial: Partial<UiState['listOptions']>) => void;
     editingTaskId: string | null;
     setEditingTaskId: (value: string | null) => void;
+    editorPane: { taskId: string; inboxSession: boolean } | null;
+    setEditorPane: (value: { taskId: string; inboxSession: boolean } | null) => void;
     expandedTaskIds: Record<string, true>;
     collapseAllTaskDetails: () => void;
     setTaskExpanded: (taskId: string, expanded: boolean) => void;
@@ -364,6 +366,8 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
         }),
     editingTaskId: null,
     setEditingTaskId: (value) => set({ editingTaskId: value }),
+    editorPane: null,
+    setEditorPane: (value) => set({ editorPane: value }),
     expandedTaskIds: {},
     collapseAllTaskDetails: () =>
         set((state) => (Object.keys(state.expandedTaskIds).length === 0 ? state : { expandedTaskIds: {} })),

@@ -507,6 +507,24 @@ export const en: Record<string, string> = {
 
 
         'taskEdit.editTask': 'Edit Task',
+
+
+        'taskEdit.conflictTitle': 'Changed outside this editor',
+
+
+        'taskEdit.conflictHint': 'Choose a value for each field, then save.',
+
+
+        'taskEdit.conflictNow': 'Now: {{value}}',
+
+
+        'taskEdit.conflictUseTheirs': 'Use new value',
+
+
+        'taskEdit.conflictKeepMine': 'Keep mine',
+
+
+        'taskEdit.resizeEditorPane': 'Resize task editor',
         'taskEdit.aiAssistant': 'AI assistant',
         'task.dateIssue.startAfterDue': 'Starts after due date',
         'taskEdit.checklist': 'Checklist',
@@ -3011,8 +3029,8 @@ export const en: Record<string, string> = {
         'settings.localApiPortInvalid': 'Enter a port between 1024 and 65535.',
         'settings.taskEditorPresentation': 'Editor opening',
         'settings.taskEditorPresentationDesc': 'Choose how task editing opens when you use the desktop editor.',
-        'settings.taskEditorPresentationInline': 'In-row',
-        'settings.taskEditorPresentationInlineDesc': 'Replace the task row with the editor in the current list.',
+        'settings.taskEditorPresentationInline': 'In the list',
+        'settings.taskEditorPresentationInlineDesc': 'Edit in the task row. On a wide window, the editor opens beside the list.',
         'settings.taskEditorPresentationModal': 'Pop-up',
         'settings.taskEditorPresentationModalDesc': 'Open the editor in a centered modal for focused editing.',
         'settings.taskEditorSection': 'Section',

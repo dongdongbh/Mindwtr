@@ -42,6 +42,9 @@ import { SidebarWorkspaceSwitcher } from './workspaces/SidebarWorkspaceSwitcher'
 import { getCalendarTaskDragTaskId, hasCalendarTaskDragData } from '../lib/calendar-task-drag';
 import { stageCalendarDropLanding } from '../lib/calendar-view-params';
 import { SandboxBanner } from './sandbox/SandboxBanner';
+import { TaskEditorPane } from './Task/TaskEditorPane';
+import { TaskEditorPaneContext } from './Task/task-editor-pane-context';
+import { taskEditorPaneFits } from './Task/task-editor-pane-layout';
 import { getWorkspaceCache } from '../lib/workspace-cache';
 import { TASK_STATUS_ICONS } from '../lib/task-status-icons';
 import { dismissCleartextSyncWarning, getCleartextSyncDestination, isCleartextSyncDismissed } from '../lib/cleartext-sync-warning';
@@ -213,6 +216,19 @@ export function Layout({
     const isCollapsed = userSidebarCollapsed || compactViewport;
     const calendarDragNavTimeoutRef = useRef<number | null>(null);
     const isFocusMode = useUiStore((state) => state.isFocusMode);
+    const editorContentRef = useRef<HTMLDivElement | null>(null);
+    const [editorPaneFits, setEditorPaneFits] = useState(false);
+    useEffect(() => {
+        const element = editorContentRef.current;
+        if (!element) return;
+        const update = () => setEditorPaneFits(taskEditorPaneFits(element.clientWidth, contentView));
+        update();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(update);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [contentView]);
+    const editorPaneAvailable = editorPaneFits && settings?.gtd?.taskEditor?.presentation !== 'modal';
     const hiddenSidebarViews = useUiStore((state) => state.hiddenSidebarViews);
     const shownOptInSidebarViews = useUiStore((state) => state.shownOptInSidebarViews);
     const showToast = useUiStore((state) => state.showToast);
@@ -1104,7 +1120,7 @@ export function Layout({
                 </aside>
             )}
 
-            {                  }
+            <div ref={editorContentRef} className="flex min-w-0 flex-1 overflow-hidden">
             <main
                 id="main-content"
 
@@ -1166,9 +1182,13 @@ export function Layout({
                             </button>
                         </div>
                     )}
-                    {children}
+                    <TaskEditorPaneContext.Provider value={editorPaneAvailable}>
+                        {children}
+                    </TaskEditorPaneContext.Provider>
                 </div>
             </main>
+            <TaskEditorPane contentRef={editorContentRef} contentView={contentView} />
+            </div>
             <ProjectNextActionPromptHost />
             <ToastHost />
         </div>

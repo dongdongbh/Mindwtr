@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
+import { TaskEditorPaneContext } from '../Task/task-editor-pane-context';
 
 const FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -146,7 +147,7 @@ export function Dialog({
                 )}
                 onKeyDown={handleKeyDown}
             >
-                {children}
+                <TaskEditorPaneContext.Provider value={false}>{children}</TaskEditorPaneContext.Provider>
             </div>
         </div>
     );

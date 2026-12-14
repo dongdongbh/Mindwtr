@@ -511,6 +511,24 @@ export const jaOverrides: Record<string, string> = {
 
 
         'taskEdit.editTask': 'タスクを編集',
+
+
+        'taskEdit.conflictTitle': 'このエディターの外で変更されました',
+
+
+        'taskEdit.conflictHint': '各項目の値を選んでから保存してください。',
+
+
+        'taskEdit.conflictNow': '現在: {{value}}',
+
+
+        'taskEdit.conflictUseTheirs': '新しい値を使う',
+
+
+        'taskEdit.conflictKeepMine': '自分の値を残す',
+
+
+        'taskEdit.resizeEditorPane': 'タスクエディターの幅を変更',
         'taskEdit.aiAssistant': 'AI アシスタント',
         'task.dateIssue.startAfterDue': '開始日が期限より後になっています',
         'taskEdit.checklist': 'チェックリスト',
@@ -3008,8 +3026,8 @@ export const jaOverrides: Record<string, string> = {
         'settings.localApiPortInvalid': '1024〜65535 の範囲でポート番号を入力してください。',
         'settings.taskEditorPresentation': 'エディタの開き方',
         'settings.taskEditorPresentationDesc': 'デスクトップ版でタスクを編集するとき、エディタをどう開くかを選びます。',
-        'settings.taskEditorPresentationInline': '行内で編集',
-        'settings.taskEditorPresentationInlineDesc': '現在のリストでタスクの行をエディタに置き換えます。',
+        'settings.taskEditorPresentationInline': 'リスト内で編集',
+        'settings.taskEditorPresentationInlineDesc': 'タスクの行で編集します。ウィンドウが広いときは、リストの横にエディターが開きます。',
         'settings.taskEditorPresentationModal': 'ポップアップ',
         'settings.taskEditorPresentationModalDesc': '画面中央にエディタを開きます。腰を据えて編集したいときに向いています。',
         'settings.taskEditorSection': 'セクション',

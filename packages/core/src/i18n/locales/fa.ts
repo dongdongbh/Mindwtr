@@ -506,6 +506,18 @@ export const faOverrides: Record<string, string> = {
         'energyLevel.high': 'انرژی زیاد',
 
         'taskEdit.editTask': 'ویرایش کار',
+
+        'taskEdit.conflictTitle': 'بیرون از این ویرایشگر تغییر کرد',
+
+        'taskEdit.conflictHint': 'برای هر فیلد یک مقدار انتخاب کنید، سپس ذخیره کنید.',
+
+        'taskEdit.conflictNow': 'اکنون: {{value}}',
+
+        'taskEdit.conflictUseTheirs': 'استفاده از مقدار جدید',
+
+        'taskEdit.conflictKeepMine': 'نگه داشتن مقدار من',
+
+        'taskEdit.resizeEditorPane': 'تغییر اندازهٔ ویرایشگر کار',
         'taskEdit.aiAssistant': 'دستیار هوش مصنوعی',
         'task.dateIssue.startAfterDue': 'شروع بعد از تاریخ سررسید است',
         'taskEdit.checklist': 'چک‌لیست',
@@ -2979,8 +2991,8 @@ export const faOverrides: Record<string, string> = {
         'settings.localApiPortInvalid': 'یک درگاه بین ۱۰۲۴ و ۶۵۵۳۵ وارد کنید.',
         'settings.taskEditorPresentation': 'باز شدن ویرایشگر',
         'settings.taskEditorPresentationDesc': 'انتخاب کنید هنگام استفاده از ویرایشگر دسکتاپ، ویرایش کار چگونه باز شود.',
-        'settings.taskEditorPresentationInline': 'درون ردیف',
-        'settings.taskEditorPresentationInlineDesc': 'ردیف کار را در فهرست فعلی با ویرایشگر جایگزین کن.',
+        'settings.taskEditorPresentationInline': 'در فهرست',
+        'settings.taskEditorPresentationInlineDesc': 'در ردیف کار ویرایش کنید. در پنجرهٔ پهن، ویرایشگر کنار فهرست باز می‌شود.',
         'settings.taskEditorPresentationModal': 'پنجره بازشو',
         'settings.taskEditorPresentationModalDesc': 'ویرایشگر را در یک پنجره میان‌صفحه برای ویرایش متمرکز باز کن.',
         'settings.taskEditorSection': 'بخش',

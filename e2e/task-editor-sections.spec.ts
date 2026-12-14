@@ -30,7 +30,8 @@ async function sectionGeometry(header: Locator) {
 for (const presentation of ['inline', 'modal']) {
     for (const height of presentation === 'modal' ? [900, 500, 300] : [900, 500]) {
         test(`${presentation} editor sections at ${height}px`, async ({ page }, testInfo) => {
-            await page.setViewportSize({ width: 1280, height: 900 });
+            const editorWidth = presentation === 'inline' ? 1000 : 1280;
+            await page.setViewportSize({ width: editorWidth, height: 900 });
             await dismissOnboarding(page);
             await seedAppData(page, {
                 tasks: [{ id: 'editor-task', title: 'Plan the garden', status: 'inbox', startTime: localDateKey(7) }],
@@ -51,7 +52,7 @@ for (const presentation of ['inline', 'modal']) {
             await editor.getByRole('combobox', { name: 'Title', exact: true }).fill('Plan the spring garden');
             await expect(scheduling).toHaveAttribute('aria-expanded', 'false');
 
-            await page.setViewportSize({ width: 1280, height });
+            await page.setViewportSize({ width: editorWidth, height });
 
 
             expect((await sectionGeometry(details)).headerHeight).toBeGreaterThanOrEqual(40);
@@ -79,7 +80,7 @@ for (const presentation of ['inline', 'modal']) {
             }).toBe(true);
             await expect(scheduling).toBeFocused();
             await editor.getByRole('button', { name: 'Save', exact: true }).click();
-            await page.setViewportSize({ width: 1280, height: 900 });
+            await page.setViewportSize({ width: editorWidth, height: 900 });
             await expect(page.getByText('Plan the spring garden', { exact: true })).toBeVisible();
             await page.getByText('Plan the spring garden', { exact: true }).dblclick();
             await expect(scheduling).toHaveAttribute('aria-expanded', 'true');
@@ -164,7 +165,7 @@ for (const presentation of ['inline', 'modal']) {
 }
 
 test('the inline editor scrolls with a virtualized list and keeps Save and Cancel pinned (#1302)', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({ width: 1000, height: 900 });
     await dismissOnboarding(page);
     await seedAppData(page, {
         tasks: [
@@ -209,6 +210,7 @@ test('the inline editor scrolls with a virtualized list and keeps Save and Cance
 });
 
 test('a short typed due date commits when its row popover closes from an outside click (#1302)', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 720 });
     await dismissOnboarding(page);
     await seedAppData(page, {
         tasks: [{ id: 'short-date', title: 'Book the plumber', status: 'next' }],

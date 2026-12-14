@@ -1,0 +1,141 @@
+import { useRef } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
+import { useTaskStore, type StoreActionResult, type Task } from '@mindwtr/core';
+
+import { TaskItem } from '../TaskItem';
+import { LanguageProvider } from '../../contexts/language-context';
+import { useUiStore } from '../../store/ui-store';
+import { TaskEditorPane } from './TaskEditorPane';
+import { TaskEditorPaneContext } from './task-editor-pane-context';
+
+const task: Task = {
+    id: 'pane-task',
+    title: 'Plan trip',
+    status: 'next',
+    description: 'Book flights',
+    tags: [],
+    contexts: [],
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+};
+
+const initialTaskState = useTaskStore.getState();
+const initialUiState = useUiStore.getState();
+
+const writeOutside = (changes: Partial<Task>) => act(() => {
+    useTaskStore.setState((state) => ({
+        _allTasks: state._allTasks.map((candidate) => candidate.id === task.id
+            ? { ...candidate, ...changes, updatedAt: '2026-12-02T00:00:00.000Z' }
+            : candidate),
+    }));
+});
+
+function Screen({ paneAvailable = true }: { paneAvailable?: boolean }) {
+    const contentRef = useRef<HTMLDivElement | null>(null);
+    const rows = useTaskStore((state) => state._allTasks);
+    return (
+        <LanguageProvider>
+            <div ref={contentRef}>
+                <TaskEditorPaneContext.Provider value={paneAvailable}>
+                    {rows.map((row) => <TaskItem key={row.id} task={row} enableDoubleClickEdit />)}
+                </TaskEditorPaneContext.Provider>
+                <TaskEditorPane contentRef={contentRef} contentView="next" />
+            </div>
+        </LanguageProvider>
+    );
+}
+
+const pane = (container: HTMLElement) => container.querySelector<HTMLElement>('[data-task-editor-pane]');
+
+describe('TaskEditorPane', () => {
+    let updateTask: Mock<(id: string, updates: Partial<Task>) => Promise<StoreActionResult>>;
+    beforeEach(() => {
+        updateTask = vi.fn(async (id: string, updates: Partial<Task>): Promise<StoreActionResult> => {
+            useTaskStore.setState((state) => ({
+                _allTasks: state._allTasks.map((candidate) => candidate.id === id ? { ...candidate, ...updates } : candidate),
+            }));
+            return { success: true, id };
+        });
+        act(() => {
+            useTaskStore.setState(initialTaskState, true);
+            useUiStore.setState(initialUiState, true);
+            useTaskStore.setState({ _allTasks: [task], updateTask });
+        });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const openPane = () => {
+        const view = render(<Screen />);
+        fireEvent.doubleClick(view.getByText(task.title));
+        const editor = pane(view.container);
+        expect(editor).not.toBeNull();
+        return { view, editor: editor! };
+    };
+
+    it('opens the editor in the pane, not in the row, and does not hold the edit lock', () => {
+        const { view, editor } = openPane();
+        expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan trip');
+        expect(view.container.querySelector('[data-task-id="pane-task"] [aria-label="Title"]')).toBeNull();
+        expect(view.container.querySelector('[data-task-id="pane-task"][data-open-in-editor-pane]')).not.toBeNull();
+        expect(useUiStore.getState().editingTaskId).toBe('pane-task');
+        expect(useTaskStore.getState().editLockCount).toBe(0);
+    });
+
+    it('keeps the row editor when the pane is not available', () => {
+        const view = render(<Screen paneAvailable={false} />);
+        fireEvent.doubleClick(view.getByText(task.title));
+        expect(pane(view.container)).toBeNull();
+        expect(view.container.querySelector('[data-task-id="pane-task"] [aria-label="Title"]')).not.toBeNull();
+    });
+
+    it('shows an outside change to an untouched field while the user edits another', async () => {
+        const { editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ description: 'Book flights and a hotel' });
+
+        await waitFor(() => expect(within(editor).getByText('Book flights and a hotel')).toBeInTheDocument());
+        expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        expect(within(editor).queryByTestId('task-editor-conflicts')).toBeNull();
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'Plan the trip' }));
+        expect(pane(document.body)).not.toBeNull();
+        await waitFor(() => expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled());
+    });
+
+    it('marks a field changed on both sides and blocks Save until the user picks a value', async () => {
+        const { editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'My title' } });
+        writeOutside({ title: 'Their title' });
+
+        const notice = await within(editor).findByTestId('task-editor-conflicts');
+        expect(notice).toHaveTextContent('Now: Their title');
+        expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled();
+
+        fireEvent.click(within(notice).getByRole('button', { name: 'Keep mine: Title' }));
+        await waitFor(() => expect(within(editor).queryByTestId('task-editor-conflicts')).toBeNull());
+        const save = within(editor).getByRole('button', { name: 'Save' });
+        expect(save).toBeEnabled();
+        fireEvent.click(save);
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'My title' }));
+    });
+
+    it('take the new value puts it in the field and leaves nothing to save', async () => {
+        const { editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'My title' } });
+        writeOutside({ title: 'Their title' });
+
+        const notice = await within(editor).findByTestId('task-editor-conflicts');
+        fireEvent.click(within(notice).getByRole('button', { name: 'Use new value: Title' }));
+        await waitFor(() => expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveValue('Their title'));
+        expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
+    it('closes when the task is deleted elsewhere', async () => {
+        const { view } = openPane();
+        writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(useUiStore.getState().editorPane).toBeNull();
+    });
+});

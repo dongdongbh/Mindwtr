@@ -3,6 +3,7 @@ import { dismissOnboarding, localDateKey, seedAppData } from './seed';
 
 for (const presentation of ['inline', 'modal']) {
     test(`${presentation} editor releases a task moved to Upcoming after saving`, async ({ page }) => {
+        await page.setViewportSize({ width: 1000, height: 720 });
         await dismissOnboarding(page);
         await seedAppData(page, {
             tasks: [

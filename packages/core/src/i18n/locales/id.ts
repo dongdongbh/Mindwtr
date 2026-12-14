@@ -495,6 +495,18 @@ export const idOverrides: Record<string, string> = {
     'energyLevel.high': 'Energi tinggi',
 
     'taskEdit.editTask': 'Edit Tugas',
+
+    'taskEdit.conflictTitle': 'Diubah di luar editor ini',
+
+    'taskEdit.conflictHint': 'Pilih nilai untuk setiap kolom, lalu simpan.',
+
+    'taskEdit.conflictNow': 'Sekarang: {{value}}',
+
+    'taskEdit.conflictUseTheirs': 'Gunakan nilai baru',
+
+    'taskEdit.conflictKeepMine': 'Pertahankan milik saya',
+
+    'taskEdit.resizeEditorPane': 'Ubah ukuran editor tugas',
     'taskEdit.aiAssistant': 'Asisten AI',
     'task.dateIssue.startAfterDue': 'Mulai setelah tenggat',
     'taskEdit.checklist': 'Daftar periksa',
@@ -2974,8 +2986,8 @@ export const idOverrides: Record<string, string> = {
     'settings.localApiPortInvalid': 'Masukkan nomor port antara 1024 hingga 65535.',
     'settings.taskEditorPresentation': 'Pembukaan editor',
     'settings.taskEditorPresentationDesc': 'Pilih cara pengeditan tugas dibuka saat menggunakan editor desktop.',
-    'settings.taskEditorPresentationInline': 'Dalam baris',
-    'settings.taskEditorPresentationInlineDesc': 'Ganti baris tugas dengan editor di dalam daftar saat ini.',
+    'settings.taskEditorPresentationInline': 'Di daftar',
+    'settings.taskEditorPresentationInlineDesc': 'Edit di baris tugas. Di jendela lebar, editor terbuka di samping daftar.',
     'settings.taskEditorPresentationModal': 'Jendela sembul',
     'settings.taskEditorPresentationModalDesc': 'Buka editor dalam jendela terpusat untuk pengeditan yang lebih fokus.',
     'settings.taskEditorSection': 'Bagian',

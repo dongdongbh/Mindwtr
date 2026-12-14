@@ -30,6 +30,7 @@ import {
     Rows3,
     Trash2,
     User,
+    X,
     type LucideIcon,
 } from 'lucide-react';
 import {
@@ -125,6 +126,10 @@ interface TaskItemEditorProps {
     autoFocusTitle?: boolean;
     revealField?: TaskEditorFieldId | null;
     isModalEditor?: boolean;
+    isPaneEditor?: boolean;
+    saveDisabled?: boolean;
+    saveDisabledReason?: string | null;
+    conflictNotice?: ReactNode;
 
 
     ai: ReturnType<typeof useTaskItemAi>;
@@ -196,6 +201,10 @@ export function TaskItemEditor({
     autoFocusTitle = false,
     revealField = null,
     isModalEditor = false,
+    isPaneEditor = false,
+    saveDisabled = false,
+    saveDisabledReason = null,
+    conflictNotice,
     ai,
     timeEstimatesEnabled,
     projects,
@@ -703,6 +712,141 @@ export function TaskItemEditor({
         ? ({ '--task-editor-right-col': `${effectiveRightColumnWidth}px` } as CSSProperties)
         : undefined;
 
+    const layoutHelp = !editorLayoutHelpDismissed && (
+        <div className="relative">
+            <button
+                type="button"
+                aria-label={taskEditorLayoutHelpLabel}
+                aria-expanded={editorLayoutHelpOpen}
+                title={taskEditorLayoutHelpLabel}
+                onClick={() => (editorLayoutHelpOpen ? closeEditorLayoutHelp() : setEditorLayoutHelpOpen(true))}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+                <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+            {editorLayoutHelpOpen && (
+                <div
+                    role="note"
+                    className={cn(
+                        'absolute z-30 w-72 rounded-md border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg',
+                        isPaneEditor ? 'top-9 right-0' : 'bottom-9 left-0',
+                    )}
+                >
+                    {taskEditorLayoutHelpText}
+                </div>
+            )}
+        </div>
+    );
+    const taskActions = (
+        <>
+            {editStatus === 'reference' && (
+                <button
+                    type="button"
+                    onClick={() => setField('status', 'next')}
+                    className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('reference.convertToAction')}
+                </button>
+            )}
+            {onPromoteToProject && (
+                <button
+                    type="button"
+                    onClick={onPromoteToProject}
+                    className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('task.createProjectFromTask')}
+                </button>
+            )}
+            {onConvertToSection && (
+                <button
+                    type="button"
+                    onClick={onConvertToSection}
+                    className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t('task.convertToSection')}
+                </button>
+            )}
+            {onDeleteTask && (
+                <button
+                    type="button"
+                    onClick={onDeleteTask}
+                    className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors"
+                >
+                    <Trash2 className="w-3 h-3" aria-hidden="true" />
+                    {t('common.delete')}
+                </button>
+            )}
+        </>
+    );
+    const closeLabel = t('common.close');
+    const actionsBar = isPaneEditor ? (
+        <div
+            data-editor-actions
+            className="flex shrink-0 items-start gap-2 border-b border-border bg-card px-4 py-2"
+        >
+            <button
+                disabled={isImportingFiles || saveDisabled}
+                type="submit"
+                title={saveDisabledReason ?? undefined}
+                className="min-h-8 rounded-md bg-primary px-4 py-1.5 text-sm text-primary-foreground hover:bg-primary/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-card disabled:cursor-not-allowed disabled:opacity-50"
+            >
+                {t('common.save')}
+            </button>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                {taskActions}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+                {layoutHelp}
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    aria-label={closeLabel}
+                    title={closeLabel}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+            </div>
+        </div>
+    ) : (
+        <div
+            data-editor-actions
+            className={cn(
+                'flex shrink-0 flex-wrap items-center gap-2',
+                isModalEditor ? 'border-t border-border pt-4' : 'sticky bottom-0 z-10 -mx-1 border-t border-border/60 bg-card px-1 py-2',
+            )}
+        >
+            {layoutHelp}
+            {taskActions}
+            <div className="flex flex-wrap gap-2 ml-auto">
+                <button
+                    disabled={isImportingFiles || saveDisabled}
+                    type="submit"
+                    title={saveDisabledReason ?? undefined}
+                    className={cn(
+                        'bg-primary text-primary-foreground hover:bg-primary/90',
+                        isModalEditor ? 'min-h-10 rounded-md px-4 py-2 text-sm' : 'rounded px-3 py-1.5 text-xs',
+                    )}
+                >
+                    {t('common.save')}
+                </button>
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    className={cn(
+                        'bg-muted text-muted-foreground hover:bg-muted/80',
+                        isModalEditor ? 'min-h-10 rounded-md px-4 py-2 text-sm' : 'rounded px-3 py-1.5 text-xs',
+                    )}
+                >
+                    {t('common.cancel')}
+                </button>
+            </div>
+        </div>
+    );
+
     return (
         <form
             ref={editorFormRef}
@@ -736,15 +880,21 @@ export function TaskItemEditor({
             onDragLeave={handleFormDragLeave}
             onDrop={handleFormDrop}
             className={cn(
-                'flex flex-col gap-3',
+                'flex flex-col',
+                isPaneEditor ? 'h-full min-h-0' : 'gap-3',
                 isModalEditor && 'max-h-[calc(90vh-3rem)]',
                 isFileDragOver && 'ring-2 ring-primary/50',
             )}
         >
+            {isPaneEditor && actionsBar}
             <div className={cn(
-                'pr-1 pl-1 -ml-1 pt-1 -mt-1 pb-1 -mb-1 space-y-3',
+                'space-y-3',
+                isPaneEditor
+                    ? 'flex-1 min-h-0 overflow-y-auto px-4 py-3'
+                    : 'pr-1 pl-1 -ml-1 pt-1 -mt-1 pb-1 -mb-1',
                 isModalEditor && 'flex-1 min-h-0 overflow-y-auto',
             )}>
+                {conflictNotice}
                 <div className="flex items-start gap-3 pt-0.5">
                     {onMarkDone && (
                         <button
@@ -901,98 +1051,7 @@ export function TaskItemEditor({
             </div>
             <TaskCapturedLine createdAt={createdAt} language={language} t={t} />
             </div>
-            <div
-                data-editor-actions
-                className={cn(
-                    'flex shrink-0 flex-wrap items-center gap-2',
-                    isModalEditor ? 'border-t border-border pt-4' : 'sticky bottom-0 z-10 -mx-1 border-t border-border/60 bg-card px-1 py-2',
-                )}
-            >
-                {!editorLayoutHelpDismissed && (
-                    <div className="relative">
-                        <button
-                            type="button"
-                            aria-label={taskEditorLayoutHelpLabel}
-                            aria-expanded={editorLayoutHelpOpen}
-                            title={taskEditorLayoutHelpLabel}
-                            onClick={() => (editorLayoutHelpOpen ? closeEditorLayoutHelp() : setEditorLayoutHelpOpen(true))}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                        >
-                            <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        {editorLayoutHelpOpen && (
-                            <div
-                                role="note"
-                                className="absolute bottom-9 left-0 z-30 w-72 rounded-md border border-border bg-popover px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg"
-                            >
-                                {taskEditorLayoutHelpText}
-                            </div>
-                        )}
-                    </div>
-                )}
-                {editStatus === 'reference' && (
-                    <button
-                        type="button"
-                        onClick={() => setField('status', 'next')}
-                        className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('reference.convertToAction')}
-                    </button>
-                )}
-                {onPromoteToProject && (
-                    <button
-                        type="button"
-                        onClick={onPromoteToProject}
-                        className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                        <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('task.createProjectFromTask')}
-                    </button>
-                )}
-                {onConvertToSection && (
-                    <button
-                        type="button"
-                        onClick={onConvertToSection}
-                        className="inline-flex items-center gap-1.5 rounded border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                        <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
-                        {t('task.convertToSection')}
-                    </button>
-                )}
-                {onDeleteTask && (
-                    <button
-                        type="button"
-                        onClick={onDeleteTask}
-                        className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors"
-                    >
-                        <Trash2 className="w-3 h-3" aria-hidden="true" />
-                        {t('common.delete')}
-                    </button>
-                )}
-                <div className="flex flex-wrap gap-2 ml-auto">
-                    <button
-                        disabled={isImportingFiles}
-                        type="submit"
-                        className={cn(
-                            'bg-primary text-primary-foreground hover:bg-primary/90',
-                            isModalEditor ? 'min-h-10 rounded-md px-4 py-2 text-sm' : 'rounded px-3 py-1.5 text-xs',
-                        )}
-                    >
-                        {t('common.save')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onCancel}
-                        className={cn(
-                            'bg-muted text-muted-foreground hover:bg-muted/80',
-                            isModalEditor ? 'min-h-10 rounded-md px-4 py-2 text-sm' : 'rounded px-3 py-1.5 text-xs',
-                        )}
-                    >
-                        {t('common.cancel')}
-                    </button>
-                </div>
-            </div>
+            {!isPaneEditor && actionsBar}
         </form>
     );
 }
