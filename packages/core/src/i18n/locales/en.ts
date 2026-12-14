@@ -423,7 +423,7 @@ export const en: Record<string, string> = {
     'task.descriptionCopied': "Description copied",
     'task.copyMenu': 'Copy…',
     'task.copyDetails': "Copy task details",
-        'task.copyTitle': 'Copy Title',
+        'task.copyTitle': 'Copy title',
         "task.copyTaskLink": "Copy Mindwtr link",
         "task.copyTaskId": "Copy task ID",
         "task.linkNotFound": "This task is not in this library. It may have been deleted or not synced to this device.",

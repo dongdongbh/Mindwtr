@@ -36,7 +36,7 @@ test('task titles copy from the menu and selection without replacing editor text
 
     await first.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Copy Title', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Copy title', exact: true }).click();
     await expect.poll(clipboard).toBe('First captured thought');
     await expect(page.getByText('Title copied', { exact: true })).toBeVisible();
 
@@ -94,7 +94,7 @@ test('Copy task details includes organizing fields and checklist while title cop
     await expect.poll(clipboard).toBe('  Check expiry first.\nKeep the backup.  ');
     await task.click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Copy…', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Copy Title', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Copy title', exact: true }).click();
     await expect.poll(clipboard).toBe('Renew certificate');
     await task.focus();
     await page.keyboard.press('Control+c');

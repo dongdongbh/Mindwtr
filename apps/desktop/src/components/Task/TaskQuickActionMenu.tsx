@@ -10,7 +10,7 @@ import {
     type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, CalendarClock, Check, ChevronRight, Copy, Flag, Folder, ListChecks, Pencil, Tag, Trash2 } from 'lucide-react';
+import { Calendar, CalendarClock, Check, ChevronRight, Copy, CopyPlus, Flag, Folder, ListChecks, Pencil, SkipForward, Tag, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
     formatTaskTokenInput,
@@ -104,6 +104,11 @@ export interface TaskQuickActionMenuProps {
         onSelect: () => void;
     }>;
 }
+
+const EXTRA_ACTION_ICONS: Record<string, ReactNode> = {
+    'skip-recurring-occurrence': <SkipForward className="h-4 w-4" />,
+    'cancel-task': <XCircle className="h-4 w-4" />,
+};
 
 const clamp = (value: number, min: number, max: number) => {
     if (max <= min) return min;
@@ -349,7 +354,7 @@ export function TaskQuickActionMenu({
     const dueLabel = tFallback(t, 'taskEdit.dueDateLabel', 'Due Date');
     const reviewLabel = tFallback(t, 'taskEdit.reviewDateLabel', 'Review Date');
     const copyMenuLabel = tFallback(t, 'task.copyMenu', 'Copy…');
-    const copyTitleLabel = tFallback(t, 'task.copyTitle', 'Copy Title');
+    const copyTitleLabel = tFallback(t, 'task.copyTitle', 'Copy title');
     const copyDescriptionLabel = tFallback(t, 'task.copyDescription', 'Copy description');
     const copyDetailsLabel = tFallback(t, 'task.copyDetails', 'Copy task details');
     const copyLinkLabel = tFallback(t, 'task.copyTaskLink', 'Copy Mindwtr link');
@@ -1196,7 +1201,7 @@ export function TaskQuickActionMenu({
                     showChevron: true,
                 })}
                 {renderMenuAction({
-                    icon: <Copy className="h-4 w-4" />,
+                    icon: <CopyPlus className="h-4 w-4" />,
                     label: duplicateLabel,
                     hotkey: mainHotkeys.get('duplicate'),
                     onClick: () => {
@@ -1215,6 +1220,7 @@ export function TaskQuickActionMenu({
                 })}
                 {extraActions.map((action) => renderMenuAction({
                     key: action.id,
+                    icon: EXTRA_ACTION_ICONS[action.id],
                     label: action.label,
                     hotkey: mainHotkeys.get(`extra:${action.id}`),
                     onClick: () => {

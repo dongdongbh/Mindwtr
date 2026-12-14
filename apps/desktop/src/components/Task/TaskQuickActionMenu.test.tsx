@@ -285,7 +285,7 @@ describe('TaskQuickActionMenu', () => {
         });
 
         it.each([
-            ['Copy…', 'Copy…', 'Copy Title'],
+            ['Copy…', 'Copy…', 'Copy title'],
             ['Contexts…', 'Contexts', 'task.aria.contexts'],
         ])('keeps a hovered %s panel open when its row is then clicked', (label, panelLabel, focusTarget) => {
             vi.useFakeTimers();
@@ -325,7 +325,7 @@ describe('TaskQuickActionMenu', () => {
             act(() => vi.advanceTimersByTime(250));
             expect(document.activeElement).toBe(copy);
             fireEvent.keyDown(copy, { key: 'ArrowRight' });
-            expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Copy Title' }));
+            expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Copy title' }));
         });
 
         it('preserves dirty date and context drafts when hovering other panels', () => {
@@ -411,8 +411,8 @@ describe('TaskQuickActionMenu', () => {
     it.each([
         ['Copy task details', 1, 'pointer'],
         ['Copy task details', 0, 'keyboard-or-assistive'],
-        ['Copy Title', 1, 'pointer'],
-        ['Copy Title', 0, 'keyboard-or-assistive'],
+        ['Copy title', 1, 'pointer'],
+        ['Copy title', 0, 'keyboard-or-assistive'],
         ['Copy Mindwtr link', 1, 'pointer'],
         ['Copy Mindwtr link', 0, 'keyboard-or-assistive'],
         ['Copy task ID', 1, 'pointer'],
@@ -437,7 +437,7 @@ describe('TaskQuickActionMenu', () => {
         } finally { vi.unstubAllGlobals(); }
     });
 
-    it('surfaces clipboard failure from Copy Title without a success toast', async () => {
+    it('surfaces clipboard failure from Copy title without a success toast', async () => {
         const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'));
         const showToast = vi.fn();
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
@@ -446,7 +446,7 @@ describe('TaskQuickActionMenu', () => {
         try {
             renderMenu();
             const copyMenu = openCopyMenu();
-            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' }));
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy title' }));
             await waitFor(() => expect(showToast).toHaveBeenCalledExactlyOnceWith('Could not copy task', 'error'));
         } finally {
             vi.unstubAllGlobals();
@@ -483,7 +483,7 @@ describe('TaskQuickActionMenu', () => {
         try {
             const props = renderMenu({ readOnly, task: { ...task, description: 'Do not copy this' } });
             const copyMenu = openCopyMenu();
-            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' }));
+            fireEvent.click(within(copyMenu).getByRole('menuitem', { name: 'Copy title' }));
             expect(writeText).toHaveBeenCalledExactlyOnceWith('Task');
             expect(props.onClose).toHaveBeenCalledOnce();
             expect(props.onUpdateTask).not.toHaveBeenCalled();
@@ -1272,7 +1272,7 @@ describe('TaskQuickActionMenu', () => {
         fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
 
         const submenu = screen.getByRole('menu', { name: 'Copy…' });
-        const copyTitle = within(submenu).getByRole('menuitem', { name: 'Copy Title' });
+        const copyTitle = within(submenu).getByRole('menuitem', { name: 'Copy title' });
         const copyDetails = within(submenu).getByRole('menuitem', { name: 'Copy task details' });
         const copyId = within(submenu).getByRole('menuitem', { name: 'Copy task ID' });
         expect(document.activeElement).toBe(copyTitle);
@@ -1586,6 +1586,19 @@ describe('TaskQuickActionMenu', () => {
             expect(props.onClose).toHaveBeenCalledTimes(1);
         });
 
+        it('gives every top-level item an icon, including skip and cancel', () => {
+            renderMenu({
+                extraActions: [
+                    { id: 'skip-recurring-occurrence', label: 'Skip this occurrence', onSelect: vi.fn() },
+                    { id: 'cancel-task', label: 'Cancel task', onSelect: vi.fn() },
+                ],
+            });
+            const menu = screen.getByRole('menu', { name: 'More options' });
+            for (const name of ['Duplicate', 'Skip this occurrence', 'Cancel task', 'Delete']) {
+                expect(within(menu).getByRole('menuitem', { name }).querySelector('svg')).not.toBeNull();
+            }
+        });
+
         it('shows unique underlined mnemonics on keyboard open while preserving accessible names', async () => {
             const user = userEvent.setup();
             const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1620,7 +1633,7 @@ describe('TaskQuickActionMenu', () => {
 
                 await user.keyboard('c');
                 const copyMenu = screen.getByRole('menu', { name: 'Copy…' });
-                expect(within(copyMenu).getByRole('menuitem', { name: 'Copy Title' })).toHaveAttribute('data-hotkey', 't');
+                expect(within(copyMenu).getByRole('menuitem', { name: 'Copy title' })).toHaveAttribute('data-hotkey', 't');
                 expect(copyMenu.querySelectorAll('span.underline')).toHaveLength(5);
 
                 await user.keyboard('t');
