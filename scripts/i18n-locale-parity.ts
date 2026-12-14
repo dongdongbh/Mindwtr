@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
-import { readFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname, join } from 'path';
 import { en } from '../packages/core/src/i18n/locales/en';
 import { LOCALES, isEnglishResidueChecked, isMixedEnglishChecked } from '../packages/core/src/i18n/i18n-locales';
 import {
@@ -13,6 +13,7 @@ import {
     quotedEnglishLabels,
 } from '../packages/core/src/i18n/locale-quality';
 import { i18nTemplateSlots } from '../packages/core/src/i18n/index';
+import { renderOsStringFiles } from './os-strings';
 
 type Dictionary = Record<string, string>;
 
@@ -22,6 +23,7 @@ const englishKeySet = new Set(englishKeys);
 
 const localeTargets = Object.entries(LOCALES).map(([locale, descriptor]) => ({
     locale,
+    file: descriptor.file,
     path: `packages/core/src/i18n/locales/${descriptor.file}.ts`,
 
     fullParity: descriptor.translatedKeyFloor === 'all',
@@ -82,12 +84,14 @@ function removeKeys(filePath: string, keys: Set<string>) {
 
 let problemCount = 0;
 const starterStringsByLocale = new Map<string, Dictionary>();
+const translationsByLocale = new Map<string, Dictionary>();
 
 for (const target of localeTargets) {
     const modulePath = join('..', target.path);
     const moduleExports = await import(modulePath);
     const dictionary = resolveDictionary(moduleExports);
     const localeKeys = new Set(Object.keys(dictionary));
+    translationsByLocale.set(target.file, dictionary);
 
     const unknownKeys = Object.keys(dictionary).filter((key) => !englishKeySet.has(key));
     const mirroredEnglishKeys = Object.keys(dictionary)
@@ -178,6 +182,17 @@ if (shouldFix) {
 } else if (readFileSync(STARTER_SEED_STRINGS_PATH, 'utf8') !== starterSeedStrings) {
     problemCount += 1;
     console.log(`${STARTER_SEED_STRINGS_PATH}: out of date — run bun run scripts/i18n-locale-parity.ts --fix`);
+}
+
+for (const [path, content] of renderOsStringFiles(translationsByLocale)) {
+    if (shouldFix) {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, content);
+        console.log(`${path}: regenerated`);
+    } else if (!existsSync(path) || readFileSync(path, 'utf8') !== content) {
+        problemCount += 1;
+        console.log(`${path}: out of date — run bun run scripts/i18n-locale-parity.ts --fix`);
+    }
 }
 
 if (problemCount > 0 && shouldCheck && !shouldFix) {

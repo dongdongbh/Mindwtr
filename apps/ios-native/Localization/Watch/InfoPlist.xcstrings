@@ -1,0 +1,149 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يسجّل Mindwtr ملاحظة صوتية قصيرة يحوّلها iPhone إلى مهمة في البريد الوارد."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr nahraje krátkou hlasovou poznámku, kterou váš iPhone přepíše na úkol ve schránce."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr optager en kort stemmenote, som din iPhone omskriver til en opgave i indbakken."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr nimmt eine kurze Sprachnotiz auf, die dein iPhone in eine Aufgabe im Eingang umwandelt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr graba una nota de voz breve que tu iPhone transcribe en una tarea de la bandeja de entrada."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr یک یادداشت صوتی کوتاه ضبط می‌کند که iPhone شما آن را به کاری در صندوق ورودی تبدیل می‌کند."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr enregistre une courte note vocale que votre iPhone transcrit en tâche dans la boîte de réception."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr एक छोटा वॉइस नोट रिकॉर्ड करता है, जिसे आपका iPhone इनबॉक्स के कार्य में बदल देता है।"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Mindwtr rövid hangjegyzetet rögzít, amelyet az iPhone feladattá alakít a Beérkezett elemek között."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr merekam catatan suara singkat yang ditranskripsikan iPhone Anda menjadi tugas di Kotak Masuk."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr registra una breve nota vocale che il tuo iPhone trascrive in un’attività nell’Inbox."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr は短いボイスメモを録音し、iPhone がインボックスのタスクに書き起こします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr는 짧은 음성 메모를 녹음하고, iPhone이 이를 수집함의 할 일로 받아씁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr neemt een korte spraaknotitie op die je iPhone omzet in een taak in de Inbox."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr nagrywa krótką notatkę głosową, którą Twój iPhone zamienia na zadanie w skrzynce odbiorczej."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Mindwtr grava uma nota de voz curta que seu iPhone transcreve em uma tarefa na caixa de entrada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr записывает короткую голосовую заметку, которую ваш iPhone превращает в задачу во «Входящих»."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr spelar in en kort röstanteckning som din iPhone skriver om till en uppgift i inkorgen."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr, iPhone'unuzun Gelen kutusunda bir göreve dönüştüreceği kısa bir sesli not kaydeder."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr записує коротку голосову нотатку, яку ваш iPhone перетворює на завдання у «Вхідних»."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr ghi một ghi chú giọng nói ngắn để iPhone của bạn chuyển thành nhiệm vụ trong Hộp thư đến."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr 会录制一段简短的语音笔记，由你的 iPhone 转写为收集箱中的任务。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr 會錄製一段簡短的語音筆記，由你的 iPhone 轉寫為收集箱中的任務。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

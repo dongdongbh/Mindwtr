@@ -73,6 +73,9 @@ export const allowedEnglishMirrorTerms = [
 
     'Windows Hello',
     'Touch ID',
+    'Face ID',
+    'iPhone',
+    'Watch',
     'Mac',
     'Apple Calendar',
     'Linux',
@@ -139,6 +142,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'tab.board',
         'taskEdit.details',
         'taskEdit.statusLabel',
+        'os.reminderIntent.standardList',
     ],
     es: [
 
@@ -179,11 +183,15 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.backupMobile.fileLabel',
         'pomodoro.phaseFocusShort',
         'taskEdit.checklist',
+        'os.reminderIntent.standardList',
     ],
     nl: [
         'sandbox.label',
 
         'list.countProjectSingular',
+        'os.phrase.open',
+        'os.widget.compact',
+        'os.watch.widgetName',
     ],
     ko: [
 
@@ -219,6 +227,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.localApiPort',
         'settings.emailCapturePort',
         'settings.appleRemindersImport.appleReminders',
+        'os.reminderIntent.standardList',
     ],
     da: [
 
@@ -270,6 +279,8 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'mindSweep.launchButton',
         'mindSweep.title',
         'shareCard.styleMinimal',
+        'os.intent.note',
+        'os.reminderIntent.standardList',
     ],
     fr: [
         'calendar.date',
@@ -301,6 +312,9 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'taskEdit.descriptionLabel',
         'taskEdit.tagsLabel',
         'taskEdit.timeSpentPlaceholder',
+        'os.intent.note',
+        'os.reminderIntent.standardList',
+        'os.widget.compact',
     ],
     hu: [
 
@@ -463,7 +477,7 @@ export const nativeEnglishHomographsByLocale: Record<string, readonly string[]> 
     da: ['at', 'for', 'over', 'under', 'her'],
 
 
-    hu: ['is', 'be'],
+    hu: ['is', 'be', 'on'],
 };
 
 
