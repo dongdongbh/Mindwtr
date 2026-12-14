@@ -10,6 +10,7 @@ import { Copy } from 'lucide-react';
 import { useLanguage } from '../contexts/language-context';
 import { cn } from '../lib/utils';
 import { InternalMarkdownLink, useInternalMarkdownLinkContext } from './InternalMarkdownLink';
+import { MarkdownTable, MarkdownTableCell, MarkdownTableHeaderCell } from './MarkdownTable';
 
 const BLANK_LINE_MARKER = '\u00A0';
 const BLANK_LINE_CLASS = 'mindwtr-markdown-blank-line';
@@ -202,17 +203,13 @@ export function RichMarkdown({ markdown, attachments }: { markdown: string; atta
                 blockquote: ({ className, ...props }: any) => (
                     <blockquote className={cn('border-l-2 border-primary/50 pl-3 italic my-1 text-muted-foreground/80', className)} {...props} />
                 ),
-                table: ({ className, ...props }: any) => (
-                    <div className="overflow-x-auto my-2">
-                        <table className={cn('min-w-full divide-y divide-border', className)} {...props} />
+                table: ({ node: _node, ...props }: any) => (
+                    <div className="my-2">
+                        <MarkdownTable {...props} />
                     </div>
                 ),
-                th: ({ className, ...props }: any) => (
-                    <th className={cn('px-2 py-1 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider bg-muted/50', className)} {...props} />
-                ),
-                td: ({ className, ...props }: any) => (
-                    <td className={cn('px-2 py-1 text-sm border-b border-border/50', className)} {...props} />
-                ),
+                th: ({ node: _node, ...props }: any) => <MarkdownTableHeaderCell {...props} />,
+                td: ({ node: _node, ...props }: any) => <MarkdownTableCell {...props} />,
                 input: ({ type, ...props }: any) => {
                     if (type === 'checkbox') {
                         return <input type="checkbox" className="mr-2 accent-primary" {...props} />;

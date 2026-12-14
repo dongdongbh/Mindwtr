@@ -3,6 +3,7 @@ import React from 'react';
 import { parseInlineMarkdown } from '@mindwtr/core';
 import { cn } from '../lib/utils';
 import { InternalMarkdownLink, type InternalMarkdownLinkContext, useInternalMarkdownLinkContext } from './InternalMarkdownLink';
+import { MarkdownTable, MarkdownTableCell, MarkdownTableHeaderCell } from './MarkdownTable';
 
 const TASK_LIST_RE = /^(\s*)(?:[-*+]\s+)?\[( |x|X)\]\s+(.+)$/;
 const BULLET_LIST_RE = /^(\s*)[-*+]\s+(.+)$/;
@@ -15,6 +16,55 @@ const getListIndentDepth = (indent: string): number => (
 );
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
 const HORIZONTAL_RULE_RE = /^(?:-{3,}|\*{3,}|_{3,})$/;
+const TABLE_DELIMITER_CELL_RE = /^:?-+:?$/;
+
+type TableAlignment = 'left' | 'center' | 'right' | undefined;
+
+function splitTableRow(line: string): string[] | null {
+    let row = line.trim();
+    if (!row.includes('|')) return null;
+    if (row.startsWith('|')) row = row.slice(1);
+    if (row.endsWith('|') && !row.endsWith('\\|')) row = row.slice(0, -1);
+    const cells: string[] = [];
+    let cell = '';
+    for (let index = 0; index < row.length; index += 1) {
+        const char = row[index];
+        if (char === '\\' && row[index + 1] === '|') {
+            cell += '|';
+            index += 1;
+        } else if (char === '|') {
+            cells.push(cell.trim());
+            cell = '';
+        } else {
+            cell += char;
+        }
+    }
+    cells.push(cell.trim());
+    return cells;
+}
+
+function parseTableAlignments(line: string): TableAlignment[] | null {
+    const cells = splitTableRow(line);
+    if (!cells || !cells.every((cell) => TABLE_DELIMITER_CELL_RE.test(cell))) return null;
+    return cells.map((cell) => {
+        const left = cell.startsWith(':');
+        const right = cell.endsWith(':');
+        if (left && right) return 'center';
+        if (right) return 'right';
+        return left ? 'left' : undefined;
+    });
+}
+
+function parseTableStart(lines: string[], index: number): { header: string[]; alignments: TableAlignment[] } | null {
+    const delimiter = lines[index + 1];
+    if (delimiter === undefined || !lines[index].includes('|') || !delimiter.includes('-')) return null;
+    const header = splitTableRow(lines[index]);
+    const alignments = parseTableAlignments(delimiter);
+    if (!header || !alignments || header.length !== alignments.length) return null;
+    return { header, alignments };
+}
+
+const tableCellStyle = (alignment: TableAlignment) => (alignment ? { textAlign: alignment } : undefined);
 
 function isBlockBoundary(line: string): boolean {
     const trimmed = line.trim();
@@ -221,8 +271,48 @@ export function Markdown({ markdown, className }: { markdown: string; className?
             continue;
         }
 
+        const table = parseTableStart(lines, i);
+        if (table) {
+            const start = i;
+            const rows: string[][] = [];
+            i += 2;
+            while (i < lines.length && lines[i].trim() && !isBlockBoundary(lines[i])) {
+                const cells = splitTableRow(lines[i]);
+                if (!cells) break;
+                rows.push(table.header.map((_, column) => cells[column] ?? ''));
+                i += 1;
+            }
+            blocks.push(
+                <MarkdownTable key={`table-${start}`}>
+                    <thead>
+                        <tr>
+                            {table.header.map((cell, column) => (
+                                <MarkdownTableHeaderCell key={column} style={tableCellStyle(table.alignments[column])}>
+                                    {renderInline(cell, { linkContext })}
+                                </MarkdownTableHeaderCell>
+                            ))}
+                        </tr>
+                    </thead>
+                    {rows.length > 0 && (
+                        <tbody>
+                            {rows.map((row, rowIndex) => (
+                                <tr key={rowIndex}>
+                                    {row.map((cell, column) => (
+                                        <MarkdownTableCell key={column} style={tableCellStyle(table.alignments[column])}>
+                                            {renderInline(cell, { linkContext })}
+                                        </MarkdownTableCell>
+                                    ))}
+                                </tr>
+                            ))}
+                        </tbody>
+                    )}
+                </MarkdownTable>
+            );
+            continue;
+        }
+
         const paragraph: string[] = [];
-        while (i < lines.length && lines[i].trim() && !isBlockBoundary(lines[i])) {
+        while (i < lines.length && lines[i].trim() && !isBlockBoundary(lines[i]) && !parseTableStart(lines, i)) {
             paragraph.push(lines[i]);
             i += 1;
         }

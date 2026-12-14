@@ -18,6 +18,14 @@ describe('RichMarkdown', () => {
         expect(screen.getByText('Body')).toBeInTheDocument();
     });
 
+    it('renders GFM tables in the shared scrollable table frame', () => {
+        const { container } = render(<RichMarkdown markdown={'| Day | Calories |\n| :--- | ---: |\n| Mon | 1800 |'} />);
+
+        expect(container.querySelector('[data-markdown-table]')).not.toBeNull();
+        expect(screen.getByRole('columnheader', { name: 'Calories' })).toHaveStyle({ textAlign: 'right' });
+        expect(screen.getByRole('cell', { name: 'Mon' })).toBeInTheDocument();
+    });
+
     it('preserves soft line breaks inside paragraphs', () => {
         render(<RichMarkdown markdown={'line 1\nline 2'} />);
 

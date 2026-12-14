@@ -1303,6 +1303,24 @@ describe('KeybindingProvider (vim)', () => {
         expect(document.activeElement).not.toBe(document.querySelector('[data-main-content]'));
     });
 
+    it('leaves Left and Right to a focused Markdown table so it scrolls sideways (#1680)', () => {
+        render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <ListWithFocusSelected />
+                    <div data-markdown-table tabIndex={0}><table><tbody><tr><td>wide</td></tr></tbody></table></div>
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+        const frame = document.querySelector('[data-markdown-table]') as HTMLElement;
+        frame.focus();
+
+        const results = ['ArrowRight', 'ArrowLeft'].map((key) => fireEvent.keyDown(frame, { key }));
+
+        expect(results).toEqual([true, true]);
+        expect(document.activeElement).toBe(frame);
+    });
+
     it('registered view: ArrowRight selects the first task and the next ArrowDown moves exactly one row (#890)', () => {
         render(
             <LanguageProvider>

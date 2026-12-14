@@ -104,6 +104,45 @@ describe('Markdown', () => {
         expect(container.querySelector('hr')).not.toBeNull();
     });
 
+    it('renders a GFM table with alignment, inline formatting, escaped pipes and padded rows', () => {
+        const { container, getByRole } = render(
+            <LanguageProvider>
+                <Markdown markdown={'Plan\n| Day | Calories | Note |\n| :--- | ---: | :---: |\n| Mon | **1800** | `a \\| b` |\n| Tue | 1700 |\nAfter'} />
+            </LanguageProvider>
+        );
+        const blocks = Array.from(container.firstElementChild?.children ?? []);
+        expect(blocks.map((block) => block.tagName)).toEqual(['P', 'DIV', 'P']);
+        expect(blocks[1]).toHaveAttribute('data-markdown-table');
+        const headers = Array.from(container.querySelectorAll('thead th')).map((th) => th.textContent);
+        expect(headers).toEqual(['Day', 'Calories', 'Note']);
+        const alignments = Array.from(container.querySelectorAll<HTMLElement>('thead th')).map((th) => th.style.textAlign);
+        expect(alignments).toEqual(['left', 'right', 'center']);
+        const rows = Array.from(container.querySelectorAll('tbody tr')).map((tr) => Array.from(tr.children).map((td) => td.textContent));
+        expect(rows).toEqual([['Mon', '1800', 'a | b'], ['Tue', '1700', '']]);
+        expect(container.querySelector('tbody strong')?.textContent).toBe('1800');
+        expect(container.querySelector('tbody code')?.textContent).toBe('a | b');
+        expect(getByRole('table')).toBeTruthy();
+    });
+
+    it('keeps table cell links on the internal link opener', () => {
+        const { getByRole } = render(
+            <LanguageProvider>
+                <Markdown markdown={'| Link |\n| --- |\n| [Docs](https://example.com) |'} />
+            </LanguageProvider>
+        );
+        expect(getByRole('link', { name: 'Docs' })).toHaveAttribute('title', 'https://example.com');
+    });
+
+    it('leaves pipe text without a delimiter row as a paragraph', () => {
+        const { container } = render(
+            <LanguageProvider>
+                <Markdown markdown={'a | b\nc | d'} />
+            </LanguageProvider>
+        );
+        expect(container.querySelector('table')).toBeNull();
+        expect(container.querySelector('p')?.textContent).toBe('a | b c | d');
+    });
+
     it('preserves intentional blank lines between blocks', () => {
         const { container } = render(
             <LanguageProvider>

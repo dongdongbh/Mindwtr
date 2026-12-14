@@ -1040,6 +1040,13 @@ export function KeybindingProvider({
                     }
                     return;
                 }
+                if (
+                    (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+                    && e.target instanceof HTMLElement
+                    && e.target.closest('[data-markdown-table]')
+                ) {
+                    return;
+                }
                 if (style !== 'emacs' && e.key === 'ArrowLeft') {
                     if (focusPreviousPane()) {
                         e.preventDefault();
