@@ -351,7 +351,7 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
                     FlowRow(Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         FocusChip(model, view, collapsed = false, locked = locked)
                         view.getJSONObject("due").child("time")?.let { time ->
-                            OptionChip(Lucide.Clock, null, time.getString("accessibilityLabel"), !locked, iconOnly = true,
+                            OptionChip(Lucide.Clock, time.getString("label"), time.getString("accessibilityLabel"), !locked,
                                 onLongClick = { editCapture(time.getJSONObject("clear")) }) { focusManager.clearFocus(); pickTime = true }
                         }
                         val contexts = view.getJSONObject("contexts")
@@ -553,8 +553,8 @@ internal fun PreviewStrip(entries: List<JSONObject>, modifier: Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RowScope.OptionChip(icon: ImageVector, label: String?, description: String, enabled: Boolean, collapsed: Boolean = false,
-                                iconOnly: Boolean = false, fill: Boolean = !collapsed && !iconOnly, iconTint: Color? = null, modifier: Modifier = Modifier,
+private fun RowScope.OptionChip(icon: ImageVector, label: String, description: String, enabled: Boolean, collapsed: Boolean = false,
+                                fill: Boolean = !collapsed, iconTint: Color? = null, modifier: Modifier = Modifier,
                                 onLongClick: () -> Unit, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val pill = RoundedCornerShape(999.dp)
@@ -564,7 +564,7 @@ private fun RowScope.OptionChip(icon: ImageVector, label: String?, description: 
         .semantics { contentDescription = description }.padding(horizontal = if (collapsed) 12.dp else 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = iconTint ?: c.text, modifier = Modifier.size(16.dp))
-        if (label != null) Text(label, style = rnText(12, if (collapsed) 700 else 600), color = c.text, textAlign = TextAlign.Center,
+        Text(label, style = rnText(12, if (collapsed) 700 else 600), color = c.text, textAlign = TextAlign.Center,
             maxLines = if (collapsed) 1 else 2, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -522,7 +522,7 @@ struct CaptureSheet: View {
         let priority = model.capture.object("priority")
         focusChip
         if !due.object("time").isEmpty {
-            optionChip("capture-due-time", label: due.object("time").text("accessibilityLabel"), text: nil,
+            optionChip("capture-due-time", label: due.object("time").text("accessibilityLabel"), text: due.object("time").text("label"),
                        action: { openDuePicker("time") }, reset: due.object("time").object("clear")) { AppIcon(name: "clock", size: 16) }
         }
         optionChip("capture-contexts", label: contexts.text("accessibilityLabel"), text: contexts.text("label"),
@@ -540,13 +540,13 @@ struct CaptureSheet: View {
         }
     }
 
-    private func optionChip<Icon: View>(_ identifier: String, label: String, text: String?, action: @escaping () -> Void,
+    private func optionChip<Icon: View>(_ identifier: String, label: String, text: String, action: @escaping () -> Void,
                                         reset: CoreObject, @ViewBuilder icon: () -> Icon) -> some View {
         let glyph = icon()
         return LongPressButton(identity: identifier, action: action, longPress: { Task { await model.editCapture(reset) } }) {
             HStack(spacing: 6) {
                 glyph
-                if let text { Text(text).rnFont(12, .semibold).lineLimit(2).multilineTextAlignment(.center) }
+                Text(text).rnFont(12, .semibold).lineLimit(2).multilineTextAlignment(.center)
             }
             .foregroundStyle(palette.text)
             .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
