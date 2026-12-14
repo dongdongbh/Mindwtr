@@ -34490,7 +34490,7 @@ extension FoundationUITests {
 
     func testTask503LargestRTLSelectionRemainsAccessibleAndNonMutating() throws {
         let app = try task503App("RTL", largest: true, language: "ar"); defer { app.terminate() }
-        XCTAssertEqual(app.buttons["trash-select-toggle"].label, "يختار")
+        XCTAssertEqual(app.buttons["trash-select-toggle"].label, "تحديد")
         task503SelectAll(app)
         XCTAssertEqual(app.buttons["trash-bulk-restore"].label, "استعادة")
         for id in ["trash-select-toggle", "trash-bulk-select-all", "trash-bulk-restore"] {
@@ -40257,7 +40257,7 @@ extension FoundationUITests {
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
         app.launchArguments = task192Arguments(seedLibrary(app, rowSwipeSeed(rtl: rtl)), rtl: rtl, largest: true)
         let labels = rtl
-            ? ["done": "منتهي", "focus": "ركز", "organize": "تنظم", "dates": "التواريخ…", "delete": "يمسح"]
+            ? ["done": "تم", "focus": "التركيز", "organize": "تنظيم", "dates": "التواريخ…", "delete": "حذف"]
             : ["done": "Done", "focus": "Focus", "organize": "Organize", "dates": "Dates…", "delete": "Delete"]
         func button(_ action: String, _ id: String) -> XCUIElement {
             app.buttons["task-swipe-" + action + "-" + id]

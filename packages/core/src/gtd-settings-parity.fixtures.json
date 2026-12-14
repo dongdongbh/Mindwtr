@@ -16200,7 +16200,7 @@
      "Gezeigt",
      "Bereich",
      "Gezeigt",
-     "Abschnitt",
+     "Projektabschnitt",
      "Versteckt",
      "Fälligkeitsdatum",
      "Gezeigt",
@@ -16291,12 +16291,12 @@
       false
      ],
      [
-      "Im Editor anzeigen: Abschnitt",
+      "Im Editor anzeigen: Projektabschnitt",
       false,
       false
      ],
      [
-      "Abschnitt|Versteckt",
+      "Projektabschnitt|Versteckt",
       false,
       false
      ],
@@ -16374,7 +16374,7 @@
      "Gezeigt",
      "Bereich",
      "Gezeigt",
-     "Abschnitt",
+     "Projektabschnitt",
      "Versteckt",
      "Fälligkeitsdatum",
      "Gezeigt",
@@ -16465,12 +16465,12 @@
       false
      ],
      [
-      "Im Editor anzeigen: Abschnitt",
+      "Im Editor anzeigen: Projektabschnitt",
       false,
       false
      ],
      [
-      "Abschnitt|Versteckt",
+      "Projektabschnitt|Versteckt",
       false,
       false
      ],

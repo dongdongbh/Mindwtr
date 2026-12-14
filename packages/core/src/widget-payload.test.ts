@@ -15,7 +15,7 @@ describe('Android quick capture destinations', () => {
     it('publishes localized creation choices and queue feedback without an Inbox-only placeholder', async () => {
         await loadTranslations('de');
         const labels = buildAndroidQuickCaptureLabels('de');
-        expect(labels.statusLabels).toEqual({ inbox: 'Eingang', next: 'Nächste Aktionen', waiting: 'Warten', someday: 'Irgendwann/Vielleicht' });
+        expect(labels.statusLabels).toEqual({ inbox: 'Eingang', next: 'Nächste Aktionen', waiting: 'Warten auf', someday: 'Irgendwann/Vielleicht' });
         expect(labels.statusLabel).toBe('Status');
         expect(labels.placeholder).not.toContain('Eingang');
         expect(buildAndroidQuickCaptureLabels('en').queued).toContain('will be added');
