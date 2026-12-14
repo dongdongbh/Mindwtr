@@ -17,7 +17,7 @@ final class HostMethodRegistryTests: XCTestCase {
             "calendarDelete", "calendarEventTaskCreate", "calendarPreference", "calendarSubscriptionAdd", "calendarSubscriptionSetting",
             "calendarUnschedule", "captureCopilotSubmit", "capturePicker", "captureLinesSubmit", "captureSubmit", "checklistReset", "checklistSave", "complete",
             "dataSetting", "deviceCalendarSetting", "doneTaskCompletedAtWrite", "doneTaskStatusWrite", "focusGroupWrite", "focusOrderWrite",
-            "focusSavedFilterWrite", "generalPreference", "gettingStarted", "gtdWorkflow", "inboxCommit", "inboxOrganizeDestinationCreateWrite",
+            "focusSavedFilterWrite", "focusSortWrite", "generalPreference", "gettingStarted", "gtdWorkflow", "inboxCommit", "inboxOrganizeDestinationCreateWrite",
             "inboxSkip", "inboxTasksAddTagWrite", "inboxTasksMoveWrite", "inboxTasksOrganizeWrite", "inboxTasksRemoveTagWrite", "inboxUndo",
             "inlineChecklistWrite", "iosAIGeminiThinkingBudget", "iosAIReasoningEffort", "iosAIRequestTimeout", "iosAITextConfiguration",
             "iosAITextConfigurationV2", "iosLinkTitleSetting", "iosLinkTitleWrite", "iosProjectRepeatWrite", "iosShortcutCaptureIngest", "iosSiriReminderApply", "iosWatchAudioIngest", "iosWatchIngest", "manageAreaCreate", "manageAreaDelete", "manageAreaEdit",

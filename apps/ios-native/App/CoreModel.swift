@@ -1119,6 +1119,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var focusGroupError: String?
     private var focusGroupRequest: String?
     private var focusGroupExpectedResult: CoreObject?
+    private var focusSortRequest: String?
+    private var focusSortExpectedResult: CoreObject?
     private(set) var taskFocusNotice: CoreObject = [:]
     private var taskFocusRequest: String?
     private var taskFocusExpectedID: String?
@@ -8587,7 +8589,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     selectedSurface = .focus
                     focusState = result.object("controls")
                 }
-            } else if ["taskFocusCommit", "focusGroupWrite", "focusOrderCommit"].contains(recovery.text("method")) {
+            } else if ["taskFocusCommit", "focusGroupWrite", "focusSortWrite", "focusOrderCommit"].contains(recovery.text("method")) {
                 selectedSurface = .focus
             } else if recovery.text("method") == "taskListSortWrite" {
                 selectedSurface = .reference
@@ -47299,6 +47301,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 await readFocus(ownsOperation: true)
                 return
             }
+            if let request = focusSortRequest {
+                let result: CoreObject
+                if let acknowledgment { result = try decode(acknowledgment) }
+                else { result = try await query("focusSortRetryOutcome", [request]) }
+                try acknowledgeFocusSort(result)
+                await readFocus(ownsOperation: true)
+                return
+            }
             if let request = taskFocusRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
@@ -47924,6 +47934,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if focusGroupRequest != nil {
                 await handleFocusGroupWriteError(error)
+                return
+            }
+            if focusSortRequest != nil {
+                await handleFocusSortWriteError(error)
                 return
             }
             if taskFocusRequest != nil {
@@ -49133,13 +49147,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func closeFocusPanel() {
-        guard !busy, !retryNeeded, focusGroupRequest == nil, !focusSavedFilterPresented else { return }
+        guard !busy, !retryNeeded, focusGroupRequest == nil, focusSortRequest == nil, !focusSavedFilterPresented else { return }
         focusPanel = ""
         closeFocusPicker()
     }
 
     func setFocusGroup(_ groupBy: String) async {
-        guard focusControlsEnabled, focusPanel == "view", focusGroupRequest == nil else { return }
+        guard focusControlsEnabled, focusPanel == "view", focusGroupRequest == nil, focusSortRequest == nil else { return }
         busy = true
         focusGroupError = nil
         defer { finishOperation() }
@@ -49185,6 +49199,65 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         focusGroupError = nil
         retryNeeded = false
         error = nil
+    }
+
+    func setFocusSort(_ sortBy: String) async {
+        guard focusControlsEnabled, focusPanel == "view", focusGroupRequest == nil, focusSortRequest == nil else { return }
+        busy = true
+        focusGroupError = nil
+        defer { finishOperation() }
+        do {
+            focusReadTask?.cancel()
+            focusGeneration += 1
+            await readFocus(ownsOperation: true)
+            guard focusCurrent else { throw CocoaError(.fileReadUnknown) }
+            let options = try await query("focusSortOptions", [try json(["controls": focusState])])
+            let controls = options.object("controls")
+            let expected = options.object("expected")
+            guard options.count == 4, !options.text("revision").isEmpty,
+                  !controls.isEmpty, expected.count == 2,
+                  expected["sortBy"] is String || expected["sortBy"] is NSNull,
+                  expected["updatedAt"] is String || expected["updatedAt"] is NSNull,
+                  options.objects("choices").contains(where: { $0.text("value") == sortBy }),
+                  try json(controls).utf8.elementsEqual(json(focusState).utf8) else {
+                throw CocoaError(.coderReadCorrupt)
+            }
+            var detached = controls
+            detached["savedFilterId"] = NSNull()
+            detached["sortBy"] = sortBy
+            focusSortExpectedResult = ["sortBy": sortBy, "controls": detached]
+            let request = try json(["requestId": UUID().uuidString.lowercased(), "controls": controls,
+                                    "sortBy": sortBy, "expected": expected])
+            focusSortRequest = request
+            try acknowledgeFocusSort(await query("focusSortWrite", [request]))
+            await readFocus(ownsOperation: true)
+        } catch { await handleFocusSortWriteError(error) }
+    }
+
+    private func acknowledgeFocusSort(_ result: CoreObject) throws {
+        guard focusSortRequest != nil, let expected = focusSortExpectedResult,
+              try json(result).utf8.elementsEqual(json(expected).utf8) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        focusState = result.object("controls")
+        focusLoadedDepth = [:]
+        focusCurrent = false
+        focusNeedsRead = true
+        focusSortRequest = nil
+        focusSortExpectedResult = nil
+        focusGroupError = nil
+        retryNeeded = false
+        error = nil
+    }
+
+    private func handleFocusSortWriteError(_ failure: Error) async {
+        if focusSortRequest != nil && isDefiniteRejection(failure) {
+            focusSortRequest = nil
+            focusSortExpectedResult = nil
+            retryNeeded = false
+            await readFocus(ownsOperation: true)
+        } else { retryNeeded = focusSortRequest != nil }
+        focusGroupError = label(retryNeeded ? "settings.feedback.saveFailed" : "settings.feedback.actionFailed")
     }
 
     private func handleFocusGroupWriteError(_ failure: Error) async {

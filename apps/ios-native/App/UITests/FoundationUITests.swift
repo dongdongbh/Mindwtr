@@ -11588,7 +11588,7 @@ final class FoundationUITests: XCTestCase {
         enabled(app.buttons["tab-focus"], timeout: 30)
         tap("tab-focus")
         tap("focus-view-options")
-        selected("focus-sort-default")
+        selected("focus-sort-created-desc")
         tap("focus-controls-close")
         tap("focus-filters-open")
         XCTAssertFalse(app.buttons["focus-filter-clear"].exists)

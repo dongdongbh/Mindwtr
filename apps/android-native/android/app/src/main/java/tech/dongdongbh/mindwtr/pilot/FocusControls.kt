@@ -412,7 +412,7 @@ private fun ViewOptionsSheet(model: InboxViewModel, controls: JSONObject) = with
             val sorts = sort.menuObjects("options")
             GrowingChipRows(sorts.size) { index ->
                 val option = sorts[index]
-                SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = idle) { edit(option.getJSONObject("edit")) }
+                SheetChip(option.getString("label"), option.getBoolean("selected"), false, enabled = idle) { sort(option.getString("value")) }
             }
             val grouping = view.getJSONObject("group")
             SheetLabel(grouping.getString("label"))

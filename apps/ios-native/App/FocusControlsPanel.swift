@@ -112,7 +112,8 @@ struct FocusControlsPanel: View {
                 ForEach(choices.indices, id: \.self) { index in
                     let item = choices[index]
                     chip(item.text("label"), selected: item.flag("selected"), id: "focus-sort-" + item.text("value"), fill: true) {
-                        apply(item.object("edit"))
+                        endInput()
+                        Task { await model.setFocusSort(item.text("value")) }
                     }
                 }
             }

@@ -303,6 +303,25 @@ describe('native host contract: Focus controls', () => {
             .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
+    it('saves a phone-picked Focus sort through the checked write, once per request, and refuses a stale or unoffered one (#1302)', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        const options = value(host.getFocusSortOptions({ controls: {} }));
+        expect(options.choices.find((choice) => choice.selected)?.value).toBe('default');
+        const request = { requestId: generateUUID(), controls: options.controls, sortBy: 'due' as const, expected: options.expected };
+        const written = value(await host.setFocusSortChecked(request));
+        expect(written).toEqual({ sortBy: 'due', controls: { ...options.controls, savedFilterId: null, sortBy: 'due' } });
+        expect(useTaskStore.getState().settings.gtd?.focusSortBy).toBe('due');
+        expect(value(await host.setFocusSortChecked(request))).toEqual(written);
+        expect(value(host.probeFocusSortOutcome(request))).toEqual(written);
+        expect(value(host.getFocus({ limit: 1, controls: {} })).controls.state.sortBy).toBe('due');
+
+        expect(await host.setFocusSortChecked({ ...request, requestId: generateUUID(), sortBy: 'start' }))
+            .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+        expect(useTaskStore.getState().settings.gtd?.focusSortBy).toBe('due');
+        expect(host.validateFocusSortWrite({ ...request, sortBy: 'completed' })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('keeps a read without controls flat after a stored grouping: each task once, sections and paging unchanged', async () => {
         freezeClock();
         const host = await openHost('base');

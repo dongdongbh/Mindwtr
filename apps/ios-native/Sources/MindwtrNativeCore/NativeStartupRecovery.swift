@@ -13,7 +13,7 @@ struct NativeStartupRecovery: Equatable {
         "calendarComposerCreateCommit", "calendarDeleteCommit", "calendarEventTaskCommit", "calendarSubscriptionAddCommit",
         "calendarSubscriptionSettingCommit", "calendarUnscheduleCommit", "checklistPreparedCommit", "dataSetting",
         "deviceCalendarSettingCommit", "doneTaskCompletedAtCommit", "doneTaskStatusCommit", "focusGroupWrite",
-        "focusOrderCommit", "focusSavedFilterCommit", "generalPreferenceCommit", "gettingStarted", "gtdWorkflowCommit",
+        "focusOrderCommit", "focusSavedFilterCommit", "focusSortWrite", "generalPreferenceCommit", "gettingStarted", "gtdWorkflowCommit",
         "inboxOrganizeDestinationCreateCommit", "inboxPreparedCommit", "inboxTasksAddTagCommit", "inboxTasksMoveCommit",
         "inboxTasksOrganizeCommit", "inboxTasksRemoveTagCommit", "inboxUndoCommit", "inlineChecklistCommit",
         "iosAIGeminiThinkingBudgetCommit", "iosAIReasoningEffortCommit", "iosAIRequestTimeoutCommit",
@@ -59,7 +59,7 @@ struct NativeStartupRecovery: Equatable {
         "referenceTaskDestinationCommit", "referenceProjectNextActionCommit", "doneTaskCompletedAtCommit",
         "archiveTaskCompletedAtCommit", "trashTaskRestoreCommit", "trashProjectRestoreCommit", "calendarComposerCreateCommit",
         "calendarComposerCommit", "calendarEventTaskCommit", "mindSweepCommit", "weeklyReviewProjectTaskCommit",
-        "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "focusGroupWrite", "deviceCalendarSettingCommit",
+        "inboxPreparedCommit", "inboxUndoCommit", "checklistPreparedCommit", "focusGroupWrite", "focusSortWrite", "deviceCalendarSettingCommit",
         "calendarSubscriptionSettingCommit", "calendarSubscriptionAddCommit",
     ]
 

@@ -5737,6 +5737,38 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(try json(retry), try json(detached))
     }
 
+    func testFocusSortPickedOnThePhoneIsSavedInSyncedSettingsAndSurvivesARestart() async throws {
+        try await seedCalendarPreferenceTask()
+        let core = host()
+        _ = try await core.start()
+        let tasks = try calendarPreferenceTasks()
+        let options = try object(await core.call("focusSortOptions", argumentsJSON: json([json(["controls": [String: Any]()])])))
+        let choices = try XCTUnwrap(options["choices"] as? [[String: Any]])
+        XCTAssertTrue(choices.contains { $0["value"] as? String == "due" })
+        XCTAssertEqual(choices.filter { $0["selected"] as? Bool == true }.count, 1)
+        let payload = try json([" \n" + json([
+            "requestId": UUID().uuidString.lowercased(), "controls": try XCTUnwrap(options["controls"]),
+            "sortBy": "due", "expected": try XCTUnwrap(options["expected"]),
+        ]) + "\n "])
+        let applied = try object(await core.call("focusSortWrite", argumentsJSON: payload))
+        XCTAssertEqual(applied["sortBy"] as? String, "due")
+        XCTAssertEqual((try XCTUnwrap(applied["controls"] as? [String: Any]))["sortBy"] as? String, "due")
+        XCTAssertEqual((try calendarPreferenceSettings()["gtd"] as? [String: Any])?["focusSortBy"] as? String, "due")
+        XCTAssertEqual(try calendarPreferenceTasks(), tasks)
+        let retry = try object(await core.call("focusSortRetryOutcome", argumentsJSON: payload))
+        XCTAssertEqual(try json(retry), try json(applied))
+        await core.close()
+
+        let reopened = host()
+        _ = try await reopened.start()
+        let fresh = try object(await reopened.call("focusSortOptions", argumentsJSON: json([json(["controls": [String: Any]()])])))
+        XCTAssertEqual((try XCTUnwrap(fresh["controls"] as? [String: Any]))["sortBy"] as? String, "due")
+        let bad = try json([json(["requestId": UUID().uuidString.lowercased(), "controls": [String: Any](), "sortBy": "title",
+                                  "expected": ["sortBy": "due", "updatedAt": NSNull()]] as [String: Any])])
+        await expectFailure("Focus sort") { _ = try await reopened.call("focusSortWrite", argumentsJSON: bad) }
+        await reopened.close()
+    }
+
     func testFocusGroupFailedCommitRetriesExactRequestAndColdFirstApply() async throws {
         try await seedCalendarPreferenceTask()
         let faults = HostIOFaults()

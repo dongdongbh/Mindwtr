@@ -1203,7 +1203,7 @@ const projectAttachmentInput = (json: string, withAttachmentId = false): { proje
     return input as { projectId: string; attachmentId?: string };
 };
 type MenuCommand = 'activateProject' | 'somedayMove' | 'somedayProjectMove' | 'taskDestinationMove' | 'taskDatesSave' | 'taskSwipeFocus' | 'taskRowChecklistEdit' | 'taskChecklistMove' | 'taskChecklistMoveUndo' | 'somedayUndo' | 'somedayTask' | 'somedaySection' | 'taskListSort' | 'archiveAction' | 'contextsAction' | 'trashAction' | 'reviewAction' | 'reviewTask' | 'calendarAction' | 'calendarCreate' | 'boardAction' | 'boardCreate'
-    | 'bulkAction' | 'focusGroup' | 'focusSave' | 'focusCriterion' | 'focusDelete' | 'focusMove' | 'focusReorder' | 'bulkCreate' | 'mindSweepAdd' | 'taskCompletedAt' | 'areaOrder' | 'areaColor' | 'areaRename' | 'projectNextAction' | 'savedSearchDelete' | 'savedSearchSort'
+    | 'bulkAction' | 'focusGroup' | 'focusSort' | 'focusSave' | 'focusCriterion' | 'focusDelete' | 'focusMove' | 'focusReorder' | 'bulkCreate' | 'mindSweepAdd' | 'taskCompletedAt' | 'areaOrder' | 'areaColor' | 'areaRename' | 'projectNextAction' | 'savedSearchDelete' | 'savedSearchSort'
     | 'generalSetting' | 'gtdSetting' | 'manageEditor' | 'manageDelete' | 'somedayRename' | 'somedayReorder' | 'somedayDelete' | 'dataSetting'
     | 'syncPreference' | 'setAISetting' | 'notificationsSetting' | 'calendarSetting' | SyncScreenCommand | AIScreenCommand | CalendarScreenCommand | AttachmentCommand | ProjectDetailCommand | TaskEditorCommand | DataCommand | StartupPromptCommand;
 
@@ -1850,6 +1850,7 @@ const MENU_COMMANDS: Record<MenuCommand, (input: never) => Reply | Promise<Reply
 
     bulkAction: (input) => contract.runBulkAction(input),
     focusGroup: (input) => contract.setFocusGroupBy(input),
+    focusSort: (input) => contract.setFocusSortBy(input),
     focusSave: (input) => contract.saveFocusFilter(input),
     focusCriterion: (input) => contract.removeFocusFilterCriterion(input),
     focusDelete: (input) => contract.deleteFocusFilter(input),
@@ -4758,6 +4759,18 @@ globalThis.MindwtrHost = {
     },
     focusGroupRetryOutcome(json: string): string {
         return submit(async () => { requireSaved(); return unwrap(contract.probeFocusGroupOutcome(JSON.parse(json))); });
+    },
+    focusSortOptions(json: string): string {
+        return submit(async () => { requireSaved(); return unwrap(contract.getFocusSortOptions(JSON.parse(json))); });
+    },
+    focusSortValidate(json: string): string {
+        return submit(async () => unwrap(contract.validateFocusSortWrite(JSON.parse(json))));
+    },
+    focusSortWrite(json: string): string {
+        return submit(async () => unwrap(await contract.setFocusSortChecked(JSON.parse(json))));
+    },
+    focusSortRetryOutcome(json: string): string {
+        return submit(async () => { requireSaved(); return unwrap(contract.probeFocusSortOutcome(JSON.parse(json))); });
     },
     projectFocusOptions(json: string): string {
         return submit(async () => {

@@ -250,6 +250,9 @@ class FocusModel(private val menu: MenuModel, private val saved: SavedStateHandl
     fun group(groupBy: String) = command("focusGroup", JSONObject().put("groupBy", groupBy))
 
 
+    fun sort(sortBy: String) = command("focusSort", JSONObject().put("sortBy", sortBy))
+
+
     fun save() {
         val open = dialog?.takeIf { it.optString("kind") == "save" } ?: return
         val name = open.optString("text")

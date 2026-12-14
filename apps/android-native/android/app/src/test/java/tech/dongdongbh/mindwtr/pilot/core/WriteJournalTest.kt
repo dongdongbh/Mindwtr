@@ -137,6 +137,15 @@ class WriteJournalTest {
     }
 
 
+    @Test fun aPickedFocusSortSurvivesAKillLikeTheGrouping() {
+        val dir = File(folder.root, "journal")
+        val sort = """{"sortBy":"due","controls":{},"requestId":"r-sort"}"""
+        open(dir).append("menuCommand", listOf("focusSort", sort))
+        val reopened = open(dir)
+        assertEquals(listOf("focusSort", sort), reopened.pending().single().args)
+    }
+
+
     @Test fun aJournalThatCannotBeListedRefusesToOpen() {
         val notADirectory = File(folder.root, "journal").apply { writeText("") }
         val refused = runCatching { open(notADirectory) }.exceptionOrNull()
