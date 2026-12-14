@@ -243,12 +243,14 @@ class MainActivity : FragmentActivity() {
                                 val adaptive = rememberAdaptiveWindow()
                                 val railed = adaptive.isExpanded
                                 val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                                val sheetFrame = moreSheetFrame(adaptive, tabBarHeight(navigation).value)?.let { it.copy(left = it.left - adaptive.insets.left) }
+                                val placement = if (railed) rememberRailPlacement() else RailPlacement(desktopWindow = false, desktopPointer = false)
+                                val sheetFrame = moreSheetFrame(adaptive, tabBarHeight(navigation).value, placement.itemsAtTop)
+                                    ?.let { it.copy(left = it.left - adaptive.insets.left, top = it.top?.minus(adaptive.insets.top)) }
                                 Box(Modifier.weight(1f)) {
                                     val quick = screen == Screen.Projects && menu.quickView != "projects"
                                     val projectOpen = screen == Screen.Projects && openProjectId != null && !quick
                                     Row(Modifier.fillMaxSize()) {
-                                        if (railed && !projectOpen) TabRail(model, adaptive)
+                                        if (railed && !projectOpen) TabRail(model, adaptive, placement)
                                         Column(Modifier.weight(1f)) {
                                             if (!projectOpen) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
 
@@ -493,14 +495,16 @@ private fun TabBar(model: InboxViewModel) {
 
 
 @Composable
-private fun TabRail(model: InboxViewModel, adaptive: AdaptiveWindow) {
+private fun TabRail(model: InboxViewModel, adaptive: AdaptiveWindow, placement: RailPlacement) {
     val c = LocalTheme.current.colors
     val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val pane = adaptive.navigationFrame.takeIf { adaptive.activeFeature?.vertical == false }
+    LaunchedEffect(placement) { logRailPlacement(model, placement) }
     Column(Modifier.width(adaptive.navigationWidth.dp)
         .then(pane?.let { Modifier.padding(top = (it.y - adaptive.insets.top).dp).height(it.height.dp) } ?: Modifier.fillMaxHeight())
         .background(c.cardBg).railEdge(c.border).padding(start = 8.dp, end = 8.dp, bottom = 16.dp + if (pane == null) navigation else 0.dp)
-        .testTag("tab-rail"), verticalArrangement = Arrangement.Bottom) {
+        .padding(top = if (placement.itemsAtTop) 8.dp else 0.dp)
+        .testTag("tab-rail"), verticalArrangement = if (placement.itemsAtTop) Arrangement.Top else Arrangement.Bottom) {
         RailSlot(2.dp) { TabItem(model, Screen.Focus, Lucide.Target) }
         RailSlot(2.dp) { TabItem(model, Screen.Inbox, Lucide.Inbox) }
         RailSlot(6.dp) { CaptureButton(model) }

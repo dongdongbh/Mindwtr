@@ -127,6 +127,7 @@ fun MoreSheet(model: InboxViewModel) = with(model.menu) {
         val shape = if (frame == null) RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp) else RoundedCornerShape(24.dp)
         Column(
             (if (frame == null) Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = (height * 0.82f).dp)
+            else if (frame.top != null) Modifier.align(AbsoluteAlignment.TopLeft).absolutePadding(left = frame.left.dp, top = frame.top.dp).width(frame.width.dp).heightIn(max = frame.maxHeight.dp)
             else Modifier.align(AbsoluteAlignment.BottomLeft).absolutePadding(left = frame.left.dp, bottom = frame.bottom.dp).width(frame.width.dp).heightIn(max = frame.maxHeight.dp))
                 .offset { IntOffset(0, offset.value.roundToInt()) }
                 .draggable(

@@ -2454,9 +2454,11 @@ for (const bar of [tabBar, tabRail]) {
     assert.deepEqual([...bar.matchAll(/TabItem\(model, Screen\.(\w+)|CaptureButton\(model\)|MenuTab\(model\)/g)]
         .map(([whole, tab]) => tab ?? (whole.startsWith('Capture') ? 'capture' : 'menu')), ['Focus', 'Inbox', 'capture', 'Projects', 'menu']);
 }
-assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)[\s\S]*?if \(!railed && !projectOpen\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
+assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive, placement\)[\s\S]*?if \(!railed && !projectOpen\) Box\([\s\S]*?\{ TabBar\(model\) \}[\s\S]*?if \(menu\.sheet && railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides sheetFrame\) \{ MoreSheet\(model\) \}/,
     'a window 840 dp or wider swaps the bottom tabs for RN\'s side rail, and the More sheet floats over it');
-assert.match(tabRail, /Column\(Modifier\.width\(adaptive\.navigationWidth\.dp\)[\s\S]*?\.padding\(start = 8\.dp, end = 8\.dp, bottom = 16\.dp \+ if \(pane == null\) navigation else 0\.dp\)[\s\S]*?verticalArrangement = Arrangement\.Bottom/, 'RN\'s rail: 8 dp sides, 16 dp bottom, items at the bottom');
+assert.match(tabRail, /Column\(Modifier\.width\(adaptive\.navigationWidth\.dp\)[\s\S]*?\.padding\(start = 8\.dp, end = 8\.dp, bottom = 16\.dp \+ if \(pane == null\) navigation else 0\.dp\)[\s\S]*?\.padding\(top = if \(placement\.itemsAtTop\) 8\.dp else 0\.dp\)[\s\S]*?verticalArrangement = if \(placement\.itemsAtTop\) Arrangement\.Top else Arrangement\.Bottom/, 'RN\'s rail: 8 dp sides, 16 dp bottom, items at the bottom; a desktop window or mouse puts them at the top (#1672)');
+assert.match(activity, /val placement = if \(railed\) rememberRailPlacement\(\) else RailPlacement\(desktopWindow = false, desktopPointer = false\)\s*val sheetFrame = moreSheetFrame\(adaptive, tabBarHeight\(navigation\)\.value, placement\.itemsAtTop\)/, 'the rail and the More sheet share one placement from the window and the pointer devices');
+assert.match(source('MoreSheet.kt'), /else if \(frame\.top != null\) Modifier\.align\(AbsoluteAlignment\.TopLeft\)\.absolutePadding\(left = frame\.left\.dp, top = frame\.top\.dp\)/, 'with the rail items at the top, the More card opens at the top beside them (#1672)');
 assert.match(activity, /Row\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.offset\(y = barLift\)/, 'RN\'s rail items are 64 dp tall');
 assert.match(source('AdaptiveWindow.kt'), /const val EXPANDED_NAV_MIN_WIDTH = 840f\nconst val EXPANDED_NAV_MIN_USABLE_HEIGHT = 480f\nconst val EXPANDED_CONTENT_MIN_WIDTH = 600f/, 'RN\'s adaptive-window breakpoints');
 assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max = \(height \* 0\.82f\)\.dp\)/, 'below 840 dp the More sheet stays full width');
@@ -10991,7 +10993,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(rnDetail, /Platform\.OS === 'ios' \? 'pageSheet' : 'fullScreen'/, 'RN opens project detail as a full-screen modal on Android');
     assert.match(rnDetail, /\['top', 'left', 'right', 'bottom'\] as const/, 'RN pads the full-screen project above the navigation bar');
     assert.match(activity, /val projectOpen = screen == Screen\.Projects && openProjectId != null && !quick/);
-    assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive\)/, 'an open project hides the tab rail, as RN\'s full-screen modal covers it');
+    assert.match(activity, /if \(railed && !projectOpen\) TabRail\(model, adaptive, placement\)/, 'an open project hides the tab rail, as RN\'s full-screen modal covers it');
     assert.match(activity, /if \(!railed && !projectOpen\) Box\([\s\S]{0,400}?\{ TabBar\(model\) \}/, 'an open project hides the bottom tab bar, as RN\'s full-screen modal covers it');
     assert.match(activity, /internal fun tabContentNeedsNavigationBarPadding\(railed: Boolean, projectOpen: Boolean\): Boolean = railed && !projectOpen/);
     assert.match(activity, /Box\(Modifier\.weight\(1f\)\.fillMaxWidth\(\)\.background\(c\.bg\)\.then\(if \(tabContentNeedsNavigationBarPadding\(railed, projectOpen\)\) Modifier\.navigationBarsPadding\(\) else Modifier\)\.clipToBounds\(\)\)/,

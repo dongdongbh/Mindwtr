@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: in desktop mode (a floating window on Android desktop windowing, DeX or Samsung pop-up view) or with a mouse or touchpad connected, the side rail's Focus, Inbox, Capture, quick-access and Menu buttons now sit at the top, like the desktop app's sidebar, and Menu opens its card at the top beside them. On a touch tablet they stay at the bottom, within reach of your thumb (#1672).
 - Desktop: each person now has a page. Open it from the task count in Settings › Manage › People, or from the person button on a heading in Waiting For grouped by People. The page lists what you are waiting for from that person, longest wait first, and what you want to discuss with them: their Next Actions and Inbox items. All tasks opens the full search for that person, finished tasks included.
 - Desktop: every Waiting For task shows how long you have been waiting, for example "Waiting since 12/1/2026 · 12 days". The count starts on the day the task moved to Waiting For, not on the day you created it, and it shows even when Show task age is off. A task that was already waiting before this version counts from the day it was created.
 - MCP, Local API and self-hosted Cloud: a task now records when it moved to Waiting For, in a read-only `waitingSince` field. Moving it to another active list clears the field; completing it keeps the date, so Undo or reopening it to Waiting For continues the same wait. Tasks read through the MCP tools and the APIs include it.

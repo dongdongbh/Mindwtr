@@ -316,6 +316,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'sentRows', 'totalRows', 'deletedRows', 'purgedGoneRows', 'vanishedLiveRows',
     'retryAfterMs', 'nextRetryMs', 'baselineTrimmed', 'readPosition',
     'panel', 'focusLanded', 'focusTo', 'afterMs',
+    'itemsAtTop', 'desktopWindow', 'desktopPointer',
 ];
 
 describe('release diagnostics field names', () => {

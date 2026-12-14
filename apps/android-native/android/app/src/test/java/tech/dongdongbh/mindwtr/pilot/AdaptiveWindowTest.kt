@@ -106,4 +106,11 @@ class AdaptiveWindowTest {
         assertEquals(MoreSheetFrame(bottom = 12f, left = 100f, maxHeight = 676f, width = 420f), moreSheetFrame(resolveAdaptiveWindow(1000f, 700f), 66f))
         assertEquals(480f, moreSheetFrame(resolveAdaptiveWindow(1000f, 700f, rtl = true), 66f)!!.left)
     }
+
+    @Test fun withRailItemsAtTheTopTheMoreSheetOpensAtTheTopBesideTheRail() {
+        assertEquals(MoreSheetFrame(bottom = 12f, left = 100f, maxHeight = 676f, width = 420f, top = 12f),
+            moreSheetFrame(resolveAdaptiveWindow(1000f, 700f), 66f, railItemsAtTop = true))
+        assertEquals(36f, moreSheetFrame(resolveAdaptiveWindow(1000f, 700f, insets = WindowEdges(top = 24f)), 66f, railItemsAtTop = true)!!.top)
+        assertNull(moreSheetFrame(resolveAdaptiveWindow(1000f, 700f), 66f)!!.top)
+    }
 }

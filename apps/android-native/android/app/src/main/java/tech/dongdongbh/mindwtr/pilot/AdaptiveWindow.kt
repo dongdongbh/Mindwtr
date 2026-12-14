@@ -57,7 +57,7 @@ data class AdaptiveWindow(
     val foregroundFrame: WindowFrame,
 )
 
-data class MoreSheetFrame(val bottom: Float, val left: Float, val maxHeight: Float, val width: Float)
+data class MoreSheetFrame(val bottom: Float, val left: Float, val maxHeight: Float, val width: Float, val top: Float? = null)
 
 
 private fun intersectionArea(feature: FoldFeature, width: Float, height: Float): Float {
@@ -150,7 +150,7 @@ fun insideFrame(bounds: WindowFrame, frame: WindowFrame) = WindowEdges(
     left = max(0f, frame.x - bounds.x),
 )
 
-fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float): MoreSheetFrame? {
+fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float, railItemsAtTop: Boolean = false): MoreSheetFrame? {
     if (!layout.isExpanded && layout.activeFeature == null) return null
     val frame = layout.navigationActionFrame
     val overlayBottom = max(0f, layout.height - if (layout.isExpanded) 0f else tabBarHeight)
@@ -162,7 +162,8 @@ fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float): MoreSheetFrame?
     val maxLeft = max(minLeft, frame.x + frame.width - width - 12f)
     val triggerOnRight = if (layout.isExpanded) layout.railOnRight else !layout.railOnRight
     val preferredLeft = if (!triggerOnRight) frame.x + layout.navigationWidth + 12f else frame.x + frame.width - layout.navigationWidth - width - 12f
-    return MoreSheetFrame(max(12f, overlayBottom - availableBottom), max(minLeft, min(maxLeft, preferredLeft)), max(0f, availableBottom - availableTop), width)
+    return MoreSheetFrame(max(12f, overlayBottom - availableBottom), max(minLeft, min(maxLeft, preferredLeft)), max(0f, availableBottom - availableTop), width,
+        availableTop.takeIf { railItemsAtTop && layout.isExpanded })
 }
 
 
