@@ -750,6 +750,7 @@ export const svOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'på {{days}}',
         'recurrence.onlyInMonths': 'Bara under dessa månader',
         'recurrence.summaryOnlyInMonths': 'Bara i {{months}}',
+        'recurrence.lastMonthHint': 'Minst en månad måste vara vald. Avmarkera rutan för att upprepa varje månad.',
         'recurrence.onDayOfMonth': 'Dag {day}',
         'recurrence.lastDay': 'Sista dagen',
         'recurrence.lastDayOfMonth': 'Sista dagen i månaden',

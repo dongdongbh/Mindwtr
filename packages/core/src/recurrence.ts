@@ -162,7 +162,7 @@ const normalizeRecurrenceMonths = (months?: readonly (string | number)[] | null)
         .map((month) => Number(month))
         .filter((month) => Number.isInteger(month) && month >= 1 && month <= 12);
     const unique = Array.from(new Set(valid)).sort((a, b) => a - b);
-    return unique.length > 0 ? unique : undefined;
+    return unique.length > 0 && unique.length < 12 ? unique : undefined;
 };
 
 const normalizeAnchorDay = (value: unknown): number | undefined => {
@@ -972,7 +972,18 @@ function nextMonthlyByMonthDay(base: Date, byMonthDay: number[], interval: numbe
     return addMonths(base, safeInterval);
 }
 
-const MONTH_LIMITED_MAX_STEPS = 4000;
+const MONTH_LIMITED_MAX_DAY_OR_WEEK_STEPS = 4000;
+const MONTH_LIMITED_MAX_MONTH_STEPS = 336;
+const MONTH_LIMITED_MAX_YEARS = 28;
+
+const greatestCommonDivisor = (left: number, right: number): number => (
+    right === 0 ? left : greatestCommonDivisor(right, left % right)
+);
+
+const canReachChosenMonthByInterval = (fromMonthIndex: number, interval: number, months: number[]): boolean => {
+    const cycle = greatestCommonDivisor(Math.max(1, interval), 12);
+    return months.some((month) => (((month - 1 - fromMonthIndex) % cycle) + cycle) % cycle === 0);
+};
 
 function nextYearlyByMonth(base: Date, months: number[], interval: number, anchorDay: number): Date {
     const safeInterval = interval > 0 ? interval : 1;
@@ -1006,22 +1017,32 @@ function nextIsoFrom(
     const effectiveByDay = byDay && byDay.length > 0 ? byDay : undefined;
     const effectiveByMonthDay = byMonthDay && byMonthDay.length > 0 ? byMonthDay : undefined;
     const effectiveAnchorDay = anchorDay ?? formatBase.getDate();
-    const stepFrom = (from: Date): Date => (
+    const stepFrom = (from: Date, by: number = interval): Date => (
         rule === 'weekly' && effectiveByDay
-            ? nextWeeklyByDay(from, effectiveByDay, interval, weekStart)
+            ? nextWeeklyByDay(from, effectiveByDay, by, weekStart)
             : rule === 'monthly' && effectiveByDay
-                ? nextMonthlyByDay(from, effectiveByDay, interval, bySetPos)
+                ? nextMonthlyByDay(from, effectiveByDay, by, bySetPos)
                 : rule === 'monthly' && effectiveByMonthDay
-                    ? nextMonthlyByMonthDay(from, effectiveByMonthDay, interval, bySetPos)
-                    : addInterval(from, rule, interval, effectiveAnchorDay)
+                    ? nextMonthlyByMonthDay(from, effectiveByMonthDay, by, bySetPos)
+                    : addInterval(from, rule, by, effectiveAnchorDay)
     );
     const months = byMonth && byMonth.length > 0 ? byMonth : undefined;
     let nextDate = months && rule === 'yearly'
         ? nextYearlyByMonth(base, months, interval, effectiveAnchorDay)
         : stepFrom(base);
-    if (months && rule !== 'yearly') {
+    const jumpToChosenMonths = months && rule === 'monthly'
+        && (interval <= 1 || !canReachChosenMonthByInterval(base.getMonth(), interval, months));
+    if (months && jumpToChosenMonths) {
+        for (let jumps = 0; !months.includes(nextDate.getMonth() + 1); jumps += 1) {
+            if (jumps >= MONTH_LIMITED_MAX_YEARS * months.length) return undefined;
+            const nextMonth = months.find((month) => month > nextDate.getMonth() + 1);
+            const targetYear = nextDate.getFullYear() + (nextMonth ? 0 : 1);
+            nextDate = stepFrom(buildDateWithTime(targetYear, (nextMonth ?? months[0]) - 1, 0, base), 1);
+        }
+    } else if (months && rule !== 'yearly') {
+        const maxSteps = rule === 'monthly' ? MONTH_LIMITED_MAX_MONTH_STEPS : MONTH_LIMITED_MAX_DAY_OR_WEEK_STEPS;
         for (let steps = 0; !months.includes(nextDate.getMonth() + 1); steps += 1) {
-            if (steps >= MONTH_LIMITED_MAX_STEPS) return undefined;
+            if (steps >= maxSteps) return undefined;
             nextDate = stepFrom(nextDate);
         }
     }
@@ -1181,7 +1202,7 @@ function projectStrictIsoFrom(
 ): ProjectedIsoResult {
     const parsedBase = safeParseDate(baseIso);
     const safeInterval = interval > 0 ? interval : 1;
-    const hasComplexCalendarRule = Boolean(byDay?.length) || Boolean(byMonthDay?.length) || Boolean(byMonth?.length);
+    const hasComplexCalendarRule = Boolean(byDay?.length) || Boolean(byMonthDay?.length);
     let skippedSteps = 0;
     let fastForwardedBaseIso = baseIso;
 

@@ -830,6 +830,7 @@ export const itOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'il {{days}}',
         'recurrence.onlyInMonths': 'Solo in questi mesi',
         'recurrence.summaryOnlyInMonths': 'Solo nei mesi: {{months}}',
+        'recurrence.lastMonthHint': 'Resta selezionato almeno un mese. Deseleziona la casella per ripetere ogni mese.',
         'recurrence.onDayOfMonth': 'Giorno {day}',
     "recurrence.lastDay": "Ultimo giorno",
     "recurrence.lastDayOfMonth": "Ultimo giorno del mese",

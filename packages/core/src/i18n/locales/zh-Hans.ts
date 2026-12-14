@@ -777,6 +777,7 @@ export const zhHans: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}}',
         'recurrence.onlyInMonths': '仅在这些月份',
         'recurrence.summaryOnlyInMonths': '仅在 {{months}}',
+        'recurrence.lastMonthHint': '至少保留一个月份。取消勾选即可每个月都重复。',
         'recurrence.onDayOfMonth': '每月第{day}天',
         'recurrence.lastDay': '最后一天',
         'recurrence.lastDayOfMonth': '每月最后一天',

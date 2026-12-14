@@ -637,6 +637,7 @@ export const frOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'le {{days}}',
         'recurrence.onlyInMonths': 'Uniquement ces mois-ci',
         'recurrence.summaryOnlyInMonths': 'Uniquement en {{months}}',
+        'recurrence.lastMonthHint': 'Au moins un mois reste choisi. Décochez la case pour répéter tous les mois.',
         'recurrence.onDayOfMonth': 'Jour {day}',
         'recurrence.onNthWeekday': 'Le {ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': 'Rang',

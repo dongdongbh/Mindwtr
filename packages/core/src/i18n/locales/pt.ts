@@ -560,6 +560,7 @@ export const ptOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'em {{days}}',
         'recurrence.onlyInMonths': 'Apenas nestes meses',
         'recurrence.summaryOnlyInMonths': 'Apenas em {{months}}',
+        'recurrence.lastMonthHint': 'Pelo menos um mês fica selecionado. Desmarque a caixa para repetir em todos os meses.',
         'recurrence.onDayOfMonth': 'Dia {day}',
         'recurrence.onNthWeekday': 'O {ordinal} {weekday}',
         'recurrence.ordinal.first': 'Primeiro',

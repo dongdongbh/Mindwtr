@@ -491,7 +491,7 @@ export function canLimitRecurrenceMonths(recurrence: RecurrenceRule | ''): recur
 
 
 export function getTaskDraftRecurrenceMonths(recurrence: RecurrenceRule | '', rrule: string): number[] {
-    return canLimitRecurrenceMonths(recurrence) ? parseRRuleString(rrule).byMonth ?? [] : [];
+    return recurrence ? parseRRuleString(rrule).byMonth ?? [] : [];
 }
 
 
@@ -630,7 +630,7 @@ export function editTaskDraftRecurrence(
         case 'until':
             return build(rule, { count: undefined, until: edit.date });
         case 'months':
-            return canLimitRecurrenceMonths(rule) ? build(rule, { byMonth: edit.months }) : current;
+            return build(rule, { byMonth: edit.months });
         case 'strategy':
             return build(
                 rule,

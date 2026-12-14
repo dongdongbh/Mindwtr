@@ -753,6 +753,7 @@ export const faOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'در {{days}}',
         'recurrence.onlyInMonths': 'فقط در این ماه‌ها',
         'recurrence.summaryOnlyInMonths': 'فقط در {{months}}',
+        'recurrence.lastMonthHint': 'دست‌کم یک ماه باید بماند. برای تکرار در همه ماه‌ها، تیک گزینه را بردارید.',
         'recurrence.onDayOfMonth': 'روز {day}',
         'recurrence.lastDay': 'آخرین روز',
         'recurrence.lastDayOfMonth': 'آخرین روز ماه',

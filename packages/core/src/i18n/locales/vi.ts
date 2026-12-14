@@ -674,6 +674,7 @@ export const viOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'vào {{days}}',
         'recurrence.onlyInMonths': 'Chỉ trong các tháng này',
         'recurrence.summaryOnlyInMonths': 'Chỉ trong {{months}}',
+        'recurrence.lastMonthHint': 'Cần giữ ít nhất một tháng. Bỏ chọn ô để lặp lại mỗi tháng.',
         'recurrence.onDayOfMonth': 'Ngày {day}',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinalSelectLabel': 'Thứ tự lặp lại',

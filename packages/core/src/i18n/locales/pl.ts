@@ -562,6 +562,7 @@ export const plOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': 'w {{days}}',
         'recurrence.onlyInMonths': 'Tylko w tych miesiącach',
         'recurrence.summaryOnlyInMonths': 'Tylko w miesiącach: {{months}}',
+        'recurrence.lastMonthHint': 'Musi zostać co najmniej jeden miesiąc. Odznacz pole, aby powtarzać w każdym miesiącu.',
         'recurrence.onDayOfMonth': 'Dzień {day}',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinal.first': 'Pierwszy',

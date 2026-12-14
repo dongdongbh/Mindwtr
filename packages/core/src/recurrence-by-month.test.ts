@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { safeParseDate } from './date';
 import {
     buildRRuleString,
+    getRecurringTaskPreviewDate,
     createNextRecurringTask,
     createProjectedRecurringTask,
     editRRuleString,
@@ -18,6 +19,7 @@ import {
     toggleRecurrenceMonth,
     type TaskDraftRecurrence,
 } from './task-editor-schedule';
+import { getLocalizedMonthLabel } from './recurrence-constants';
 import { applyTaskUpdates } from './store-helpers';
 import { createTaskDraft, setTaskDraftField, taskDraftToUpdatePatch } from './task-draft';
 import type { Recurrence, Task } from './types';
@@ -217,12 +219,12 @@ describe('recurrence limited to chosen months (#1664)', () => {
     it('ends the series instead of failing when no chosen month can be reached', () => {
         const task = buildTask({
             name: 'unreachable',
-            recurrence: { rule: 'monthly', rrule: 'FREQ=MONTHLY;INTERVAL=2;BYMONTH=1,3,5,7,9,11' },
-            anchorDay: '2027-02-10',
+            recurrence: { rule: 'monthly', rrule: 'FREQ=MONTHLY;BYMONTHDAY=30;BYMONTH=2' },
+            anchorDay: '2027-01-30',
             nextDay: '',
         }, 'strict', 'due-only', 'date-only');
-        expect(createNextRecurringTask(task, '2027-02-10T10:00:00', 'next')).toBeNull();
-        expect(createProjectedRecurringTask({ ...task, showFutureRecurrence: true }, '2027-02-10T10:00:00')).toBeNull();
+        expect(createNextRecurringTask(task, '2027-01-30T10:00:00', 'next')).toBeNull();
+        expect(createProjectedRecurringTask({ ...task, showFutureRecurrence: true }, '2027-01-30T10:00:00')).toBeNull();
     });
 
     it('parses, builds and edits BYMONTH in one canonical form', () => {
@@ -264,8 +266,6 @@ describe('recurrence limited to chosen months (#1664)', () => {
 
         const yearly = editTaskDraftRecurrence(custom, { kind: 'rule', rule: 'yearly' }, context);
         expect(parseRRuleString(yearly.recurrenceRRule).byMonth).toBeUndefined();
-        expect(getTaskDraftRecurrenceMonths('yearly', 'FREQ=YEARLY;BYMONTH=1')).toEqual([]);
-        expect(editTaskDraftRecurrence(yearly, { kind: 'months', months: [1] }, context)).toBe(yearly);
 
         const cleared = editTaskDraftRecurrence(limited, { kind: 'months', months: undefined }, context);
         expect(cleared.recurrenceRRule).toBe('FREQ=DAILY');
@@ -292,7 +292,75 @@ describe('recurrence limited to chosen months (#1664)', () => {
         expect(parseRRuleString((resaved.recurrence as Recurrence).rrule!).byMonth).toEqual([1, 7]);
     });
 
-        it('keeps at least one month when toggling', () => {
+        describe('moved or late occurrences (#1664 review)', () => {
+        const monthly = (rrule: string, extra: Partial<Task>, strategy: Strategy = 'strict'): Task => ({
+            id: 'moved', title: 'Quarterly report', status: 'next', tags: [], contexts: [],
+            recurrence: { rule: 'monthly', strategy, rrule },
+            createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z', ...extra,
+        });
+        const quarterly = 'FREQ=MONTHLY;INTERVAL=3;BYMONTH=1,4,7,10';
+
+        it.each([
+            ['strict quarterly due moved to February', monthly(quarterly, { dueDate: '2027-02-15' }), '2027-02-15T12:00:00', '2027-07-15'],
+            ['strict odd months every 2 due moved to February',
+                monthly('FREQ=MONTHLY;INTERVAL=2;BYMONTH=1,3,5,7,9,11', { dueDate: '2027-02-15' }), '2027-02-15T12:00:00', '2027-05-15'],
+            ['fluid quarterly completed 19 days late', monthly(quarterly, { dueDate: '2027-01-15' }, 'fluid'), '2027-02-03T12:00:00', '2027-07-03'],
+            ['strict quarterly on schedule keeps its phase', monthly(quarterly, { dueDate: '2027-01-15' }), '2027-01-15T12:00:00', '2027-04-15'],
+        ])('continues at the next chosen month at least one interval later: %s', (_name, task, completedAt, expected) => {
+            expect(createNextRecurringTask(task, completedAt, 'next')?.dueDate).toBe(expected);
+        });
+
+        it('continues a quarterly task without dates completed in an unchosen month', () => {
+            const next = createNextRecurringTask(monthly(quarterly, {}), '2027-02-03T12:00:00', 'next');
+            expect(next?.startTime).toBe('2027-07-03');
+        });
+
+        it('still ends a set that no month can reach', () => {
+            const task = monthly('FREQ=MONTHLY;BYMONTHDAY=30;BYMONTH=2', { dueDate: '2027-01-30' });
+            expect(createNextRecurringTask(task, '2027-01-30T12:00:00', 'next')).toBeNull();
+        });
+
+        it('brings an overdue start-only task forward to today', () => {
+            const task: Task = {
+                id: 'stale', title: 'Stale routine', status: 'next', tags: [], contexts: [], startTime: '2020-01-01',
+                recurrence: { rule: 'daily', rrule: 'FREQ=DAILY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11' },
+                createdAt: '2019-12-01T00:00:00.000Z', updatedAt: '2019-12-01T00:00:00.000Z',
+            };
+            expect(createNextRecurringTask(task, '2027-03-05T12:00:00', 'next')?.startTime).toBe('2027-03-05');
+        });
+    });
+
+    it('previews a month-limited weekday rule quickly', () => {
+        const task: Task = {
+            id: 'perf', title: 'First weekday in February', status: 'next', tags: [], contexts: [], dueDate: '2027-01-01',
+            recurrence: { rule: 'monthly', rrule: 'FREQ=MONTHLY;INTERVAL=2;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1;BYMONTH=2' },
+            createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+        };
+        getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00');
+        const started = performance.now();
+        for (let run = 0; run < 20; run += 1) getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00');
+        expect((performance.now() - started) / 20).toBeLessThan(5);
+        expect(getRecurringTaskPreviewDate(task, '2027-01-10T12:00:00')).toBe('2028-02-01');
+    });
+
+    it('treats all twelve months as no limit', () => {
+        expect(parseRRuleString('FREQ=DAILY;BYMONTH=1,2,3,4,5,6,7,8,9,10,11,12').byMonth).toBeUndefined();
+        expect(buildRRuleString('daily', undefined, 1, { byMonth: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] })).toBe('FREQ=DAILY');
+    });
+
+    it('shows the months of an imported yearly rule in the editor and lets them be removed', () => {
+        expect(getTaskDraftRecurrenceMonths('yearly', 'FREQ=YEARLY;BYMONTH=1,7')).toEqual([1, 7]);
+        const yearly: TaskDraftRecurrence = { recurrence: 'yearly', recurrenceStrategy: 'strict', recurrenceRRule: 'FREQ=YEARLY;BYMONTH=1,7' };
+        expect(editTaskDraftRecurrence(yearly, { kind: 'months', months: undefined }, { weekdays: [], defaultUntil: '' }).recurrenceRRule)
+            .toBe('FREQ=YEARLY');
+    });
+
+    it('names months in full for screen readers', () => {
+        expect(getLocalizedMonthLabel(7, 'en', 'long')).toBe('July');
+        expect(getLocalizedMonthLabel(7, 'en')).toBe('Jul');
+    });
+
+    it('keeps at least one month when toggling', () => {
         expect(toggleRecurrenceMonth([1], 7)).toEqual([1, 7]);
         expect(toggleRecurrenceMonth([1, 7], 1)).toEqual([7]);
         expect(toggleRecurrenceMonth([7], 7)).toEqual([7]);

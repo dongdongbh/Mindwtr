@@ -96,10 +96,28 @@ const MONTH_SHORT_FALLBACK = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', '
 
 export const RECURRENCE_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
-export const getLocalizedMonthLabel = (month: number, locale: string | undefined): string => {
-    try {
-        return new Intl.DateTimeFormat(locale || 'en', { month: 'short' }).format(new Date(2024, month - 1, 15, 12));
-    } catch {
-        return MONTH_SHORT_FALLBACK[month - 1] ?? String(month);
+const MONTH_LONG_FALLBACK = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+const monthFormatters = new Map<string, Intl.DateTimeFormat | null>();
+
+const getMonthFormatter = (locale: string, width: 'short' | 'long'): Intl.DateTimeFormat | null => {
+    const cacheKey = `${locale}|${width}`;
+    if (!monthFormatters.has(cacheKey)) {
+        try {
+            monthFormatters.set(cacheKey, new Intl.DateTimeFormat(locale, { month: width }));
+        } catch {
+            monthFormatters.set(cacheKey, null);
+        }
     }
+    return monthFormatters.get(cacheKey) ?? null;
+};
+
+export const getLocalizedMonthLabel = (
+    month: number,
+    locale: string | undefined,
+    width: 'short' | 'long' = 'short',
+): string => {
+    const formatter = getMonthFormatter(locale || 'en', width);
+    if (formatter) return formatter.format(new Date(2024, month - 1, 15, 12));
+    return (width === 'long' ? MONTH_LONG_FALLBACK : MONTH_SHORT_FALLBACK)[month - 1] ?? String(month);
 };

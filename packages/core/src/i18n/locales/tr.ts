@@ -570,6 +570,7 @@ export const trOverrides: Record<string, string> = {
         'recurrence.summaryOnDays': '{{days}} günleri',
         'recurrence.onlyInMonths': 'Yalnızca bu aylarda',
         'recurrence.summaryOnlyInMonths': 'Yalnızca şu aylarda: {{months}}',
+        'recurrence.lastMonthHint': 'En az bir ay seçili kalmalı. Her ay tekrarlamak için kutunun işaretini kaldırın.',
         'recurrence.onDayOfMonth': 'Gün {day}',
         'recurrence.onNthWeekday': '{ordinal} {weekday}',
         'recurrence.ordinal.first': 'Birinci',

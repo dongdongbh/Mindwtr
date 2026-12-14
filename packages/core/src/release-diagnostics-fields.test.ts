@@ -321,9 +321,14 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'panel', 'focusLanded', 'focusTo', 'afterMs',
     'itemsAtTop', 'desktopWindow', 'desktopPointer',
     'writer',
+    'rule', 'monthCount',
 ];
 
 describe('release diagnostics field names', () => {
+    it('preserves the month-limited recurrence receipt', () => {
+        const receipt = { releaseCheck: 'v1.4.1/recurrence-only-in-months', rule: 'monthly', monthCount: '4', outcome: 'advanced' };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
     it('preserves the OpenAI-compatible provider split receipt', () => {
         for (const credentialCopy of ['copied', 'skipped', 'failed', 'kept-for-speech']) {
             const receipt = { releaseCheck: 'v1.4.0/ai-openai-compatible-split', migrated: 'true', fossBuild: 'false', credentialCopy };

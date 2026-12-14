@@ -734,6 +734,7 @@ export const esOverrides: Record<string, string> = {
 'recurrence.summaryOnDays': "los {{days}}",
 'recurrence.onlyInMonths': "Solo en estos meses",
 'recurrence.summaryOnlyInMonths': "Solo en {{months}}",
+'recurrence.lastMonthHint': "Debe quedar al menos un mes. Desmarca la casilla para repetir todos los meses.",
 'recurrence.onDayOfMonth': "Día {day}",
 'recurrence.lastDay': "El último día",
 'recurrence.lastDayOfMonth': "El último día del mes",

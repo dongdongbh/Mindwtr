@@ -738,6 +738,7 @@ export const huOverrides: Record<string, string> = {
     'recurrence.summaryOnDays': 'ekkor: {{days}}',
     'recurrence.onlyInMonths': 'Csak ezekben a hónapokban',
     'recurrence.summaryOnlyInMonths': 'Csak ezekben a hónapokban: {{months}}',
+    'recurrence.lastMonthHint': 'Legalább egy hónapnak kiválasztva kell maradnia. Ha minden hónapban ismételni szeretné, törölje a jelölőnégyzetet.',
     'recurrence.onDayOfMonth': '{day}. nap',
     'recurrence.lastDay': 'Utolsó nap',
     'recurrence.lastDayOfMonth': 'A hónap utolsó napja',
