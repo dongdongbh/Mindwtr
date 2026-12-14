@@ -115,7 +115,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ## Projects
 
 - Repeat after completion: In project details, enter the count in `project-repeat-after-count`, choose days, weeks, months, or years in `project-repeat-after-unit`, then use `project-repeat-after-save`. Clear the count and save to turn repeating off. Turn off repeats on active tasks in the project before enabling it. Complete the project to schedule its next run.
-- The project task completion circle fills on hover or keyboard focus at every density. Check: `e2e/task-completion-alignment.spec.ts`.
+- The task completion circle fills on hover or keyboard focus at every density, in projects and in every other task list (Focus, Inbox, Next, Waiting, Contexts, Review, Daily and Weekly Review, Board, person pages, saved searches); only the fill changes, not the ring color or size. Style: `[data-task-complete]` in `apps/desktop/src/index.css`. Check: `e2e/task-completion-alignment.spec.ts`.
 
 - Reach: Sidebar › Projects. The projects panel has New project, Active Projects, Someday / Waiting, and Closed groups, plus a Tag filter. When the panel is collapsed, use Expand projects panel beside the selected project title to reopen it. Select a project to open its workspace (Project Notes, Add Section, Add Task, Columns layout, Complete, Duplicate, Cancel project, Convert to section…).
 - Shortcuts: `gp` (Vim, Standard), `Alt+P` (Emacs). `j`/`k` move through the project list when it has focus. `Ctrl+Shift+B` (`Cmd+Shift+B`) collapses or expands the projects panel in every keybinding style; the collapse and expand buttons show it in their tooltips. Outside Projects the same keys keep toggling the main sidebar, like `Ctrl+B`.

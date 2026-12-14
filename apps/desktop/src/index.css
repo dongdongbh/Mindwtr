@@ -906,8 +906,10 @@
     color: hsl(var(--primary));
   }
   .project-workspace--list [data-task-complete] svg { display: none; }
+  [data-task-complete] { --task-complete-hover-fill: hsl(var(--primary) / 0.2); }
+  [data-task-complete]:is(:hover, :focus-visible) svg circle { fill: var(--task-complete-hover-fill); }
   .project-workspace--list [data-task-complete]:is(:hover, :focus-visible) {
-    background-color: hsl(var(--primary) / 0.2);
+    background-color: var(--task-complete-hover-fill);
   }
 
   .project-progress {
