@@ -154,9 +154,16 @@ final class AttachmentResumeHostTests: XCTestCase {
 
     func testEmptyOwnerReadsOpaqueBuffersWithoutDomainSettingsOrPrivateFileChanges() async throws {
         let faults = HostIOFaults(), host = try await seed(faults), before = try evidence(), snapshot = try latest()
-        var writes = 0
-        faults.beforeSQL = { statement in if ["INSERT", "UPDATE", "DELETE", "BEGIN", "COMMIT"].contains(where: { statement.hasPrefix($0) }) { writes += 1; throw HostFailure("Unexpected resume write") } }
-        let ready = try await resume(host)
+        var writes = 0, refusedSQL: [String] = [], draftFailures: [String] = []
+        faults.commandDiagnostic = { if $0.hasPrefix("attachmentDraftOperation: ") { draftFailures.append($0) } }
+        faults.beforeSQL = { statement in
+            if ["INSERT", "UPDATE", "DELETE", "BEGIN", "COMMIT"].contains(where: { statement.hasPrefix($0) }) {
+                writes += 1; refusedSQL.append(String(statement.prefix(200))); throw HostFailure("Unexpected resume write")
+            }
+        }
+        let ready: [String: Any]
+        do { ready = try await resume(host) }
+        catch { XCTFail("Resume failed; inner errors: \(draftFailures); refused SQL: \(refusedSQL)"); throw error }
         XCTAssertEqual((ready["freshDraft"] as? [String: Any])?["title"] as? String, "Saved title")
         XCTAssertEqual(try json(XCTUnwrap(ready["freshChecklistBase"])), try json(items)); XCTAssertEqual(writes, 0); try unchanged(before)
         let raw = try object(snapshot.payloadJSON)

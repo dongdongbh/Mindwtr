@@ -619,7 +619,10 @@ final class NativeAttachmentFiles {
                                                                    maximumProviderBytes: maximumProviderBytes,
                                                                    checkCancellation: checkCancellation) }
         }
-        if coordinationError != nil {
+        if let coordinationError {
+            #if DEBUG
+            NSLog("NativeAttachmentFiles provider coordination failed: %@", String(describing: coordinationError))
+            #endif
             if let result, case .success(let receipt) = result { _ = try? retireProviderSource(receipt, checkCancellation: {}) }
             throw NativeAttachmentFilesError.unavailable
         }
@@ -627,7 +630,12 @@ final class NativeAttachmentFiles {
         do { return try result.get() }
         catch is CancellationError { throw CancellationError() }
         catch let error as NativeAttachmentFilesError { throw error }
-        catch { throw NativeAttachmentFilesError.unavailable }
+        catch {
+            #if DEBUG
+            NSLog("NativeAttachmentFiles provider copy failed: %@", String(describing: error))
+            #endif
+            throw NativeAttachmentFilesError.unavailable
+        }
     }
 
     private func copyCoordinatedProviderSource(_ url: URL, fallbackName: String, photo: NativeAttachmentPhotoSelection?,
@@ -662,7 +670,13 @@ final class NativeAttachmentFiles {
             let retained = try Self.regular(input), current = try Self.regular(named)
             guard Self.unchanged(before, retained), Self.unchanged(before, current),
                   retained.st_nlink == 1, current.st_nlink == 1,
-                  try sourceParentIdentity() == parentIdentity else { throw NativeAttachmentFilesError.unavailable }
+                  try sourceParentIdentity() == parentIdentity else {
+                #if DEBUG
+                Self.logStatChange("provider source retained", before, retained, fd: input)
+                Self.logStatChange("provider source named", before, current, fd: named)
+                #endif
+                throw NativeAttachmentFilesError.unavailable
+            }
         }
         let metadata = try? url.resourceValues(forKeys: [.nameKey, .contentTypeKey])
         let fileName = metadata?.name.flatMap { $0.isEmpty ? nil : $0 } ?? fallbackName
@@ -891,7 +905,12 @@ final class NativeAttachmentFiles {
                     && retained.st_mtimespec.tv_sec == current.st_mtimespec.tv_sec
                     && retained.st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec
             guard Identity(retained) == created, sameGeneration,
-                  retained.st_nlink == 1, current.st_nlink == 1 else { throw NativeAttachmentFilesError.unavailable }
+                  retained.st_nlink == 1, current.st_nlink == 1 else {
+                #if DEBUG
+                Self.logStatChange(outputFrozen ? "cache output frozen" : "cache output open", retained, current, fd: output)
+                #endif
+                throw NativeAttachmentFilesError.unavailable
+            }
         }
         func check() throws {
             try validateInput(); try validateOutput(); try checkCancellation(); try validateInput(); try validateOutput()
@@ -925,8 +944,12 @@ final class NativeAttachmentFiles {
         try beforePublish?()
         #endif
         try check()
-        guard try Self.unchanged(filled, Self.regular(output)),
+        let published = try Self.regular(output)
+        guard Self.unchanged(filled, published),
               Darwin.renameatx_np(parent.fd, partial, parent.fd, leaf, UInt32(RENAME_EXCL)) == 0 else {
+            #if DEBUG
+            Self.logStatChange("cache output publish", filled, published, fd: output)
+            #endif
             throw NativeAttachmentFilesError.unavailable
         }
         promoted = true
@@ -1518,6 +1541,25 @@ final class NativeAttachmentFiles {
         }
         return value
     }
+    #if DEBUG
+    private static func statFields(_ value: stat) -> String {
+        "dev=\(value.st_dev) ino=\(value.st_ino) size=\(value.st_size) mtime=\(value.st_mtimespec.tv_sec).\(value.st_mtimespec.tv_nsec) "
+            + "ctime=\(value.st_ctimespec.tv_sec).\(value.st_ctimespec.tv_nsec) mode=\(String(value.st_mode, radix: 8)) nlink=\(value.st_nlink)"
+    }
+    private static func extendedAttributeNames(_ fd: Int32) -> String {
+        let size = Darwin.flistxattr(fd, nil, 0, 0)
+        guard size > 0 else { return size == 0 ? "[]" : "unreadable(\(errno))" }
+        var buffer = [CChar](repeating: 0, count: size)
+        let read = Darwin.flistxattr(fd, &buffer, size, 0)
+        guard read > 0 else { return "unreadable(\(errno))" }
+        let names = buffer[..<read].split(separator: 0).map { String(decoding: $0.map { UInt8(bitPattern: $0) }, as: UTF8.self) }
+        return "[" + names.joined(separator: ",") + "]"
+    }
+    static func logStatChange(_ site: String, _ before: stat, _ after: stat, fd: Int32) {
+        NSLog("NativeAttachmentFiles stat check failed at %@: before %@; after %@; xattrs %@",
+              site, statFields(before), statFields(after), extendedAttributeNames(fd))
+    }
+    #endif
     private static func unchanged(_ a: stat, _ b: stat, includingChangeTime: Bool = true) -> Bool {
         Identity(a) == Identity(b) && a.st_size == b.st_size && a.st_mode == b.st_mode
             && a.st_mtimespec.tv_sec == b.st_mtimespec.tv_sec && a.st_mtimespec.tv_nsec == b.st_mtimespec.tv_nsec
