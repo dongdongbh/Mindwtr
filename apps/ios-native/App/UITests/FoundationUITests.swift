@@ -25077,6 +25077,27 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testColdStartFocusTapIsAcceptedWhileSelfHostedSyncStalls() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
+        }
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Task1682 inbox row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-row", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        try localCloudControl(cloud.url, "stall")
+        defer { try? localCloudControl(cloud.url, "release") }
+        let app = encryptionApp(library)
+        app.launch()
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 2)
+        app.buttons["tab-focus"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["focus-scroll"].firstMatch.waitForExistence(timeout: 30))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Focus while sync stalls"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+
     func testAppLockMalformedSavedFlagConcealsContent() throws {
         guard ProcessInfo.processInfo.environment["MINDWTR_UI_MALFORMED_APP_LOCK_LIBRARY"] == "18f1c2d3-516c-4b42-b132-ee7b021c3d5f" else {
             throw XCTSkip("Needs the staged library 18f1c2d3 with a malformed saved app lock flag; backup import drops settings.security, so the seed hook cannot write it")

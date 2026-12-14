@@ -27115,6 +27115,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
             valid = Self.clientDiagnostic(context, "v1.3.10/ios-stale-sync-finish", tokens: ["operation"])
+        case "Native iOS Reminders import waited for sync":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
         case "Native iOS unlocked screen read before startup sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-unlock-read-before-sync", tokens: ["outcome"])
         case "Native iOS Sync action refused":

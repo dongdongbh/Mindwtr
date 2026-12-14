@@ -1026,6 +1026,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var appleRemindersAutoNotice: String?
     private var appleRemindersAutoRequested = false
     private var appleRemindersAutoActive = false
+    private var appleRemindersAutoWaitedForSync = false
     private var appleRemindersAutoToken: UUID?
     private var appleRemindersAutoOwner: UUID?
     private var appleRemindersAutoTask: Task<Void, Never>?
@@ -11742,6 +11743,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         admitBackgroundSync()
         observeLeaveSync()
         admitRequestedRefresh()
+        admitAppleRemindersAutoImport()
         observeSyncBadge()
         if deferred, foregroundSyncSceneActive {
             if let requeue, foregroundSyncIntent == nil {
@@ -14256,7 +14258,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               ready, !busy, !retryNeeded, !settingsSyncRestartRequired, !appLockRecoveryPending, !appLockActive,
               !appLock.concealed, UIApplication.shared.applicationState == .active,
               !settingsSyncPresented, operationContextClean, let currentHost = host else { return }
+        guard syncChangeTask == nil, foregroundSyncOwner == nil else { appleRemindersAutoWaitedForSync = true; return }
         appleRemindersAutoRequested = false
+        let waitedForSync = appleRemindersAutoWaitedForSync
+        appleRemindersAutoWaitedForSync = false
         guard ProcessInfo.processInfo.systemUptime - appleRemindersAutoLastRun >= 30 else { return }
         appleRemindersAutoLastRun = ProcessInfo.processInfo.systemUptime
         let owner = UUID(); appleRemindersAutoOwner = owner; busy = true
@@ -14269,6 +14274,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
             guard self.host === currentHost, self.appleRemindersAutoOwner == owner else { return }
+            if waitedForSync {
+                _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+                    "Native iOS Reminders import waited for sync", #"{"releaseCheck":"v1.4.1/ios-reminders-import-after-sync"}"#,
+                ]))
+            }
             do {
                 self.appleRemindersImportRetry = true
                 let value = try self.decode(await currentHost.importAppleReminders(automatic: true))
