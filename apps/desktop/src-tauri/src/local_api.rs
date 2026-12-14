@@ -35,6 +35,8 @@ const MAX_LOCAL_API_CONNECTIONS: usize = 32;
 const REQUEST_DEADLINE: Duration = Duration::from_secs(10);
 const LOCAL_API_TOKEN_BYTES: usize = 32;
 const LOCAL_API_REV_BY: &str = "desktop-local-api";
+const LOCAL_API_WRITER_LABEL: &str = "local-api";
+static LOCAL_API_WRITER_LOGGED: std::sync::Once = std::sync::Once::new();
 const LOCAL_API_DATA_CHANGED_EVENT: &str = "local-api-data-changed";
 const MAX_SYNC_REVISION: i64 = 2_147_483_647;
 const MAX_TASK_TITLE_LENGTH: usize = 500;
@@ -1767,7 +1769,7 @@ fn mutate_task_operation(
 ) -> Result<(String, Vec<Value>), String> {
     match operation {
         LocalOperation::CreateTask(body) => {
-            let task = create_task_from_body(&body, &device_id_from_data(data), data)?;
+            let task = create_task_from_body(&body, &writer_id_from_data(data), data)?;
             let task_id = task
                 .get("id")
                 .and_then(Value::as_str)
@@ -1798,7 +1800,7 @@ fn mutate_task_operation(
             Ok((id.clone(), changed))
         }
         LocalOperation::DeleteTask(id) => {
-            let device_id = device_id_from_data(data);
+            let device_id = writer_id_from_data(data);
             let task = update_task_in_data(data, &id, |task| {
                 let now = now_iso();
                 task.insert("deletedAt".to_string(), Value::String(now.clone()));
@@ -1827,7 +1829,7 @@ fn mutate_task_operation(
                 }
                 return Err(RECURRENCE_REQUIRES_APP.to_string());
             }
-            let device_id = device_id_from_data(data);
+            let device_id = writer_id_from_data(data);
             let live_containers = if matches!(action, "complete" | "restore") {
                 LiveContainers::from_data(data)
             } else {
@@ -2231,7 +2233,7 @@ fn write_section(
     target: &SectionTarget,
     title: &str,
 ) -> Result<((Value, &'static str), ProjectMutationRows), String> {
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     let sections = data["sections"].as_array().ok_or("Invalid sections")?;
     let live = |s: &Value| !has_string_field(s, "deletedAt") && !has_string_field(s, "purgedAt");
     let (project_id, current) = match target {
@@ -2350,7 +2352,7 @@ fn create_area_in_data_at(
 ) -> Result<(String, String, ProjectMutationRows), String> {
     let before = data.clone();
     let mut next = data.clone();
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     let mut areas = array_items(data, "areas");
     let normalized = trim_area_name(name).to_lowercase();
     let matches = |area: &&Value| {
@@ -2537,7 +2539,7 @@ fn reopen_task_in_data_at(
     }
     let before = data.clone();
     let mut next = data.clone();
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     let section = array_items(data, "sections")
         .into_iter()
         .find(|section| section["id"] == source["sectionId"]);
@@ -2721,7 +2723,7 @@ fn patch_area_in_data(
         .unwrap_or("#94a3b8");
     let title = trim_area_name(&name);
     let target_title = (!title.is_empty()).then_some(title);
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     let mut projects = Vec::new();
     if repair_title {
         for project in ensure_array_mut(data, "projects")? {
@@ -2970,7 +2972,7 @@ fn create_project_from_body(
     project.insert("rev".to_string(), Value::Number(1.into()));
     project.insert(
         "revBy".to_string(),
-        Value::String(device_id_from_data(data)),
+        Value::String(writer_id_from_data(data)),
     );
     project.insert("createdAt".to_string(), Value::String(now.clone()));
     if project.get("status").and_then(Value::as_str) == Some("archived") {
@@ -3342,7 +3344,7 @@ pub(crate) fn patch_project_in_data(
     };
     let area_changed = sanitized.contains_key("areaId") && next_area_id != previous_area_id;
     let now = now_iso();
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
 
     for (key, value) in sanitized {
         if value.is_null() {
@@ -3428,7 +3430,7 @@ pub(crate) fn apply_project_delete_or_restore(
     restore: bool,
 ) -> Result<ProjectMutationRows, String> {
     let now = now_iso();
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     apply_project_delete_or_restore_at(data, project_id, restore, &now, &device_id)
 }
 
@@ -4108,7 +4110,7 @@ fn patch_task_in_data_at(
     now: OffsetDateTime,
     local_wall: &dyn Fn(OffsetDateTime) -> Option<PrimitiveDateTime>,
 ) -> Result<Value, String> {
-    let device_id = device_id_from_data(data);
+    let device_id = writer_id_from_data(data);
     let live_containers = LiveContainers::from_data(data);
     let current = find_task(data, task_id).ok_or("Task not found")?;
     let mut candidate = current.as_object().ok_or("Task is invalid")?.clone();
@@ -4362,14 +4364,19 @@ fn parse_body_object(body: &[u8]) -> Result<Map<String, Value>, String> {
         .ok_or_else(|| "Invalid JSON body".to_string())
 }
 
-fn device_id_from_data(data: &Value) -> String {
+fn writer_id_from_data(data: &Value) -> String {
+    LOCAL_API_WRITER_LOGGED.call_once(|| {
+        log::info!(
+            "Local API writes are signed with the Local API writer id extra.releaseCheck=v1.4.1/outside-writer-id writer={LOCAL_API_WRITER_LABEL}"
+        );
+    });
     data.get("settings")
         .and_then(|settings| settings.get("deviceId"))
         .and_then(|value| value.as_str())
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .unwrap_or(LOCAL_API_REV_BY)
-        .to_string()
+        .map(|device_id| format!("{LOCAL_API_WRITER_LABEL}:{device_id}"))
+        .unwrap_or_else(|| LOCAL_API_REV_BY.to_string())
 }
 
 fn next_revision(value: Option<&Value>) -> i64 {
@@ -9395,7 +9402,10 @@ mod tests {
         assert_eq!(changed.sections.len(), 1);
         assert_eq!(changed.tasks.len(), 3);
         assert_eq!(data["projects"][0]["rev"], json!(8));
-        assert_eq!(data["projects"][0]["revBy"], json!("local-api-test"));
+        assert_eq!(
+            data["projects"][0]["revBy"],
+            json!("local-api:local-api-test")
+        );
         assert_eq!(
             data["sections"][0]["deletedAt"],
             data["projects"][0]["deletedAt"]
@@ -13045,7 +13055,7 @@ mod tests {
         assert_eq!(project["areaId"], "area-1");
         assert_eq!(project["areaTitle"], "Work");
         assert_eq!(project["rev"], 1);
-        assert_eq!(project["revBy"], "device-project");
+        assert_eq!(project["revBy"], "local-api:device-project");
         assert!(project["id"].as_str().is_some_and(|id| !id.is_empty()));
         assert!(project["createdAt"].is_string());
         assert_eq!(project["createdAt"], project["updatedAt"]);

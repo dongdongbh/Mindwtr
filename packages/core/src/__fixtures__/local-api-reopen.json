@@ -1,6 +1,6 @@
 {
   "at": "2026-11-10T12:00:00.000Z",
-  "deviceId": "fixture-device",
+  "deviceId": "local-api:fixture-device",
   "cases": [
     {
       "label": "ordinary done to inbox",
@@ -45,7 +45,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "order": 7,
             "dueDate": "2026-12-01",
             "startTime": "2026-11-20"
@@ -104,7 +104,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "order": 7,
             "dueDate": "2026-12-01",
             "startTime": "2026-11-20"
@@ -163,7 +163,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "order": 7,
             "dueDate": "2026-12-01",
             "startTime": "2026-11-20",
@@ -223,7 +223,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "order": 7,
             "dueDate": "2026-12-01",
             "startTime": "2026-11-20"
@@ -298,7 +298,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "description": "reference",
             "reviewAt": "2026-12-01",
             "checklist": [
@@ -530,7 +530,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "projectId": "parent",
             "sectionId": "owned",
             "archivedAt": "2026-11-01T12:00:00.000Z",
@@ -560,7 +560,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "projectId": "parent",
             "cancelledAt": "2026-11-01T12:00:00.000Z",
             "archivedAt": "2026-11-01T12:00:00.000Z"
@@ -575,7 +575,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "projectId": "parent"
           },
           {
@@ -588,7 +588,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "projectId": "parent",
             "deletedAt": "2026-10-01T12:00:00.000Z"
@@ -620,7 +620,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "archivedAt": "2026-11-01T12:00:00.000Z",
             "isFocused": false
           },
@@ -647,7 +647,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device"
+            "revBy": "local-api:fixture-device"
           },
           {
             "id": "edited",
@@ -751,7 +751,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "sectionId": "live",
             "projectId": "parent"
           }
@@ -768,7 +768,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "archivedAt": "2026-11-01T12:00:00.000Z",
             "isFocused": false
           }

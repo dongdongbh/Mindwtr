@@ -738,6 +738,7 @@
     "ensureBulkOrganizeDestinationSaved",
     "ensureDeviceId",
     "ensureFreshLocalSyncSnapshot",
+    "ensureLibraryDeviceId",
     "enterProcessInboxStep",
     "executeCaptureTransaction",
     "executeComposerSave",
@@ -1753,6 +1754,7 @@
     "setComposerTitle",
     "setHostSystemLocale",
     "setLogger",
+    "setOutsideWriterLabel",
     "setSavedSearchSortById",
     "setSha256HexProvider",
     "setSleepBypass",
@@ -1902,5 +1904,6 @@
     "withCalendarProjectedLabel",
     "withRetry",
     "withSupportPromptShown",
-    "withTimeout"
+    "withTimeout",
+    "writerIdOf"
 ]

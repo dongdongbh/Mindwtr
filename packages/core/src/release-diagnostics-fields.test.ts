@@ -317,6 +317,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'retryAfterMs', 'nextRetryMs', 'baselineTrimmed', 'readPosition',
     'panel', 'focusLanded', 'focusTo', 'afterMs',
     'itemsAtTop', 'desktopWindow', 'desktopPointer',
+    'writer',
 ];
 
 describe('release diagnostics field names', () => {

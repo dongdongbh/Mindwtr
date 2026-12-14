@@ -9,6 +9,7 @@ import {
     planAppDataTaskUpdate,
     filterTasksBySearch,
     searchAll,
+    setOutsideWriterLabel,
     setStorageAdapter,
     useTaskStore,
     type Area,
@@ -103,6 +104,7 @@ export const asTaskStatus = (value: unknown): TaskStatus | null => {
 type AutomationServiceOptions = {
     dataPath?: string;
     dbPath?: string;
+    writerLabel?: 'cli' | 'api';
 };
 
 type ListTasksOptions = {
@@ -185,6 +187,7 @@ export async function createMindwtrAutomationService(options: AutomationServiceO
     const runStoreOperation = <T>(operation: () => Promise<T>, settleAttempt?: () => void): Promise<T> => singletonStoreQueue.run(async () => {
         const storageIdentity = `${storage.paths.dataPath}\0${storage.paths.dbPath}`;
         setStorageAdapter(storage);
+        setOutsideWriterLabel(options.writerLabel ?? 'cli');
         let retried = false;
         for (let attempt = 0; attempt < 2; attempt += 1) {
             try {

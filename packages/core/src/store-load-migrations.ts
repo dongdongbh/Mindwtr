@@ -11,10 +11,11 @@ import {
     cancelTaskForProjectArchive,
     clearDeletedTaskProjectArchiveMetadata,
     completeTaskForProjectArchive,
-    ensureDeviceId,
+    ensureLibraryDeviceId,
     ensureAnalyticsProfileId,
     isTaskSectionProjectArchiveReference,
     nextRevision,
+    writerIdOf,
 } from './store-helpers';
 import { isProjectCancelled } from './project-status';
 import { normalizeProjectRepeatFields } from './project-sync-schema';
@@ -144,7 +145,7 @@ const bumpTombstoneCleanupTimestampMigration: LoadMigration = {
 const ensureDeviceIdMigration: LoadMigration = {
     name: 'ensure-device-id',
     run: (data) => {
-        const result = ensureDeviceId(data.settings);
+        const result = ensureLibraryDeviceId(data.settings);
         return result.updated ? { ...data, settings: result.settings } : null;
     },
 };
@@ -291,7 +292,7 @@ const recoverLegacyProjectReferencesMigration: LoadMigration = {
                 projectArchivedAt: undefined,
                 updatedAt: ctx.nowIso,
                 rev: nextRevision(task.rev),
-                revBy: data.settings.deviceId,
+                revBy: writerIdOf(data.settings),
             };
         });
         if (count === 0) return null;
@@ -348,7 +349,7 @@ const promoteScheduledTasksMigration: LoadMigration = {
                 status: 'next' as const,
                 updatedAt: ctx.nowIso,
                 rev: nextRevision(task.rev),
-                revBy: data.settings.deviceId,
+                revBy: writerIdOf(data.settings),
             };
         });
         if (count === 0) return null;
@@ -416,7 +417,7 @@ const autoArchiveStaleTasksMigration: LoadMigration = {
         const result = runAutoArchive(data.tasks, data.settings, {
             nowIso: ctx.nowIso,
             nowMs: ctx.nowMs,
-            deviceId: data.settings.deviceId,
+            deviceId: writerIdOf(data.settings),
         });
         return result.didAutoArchive ? { ...data, tasks: result.allTasks, settings: result.settings } : null;
     },
@@ -427,7 +428,7 @@ const normalizePeopleForLoadMigration: LoadMigration = {
 
 
     run: (data, ctx) => {
-        const result = normalizePeopleForLoad(data.people ?? [], data.tasks, ctx.nowIso, data.settings.deviceId);
+        const result = normalizePeopleForLoad(data.people ?? [], data.tasks, ctx.nowIso, writerIdOf(data.settings));
         return result.didChange ? { ...data, people: result.people } : null;
     },
 };
@@ -550,7 +551,7 @@ const dedupeAreasByNameMigration: LoadMigration = {
 
 
     run: (data, ctx) => {
-        const deviceId = data.settings.deviceId;
+        const deviceId = writerIdOf(data.settings);
         const dedupedAreas = dedupeLiveAreasByName(data.areas, { nowIso: ctx.nowIso, revBy: deviceId });
         if (!dedupedAreas.changed) return null;
 
@@ -612,7 +613,7 @@ const archiveDescendantsOfArchivedProjectsMigration: LoadMigration = {
                 .map((project) => [project.id, project] as const)
         );
         if (archivedProjectsById.size === 0) return null;
-        const deviceId = data.settings.deviceId;
+        const deviceId = writerIdOf(data.settings);
         let changed = false;
         let preservedReferenceCount = 0;
         const tasks = data.tasks.map((task) => {
@@ -657,7 +658,7 @@ const repairDanglingEntityReferencesMigration: LoadMigration = {
 
 
     run: (data, ctx) => {
-        const deviceId = data.settings.deviceId;
+        const deviceId = writerIdOf(data.settings);
         let changed = false;
         const activeAreaIds = new Set(data.areas.filter((area) => !area.deletedAt).map((area) => area.id));
         const projects = data.projects.map((project) => {

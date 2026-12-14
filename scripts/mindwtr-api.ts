@@ -201,6 +201,7 @@ async function main() {
     const service = await createMindwtrAutomationService({
         dataPath: flags.data as string | undefined,
         dbPath: flags.db as string | undefined,
+        writerLabel: 'api',
     });
 
     let lock: Promise<void> = Promise.resolve();

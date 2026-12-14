@@ -1111,6 +1111,73 @@ describe('mcp service', () => {
     }
   }, REAL_SQLITE_TEST_TIMEOUT_MS);
 
+  test('MCP writes sign with the MCP writer id and leave the desktop device id in settings', async () => {
+    const dir = createTempDir();
+    const dbPath = join(dir, 'mindwtr.db');
+    const at = '2026-12-13T09:00:00.000Z';
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({
+      tasks: [{ id: 'desk-task', title: 'Desk', status: 'inbox', tags: [], contexts: [], rev: 3, revBy: 'desktop-device', createdAt: at, updatedAt: at }],
+      projects: [], sections: [], areas: [], people: [], settings: { deviceId: 'desktop-device' },
+    }));
+    const service = createService({ dbPath, readonly: false });
+    const readRows = async () => {
+      const { db } = await mcpDb.openMindwtrDb({ dbPath, readonly: true });
+      try {
+        return {
+          settings: db.prepare('SELECT data FROM settings WHERE id = 1').get<{ data: string }>()?.data,
+          revBy: db.prepare('SELECT id, revBy FROM tasks ORDER BY id').all<{ id: string; revBy: string }>(),
+          containers: ['projects', 'sections', 'areas', 'people'].map((table) =>
+            db.prepare(`SELECT id, revBy FROM ${table}`).all<{ id: string; revBy: string }>()),
+        };
+      } finally {
+        mcpDb.closeDb(db);
+      }
+    };
+    try {
+      await runCoreService({ dbPath, readonly: false }, (core: any) => core.getQuickAddSnapshot());
+      const before = await readRows();
+      await service.updateTask({ id: 'desk-task', title: 'Desk by MCP' });
+      const created = await service.addTask({ title: 'New by MCP' });
+      const project = await service.addProject({ title: 'Project by MCP' });
+      const section = await service.addSection({ projectId: project.id, title: 'Section by MCP' });
+      const area = await service.addArea({ name: 'Area by MCP' });
+      const person = await service.addPerson({ name: 'Person by MCP' });
+      const after = await readRows();
+
+      expect(JSON.parse(before.settings ?? '{}').deviceId).toBe('desktop-device');
+      expect(after.settings).toBe(before.settings);
+      expect(after.revBy).toEqual([
+        { id: 'desk-task', revBy: 'mcp:desktop-device' },
+        { id: created.id, revBy: 'mcp:desktop-device' },
+      ].sort((left, right) => left.id.localeCompare(right.id)));
+      expect(after.containers).toEqual([project.id, section.id, area.id, person.id]
+        .map((id) => [{ id, revBy: 'mcp:desktop-device' }]));
+    } finally {
+      await service.close();
+    }
+  }, REAL_SQLITE_TEST_TIMEOUT_MS);
+
+  test('an MCP write on a library without a device id never stores the MCP writer id as the device id', async () => {
+    const dir = createTempDir();
+    const dbPath = join(dir, 'mindwtr.db');
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+    const service = createService({ dbPath, readonly: false });
+    try {
+      const created = await service.addTask({ title: 'First by MCP' });
+      const { db } = await mcpDb.openMindwtrDb({ dbPath, readonly: true });
+      try {
+        const deviceId = JSON.parse(db.prepare('SELECT data FROM settings WHERE id = 1').get<{ data: string }>()?.data ?? '{}').deviceId;
+        const revBy = db.prepare('SELECT revBy FROM tasks WHERE id = ?').get<{ revBy: string }>(created.id)?.revBy;
+        expect(/^[0-9a-f-]{36}$/.test(deviceId)).toBe(true);
+        expect(revBy).toBe(`mcp:${deviceId}`);
+      } finally {
+        mcpDb.closeDb(db);
+      }
+    } finally {
+      await service.close();
+    }
+  }, REAL_SQLITE_TEST_TIMEOUT_MS);
+
   test('persists write operations to a real sqlite database', async () => {
     const dir = createTempDir();
     const dbPath = join(dir, 'mindwtr.db');

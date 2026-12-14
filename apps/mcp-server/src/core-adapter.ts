@@ -45,6 +45,7 @@ type CoreActionResult = {
 
 type CoreModule = {
   setStorageAdapter: (adapter: unknown) => void;
+  setOutsideWriterLabel: (label: string | null) => void;
   markNextLoadAsDocumentReplacement: () => void;
   flushPendingSave: () => Promise<void>;
   runWithImmediateSaveTracking: <T>(operation: () => Promise<T>) => Promise<{ result: T; saveCount: number }>;
@@ -110,6 +111,17 @@ let coreQueue: SerializedAsyncQueue | null = null;
 let coreClientClose: (() => void) | null = null;
 
 const CORE_SQLITE_BUSY_TIMEOUT_MS = 5000;
+const MCP_WRITER_LABEL = 'mcp';
+
+const logOutsideWriterDiagnostic = (): void => {
+  process.stderr.write(`${JSON.stringify({
+    ts: new Date().toISOString(),
+    level: 'info',
+    scope: 'mcp',
+    message: 'MCP writes are signed with the MCP writer id',
+    context: { releaseCheck: 'v1.4.1/outside-writer-id', writer: MCP_WRITER_LABEL },
+  })}\n`);
+};
 
 const isBun = () => typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
 
@@ -370,6 +382,8 @@ const ensureCoreReady = async (options: DbOptions) => {
       const sqliteAdapter = new core.SqliteAdapter(client, { rejectConcurrentWrites: !coreReadonly });
       await sqliteAdapter.ensureSchema();
       core.setStorageAdapter(sqliteAdapter);
+      core.setOutsideWriterLabel(MCP_WRITER_LABEL);
+      if (!coreReadonly) logOutsideWriterDiagnostic();
 
 
       if (coreLoadedDbPath !== undefined && coreLoadedDbPath !== resolvedPath) core.markNextLoadAsDocumentReplacement();

@@ -82,6 +82,22 @@ describe('mindwtr-cli', () => {
         expect(row?.title).toBe('JSON only task');
     }, SPAWN_TEST_TIMEOUT_MS);
 
+    test('signs CLI writes with the CLI writer id and keeps the library device id in settings', () => {
+        const dir = makeTempDir();
+        const dataPath = join(dir, 'data.json');
+        const dbPath = join(dir, 'mindwtr.db');
+        expect(runCli(dataPath, ['add', 'From the CLI']).exitCode).toBe(0);
+
+        const db = new Database(dbPath, { readonly: true });
+        const row = db.prepare('SELECT revBy FROM tasks WHERE title = ?').get('From the CLI') as { revBy: string } | null;
+        const settings = db.prepare('SELECT data FROM settings WHERE id = 1').get() as { data: string } | null;
+        db.close();
+        const deviceId = JSON.parse(settings?.data ?? '{}').deviceId;
+        expect(deviceId).toMatch(/^[0-9a-f-]{36}$/);
+        expect(row?.revBy).toBe(`cli:${deviceId}`);
+        expect(JSON.parse(readFileSync(dataPath, 'utf8')).settings.deviceId).toBe(deviceId);
+    }, SPAWN_TEST_TIMEOUT_MS);
+
     test('preserves projectId when repairing JSON-only project tasks', () => {
         const dir = makeTempDir();
         const dataPath = join(dir, 'data.json');

@@ -96,6 +96,12 @@ describe('recently completed rows', () => {
         expect(ids(next)).toEqual(['a', 'c']);
     });
 
+    it('does not keep a task an MCP client completed on this device', () => {
+        const start = createRecentlyCompletedRows('next', [a, b, c]);
+        const next = advance(start, [a, c], [a, done(b, { revBy: `mcp:${DEVICE}` }), c]);
+        expect(ids(next)).toEqual(['a', 'c']);
+    });
+
     it('does not keep a task whose writer is unknown', () => {
         const start = createRecentlyCompletedRows('next', [a, b, c]);
         const next = advance(start, [a, c], [a, done(b, { revBy: undefined }), c]);

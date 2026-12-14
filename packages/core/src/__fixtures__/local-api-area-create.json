@@ -1,7 +1,7 @@
 {
   "at": "2026-11-10T12:00:00.000Z",
   "updateAt": "2026-11-10T12:00:01.000Z",
-  "deviceId": "fixture-device",
+  "deviceId": "local-api:fixture-device",
   "newId": "new-area",
   "cases": [
     {
@@ -51,7 +51,7 @@
             "name": "Personal",
             "order": 5,
             "rev": 1,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "createdAt": "2026-11-10T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z"
           }
@@ -341,7 +341,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "projectId": "restore-project",
             "sectionId": "restore-section"
@@ -372,7 +372,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "areaId": "restore"
           },
@@ -402,7 +402,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "areaId": "restore",
             "areaTitle": "Work"
           },
@@ -461,7 +461,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device"
+            "revBy": "local-api:fixture-device"
           },
           {
             "id": "independent-section",
@@ -493,7 +493,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "color": "#111111"
           },
           {
@@ -722,7 +722,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "projectId": "restore-project",
             "sectionId": "restore-section"
@@ -753,7 +753,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "areaId": "restore"
           },
@@ -783,7 +783,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:01.000Z",
             "rev": 5,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "areaId": "restore",
             "areaTitle": "wORK"
           },
@@ -798,7 +798,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:01.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "areaId": "restore",
             "areaTitle": "wORK",
             "colorOverride": "#222222"
@@ -814,7 +814,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:01.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "areaId": "restore",
             "areaTitle": "wORK",
             "deletedAt": "2026-10-01T12:00:00.000Z"
@@ -842,7 +842,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device"
+            "revBy": "local-api:fixture-device"
           },
           {
             "id": "independent-section",
@@ -874,7 +874,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:01.000Z",
             "rev": 5,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "color": "#abcdef",
             "icon": "Briefcase"
           },
@@ -1103,7 +1103,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "projectId": "restore-project",
             "sectionId": "restore-section"
@@ -1134,7 +1134,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "completedAt": "2026-10-01T12:00:00.000Z",
             "areaId": "restore"
           },
@@ -1164,7 +1164,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "areaId": "restore",
             "areaTitle": "Work"
           },
@@ -1223,7 +1223,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:00.000Z",
             "rev": 4,
-            "revBy": "fixture-device"
+            "revBy": "local-api:fixture-device"
           },
           {
             "id": "independent-section",
@@ -1255,7 +1255,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-11-10T12:00:01.000Z",
             "rev": 5,
-            "revBy": "fixture-device",
+            "revBy": "local-api:fixture-device",
             "color": "#111111",
             "icon": "Briefcase"
           },

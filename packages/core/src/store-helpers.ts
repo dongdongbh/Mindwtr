@@ -49,12 +49,31 @@ export const getNextDataChangeAt = (previous: number, now = Date.now()): number 
     Math.max(now, previous + 1)
 );
 
-export const ensureDeviceId = (settings: AppData['settings']): { settings: AppData['settings']; deviceId: string; updated: boolean } => {
+let outsideWriterLabel: string | null = null;
+
+export const setOutsideWriterLabel = (label: string | null): void => {
+    outsideWriterLabel = label?.trim() || null;
+};
+
+const outsideWriterId = (deviceId: string): string => `${outsideWriterLabel}:${deviceId}`;
+
+export const writerIdOf = (settings: AppData['settings']): string | undefined => (
+    settings.deviceId && outsideWriterLabel ? outsideWriterId(settings.deviceId) : settings.deviceId
+);
+
+export const ensureLibraryDeviceId = (settings: AppData['settings']): { settings: AppData['settings']; deviceId: string; updated: boolean } => {
     if (settings.deviceId) {
         return { settings, deviceId: settings.deviceId, updated: false };
     }
     const deviceId = uuidv4();
     return { settings: { ...settings, deviceId }, deviceId, updated: true };
+};
+
+export const ensureDeviceId = (settings: AppData['settings']): { settings: AppData['settings']; deviceId: string; updated: boolean } => {
+    const library = ensureLibraryDeviceId(settings);
+    return outsideWriterLabel
+        ? { settings, deviceId: outsideWriterId(library.deviceId), updated: false }
+        : library;
 };
 
 export const ensureAnalyticsProfileId = (settings: AppData['settings']): { settings: AppData['settings']; updated: boolean } => {

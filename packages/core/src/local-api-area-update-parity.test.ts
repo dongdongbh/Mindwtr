@@ -3,6 +3,7 @@ import fixture from './__fixtures__/local-api-area-update.json';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import type { AppData, Area } from './types';
 import { normalizeAreaNameKey } from './area-utils';
+import { setOutsideWriterLabel } from './store-helpers';
 
 describe('Local API area update golden parity with the app store', () => {
     it('defines Unicode collisions with the core area normalizer', () => {
@@ -15,6 +16,7 @@ describe('Local API area update golden parity with the app store', () => {
     afterEach(async () => {
         await flushPendingSave();
         resetForTests();
+        setOutsideWriterLabel(null);
         vi.useRealTimers();
     });
 
@@ -22,6 +24,7 @@ describe('Local API area update golden parity with the app store', () => {
         it(testCase.label, async () => {
             vi.useFakeTimers();
             vi.setSystemTime(new Date(fixture.now));
+            setOutsideWriterLabel('local-api');
             const before = structuredClone(fixture.before) as AppData;
             setStorageAdapter({ getData: async () => before, saveData: async () => {} });
             useTaskStore.setState({

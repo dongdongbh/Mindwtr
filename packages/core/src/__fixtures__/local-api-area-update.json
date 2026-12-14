@@ -168,7 +168,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#10b981",
           "icon": "building"
         },
@@ -187,7 +187,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -202,7 +202,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -217,7 +217,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -250,7 +250,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6",
           "icon": "briefcase"
         },
@@ -269,7 +269,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -284,7 +284,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -299,7 +299,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -332,7 +332,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "icon": "briefcase"
         },
         "projects": [
@@ -350,7 +350,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -365,7 +365,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -380,7 +380,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -413,7 +413,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6",
           "icon": "briefcase"
         },
@@ -495,7 +495,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6",
           "icon": "briefcase"
         },
@@ -529,7 +529,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -578,7 +578,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6"
         },
         "projects": [
@@ -661,7 +661,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "icon": "house"
         },
         "projects": [
@@ -679,7 +679,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -694,7 +694,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -709,7 +709,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -742,7 +742,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6",
           "icon": "briefcase"
         },
@@ -761,7 +761,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -776,7 +776,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -791,7 +791,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -824,7 +824,7 @@
           "createdAt": "2026-10-01T12:00:00.000Z",
           "updatedAt": "2026-10-11T12:00:00.000Z",
           "rev": 5,
-          "revBy": "area-test-device",
+          "revBy": "local-api:area-test-device",
           "color": "#3b82f6",
           "icon": "briefcase"
         },
@@ -843,7 +843,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 3,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "supportNotes": "preserve notes"
           },
           {
@@ -858,7 +858,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 9,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "archivedAt": "2026-10-01T12:00:00.000Z"
           },
           {
@@ -873,7 +873,7 @@
             "createdAt": "2026-10-01T12:00:00.000Z",
             "updatedAt": "2026-10-11T12:00:00.000Z",
             "rev": 1,
-            "revBy": "area-test-device",
+            "revBy": "local-api:area-test-device",
             "deletedAt": "2026-10-01T12:00:00.000Z"
           },
           {
