@@ -228,6 +228,7 @@ export function ReviewView() {
         moveSelectedTasks,
         organizeSelectedTasks,
         selectedIdsArray,
+        replaceSelection,
         selectionMode,
         selectAllVisibleTasks,
         toggleMultiSelect,
@@ -276,6 +277,7 @@ export function ReviewView() {
         setSelectedIndex: setSelectedTaskIndex,
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
+        setSelectedIds: replaceSelection,
     });
 
     const handleBatchMove = useCallback(async (newStatus: TaskStatus) => {

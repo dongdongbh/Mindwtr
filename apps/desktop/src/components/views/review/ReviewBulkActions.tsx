@@ -39,7 +39,7 @@ export function ReviewBulkActions({
     if (selectionCount === 0) return null;
 
     return (
-        <div className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-lg p-3">
+        <div data-bulk-actions className="flex flex-wrap items-center gap-3 bg-card border border-border rounded-lg p-3">
             <div className="flex items-center gap-3">
                 <span className="text-sm text-muted-foreground">
                     {selectionCount} {t('bulk.selected')}

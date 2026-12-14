@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
-import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
+import type { StoreActionResult, Task, TaskStatus, TaskStatusMoveSnapshot } from '@mindwtr/core';
 
-import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
+import { useOptionalKeybindings, type SelectionTarget, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import type { FoldAction } from '../../../lib/keyboard-view-commands';
 import { reportError } from '../../../lib/report-error';
@@ -22,6 +22,7 @@ export type TaskListScopeDeps = {
     getTasks: () => Task[];
     getSelectedIndex: () => number;
     getSelectedIds?: () => ReadonlySet<string> | undefined;
+    setSelectedIds?: (ids: string[]) => void;
     getHighlightedTaskId?: () => string | undefined;
     setSelectedIndex: (index: number) => void;
     t: TranslateFn;
@@ -110,6 +111,26 @@ export function focusTaskRowWhenMounted(taskId: string, signal?: AbortSignal): v
 }
 
 
+const NO_SELECTION: ReadonlySet<string> = new Set();
+
+const SELECTION_TARGETS: Record<SelectionTarget, (index: number, count: number) => number> = {
+    next: (index, count) => Math.min(index + 1, count - 1),
+    prev: (index) => index - 1,
+    first: () => 0,
+    last: (_index, count) => count - 1,
+};
+
+type StatusSnapshot = { id: string; status: TaskStatus; wasFocusedToday: boolean };
+
+function focusBulkActions(): boolean {
+    if (typeof document === 'undefined') return false;
+    const control = document.querySelector<HTMLElement>(
+        '[data-bulk-actions] button:not(:disabled), [data-bulk-actions] select:not(:disabled), [data-bulk-actions] [tabindex]:not([tabindex="-1"])',
+    );
+    control?.focus();
+    return Boolean(control);
+}
+
 function assertStoreActionSucceeded(result: unknown, fallbackMessage: string): void {
     const outcome = result as StoreActionResult | undefined;
     if (outcome && outcome.success === false) {
@@ -166,6 +187,123 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         if (task) reveal(task);
     };
 
+    let anchorId: string | null = null;
+    const replaceSelection = deps.setSelectedIds;
+    const currentSelection = () => deps.getSelectedIds?.() ?? NO_SELECTION;
+    const selectedTasks = (): Task[] => {
+        const ids = currentSelection();
+        if (!replaceSelection || ids.size === 0) return [];
+        return deps.getTasks().filter((task) => ids.has(task.id));
+    };
+    const endSelection = () => {
+        anchorId = null;
+        replaceSelection?.([]);
+    };
+    const countMessage = (key: string, fallback: string, count: number, status?: TaskStatus) => formatI18nTemplate(
+        translate(key, fallback),
+        { count, status: status ? translate(`status.${status}`, status) : '' },
+    );
+
+    const extendSelection = (target: SelectionTarget) => {
+        if (!replaceSelection) {
+            move(SELECTION_TARGETS[target]);
+            return;
+        }
+        const tasks = deps.getTasks();
+        const index = resolveIndex(tasks);
+        if (index < 0) return;
+        const anchorIndex = anchorId && currentSelection().size > 0
+            ? tasks.findIndex((task) => task.id === anchorId)
+            : -1;
+        const from = anchorIndex >= 0 ? anchorIndex : index;
+        anchorId = tasks[from].id;
+        const nextIndex = Math.min(Math.max(SELECTION_TARGETS[target](index, tasks.length), 0), tasks.length - 1);
+        deps.setSelectedIndex(nextIndex);
+        replaceSelection(tasks.slice(Math.min(from, nextIndex), Math.max(from, nextIndex) + 1).map((task) => task.id));
+        reveal(tasks[nextIndex]);
+    };
+
+    const restoreCompletions = async (previous: StatusSnapshot[]) => {
+        for (const task of previous) {
+            await undoTaskCompletion(task.id, task.status, task.wasFocusedToday);
+        }
+    };
+
+    const undoEachMove = async (moves: Map<string, TaskStatusMoveSnapshot | undefined>) => {
+        let undone = true;
+        for (const [taskId, move] of moves) {
+            undone = (await undoTaskStatusMoveOrReport(taskId, move)) && undone;
+        }
+        return undone;
+    };
+
+    const moveSelection = (tasks: Task[], status: TaskStatus) => {
+        const moved = tasks.filter((task) => task.status !== status);
+        if (moved.length === 0) return;
+        const ids = moved.map((task) => task.id);
+        const message = status === 'done'
+            ? countMessage('bulk.markedDone', '{{count}} tasks marked Done', ids.length)
+            : countMessage('bulk.movedToStatus', '{{count}} tasks moved to {{status}}', ids.length, status);
+        const finish = (undo: () => unknown, redo: () => unknown) => {
+            endSelection();
+            showUndoToast(message, undo, deps.t, { taskIds: ids, redo });
+        };
+        if (status === 'done') {
+            const previous: StatusSnapshot[] = moved.map((task) => ({
+                id: task.id,
+                status: task.status,
+                wasFocusedToday: task.isFocusedToday === true,
+            }));
+            const write = () => useTaskStore.getState().batchMoveTasks(ids, status);
+            const run = () => (deps.trackCompletion ? deps.trackCompletion(ids, write) : write());
+            void Promise.resolve(run())
+                .then((result) => {
+                    assertStoreActionSucceeded(result, 'Failed to move selected tasks');
+                    finish(() => settleUndo(restoreCompletions(previous), 'Failed to undo task status change'), run);
+                })
+                .catch((error) => reportError('Failed to move selected tasks', error));
+            return;
+        }
+        let moves = new Map<string, TaskStatusMoveSnapshot | undefined>();
+        const run = async () => {
+            const next = new Map<string, TaskStatusMoveSnapshot | undefined>();
+            for (const id of ids) {
+                const result = await moveTaskWithUndo(id, status);
+                next.set(id, result.undo);
+                assertStoreActionSucceeded(result, 'Failed to move selected tasks');
+            }
+            moves = next;
+            return true;
+        };
+        void run()
+            .then(() => finish(() => undoEachMove(moves), run))
+            .catch((error) => reportError('Failed to move selected tasks', error));
+    };
+
+    const deleteSelection = (tasks: Task[]) => {
+        const ids = tasks.map((task) => task.id);
+        const run = () => useTaskStore.getState().batchDeleteTasks(ids);
+        const restore = () => Promise.all(ids.map((id) => useTaskStore.getState().restoreTask(id)))
+            .then((results) => {
+                results.forEach((result) => assertStoreActionSucceeded(result, 'Failed to restore deleted tasks'));
+                return true;
+            });
+        void Promise.resolve(run())
+            .then((result) => {
+                assertStoreActionSucceeded(result, 'Failed to delete selected tasks');
+                endSelection();
+                showUndoToast(
+                    ids.length === 1
+                        ? translate('list.taskDeleted', 'Task deleted')
+                        : countMessage('list.tasksDeleted', '{{count}} tasks deleted', ids.length),
+                    () => settleUndo(restore(), 'Failed to restore deleted tasks'),
+                    deps.t,
+                    { taskIds: ids, redo: run },
+                );
+            })
+            .catch((error) => reportError('Failed to delete selected tasks', error));
+    };
+
     const selectNextAfterCompletion = () => {
         const getRecentlyCompletedFrom = deps.getRecentlyCompletedFrom;
         if (!getRecentlyCompletedFrom) return;
@@ -191,16 +329,65 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         }
     };
 
+    const toggleDone = (task: Task) => {
+        const completedFrom = task.status === 'done' ? deps.getRecentlyCompletedFrom?.(task.id) : undefined;
+        if (completedFrom) {
+            void undoTaskCompletion(task.id, completedFrom.status, completedFrom.isFocusedToday === true)
+                .catch((error) => reportError('Failed to restore completed task', error));
+            return;
+        }
+        if (task.status === 'done') {
+            void reopenTask(task.id).catch((error) => reportError('Failed to reopen completed task', error));
+            return;
+        }
+        const previousStatus = task.status;
+        const wasFocusedToday = task.isFocusedToday === true;
+        void Promise.resolve(moveTask(task.id, 'done'))
+            .then((result) => {
+                assertStoreActionSucceeded(result, 'Failed to change task status');
+                openProjectNextActionPrompt(task.id);
+                showUndoToast(
+                    formatTaskMarkedDoneMessage(deps.t, task.title),
+                    () => settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task completion'),
+                    deps.t,
+                    { taskIds: [task.id], redo: () => moveTask(task.id, 'done') },
+                );
+            })
+            .catch((error) => reportError('Failed to change task status', error));
+        selectNextAfterCompletion();
+    };
+
     const requestRowAction = (action: TaskRowAction) => {
         requestTaskRowAction(selectedRow(), action);
     };
 
     return {
         kind: 'taskList',
-        selectNext: () => move((index, count) => Math.min(index + 1, count - 1)),
-        selectPrev: () => move((index) => index - 1),
-        selectFirst: () => move(() => 0),
-        selectLast: () => move((_index, count) => count - 1),
+        selectNext: () => move(SELECTION_TARGETS.next),
+        selectPrev: () => move(SELECTION_TARGETS.prev),
+        selectFirst: () => move(SELECTION_TARGETS.first),
+        selectLast: () => move(SELECTION_TARGETS.last),
+        extendSelection,
+        startRangeSelection: () => {
+            if (!replaceSelection) return;
+            const task = selectedTask();
+            if (!task) return;
+            anchorId = task.id;
+            replaceSelection([task.id]);
+        },
+        selectAll: () => {
+            const tasks = deps.getTasks();
+            if (!replaceSelection || tasks.length === 0) return false;
+            anchorId = tasks[0].id;
+            replaceSelection(tasks.map((task) => task.id));
+            return true;
+        },
+        clearSelection: () => {
+            if (!replaceSelection || currentSelection().size === 0) return false;
+            endSelection();
+            return true;
+        },
+        hasSelection: () => selectedTasks().length > 0,
         editSelected: () => {
             const row = selectedRow();
             if (!row) return;
@@ -219,39 +406,25 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             selectedRow()?.querySelector<HTMLElement>('[data-task-view-toggle]')?.click();
         },
         openQuickActions: () => {
+            if (selectedTasks().length > 0 && focusBulkActions()) return;
             const trigger = selectedRow()?.querySelector<HTMLElement>('[data-task-quick-actions-trigger]');
             if (!trigger) return;
             trigger.focus();
             trigger.click();
         },
         toggleDoneSelected: () => {
+            const selection = selectedTasks();
+            if (selection.length > 0 && selection.some((task) => task.status !== 'done')) {
+                moveSelection(selection, 'done');
+                return;
+            }
+            if (selection.length > 0) {
+                selection.forEach(toggleDone);
+                endSelection();
+                return;
+            }
             const task = selectedTask();
-            if (!task) return;
-            const completedFrom = task.status === 'done' ? deps.getRecentlyCompletedFrom?.(task.id) : undefined;
-            if (completedFrom) {
-                void undoTaskCompletion(task.id, completedFrom.status, completedFrom.isFocusedToday === true)
-                    .catch((error) => reportError('Failed to restore completed task', error));
-                return;
-            }
-            if (task.status === 'done') {
-                void reopenTask(task.id).catch((error) => reportError('Failed to reopen completed task', error));
-                return;
-            }
-            const previousStatus = task.status;
-            const wasFocusedToday = task.isFocusedToday === true;
-            void Promise.resolve(moveTask(task.id, 'done'))
-                .then((result) => {
-                    assertStoreActionSucceeded(result, 'Failed to change task status');
-                    openProjectNextActionPrompt(task.id);
-                    showUndoToast(
-                        formatTaskMarkedDoneMessage(deps.t, task.title),
-                        () => settleUndo(undoTaskCompletion(task.id, previousStatus, wasFocusedToday), 'Failed to undo task completion'),
-                        deps.t,
-                        { taskIds: [task.id], redo: () => moveTask(task.id, 'done') },
-                    );
-                })
-                .catch((error) => reportError('Failed to change task status', error));
-            selectNextAfterCompletion();
+            if (task) toggleDone(task);
         },
         toggleSelectSelected: () => {
             const task = selectedTask();
@@ -279,6 +452,11 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         toggleFocusSelected: () => requestRowAction('toggle-focus'),
         renameSelected: () => requestRowAction('rename-title'),
         deleteSelected: () => {
+            const selection = selectedTasks();
+            if (selection.length > 0) {
+                deleteSelection(selection);
+                return;
+            }
             const task = selectedTask();
             if (!task) return;
             void Promise.resolve(useTaskStore.getState().deleteTask(task.id))
@@ -296,6 +474,11 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
 
 
         setStatusSelected: (status: TaskStatus) => {
+            const selection = selectedTasks();
+            if (selection.length > 0) {
+                moveSelection(selection, status);
+                return;
+            }
             const task = selectedTask();
             if (!task || task.status === status) return;
             const previousStatus = task.status;
@@ -323,12 +506,16 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         moveSelected: (direction) => {
             const task = selectedTask();
             if (!task) return 'handled';
-            if (!deps.moveTasks || deps.moveTasks([task.id], direction) === 'sorted') return 'sorted';
+            const blockIds = (cursor: Task) => {
+                const block = selectedTasks().map((selected) => selected.id);
+                return block.includes(cursor.id) ? block : [cursor.id];
+            };
+            if (!deps.moveTasks || deps.moveTasks(blockIds(task), direction) === 'sorted') return 'sorted';
             let moved = task;
             queueKeyboardMove({
                 plan: () => {
                     moved = selectedTask() ?? task;
-                    const move = deps.moveTasks ? deps.moveTasks([moved.id], direction) : null;
+                    const move = deps.moveTasks ? deps.moveTasks(blockIds(moved), direction) : null;
                     return move === 'sorted' ? null : move;
                 },
                 announcement: (move) => formatI18nTemplate(
@@ -383,6 +570,7 @@ export function useRegisteredTaskListScope(
         getTasks: () => depsRef.current.getTasks(),
         getSelectedIndex: () => depsRef.current.getSelectedIndex(),
         getSelectedIds: () => depsRef.current.getSelectedIds?.(),
+        setSelectedIds: depsRef.current.setSelectedIds && ((ids) => depsRef.current.setSelectedIds?.(ids)),
         getHighlightedTaskId: () => depsRef.current.getHighlightedTaskId?.(),
         setSelectedIndex: (index) => depsRef.current.setSelectedIndex(index),
         t: (key) => depsRef.current.t(key),

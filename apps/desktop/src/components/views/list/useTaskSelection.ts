@@ -173,6 +173,13 @@ export function useTaskSelection(
         setMultiSelectedIds(new Set(visibleIds));
     }, [visibleIds]);
 
+    const replaceSelection = useCallback((ids: string[]) => {
+        const next = new Set(ids.filter((id) => visibleIdSet.has(id)));
+        anchorIdRef.current = null;
+        setMultiSelectedIds(next);
+        setSelectionMode(next.size > 0);
+    }, [visibleIdSet]);
+
     const clearTaskSelection = useCallback(() => {
         anchorIdRef.current = null;
         setMultiSelectedIds(new Set());
@@ -390,6 +397,7 @@ export function useTaskSelection(
         moveSelectedTasks,
         moveSelectedTasksToDestination,
         organizeSelectedTasks,
+        replaceSelection,
         runSelectedTaskAction,
         selectedIdsArray,
         selectionMode,

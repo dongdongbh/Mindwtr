@@ -89,6 +89,16 @@ describe('KeybindingHelpModal', () => {
         }
     });
 
+    it.each(['vim', 'standard', 'emacs'] as const)('lists the selection keys in %s help', (style) => {
+        const { getByText, queryByText } = renderModal(style);
+        const primary = /mac/i.test(navigator.platform) ? 'Cmd' : 'Ctrl';
+        expect(getByText('Shift+↑ / Shift+↓').parentElement).toHaveTextContent('Extend selection');
+        expect(getByText(`${primary}+A`).parentElement).toHaveTextContent('Select all tasks');
+        expect(getByText(/ \/ Clear selection$/).parentElement).toHaveTextContent(/^Esc/);
+        if (style === 'vim') expect(getByText('V').parentElement).toHaveTextContent('Line selection');
+        else expect(queryByText('V')).not.toBeInTheDocument();
+    });
+
     it('shows Standard focus and rename shortcuts', () => {
         const { getByText } = renderModal('standard');
 

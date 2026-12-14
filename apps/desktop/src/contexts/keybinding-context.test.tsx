@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTaskStore } from '@mindwtr/core';
@@ -6,7 +6,7 @@ import type { Task, TaskStatus } from '@mindwtr/core';
 import { LanguageProvider } from './language-context';
 import { useTaskListScope } from '../components/views/list/task-list-scope';
 import { KeybindingProvider, TOGGLE_PROJECTS_PANEL_EVENT } from './keybinding-context';
-import { useKeybindings } from './keybinding-context';
+import { useKeybindings, type SelectionTarget } from './keybinding-context';
 import { useUiStore } from '../store/ui-store';
 import { clearUndoableAction, registerUndoableAction, takeUndoableAction } from '../lib/undo-registry';
 import { AREA_FILTER_ALL } from '@mindwtr/core';
@@ -1957,5 +1957,150 @@ describe('KeybindingProvider redo', () => {
         renderStyle('standard');
 
         expect(fireEvent.keyDown(window, { key: 'r', code: 'KeyR', ctrlKey: true })).toBe(true);
+    });
+});
+
+describe('KeybindingProvider keyboard multi-select', () => {
+    type SelectionSpies = {
+        selectNext: Mock<() => void>;
+        selectPrev: Mock<() => void>;
+        selectFirst: Mock<() => void>;
+        selectLast: Mock<() => void>;
+        extendSelection: Mock<(target: SelectionTarget) => void>;
+        startRangeSelection: Mock<() => void>;
+        selectAll: Mock<() => boolean>;
+        clearSelection: Mock<() => boolean>;
+    };
+    let hasSelection = false;
+    const spies = (): SelectionSpies => ({
+        selectNext: vi.fn(),
+        selectPrev: vi.fn(),
+        selectFirst: vi.fn(),
+        selectLast: vi.fn(),
+        extendSelection: vi.fn((_target: SelectionTarget) => { hasSelection = true; }),
+        startRangeSelection: vi.fn(() => { hasSelection = true; }),
+        selectAll: vi.fn(() => { hasSelection = true; return true; }),
+        clearSelection: vi.fn(() => { const had = hasSelection; hasSelection = false; return had; }),
+    });
+    const SelectionList = ({ scope }: { scope: SelectionSpies }) => {
+        const { registerTaskListScope } = useKeybindings();
+        useEffect(() => {
+            registerTaskListScope({
+                kind: 'taskList',
+                ...scope,
+                hasSelection: () => hasSelection,
+                editSelected: vi.fn(),
+                toggleDoneSelected: vi.fn(),
+                deleteSelected: vi.fn(),
+            });
+            return () => registerTaskListScope(null);
+        }, [registerTaskListScope, scope]);
+        return <input aria-label="Field" />;
+    };
+    const renderStyle = (style: 'vim' | 'emacs' | 'standard', scope: SelectionSpies) => {
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, keybindingStyle: style } }));
+        return render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <SelectionList scope={scope} />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+    };
+
+    beforeEach(() => { hasSelection = false; });
+
+    it.each(['vim', 'emacs', 'standard'] as const)('extends the selection with Shift+Up and Shift+Down in %s style', (style) => {
+        const scope = spies();
+        renderStyle(style, scope);
+
+        fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'ArrowUp', shiftKey: true });
+
+        expect(scope.extendSelection.mock.calls).toEqual([['next'], ['prev']]);
+        expect(scope.selectNext).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['vim', { ctrlKey: true }],
+        ['emacs', { ctrlKey: true }],
+        ['standard', { metaKey: true }],
+    ] as const)('selects all tasks with the primary modifier and A in %s style', (style, modifier) => {
+        const scope = spies();
+        renderStyle(style, scope);
+
+        expect(fireEvent.keyDown(window, { key: 'a', code: 'KeyA', ...modifier })).toBe(false);
+
+        expect(scope.selectAll).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves Ctrl+A, Shift+Down and V to a text field', () => {
+        const scope = spies();
+        const { getByLabelText } = renderStyle('vim', scope);
+        const field = getByLabelText('Field');
+        field.focus();
+
+        fireEvent.keyDown(field, { key: 'a', code: 'KeyA', ctrlKey: true });
+        fireEvent.keyDown(field, { key: 'ArrowDown', shiftKey: true });
+        fireEvent.keyDown(field, { key: 'V', shiftKey: true });
+
+        expect(scope.selectAll).not.toHaveBeenCalled();
+        expect(scope.extendSelection).not.toHaveBeenCalled();
+        expect(scope.startRangeSelection).not.toHaveBeenCalled();
+    });
+
+    it('runs a Vim line-wise visual selection with V, j, k, gg, G and Esc', () => {
+        const scope = spies();
+        renderStyle('vim', scope);
+
+        fireEvent.keyDown(window, { key: 'V', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'j' });
+        fireEvent.keyDown(window, { key: 'k' });
+        fireEvent.keyDown(window, { key: 'G', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'g' });
+        fireEvent.keyDown(window, { key: 'g' });
+
+        expect(scope.startRangeSelection).toHaveBeenCalledTimes(1);
+        expect(scope.extendSelection.mock.calls).toEqual([['next'], ['prev'], ['last'], ['first']]);
+        expect(scope.selectNext).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        fireEvent.keyDown(window, { key: 'j' });
+
+        expect(scope.clearSelection).toHaveBeenCalledTimes(1);
+        expect(scope.selectNext).toHaveBeenCalledTimes(1);
+    });
+
+    it('ends Vim visual mode when the selection is gone', () => {
+        const scope = spies();
+        renderStyle('vim', scope);
+
+        fireEvent.keyDown(window, { key: 'V', shiftKey: true });
+        hasSelection = false;
+        fireEvent.keyDown(window, { key: 'j' });
+
+        expect(scope.selectNext).toHaveBeenCalledTimes(1);
+        expect(scope.extendSelection).not.toHaveBeenCalled();
+    });
+
+    it('keeps Shift+J free for moving tasks', () => {
+        const scope = spies();
+        renderStyle('vim', scope);
+
+        fireEvent.keyDown(window, { key: 'V', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'J', shiftKey: true });
+
+        expect(scope.extendSelection).not.toHaveBeenCalled();
+        expect(scope.selectNext).not.toHaveBeenCalled();
+    });
+
+    it.each(['emacs', 'standard'] as const)('clears the selection with Esc in %s style', (style) => {
+        const scope = spies();
+        renderStyle(style, scope);
+
+        fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+        expect(fireEvent.keyDown(window, { key: 'Escape' })).toBe(false);
+
+        expect(scope.clearSelection).toHaveBeenCalledTimes(1);
     });
 });

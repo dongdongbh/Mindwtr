@@ -21,6 +21,15 @@ type HelpItem = {
     keys: string;
     labelKey: string;
     fallbackLabel?: string;
+    alsoLabelKey?: string;
+    alsoFallbackLabel?: string;
+};
+
+const ESCAPE_ITEM: HelpItem = {
+    keys: 'Esc',
+    labelKey: 'keybindings.list.cancelEdit',
+    alsoLabelKey: 'keybindings.list.clearSelection',
+    alsoFallbackLabel: 'Clear selection',
 };
 
 type HelpSection = {
@@ -115,7 +124,7 @@ export function KeybindingHelpModal({
         { keys: 'e', labelKey: 'keybindings.list.edit' },
         { keys: '.', labelKey: 'taskEdit.moreOptions' },
         { keys: `${primary}+Enter`, labelKey: 'keybindings.list.saveEdit' },
-        { keys: 'Esc', labelKey: 'keybindings.list.cancelEdit' },
+        ESCAPE_ITEM,
         { keys: 'x', labelKey: 'keybindings.list.toggleDone' },
         { keys: 'dd', labelKey: 'keybindings.list.delete' },
         { keys: 'yy', labelKey: 'keybindings.list.copyTitle' },
@@ -141,7 +150,7 @@ export function KeybindingHelpModal({
         { keys: 'z', labelKey: 'keybindings.undo', fallbackLabel: 'Undo last complete/delete' },
         { keys: '.', labelKey: 'taskEdit.moreOptions' },
         { keys: `${primary}+Enter`, labelKey: 'keybindings.list.saveEdit' },
-        { keys: 'Esc', labelKey: 'keybindings.list.cancelEdit' },
+        ESCAPE_ITEM,
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
         { keys: 'Insert', labelKey: 'keybindings.list.newTask', fallbackLabel: 'Focus add-task input' },
         { keys: '[ / ]', labelKey: 'keybindings.list.foldSection', fallbackLabel: "Fold or unfold the selected task's section" },
@@ -179,7 +188,7 @@ export function KeybindingHelpModal({
         { keys: 'Ctrl+E', labelKey: 'keybindings.list.edit' },
         { keys: 'Ctrl+.', labelKey: 'taskEdit.moreOptions' },
         { keys: `${primary}+Enter`, labelKey: 'keybindings.list.saveEdit' },
-        { keys: 'Esc', labelKey: 'keybindings.list.cancelEdit' },
+        ESCAPE_ITEM,
         { keys: 'Ctrl+T', labelKey: 'keybindings.list.toggleDone' },
         { keys: 'Ctrl+D', labelKey: 'keybindings.list.delete' },
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
@@ -214,13 +223,20 @@ export function KeybindingHelpModal({
     const listItems: HelpItem[] = [
         { keys: `${primary}+C`, labelKey: 'keybindings.list.copyTitle' },
         { keys: `${primary}+Click / Shift+Click`, labelKey: 'keybindings.list.select' },
+        { keys: 'Shift+↑ / Shift+↓', labelKey: 'keybindings.list.extendSelection', fallbackLabel: 'Extend selection' },
+        { keys: `${primary}+A`, labelKey: 'keybindings.list.selectAll', fallbackLabel: 'Select all tasks' },
+        ...(style === 'vim' ? [{ keys: 'V', labelKey: 'keybindings.list.visualSelect', fallbackLabel: 'Line selection; j / k / gg / G extend it' }] : []),
         ...(style === 'emacs' ? emacsList : style === 'standard' ? standardList : vimList),
         ...moveItems,
     ];
+    const resolveLabel = (labelKey: string, fallbackLabel?: string) => {
+        const translated = t(labelKey);
+        if (translated !== labelKey) return translated;
+        return fallbackLabel ?? translated;
+    };
     const resolveItemLabel = (item: HelpItem) => {
-        const translated = t(item.labelKey);
-        if (translated !== item.labelKey) return translated;
-        return item.fallbackLabel ?? translated;
+        const label = resolveLabel(item.labelKey, item.fallbackLabel);
+        return item.alsoLabelKey ? `${label} / ${resolveLabel(item.alsoLabelKey, item.alsoFallbackLabel)}` : label;
     };
 
     const sections: HelpSection[] = [

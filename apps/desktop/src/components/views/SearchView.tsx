@@ -128,6 +128,7 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
         moveSelectedTasks,
         organizeSelectedTasks,
         selectedIdsArray,
+        replaceSelection,
         selectionMode,
         selectAllVisibleTasks,
         toggleMultiSelect,
@@ -152,6 +153,7 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
         setSelectedIndex: setSelectedTaskIndex,
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
+        setSelectedIds: replaceSelection,
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
     });
 

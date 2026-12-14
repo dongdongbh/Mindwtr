@@ -312,6 +312,7 @@ export function ArchiveView() {
         exitSelectionMode,
         multiSelectedIds: selectedIds,
         moveSelectedTasks,
+        replaceSelection,
         selectionMode,
         selectAllVisibleTasks: selectAllVisible,
         toggleMultiSelect: toggleTaskSelection,
@@ -363,6 +364,7 @@ export function ArchiveView() {
         toggleSelect: (task) => toggleTaskSelection(task.id),
         foldGroup: foldGroupOfTask,
         foldAllGroups,
+        setSelectedIds: replaceSelection,
     });
 
     const handleBulkRestore = useCallback(async () => {
@@ -708,7 +710,7 @@ export function ArchiveView() {
                         onClearSelection={clearSelection}
                         t={t}
                     />
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div data-bulk-actions className="flex flex-wrap justify-end gap-2">
                         <button
                             type="button"
                             onClick={() => { void handleBulkRestore(); }}

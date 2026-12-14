@@ -51,6 +51,8 @@ const LOCALE: Record<string, string> = {
     'status.someday': 'IRGENDWANN',
     'list.taskDeleted': 'GELOESCHT',
     'common.undo': 'RUECKGAENGIG',
+    'bulk.markedDone': '{{count}} tasks marked Done',
+    'bulk.movedToStatus': '{{count}} tasks moved to {{status}}',
 };
 const translate = (key: string) => LOCALE[key] ?? key;
 
@@ -468,5 +470,195 @@ describe.each(SCOPE_CASES)('createTaskListScope — $name', ({ extraDeps }) => {
 
         expect(scope.focusSelected?.()).toBe(true);
         expect(document.activeElement).toBe(rowControl('1', '[data-task-view-toggle]'));
+    });
+});
+
+describe('createTaskListScope keyboard multi-select', () => {
+    let tasks: Task[];
+    let selectedIndex: number;
+    let selectedIds: Set<string>;
+
+    const build = (overrides: Partial<TaskListScopeDeps> = {}) => createTaskListScope({
+        getTasks: () => tasks,
+        getSelectedIndex: () => selectedIndex,
+        setSelectedIndex: (next) => { selectedIndex = next; },
+        getSelectedIds: () => selectedIds,
+        setSelectedIds: (ids) => { selectedIds = new Set(ids); },
+        t: translate,
+        ...overrides,
+    });
+    const selection = () => [...selectedIds].sort();
+
+    beforeEach(() => {
+        tasks = [makeTask('1'), makeTask('2'), makeTask('3'), makeTask('4')];
+        selectedIndex = 0;
+        selectedIds = new Set();
+        mountRows(tasks);
+    });
+
+    it('extends from a fixed anchor and shrinks when the cursor walks back', () => {
+        const scope = build();
+
+        scope.extendSelection?.('next');
+        expect(selection()).toEqual(['1', '2']);
+        scope.extendSelection?.('next');
+        expect(selection()).toEqual(['1', '2', '3']);
+        scope.extendSelection?.('prev');
+        expect(selection()).toEqual(['1', '2']);
+        expect(selectedIndex).toBe(1);
+        scope.extendSelection?.('last');
+        expect(selection()).toEqual(['1', '2', '3', '4']);
+        scope.extendSelection?.('first');
+        expect(selection()).toEqual(['1']);
+    });
+
+    it('extends upward past the anchor', () => {
+        selectedIndex = 2;
+        const scope = build();
+
+        scope.extendSelection?.('prev');
+        scope.extendSelection?.('prev');
+
+        expect(selection()).toEqual(['1', '2', '3']);
+    });
+
+    it('starts a line selection on the cursor, keeps it while plain j/k move, and clears it', () => {
+        selectedIndex = 1;
+        const scope = build();
+
+        scope.startRangeSelection?.();
+        expect(selection()).toEqual(['2']);
+        scope.selectNext();
+        expect(selection()).toEqual(['2']);
+        expect(scope.hasSelection?.()).toBe(true);
+        expect(scope.clearSelection?.()).toBe(true);
+        expect(selection()).toEqual([]);
+        expect(scope.clearSelection?.()).toBe(false);
+    });
+
+    it('selects every task in the list', () => {
+        expect(build().selectAll?.()).toBe(true);
+
+        expect(selection()).toEqual(['1', '2', '3', '4']);
+    });
+
+    it('offers no selection keys when the view has no bulk selection', () => {
+        const scope = createTaskListScope({
+            getTasks: () => tasks,
+            getSelectedIndex: () => selectedIndex,
+            setSelectedIndex: (next) => { selectedIndex = next; },
+            t: translate,
+        });
+
+        expect(scope.selectAll?.()).toBeFalsy();
+        scope.extendSelection?.('next');
+        expect(selectedIndex).toBe(1);
+    });
+
+    it('completes the whole selection in one write, with undo and redo, and clears the selection', async () => {
+        const batchMoveTasks = vi.fn(async () => ({ success: true }));
+        const moveTask = vi.fn(async () => ({ success: true }));
+        setStore({ batchMoveTasks, moveTask });
+        selectedIds = new Set(['2', '3']);
+        const scope = build();
+
+        scope.toggleDoneSelected();
+
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('2 tasks marked Done', 'info', 5000, expect.objectContaining({ label: 'RUECKGAENGIG' })));
+        expect(batchMoveTasks).toHaveBeenCalledWith(['2', '3'], 'done');
+        expect(moveTask).not.toHaveBeenCalled();
+        expect(selection()).toEqual([]);
+
+        takeUndoableAction()?.();
+        await vi.waitFor(() => expect(moveTask).toHaveBeenCalledTimes(2));
+        expect(moveTask).toHaveBeenCalledWith('2', 'next');
+        expect(moveTask).toHaveBeenCalledWith('3', 'next');
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        takeRedoableAction()?.();
+        await vi.waitFor(() => expect(batchMoveTasks).toHaveBeenCalledTimes(2));
+    });
+
+    it('moves the whole selection with a status chord, and undo, redo and undo restore what the move cleared', async () => {
+        const first = makeTask('1', { dueDate: '2027-01-20', priority: 'high', rev: 1 });
+        const second = makeTask('2', { status: 'someday', rev: 1 });
+        const third = makeTask('3', { timeEstimate: '30min', rev: 1 });
+        tasks = [first, second, third];
+        setStore({ moveTask: realStore.moveTask, updateTask: realStore.updateTask, _allTasks: tasks });
+        selectedIds = new Set(['1', '2', '3']);
+        const stored = (id: string) => useTaskStore.getState()._tasksById.get(id);
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+        build().setStatusSelected?.('reference');
+
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalledWith('3 tasks moved to reference', 'info', 5000, expect.anything()));
+        expect(stored('1')).toMatchObject({ status: 'reference', dueDate: undefined, priority: undefined });
+        expect(selectedIds.size).toBe(0);
+
+        takeUndoableAction()?.();
+        await vi.waitFor(() => expect(stored('1')).toMatchObject({ status: 'next', dueDate: '2027-01-20', priority: 'high' }));
+        await vi.waitFor(() => expect(stored('3')).toMatchObject({ status: 'next', timeEstimate: '30min' }));
+        expect(stored('2')).toMatchObject({ status: 'someday' });
+        await settle();
+
+        takeRedoableAction()?.();
+        await vi.waitFor(() => expect(stored('3')).toMatchObject({ status: 'reference', timeEstimate: undefined }));
+        await settle();
+
+        takeUndoableAction()?.();
+        await vi.waitFor(() => expect(stored('1')).toMatchObject({ status: 'next', dueDate: '2027-01-20', priority: 'high' }));
+        await vi.waitFor(() => expect(stored('3')).toMatchObject({ status: 'next', timeEstimate: '30min' }));
+    });
+
+    it('deletes the whole selection and restores it on undo', async () => {
+        const batchDeleteTasks = vi.fn(async () => ({ success: true }));
+        const restoreTask = vi.fn(async () => ({ success: true }));
+        setStore({ batchDeleteTasks, restoreTask });
+        selectedIds = new Set(['1', '4']);
+
+        build().deleteSelected();
+
+        await vi.waitFor(() => expect(showToast).toHaveBeenCalled());
+        expect(batchDeleteTasks).toHaveBeenCalledWith(['1', '4']);
+        takeUndoableAction()?.();
+        expect(restoreTask).toHaveBeenCalledWith('1');
+        expect(restoreTask).toHaveBeenCalledWith('4');
+    });
+
+    it('moves the whole selection as one block with Shift+J/K and keeps it selected', () => {
+        const moveTasks = vi.fn(() => 'sorted' as const);
+        selectedIds = new Set(['3', '2']);
+        selectedIndex = 1;
+
+        expect(build({ moveTasks }).moveSelected?.('down')).toBe('sorted');
+
+        expect(moveTasks).toHaveBeenCalledWith(['2', '3'], 'down');
+        expect(selection()).toEqual(['2', '3']);
+    });
+
+    it('moves only the cursor task when it sits outside the selection', () => {
+        const moveTasks = vi.fn(() => 'sorted' as const);
+        selectedIds = new Set(['3', '4']);
+        selectedIndex = 0;
+
+        build({ moveTasks }).moveSelected?.('up');
+
+        expect(moveTasks).toHaveBeenCalledWith(['1'], 'up');
+    });
+
+    it('focuses the bulk toolbar instead of one task menu when a selection exists', () => {
+        const toolbar = document.createElement('div');
+        toolbar.setAttribute('data-bulk-actions', '');
+        const first = document.createElement('button');
+        first.textContent = 'Move to';
+        toolbar.appendChild(first);
+        document.body.appendChild(toolbar);
+        const quickActions = vi.fn();
+        rowControl('1', '[data-task-quick-actions-trigger]')!.addEventListener('click', quickActions);
+        selectedIds = new Set(['1', '2']);
+
+        build().openQuickActions?.();
+
+        expect(document.activeElement).toBe(first);
+        expect(quickActions).not.toHaveBeenCalled();
     });
 });
