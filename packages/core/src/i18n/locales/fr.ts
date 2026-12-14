@@ -611,7 +611,7 @@ export const frOverrides: Record<string, string> = {
         'task.aria.tags': 'Tags',
         'task.aria.area': 'Domaine',
         'task.aria.dueDate': 'Date d’échéance',
-        'task.aria.dueTime': 'Délai',
+        'task.aria.dueTime': 'Heure d’échéance',
         'task.aria.location': 'Emplacement',
 
 

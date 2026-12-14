@@ -532,7 +532,7 @@ export const ptOverrides: Record<string, string> = {
         'task.aria.tags': 'Etiquetas',
         'task.aria.area': 'Área',
         'task.aria.dueDate': 'Data de vencimento',
-        'task.aria.dueTime': 'Prazo devido',
+        'task.aria.dueTime': 'Horário de vencimento',
         'task.aria.location': 'Localização',
 
 
