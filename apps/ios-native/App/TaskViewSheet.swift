@@ -255,9 +255,7 @@ struct TaskViewSheet: View {
             }
             .accessibilityIdentifier("task-owned-action-cancel")
         } message: { _ in
-            Text(ownedMenuSettled
-                ? "Continue with this task action, or cancel it."
-                : "Choose whether to save or discard this draft before continuing. If recovery is needed, the action will wait.")
+            Text(strings.text(ownedMenuSettled ? "taskEdit.ownedActionContinueMessage" : "taskEdit.ownedActionChooseMessage"))
         }
         .alert(strings.text("common.share"), isPresented: Binding(
             get: { model.taskShareError != nil },
@@ -380,7 +378,7 @@ struct TaskViewSheet: View {
                 Divider().overlay(palette.border)
             }
             if model.taskRecoveryProtected {
-                Text("Draft saved on this device")
+                Text(strings.text("taskEdit.draftSavedOnDevice"))
                     .rnFont(13).foregroundStyle(palette.secondary)
                     .frame(maxWidth: .infinity, minHeight: 24)
                     .accessibilityIdentifier("task-recovery-protected")
@@ -393,9 +391,9 @@ struct TaskViewSheet: View {
                             .id("task-attachment-recovery-status")
                         if model.taskOwnedMenuAction != nil {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(ownedMenuTitle + " is waiting for your decision or recovery.")
+                                Text(strings.text("taskEdit.ownedActionWaiting").replacingOccurrences(of: "{{action}}", with: ownedMenuTitle))
                                     .rnFont(14).foregroundStyle(palette.secondary)
-                                Button("Review action") { ownedMenuPromptVisible = true }
+                                Button(strings.text("taskEdit.reviewAction")) { ownedMenuPromptVisible = true }
                                     .frame(minWidth: 44, minHeight: 44)
                                     .disabled(busy || model.taskAttachmentWorking)
                             }
@@ -431,9 +429,9 @@ struct TaskViewSheet: View {
                             }
                             .id("task-view-error")
                         }
-                        if let protectionError = model.taskRecoveryCheckpointError {
+                        if model.taskRecoveryCheckpointError != nil {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("This draft has not been saved for recovery: " + protectionError)
+                                Text(strings.text("taskEdit.draftNotSavedForRecovery"))
                                     .rnFont(14).foregroundStyle(palette.danger)
                                     .accessibilityIdentifier("task-recovery-checkpoint-error")
                                 Button(strings.text("common.retry")) {
@@ -1692,12 +1690,12 @@ struct TaskViewSheet: View {
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 Text(strings.text("attachments.linkBatchHint")).rnFont(13).foregroundStyle(palette.secondary)
                 if model.taskLinkSheetProtected {
-                    Text("Draft saved on this device").rnFont(13).foregroundStyle(palette.secondary)
+                    Text(strings.text("taskEdit.draftSavedOnDevice")).rnFont(13).foregroundStyle(palette.secondary)
                         .accessibilityIdentifier("task-attachment-link-protected")
                 }
                 if model.taskRecoveryCheckpointError != nil {
                     HStack {
-                        Text("This link draft has not been saved for recovery.")
+                        Text(strings.text("taskEdit.draftNotSavedForRecovery"))
                             .rnFont(13).foregroundStyle(palette.danger)
                         Button(strings.text("common.retry")) {
                             Task { await model.retryTaskDraftCheckpoint() }

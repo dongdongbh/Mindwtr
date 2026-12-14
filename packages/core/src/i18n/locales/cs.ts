@@ -2852,4 +2852,10 @@ export const csOverrides: Record<string, string> = {
     "os.watch.breakTime": "Čas na přestávku.",
     "os.watch.checklistChanged": "Tento kontrolní seznam se změnil. Otevřete Mindwtr na iPhonu.",
     "os.watch.savedOnIphone": "Uloženo na iPhonu",
+    "taskEdit.draftSavedOnDevice": "Koncept uložen v tomto zařízení",
+    "taskEdit.draftNotSavedForRecovery": "Tento koncept nebyl uložen pro obnovení.",
+    "taskEdit.ownedActionWaiting": "{{action}} čeká na vaše rozhodnutí nebo na obnovení.",
+    "taskEdit.reviewAction": "Zkontrolovat akci",
+    "taskEdit.ownedActionContinueMessage": "Pokračujte v této akci s úkolem, nebo ji zrušte.",
+    "taskEdit.ownedActionChooseMessage": "Než budete pokračovat, rozhodněte se, zda tento koncept uložit, nebo zahodit. Pokud je potřeba obnovení, akce počká.",
 };

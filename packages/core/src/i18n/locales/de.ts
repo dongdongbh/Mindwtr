@@ -3177,4 +3177,10 @@ export const deOverrides: Record<string, string> = {
     "os.watch.breakTime": "Zeit für eine Pause.",
     "os.watch.checklistChanged": "Diese Checkliste hat sich geändert. Öffne Mindwtr auf deinem iPhone.",
     "os.watch.savedOnIphone": "Auf dem iPhone gespeichert",
+    "taskEdit.draftSavedOnDevice": "Entwurf auf diesem Gerät gespeichert",
+    "taskEdit.draftNotSavedForRecovery": "Dieser Entwurf wurde nicht für die Wiederherstellung gespeichert.",
+    "taskEdit.ownedActionWaiting": "{{action}} wartet auf deine Entscheidung oder die Wiederherstellung.",
+    "taskEdit.reviewAction": "Aktion prüfen",
+    "taskEdit.ownedActionContinueMessage": "Setze diese Aufgabenaktion fort oder brich sie ab.",
+    "taskEdit.ownedActionChooseMessage": "Entscheide, ob du diesen Entwurf speichern oder verwerfen möchtest, bevor du fortfährst. Wenn eine Wiederherstellung nötig ist, wartet die Aktion.",
 };

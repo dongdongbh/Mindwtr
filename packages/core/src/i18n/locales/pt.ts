@@ -2137,4 +2137,10 @@ export const ptOverrides: Record<string, string> = {
     "os.watch.breakTime": "Hora de uma pausa.",
     "os.watch.checklistChanged": "Esta lista de verificação mudou. Abra o Mindwtr no seu iPhone.",
     "os.watch.savedOnIphone": "Salvo no iPhone",
+    "taskEdit.draftSavedOnDevice": "Rascunho salvo neste dispositivo",
+    "taskEdit.draftNotSavedForRecovery": "Este rascunho não foi salvo para recuperação.",
+    "taskEdit.ownedActionWaiting": "{{action}} está aguardando sua decisão ou a recuperação.",
+    "taskEdit.reviewAction": "Revisar ação",
+    "taskEdit.ownedActionContinueMessage": "Continue esta ação da tarefa ou cancele-a.",
+    "taskEdit.ownedActionChooseMessage": "Escolha se quer salvar ou descartar este rascunho antes de continuar. Se for necessária uma recuperação, a ação vai aguardar.",
 };

@@ -3649,4 +3649,10 @@ export const daOverrides: Record<string, string> = {
     "os.watch.breakTime": "Tid til en pause.",
     "os.watch.checklistChanged": "Tjeklisten er ændret. Åbn Mindwtr på din iPhone.",
     "os.watch.savedOnIphone": "Gemt på iPhone",
+    "taskEdit.draftSavedOnDevice": "Kladde gemt på denne enhed",
+    "taskEdit.draftNotSavedForRecovery": "Denne kladde er ikke gemt til gendannelse.",
+    "taskEdit.ownedActionWaiting": "{{action}} venter på din beslutning eller på gendannelse.",
+    "taskEdit.reviewAction": "Gennemse handling",
+    "taskEdit.ownedActionContinueMessage": "Fortsæt med denne opgavehandling, eller annuller den.",
+    "taskEdit.ownedActionChooseMessage": "Vælg, om du vil gemme eller kassere kladden, før du fortsætter. Hvis der kræves gendannelse, venter handlingen.",
 };

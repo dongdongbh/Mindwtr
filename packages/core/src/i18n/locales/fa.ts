@@ -3372,4 +3372,10 @@ export const faOverrides: Record<string, string> = {
     "os.watch.breakTime": "وقت استراحت است.",
     "os.watch.checklistChanged": "این چک‌لیست تغییر کرد. Mindwtr را در iPhone باز کنید.",
     "os.watch.savedOnIphone": "در iPhone ذخیره شد",
+    "taskEdit.draftSavedOnDevice": "پیش‌نویس روی این دستگاه ذخیره شد",
+    "taskEdit.draftNotSavedForRecovery": "این پیش‌نویس برای بازیابی ذخیره نشده است.",
+    "taskEdit.ownedActionWaiting": "{{action}} منتظر تصمیم شما یا بازیابی است.",
+    "taskEdit.reviewAction": "بررسی عملیات",
+    "taskEdit.ownedActionContinueMessage": "این عملیات کار را ادامه دهید یا آن را لغو کنید.",
+    "taskEdit.ownedActionChooseMessage": "پیش از ادامه، انتخاب کنید که این پیش‌نویس ذخیره شود یا دور انداخته شود. اگر بازیابی لازم باشد، عملیات منتظر می‌ماند.",
 };

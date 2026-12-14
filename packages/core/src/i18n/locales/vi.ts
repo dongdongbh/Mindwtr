@@ -2918,4 +2918,10 @@ export const viOverrides: Record<string, string> = {
     "os.watch.breakTime": "Đến giờ nghỉ.",
     "os.watch.checklistChanged": "Danh sách kiểm tra này đã thay đổi. Hãy mở Mindwtr trên iPhone.",
     "os.watch.savedOnIphone": "Đã lưu trên iPhone",
+    "taskEdit.draftSavedOnDevice": "Đã lưu bản nháp trên thiết bị này",
+    "taskEdit.draftNotSavedForRecovery": "Bản nháp này chưa được lưu để khôi phục.",
+    "taskEdit.ownedActionWaiting": "{{action}} đang chờ bạn quyết định hoặc chờ khôi phục.",
+    "taskEdit.reviewAction": "Xem lại thao tác",
+    "taskEdit.ownedActionContinueMessage": "Tiếp tục thao tác này với công việc hoặc hủy nó.",
+    "taskEdit.ownedActionChooseMessage": "Hãy chọn lưu hay bỏ bản nháp này trước khi tiếp tục. Nếu cần khôi phục, thao tác sẽ chờ.",
 };

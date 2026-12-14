@@ -2088,4 +2088,10 @@ export const trOverrides: Record<string, string> = {
     "os.watch.breakTime": "Mola zamanı.",
     "os.watch.checklistChanged": "Bu kontrol listesi değişti. Mindwtr'ı iPhone'unuzda açın.",
     "os.watch.savedOnIphone": "iPhone'a kaydedildi",
+    "taskEdit.draftSavedOnDevice": "Taslak bu cihaza kaydedildi",
+    "taskEdit.draftNotSavedForRecovery": "Bu taslak kurtarma için kaydedilmedi.",
+    "taskEdit.ownedActionWaiting": "{{action}} kararınızı veya kurtarmayı bekliyor.",
+    "taskEdit.reviewAction": "Eylemi gözden geçir",
+    "taskEdit.ownedActionContinueMessage": "Bu görev eylemine devam edin veya iptal edin.",
+    "taskEdit.ownedActionChooseMessage": "Devam etmeden önce bu taslağı kaydetmeyi veya silmeyi seçin. Kurtarma gerekiyorsa eylem bekler.",
 };

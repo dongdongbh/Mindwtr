@@ -1188,4 +1188,10 @@ export const nlOverrides: Record<string, string> = {
     "os.watch.breakTime": "Tijd voor een pauze.",
     "os.watch.checklistChanged": "Deze checklist is gewijzigd. Open Mindwtr op je iPhone.",
     "os.watch.savedOnIphone": "Bewaard op iPhone",
+    "taskEdit.draftSavedOnDevice": "Concept opgeslagen op dit apparaat",
+    "taskEdit.draftNotSavedForRecovery": "Dit concept is niet opgeslagen voor herstel.",
+    "taskEdit.ownedActionWaiting": "{{action}} wacht op je beslissing of op herstel.",
+    "taskEdit.reviewAction": "Actie bekijken",
+    "taskEdit.ownedActionContinueMessage": "Ga door met deze taakactie of annuleer haar.",
+    "taskEdit.ownedActionChooseMessage": "Kies of je dit concept wilt opslaan of verwijderen voordat je verdergaat. Als herstel nodig is, wacht de actie.",
 };

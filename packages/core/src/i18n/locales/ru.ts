@@ -2042,4 +2042,10 @@ export const ruOverrides: Record<string, string> = {
     "os.watch.breakTime": "Время для перерыва.",
     "os.watch.checklistChanged": "Этот контрольный список изменился. Откройте Mindwtr на iPhone.",
     "os.watch.savedOnIphone": "Сохранено на iPhone",
+    "taskEdit.draftSavedOnDevice": "Черновик сохранён на этом устройстве",
+    "taskEdit.draftNotSavedForRecovery": "Этот черновик не сохранён для восстановления.",
+    "taskEdit.ownedActionWaiting": "{{action}} ожидает вашего решения или восстановления.",
+    "taskEdit.reviewAction": "Просмотреть действие",
+    "taskEdit.ownedActionContinueMessage": "Продолжите это действие с задачей или отмените его.",
+    "taskEdit.ownedActionChooseMessage": "Прежде чем продолжить, решите, сохранить или удалить этот черновик. Если требуется восстановление, действие подождёт.",
 };

@@ -3335,4 +3335,10 @@ export const esOverrides: Record<string, string> = {
     "os.watch.breakTime": "Hora de un descanso.",
     "os.watch.checklistChanged": "Esta lista de verificación cambió. Abre Mindwtr en tu iPhone.",
     "os.watch.savedOnIphone": "Guardado en el iPhone",
+    "taskEdit.draftSavedOnDevice": "Borrador guardado en este dispositivo",
+    "taskEdit.draftNotSavedForRecovery": "Este borrador no se ha guardado para la recuperación.",
+    "taskEdit.ownedActionWaiting": "{{action}} está esperando tu decisión o la recuperación.",
+    "taskEdit.reviewAction": "Revisar acción",
+    "taskEdit.ownedActionContinueMessage": "Continúa con esta acción de la tarea o cancélala.",
+    "taskEdit.ownedActionChooseMessage": "Elige si quieres guardar o descartar este borrador antes de continuar. Si hace falta una recuperación, la acción esperará.",
 };

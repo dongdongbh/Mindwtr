@@ -2042,4 +2042,10 @@ export const hiOverrides: Record<string, string> = {
     "os.watch.breakTime": "ब्रेक का समय।",
     "os.watch.checklistChanged": "यह चेकलिस्ट बदल गई है। अपने iPhone पर Mindwtr खोलें।",
     "os.watch.savedOnIphone": "iPhone पर सहेजा गया",
+    "taskEdit.draftSavedOnDevice": "ड्राफ़्ट इस डिवाइस पर सहेजा गया",
+    "taskEdit.draftNotSavedForRecovery": "यह ड्राफ़्ट पुनर्प्राप्ति के लिए सहेजा नहीं गया है।",
+    "taskEdit.ownedActionWaiting": "{{action}} आपके निर्णय या पुनर्प्राप्ति की प्रतीक्षा कर रहा है।",
+    "taskEdit.reviewAction": "कार्रवाई देखें",
+    "taskEdit.ownedActionContinueMessage": "इस कार्य की कार्रवाई जारी रखें या उसे रद्द करें।",
+    "taskEdit.ownedActionChooseMessage": "जारी रखने से पहले चुनें कि इस ड्राफ़्ट को सहेजना है या छोड़ना है। अगर पुनर्प्राप्ति ज़रूरी है, तो कार्रवाई प्रतीक्षा करेगी।",
 };

@@ -3413,4 +3413,10 @@ export const en: Record<string, string> = {
     "os.watch.breakTime": "Time for a break.",
     "os.watch.checklistChanged": "This checklist changed. Open Mindwtr on your iPhone.",
     "os.watch.savedOnIphone": "Saved on iPhone",
+    "taskEdit.draftSavedOnDevice": "Draft saved on this device",
+    "taskEdit.draftNotSavedForRecovery": "This draft has not been saved for recovery.",
+    "taskEdit.ownedActionWaiting": "{{action}} is waiting for your decision or recovery.",
+    "taskEdit.reviewAction": "Review action",
+    "taskEdit.ownedActionContinueMessage": "Continue with this task action, or cancel it.",
+    "taskEdit.ownedActionChooseMessage": "Choose whether to save or discard this draft before continuing. If recovery is needed, the action will wait.",
 };

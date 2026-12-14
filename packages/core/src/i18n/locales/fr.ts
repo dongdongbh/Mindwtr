@@ -2742,4 +2742,10 @@ export const frOverrides: Record<string, string> = {
     "os.watch.breakTime": "C’est l’heure de la pause.",
     "os.watch.checklistChanged": "Cette liste de contrôle a changé. Ouvrez Mindwtr sur votre iPhone.",
     "os.watch.savedOnIphone": "Enregistré sur l’iPhone",
+    "taskEdit.draftSavedOnDevice": "Brouillon enregistré sur cet appareil",
+    "taskEdit.draftNotSavedForRecovery": "Ce brouillon n’a pas été enregistré pour la récupération.",
+    "taskEdit.ownedActionWaiting": "{{action}} attend votre décision ou la récupération.",
+    "taskEdit.reviewAction": "Revoir l’action",
+    "taskEdit.ownedActionContinueMessage": "Poursuivez cette action sur la tâche ou annulez-la.",
+    "taskEdit.ownedActionChooseMessage": "Choisissez d’enregistrer ou d’abandonner ce brouillon avant de continuer. Si une récupération est nécessaire, l’action attendra.",
 };

@@ -3335,4 +3335,10 @@ export const huOverrides: Record<string, string> = {
     "os.watch.breakTime": "Ideje szünetet tartani.",
     "os.watch.checklistChanged": "Ez az ellenőrzőlista megváltozott. Nyissa meg a Mindwtrt az iPhone-on.",
     "os.watch.savedOnIphone": "Mentve az iPhone-on",
+    "taskEdit.draftSavedOnDevice": "Piszkozat mentve ezen az eszközön",
+    "taskEdit.draftNotSavedForRecovery": "Ez a piszkozat nincs mentve a helyreállításhoz.",
+    "taskEdit.ownedActionWaiting": "{{action}} az Ön döntésére vagy a helyreállításra vár.",
+    "taskEdit.reviewAction": "Művelet áttekintése",
+    "taskEdit.ownedActionContinueMessage": "Folytassa ezt a feladatműveletet, vagy szakítsa meg.",
+    "taskEdit.ownedActionChooseMessage": "A folytatás előtt döntse el, hogy menti vagy elveti ezt a piszkozatot. Ha helyreállításra van szükség, a művelet várni fog.",
 };

@@ -3371,4 +3371,10 @@ export const svOverrides: Record<string, string> = {
     "os.watch.breakTime": "Dags för en paus.",
     "os.watch.checklistChanged": "Checklistan har ändrats. Öppna Mindwtr på din iPhone.",
     "os.watch.savedOnIphone": "Sparad på iPhone",
+    "taskEdit.draftSavedOnDevice": "Utkastet sparat på den här enheten",
+    "taskEdit.draftNotSavedForRecovery": "Det här utkastet har inte sparats för återställning.",
+    "taskEdit.ownedActionWaiting": "{{action}} väntar på ditt beslut eller på återställning.",
+    "taskEdit.reviewAction": "Granska åtgärd",
+    "taskEdit.ownedActionContinueMessage": "Fortsätt med den här uppgiftsåtgärden eller avbryt den.",
+    "taskEdit.ownedActionChooseMessage": "Välj om du vill spara eller slänga utkastet innan du fortsätter. Om återställning behövs väntar åtgärden.",
 };

@@ -3053,4 +3053,10 @@ export const koOverrides: Record<string, string> = {
     "os.watch.breakTime": "휴식할 시간입니다.",
     "os.watch.checklistChanged": "이 체크리스트가 바뀌었습니다. iPhone에서 Mindwtr를 여세요.",
     "os.watch.savedOnIphone": "iPhone에 저장됨",
+    "taskEdit.draftSavedOnDevice": "이 기기에 초안 저장됨",
+    "taskEdit.draftNotSavedForRecovery": "이 초안은 복구용으로 저장되지 않았습니다.",
+    "taskEdit.ownedActionWaiting": "{{action}}이(가) 결정 또는 복구를 기다리고 있습니다.",
+    "taskEdit.reviewAction": "작업 검토",
+    "taskEdit.ownedActionContinueMessage": "이 작업을 계속하거나 취소하세요.",
+    "taskEdit.ownedActionChooseMessage": "계속하기 전에 이 초안을 저장할지 버릴지 선택하세요. 복구가 필요하면 작업이 기다립니다.",
 };

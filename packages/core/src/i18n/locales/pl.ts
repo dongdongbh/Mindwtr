@@ -2067,4 +2067,10 @@ export const plOverrides: Record<string, string> = {
     "os.watch.breakTime": "Czas na przerwę.",
     "os.watch.checklistChanged": "Ta lista kontrolna się zmieniła. Otwórz Mindwtr na iPhonie.",
     "os.watch.savedOnIphone": "Zapisano na iPhonie",
+    "taskEdit.draftSavedOnDevice": "Szkic zapisany na tym urządzeniu",
+    "taskEdit.draftNotSavedForRecovery": "Ten szkic nie został zapisany do przywracania.",
+    "taskEdit.ownedActionWaiting": "{{action}} czeka na Twoją decyzję lub przywracanie.",
+    "taskEdit.reviewAction": "Sprawdź akcję",
+    "taskEdit.ownedActionContinueMessage": "Kontynuuj tę akcję zadania lub ją anuluj.",
+    "taskEdit.ownedActionChooseMessage": "Przed kontynuowaniem zdecyduj, czy zapisać, czy odrzucić ten szkic. Jeśli potrzebne jest przywracanie, akcja poczeka.",
 };

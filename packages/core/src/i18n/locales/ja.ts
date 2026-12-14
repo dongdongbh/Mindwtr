@@ -3405,4 +3405,10 @@ export const jaOverrides: Record<string, string> = {
     "os.watch.breakTime": "休憩の時間です。",
     "os.watch.checklistChanged": "このチェックリストは変更されました。iPhone で Mindwtr を開いてください。",
     "os.watch.savedOnIphone": "iPhone に保存しました",
+    "taskEdit.draftSavedOnDevice": "下書きをこのデバイスに保存しました",
+    "taskEdit.draftNotSavedForRecovery": "この下書きは復元用に保存されていません。",
+    "taskEdit.ownedActionWaiting": "{{action}} はあなたの判断または復元を待っています。",
+    "taskEdit.reviewAction": "操作を確認",
+    "taskEdit.ownedActionContinueMessage": "このタスク操作を続けるか、キャンセルしてください。",
+    "taskEdit.ownedActionChooseMessage": "続行する前に、この下書きを保存するか破棄するかを選んでください。復元が必要な場合、操作は待機します。",
 };

@@ -2073,4 +2073,10 @@ export const arOverrides: Record<string, string> = {
     "os.watch.breakTime": "حان وقت الاستراحة.",
     "os.watch.checklistChanged": "تغيّرت قائمة التحقق هذه. افتح Mindwtr على iPhone.",
     "os.watch.savedOnIphone": "حُفظ على iPhone",
+    "taskEdit.draftSavedOnDevice": "حُفظت المسودة على هذا الجهاز",
+    "taskEdit.draftNotSavedForRecovery": "لم تُحفظ هذه المسودة للاستعادة.",
+    "taskEdit.ownedActionWaiting": "{{action}} بانتظار قرارك أو انتهاء الاستعادة.",
+    "taskEdit.reviewAction": "مراجعة الإجراء",
+    "taskEdit.ownedActionContinueMessage": "تابع هذا الإجراء على المهمة أو ألغِه.",
+    "taskEdit.ownedActionChooseMessage": "اختر حفظ هذه المسودة أو تجاهلها قبل المتابعة. إذا لزمت الاستعادة، فسينتظر الإجراء.",
 };

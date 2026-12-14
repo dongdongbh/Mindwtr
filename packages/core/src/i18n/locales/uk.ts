@@ -3331,4 +3331,10 @@ export const ukOverrides: Record<string, string> = {
     "os.watch.breakTime": "Час для перерви.",
     "os.watch.checklistChanged": "Цей контрольний список змінився. Відкрийте Mindwtr на iPhone.",
     "os.watch.savedOnIphone": "Збережено на iPhone",
+    "taskEdit.draftSavedOnDevice": "Чернетку збережено на цьому пристрої",
+    "taskEdit.draftNotSavedForRecovery": "Цю чернетку не збережено для відновлення.",
+    "taskEdit.ownedActionWaiting": "{{action}} очікує вашого рішення або відновлення.",
+    "taskEdit.reviewAction": "Переглянути дію",
+    "taskEdit.ownedActionContinueMessage": "Продовжте цю дію із завданням або скасуйте її.",
+    "taskEdit.ownedActionChooseMessage": "Перш ніж продовжити, вирішіть, зберегти чи відкинути цю чернетку. Якщо потрібне відновлення, дія зачекає.",
 };

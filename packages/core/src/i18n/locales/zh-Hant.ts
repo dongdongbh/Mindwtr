@@ -3341,4 +3341,10 @@ export const zhHant: Record<string, string> = {
     "os.watch.breakTime": "該休息了。",
     "os.watch.checklistChanged": "檢查清單已更改。請在 iPhone 上開啟 Mindwtr。",
     "os.watch.savedOnIphone": "已儲存到 iPhone",
+    "taskEdit.draftSavedOnDevice": "草稿已儲存在此裝置上",
+    "taskEdit.draftNotSavedForRecovery": "此草稿尚未儲存以供恢復。",
+    "taskEdit.ownedActionWaiting": "{{action}} 正在等待你的決定或恢復。",
+    "taskEdit.reviewAction": "檢視操作",
+    "taskEdit.ownedActionContinueMessage": "繼續此任務操作，或將其取消。",
+    "taskEdit.ownedActionChooseMessage": "繼續之前，請選擇儲存還是放棄這份草稿。如果需要恢復，此操作會等待。",
 };

@@ -3376,4 +3376,10 @@ export const idOverrides: Record<string, string> = {
     "os.watch.breakTime": "Waktunya istirahat.",
     "os.watch.checklistChanged": "Daftar periksa ini berubah. Buka Mindwtr di iPhone Anda.",
     "os.watch.savedOnIphone": "Disimpan di iPhone",
+    "taskEdit.draftSavedOnDevice": "Draf disimpan di perangkat ini",
+    "taskEdit.draftNotSavedForRecovery": "Draf ini belum disimpan untuk pemulihan.",
+    "taskEdit.ownedActionWaiting": "{{action}} sedang menunggu keputusan Anda atau pemulihan.",
+    "taskEdit.reviewAction": "Tinjau tindakan",
+    "taskEdit.ownedActionContinueMessage": "Lanjutkan tindakan tugas ini, atau batalkan.",
+    "taskEdit.ownedActionChooseMessage": "Pilih apakah akan menyimpan atau membuang draf ini sebelum melanjutkan. Jika pemulihan diperlukan, tindakan akan menunggu.",
 };

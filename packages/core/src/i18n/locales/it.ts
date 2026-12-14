@@ -3378,4 +3378,10 @@ export const itOverrides: Record<string, string> = {
     "os.watch.breakTime": "È ora di una pausa.",
     "os.watch.checklistChanged": "Questa checklist è cambiata. Apri Mindwtr sul tuo iPhone.",
     "os.watch.savedOnIphone": "Salvato sull’iPhone",
+    "taskEdit.draftSavedOnDevice": "Bozza salvata su questo dispositivo",
+    "taskEdit.draftNotSavedForRecovery": "Questa bozza non è stata salvata per il ripristino.",
+    "taskEdit.ownedActionWaiting": "{{action}} attende la tua decisione o il ripristino.",
+    "taskEdit.reviewAction": "Rivedi azione",
+    "taskEdit.ownedActionContinueMessage": "Continua con questa azione sull’attività o annullala.",
+    "taskEdit.ownedActionChooseMessage": "Scegli se salvare o scartare questa bozza prima di continuare. Se serve un ripristino, l’azione attenderà.",
 };
