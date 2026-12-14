@@ -22360,6 +22360,70 @@ final class FoundationUITests: XCTestCase {
         taskRecurrenceEditor(monthlyPhase: true)
     }
 
+    func testTaskRecurrenceWeeklyOnlyInJulyNamesTheMonth() {
+        let title = "iOS July repeat " + String(UUID().uuidString.prefix(8))
+        let recurrence: [String: Any] = ["rule": "weekly", "strategy": "strict", "rrule": "FREQ=WEEKLY;BYDAY=MO"]
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("ios-recurrence-july", title,
+            ["recurrence": recurrence, "dueDate": "2036-03-03"])]), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch()
+        func reveal(_ element: XCUIElement) {
+            if let sheetScroll = app.scrollViews.allElementsBoundByIndex.last(where: { $0.exists && $0.identifier != "task-editor-scroll" }) {
+                for _ in 0..<8 where !element.isHittable { sheetScroll.swipeUp() }
+            }
+            boardEnabled(element)
+        }
+        func tap(_ id: String) {
+            let element = app.buttons.matching(identifier: id).firstMatch
+            reveal(element)
+            element.tap()
+        }
+        func selected(_ id: String, _ value: Bool = true) {
+            expectation(for: NSPredicate(format: "selected == %@", NSNumber(value: value)), evaluatedWith: app.buttons[id])
+            waitForExpectations(timeout: 10)
+        }
+        func openTask() {
+            boardEnabled(app.buttons["search-open"], timeout: 30)
+            app.buttons["search-open"].tap()
+            let query = app.textFields["search-input"]
+            boardEnabled(query)
+            query.tap()
+            query.typeText(title)
+            let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
+            boardEnabled(result)
+            result.tap()
+            let edit = app.buttons["task-mode-edit"].firstMatch
+            boardEnabled(edit)
+            edit.tap()
+            if !editorRow(app, "recurrence").exists { app.buttons["task-editor-section-scheduling"].firstMatch.tap() }
+        }
+        openTask()
+        editorOpenSheet(app, "recurrence")
+        XCTAssertFalse(app.buttons["task-recurrence-month-7"].exists)
+        tap("task-recurrence-months")
+        selected("task-recurrence-months")
+        selected("task-recurrence-month-3")
+        tap("task-recurrence-month-7")
+        selected("task-recurrence-month-7")
+        tap("task-recurrence-month-3")
+        selected("task-recurrence-month-3", false)
+        tap("task-recurrence-month-7")
+        XCTAssertTrue(app.staticTexts["task-recurrence-last-month-hint"].waitForExistence(timeout: 10))
+        selected("task-recurrence-month-7")
+        XCTAssertEqual(app.buttons["task-recurrence-month-7"].label, "July")
+        let sheet = XCTAttachment(screenshot: app.screenshot()); sheet.name = "Only in July sheet"; sheet.lifetime = .keepAlways; add(sheet)
+        editorSheetDone(app)
+        editorRowValue(app, "recurrence", equals: "Weekly · Only in Jul")
+        let row = XCTAttachment(screenshot: app.screenshot()); row.name = "Only in July row"; row.lifetime = .keepAlways; add(row)
+        let save = app.buttons["task-editor-save"].firstMatch
+        boardEnabled(save)
+        save.tap()
+        XCTAssertTrue(app.textFields["search-input"].waitForExistence(timeout: 15))
+        app.terminate()
+        app.launch()
+        openTask()
+        editorRowValue(app, "recurrence", equals: "Weekly · Only in Jul")
+    }
+
     private func taskRecurrenceEditor(monthlyPhase: Bool) {
         let app = uiApp()
         let title = "iOS recurrence " + String(UUID().uuidString.prefix(8))

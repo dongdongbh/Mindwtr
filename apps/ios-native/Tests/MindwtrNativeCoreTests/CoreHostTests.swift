@@ -1956,6 +1956,35 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(try json(XCTUnwrap(restored["recurrenceBase"])), try json(baseline))
     }
 
+    func testWeeklyRepeatLimitedToJulySavesBymonthAndNamesTheMonth() async throws {
+        let id = try await seedDestinationTask()
+        let sqlite = try SQLiteBridge(url: database)
+        _ = try sqlite.execute("UPDATE tasks SET dueDate = ? WHERE id = ?", parametersJSON: json(["2036-07-07", id]))
+        sqlite.close()
+        let core = host()
+        _ = try await core.start()
+        let opening = try object(await core.call("editorModel", argumentsJSON: json([id])))
+        let weekly = try await recurrenceEdit(core, id: id, editor: opening, action: ["kind": "rule", "rule": "weekly"])
+        let offered = try XCTUnwrap((weekly["fields"] as? [String: Any])?["recurrence"] as? [String: Any])
+        let limit = try XCTUnwrap(offered["monthLimit"] as? [String: Any])
+        XCTAssertEqual(limit["shown"] as? Bool, true)
+        XCTAssertEqual(limit["enabled"] as? Bool, false)
+        XCTAssertEqual((limit["months"] as? [[String: Any]])?.count, 12)
+        let july = try object(await core.call("editDraft", argumentsJSON: json([json([
+            "id": id, "draft": try XCTUnwrap(weekly["draft"]), "displayValues": true,
+            "edit": ["type": "recurrence", "edit": ["kind": "limitMonths", "enabled": true]],
+        ])])))
+        XCTAssertEqual((july["draft"] as? [String: Any])?["recurrenceRRule"] as? String, "FREQ=WEEKLY;BYMONTH=7")
+        let label = ((july["displayValues"] as? [String: Any])?["recurrence"] as? [String: Any])?["text"] as? String
+        XCTAssertEqual(label, "Weekly · Only in Jul")
+        let refused = try? await recurrenceEdit(core, id: id, editor: july, action: ["kind": "month", "month": 13])
+        XCTAssertNil(refused)
+        _ = try await core.call("saveDraft", argumentsJSON: json([json(recurrenceRequest(id, opening: opening, edited: july))]))
+        let stored = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(storedTask(id)["recurrence"] as? String).utf8)) as? [String: Any]
+        XCTAssertTrue((stored?["rrule"] as? String ?? "").hasPrefix("FREQ=WEEKLY;BYMONTH=7;X-MINDWTR-SERIES-ID="))
+        await core.close()
+    }
+
     func testLegacyPreparedRecurrenceRestartRetriesFrozenChangesAndPreservesNewerNotes() async throws {
         for afterCommit in [false, true] {
             let id = try await seedDestinationTask()

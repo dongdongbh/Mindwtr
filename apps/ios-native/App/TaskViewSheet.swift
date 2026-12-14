@@ -2731,6 +2731,7 @@ private struct TaskRecurrenceField: View {
     let openCustom: (CoreObject) -> Void
     var showHeading = true
     @FocusState private var focusedInput: String?
+    @State private var lastMonthHintShown = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var part: CoreObject { model.taskEditor.object("fields").object("recurrence") }
     private var draft: CoreObject { model.taskEditor.object("draft") }
@@ -2765,6 +2766,7 @@ private struct TaskRecurrenceField: View {
                 numericRow("interval", title: model.label("recurrence.repeatEvery"), unit: unit)
                 if rule == "weekly" { weekdays }
                 if rule == "monthly" { monthlyControls }
+                if part.object("monthLimit").flag("shown") { monthLimitControls }
                 Text(model.label("recurrence.endsLabel")).rnFont(14).foregroundStyle(palette.secondary)
                 AppChipFlow {
                     ForEach(["never", "until", "count"], id: \.self) { mode in
@@ -2834,6 +2836,36 @@ private struct TaskRecurrenceField: View {
                     model.editTaskRecurrence(["kind": "weekday", "day": day.text("day")])
                 }
                 .accessibilityLabel(day.text("longLabel"))
+            }
+        }
+    }
+
+    @ViewBuilder private var monthLimitControls: some View {
+        let limit = part.object("monthLimit")
+        let enabled = limit.flag("enabled")
+        chip(model.label("recurrence.onlyInMonths"), selected: enabled, id: "months") {
+            lastMonthHintShown = false
+            model.editTaskRecurrence(["kind": "limitMonths", "enabled": !enabled])
+        }
+        if enabled {
+            AppChipFlow {
+                let months = limit.objects("months")
+                ForEach(months.indices, id: \.self) { index in
+                    let month = months[index]
+                    chip(month.text("label"), selected: month.flag("selected"), id: "month-\(month.number("month"))") {
+                        lastMonthHintShown = month.flag("lastChosen")
+                        if !month.flag("lastChosen") {
+                            model.editTaskRecurrence(["kind": "month", "month": month.number("month")])
+                        }
+                    }
+                    .accessibilityLabel(month.text("longLabel"))
+                    .accessibilityHint(month.flag("lastChosen") ? model.label("recurrence.lastMonthHint") : "")
+                }
+            }
+            if lastMonthHintShown {
+                Text(model.label("recurrence.lastMonthHint")).rnFont(12).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("task-recurrence-last-month-hint")
             }
         }
     }
