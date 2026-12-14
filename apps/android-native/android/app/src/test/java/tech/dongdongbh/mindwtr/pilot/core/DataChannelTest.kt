@@ -11,6 +11,7 @@ import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.security.MessageDigest
 import java.util.Base64
+import kotlin.random.Random
 
 
 class DataChannelTest {
@@ -107,6 +108,56 @@ class DataChannelTest {
         assertTrue(zip.contentEquals(target.readBytes()))
         val misaligned = channel.openWrite(File(folder.root, "bad.zip"), base64 = true)
         assertEquals(DataChannel.IO, code { channel.write(misaligned, "AQI") })
+    }
+
+    @Test fun base64ReadsMatchTheJavaEncoderForEmptyOddAndRandomFiles() {
+        val random = Random(1674)
+        val sizes = (0..40).toList() + listOf(299, 300, 301, 4095, 4096, 4097, 65_537)
+        for (size in sizes) for (chunk in listOf(3, 4, 64, 1000)) {
+            val bytes = random.nextBytes(size)
+            val channel = DataChannel(chunkBytes = chunk)
+            val handle = channel.openRead(file(bytes), base64 = true)
+            assertEquals("size $size chunk $chunk", Base64.getEncoder().encodeToString(bytes), replies(channel, handle).joinToString(""))
+            assertEquals(DataChannel.Closed(size.toLong(), sha(bytes)), channel.close(handle))
+        }
+    }
+
+    @Test fun base64WritesMatchTheJavaDecoderForEmptyOddAndRandomChunks() {
+        val random = Random(24)
+        for (size in (0..40).toList() + listOf(299, 300, 301, 65_537)) {
+            val bytes = random.nextBytes(size)
+            val target = File(folder.root, "random-$size.bin")
+            val channel = DataChannel()
+            val handle = channel.openWrite(target, base64 = true)
+            Base64.getEncoder().encodeToString(bytes).chunked(4 * (1 + size % 5)).forEach { channel.write(handle, it) }
+            channel.write(handle, "")
+            assertEquals(DataChannel.Closed(size.toLong(), sha(bytes)), channel.close(handle))
+            assertTrue("size $size", bytes.contentEquals(target.readBytes()))
+        }
+        val target = File(folder.root, "padded-then-more.bin")
+        val channel = DataChannel()
+        val handle = channel.openWrite(target, base64 = true)
+        listOf("QQ==", "QUI=", "QUJD").forEach { channel.write(handle, it) }
+        channel.close(handle)
+        assertTrue(listOf("QQ==", "QUI=", "QUJD").flatMap { Base64.getDecoder().decode(it).toList() }.toByteArray().contentEquals(target.readBytes()))
+    }
+
+    @Test fun base64ChunksTheJavaDecoderRefusesAreRefused() {
+        val refused = listOf("QU B", "QUJ\n", "QQ\r\n", "QQ=B", "Q===", "====", "QQ==QUJD", "QUJD====", "QUJ-", "QUJ_", "QUJé")
+        refused.forEach { chunk ->
+            assertTrue(chunk, runCatching { Base64.getDecoder().decode(chunk) }.isFailure)
+            val target = File(folder.root, "refused.bin")
+            val channel = DataChannel()
+            assertEquals(chunk, DataChannel.IO, code { channel.write(channel.openWrite(target, base64 = true), chunk) })
+            assertFalse(chunk, target.exists())
+        }
+    }
+
+    @Test fun aChunkWithNonZeroPadBitsIsRefusedRatherThanTruncated() {
+        val target = File(folder.root, "pad-bits.bin")
+        val channel = DataChannel()
+        assertEquals(DataChannel.IO, code { channel.write(channel.openWrite(target, base64 = true), "QR==") })
+        assertFalse(target.exists())
     }
 
     @Test fun unknownClosedAndWrongKindHandlesAreRefused() {

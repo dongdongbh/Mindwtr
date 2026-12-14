@@ -4,6 +4,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.widget.FrameLayout
@@ -18,7 +19,7 @@ class WidgetHostActivity : Activity() {
         val manager = AppWidgetManager.getInstance(this)
         host = AppWidgetHost(this, HOST_ID)
 
-        host.appWidgetIds.forEach(host::deleteAppWidgetId)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) host.appWidgetIds.forEach(host::deleteAppWidgetId)
         if (intent.getBooleanExtra("release", false)) {
             finish()
             return

@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.attachmentfileinstaller
 
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.system.ErrnoException
 import android.system.Os
@@ -146,8 +147,8 @@ internal class AndroidAttachmentInstallerFileOps : AttachmentInstallerFileOps {
     return AttachmentFileIdentity(
       fileKey = "${stat.st_dev}:${stat.st_ino}",
       size = stat.st_size,
-      modificationTimeNs = stat.st_mtim.tv_sec * 1_000_000_000L + stat.st_mtim.tv_nsec,
-      changeTimeNs = stat.st_ctim.tv_sec * 1_000_000_000L + stat.st_ctim.tv_nsec,
+      modificationTimeNs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) stat.st_mtim.tv_sec * 1_000_000_000L + stat.st_mtim.tv_nsec else stat.st_mtime * 1_000_000_000L,
+      changeTimeNs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) stat.st_ctim.tv_sec * 1_000_000_000L + stat.st_ctim.tv_nsec else stat.st_ctime * 1_000_000_000L,
     )
   }
 

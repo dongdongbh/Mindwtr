@@ -13,9 +13,9 @@ import java.nio.charset.CharsetEncoder
 import java.nio.charset.CoderResult
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
-import java.util.Base64
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.io.encoding.Base64
 
 
 class DataChannel(private val chunkBytes: Int = CHUNK_BYTES, private val recoveryCapBytes: Long = RECOVERY_CAP_BYTES,
@@ -52,7 +52,7 @@ class DataChannel(private val chunkBytes: Int = CHUNK_BYTES, private val recover
             val text = if (kind == Kind.BASE64_READ) {
                 val chunk = ByteArray(buffer.remaining()).also { buffer.get(it) }
                 digest.update(chunk); bytes += chunk.size
-                Base64.getEncoder().encodeToString(chunk)
+                Base64.encode(chunk)
             } else decodeUtf8(eof)
             buffer.compact()
             if (eof) ended = true
@@ -102,7 +102,7 @@ class DataChannel(private val chunkBytes: Int = CHUNK_BYTES, private val recover
             val data = try {
                 if (kind == Kind.BASE64_WRITE) {
                     if (chunk.length % 4 != 0) throw Failure(IO)
-                    Base64.getDecoder().decode(chunk)
+                    Base64.decode(chunk)
                 } else encoder.encode(CharBuffer.wrap(chunk)).let { encoded -> ByteArray(encoded.remaining()).also { encoded.get(it) } }
             } catch (_: IllegalArgumentException) { throw Failure(IO) } catch (_: CharacterCodingException) { throw Failure(IO) }
             if (bytes + data.size > capBytes) throw Failure(CAP)

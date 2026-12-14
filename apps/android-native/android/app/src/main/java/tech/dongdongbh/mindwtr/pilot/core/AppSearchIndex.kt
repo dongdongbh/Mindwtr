@@ -109,7 +109,8 @@ object MindwtrAppSearchIndex {
       .build()
   }
 
-  private fun getSession(context: Context): ListenableFuture<AppSearchSession> {
+  private fun getSession(context: Context): ListenableFuture<AppSearchSession>? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     sessionFuture?.let { return it }
     synchronized(this) {
       sessionFuture?.let { return it }
@@ -122,7 +123,7 @@ object MindwtrAppSearchIndex {
 
 
   private fun withReadySession(context: Context, onError: (Throwable) -> Unit, action: (AppSearchSession) -> Unit) {
-    val future = getSession(context)
+    val future = getSession(context) ?: return onError(UnsupportedOperationException("AppSearch needs Android 12 or later"))
     future.addListener({
       try {
         val session = future.get()

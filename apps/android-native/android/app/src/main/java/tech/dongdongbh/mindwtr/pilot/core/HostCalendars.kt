@@ -12,7 +12,11 @@ import android.os.Looper
 import android.provider.CalendarContract
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.GregorianCalendar
+import java.util.Locale
+import java.util.TimeZone
 
 class HostCalendars(context: Context) {
     private val app = context.applicationContext
@@ -34,8 +38,7 @@ class HostCalendars(context: Context) {
             "getEvents" -> reply(runCatching {
                 requireGranted()
                 val ids = request.getJSONArray("calendarIds")
-                events(List(ids.length()) { ids.getString(it) }, Instant.parse(request.getString("start")).toEpochMilli(),
-                    Instant.parse(request.getString("end")).toEpochMilli())
+                events(List(ids.length()) { ids.getString(it) }, epochMillis(request.getString("start")), epochMillis(request.getString("end")))
             })
             "createCalendar" -> reply(runCatching { requireGranted(); writes.createCalendar(request.getJSONObject("details")) })
             "deleteCalendar" -> reply(runCatching { requireGranted(); writes.deleteCalendar(request.getString("calendarId")); null })
@@ -84,8 +87,8 @@ class HostCalendars(context: Context) {
                     .put("calendarId", cursor.text(CalendarContract.Instances.CALENDAR_ID) ?: JSONObject.NULL)
                     .put("title", cursor.text(CalendarContract.Instances.TITLE) ?: JSONObject.NULL)
                     .put("notes", cursor.text(CalendarContract.Instances.DESCRIPTION) ?: JSONObject.NULL)
-                    .put("startDate", cursor.text(CalendarContract.Instances.BEGIN)?.let { Instant.ofEpochMilli(it.toLong()).iso() } ?: "")
-                    .put("endDate", cursor.text(CalendarContract.Instances.END)?.let { Instant.ofEpochMilli(it.toLong()).iso() } ?: "")
+                    .put("startDate", cursor.text(CalendarContract.Instances.BEGIN)?.let { iso(it.toLong()) } ?: "")
+                    .put("endDate", cursor.text(CalendarContract.Instances.END)?.let { iso(it.toLong()) } ?: "")
                     .put("allDay", cursor.int(CalendarContract.Instances.ALL_DAY) != 0)
                     .put("location", cursor.text(CalendarContract.Instances.EVENT_LOCATION) ?: JSONObject.NULL))
             }
@@ -121,8 +124,20 @@ class HostCalendars(context: Context) {
         private fun Cursor.text(column: String): String? = getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let(::getString)
         private fun Cursor.int(column: String): Int = getColumnIndex(column).takeIf { it >= 0 && !isNull(it) }?.let(::getInt) ?: 0
 
-        private fun Instant.iso(): String = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
-            .withZone(java.time.ZoneOffset.UTC).format(this)
+        private val ISO_INSTANT = Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?Z""", RegexOption.IGNORE_CASE)
+
+        private fun utcCalendar() = GregorianCalendar(TimeZone.getTimeZone("UTC"), Locale.US)
+            .apply { gregorianChange = Date(Long.MIN_VALUE); isLenient = false; clear() }
+
+        internal fun epochMillis(iso: String): Long {
+            val (year, month, day, hour, minute, second, fraction) = ISO_INSTANT.matchEntire(iso)?.destructured
+                ?: throw IllegalArgumentException("Text '$iso' is not a UTC ISO-8601 instant")
+            return utcCalendar().apply { set(year.toInt(), month.toInt() - 1, day.toInt(), hour.toInt(), minute.toInt(), second.toInt()) }
+                .timeInMillis + fraction.padEnd(3, '0').take(3).toLong()
+        }
+
+        internal fun iso(epochMillis: Long): String =
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { calendar = utcCalendar() }.format(Date(epochMillis))
 
 
         fun openEvent(context: Context, eventId: String): Boolean = runCatching {
