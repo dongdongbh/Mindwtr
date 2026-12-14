@@ -13282,6 +13282,24 @@ mod tests {
     }
 
     #[test]
+    fn sync_status_change_against_an_outside_status_change_keeps_the_revision_rule() {
+        let (temp, conn, baseline) = stale_editor_save_fixture(0);
+        let mut completed = baseline.clone();
+        completed["status"] = Value::String("done".to_string());
+        completed["completedAt"] = Value::String("2026-12-01T11:01:00Z".to_string());
+        completed["rev"] = serde_json::json!(2);
+        completed["revBy"] = Value::String("local-api".to_string());
+        completed["updatedAt"] = Value::String("2026-12-01T11:01:00Z".to_string());
+        persist_task_snapshot(&conn, &completed, &temp.path().join("data.json"), None)
+            .expect("outside completion");
+        let mut waiting = synced_row_from(&baseline, 3);
+        waiting["status"] = Value::String("waiting".to_string());
+        waiting["waitingSince"] = Value::String("2026-12-01T12:00:00Z".to_string());
+
+        assert_sync_save_keeps_the_revision_rule(&conn, &waiting, &baseline);
+    }
+
+    #[test]
     fn sync_save_after_a_field_merge_converges() {
         let (_temp, mut conn, baseline) = stale_editor_save_fixture(1);
         let synced = synced_row_from(&baseline, 2);

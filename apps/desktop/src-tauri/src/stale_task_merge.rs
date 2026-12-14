@@ -46,9 +46,11 @@ pub(crate) fn is_sync_edit_racing_an_outside_edit(
     current: &Value,
     incoming: &Value,
 ) -> bool {
+    let status_changed = |task: &Value| !values_equal(task.get("status"), baseline.get("status"));
     moved_since(baseline, current)
         && moved_since(baseline, incoming)
         && [baseline, current, incoming].into_iter().all(is_live)
+        && !(status_changed(current) && status_changed(incoming))
 }
 
 pub(crate) fn merge_sync_edit_with_outside_edit(
