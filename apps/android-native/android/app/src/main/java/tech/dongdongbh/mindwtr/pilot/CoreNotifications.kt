@@ -33,6 +33,34 @@ internal object CoreNotifications {
 
     private val reminderOwners = mutableMapOf<String, Int>()
 
+    private const val REMINDER_STRINGS = "mindwtr_reminder_strings"
+
+    private fun reminderStrings(context: Context) = context.getSharedPreferences(REMINDER_STRINGS, Context.MODE_PRIVATE)
+
+
+    fun saveReminderStrings(context: Context, channelName: String, actions: JSONObject?) {
+        if (channelName.isEmpty()) return
+        val stored = reminderStrings(context)
+        val actionsJson = actions?.toString()
+        if (stored.getString("channelName", null) != channelName || stored.getString("actions", null) != actionsJson) {
+            stored.edit().putString("channelName", channelName).putString("actions", actionsJson).apply()
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val existing = manager.getNotificationChannel(REMINDER_CHANNEL) ?: return
+        if (existing.name == channelName) return
+        existing.name = channelName
+        existing.description = channelName
+        manager.createNotificationChannel(existing)
+    }
+
+    private fun reminderChannelName(context: Context, fallback: String) =
+        reminderStrings(context).getString("channelName", null)?.takeIf { it.isNotEmpty() } ?: fallback
+
+    private fun actionLabel(context: Context, name: String, fallback: String) =
+        reminderStrings(context).getString("actions", null)?.let { runCatching { JSONObject(it).optString(name) }.getOrNull() }
+            ?.takeIf { it.isNotEmpty() } ?: fallback
+
 
     fun post(context: Context, details: JSONObject): Boolean {
 
@@ -60,18 +88,18 @@ internal object CoreNotifications {
     fun postReminder(context: Context, alarm: JSONObject) {
         val id = alarm.getInt("id")
         val details = alarm.getJSONObject("details")
-        val builder = builder(context, id, details, alarm.optString("channelName")) ?: return
+        val builder = builder(context, id, details, reminderChannelName(context, alarm.optString("channelName"))) ?: return
         if (details.optBoolean("has_button")) {
             val data = details.optJSONObject("data") ?: JSONObject()
             fun action(name: String) = Intent(context, ReminderActionReceiver::class.java).setAction(name).putExtra(ReminderActionReceiver.EXTRA_ID, id)
             fun broadcast(intent: Intent) = PendingIntent.getBroadcast(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             if (data.optString("notificationActionComplete") == "true") {
-                builder.addAction(android.R.drawable.checkbox_on_background, "COMPLETE", broadcast(action(ReminderActionReceiver.COMPLETE)
+                builder.addAction(android.R.drawable.checkbox_on_background, actionLabel(context, "complete", "COMPLETE"), broadcast(action(ReminderActionReceiver.COMPLETE)
                     .putExtra(ReminderActionReceiver.EXTRA_REQUEST, UUID.randomUUID().toString()).putExtra(ReminderActionReceiver.EXTRA_TASK, data.optString("taskId"))))
             }
-            builder.addAction(R.drawable.ic_snooze, "SNOOZE", broadcast(action(ReminderActionReceiver.SNOOZE)
+            builder.addAction(R.drawable.ic_snooze, actionLabel(context, "snooze", "SNOOZE"), broadcast(action(ReminderActionReceiver.SNOOZE)
                 .putExtra(ReminderActionReceiver.EXTRA_REQUEST, UUID.randomUUID().toString()).putExtra(ReminderAlarms.EXTRA_ALARM, alarm.toString())))
-            builder.addAction(android.R.drawable.ic_lock_idle_alarm, "DISMISS", broadcast(action(ReminderActionReceiver.DISMISS)))
+            builder.addAction(android.R.drawable.ic_lock_idle_alarm, actionLabel(context, "dismiss", "DISMISS"), broadcast(action(ReminderActionReceiver.DISMISS)))
         }
         builder.addExtras(Bundle().apply { putInt(EXTRA_ALARM_ID, id) })
 
@@ -140,7 +168,7 @@ internal object CoreNotifications {
 
 
     fun openReminderChannelSettings(context: Context) {
-        ensureChannel(context, REMINDER_CHANNEL, "Mindwtr reminders", Color.rgb(59, 130, 246))
+        ensureChannel(context, REMINDER_CHANNEL, reminderChannelName(context, "Mindwtr reminders"), Color.rgb(59, 130, 246))
         context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             .putExtra(Settings.EXTRA_CHANNEL_ID, REMINDER_CHANNEL))

@@ -13,6 +13,7 @@ const tile = require(resolve(mobile, 'plugins/android-quick-settings-tile.js')).
 const { buildWidgetPreviewXml } = require(resolve(mobile, 'plugins/android-widget-preview.js'));
 const { compactWidgetLocales, compactWidgetValuesDirectory } = require(resolve(mobile, 'plugins/android-widget-locales.js'));
 const { Builder } = require('xml2js');
+import { englishResourcesXml, localizedResources, translatableEnglish } from './os-strings.mjs';
 
 
 export const TILE_PACKAGE = 'tech.dongdongbh.mindwtr';
@@ -30,6 +31,9 @@ export function buildManifest(applicationId, label) {
     const manifest = { manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' }, application: [{}] } };
     widget.ensureWidgetComponents(manifest, widgetProps(label), applicationId);
     tile.ensureCaptureTileService(manifest);
+    const quickCapture = manifest.manifest.application[0].receiver.find((entry) => entry.$['android:name'].endsWith('.QuickCaptureWidgetProvider'));
+    if (quickCapture.$['android:label'] !== `${label} quick capture`) throw new Error('RN\'s quick capture widget label changed');
+    quickCapture.$['android:label'] = '@string/mindwtr_quick_capture_widget_label';
     const service = manifest.manifest.application[0].service.find((entry) => entry.$['android:name'] === '.quicksettings.CaptureTileService');
     service.$['android:name'] = `${TILE_PACKAGE}.quicksettings.CaptureTileService`;
     return new Builder({ renderOpts: { pretty: true, indent: '    ' }, xmldec: { version: '1.0', encoding: 'utf-8' } }).buildObject(manifest);
@@ -42,6 +46,10 @@ export function buildTileSource() {
     if (source.split(rnR).length !== 2) throw new Error('RN\'s tile no longer imports its R as expected');
     return source.replace(rnR, `import ${APP_R}\n`);
 }
+
+const WIDGET_DESCRIPTIONS = ['mindwtr_widget_description', 'mindwtr_quick_capture_widget_description'];
+const TILE_STRINGS = ['quick_settings_capture_tile_label', 'quick_settings_capture_tile_description'];
+export const WIDGET_OS_STRINGS = [...WIDGET_DESCRIPTIONS, 'mindwtr_quick_capture_widget_label', ...TILE_STRINGS];
 
 const write = (path, text) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, text); };
 
@@ -60,7 +68,9 @@ export function writeWidgets(root, applicationId, label) {
     for (const kind of kinds) {
         write(resolve(res, 'layout', `${kind.layout}_preview.xml`), buildWidgetPreviewXml(kind, (name) => readFileSync(resolve(nativeLayouts, `${name}.xml`), 'utf8')));
     }
-    write(resolve(res, 'values', 'mindwtr_widget_strings.xml'), widget.buildWidgetStringsXml(kinds));
+    write(resolve(res, 'values', 'mindwtr_widget_strings.xml'), translatableEnglish(widget.buildWidgetStringsXml(kinds), WIDGET_DESCRIPTIONS));
+    write(resolve(res, 'values', 'mindwtr_os_widget_strings.xml'), englishResourcesXml(['mindwtr_quick_capture_widget_label'], label));
+    for (const [directory, text] of localizedResources(WIDGET_OS_STRINGS, label)) write(resolve(res, directory, 'mindwtr_os_widget_strings.xml'), text);
     for (const locale of Object.keys(compactWidgetLocales)) {
         const values = locale === 'en' ? 'values' : compactWidgetValuesDirectory(locale);
         write(resolve(res, values, 'mindwtr_compact_widget_strings.xml'), widget.buildCompactWidgetStringsXml(props.label, locale));
@@ -73,7 +83,7 @@ export function writeWidgets(root, applicationId, label) {
     write(resolve(root, 'java', ...applicationId.split('.'), 'widget', 'TasksWidget.java'), widget.buildLegacyTasksWidgetSource(applicationId));
 
     write(resolve(root, 'java', ...TILE_PACKAGE.split('.'), 'quicksettings', 'CaptureTileService.kt'), buildTileSource());
-    write(resolve(res, 'values', 'mindwtr_quick_settings_tile_strings.xml'), tile.buildTileStringsXml());
+    write(resolve(res, 'values', 'mindwtr_quick_settings_tile_strings.xml'), translatableEnglish(tile.buildTileStringsXml(), TILE_STRINGS));
     write(resolve(res, 'drawable', 'ic_quick_settings_capture.xml'), tile.buildTileIconXml());
 }
 

@@ -49,6 +49,13 @@ export type NativeReminderBindings = {
     ledger?: () => { fired: number[]; shown: number[] };
 
     receiverCounts?: () => { dropped: number; notQueued: number };
+
+    notificationStrings?: () => ReminderNotificationStrings;
+};
+
+export type ReminderNotificationStrings = {
+    channelName: string;
+    notificationActions?: { complete: string; snooze: string; dismiss: string };
 };
 
 const log = (message: string, context: Record<string, unknown>, warn = false) => {
@@ -68,6 +75,8 @@ export const createNativeReminders = (bindings: NativeReminderBindings) => {
     let eventTimer: ReturnType<typeof setTimeout> | null = null;
 
 
+    const notificationStrings = (): ReminderNotificationStrings => bindings.notificationStrings?.() ?? { channelName: REMINDER_NOTIFICATION_CHANNEL_NAME };
+
     const runCycle = async (requested: boolean | string[]) => {
 
         if (rnCancelled === null) rnCancelled = bindings.cleanupRn();
@@ -81,7 +90,7 @@ export const createNativeReminders = (bindings: NativeReminderBindings) => {
 
         const same = (next: string, previous: string | null) => next === previous || (previous === null && next === '{}');
         const unchanged = plan.schedule.length === 0 && plan.cancel.length === 0 && same(plan.alarms, stored.alarms);
-        const refused = Number(bindings.apply(JSON.stringify({ ...plan, channelName: REMINDER_NOTIFICATION_CHANNEL_NAME, unchanged,
+        const refused = Number(bindings.apply(JSON.stringify({ ...plan, ...notificationStrings(), unchanged,
             state: same(plan.state, stored.state) ? null : plan.state })) ?? 0);
 
         if (refused > 0) log('Reminder cycle finished with refused alarms', { releaseCheck: 'v1.3.8/native-reminder-cycle-partial', count: refused }, true);
@@ -134,7 +143,7 @@ export const createNativeReminders = (bindings: NativeReminderBindings) => {
         if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
         const { schedule, stateAhead, state } = result.value;
         const refused = Number(bindings.apply(JSON.stringify({ mode: 'active', cancel: [], schedule, writeAhead: null, stateAhead, alarms: stored.alarms,
-            unchanged: true, state, topUpDelayMs: null, clearDelivered: false, channelName: REMINDER_NOTIFICATION_CHANNEL_NAME })) ?? 0);
+            unchanged: true, state, topUpDelayMs: null, clearDelivered: false, ...notificationStrings() })) ?? 0);
 
         if (refused > 0) throw new Error('ALARM_REFUSED: Android refused the Snooze alarm');
         log('Native Android reminder snooze', { made: schedule.length });

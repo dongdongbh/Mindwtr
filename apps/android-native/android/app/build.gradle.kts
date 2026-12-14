@@ -375,6 +375,8 @@ val buildShortcuts by tasks.registering(Exec::class) {
     inputs.files(
         workingDir.resolve("apps/mobile/plugins/android-app-shortcuts.js"),
         workingDir.resolve("apps/android-native/scripts/build-shortcuts.mjs"),
+        workingDir.resolve("apps/android-native/scripts/os-strings.mjs"),
+        workingDir.resolve("apps/android-native/scripts/os-strings.generated.json"),
     )
     inputs.property("urlSchemes", urlSchemes.toString())
     inputs.property("packages", packages.toString())
@@ -391,6 +393,8 @@ val buildWidgets by tasks.registering(Exec::class) {
         workingDir.resolve("apps/mobile/app.json"),
         fileTree(workingDir.resolve("apps/mobile/assets/images")) { include("widget-*.png") },
         workingDir.resolve("apps/android-native/scripts/build-widgets.mjs"),
+        workingDir.resolve("apps/android-native/scripts/os-strings.mjs"),
+        workingDir.resolve("apps/android-native/scripts/os-strings.generated.json"),
     )
     inputs.property("packages", packages.toString())
     inputs.property("launcherLabels", launcherLabels.toString())

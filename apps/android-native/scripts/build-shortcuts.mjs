@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { englishResourcesXml, localizedResources, translatableEnglish } from './os-strings.mjs';
 
 const require = createRequire(import.meta.url);
 const { __testables: rn } = require('../../mobile/plugins/android-app-shortcuts.js');
@@ -21,6 +22,17 @@ export function buildShortcuts(scheme, applicationId) {
     }
     return { xml, strings: rn.SHORTCUTS_STRINGS_XML };
 }
+
+
+export const SHORTCUT_LABELS = ['add_task', 'add_task_details', 'open_focus', 'open_search', 'open_calendar']
+    .flatMap((id) => [`shortcut_${id}_long`, `shortcut_${id}_short`]);
+const SHORTCUT_OS_STRINGS = [...SHORTCUT_LABELS, 'export_backup_chooser_title'];
+
+
+export const buildShortcutStrings = (strings) => ({
+    values: { 'mindwtr_shortcuts_strings.xml': translatableEnglish(strings, SHORTCUT_LABELS), 'mindwtr_os_strings.xml': englishResourcesXml(['export_backup_chooser_title']) },
+    localized: localizedResources(SHORTCUT_OS_STRINGS),
+});
 
 
 export function buildShortcutsManifest() {
@@ -52,7 +64,12 @@ for (const variant of import.meta.url === pathToFileURL(process.argv[1]).href ? 
     mkdirSync(resolve(res, 'xml'), { recursive: true });
     mkdirSync(resolve(res, 'values'), { recursive: true });
     writeFileSync(resolve(res, 'xml', 'mindwtr_shortcuts.xml'), xml);
-    writeFileSync(resolve(res, 'values', 'mindwtr_shortcuts_strings.xml'), strings);
+    const { values, localized } = buildShortcutStrings(strings);
+    for (const [name, text] of Object.entries(values)) writeFileSync(resolve(res, 'values', name), text);
+    for (const [directory, text] of localized) {
+        mkdirSync(resolve(res, directory), { recursive: true });
+        writeFileSync(resolve(res, directory, 'mindwtr_os_strings.xml'), text);
+    }
     writeFileSync(resolve(out, type, 'AndroidManifest.xml'), buildShortcutsManifest());
     writeFileSync(resolve(res, 'values', 'mindwtr_link_scheme.xml'), buildLinkSchemeXml(scheme));
 }

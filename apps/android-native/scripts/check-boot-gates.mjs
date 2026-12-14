@@ -3979,6 +3979,15 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
         assert.equal(xml.replaceAll(`${scheme}:///`, 'mindwtr:///'), rnXml, 'RN\'s shortcuts but for the scheme');
         assert.match(xml, new RegExp(`android:targetPackage="${applicationId.replace(/\./g, '\\.')}"\\s+android:targetClass="tech\\.dongdongbh\\.mindwtr\\.androidwidget\\.QuickCaptureActivity"`), 'Add task opens RN\'s dialog');
     }
+    const { buildShortcutStrings } = await import('./build-shortcuts.mjs');
+    const shortcutStrings = buildShortcutStrings(rnShortcuts.SHORTCUTS_STRINGS_XML);
+    assert.doesNotMatch(shortcutStrings.values['mindwtr_shortcuts_strings.xml'], /<string name="shortcut_[a-z_]+" translatable="false">/, 'shortcut labels are translatable');
+    assert.match(shortcutStrings.values['mindwtr_shortcuts_strings.xml'], /<string name="shortcut_add_task_long">Quick capture to Inbox<\/string>/);
+    assert.match(shortcutStrings.values['mindwtr_os_strings.xml'], /<string name="export_backup_chooser_title">Export Mindwtr Backup<\/string>/);
+    assert.equal(shortcutStrings.localized.size, 23, 'every core locale but English gets shortcut labels');
+    assert.match(shortcutStrings.localized.get('values-de'), /<string name="shortcut_add_task_long">Schnelleingabe in den Eingang<\/string>/);
+    assert.match(shortcutStrings.localized.get('values-b+zh+Hans'), /<string name="export_backup_chooser_title">导出 Mindwtr 备份<\/string>/);
+    assert.match(shortcutStrings.localized.get('values-in'), /<string name="shortcut_open_search_long">Cari tugas<\/string>/);
 
 
     const startupTrace = readFileSync(resolve(app, '../mobile/plugins/android-startup-trace.js'), 'utf8');
@@ -10105,6 +10114,24 @@ globalThis.standStore = useTaskStore;
     await withLedger.cycle(false);
     await withLedger.snooze({ key: 'snooze:u', id: 1073741900, fireAtMs: 5, repeat: 'once', details: {}, replacing: null });
     assert.deepEqual(ledgerInputs, [['plan', [7], [7, 9]], ['snooze', [7]]]);
+    const localizedApplied = [];
+    const localized = mod.createNativeReminders({
+        plan: async () => ({ ok: true, value: { mode: 'active', cancel: [], schedule: [], alarms: '{}', state: '{}', topUpDelayMs: null } }),
+        planSnooze: (input) => ({ ok: true, value: { schedule: [input.alarm], stateAhead: null, state: null } }),
+        readStored: async () => ({ alarms: null, state: null }),
+        permissionGranted: () => true,
+        apply: (json) => { localizedApplied.push(JSON.parse(json)); },
+        cleanupRn: () => 0,
+        notificationStrings: () => ({ channelName: 'Mindwtr-Erinnerungen', notificationActions: { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' } }),
+    });
+    await localized.cycle(false);
+    await localized.snooze({ key: 'snooze:l', id: 1073741901, fireAtMs: 5, repeat: 'once', details: {}, replacing: null });
+    assert.deepEqual(localizedApplied.map(({ channelName, notificationActions }) => [channelName, notificationActions]),
+        [0, 1].map(() => ['Mindwtr-Erinnerungen', { complete: 'Erledigen', snooze: 'Schlummern', dismiss: 'Schließen' }]), 'cycles and snoozes carry the app-language channel and action labels');
+    const hostEntry = readFileSync(resolve(app, 'bundle/host-entry.ts'), 'utf8');
+    assert.match(hostEntry, /notificationStrings: \(\) => \{\s+const read = contract\.getStrings\(\{ keys: \['os\.notification\.reminderChannel', 'os\.notification\.complete', 'os\.notification\.snooze', 'common\.dismiss'\] \}\);\s+const strings: Record<string, string> = read\.ok \? read\.value\.strings : \{\};\s+const button = \(key: string, english: string\) => \(strings\[key\] \?\? english\)\.toLocaleUpperCase\(read\.ok \? read\.value\.language : 'en'\);/,
+        'the reminder labels come from core in the app language, fall back to English when strings are unavailable, and keep RN\'s upper-case buttons');
+    assert.match(hostEntry, /notificationActions: \{ complete: button\('os\.notification\.complete', 'Complete'\), snooze: button\('os\.notification\.snooze', 'Snooze'\), dismiss: button\('common\.dismiss', 'Dismiss'\) \}/);
     const starting = fresh.start();
     await sleep(5);
     globalThis.standStore.setState({ tasks: [] });

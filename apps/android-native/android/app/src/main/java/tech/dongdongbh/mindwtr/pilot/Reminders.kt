@@ -277,6 +277,7 @@ internal class ReminderAlarms(
     override fun apply(plan: String): Int {
         val parsed = JSONObject(plan)
         channelName = parsed.optString("channelName")
+        CoreNotifications.saveReminderStrings(context, channelName, parsed.optJSONObject("notificationActions"))
         return synchronized(LOCK) { applyLocked(parsed) }
     }
 

@@ -1126,6 +1126,15 @@ const reminders = typeof (globalThis.__mindwtrNative as { alarmApply?: unknown }
         cleanupRn: () => Number(checked(native().rnAlarmCleanup!())),
         receiverCounts: () => JSON.parse(String(checked(native().reminderReceiverCounts!()))) as { dropped: number; notQueued: number },
         ledger: () => JSON.parse(String(checked(native().reminderLedger!()))) as { fired: number[]; shown: number[] },
+        notificationStrings: () => {
+            const read = contract.getStrings({ keys: ['os.notification.reminderChannel', 'os.notification.complete', 'os.notification.snooze', 'common.dismiss'] });
+            const strings: Record<string, string> = read.ok ? read.value.strings : {};
+            const button = (key: string, english: string) => (strings[key] ?? english).toLocaleUpperCase(read.ok ? read.value.language : 'en');
+            return {
+                channelName: strings['os.notification.reminderChannel'] ?? REMINDER_NOTIFICATION_CHANNEL_NAME,
+                notificationActions: { complete: button('os.notification.complete', 'Complete'), snooze: button('os.notification.snooze', 'Snooze'), dismiss: button('common.dismiss', 'Dismiss') },
+            };
+        },
     })
     : null;
 const requireReminders = () => {

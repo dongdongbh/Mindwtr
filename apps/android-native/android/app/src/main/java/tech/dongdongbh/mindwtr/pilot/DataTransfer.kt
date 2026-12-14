@@ -183,7 +183,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
             val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.diagnostics", file)
             val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             send.clipData = ClipData.newRawUri(null, uri)
-            activity.startActivity(Intent.createChooser(send, "Export Mindwtr Backup"))
+            activity.startActivity(Intent.createChooser(send, activity.getString(R.string.export_backup_chooser_title)))
             shell.coreHost()?.let { runtime -> Thread { runtime.logLine("Native Android backup file written releaseCheck=v1.3.5/android-backup-export", JSONObject()
                 .put("releaseCheck", "v1.3.5/android-backup-export").put("format", formatOf(file.name)).put("route", "share")) }.start() }
         } catch (failure: Exception) {
