@@ -144,9 +144,13 @@ describe('convertHtmlPasteToMarkdown', () => {
         ].join('\n'));
     });
 
-    it('escapes Markdown characters that come from text', () => {
-        const result = convert('<p><b>Note:</b> 2 * 3 = 6, [draft], snake_case, _x_ and &lt;div&gt;</p><p># not a heading</p><p>1. not a list</p><p>- not a bullet</p>');
-        expect(result.markdown).toBe('**Note:** 2 \\* 3 = 6, \\[draft\\], snake_case, \\_x\\_ and \\<div>\n\n\\# not a heading\n\n1\\. not a list\n\n\\- not a bullet');
+    it('keeps source text as written, like a plain text paste, and escapes only brackets in link text', () => {
+        const result = convert('<p><b>Note:</b> 2 * 3 = 6, snake_case and &lt;jo@example.com&gt;</p><p>1. first</p><p><a href="https://example.com">[draft] notes</a></p>');
+        expect(result.markdown).toBe('**Note:** 2 * 3 = 6, snake_case and <jo@example.com>\n\n1. first\n\n[\\[draft\\] notes](https://example.com)');
+    });
+
+    it('caps heading levels at three', () => {
+        expect(convert('<h5>Small heading</h5>').markdown).toBe('### Small heading');
     });
 
     it('reports plain text HTML as not rich so the caller keeps text/plain', () => {

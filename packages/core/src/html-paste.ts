@@ -52,7 +52,7 @@ const ROW_BOUNDARIES = new Set(['table', '#root']);
 const CELL_TAGS = new Set(['td', 'th']);
 const CELL_BOUNDARIES = new Set(['tr', 'table', '#root']);
 const NAMED_ENTITIES: Record<string, string> = {
-    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', copy: '©', reg: '®', trade: '™',
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00A0', copy: '©', reg: '®', trade: '™',
     hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', sbquo: '‚', bdquo: '„',
     bull: '•', middot: '·', euro: '€', pound: '£', yen: '¥', cent: '¢', sect: '§', para: '¶', deg: '°',
     plusmn: '±', times: '×', divide: '÷', laquo: '«', raquo: '»', iexcl: '¡', iquest: '¿', shy: '', zwnj: '‌',
@@ -262,28 +262,8 @@ function hasBlockChild(node: HtmlElement): boolean {
     return node.children.some((child) => typeof child !== 'string' && !DROPPED_TAGS.has(child.tag) && BLOCK_TAGS.has(child.tag));
 }
 
-function isWordChar(char: string | undefined): boolean {
-    return !!char && /[\p{L}\p{N}]/u.test(char);
-}
-
-function escapeText(text: string): string {
-    const escaped = text
-        .replace(/[\\`*[\]~]/g, '\\$&')
-        .replace(/<(?=[a-zA-Z/!?])/g, '\\<')
-        .replace(/&(?=#?[a-zA-Z0-9]+;)/g, '\\&');
-    return escaped.replace(/_/g, (_match, offset: number) => (
-        isWordChar(escaped[offset - 1]) && isWordChar(escaped[offset + 1]) ? '_' : '\\_'
-    ));
-}
-
-function escapeLineStart(line: string): string {
-    if (/^#{1,6}(?:\s|$)/.test(line)) return `\\${line}`;
-    if (/^[-+](?:\s|$)/.test(line)) return `\\${line}`;
-    if (line.startsWith('>')) return `\\${line}`;
-    if (/^[-=]{2,}\s*$/.test(line)) return `\\${line}`;
-    const ordered = /^(\d{1,9})([.)])(\s|$)/.exec(line);
-    if (ordered) return `${ordered[1]}\\${line.slice(ordered[1].length)}`;
-    return line;
+function escapeLabel(text: string): string {
+    return text.replace(/[[\]]/g, '\\$&');
 }
 
 function escapeUrl(url: string): string {
@@ -319,7 +299,7 @@ function wrapEmphasis(inner: string, marker: string, state: RenderState): string
 }
 
 function finishInline(text: string): string {
-    const lines = text.split('\n').map((line) => escapeLineStart(line.replace(/ {2,}/g, ' ').trim()));
+    const lines = text.split('\n').map((line) => line.replace(/ {2,}/g, ' ').trim());
     return trimNewlines(lines.join('\n'));
 }
 
@@ -354,8 +334,8 @@ function renderImage(node: HtmlElement, state: RenderState, context: InlineConte
     const alt = singleLine(node.attrs.alt || node.attrs.title || '');
     if (REMOTE_IMAGE_PATTERN.test(src)) {
         state.isRich = true;
-        if (context.inLink) return escapeText(alt);
-        return `[${escapeText(alt) || 'Image'}](${escapeUrl(src)})`;
+        if (context.inLink) return alt;
+        return `[${escapeLabel(alt) || 'Image'}](${escapeUrl(src)})`;
     }
     const source: HtmlPasteImageSource | null = decodeDataImageUri(src)
         ? 'data'
@@ -385,14 +365,14 @@ function renderLink(node: HtmlElement, state: RenderState, context: InlineContex
     const href = (node.attrs.href || '').trim();
     if (context.inLink || !isSafeMarkdownExternalHref(href)) return label;
     state.isRich = true;
-    return `[${label}](${escapeUrl(href)})`;
+    return `[${escapeLabel(label)}](${escapeUrl(href)})`;
 }
 
 function renderInline(node: HtmlNode, state: RenderState, context: InlineContext): string {
     if (typeof node === 'string') {
-        const collapsed = node.replace(/[\s ]+/g, ' ');
+        const collapsed = node.replace(/[\s\u00A0]+/g, ' ');
         if (collapsed.trim()) state.hasText = true;
-        return escapeText(collapsed);
+        return collapsed;
     }
     const tag = node.tag;
     if (DROPPED_TAGS.has(tag) || isHidden(node)) return '';
@@ -440,7 +420,7 @@ function joinParts(parts: Part[], maxGap: 1 | 2): string {
 }
 
 function hasSpacerContent(node: HtmlNode): boolean {
-    if (typeof node === 'string') return node.includes(' ');
+    if (typeof node === 'string') return node.includes('\u00A0');
     if (node.tag === 'br') return true;
     if (DROPPED_TAGS.has(node.tag) || node.tag === 'img') return false;
     return node.children.some(hasSpacerContent);
@@ -474,7 +454,7 @@ function renderBlocks(nodes: HtmlNode[], state: RenderState, inListItem: boolean
 }
 
 function renderPre(node: HtmlElement, state: RenderState): Part | null {
-    const text = trimNewlines(textContent(node).replace(/\r\n?/g, '\n').replace(/ /g, ' '));
+    const text = trimNewlines(textContent(node).replace(/\r\n?/g, '\n').replace(/\u00A0/g, ' '));
     if (!text.trim()) return null;
     let longest = 2;
     for (const run of text.match(/`{3,}/g) || []) longest = Math.max(longest, run.length);
@@ -608,7 +588,7 @@ function renderBlock(node: HtmlElement, state: RenderState, inListItem: boolean)
         const text = singleLine(renderBlocks(node.children, state, true));
         if (!text) return null;
         state.isRich = true;
-        return { text: `${'#'.repeat(Number(tag[1]))} ${text}`, gap: 2 };
+        return { text: `${'#'.repeat(Math.min(3, Number(tag[1])))} ${text}`, gap: 2 };
     }
     if (tag === 'p' && (/mso-list:l\d/.test(styleOf(node)) || 'x-mso-marker' in node.attrs)) return renderMsoListItem(node, state);
     if (tag === 'ul' || tag === 'ol') {
@@ -675,7 +655,7 @@ export function fillHtmlPasteImages(
                 const image = images[Number(index)];
                 const id = image ? attachmentIdsByToken.get(image.token) : undefined;
                 if (!image || !id) return '';
-                return `![${escapeText(image.alt) || 'Image'}](mindwtr://attachment/${id})`;
+                return `![${escapeLabel(image.alt) || 'Image'}](mindwtr://attachment/${id})`;
             })
             .replace(/\[\]\([^)\s]*\)/g, '');
         if (/^[\s>]*(?:[-*+]|\d{1,9}[.)])?\s*$/.test(filled)) {
