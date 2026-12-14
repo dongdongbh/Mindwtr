@@ -495,11 +495,15 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
             "someday" -> kept(listOf("sortBy", "groupBy", "showDetails", "filters")).put("projectsInSections", true)
             "reference" -> kept(listOf("includeArchivedProjects", "filters")).apply {
-                referenceGroupBy(own.optString("groupBy").ifEmpty { null }, prefs.getString(REFERENCE_GROUP_BY_KEY, null))?.let { put("groupBy", it) }
+                rememberedGroupBy(own.optString("groupBy").ifEmpty { null }, prefs.getString(REFERENCE_GROUP_BY_KEY, null))?.let { put("groupBy", it) }
             }.put("collapsedGroupIds", GroupCollapse.all(prefs, "reference", 200))
             "done" -> ListViewState.read(prefs, DONE_VIEW_KEY).into(kept(listOf("filters"))).put("collapsedGroupIds", GroupCollapse.all(prefs, "done", 200))
 
-            "inbox" -> kept(listOf("groupBy", "filters")).put("collapsedGroupIds", GroupCollapse.axis(prefs, "inbox", own.optString("groupBy", "none"), 200))
+            "inbox" -> kept(listOf("filters")).apply {
+                val groupBy = rememberedGroupBy(own.optString("groupBy").ifEmpty { null }, prefs.getString(INBOX_GROUP_BY_KEY, null))
+                groupBy?.let { put("groupBy", it) }
+                put("collapsedGroupIds", GroupCollapse.axis(prefs, "inbox", groupBy ?: "none", 200))
+            }
 
 
             "archive" -> ListViewState.read(prefs, ARCHIVED_VIEW_KEY).into(kept(listOf("segment", "filters")))
@@ -847,6 +851,10 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
         when (list) {
             "reference" -> {
                 prefs.edit().putString(REFERENCE_GROUP_BY_KEY, value).apply()
+                editOwn(list) { put("groupBy", value) }
+            }
+            "inbox" -> {
+                prefs.edit().putString(INBOX_GROUP_BY_KEY, value).apply()
                 editOwn(list) { put("groupBy", value) }
             }
             "done" -> ListViewState.read(prefs, DONE_VIEW_KEY).copy(groupBy = value).save(prefs, DONE_VIEW_KEY)

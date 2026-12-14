@@ -20,6 +20,7 @@ public struct NativeRNStartupPreferences {
         public var projectFolds: String { devicePrefix + "mindwtr:view:group-collapse:all:v1" }
         public var inboxProcessingMode: String { devicePrefix + "mindwtr:view:inboxProcessingMode:v1" }
         public var projectsView: String { devicePrefix + "mindwtr:view:projects:v1" }
+        public var inboxGroupBy: String { devicePrefix + "mindwtr:view:inbox:groupBy:v1" }
 
         fileprivate init(prefix: String, devicePrefix: String, manage: String) {
             self.devicePrefix = devicePrefix

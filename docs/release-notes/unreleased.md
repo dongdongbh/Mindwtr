@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: the Inbox remembers how you group it (by context, area, project or tag), also after a restart. The choice stays on this device and does not sync.
 - iOS: the Projects list remembers which areas you collapsed and whether Deferred and Closed are open, also after a restart. When you update from the React Native app, the layout you had there carries over.
 - iOS: Process Inbox now opens in the mode you used last, Guided or Quick, also after a restart. Before, it always opened in Guided. When you update from the React Native app, the mode you used there carries over.
 - Android: in desktop mode (a floating window on Android desktop windowing, DeX or Samsung pop-up view) or with a mouse or touchpad connected, the side rail's Focus, Inbox, Capture, quick-access and Menu buttons now sit at the top, like the desktop app's sidebar, and Menu opens its card at the top beside them. On a touch tablet they stay at the bottom, within reach of your thumb (#1672).

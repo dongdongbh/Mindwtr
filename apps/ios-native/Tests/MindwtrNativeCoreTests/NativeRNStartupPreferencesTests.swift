@@ -72,6 +72,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.names.inboxProcessingMode, "mindwtr:view:inboxProcessingMode:v1")
         XCTAssertEqual(result.inboxProcessingMode, "quick")
         XCTAssertEqual(result.names.projectsView, "mindwtr:view:projects:v1")
+        XCTAssertEqual(result.names.inboxGroupBy, "mindwtr:view:inbox:groupBy:v1")
         XCTAssertEqual(NativeProjectsViewState(raw: result.projectsViewRaw),
                        NativeProjectsViewState(collapsedAreas: ["legacy-area"], expandedSections: ["deferred"]))
     }
@@ -120,6 +121,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.names.manageOpenSections, "nativeRNRehearsal.manage.openSections")
         XCTAssertEqual(result.names.inboxProcessingMode, "nativeRNRehearsal.mindwtr:view:inboxProcessingMode:v1")
         XCTAssertEqual(result.names.projectsView, "nativeRNRehearsal.mindwtr:view:projects:v1")
+        XCTAssertEqual(result.names.inboxGroupBy, "nativeRNRehearsal.mindwtr:view:inbox:groupBy:v1")
         XCTAssertEqual(result.language, "de"); XCTAssertTrue(result.focusShowDetails)
         defaults.set(false, forKey: result.names.focusShowDetails)
         defaults.set("ar", forKey: result.names.language)

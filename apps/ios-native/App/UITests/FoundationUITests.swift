@@ -35962,7 +35962,9 @@ extension FoundationUITests {
         XCTAssertEqual(app.buttons["inbox-section-context:@alpha"].value as? String, "Expand")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         app.terminate(); app.launch(); task736OpenInbox(app)
-        task737SelectedGroup(app, "none")
+        task737SelectedGroup(app, "context")
+        revealHeading("context:@alpha")
+        XCTAssertEqual(app.buttons["inbox-section-context:@alpha"].value as? String, "Expand")
         for (axis, heading) in [("context", "context:@alpha"), ("tag", "tag:alpha")] {
             task737ChooseGroup(app, axis)
             revealHeading(heading)
@@ -36433,7 +36435,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         app.terminate(); app.launch(); task736OpenInbox(app)
         XCTAssertFalse(app.buttons["inbox-filters-open"].isSelected)
-        task737SelectedGroup(app, "none")
+        task737SelectedGroup(app, "context")
         task738OpenFilters(app)
         XCTAssertFalse(app.buttons["inbox-filters-clear"].exists)
         XCTAssertFalse(app.textFields["inbox-filter-location"].exists)
@@ -37081,7 +37083,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["inbox-filters-open"].isSelected)
         XCTAssertFalse(app.staticTexts["inbox-bulk-count"].exists)
         XCTAssertFalse(app.staticTexts["task-inboxBulkMove-notice"].exists); XCTAssertFalse(app.buttons["task-inboxBulkMove-undo"].exists)
-        task737SelectedGroup(app, "none"); task737ChooseGroup(app, "tag")
+        task737SelectedGroup(app, "tag")
         let savedFold = task192Reveal(app, "inbox-section-tag:beta", buttons: true, scrollID: "inbox-scroll", scans: 120)
         XCTAssertEqual(savedFold.value as? String, "Expand", "Cold read retains the saved fold without restoring selection")
         for option in task740InboxStatuses {

@@ -29793,6 +29793,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
     private var inboxFoldPreference: String { devicePreferencePrefix + "mindwtr:view:group-collapse:inbox:v1" }
+    private var inboxGroupPreference: String { devicePreferencePrefix + "mindwtr:view:inbox:groupBy:v1" }
     var inboxGroupEnabled: Bool { canOpenTaskListSort(.inbox) }
     var inboxGroupShown: Bool { canOpenTaskListSort(.inbox, shown: true) }
     var inboxActionsEnabled: Bool { inboxActions(shown: false) }
@@ -29846,6 +29847,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
             inboxFoldPreferenceWritable = stored == nil && raw == nil
         }
+        if let groupBy = preferenceDefaults.string(forKey: inboxGroupPreference), validReferenceGroup(groupBy) {
+            inboxParams["groupBy"] = groupBy
+        }
         inboxParams["collapsedGroupIds"] = inboxFoldIDs(inboxCollapsedGroups[inboxParams.text("groupBy")]) ?? []
     }
 
@@ -29874,6 +29878,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let choice = inbox.object("toolbar").object("group").objects("options").first(where: { $0.text("value") == axis }),
               Set(choice.object("edit").keys) == Set(["groupBy"]),
               choice.object("edit").text("groupBy") == axis, validReferenceGroup(axis) else { return }
+        preferenceDefaults.set(axis, forKey: inboxGroupPreference)
         inboxParams["groupBy"] = axis
         inboxParams["collapsedGroupIds"] = inboxFoldIDs(inboxCollapsedGroups[axis]) ?? []
         invalidateInboxFilterPicker()
