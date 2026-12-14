@@ -7855,6 +7855,63 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["process-inbox-mode"])
     }
 
+    func testViewSettingsStayAfterRestart() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("viewstate-inbox", "Restart mode item", ["contexts": ["@home"]])],
+                                projects: [seedProject("viewstate-active", "Viewstate active", ["areaId": "viewstate-area"]),
+                                           seedProject("viewstate-closed", "Viewstate closed", status: "archived")],
+                                areas: [seedArea("viewstate-area", "Viewstate area")])
+        app.launchArguments = task350Arguments(seedLibrary(app, seed))
+        func keep(_ name: String) {
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        func openProjects() -> (area: XCUIElement, closed: XCUIElement) {
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            let scroll = app.scrollViews["projects-scroll"]
+            let area = app.buttons["project-area-active-viewstate-area"]
+            let closed = app.buttons["projects-section-archived"]
+            boardEnabled(area, timeout: 30)
+            revealPagedElement(app, closed, in: scroll)
+            boardEnabled(closed)
+            return (area, closed)
+        }
+        func openProcessing() {
+            boardEnabled(app.buttons["tab-inbox"], timeout: 30); boardTap(app, "tab-inbox")
+            boardTap(app, "inbox-process-primary"); boardEnabled(app.buttons["process-inbox-mode"], timeout: 30)
+        }
+        app.launch()
+        openProcessing()
+        boardEnabled(app.buttons["process-inbox-choice-actionable"])
+        boardTap(app, "process-inbox-mode"); boardEnabled(app.buttons["process-inbox-choice-next"])
+        boardTap(app, "process-inbox-close")
+        task737ChooseGroup(app, "context")
+        var projects = openProjects()
+        let areaID = "project-area-active-viewstate-area"
+        XCTAssertEqual(projects.area.value as? String, "Collapse")
+        XCTAssertEqual(projects.closed.value as? String, "Expand")
+        projects.area.tap(); projects.closed.tap()
+        XCTAssertEqual(app.buttons[areaID].value as? String, "Expand")
+        XCTAssertEqual(projects.closed.value as? String, "Collapse")
+        keep("projects-before-restart")
+
+        app.terminate(); app.launch()
+        projects = openProjects()
+        XCTAssertEqual(app.buttons[areaID].value as? String, "Expand")
+        XCTAssertEqual(projects.closed.value as? String, "Collapse")
+        keep("projects-after-restart")
+        boardTap(app, "tab-inbox")
+        task737OpenGroups(app)
+        XCTAssertTrue(app.buttons["inbox-group-context"].isSelected)
+        keep("inbox-group-after-restart")
+        boardTap(app, "inbox-group-close")
+        openProcessing()
+        boardEnabled(app.buttons["process-inbox-choice-next"])
+        XCTAssertFalse(app.buttons["process-inbox-choice-actionable"].exists)
+        keep("process-inbox-quick-after-restart")
+    }
+
     func testProcessInboxUndoLargestPublicDecisionsAndColdRead() {
         processInboxUndoPublicDecisions(largest: true)
     }
