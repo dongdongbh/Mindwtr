@@ -341,6 +341,7 @@ export const viOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Thêm nhanh',
         'keybindings.toggleSidebar': 'Bật/tắt thanh bên',
         'keybindings.toggleProjectsPanel': 'Bật/tắt bảng dự án',
+        'keybindings.openSavedSearch': 'Mở tìm kiếm đã lưu 1-9',
         'keybindings.goTaskProject': 'Đi tới dự án của công việc đã chọn',
         'keybindings.focusViewFilter': 'Lọc chế độ xem này',
         'keybindings.toggleFocusMode': 'Bật/tắt chế độ tập trung',

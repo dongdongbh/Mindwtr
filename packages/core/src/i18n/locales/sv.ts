@@ -359,6 +359,7 @@ export const svOverrides: Record<string, string> = {
         'keybindings.inAppQuickAdd': 'Snabbtillägg i appen',
         'keybindings.toggleSidebar': 'Visa/dölj sidopanel',
         'keybindings.toggleProjectsPanel': 'Visa/dölj projektpanelen',
+        'keybindings.openSavedSearch': 'Öppna sparad sökning 1-9',
         'keybindings.goTaskProject': 'Gå till den valda uppgiftens projekt',
         'keybindings.focusViewFilter': 'Filtrera den här vyn',
         'keybindings.toggleFocusMode': 'Växla fokusläge',

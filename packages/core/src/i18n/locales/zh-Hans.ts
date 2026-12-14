@@ -435,6 +435,7 @@ export const zhHans: Record<string, string> = {
         'keybindings.inAppQuickAdd': '应用内快速添加',
         'keybindings.toggleSidebar': '切换侧边栏',
         'keybindings.toggleProjectsPanel': '切换项目面板',
+        'keybindings.openSavedSearch': '打开已保存的搜索 1-9',
         'keybindings.goTaskProject': '转到所选任务的项目',
         'keybindings.focusViewFilter': '筛选此视图',
         'keybindings.toggleFocusMode': '切换专注模式',

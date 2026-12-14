@@ -41,4 +41,11 @@ describe('KeybindingHelpModal key list (#1683)', () => {
 
         expect(getByText(keys)).toBeInTheDocument();
     });
+
+    it.each(['vim', 'standard', 'emacs'] as const)('lists the saved search keys in %s help', (style) => {
+        const { getByText } = renderModal(style);
+        const alt = /mac/i.test(navigator.platform) ? 'Option' : 'Alt';
+
+        expect(getByText(style === 'emacs' ? `${alt}+1-9` : 'g1-g9')).toBeInTheDocument();
+    });
 });

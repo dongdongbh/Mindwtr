@@ -359,6 +359,7 @@ export const jaOverrides: Record<string, string> = {
         'keybindings.inAppQuickAdd': 'アプリ内のクイック追加',
         'keybindings.toggleSidebar': 'サイドバーの表示を切り替え',
         'keybindings.toggleProjectsPanel': 'プロジェクトパネルの表示を切り替え',
+        'keybindings.openSavedSearch': '保存済み検索 1-9 を開く',
         'keybindings.goTaskProject': '選択したタスクのプロジェクトへ移動',
         'keybindings.focusViewFilter': 'このビューを絞り込む',
         'keybindings.toggleFocusMode': 'フォーカスモードの切り替え',

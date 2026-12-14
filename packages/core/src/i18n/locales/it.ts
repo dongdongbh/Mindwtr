@@ -477,6 +477,7 @@ export const itOverrides: Record<string, string> = {
     "keybindings.inAppQuickAdd": "Cattura rapida nell’app",
         'keybindings.toggleSidebar': 'Mostra/nascondi barra laterale',
         'keybindings.toggleProjectsPanel': 'Mostra/nascondi pannello progetti',
+        'keybindings.openSavedSearch': 'Apri ricerca salvata 1-9',
         'keybindings.goTaskProject': 'Vai al progetto dell\'attività selezionata',
         'keybindings.focusViewFilter': 'Filtra questa vista',
         'keybindings.toggleFocusMode': 'Attiva/disattiva modalità focus',

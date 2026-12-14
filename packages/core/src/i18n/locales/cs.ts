@@ -323,6 +323,7 @@ export const csOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Rychlé přidání',
         'keybindings.toggleSidebar': 'Přepnout boční panel',
         'keybindings.toggleProjectsPanel': 'Přepnout panel projektů',
+        'keybindings.openSavedSearch': 'Otevřít uložené hledání 1-9',
         'keybindings.goTaskProject': 'Přejít na projekt vybraného úkolu',
         'keybindings.focusViewFilter': 'Filtrovat toto zobrazení',
         'keybindings.toggleFocusMode': 'Přepnout režim soustředění',

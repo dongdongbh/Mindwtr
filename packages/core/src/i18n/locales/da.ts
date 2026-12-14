@@ -353,6 +353,7 @@ export const daOverrides: Record<string, string> = {
     'keybindings.inAppQuickAdd': 'Hurtig tilføjelse i appen',
     'keybindings.toggleSidebar': 'Skift sidebjælke',
     'keybindings.toggleProjectsPanel': 'Skift projektpanel',
+    'keybindings.openSavedSearch': 'Åbn gemt søgning 1-9',
     'keybindings.goTaskProject': 'Gå til den valgte opgaves projekt',
     'keybindings.focusViewFilter': 'Filtrér denne visning',
     'keybindings.toggleFocusMode': 'Skift fokustilstand',

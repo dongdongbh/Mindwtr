@@ -560,6 +560,14 @@ export function KeybindingProvider({
             if (task?.projectId) navigateToTaskView(task, 'projects');
         };
 
+        const openSavedSearchByNumber = (key: string): boolean => {
+            if (!/^[1-9]$/.test(key)) return false;
+            const search = (useTaskStore.getState().settings?.savedSearches ?? [])[Number(key) - 1];
+            if (!search) return false;
+            onNavigate(`savedSearch:${search.id}`);
+            return true;
+        };
+
         const handleVim = (e: KeyboardEvent) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             if (e.key === 'F11') {
@@ -591,7 +599,7 @@ export function KeybindingProvider({
                         navigationScope?.selectFirst();
                     } else if (e.key === 'P') {
                         goToSelectedTaskProject();
-                    } else if (vimGoMap[e.key]) {
+                    } else if (!openSavedSearchByNumber(getAreaChordKey(e)) && vimGoMap[e.key]) {
                         onNavigate(vimGoMap[e.key]);
                     }
                 } else if (pending === 'A') {
@@ -715,7 +723,7 @@ export function KeybindingProvider({
                         navigationScope?.selectFirst();
                     } else if (e.key === 'P') {
                         goToSelectedTaskProject();
-                    } else if (vimGoMap[e.key]) {
+                    } else if (!openSavedSearchByNumber(getAreaChordKey(e)) && vimGoMap[e.key]) {
                         onNavigate(vimGoMap[e.key]);
                     }
                 } else if (pending === 'A') {
@@ -842,6 +850,10 @@ export function KeybindingProvider({
                 if (e.shiftKey && e.code === 'KeyP') {
                     e.preventDefault();
                     goToSelectedTaskProject();
+                    return;
+                }
+                if (!e.shiftKey && openSavedSearchByNumber(/^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1] ?? '')) {
+                    e.preventDefault();
                     return;
                 }
                 const view = emacsAltMap[e.key];

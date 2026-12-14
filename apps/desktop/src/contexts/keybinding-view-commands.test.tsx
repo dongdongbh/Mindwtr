@@ -173,3 +173,44 @@ describe('go to the selected task\'s project (#1683)', () => {
         expect(useTaskStore.getState().highlightTaskId).toBeNull();
     });
 });
+
+describe('saved search shortcuts (#1683)', () => {
+    const savedSearches = [
+        { id: 'first', name: 'First', query: 'status:next' },
+        { id: 'second', name: 'Second', query: '@home' },
+    ];
+
+    beforeEach(() => {
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, savedSearches } }));
+    });
+
+    it.each(['vim', 'standard'] as const)('opens saved searches in sidebar order with g and a digit in %s style', (style) => {
+        const onNavigate = vi.fn();
+        renderWithStyle(style, <div data-main-content tabIndex={-1} />, onNavigate);
+
+        fireEvent.keyDown(window, { key: 'g' });
+        fireEvent.keyDown(window, { key: '2', code: 'Digit2' });
+
+        expect(onNavigate).toHaveBeenCalledWith('savedSearch:second');
+        expect(useTaskStore.getState().settings.filters?.areaId).toBeUndefined();
+    });
+
+    it('ignores a number with no saved search', () => {
+        const onNavigate = vi.fn();
+        renderWithStyle('vim', <div data-main-content tabIndex={-1} />, onNavigate);
+
+        fireEvent.keyDown(window, { key: 'g' });
+        fireEvent.keyDown(window, { key: '3', code: 'Digit3' });
+
+        expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('opens saved searches with Alt and a digit in Emacs style, matching the physical key', () => {
+        const onNavigate = vi.fn();
+        renderWithStyle('emacs', <div data-main-content tabIndex={-1} />, onNavigate);
+
+        fireEvent.keyDown(window, { key: '¡', code: 'Digit1', altKey: true });
+
+        expect(onNavigate).toHaveBeenCalledWith('savedSearch:first');
+    });
+});

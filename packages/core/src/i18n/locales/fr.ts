@@ -316,6 +316,7 @@ export const frOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Ajout rapide',
         'keybindings.toggleSidebar': 'Afficher/masquer la barre latérale',
         'keybindings.toggleProjectsPanel': 'Afficher/masquer le panneau des projets',
+        'keybindings.openSavedSearch': 'Ouvrir la recherche enregistrée 1-9',
         'keybindings.goTaskProject': 'Aller au projet de la tâche sélectionnée',
         'keybindings.focusViewFilter': 'Filtrer cette vue',
         'keybindings.toggleFocusMode': 'Activer/désactiver le mode Focus',

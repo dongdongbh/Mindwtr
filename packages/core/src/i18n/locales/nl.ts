@@ -1,6 +1,7 @@
 
 export const nlOverrides: Record<string, string> = {
     'keybindings.goForward': 'Vooruit',
+    'keybindings.openSavedSearch': 'Opgeslagen zoekopdracht 1-9 openen',
     'keybindings.goTaskProject': 'Naar het project van de geselecteerde taak',
     'keybindings.focusViewFilter': 'Deze weergave filteren',
     "settings.fetchLinkTitles": "Paginatitels ophalen",
