@@ -1806,8 +1806,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectFileAddError: String?
     private(set) var projectFileAvailabilitySummary: CoreObject = [:]
     private(set) var projectFileAvailabilityError: String?
-    var collapsedProjectAreas: Set<String> = []
-    var expandedProjectSections: Set<String> = []
+    private(set) var collapsedProjectAreas: Set<String> = []
+    private(set) var expandedProjectSections: Set<String> = []
+    private var initialProjectsViewRaw: String?
     private(set) var contexts: CoreObject = [:]
     private(set) var contextsSearchText = ""
     private(set) var savedSearchWriteOperation: CoreObject = [:]
@@ -2932,7 +2933,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 inboxPendingFold = nil; inboxGroupingOperation = nil
                 if oldValue != nil { initialInboxCollapsedGroupsRaw = nil; initialInboxProcessingMode = nil }
                 projectFolds = nil
-                if oldValue != nil { initialProjectCollapsedGroupsRaw = nil }
+                if oldValue != nil { initialProjectCollapsedGroupsRaw = nil; initialProjectsViewRaw = nil }
                 pomodoroWork?.cancel(); pomodoroWake?.cancel()
                 pomodoroWork = nil; pomodoroWake = nil; pomodoroWorkHost = nil
                 pomodoroCommand = nil; pomodoroFeedback = nil; pomodoroPanel = [:]
@@ -7762,6 +7763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         initialInboxCollapsedGroupsRaw = preferences.inboxCollapsedGroupsRaw
         initialInboxProcessingMode = preferences.inboxProcessingMode
         initialProjectCollapsedGroupsRaw = preferences.projectCollapsedGroupsRaw
+        initialProjectsViewRaw = preferences.projectsViewRaw
         initialReferenceCollapsedGroups = preferences.referenceCollapsedGroups
         initialHistoryViews = preferences.historyViews
     }
@@ -7799,6 +7801,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
         loadInboxPreferences()
+        let storedProjectsView = preferenceDefaults.object(forKey: projectsViewPreference)
+        let projectsView = NativeProjectsViewState(raw: storedProjectsView == nil ? initialProjectsViewRaw : storedProjectsView as? String)
+        collapsedProjectAreas = projectsView.collapsedAreas
+        expandedProjectSections = projectsView.expandedSections
         if let stored = preferenceDefaults.object(forKey: referenceViewPreference) {
             let view = stored as? [String: Any] ?? [:]
             initialReferenceGroupBy = view["groupBy"] as? String
@@ -37930,6 +37936,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { finishOperation() }
         await readProjectDetail()
+    }
+
+    private var projectsViewPreference: String { devicePreferencePrefix + "mindwtr:view:projects:v1" }
+
+    func toggleProjectsArea(_ id: String) {
+        if collapsedProjectAreas.contains(id) { collapsedProjectAreas.remove(id) } else { collapsedProjectAreas.insert(id) }
+        saveProjectsView()
+    }
+
+    func toggleProjectsSection(_ key: String) {
+        if expandedProjectSections.contains(key) { expandedProjectSections.remove(key) } else { expandedProjectSections.insert(key) }
+        saveProjectsView()
+    }
+
+    private func saveProjectsView() {
+        let state = NativeProjectsViewState(collapsedAreas: collapsedProjectAreas, expandedSections: expandedProjectSections)
+        preferenceDefaults.set(state.raw, forKey: projectsViewPreference)
     }
 
     private var projectFoldPreference: String { devicePreferencePrefix + "mindwtr:view:group-collapse:all:v1" }

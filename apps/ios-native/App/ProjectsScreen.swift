@@ -273,8 +273,7 @@ struct ProjectsScreen: View {
                         .padding(.top, 8).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
                 } else {
                     Button {
-                        if model.expandedProjectSections.contains(key) { model.expandedProjectSections.remove(key) }
-                        else { model.expandedProjectSections.insert(key) }
+                        model.toggleProjectsSection(key)
                     } label: {
                         HStack {
                             Text(title.uppercased()).rnFont(12, .bold).tracking(0.4)
@@ -301,8 +300,7 @@ struct ProjectsScreen: View {
         let collapsed = model.collapsedProjectAreas.contains(id)
         return VStack(spacing: 0) {
             Button {
-                if collapsed { model.collapsedProjectAreas.remove(id) }
-                else { model.collapsedProjectAreas.insert(id) }
+                model.toggleProjectsArea(id)
             } label: {
                 HStack(spacing: 8) {
                     if !group.text("areaIcon").isEmpty {

@@ -35,6 +35,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
             "mindwtr:view:archived:v1": "{\"groupBy\":\"project\",\"sortBy\":\"due\"}",
             "mindwtr:view:group-collapse:archived:v1": "{\"project\":[\"legacy-project\"]}",
             "mindwtr:view:inboxProcessingMode:v1": "quick",
+            "mindwtr:view:projects:v1": "{\"collapsedAreas\":{\"legacy-area\":true},\"showDeferredProjects\":true}",
             "unknown-rn-cell": "é e\u{0301} 🧭"
         ]
         for (key, value) in changes { values[key] = value }
@@ -70,6 +71,9 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.projectCollapsedGroupsRaw, "{\"project:legacy-project\":[\"legacy-section\"]}")
         XCTAssertEqual(result.names.inboxProcessingMode, "mindwtr:view:inboxProcessingMode:v1")
         XCTAssertEqual(result.inboxProcessingMode, "quick")
+        XCTAssertEqual(result.names.projectsView, "mindwtr:view:projects:v1")
+        XCTAssertEqual(NativeProjectsViewState(raw: result.projectsViewRaw),
+                       NativeProjectsViewState(collapsedAreas: ["legacy-area"], expandedSections: ["deferred"]))
     }
 
     func testInboxProcessingModeKeepsOnlyGuidedOrQuick() {
@@ -84,6 +88,14 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(try load().inboxProcessingMode, "guided")
         defaults.set(7, forKey: names.inboxProcessingMode)
         XCTAssertNil(try load().inboxProcessingMode)
+    }
+
+    func testNativeProjectsViewWinsOverRN() throws {
+        let names = try load().names
+        defaults.set("{}", forKey: names.projectsView)
+        XCTAssertEqual(try load().projectsViewRaw, "{}")
+        defaults.set(7, forKey: names.projectsView)
+        XCTAssertNil(try load().projectsViewRaw)
     }
 
     func testNativeProjectFoldsWinOverRNAndEmptyOrMalformedPresenceSuppressesThem() throws {
@@ -107,6 +119,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.names.historyViews["archive"], "nativeRNRehearsal.history.archived.view")
         XCTAssertEqual(result.names.manageOpenSections, "nativeRNRehearsal.manage.openSections")
         XCTAssertEqual(result.names.inboxProcessingMode, "nativeRNRehearsal.mindwtr:view:inboxProcessingMode:v1")
+        XCTAssertEqual(result.names.projectsView, "nativeRNRehearsal.mindwtr:view:projects:v1")
         XCTAssertEqual(result.language, "de"); XCTAssertTrue(result.focusShowDetails)
         defaults.set(false, forKey: result.names.focusShowDetails)
         defaults.set("ar", forKey: result.names.language)
