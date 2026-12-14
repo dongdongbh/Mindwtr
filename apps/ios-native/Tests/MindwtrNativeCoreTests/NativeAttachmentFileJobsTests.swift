@@ -240,8 +240,9 @@ final class NativeAttachmentFileJobsTests: XCTestCase {
     func testMissingUnauthorizedAndDriverErrorsRemainFixed() throws {
         _ = try submit(["op": "readBytes", "uri": cache.appendingPathComponent("missing").absoluteString])
         XCTAssertEqual(try answer()["error"] as? String, "ENOENT: no such file or directory")
-        _ = try submit(["op": "getInfo", "uri": root.appendingPathComponent("core.sqlite").absoluteString])
+        _ = try submit(["op": "readBytes", "uri": root.appendingPathComponent("core.sqlite").absoluteString])
         let unauthorized = try answer()
+        XCTAssertNotNil(unauthorized["error"])
         XCTAssertNotEqual(unauthorized["error"] as? String, "ENOENT: no such file or directory")
         jobs.beforeWork = { _, _ in throw NSError(domain: "sensitive", code: 1, userInfo: [NSLocalizedDescriptionKey: "private-file-secret"]) }
         _ = try submit(["op": "barrier"])
