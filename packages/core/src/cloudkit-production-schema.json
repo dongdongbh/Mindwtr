@@ -1,5 +1,5 @@
 {
- "comment": "CloudKit Production container schema state by record type. 'deployed' is the repository assertion for keys already exercised by stable releases or explicitly confirmed in the Production dashboard. New keys stay in 'pendingProduction' until that dashboard check is complete; stable releases fail while any pending key remains. MindwtrProject.startDate exists in Production as a Date/Time field by mistake (1.2.7); every date kind is written as a String, so that key is retired and the start date lives in startDateText (String). MindwtrTask.archivedAt and MindwtrProject.archivedAt were explicitly confirmed deployed as String fields in Production on 2026-10-05. MindwtrTask.dueReminderLeadMinutes and MindwtrTask.startReminderLeadMinutes were explicitly confirmed deployed as Int64 fields in Production on 2026-11-04. MindwtrTask.boardOrder was explicitly confirmed deployed as an Int64 field in Production on 2026-12-12.",
+ "comment": "CloudKit Production container schema state by record type. 'deployed' is the repository assertion for keys already exercised by stable releases or explicitly confirmed in the Production dashboard. New keys stay in 'pendingProduction' until that dashboard check is complete; stable releases fail while any pending key remains. MindwtrProject.startDate exists in Production as a Date/Time field by mistake (1.2.7); every date kind is written as a String, so that key is retired and the start date lives in startDateText (String). MindwtrTask.archivedAt and MindwtrProject.archivedAt were explicitly confirmed deployed as String fields in Production on 2026-10-05. MindwtrTask.dueReminderLeadMinutes and MindwtrTask.startReminderLeadMinutes were explicitly confirmed deployed as Int64 fields in Production on 2026-11-04. MindwtrTask.boardOrder was explicitly confirmed deployed as an Int64 field in Production on 2026-12-12. MindwtrTask.waitingSince was explicitly confirmed deployed as a String field in Production on 2026-12-14.",
  "records": {
   "MindwtrTask": {
    "deployed": [
@@ -51,11 +51,10 @@
     "reminderPolicy",
     "dueReminderLeadMinutes",
     "startReminderLeadMinutes",
-    "boardOrder"
-   ],
-   "pendingProduction": [
+    "boardOrder",
     "waitingSince"
-   ]
+   ],
+   "pendingProduction": []
   },
   "MindwtrProject": {
    "deployed": [
