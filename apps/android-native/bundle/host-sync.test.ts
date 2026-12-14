@@ -1001,6 +1001,31 @@ describe('event-owned iOS stored/resume pacing', () => {
         }, 30_000);
     }
 
+    for (const reason of ['startup', 'resume'] as const) {
+        it(`ends an automatic ${reason} sync at once and without an error when a local write asks it to stop, and starts no sync by itself`, async () => {
+            resetForTests();
+            const requests = silentServer();
+            const fixture = configured();
+            fixture.bindings.serverAnswerWindowMs = 60_000;
+            const sync = createNativeSync(fixture.bindings);
+            if (reason === 'resume') spyOn(Date, 'now').mockReturnValue(10_000_000);
+            const statusBefore = core.useTaskStore.getState().settings.lastSyncStatus;
+            const running = sync.performStoredAutomaticSync(reason);
+            while (requests.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+            const startedAt = performance.now();
+            expect(sync.abortForLocalWrite()).toBe(true);
+            expect(await running).toEqual({ success: true, skipped: false });
+            expect(performance.now() - startedAt).toBeLessThan(2_000);
+            expect(sync.abortForLocalWrite()).toBe(false);
+            expect(core.useTaskStore.getState().settings.lastSyncStatus).toBe(statusBefore);
+            const sent = requests.length;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+            expect(requests.length).toBe(sent);
+            expect(await sync.syncChangeSchedule()).toEqual({ delayMs: null });
+            expect(fixture.lines).not.toContain('Native iOS automatic sync stopped because the server did not answer');
+        }, 30_000);
+    }
+
     it('keeps a slow automatic sync running once the server has answered', async () => {
         resetForTests();
         let answered = 0;

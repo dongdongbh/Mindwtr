@@ -1139,6 +1139,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         assertSelfHostedSyncAdmission,
         performStoredAutomaticSync,
         performStoredManualSync,
+        abortForLocalWrite: () => service.abortMobileSync('lifecycle'),
         syncChangeObservation,
         syncChangeSchedule,
         attachmentsHost: attachments?.contractHost ?? null,

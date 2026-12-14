@@ -229,6 +229,8 @@ final class SQLiteBridge {
         String(decoding: try JSONSerialization.data(withJSONObject: values), as: UTF8.self)
     }
 
+    var autocommit: Bool { database.map { sqlite3_get_autocommit($0) != 0 } ?? false }
+
     func execute(_ sql: String, parametersJSON: String = "[]", readOnly: Bool = false) throws -> String {
         #if DEBUG
         try faults?.beforeSQL?(sql)

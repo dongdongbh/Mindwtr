@@ -2635,7 +2635,25 @@ public final class CoreHost: @unchecked Sendable {
         case .calendarAccess?: throw CoreHostRejection(message: "INVALID_INPUT: Calendar access requires its explicit facade")
         case .calendarPush?, nil: break
         }
-        return try await perform { try $0.call(method, argumentsJSON: argumentsJSON) }
+        if NativeReadLane.methods.contains(method), engine.readLane.isOpen { return try await laneCall(method, argumentsJSON: argumentsJSON) }
+        if HostMethod.registry[method]?.journaled == true { engine.readLane.requestStop() }
+        return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled ?? true) { try $0.call(method, argumentsJSON: argumentsJSON) }
+    }
+
+    private func laneCall(_ method: String, argumentsJSON: String) async throws -> String {
+        let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: false)
+        return try await withCheckedThrowingContinuation { continuation in
+            let request = NativeReadLane.Request(method: method, argumentsJSON: argumentsJSON, sequence: sequence, continuation: continuation)
+            _ = readLane.offer(request)
+            Task {
+                do {
+                    let value: String? = try await perform(holdsReadOrder: false) { engine in
+                        request.claim(.queue) ? try engine.call(method, argumentsJSON: argumentsJSON) : nil
+                    }
+                    if let value { request.finish(.success(value), as: .queue) }
+                } catch { request.finish(.failure(error), as: .queue) }
+            }
+        }
     }
 
 
@@ -3701,8 +3719,10 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false,
+    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, holdsReadOrder: Bool = true,
         _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
+        let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: holdsReadOrder)
+        defer { readLane.started(sequence) }
         let cancellation = reminderOwned ? nil : NativeAttachmentCancellation(), request = UUID()
         if let cancellation { localAttachmentRequests.register(cancellation, id: request) }
         defer { if cancellation != nil { localAttachmentRequests.remove(request) } }
@@ -3711,7 +3731,7 @@ public final class CoreHost: @unchecked Sendable {
             if let cancellation, !(await reminderEffects.reserveOrdinary(cancellation: cancellation)) { throw CancellationError() }
             return try await withCheckedThrowingContinuation { continuation in
                 queue.async { [engine, reminderEffects] in
-
+                    readLane.started(sequence)
                     let result: Result<T, Error>
                     do {
                         if cancellation?.isCancelled == true { throw CancellationError() }
@@ -3760,6 +3780,7 @@ private enum TerminalResult: Codable {
 
 private final class Engine: @unchecked Sendable {
     let syncProgress = NativeSyncProgressRelay()
+    let readLane = NativeReadLane()
     private static let cleanupMethod = "attachmentCleanupRetireOwned"
     private static let cleanupFailure = HostFailure("Attachment cleanup could not be confirmed; retry the retained request")
     private struct CleanupRequest {
@@ -33665,6 +33686,11 @@ private final class Engine: @unchecked Sendable {
         invocationSerial &+= 1
         #endif
         defer { invoking = false; scheduleAttachmentIdle(immediate: true) }
+        let servesReads = ["iosForegroundSync", "iosDirectorySyncSettings"].contains(method)
+            && NativeReadLane.syncCommands.contains(arguments.first as? String ?? "") && !drainCalendarTest
+            && encryptionUnlockTurn == nil && projectDownloadTurn == nil && taskDownloadTurn == nil && projectAvailabilityTurn == nil
+        if servesReads { readLane.begin() }
+        defer { if servesReads { settleReadLane(context, host) } }
         let selectedTurn = taskDownloadTurn
         let selectedDownload = projectDownloadTurn
         let selectedProject = projectAvailabilityTurn
@@ -33789,10 +33815,55 @@ private final class Engine: @unchecked Sendable {
             try requireTaskDownloadTurn(before: taskDownloadTurn?.preparing == true)
             try requireProjectAvailabilityTurn()
             try requireEncryptionUnlockTurn()
+            if servesReads, !cancelled {
+                if readLane.takeStop() {
+                    _ = host.invokeMethod("abortSyncForLocalWrite", withArguments: [])
+                    context.exception = nil
+                }
+                serveLaneReads(context, host)
+            }
             let delay = context.objectForKeyedSubscript("__nextTimerDelay")?.call(withArguments: [])?.toDouble() ?? 1
             try checkException()
             Thread.sleep(forTimeInterval: delay.isFinite && delay > 0 ? min(delay, 10) / 1_000 : 0.001)
         }
+    }
+
+    private func serveLaneReads(_ runtime: JSContext, _ host: JSValue) {
+        let deadline = Date().addingTimeInterval(NativeReadLane.budget)
+        while Date() < deadline, let request = readLane.next() {
+            guard let value = laneReadValue(request, runtime, host) else { readLane.handBack(request); continue }
+            readLane.noteServed()
+            request.finish(.success(value), as: .lane)
+        }
+    }
+
+    private func laneReadValue(_ request: NativeReadLane.Request, _ runtime: JSContext, _ host: JSValue) -> String? {
+        guard started, !closed, !recoveryActivationPending, context === runtime, runtime.exception == nil,
+              let database, database.autocommit,
+              (runtime.objectForKeyedSubscript("__ioOpen")?.call(withArguments: [])?.toInt32() ?? 0) > 0 else { return nil }
+        do {
+            try turnAdmission.admitCall(request.method, pomodoroOwned: false, reminderCompletionOwned: false)
+            try denyCleanupOwner()
+            _ = try arguments(request.method, request.argumentsJSON)
+            _ = try database.execute("PRAGMA query_only = 1")
+        } catch { return nil }
+        defer {
+            runtime.exception = nil
+            _ = try? database.execute("PRAGMA query_only = 0")
+        }
+        guard let reply = host.invokeMethod("laneRead", withArguments: [request.method, request.argumentsJSON]),
+              runtime.exception == nil, reply.isString, let json = reply.toString(),
+              let envelope = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
+              envelope["ok"] as? Bool == true, let value = envelope["value"],
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func settleReadLane(_ runtime: JSContext, _ host: JSValue) {
+        let counts = readLane.end()
+        guard counts.served + counts.fallback > 0, context === runtime, runtime.exception == nil else { return }
+        _ = host.invokeMethod("nativeReadLaneSettled", withArguments: [counts.served, counts.fallback])
+        runtime.exception = nil
     }
 
     private func scheduleAttachmentIdle(immediate: Bool = false) {

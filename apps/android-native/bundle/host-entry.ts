@@ -1754,6 +1754,41 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
     focusRowMenus: (input) => contract.getFocusRowMenus(input),
 };
 
+const LANE_MENU_READ_NAMES = ['more', 'projects', 'projectDetailView', 'waiting', 'someday', 'reference', 'done', 'history',
+    'archive', 'contexts', 'trash', 'reviewOverview', 'inbox', 'focus', 'focusSection', 'focusRowMenus', 'settingsMenu'] as const;
+const laneMenuRead = (name: string, input: never): Reply => name === 'focus'
+    ? contract.getFocus(Object.fromEntries(Object.entries(input as object).filter(([field]) => field !== 'todayWidgetFilter')) as never)
+    : MENU_READS[name](input);
+const laneRead = (method: unknown, argumentsJSON: unknown): unknown => {
+    if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter || isSandboxMode() || isWorkspaceTransitionActive()
+        || typeof argumentsJSON !== 'string') return undefined;
+    const args = JSON.parse(argumentsJSON) as unknown;
+    if (!Array.isArray(args)) return undefined;
+    const [first, second] = args as unknown[];
+    if (method === 'menuRead' && args.length === 2 && typeof first === 'string' && typeof second === 'string'
+        && (LANE_MENU_READ_NAMES as readonly string[]).includes(first)) {
+        if (first !== 'more') requireSaved();
+        return unwrap(laneMenuRead(first, JSON.parse(second) as never));
+    }
+    if (method === 'inboxView' && args.length === 1 && typeof first === 'string') {
+        requireSaved();
+        return unwrap(contract.getInboxView(JSON.parse(first)));
+    }
+    if (method === 'areaFilter' && args.length === 0) {
+        requireSaved();
+        return unwrap(contract.getAreaFilter());
+    }
+    if (method === 'captureOpen' && args.length === 0) {
+        requireSaved();
+        return unwrap(contract.openQuickCapture());
+    }
+    if (method === 'captureOpenContext' && args.length === 1 && typeof first === 'string') {
+        requireSaved();
+        return unwrap(contract.openQuickCapture(JSON.parse(first)));
+    }
+    return undefined;
+};
+
 
 const draftOnly = (input: never, command: () => Promise<Reply>): Promise<Reply> => ((input as { owner?: { kind?: unknown } } | null)?.owner?.kind === 'task'
     ? command()
@@ -3227,6 +3262,29 @@ globalThis.MindwtrHost = {
         } catch {                                                              }
     },
 
+    abortSyncForLocalWrite(): boolean {
+        if (globalThis.__mindwtrHostPlatform !== 'ios' || !iosManualSync) return false;
+        const stopped = iosManualSync.abortForLocalWrite();
+        if (stopped) try {
+            logInfo('Native iOS sync stopped for a local change', {
+                scope: 'native-ios', force: true, context: { releaseCheck: 'v1.4.1/ios-write-stops-sync', outcome: 'stopped' },
+            });
+        } catch {                                                              }
+        return stopped;
+    },
+
+    nativeReadLaneSettled(served: number, fallback: number): void {
+        if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter
+            || isSandboxMode() || isWorkspaceTransitionActive()) return;
+        try {
+            logInfo('Native iOS read during sync', {
+                scope: 'native-ios', force: true,
+                context: { releaseCheck: 'v1.4.1/ios-read-during-sync', outcome: served > 0 ? 'served' : 'fallback',
+                    served: String(served), fallback: String(fallback) },
+            });
+        } catch {                                                              }
+    },
+
     nativeHTTPDelivered(): void {
         if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter
             || isSandboxMode() || isWorkspaceTransitionActive()) return;
@@ -3244,6 +3302,14 @@ globalThis.MindwtrHost = {
             assertNativeLegacyBackupSafe({ jsonAhead: state.jsonAhead, backupJson: state.backupPresent ? legacyBackup : null });
             return null;
         });
+    },
+    laneRead(method: string, argumentsJSON: string): string {
+        try {
+            const value = laneRead(method, argumentsJSON);
+            return JSON.stringify(value === undefined ? { ok: false, error: 'LANE_REFUSED' } : { ok: true, value });
+        } catch (error) {
+            return JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error) });
+        }
     },
     poll(idText: string): string | null {
         const id = Number(idText);
