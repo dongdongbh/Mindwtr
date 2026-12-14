@@ -938,7 +938,7 @@ describe('useInboxProcessingController project conversion persistence', () => {
         const undoSpy = vi.fn(undo).mockResolvedValueOnce({ success: false, error: 'task.expandChecklistSaveFailed' });
         act(() => useTaskStore.setState({ convertChecklistToProject: convertSpy, undoChecklistToProject: undoSpy }));
         const { result } = renderController(vi.fn(), vi.fn(), { liveTasks: true, projects: [] });
-        await prepareConversion(result, []);
+        await prepareConversion(result, ['Book venue']);
         const lastToast = () => useUiStore.getState().toasts.slice(-1)[0];
 
         await act(async () => {
@@ -950,7 +950,10 @@ describe('useInboxProcessingController project conversion persistence', () => {
         expect(convertSpy.mock.calls[1][0]).toBe(convertSpy.mock.calls[0][0]);
         expect(useTaskStore.getState()._tasksById.get('one')?.deletedAt).toBeTruthy();
         await waitFor(() => expect(result.current.wizardProps.processingTask?.id).toBe('two'));
+        expect(result.current.wizardProps.extraActionDrafts).toEqual([]);
         expect(useTaskStore.getState()._allProjects).toHaveLength(1);
+        expect(useTaskStore.getState()._allTasks.filter((task) => task.projectId === useTaskStore.getState()._allProjects[0].id)
+            .map((task) => task.title)).toEqual(['Draft launch brief', 'Book venue']);
 
         await act(async () => { lastToast().action!.onClick(); });
         await waitFor(() => expect(lastToast()).toMatchObject({ message: 'task.expandChecklistSaveFailed', action: { label: 'common.retry' } }));

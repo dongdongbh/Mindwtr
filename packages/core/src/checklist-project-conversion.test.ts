@@ -211,7 +211,7 @@ const cleanup = async (appData: AppData) => {
     const result = await runAttachmentCleanupLifecycle({ appData,
         deleteLocalAttachment: async attachment => { local.push(attachment.uri); },
         deleteRemoteAttachment: async target => { remote.push(target.cloudKey); } });
-    return { local: [...new Set(local)], remote, data: result.appData };
+    return { local, remote, data: result.appData };
 };
 const nativeRows = (data: AppData) => ({ version: 1 as const,
     tasks: data.tasks.map(t => ({ id: t.id, purgedAt: t.purgedAt ?? null, attachments: t.attachments ? JSON.stringify(t.attachments) : null })),
@@ -268,7 +268,7 @@ describe('task to project review fixes', () => {
         await useTaskStore.getState().updateProject(project.id, { attachments: project.attachments!.map(a => ({ ...a, deletedAt: now, updatedAt: now })) });
         await useTaskStore.getState().purgeTask('source');
         const cleaned = await cleanup(await snapshot());
-        expect(cleaned.local).toEqual([file.uri]);
+        expect(cleaned.local).toEqual([file.uri, file.uri]);
         expect(cleaned.remote).toEqual([file.cloudKey]);
         const merged = mergeAppDataWithStats(cleaned.data, peer).data;
         expect(merged.projects[0].attachments).toEqual([expect.objectContaining({ uri: file.uri, deletedAt: expect.any(String) })]);
@@ -299,7 +299,7 @@ describe('task to project review fixes', () => {
         expect(prepareNativeAttachmentCleanupWitness(nativeRows(bothGone), { attachmentID: projectCopy.id, targetURI: file.uri }))
             .toMatchObject({ parentKind: 'project', parentID: command.project.id, attachmentID: projectCopy.id });
         const deleted = await cleanup(bothGone);
-        expect(deleted).toMatchObject({ local: [file.uri], remote: [file.cloudKey] });
+        expect(deleted).toMatchObject({ local: [file.uri, file.uri], remote: [file.cloudKey] });
     });
     it('skips blank checklist rows when the caller chose the next actions', () => {
         const item = inboxItem({ checklist: [{ id: 'c1', title: 'Step', isCompleted: false }, { id: 'c2', title: '  ', isCompleted: false }] });
