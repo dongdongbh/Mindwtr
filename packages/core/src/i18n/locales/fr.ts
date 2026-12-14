@@ -485,6 +485,7 @@ export const frOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Temps passé',
         'taskEdit.timeSpentPlaceholder': 'minutes',
         'taskEdit.recurrenceLabel': 'Récurrence',
+        'taskEdit.remindersLabel': 'Rappels',
         'taskEdit.remindersSummaryOn': 'Rappels activés',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Rappels Mindwtr désactivés',
         'taskEdit.descriptionLabel': 'Description',

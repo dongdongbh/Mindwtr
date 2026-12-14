@@ -586,6 +586,7 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'زمان صرف‌شده',
         'taskEdit.timeSpentPlaceholder': 'دقیقه',
         'taskEdit.recurrenceLabel': 'تکرار',
+        'taskEdit.remindersLabel': 'یادآورها',
         'taskEdit.remindersSummaryOn': 'یادآورها روشن',
         'taskEdit.descriptionLabel': 'توضیحات',
         'taskEdit.descriptionPlaceholder': 'افزودن یادداشت...',

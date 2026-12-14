@@ -432,6 +432,7 @@ export const trOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Harcanan Zaman',
         'taskEdit.timeSpentPlaceholder': 'dakika',
         'taskEdit.recurrenceLabel': 'Tekrarlama',
+        'taskEdit.remindersLabel': 'Hatırlatıcılar',
         'taskEdit.remindersSummaryOn': 'Hatırlatıcılar açık',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Mindwtr hatırlatıcıları kapalı',
         'taskEdit.descriptionLabel': 'Tanım',

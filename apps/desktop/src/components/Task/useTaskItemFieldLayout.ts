@@ -19,6 +19,7 @@ type UseTaskItemFieldLayoutParams = {
     timeEstimatesEnabled: boolean;
     hasProjectSections: boolean;
     visibleEditAttachmentsLength: number;
+    revealedField?: TaskEditorFieldId | null;
 };
 
 export function useTaskItemFieldLayout({
@@ -29,6 +30,7 @@ export function useTaskItemFieldLayout({
     timeEstimatesEnabled,
     hasProjectSections,
     visibleEditAttachmentsLength,
+    revealedField = null,
 }: UseTaskItemFieldLayoutParams) {
     const {
         status: editStatus,
@@ -178,9 +180,10 @@ export function useTaskItemFieldLayout({
                 });
             }
             if (fieldId === 'assignedTo' && editStatus === 'waiting' && !isAssignedToExplicitlyHidden) return true;
+            if (fieldId === revealedField && !disabledFields.has(fieldId)) return true;
             return !hiddenSet.has(fieldId) || hasValue(fieldId);
         },
-        [editStatus, hasValue, hiddenSet, isAssignedToExplicitlyHidden, isReference, prioritiesEnabled, referenceHiddenFields, settings?.gtd?.taskEditor]
+        [disabledFields, editStatus, hasValue, hiddenSet, isAssignedToExplicitlyHidden, isReference, prioritiesEnabled, referenceHiddenFields, revealedField, settings?.gtd?.taskEditor]
     );
     const showProjectField = isFieldVisible('project');
     const showAreaField = isFieldVisible('area') && !editProjectId;

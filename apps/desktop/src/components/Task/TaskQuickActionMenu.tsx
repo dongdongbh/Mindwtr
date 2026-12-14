@@ -10,13 +10,14 @@ import {
     type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Calendar, CalendarClock, Check, ChevronRight, Copy, CopyPlus, Flag, Folder, ListChecks, Pencil, SkipForward, Tag, Trash2, XCircle } from 'lucide-react';
+import { Bell, Calendar, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
     formatTaskTokenInput,
     splitTaskTokenInput,
     getAdvancedReviewDate,
     getChecklistMoveTargets,
+    hasTimeComponent,
     isDueForReview,
     normalizeBulkTaskTokenInput,
     safeParseDate,
@@ -72,6 +73,7 @@ export interface TaskQuickActionMenuProps {
     sections?: Section[];
     readOnly: boolean;
     prioritiesEnabled: boolean;
+    timeEstimatesEnabled?: boolean;
     focusAction?: {
         isFocused: boolean;
         canToggle: boolean;
@@ -87,6 +89,7 @@ export interface TaskQuickActionMenuProps {
     onPromoteToProject?: () => void;
 
     onConvertToSection?: () => void;
+    onEditField?: (field: TaskQuickEditField) => void;
     onDuplicate: () => void;
     onDelete: () => void;
     onStatusChange: (status: TaskStatus) => void;
@@ -104,6 +107,8 @@ export interface TaskQuickActionMenuProps {
         onSelect: () => void;
     }>;
 }
+
+export type TaskQuickEditField = 'tags' | 'timeEstimate' | 'recurrence' | 'reminders' | 'description';
 
 const EXTRA_ACTION_ICONS: Record<string, ReactNode> = {
     'skip-recurring-occurrence': <SkipForward className="h-4 w-4" />,
@@ -209,6 +214,21 @@ const findLetterIndex = (label: string, targetKey: string): number => {
     return fallbackIndex;
 };
 
+const assignFixedMenuHotkeys = (
+    items: ReadonlyArray<MenuHotkeySpec>,
+    reservedKeys: Iterable<string>,
+): Map<string, MenuHotkeyAssignment> => {
+    const usedKeys = new Set<string>(reservedKeys);
+    const assignments = new Map<string, MenuHotkeyAssignment>();
+    for (const item of items) {
+        const key = item.preferredKey?.toLowerCase();
+        if (item.disabled || !key || usedKeys.has(key)) continue;
+        usedKeys.add(key);
+        assignments.set(item.id, { key, index: findLetterIndex(item.label, key) });
+    }
+    return assignments;
+};
+
 const assignMenuHotkeys = (items: ReadonlyArray<MenuHotkeySpec>): Map<string, MenuHotkeyAssignment> => {
     const assignments = new Map<string, MenuHotkeyAssignment>();
     const usedKeys = new Set<string>();
@@ -296,9 +316,12 @@ export function TaskQuickActionMenu({
     sections = [],
     readOnly,
     prioritiesEnabled,
+    timeEstimatesEnabled = false,
     focusAction,
     onClose,
     onRename,
+    onPromoteToProject,
+    onEditField,
     onDuplicate,
     onDelete,
     onStatusChange,
@@ -379,6 +402,29 @@ export function TaskQuickActionMenu({
     const renameLabel = tFallback(t, 'task.renameTitle', 'Rename task');
     const duplicateLabel = tFallback(t, 'projects.duplicate', 'Duplicate');
     const deleteLabel = tFallback(t, 'common.delete', 'Delete');
+    const tagsLabel = `${tFallback(t, 'taskEdit.tagsLabel', 'Tags')}…`;
+    const timeEstimateLabel = `${tFallback(t, 'taskEdit.timeEstimateLabel', 'Time Estimate')}…`;
+    const recurrenceLabel = `${tFallback(t, 'taskEdit.recurrenceLabel', 'Recurrence')}…`;
+    const remindersLabel = `${tFallback(t, 'taskEdit.remindersLabel', 'Reminders')}…`;
+    const descriptionLabel = `${tFallback(t, 'taskEdit.descriptionLabel', 'Description')}…`;
+    const createProjectFromTaskLabel = tFallback(t, 'task.createProjectFromTask', 'Create project from task');
+    const isReferenceTask = task.status === 'reference';
+    const editFieldItems: Array<{ field: TaskQuickEditField; label: string; icon: ReactNode; hotkey: string }> = !readOnly && onEditField
+        ? [
+            { field: 'tags' as const, label: tagsLabel, icon: <Hash className="h-4 w-4" />, hotkey: 'g' },
+            ...(!isReferenceTask && timeEstimatesEnabled
+                ? [{ field: 'timeEstimate' as const, label: timeEstimateLabel, icon: <Timer className="h-4 w-4" />, hotkey: 'i' }]
+                : []),
+            ...(!isReferenceTask
+                ? [{ field: 'recurrence' as const, label: recurrenceLabel, icon: <Repeat className="h-4 w-4" />, hotkey: 'y' }]
+                : []),
+            ...(!isReferenceTask && (task.dueDate || hasTimeComponent(task.startTime))
+                ? [{ field: 'reminders' as const, label: remindersLabel, icon: <Bell className="h-4 w-4" />, hotkey: 'b' }]
+                : []),
+            { field: 'description' as const, label: descriptionLabel, icon: <FileText className="h-4 w-4" />, hotkey: 'h' },
+        ]
+        : [];
+    const canPromoteToProject = !readOnly && Boolean(onPromoteToProject);
     const markReviewedLabel = tFallback(t, 'review.markReviewed', 'Mark reviewed');
     const advanceReviewLabel = tFallback(t, 'review.advanceWeek', 'Review in 1 week');
     const saveLabel = tFallback(t, 'common.save', 'Save');
@@ -989,7 +1035,19 @@ export function TaskQuickActionMenu({
         mainHotkeySpecs.push({ id: `extra:${action.id}`, label: action.label });
     }
     mainHotkeySpecs.push({ id: 'delete', label: deleteLabel, preferredKey: 'e' });
-    const mainHotkeys = assignMenuHotkeys(mainHotkeySpecs);
+    const existingHotkeys = assignMenuHotkeys(mainHotkeySpecs);
+    const addedHotkeySpecs: MenuHotkeySpec[] = [
+        ...editFieldItems.map((item) => ({
+            id: `edit:${item.field}`,
+            label: item.label,
+            preferredKey: item.hotkey,
+        })),
+        ...(canPromoteToProject ? [{ id: 'promoteToProject', label: createProjectFromTaskLabel, preferredKey: 'j' }] : []),
+    ];
+    const mainHotkeys = new Map([
+        ...existingHotkeys,
+        ...assignFixedMenuHotkeys(addedHotkeySpecs, Array.from(existingHotkeys.values(), (assignment) => assignment.key)),
+    ]);
 
     const copyHotkeySpecs: MenuHotkeySpec[] = [
         { id: 'copy-title', label: copyTitleLabel, preferredKey: 't' },
@@ -1062,6 +1120,9 @@ export function TaskQuickActionMenu({
             <span className="flex-1 truncate">
                 {renderMenuLabel(label, showHotkeys && !disabled ? (hotkey?.index ?? null) : null)}
             </span>
+            {showHotkeys && !disabled && hotkey?.index === -1 ? (
+                <kbd className="shrink-0 font-sans text-xs text-muted-foreground">{hotkey.key.toUpperCase()}</kbd>
+            ) : null}
             {showChevron ? <ChevronRight className="h-4 w-4 text-muted-foreground" /> : null}
         </button>
     );
@@ -1188,6 +1249,25 @@ export function TaskQuickActionMenu({
                     onClick: () => openPanel('checklist'),
                     hoverPanel: 'checklist',
                     showChevron: true,
+                })}
+                {editFieldItems.map((item) => renderMenuAction({
+                    key: `edit:${item.field}`,
+                    icon: item.icon,
+                    label: item.label,
+                    hotkey: mainHotkeys.get(`edit:${item.field}`),
+                    onClick: () => {
+                        onClose({ restoreFocus: false });
+                        onEditField?.(item.field);
+                    },
+                }))}
+                {canPromoteToProject && renderMenuAction({
+                    icon: <FolderPlus className="h-4 w-4" />,
+                    label: createProjectFromTaskLabel,
+                    hotkey: mainHotkeys.get('promoteToProject'),
+                    onClick: () => {
+                        onClose();
+                        onPromoteToProject?.();
+                    },
                 })}
                 {!readOnly ? <div className="my-1 h-px bg-border/70" role="separator" /> : null}
                 {renderMenuAction({

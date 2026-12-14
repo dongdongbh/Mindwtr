@@ -426,6 +426,7 @@ export const arOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'الوقت المستغرق',
         'taskEdit.timeSpentPlaceholder': 'دقائق',
         'taskEdit.recurrenceLabel': 'تكرار',
+        'taskEdit.remindersLabel': 'التذكيرات',
         'taskEdit.remindersSummaryOn': 'التذكيرات مفعّلة',
         'taskEdit.suppressMindwtrRemindersViewValue': 'تذكيرات Mindwtr متوقفة',
         'taskEdit.descriptionLabel': 'وصف',

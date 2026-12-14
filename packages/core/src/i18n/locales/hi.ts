@@ -427,6 +427,7 @@ export const hiOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'बिताया गया समय',
         'taskEdit.timeSpentPlaceholder': 'मिनट',
         'taskEdit.recurrenceLabel': 'पुनरावृत्ति',
+        'taskEdit.remindersLabel': 'रिमाइंडर',
         'taskEdit.remindersSummaryOn': 'रिमाइंडर चालू',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Mindwtr रिमाइंडर बंद',
         'taskEdit.descriptionLabel': 'विवरण',

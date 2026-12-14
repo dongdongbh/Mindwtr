@@ -586,6 +586,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Nedlagd tid',
         'taskEdit.timeSpentPlaceholder': 'minuter',
         'taskEdit.recurrenceLabel': 'Upprepning',
+        'taskEdit.remindersLabel': 'Påminnelser',
         'taskEdit.remindersSummaryOn': 'Påminnelser på',
         'taskEdit.descriptionLabel': 'Beskrivning',
         'taskEdit.descriptionPlaceholder': 'Lägg till anteckningar...',

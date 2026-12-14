@@ -588,6 +588,7 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.timeSpentPlaceholder": "хвилин",
     "taskEdit.recurrenceLabel": "Повторюваність",
     "taskEdit.descriptionLabel": "Опис",
+    "taskEdit.remindersLabel": "Нагадування",
     "taskEdit.descriptionPlaceholder": "Додати нотатки...",
     "taskEdit.descriptionAudio": "Продиктуйте опис",
     "taskEdit.descriptionAudioStop": "Припинити диктування",

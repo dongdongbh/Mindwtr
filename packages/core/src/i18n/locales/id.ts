@@ -571,6 +571,7 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.timeSpentLabel': 'Waktu Terpakai',
     'taskEdit.timeSpentPlaceholder': 'menit',
     'taskEdit.recurrenceLabel': 'Pengulangan',
+    'taskEdit.remindersLabel': 'Pengingat',
     'taskEdit.descriptionLabel': 'Deskripsi',
     'taskEdit.descriptionPlaceholder': 'Tambahkan catatan...',
     'taskEdit.descriptionAudio': 'Diktekan deskripsi',

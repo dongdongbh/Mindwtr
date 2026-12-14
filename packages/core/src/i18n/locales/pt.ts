@@ -417,6 +417,7 @@ export const ptOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Tempo gasto',
         'taskEdit.timeSpentPlaceholder': 'minutos',
         'taskEdit.recurrenceLabel': 'Recorrência',
+        'taskEdit.remindersLabel': 'Lembretes',
         'taskEdit.remindersSummaryOn': 'Lembretes ativados',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Lembretes do Mindwtr desativados',
         'taskEdit.descriptionLabel': 'Descrição',

@@ -113,6 +113,7 @@ export type TaskEditorEnv = {
     defaultScheduleTime: string;
     timeSpentEnabled: boolean;
     showObsidianNoteAttachment: boolean;
+    remindersInitiallyExpanded?: boolean;
 };
 
 
@@ -263,7 +264,7 @@ export function TaskItemFieldRenderer({
     const reminderSettings = useTaskStore((state) => state.settings);
     const reminders = getTaskEditorReminders(draft, t, reminderSettings);
 
-    const [remindersExpanded, setRemindersExpanded] = useState(false);
+    const [remindersExpanded, setRemindersExpanded] = useState(env.remindersInitiallyExpanded === true);
     const [descriptionExpanded, setDescriptionExpanded] = useState(false);
     const descriptionTextareaRef = useRef<HTMLTextAreaElement | null>(null);
     const lastDescriptionPairSelectionRef = useRef<{ value: string; selection: MarkdownSelection } | null>(null);

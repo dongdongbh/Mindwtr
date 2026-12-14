@@ -485,6 +485,7 @@ export const deOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Aufgewendete Zeit',
         'taskEdit.timeSpentPlaceholder': 'Minuten',
         'taskEdit.recurrenceLabel': 'Wiederholen',
+        'taskEdit.remindersLabel': 'Erinnerungen',
         'taskEdit.remindersSummaryOn': 'Erinnerungen an',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Mindwtr-Erinnerungen aus',
         'taskEdit.descriptionLabel': 'Beschreibung',

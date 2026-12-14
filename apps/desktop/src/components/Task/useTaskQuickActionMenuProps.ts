@@ -46,6 +46,8 @@ export type TaskQuickActionMenuOverrides = {
     onBeforeDelete?: () => void;
 
     onStatusChange?: (status: TaskStatus) => void;
+    onEditField?: TaskQuickActionMenuProps['onEditField'];
+    onPromoteToProject?: () => void;
 
     extraActions?: Array<{
         id: string;
@@ -369,8 +371,11 @@ export function useTaskQuickActionMenuProps(
         sections,
         readOnly,
         prioritiesEnabled: resolveFeatureFlags(settings).priorities,
+        timeEstimatesEnabled: resolveFeatureFlags(settings).timeEstimates,
         focusAction: overrides?.focusAction,
         onRename: overrides?.onRename,
+        onEditField: overrides?.onEditField,
+        onPromoteToProject: overrides?.onPromoteToProject,
         onDuplicate,
         onDelete,
         onStatusChange: overrides?.onStatusChange ?? defaultOnStatusChange,

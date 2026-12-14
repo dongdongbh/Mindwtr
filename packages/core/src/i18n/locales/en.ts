@@ -583,6 +583,7 @@ export const en: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Time Spent',
         'taskEdit.timeSpentPlaceholder': 'minutes',
         'taskEdit.recurrenceLabel': 'Recurrence',
+        'taskEdit.remindersLabel': 'Reminders',
         'taskEdit.descriptionLabel': 'Description',
         'taskEdit.descriptionPlaceholder': 'Add notes...',
         'taskEdit.descriptionAudio': 'Dictate description',

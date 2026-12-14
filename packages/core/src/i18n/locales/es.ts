@@ -569,6 +569,7 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.timeSpentLabel': "Tiempo dedicado",
 'taskEdit.timeSpentPlaceholder': "minutos",
 'taskEdit.recurrenceLabel': "Recurrencia",
+'taskEdit.remindersLabel': 'Recordatorios',
 'taskEdit.descriptionLabel': "Descripción",
 'taskEdit.descriptionPlaceholder': "Añadir notas...",
 'taskEdit.descriptionAudio': "Dictar descripción",

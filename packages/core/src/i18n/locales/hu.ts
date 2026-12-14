@@ -573,6 +573,7 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.timeSpentLabel': 'Eltöltött idő',
     'taskEdit.timeSpentPlaceholder': 'perc',
     'taskEdit.recurrenceLabel': 'Ismétlődés',
+    'taskEdit.remindersLabel': 'Emlékeztetők',
     'taskEdit.descriptionLabel': 'Leírás',
     'taskEdit.descriptionPlaceholder': 'Jegyzetek hozzáadása…',
     'taskEdit.descriptionAudio': 'Leírás diktálása',

@@ -505,6 +505,7 @@ export const csOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Strávený čas',
         'taskEdit.timeSpentPlaceholder': 'minuty',
         'taskEdit.recurrenceLabel': 'Opakování',
+        'taskEdit.remindersLabel': 'Připomínky',
         'taskEdit.remindersSummaryOn': 'Připomenutí zapnuta',
         'taskEdit.descriptionLabel': 'Popis',
         'taskEdit.descriptionPlaceholder': 'Přidat poznámky…',

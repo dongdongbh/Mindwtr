@@ -569,6 +569,7 @@ export const koOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': '소요 시간',
         'taskEdit.timeSpentPlaceholder': '분',
         'taskEdit.recurrenceLabel': '반복',
+        'taskEdit.remindersLabel': '알림',
         'taskEdit.remindersSummaryOn': '알림 켜짐',
         'taskEdit.descriptionLabel': '설명',
         'taskEdit.descriptionPlaceholder': '메모 추가...',

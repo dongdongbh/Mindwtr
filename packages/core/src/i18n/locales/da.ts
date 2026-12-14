@@ -577,6 +577,7 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.timeSpentLabel': 'Tid brugt',
     'taskEdit.timeSpentPlaceholder': 'minutter',
     'taskEdit.recurrenceLabel': 'Gentagelse',
+    'taskEdit.remindersLabel': 'Påmindelser',
     'taskEdit.descriptionLabel': 'Beskrivelse',
     'taskEdit.descriptionPlaceholder': 'Tilføj noter...',
     'taskEdit.descriptionAudio': 'Diktér beskrivelse',

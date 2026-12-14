@@ -123,6 +123,7 @@ interface TaskItemEditorProps {
     draft: TaskDraft;
     setField: TaskDraftSetter;
     autoFocusTitle?: boolean;
+    revealField?: TaskEditorFieldId | null;
     isModalEditor?: boolean;
 
 
@@ -193,6 +194,7 @@ export function TaskItemEditor({
     draft,
     setField,
     autoFocusTitle = false,
+    revealField = null,
     isModalEditor = false,
     ai,
     timeEstimatesEnabled,
@@ -283,15 +285,31 @@ export function TaskItemEditor({
     const hasBasicFields = basicFields.length > 0;
     const modalAutoOpenScheduling = isModalEditor && !hasBasicFields && schedulingFields.length > 0;
     const modalAutoOpenOrganization = isModalEditor && !hasBasicFields && schedulingFields.length === 0 && organizationFields.length > 0;
+    const reveals = (fields: TaskEditorFieldId[]) => revealField !== null && fields.includes(revealField);
     const [schedulingOpen, setSchedulingOpen] = useState(
-        () => sectionOpenDefaults.scheduling || sectionCounts.scheduling > 0 || modalAutoOpenScheduling,
+        () => sectionOpenDefaults.scheduling || sectionCounts.scheduling > 0 || modalAutoOpenScheduling || reveals(schedulingFields),
     );
     const [organizationOpen, setOrganizationOpen] = useState(
-        () => sectionOpenDefaults.organization || sectionCounts.organization > 0 || modalAutoOpenOrganization,
+        () => sectionOpenDefaults.organization || sectionCounts.organization > 0 || modalAutoOpenOrganization || reveals(organizationFields),
     );
     const [detailsOpen, setDetailsOpen] = useState(
-        () => isModalEditor || sectionOpenDefaults.details || sectionCounts.details > 0,
+        () => isModalEditor || sectionOpenDefaults.details || sectionCounts.details > 0 || reveals(detailsFields),
     );
+    const editorFormRef = useRef<HTMLFormElement | null>(null);
+    const [initialRevealField] = useState(revealField);
+    useEffect(() => {
+        if (!initialRevealField) return;
+        const form = editorFormRef.current;
+        const row = form?.querySelector<HTMLElement>(`button[data-field-row="${initialRevealField}"]`);
+        if (row) {
+            row.click();
+            return;
+        }
+        const field = form?.querySelector<HTMLElement>(`[data-editor-field="${initialRevealField}"]`);
+        const target = field?.querySelector<HTMLElement>('textarea, input:not([type="hidden"]), [role="button"][tabindex], [role="combobox"]')
+            ?? field?.querySelector<HTMLElement>('button');
+        target?.focus();
+    }, [initialRevealField]);
     const columnsContainerRef = useRef<HTMLDivElement | null>(null);
     const [columnsContainerWidth, setColumnsContainerWidth] = useState<number | undefined>(undefined);
     const [rightColumnWidth, setRightColumnWidth] = useState<number>(() => readStoredTaskEditorRightColumnWidth());
@@ -643,6 +661,7 @@ export function TaskItemEditor({
                     <div
                         key={group.fieldId}
                         ref={group.fieldId === 'attachments' ? attachmentsFieldRef : undefined}
+                        data-editor-field={group.fieldId}
                         className="min-w-0"
                     >
                         {renderField(group.fieldId)}
@@ -686,6 +705,7 @@ export function TaskItemEditor({
 
     return (
         <form
+            ref={editorFormRef}
             onSubmit={(event) => {
                 if (isImportingFiles) { event.preventDefault(); return; }
                 onSubmit(event);

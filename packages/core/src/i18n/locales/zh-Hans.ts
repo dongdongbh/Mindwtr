@@ -624,6 +624,7 @@ export const zhHans: Record<string, string> = {
         'taskEdit.timeSpentLabel': '已用时间',
         'taskEdit.timeSpentPlaceholder': '分钟',
         'taskEdit.recurrenceLabel': '重复',
+        'taskEdit.remindersLabel': '提醒',
         'taskEdit.remindersSummaryOn': '提醒已开启',
         'taskEdit.descriptionLabel': '描述',
         'taskEdit.descriptionPlaceholder': '添加备注...',

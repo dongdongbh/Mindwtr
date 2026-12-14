@@ -587,6 +587,7 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': '実際にかかった時間',
         'taskEdit.timeSpentPlaceholder': '分',
         'taskEdit.recurrenceLabel': '繰り返し',
+        'taskEdit.remindersLabel': 'リマインダー',
         'taskEdit.descriptionLabel': 'メモ',
         'taskEdit.descriptionPlaceholder': 'メモを追加…',
         'taskEdit.descriptionAudio': '音声でメモを入力',

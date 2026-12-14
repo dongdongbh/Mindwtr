@@ -518,6 +518,7 @@ export const viOverrides: Record<string, string> = {
         'pomodoro.collapse': 'Thu gọn bộ đếm giờ',
         'pomodoro.expand': 'Mở rộng bộ đếm giờ',
         'taskEdit.recurrenceLabel': 'Lặp lại',
+        'taskEdit.remindersLabel': 'Lời nhắc',
         'taskEdit.remindersSummaryOn': 'Bật nhắc nhở',
         'taskEdit.descriptionLabel': 'Mô tả',
         'taskEdit.descriptionPlaceholder': 'Thêm ghi chú...',

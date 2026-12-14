@@ -423,6 +423,7 @@ export const ruOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Затраченное время',
         'taskEdit.timeSpentPlaceholder': 'минуты',
         'taskEdit.recurrenceLabel': 'Повторение',
+        'taskEdit.remindersLabel': 'Напоминания',
         'taskEdit.remindersSummaryOn': 'Напоминания включены',
         'taskEdit.suppressMindwtrRemindersViewValue': 'Напоминания Mindwtr отключены',
         'taskEdit.descriptionLabel': 'Описание',

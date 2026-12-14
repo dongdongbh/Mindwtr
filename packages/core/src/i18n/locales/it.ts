@@ -661,6 +661,7 @@ export const itOverrides: Record<string, string> = {
         'taskEdit.timeSpentLabel': 'Tempo impiegato',
         'taskEdit.timeSpentPlaceholder': 'minuti',
         'taskEdit.recurrenceLabel': 'Ricorrenza',
+        'taskEdit.remindersLabel': 'Promemoria',
         'taskEdit.remindersSummaryOn': 'Promemoria attivi',
     "taskEdit.suppressMindwtrReminders": "Salta promemoria",
     "taskEdit.suppressMindwtrRemindersHint": "Salta i promemoria di inizio e scadenza per questa attività. Continua a comparire in Adesso e nei tuoi elenchi.",

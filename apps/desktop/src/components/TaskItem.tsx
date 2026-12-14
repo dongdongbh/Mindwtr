@@ -50,6 +50,7 @@ import { PromptModal } from './PromptModal';
 import { Dialog, DialogBody, DialogFooter, getDialogFocusableElements } from './ui/Dialog';
 import { Button } from './ui/Button';
 import { deleteTaskWithUndo, duplicateTaskAndReveal, TaskQuickActionMenuHost } from './Task/useTaskQuickActionMenuProps';
+import type { TaskQuickEditField } from './Task/TaskQuickActionMenu';
 import {
     getRecurrenceRuleValue,
     getRecurrenceStrategyValue,
@@ -148,6 +149,10 @@ export const TaskItem = memo(function TaskItem({
     const trackInboxCompletion = useInboxCompletion();
     const [isEditing, setIsEditing] = useState(false);
     const [autoFocusTitle, setAutoFocusTitle] = useState(false);
+    const [revealedQuickEditField, setRevealedQuickEditField] = useState<TaskQuickEditField | null>(null);
+    const revealedEditorField: TaskEditorFieldId | null = revealedQuickEditField === 'reminders'
+        ? 'dueDate'
+        : revealedQuickEditField;
     const showObsidianNoteAttachment = useObsidianStore((state) => state.config.enabled);
     const [quickActionMenu, setQuickActionMenu] = useState<{
         x: number;
@@ -552,18 +557,24 @@ export const TaskItem = memo(function TaskItem({
 
 
     const editSessionOwnerRef = useRef<object>({});
-    const startEditing = useCallback(() => {
+    const startEditingAt = useCallback((field: TaskQuickEditField | null) => {
         if (effectiveReadOnly || isEditing) return;
         runAfterTaskEditExit(() => {
             if (!taskRootRef.current?.isConnected) return;
             if (!tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) return;
             resetEditState();
             setTaskExpanded(task.id, false);
-            setAutoFocusTitle(true);
+            setRevealedQuickEditField(field);
+            setAutoFocusTitle(field === null);
             setIsEditing(true);
             setEditingTaskId(task.id);
         });
     }, [effectiveReadOnly, isEditing, resetEditState, setEditingTaskId, setTaskExpanded, task.id]);
+    const startEditing = useCallback(() => startEditingAt(null), [startEditingAt]);
+
+    useEffect(() => {
+        if (!isEditing) setRevealedQuickEditField(null);
+    }, [isEditing]);
 
     const handleCreateProject = useCallback(async (title: string) => {
         const trimmed = title.trim();
@@ -644,6 +655,7 @@ export const TaskItem = memo(function TaskItem({
         timeEstimatesEnabled,
         hasProjectSections: selectedProjectHasSections,
         visibleEditAttachmentsLength: visibleEditAttachments.length,
+        revealedField: revealedEditorField,
     });
     const activeProjectId = draft.projectId || task.projectId || '';
     const projectSections = activeProjectId ? (sectionsByProject.get(activeProjectId) ?? []) : [];
@@ -661,7 +673,9 @@ export const TaskItem = memo(function TaskItem({
         defaultScheduleTime: normalizeClockTimeInput(settings?.gtd?.defaultScheduleTime) || '',
         timeSpentEnabled,
         showObsidianNoteAttachment,
+        remindersInitiallyExpanded: revealedQuickEditField === 'reminders',
     }), [
+        revealedQuickEditField,
         t,
         language,
         settings?.dateFormat,
@@ -1441,6 +1455,7 @@ export const TaskItem = memo(function TaskItem({
             draft={draft}
             setField={setField}
             autoFocusTitle={autoFocusTitle}
+            revealField={revealedEditorField}
             ai={ai}
             timeEstimatesEnabled={timeEstimatesEnabled}
             projects={projects}
@@ -1673,6 +1688,8 @@ export const TaskItem = memo(function TaskItem({
                         focusAction: quickActionFocus,
                         onBeforeDelete: closeQuickEditSession,
                         onStatusChange: handleStatusChange,
+                        onEditField: startEditingAt,
+                        onPromoteToProject: effectiveReadOnly ? undefined : handlePromoteTaskToProject,
                         extraActions: onMoveToSomedaySection && !effectiveReadOnly
                             ? [{
                                 id: 'move-to-someday-section',

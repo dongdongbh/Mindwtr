@@ -1354,7 +1354,7 @@ describe('TaskQuickActionMenu', () => {
         expect(props.onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps conversion actions out of the quick menu', () => {
+    it('offers Create project from task but keeps the other conversions out of the quick menu (#1683)', () => {
         renderMenu({
             onConvertToSection: vi.fn(),
             onPromoteToProject: vi.fn(),
@@ -1363,7 +1363,7 @@ describe('TaskQuickActionMenu', () => {
 
         expect(screen.queryByRole('menuitem', { name: 'Convert to Reference' })).not.toBeInTheDocument();
         expect(screen.queryByRole('menuitem', { name: 'Convert to Section' })).not.toBeInTheDocument();
-        expect(screen.queryByRole('menuitem', { name: 'Create project from task' })).not.toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: 'Create project from task' })).toBeInTheDocument();
     });
 
     it('runs the focus action from the quick menu and closes it', () => {
