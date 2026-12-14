@@ -309,6 +309,7 @@ export function TaskItemFieldRenderer({
             safeParseDate(editDueDate || editStartTime || task.dueDate || task.startTime) ?? new Date(),
             'yyyy-MM-dd'
         );
+    const recurrenceDefaultMonth = (safeParseDate(editDueDate || editStartTime || task.dueDate || task.startTime) ?? new Date()).getMonth() + 1;
     const buildRecurrenceRRule = (
         rule: RecurrenceRule,
         overrides: RRuleEditOverrides = {},
@@ -1203,6 +1204,7 @@ export function TaskItemFieldRenderer({
                     completedOccurrences={getRecurrenceCompletedOccurrencesValue(task.recurrence)}
                     recurrenceEndMode={recurrenceEndMode}
                     recurrenceDefaultEndDate={recurrenceDefaultEndDate}
+                    recurrenceDefaultMonth={recurrenceDefaultMonth}
                     dateFormatSetting={dateFormatSetting}
                     nativeDateInputLocale={nativeDateInputLocale}
                     projectedRecurrenceDateLabel={projectedRecurrenceDateLabel}

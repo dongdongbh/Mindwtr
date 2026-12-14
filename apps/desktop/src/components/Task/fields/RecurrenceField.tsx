@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { ChevronDown, Repeat } from 'lucide-react';
 import {
+    canLimitRecurrenceMonths,
+    getLocalizedMonthLabel,
+    getTaskDraftRecurrenceMonths,
     parseRRuleString,
     RECURRENCE_INTERVAL_MAX,
+    RECURRENCE_MONTHS,
     safeParseDate,
     tFallback,
+    toggleRecurrenceMonth,
     type RecurrenceRule,
     type RecurrenceStrategy,
     type RRuleEditOverrides,
@@ -29,6 +34,7 @@ type RecurrenceFieldProps = {
     completedOccurrences?: number;
     recurrenceEndMode: 'never' | 'until' | 'count';
     recurrenceDefaultEndDate: string;
+    recurrenceDefaultMonth: number;
     dateFormatSetting?: string | null;
     nativeDateInputLocale: string;
     projectedRecurrenceDateLabel?: string;
@@ -61,6 +67,7 @@ export function RecurrenceField({
     completedOccurrences,
     recurrenceEndMode,
     recurrenceDefaultEndDate,
+    recurrenceDefaultMonth,
     dateFormatSetting,
     nativeDateInputLocale,
     projectedRecurrenceDateLabel,
@@ -75,6 +82,7 @@ export function RecurrenceField({
 
     const [expanded, setExpanded] = useState(false);
     const showEditor = !editRecurrence || expanded;
+    const selectedMonths = getTaskDraftRecurrenceMonths(editRecurrence, editRecurrenceRRule);
     const summary = editRecurrence
         ? formatRecurrenceSummary({
             rule: editRecurrence,
@@ -83,6 +91,7 @@ export function RecurrenceField({
             byDay: parsedRecurrenceRRule.byDay,
             byMonthDay: parsedRecurrenceRRule.byMonthDay,
             bySetPos: parsedRecurrenceRRule.bySetPos,
+            byMonth: selectedMonths,
             count: parsedRecurrenceRRule.count,
             completedOccurrences,
             until: parsedRecurrenceRRule.until,
@@ -148,6 +157,7 @@ export function RecurrenceField({
                             onRecurrenceRRuleChange(buildRecurrenceRRule('yearly', {
                                 byDay: undefined,
                                 byMonthDay: undefined,
+                                byMonth: undefined,
                                 interval: undefined,
                             }));
                         }
@@ -397,6 +407,46 @@ export function RecurrenceField({
                         className="w-20 text-xs bg-muted/50 border border-border rounded px-2 py-1 text-foreground"
                     />
                     <span className="text-[10px] text-muted-foreground">{t('recurrence.yearUnit')}</span>
+                </div>
+            )}
+            {canLimitRecurrenceMonths(editRecurrence) && (
+                <div className="pt-1 space-y-1">
+                    <label className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                        <input
+                            type="checkbox"
+                            checked={selectedMonths.length > 0}
+                            onChange={(event) => onRecurrenceRRuleChange(buildRecurrenceRRule(editRecurrence, {
+                                byMonth: event.target.checked ? [recurrenceDefaultMonth] : undefined,
+                            }))}
+                            className="accent-primary"
+                        />
+                        {t('recurrence.onlyInMonths')}
+                    </label>
+                    {selectedMonths.length > 0 && (
+                        <div role="group" aria-label={t('recurrence.onlyInMonths')} className="grid grid-cols-6 gap-1 pl-6">
+                            {RECURRENCE_MONTHS.map((month) => {
+                                const isActive = selectedMonths.includes(month);
+                                return (
+                                    <button
+                                        key={month}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        onClick={() => onRecurrenceRRuleChange(buildRecurrenceRRule(editRecurrence, {
+                                            byMonth: toggleRecurrenceMonth(selectedMonths, month),
+                                        }))}
+                                        className={cn(
+                                            'text-[10px] px-1 py-1 rounded border transition-colors',
+                                            isActive
+                                                ? 'bg-primary text-primary-foreground border-primary'
+                                                : 'bg-transparent text-muted-foreground border-border hover:bg-accent'
+                                        )}
+                                    >
+                                        {getLocalizedMonthLabel(month, language)}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
             )}
             </>)}

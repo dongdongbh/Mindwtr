@@ -181,7 +181,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     const assignedTo = task.assignedTo?.trim();
     const waitingAssignee = task.status === 'waiting' ? assignedTo : undefined;
     const checklistProgress = isReference ? null : getChecklistProgress(task);
-    const recurrenceLabel = formatRecurrenceLabel({ recurrence: task.recurrence, t });
+    const recurrenceLabel = formatRecurrenceLabel({ recurrence: task.recurrence, t, locale: language });
     const projectedRecurrenceDateLabel = recurrenceLabel
         ? safeFormatDate(getRecurringTaskPreviewDate(task), 'PP')
         : '';

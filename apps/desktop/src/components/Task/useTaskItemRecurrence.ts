@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { RecurrenceByDay, RecurrenceWeekday, Task, TaskDraft, TaskDraftSetter } from '@mindwtr/core';
-import { buildRRuleString, getTaskEditorMonthlyPattern, isMonthlyWeekdaySet, MONTHLY_WEEKDAYS, parseRRuleString, safeParseDate } from '@mindwtr/core';
+import type { RecurrenceWeekday, Task, TaskDraft, TaskDraftSetter } from '@mindwtr/core';
+import { buildTaskEditorMonthlyCustomRRule, getTaskEditorMonthlyPattern, isMonthlyWeekdaySet, parseRRuleString, safeParseDate } from '@mindwtr/core';
 import { WEEKDAY_ORDER } from './recurrence-constants';
 
 type UseTaskItemRecurrenceProps = {
@@ -84,24 +84,13 @@ export function useTaskItemRecurrence({
     }, [editRecurrenceRRule, monthlyAnchorDate, monthlyWeekdayCode]);
 
     const applyCustomRecurrence = useCallback(() => {
-        const parsed = parseRRuleString(editRecurrenceRRule);
-        const intervalValue = Number(customInterval);
-        const safeInterval = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 1;
-
-        const safeMonthDays = customMonthDays.length > 0 ? customMonthDays : [1];
-        const rrule = customMode === 'nth'
-            ? buildRRuleString('monthly', customWeekday === 'WEEKDAY'
-                ? MONTHLY_WEEKDAYS
-                : [`${customOrdinal}${customWeekday}` as RecurrenceByDay], safeInterval, {
-                bySetPos: customWeekday === 'WEEKDAY' ? Number(customOrdinal) : undefined,
-                count: parsed.count,
-                until: parsed.until,
-            })
-            : buildRRuleString('monthly', undefined, safeInterval, {
-                byMonthDay: customMode === 'lastDay' ? [-1] : safeMonthDays,
-                count: parsed.count,
-                until: parsed.until,
-            });
+        const rrule = buildTaskEditorMonthlyCustomRRule(editRecurrenceRRule, {
+            interval: customInterval,
+            mode: customMode,
+            ordinal: customOrdinal,
+            weekday: customWeekday,
+            monthDays: customMonthDays,
+        });
         setField('recurrence', 'monthly');
         setField('recurrenceRRule', rrule);
         setShowCustomRecurrence(false);

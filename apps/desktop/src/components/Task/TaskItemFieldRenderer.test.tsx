@@ -139,6 +139,8 @@ const t = (key: string) => {
         'recurrence.occurrenceUnit': 'occurrence(s)',
         'recurrence.monthlyOnDay': 'Monthly on same day',
         'recurrence.custom': 'Custom...',
+        'recurrence.onlyInMonths': 'Only in these months',
+        'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
         'status.inbox': 'Inbox',
         'status.next': 'Next',
         'status.waiting': 'Waiting',
@@ -1570,6 +1572,43 @@ describe('TaskItemFieldRenderer date clear buttons', () => {
         fireEvent.change(input!, { target: { value: '3' } });
 
         expect(setField).toHaveBeenCalledWith('recurrenceRRule', 'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=15');
+    });
+
+    it('limits a recurrence to chosen months behind the Only in these months option (#1664)', () => {
+        const { getByRole, getByLabelText, queryByRole } = render(
+            <LanguageProvider>
+                <DraftFieldHarness
+                    fieldId="recurrence"
+                    initialDraft={{ recurrence: 'weekly', recurrenceRRule: 'FREQ=WEEKLY;BYDAY=SA', dueDate: '2027-07-03' }}
+                />
+            </LanguageProvider>
+        );
+        fireEvent.click(getByRole('button', { name: 'Weekly on Sat · Ends: Never' }));
+        expect(queryByRole('group', { name: 'Only in these months' })).toBeNull();
+
+        fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
+        const months = getByRole('group', { name: 'Only in these months' });
+        expect(within(months).getByRole('button', { name: 'Jul' })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(months).getAllByRole('button')).toHaveLength(12);
+
+        fireEvent.click(within(months).getByRole('button', { name: 'Jan' }));
+        expect(getByRole('button', { name: 'Weekly on Sat · Only in Jan, Jul · Ends: Never' })).toBeTruthy();
+
+        fireEvent.click(within(months).getByRole('button', { name: 'Jul' }));
+        fireEvent.click(within(months).getByRole('button', { name: 'Jan' }));
+        expect(within(months).getByRole('button', { name: 'Jan' })).toHaveAttribute('aria-pressed', 'true');
+
+        fireEvent.change(getByLabelText('Recurrence'), { target: { value: 'daily' } });
+        expect(getByRole('button', { name: 'Daily · Only in Jan · Ends: Never' })).toBeTruthy();
+
+        fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
+        expect(getByRole('button', { name: 'Daily · Ends: Never' })).toBeTruthy();
+        expect(queryByRole('group', { name: 'Only in these months' })).toBeNull();
+
+        fireEvent.click(getByRole('checkbox', { name: 'Only in these months' }));
+        fireEvent.change(getByLabelText('Recurrence'), { target: { value: 'yearly' } });
+        expect(getByRole('button', { name: 'Yearly · Ends: Never' })).toBeTruthy();
+        expect(queryByRole('checkbox', { name: 'Only in these months' })).toBeNull();
     });
 
     it('rests a set recurrence rule as a one-sentence summary row', () => {

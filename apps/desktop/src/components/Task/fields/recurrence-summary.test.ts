@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
     'recurrence.occurrenceUnit': 'occurrence(s)',
     'recurrence.occurrenceProgressOf': 'of',
     'recurrence.afterCompletionShort': 'after completion',
+    'recurrence.summaryOnlyInMonths': 'Only in {{months}}',
 };
 
 const t = (key: string) => labels[key] ?? key;
@@ -86,6 +87,11 @@ describe('formatRecurrenceSummary', () => {
             .toBe('Daily · Ends: After 6 of 10 occurrence(s)');
         expect(summarize({ rule: 'daily', strategy: 'strict', count: 10, completedOccurrences: 0 }))
             .toBe('Daily · Ends: After 10 occurrence(s)');
+    });
+
+    it('names the chosen months of a BYMONTH rule', () => {
+        expect(summarize({ rule: 'daily', strategy: 'strict', byMonth: [1, 7] }))
+            .toBe('Daily · Only in Jan, Jul · Ends: Never');
     });
 
     it('flags the after-completion strategy', () => {

@@ -1,6 +1,7 @@
 import {
     formatI18nTemplate,
     formatRecurrenceCountLabel,
+    formatRecurrenceMonthsLabel,
     getLocalizedWeekdayLabels,
     isMonthlyWeekdaySet,
     safeFormatDate,
@@ -39,6 +40,7 @@ export type RecurrenceSummaryInput = {
     byDay?: RecurrenceByDay[];
     byMonthDay?: number[];
     bySetPos?: number;
+    byMonth?: number[];
     count?: number;
     completedOccurrences?: number;
     until?: string;
@@ -96,6 +98,10 @@ export function formatRecurrenceSummary(
                     ? t('recurrence.lastDayOfMonth')
                     : formatI18nTemplate(t('recurrence.onDayOfMonth'), { day })))
                 .join(', '));
+    }
+
+    if (input.byMonth?.length) {
+        segments.push(formatRecurrenceMonthsLabel(input.byMonth, t, language));
     }
 
     const endsValue = input.count
