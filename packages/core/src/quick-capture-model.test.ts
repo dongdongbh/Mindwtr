@@ -202,6 +202,17 @@ describe('capture popup save: what the popup shows is what is saved', () => {
         expect(buildQuickCaptureView('Fix fence', dateOnly, context).due).toMatchObject({ custom: { startDay: '2026-10-05' }, time: { start: '00:00' } });
     });
 
+    it('labels the due time chip with the picked time, or Change time before one is picked', () => {
+        const context = contextFor({});
+        const blank = createQuickCaptureOptions({ projects, defaultAreaId: null });
+        const timed = { ...blank, dueDate: new Date(2026, 9, 5, 14, 30).toISOString(), dueDateHasTime: true };
+        expect(buildQuickCaptureView('Fix fence', timed, context).due.time).toMatchObject({
+            label: safeFormatDate(new Date(2026, 9, 5, 14, 30), 'p'), accessibilityLabel: `task.aria.dueTime: ${safeFormatDate(new Date(2026, 9, 5, 14, 30), 'p')}`,
+        });
+        const dateOnly = { ...blank, dueDate: new Date(2026, 9, 5).toISOString(), dueDateHasTime: false };
+        expect(buildQuickCaptureView('Fix fence', dateOnly, context).due.time).toMatchObject({ label: 'calendar.changeTime' });
+    });
+
     it('checks every line of a batch before it writes anything', async () => {
         const context = contextFor({});
         const addProject = vi.fn(async (title: string) => ({ ...projects[0], id: 'p-new', title }));
