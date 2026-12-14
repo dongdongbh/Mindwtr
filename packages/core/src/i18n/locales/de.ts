@@ -333,6 +333,8 @@ export const deOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Schnell hinzufügen',
         'keybindings.toggleSidebar': 'Seitenleiste ein/ausschalten',
         'keybindings.toggleProjectsPanel': 'Projektleiste ein/ausschalten',
+        'keybindings.list.foldSection': 'Abschnitt der ausgewählten Aufgabe ein- oder ausklappen',
+        'keybindings.list.foldAll': 'Alle Abschnitte aus- oder einklappen',
         'keybindings.openSavedSearch': 'Gespeicherte Suche 1-9 öffnen',
         'keybindings.goTaskProject': 'Zum Projekt der ausgewählten Aufgabe',
         'keybindings.focusViewFilter': 'Diese Ansicht filtern',

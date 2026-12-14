@@ -4,6 +4,7 @@ import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
 import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
+import type { FoldAction } from '../../../lib/keyboard-view-commands';
 import { reportError } from '../../../lib/report-error';
 import { showUndoToast } from '../../../lib/undo-registry';
 import { undoTaskCompletion } from '../../../lib/undo-task-completion';
@@ -39,6 +40,9 @@ export type TaskListScopeDeps = {
     moveTasks?: (taskIds: string[], direction: ReorderDirection) => KeyboardMove | 'sorted' | null;
 
     insertTask?: (anchor: Task, position: TaskInsertPosition) => boolean;
+
+    foldGroup?: (task: Task, action: FoldAction) => boolean;
+    foldAllGroups?: (action: 'open' | 'close') => boolean;
 };
 
 function findTaskRow(taskId: string): HTMLElement | null {
@@ -346,6 +350,11 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
             return true;
         },
         getSelectedTask: selectedTask,
+        foldSelectedGroup: (action) => {
+            const task = selectedTask();
+            return task ? deps.foldGroup?.(task, action) ?? false : false;
+        },
+        foldAllGroups: (action) => deps.foldAllGroups?.(action) ?? false,
         focusSelected: () => {
             if (deps.focusSelected) return deps.focusSelected();
             const task = selectedTask();
@@ -386,6 +395,8 @@ export function useRegisteredTaskListScope(
             return moveTasks ? moveTasks(taskIds, direction) : 'sorted';
         },
         insertTask: (anchor, position) => depsRef.current.insertTask?.(anchor, position) ?? openQuickAddBeside(anchor),
+        foldGroup: (task, action) => depsRef.current.foldGroup?.(task, action) ?? false,
+        foldAllGroups: (action) => depsRef.current.foldAllGroups?.(action) ?? false,
     }), [trackCompletion]);
 
     useEffect(() => {

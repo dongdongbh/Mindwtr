@@ -357,7 +357,7 @@ function ProjectSectionColumn({
             <div className="border-b border-border/50 px-3 py-2">{header}</div>
             {notes}
             {!collapsed && (
-                <div ref={columnScrollRef} className="max-h-[60vh] min-h-[5rem] overflow-y-auto p-3">
+                <div ref={columnScrollRef} data-fold-member={id} className="max-h-[60vh] min-h-[5rem] overflow-y-auto p-3">
                     {children(columnScrollRef)}
                 </div>
             )}
@@ -1541,6 +1541,8 @@ export function ProjectWorkspace({
                         }
                         handleToggleSection(group.section);
                     }}
+                    aria-expanded={!isCollapsed}
+                    data-fold-toggle={getSectionContainerId(group.section.id)}
                     className="project-section-title flex min-w-0 items-center gap-3 text-base font-semibold"
                 >
                     {isCollapsed ? (
@@ -1799,7 +1801,7 @@ export function ProjectWorkspace({
                             </div>
                             {renderSectionNotes(group.section, isCollapsed, 'vertical')}
                             {!isCollapsed && (
-                                <div className="px-1 py-1">
+                                <div data-fold-member={getSectionContainerId(group.section.id)} className="px-1 py-1">
                                     {group.tasks.length > 0 ? (
                                         renderTasks(group.tasks)
                                     ) : (

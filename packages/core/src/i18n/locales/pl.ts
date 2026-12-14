@@ -285,6 +285,8 @@ export const plOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Szybkie dodawanie',
         'keybindings.toggleSidebar': 'Przełącz pasek boczny',
         'keybindings.toggleProjectsPanel': 'Przełącz panel projektów',
+        'keybindings.list.foldSection': 'Zwiń lub rozwiń sekcję wybranego zadania',
+        'keybindings.list.foldAll': 'Rozwiń lub zwiń wszystkie sekcje',
         'keybindings.openSavedSearch': 'Otwórz zapisane wyszukiwanie 1-9',
         'keybindings.goTaskProject': 'Przejdź do projektu wybranego zadania',
         'keybindings.focusViewFilter': 'Filtruj ten widok',

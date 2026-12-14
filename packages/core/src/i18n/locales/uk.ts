@@ -381,6 +381,8 @@ export const ukOverrides: Record<string, string> = {
     "keybindings.inAppQuickAdd": "Швидке додавання в програмі",
     "keybindings.toggleSidebar": "Перемкнути бічну панель",
     "keybindings.toggleProjectsPanel": "Перемкнути панель проектів",
+    "keybindings.list.foldSection": "Згорнути або розгорнути розділ вибраного завдання",
+    "keybindings.list.foldAll": "Розгорнути або згорнути всі розділи",
     "keybindings.openSavedSearch": "Відкрити збережений пошук 1-9",
     "keybindings.goTaskProject": "Перейти до проєкту вибраного завдання",
     "keybindings.focusViewFilter": "Фільтрувати це подання",

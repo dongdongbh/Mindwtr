@@ -355,6 +355,8 @@ export const en: Record<string, string> = {
         'keybindings.inAppQuickAdd': 'In-app quick add',
         'keybindings.toggleSidebar': 'Toggle sidebar',
         'keybindings.toggleProjectsPanel': 'Toggle projects panel',
+        'keybindings.list.foldSection': 'Fold or unfold the selected task\'s section',
+        'keybindings.list.foldAll': 'Unfold or fold all sections',
         'keybindings.openSavedSearch': 'Open saved search 1-9',
         'keybindings.goTaskProject': 'Go to the selected task\'s project',
         'keybindings.focusViewFilter': 'Filter this view',

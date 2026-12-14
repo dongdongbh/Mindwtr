@@ -323,6 +323,8 @@ export const csOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Rychlé přidání',
         'keybindings.toggleSidebar': 'Přepnout boční panel',
         'keybindings.toggleProjectsPanel': 'Přepnout panel projektů',
+        'keybindings.list.foldSection': 'Sbalit nebo rozbalit sekci vybraného úkolu',
+        'keybindings.list.foldAll': 'Rozbalit nebo sbalit všechny sekce',
         'keybindings.openSavedSearch': 'Otevřít uložené hledání 1-9',
         'keybindings.goTaskProject': 'Přejít na projekt vybraného úkolu',
         'keybindings.focusViewFilter': 'Filtrovat toto zobrazení',

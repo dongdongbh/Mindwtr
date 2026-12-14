@@ -17,7 +17,7 @@ import type {
 } from '@mindwtr/core';
 
 import type { TaskListScope } from '../../../contexts/keybinding-context';
-import { focusTaskRowWhenMounted, useRegisteredTaskListScope } from './task-list-scope';
+import { focusTaskRowWhenMounted, useRegisteredTaskListScope, type TaskListScopeDeps } from './task-list-scope';
 import { useTaskSelection } from './useTaskSelection';
 
 type ShowToast = (
@@ -49,6 +49,8 @@ type UseListSelectionOptions = {
     t: (key: string) => string;
     tasksById: Map<string, Task>;
     undoNotificationsEnabled: boolean;
+    foldGroup?: TaskListScopeDeps['foldGroup'];
+    foldAllGroups?: TaskListScopeDeps['foldAllGroups'];
 };
 
 type UseListSelectionResult = {
@@ -111,6 +113,8 @@ export function useListSelection({
     t,
     tasksById,
     undoNotificationsEnabled,
+    foldGroup,
+    foldAllGroups,
 }: UseListSelectionOptions): UseListSelectionResult {
     const [selectedIndex, setSelectedIndex] = useState(0);
     const [tagPromptOpen, setTagPromptOpen] = useState(false);
@@ -355,6 +359,8 @@ export function useListSelection({
         t,
         toggleSelect: toggleSelectTask,
         getRecentlyCompletedFrom: recentlyCompleted && ((taskId) => recentlyCompleted.get(taskId)),
+        foldGroup,
+        foldAllGroups,
     });
 
     const handleSelectIndex = useCallback((index: number) => {

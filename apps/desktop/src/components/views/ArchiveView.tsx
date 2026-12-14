@@ -290,6 +290,8 @@ export function ArchiveView() {
         collapsedGroupIds,
         getSectionDomId,
         toggleGroup,
+        foldGroupOfTask,
+        foldAllGroups,
         virtualRows: groupedVirtualRows,
 
 
@@ -359,6 +361,8 @@ export function ArchiveView() {
         setSelectedIndex: setSelectedTaskIndex,
         t,
         toggleSelect: (task) => toggleTaskSelection(task.id),
+        foldGroup: foldGroupOfTask,
+        foldAllGroups,
     });
 
     const handleBulkRestore = useCallback(async () => {

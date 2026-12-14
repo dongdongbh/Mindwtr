@@ -55,4 +55,11 @@ describe('KeybindingHelpModal key list (#1683)', () => {
 
         expect(getByText(`${primary}+Shift+N`)).toBeInTheDocument();
     });
+
+    it.each([['vim', 'za / zo / zc', 'zR / zM'], ['standard', '[ / ]', '} / {'], ['emacs', '[ / ]', '} / {']] as const)('lists the fold keys in %s help', (style, section, all) => {
+        const { getByText } = renderModal(style);
+
+        expect(getByText(section)).toBeInTheDocument();
+        expect(getByText(all)).toBeInTheDocument();
+    });
 });

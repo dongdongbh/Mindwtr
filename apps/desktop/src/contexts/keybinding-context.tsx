@@ -21,7 +21,7 @@ import {
 import { areaFilterSelectionToFilters } from '@mindwtr/core';
 import type { Task, TaskStatus } from '@mindwtr/core';
 import { getWorkspaceCache } from '../lib/workspace-cache';
-import { focusViewFilter } from '../lib/keyboard-view-commands';
+import { foldAllSections, foldSection, focusViewFilter, type FoldAction } from '../lib/keyboard-view-commands';
 import { navigateToTaskView } from '../lib/created-task-follow';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
@@ -62,6 +62,8 @@ export interface TaskListScope {
 
     focusSelected?: () => boolean;
     getSelectedTask?: () => Task | null;
+    foldSelectedGroup?: (action: FoldAction) => boolean;
+    foldAllGroups?: (action: 'open' | 'close') => boolean;
 }
 
 export interface ProjectListScope {
@@ -560,6 +562,37 @@ export function KeybindingProvider({
             if (task?.projectId) navigateToTaskView(task, 'projects');
         };
 
+        const foldOrigin = (): Element | null => {
+            const active = document.activeElement;
+            if (active instanceof HTMLElement && active.closest('[data-fold-toggle]')) return active;
+            const task = scopeRef.current?.getSelectedTask?.();
+            return (task && document.querySelector(`[data-task-id="${task.id}"]`)) || active;
+        };
+        const foldSelected = (action: FoldAction) => {
+            if (projectScopeRef.current?.ownsFocus()) return;
+            const active = document.activeElement;
+            const headerHasFocus = active instanceof HTMLElement && active.closest('[data-fold-toggle]') !== null;
+            if (!headerHasFocus && scopeRef.current?.foldSelectedGroup?.(action)) return;
+            foldSection(foldOrigin(), action);
+        };
+        const foldAll = (action: 'open' | 'close') => {
+            if (projectScopeRef.current?.ownsFocus()) return;
+            if (!scopeRef.current?.foldAllGroups?.(action)) foldAllSections(action);
+        };
+        const VIM_FOLD_CHORDS: Record<string, () => void> = {
+            a: () => foldSelected('toggle'),
+            o: () => foldSelected('open'),
+            c: () => foldSelected('close'),
+            R: () => foldAll('open'),
+            M: () => foldAll('close'),
+        };
+        const BRACKET_FOLD_KEYS: Record<string, () => void> = {
+            '[': () => foldSelected('close'),
+            ']': () => foldSelected('open'),
+            '{': () => foldAll('close'),
+            '}': () => foldAll('open'),
+        };
+
         const openSavedSearchByNumber = (key: string): boolean => {
             if (!/^[1-9]$/.test(key)) return false;
             const search = (useTaskStore.getState().settings?.savedSearches ?? [])[Number(key) - 1];
@@ -604,6 +637,8 @@ export function KeybindingProvider({
                     }
                 } else if (pending === 'A') {
                     applyAreaFilterShortcut(getAreaChordKey(e));
+                } else if (pending === 'z') {
+                    VIM_FOLD_CHORDS[e.key]?.();
                 } else if (pending === 'd') {
                     if (!projectListOwnsFocus && e.key === 'd') {
                         scope?.deleteSelected();
@@ -675,6 +710,7 @@ export function KeybindingProvider({
                     break;
                 case 'g':
                 case 'd':
+                case 'z':
                     e.preventDefault();
                     if (e.key !== 'd' || !projectListOwnsFocus) {
                         pendingRef.current = { key: e.key, timestamp: now };
@@ -1056,6 +1092,18 @@ export function KeybindingProvider({
                     && !scope.focusAddInput?.() && !clickVisibleAddTaskTrigger()) {
                     triggerQuickAdd();
                 }
+                return;
+            }
+            if (
+                style !== 'vim'
+                && BRACKET_FOLD_KEYS[e.key]
+                && !e.metaKey
+                && (!e.ctrlKey || e.altKey)
+                && !pendingRef.current.key
+                && !isEditableTarget(e.target)
+            ) {
+                e.preventDefault();
+                BRACKET_FOLD_KEYS[e.key]();
                 return;
             }
             if (!e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {

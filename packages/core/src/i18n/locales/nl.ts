@@ -1,6 +1,8 @@
 
 export const nlOverrides: Record<string, string> = {
     'keybindings.goForward': 'Vooruit',
+    'keybindings.list.foldSection': 'Sectie van de geselecteerde taak in- of uitklappen',
+    'keybindings.list.foldAll': 'Alle secties uit- of inklappen',
     'keybindings.openSavedSearch': 'Opgeslagen zoekopdracht 1-9 openen',
     'keybindings.goTaskProject': 'Naar het project van de geselecteerde taak',
     'keybindings.focusViewFilter': 'Deze weergave filteren',

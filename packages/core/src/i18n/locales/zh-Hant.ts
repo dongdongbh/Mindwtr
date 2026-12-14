@@ -435,6 +435,8 @@ export const zhHant: Record<string, string> = {
         'keybindings.inAppQuickAdd': '應用內快速新增',
         'keybindings.toggleSidebar': '切換側邊欄',
         'keybindings.toggleProjectsPanel': '切換專案面板',
+        'keybindings.list.foldSection': '摺疊或展開所選任務所在的區段',
+        'keybindings.list.foldAll': '展開或摺疊所有區段',
         'keybindings.openSavedSearch': '開啟已儲存的搜尋 1-9',
         'keybindings.goTaskProject': '前往所選任務的專案',
         'keybindings.focusViewFilter': '篩選此檢視',

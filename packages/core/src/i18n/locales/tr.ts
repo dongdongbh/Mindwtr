@@ -290,6 +290,8 @@ export const trOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Hızlı ekle',
         'keybindings.toggleSidebar': 'Kenar çubuğunu aç/kapat',
         'keybindings.toggleProjectsPanel': 'Proje panelini aç/kapat',
+        'keybindings.list.foldSection': 'Seçili görevin bölümünü daralt veya genişlet',
+        'keybindings.list.foldAll': 'Tüm bölümleri genişlet veya daralt',
         'keybindings.openSavedSearch': 'Kayıtlı arama 1-9\'u aç',
         'keybindings.goTaskProject': 'Seçili görevin projesine git',
         'keybindings.focusViewFilter': 'Bu görünümü filtrele',

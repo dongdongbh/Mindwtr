@@ -675,6 +675,18 @@ describe('ProjectWorkspace section notes display', () => {
         expect(items).toEqual(['Topic 1', 'Topic 2', 'Topic 3', 'Topic 4']);
     });
 
+    it('marks each section header as a fold toggle for its tasks (#1683)', () => {
+        const { container } = renderWorkspace({ store: { sections: withNotes(undefined, true) } });
+
+        const planningToggle = container.querySelector(`[data-fold-toggle="section:${planning.id}"]`);
+        const shippingToggle = container.querySelector(`[data-fold-toggle="section:${shipping.id}"]`);
+
+        expect(planningToggle).toHaveAttribute('aria-expanded', 'false');
+        expect(shippingToggle).toHaveAttribute('aria-expanded', 'true');
+        expect(container.querySelector(`[data-fold-member="section:${shipping.id}"]`)).not.toBeNull();
+        expect(container.querySelector(`[data-fold-member="section:${planning.id}"]`)).toBeNull();
+    });
+
     it('shows the first notes line with ellipsis when a multi-line section is collapsed', () => {
         const { container } = renderWorkspace({
             store: { sections: withNotes('# Kickoff **scope**\n\nSecond line', true) },

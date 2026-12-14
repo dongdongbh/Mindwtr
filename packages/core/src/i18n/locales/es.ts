@@ -351,6 +351,8 @@ export const esOverrides: Record<string, string> = {
 'keybindings.inAppQuickAdd': "Captura rápida en la app",
 'keybindings.toggleSidebar': "Mostrar u ocultar la barra lateral",
 'keybindings.toggleProjectsPanel': "Mostrar u ocultar el panel de proyectos",
+'keybindings.list.foldSection': 'Contraer o expandir la sección de la tarea seleccionada',
+'keybindings.list.foldAll': 'Expandir o contraer todas las secciones',
 'keybindings.openSavedSearch': 'Abrir búsqueda guardada 1-9',
 'keybindings.goTaskProject': 'Ir al proyecto de la tarea seleccionada',
 'keybindings.focusViewFilter': 'Filtrar esta vista',

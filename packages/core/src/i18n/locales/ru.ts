@@ -283,6 +283,8 @@ export const ruOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Быстрое добавление',
         'keybindings.toggleSidebar': 'Переключить боковую панель',
         'keybindings.toggleProjectsPanel': 'Переключить панель проектов',
+        'keybindings.list.foldSection': 'Свернуть или развернуть раздел выбранной задачи',
+        'keybindings.list.foldAll': 'Развернуть или свернуть все разделы',
         'keybindings.openSavedSearch': 'Открыть сохранённый поиск 1-9',
         'keybindings.goTaskProject': 'Перейти к проекту выбранной задачи',
         'keybindings.focusViewFilter': 'Фильтровать это представление',

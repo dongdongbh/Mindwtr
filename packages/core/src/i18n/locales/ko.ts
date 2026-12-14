@@ -396,6 +396,8 @@ export const koOverrides: Record<string, string> = {
         'keybindings.inAppQuickAdd': '앱 내 빠른 추가',
         'keybindings.toggleSidebar': '사이드바 전환',
         'keybindings.toggleProjectsPanel': '프로젝트 패널 전환',
+        'keybindings.list.foldSection': '선택한 작업의 섹션 접기 또는 펼치기',
+        'keybindings.list.foldAll': '모든 섹션 펼치기 또는 접기',
         'keybindings.openSavedSearch': '저장된 검색 1-9 열기',
         'keybindings.goTaskProject': '선택한 작업의 프로젝트로 이동',
         'keybindings.focusViewFilter': '이 보기 필터링',

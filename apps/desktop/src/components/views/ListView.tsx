@@ -726,6 +726,8 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         collapsedGroupIds,
         getSectionDomId,
         toggleGroup,
+        foldGroupOfTask,
+        foldAllGroups,
         virtualRows: groupedVirtualRows,
 
 
@@ -914,6 +916,8 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         t,
         tasksById,
         undoNotificationsEnabled,
+        foldGroup: foldGroupOfTask,
+        foldAllGroups,
     });
     const openSomedayMove = useCallback((taskId: string) => {
         if (statusFilter !== 'someday' || readOnly) return;

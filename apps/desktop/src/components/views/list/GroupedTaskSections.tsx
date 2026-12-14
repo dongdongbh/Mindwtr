@@ -152,6 +152,7 @@ export function GroupedTaskSectionHeader({
                         onClick={() => onToggleGroup?.(group.id)}
                         aria-expanded={!collapsed}
                         aria-controls={controlsId}
+                        data-fold-toggle={controlsId}
                         className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >{title}</button>
                 ) : <div className="min-w-0 flex-1">{title}</div>}
@@ -175,6 +176,7 @@ export function GroupedTaskSectionHeader({
             onClick={() => onToggleGroup?.(group.id)}
             aria-expanded={!collapsed}
             aria-controls={controlsId}
+            data-fold-toggle={controlsId}
             className={cn(
                 'flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide transition-colors hover:bg-muted/30',
                 'focus:outline-none focus:ring-2 focus:ring-primary/30',
@@ -287,6 +289,7 @@ export function GroupedTaskList({
                         >
                             <div
                                 id={row?.kind === 'task' && row.isFirst ? row.controlsId : undefined}
+                                data-fold-member={row?.kind === 'task' ? row.controlsId : undefined}
                                 className={cn(row?.kind === 'task'
                                     ? [
                                         SECTION_CARD,
@@ -352,7 +355,7 @@ export function GroupedTaskSections({
                             groupAction={groupAction}
                         />
                         {!collapsed && (
-                            <div id={controlsId} className="divide-y divide-border/30">
+                            <div id={controlsId} data-fold-member={controlsId} className="divide-y divide-border/30">
                                 <GroupProjects group={group} renderProject={renderProject} />
                                 {group.tasks.map((task) => renderTask(task, group))}
                             </div>

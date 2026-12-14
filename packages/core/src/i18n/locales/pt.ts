@@ -265,6 +265,8 @@ export const ptOverrides: Record<string, string> = {
         'keybindings.quickAdd': 'Adição rápida',
         'keybindings.toggleSidebar': 'Alternar barra lateral',
         'keybindings.toggleProjectsPanel': 'Alternar painel de projetos',
+        'keybindings.list.foldSection': 'Recolher ou expandir a secção da tarefa selecionada',
+        'keybindings.list.foldAll': 'Expandir ou recolher todas as secções',
         'keybindings.openSavedSearch': 'Abrir pesquisa guardada 1-9',
         'keybindings.goTaskProject': 'Ir para o projeto da tarefa selecionada',
         'keybindings.focusViewFilter': 'Filtrar esta vista',

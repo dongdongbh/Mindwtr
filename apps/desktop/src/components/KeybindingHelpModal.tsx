@@ -121,6 +121,8 @@ export function KeybindingHelpModal({
         { keys: 'yi', labelKey: 'keybindings.list.copyWithDescription' },
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
         { keys: 'Insert', labelKey: 'keybindings.list.newTask', fallbackLabel: 'Focus add-task input' },
+        { keys: 'za / zo / zc', labelKey: 'keybindings.list.foldSection', fallbackLabel: "Fold or unfold the selected task's section" },
+        { keys: 'zR / zM', labelKey: 'keybindings.list.foldAll', fallbackLabel: 'Unfold or fold all sections' },
     ];
 
     const standardList: HelpItem[] = [
@@ -139,6 +141,8 @@ export function KeybindingHelpModal({
         { keys: 'Esc', labelKey: 'keybindings.list.cancelEdit' },
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
         { keys: 'Insert', labelKey: 'keybindings.list.newTask', fallbackLabel: 'Focus add-task input' },
+        { keys: '[ / ]', labelKey: 'keybindings.list.foldSection', fallbackLabel: "Fold or unfold the selected task's section" },
+        { keys: '} / {', labelKey: 'keybindings.list.foldAll', fallbackLabel: 'Unfold or fold all sections' },
     ];
 
     const emacsGlobal: HelpItem[] = [
@@ -177,6 +181,8 @@ export function KeybindingHelpModal({
         { keys: 'Ctrl+D', labelKey: 'keybindings.list.delete' },
         { keys: 'si / sn / sw / ss / sd / sa', labelKey: 'keybindings.list.setStatus', fallbackLabel: 'Set status: Inbox / Next / Waiting / Someday / Done / Archived' },
         { keys: 'Insert', labelKey: 'keybindings.list.newTask', fallbackLabel: 'Focus add-task input' },
+        { keys: '[ / ]', labelKey: 'keybindings.list.foldSection', fallbackLabel: "Fold or unfold the selected task's section" },
+        { keys: '} / {', labelKey: 'keybindings.list.foldAll', fallbackLabel: 'Unfold or fold all sections' },
     ];
 
 

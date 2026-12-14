@@ -34,6 +34,7 @@ export function AgendaCollapsibleSection({
                     onClick={onToggle}
                     aria-expanded={expanded}
                     aria-controls={controlsId}
+                    data-fold-toggle={controlsId}
                     className={cn(
                         'flex w-full items-center gap-2 rounded-md text-left font-semibold transition-colors',
                         'focus:outline-none focus:ring-2 focus:ring-primary/30',
@@ -50,7 +51,7 @@ export function AgendaCollapsibleSection({
                     <span className="font-normal text-muted-foreground">({count})</span>
                 </button>
             </h3>
-            {expanded ? <div id={controlsId}>{children}</div> : null}
+            {expanded ? <div id={controlsId} data-fold-member={controlsId}>{children}</div> : null}
         </div>
     );
 }

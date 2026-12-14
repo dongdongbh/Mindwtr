@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import type { Task } from '@mindwtr/core';
 import { usePersistedViewState } from '../../../hooks/usePersistedViewState';
+import { focusFoldToggleWhenMounted, type FoldAction } from '../../../lib/keyboard-view-commands';
 import {
     buildGroupedVirtualRows,
     flattenVisibleGroupTasks,
@@ -79,6 +80,8 @@ export function useTaskGroupCollapse<Axis extends TaskGroupAxis>({
     collapsedGroupIds: Set<string>;
     toggleGroup: (groupId: string) => void;
     getSectionDomId: (group: TaskGroup, groupIndex: number) => string;
+    foldGroupOfTask: (task: Task, action: FoldAction) => boolean;
+    foldAllGroups: (action: 'open' | 'close') => boolean;
 
     virtualRows: GroupedVirtualRow[] | null;
     visibleTasks: Task[];
@@ -107,6 +110,30 @@ export function useTaskGroupCollapse<Axis extends TaskGroupAxis>({
     );
 
 
+    const setGroupsCollapsed = useCallback((groupIds: string[], collapsed: boolean) => {
+        if (!collapseKey) return;
+        setCollapsedGroups((current) => {
+            const nextIds = new Set(current[collapseKey] ?? []);
+            groupIds.forEach((groupId) => (collapsed ? nextIds.add(groupId) : nextIds.delete(groupId)));
+            return { ...current, [collapseKey]: Array.from(nextIds) };
+        });
+    }, [collapseKey, setCollapsedGroups]);
+    const foldGroupOfTask = useCallback((task: Task, action: FoldAction) => {
+        if (!collapseKey) return false;
+        const groupIndex = groups.findIndex((group) => group.tasks.some((candidate) => candidate.id === task.id));
+        if (groupIndex < 0) return false;
+        const group = groups[groupIndex];
+        const collapse = action === 'toggle' ? !collapsedGroupIds.has(group.id) : action === 'close';
+        setGroupsCollapsed([group.id], collapse);
+        if (collapse) focusFoldToggleWhenMounted(getSectionDomId(group, groupIndex));
+        return true;
+    }, [collapseKey, collapsedGroupIds, getSectionDomId, groups, setGroupsCollapsed]);
+    const foldAllGroups = useCallback((action: 'open' | 'close') => {
+        if (!collapseKey || groups.length === 0) return false;
+        setGroupsCollapsed(groups.map((group) => group.id), action === 'close');
+        return true;
+    }, [collapseKey, groups, setGroupsCollapsed]);
+
     const virtualRows = useMemo(
         () => (isGrouping ? buildGroupedVirtualRows(groups, collapsedGroupIds, getSectionDomId) : null),
         [collapsedGroupIds, getSectionDomId, groups, isGrouping],
@@ -116,5 +143,14 @@ export function useTaskGroupCollapse<Axis extends TaskGroupAxis>({
         [collapsedGroupIds, groups, isGrouping, tasks],
     );
 
-    return { isGrouping, collapsedGroupIds, toggleGroup, getSectionDomId, virtualRows, visibleTasks };
+    return {
+        isGrouping,
+        collapsedGroupIds,
+        toggleGroup,
+        getSectionDomId,
+        foldGroupOfTask,
+        foldAllGroups,
+        virtualRows,
+        visibleTasks,
+    };
 }

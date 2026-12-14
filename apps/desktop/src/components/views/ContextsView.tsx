@@ -323,6 +323,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         collapsedGroupIds,
         getSectionDomId,
         toggleGroup,
+        foldGroupOfTask,
+        foldAllGroups,
         virtualRows: groupedVirtualRows,
 
 
@@ -407,6 +409,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
         t,
         toggleSelect: (task) => toggleMultiSelect(task.id),
         getRecentlyCompletedFrom: (taskId) => recentlyCompletedById.get(taskId),
+        foldGroup: foldGroupOfTask,
+        foldAllGroups,
     });
     const removableTagOptions = useMemo(
         () => collectBulkTaskTokens(selectedIdsArray, tasksById, 'tags'),

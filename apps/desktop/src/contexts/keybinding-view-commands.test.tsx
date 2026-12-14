@@ -5,6 +5,9 @@ import { useTaskStore } from '@mindwtr/core';
 import type { Task } from '@mindwtr/core';
 import { useTaskListScope } from '../components/views/list/task-list-scope';
 import { MINDWTR_NAVIGATE_EVENT } from '../lib/navigation-events';
+import { GroupedTaskSections } from '../components/views/list/GroupedTaskSections';
+import type { TaskGroup } from '../components/views/list/next-grouping';
+import { useCollapsedGroupsViewState, useTaskGroupCollapse } from '../components/views/list/useTaskGroupCollapse';
 import type { KeybindingStyle } from './keybinding-context';
 import { KeybindingProvider } from './keybinding-context';
 import { LanguageProvider } from './language-context';
@@ -237,5 +240,212 @@ describe('new project shortcut (#1683)', () => {
         fireEvent.keyDown(window, { key: 'N', code: 'KeyN', metaKey: true, shiftKey: true });
 
         expect(onNavigate).toHaveBeenCalledWith('projects');
+    });
+});
+
+const FoldHarness = ({ groups, insertTask }: { groups: TaskGroup[]; insertTask?: () => boolean }) => {
+    const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+    const [selectedIndex, setSelectedIndex] = useState(0);
+    const visibleTasks = groups.filter((group) => !collapsed.has(group.id)).flatMap((group) => group.tasks);
+    useTaskListScope({
+        getTasks: () => visibleTasks,
+        getSelectedIndex: () => selectedIndex,
+        setSelectedIndex,
+        t: (key: string) => key,
+        insertTask,
+    });
+    return (
+        <div data-main-content tabIndex={-1}>
+            <GroupedTaskSections
+                groups={groups}
+                collapsedGroupIds={collapsed}
+                getSectionDomId={(group) => `fold-${group.id}`}
+                onToggleGroup={(groupId) => setCollapsed((current) => {
+                    const next = new Set(current);
+                    if (next.has(groupId)) next.delete(groupId);
+                    else next.add(groupId);
+                    return next;
+                })}
+                renderTask={(task) => (
+                    <div key={task.id} data-task-id={task.id}>
+                        <button type="button" data-task-view-toggle>{task.title}</button>
+                    </div>
+                )}
+            />
+        </div>
+    );
+};
+
+describe('fold sections and groups from the keyboard (#1683)', () => {
+    const groups: TaskGroup[] = [
+        { id: 'work', title: 'Work', tasks: [projectTask('1'), projectTask('2')] },
+        { id: 'home', title: 'Home', tasks: [projectTask('3')] },
+    ];
+    const toggle = (title: string) => document.querySelector(`[data-fold-toggle="fold-${title}"]`) as HTMLElement;
+    const pressAll = (...keys: Array<string | { key: string; shiftKey?: boolean; ctrlKey?: boolean; altKey?: boolean }>) => keys.forEach((entry) => {
+        fireEvent.keyDown(window, typeof entry === 'string' ? { key: entry } : entry);
+    });
+
+    it('za folds the group of the selected task, leaves the cursor on its header and unfolds it again', () => {
+        renderWithStyle('vim', <FoldHarness groups={groups} />);
+
+        pressAll('j', 'z', 'a');
+
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+        expect(document.activeElement).toBe(toggle('work'));
+        expect(document.querySelector('[data-task-id="1"]')).toBeNull();
+
+        pressAll('z', 'a');
+
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+        expect(document.querySelector('[data-task-id="1"]')).not.toBeNull();
+    });
+
+    it('zc and zo only close and open', () => {
+        renderWithStyle('vim', <FoldHarness groups={groups} />);
+
+        pressAll('z', 'o');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+
+        pressAll('z', 'c');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+
+        pressAll('z', 'c');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+
+        pressAll('z', 'o');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('zo opens the group and never adds a task below the selected one', () => {
+        const insertTask = vi.fn(() => true);
+        renderWithStyle('vim', <FoldHarness groups={groups} insertTask={insertTask} />);
+
+        pressAll('z', 'c');
+        pressAll('z', 'o');
+        pressAll('z', { key: 'O', shiftKey: true });
+
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+        expect(insertTask).not.toHaveBeenCalled();
+        expect(document.querySelector('[data-quick-add], [role="dialog"]')).toBeNull();
+
+        pressAll('o');
+        expect(insertTask).toHaveBeenCalledTimes(1);
+    });
+
+    it('zM closes and zR opens every group', () => {
+        renderWithStyle('vim', <FoldHarness groups={groups} />);
+
+        pressAll('z', { key: 'Shift', shiftKey: true }, { key: 'M', shiftKey: true });
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle('home')).toHaveAttribute('aria-expanded', 'false');
+
+        pressAll('z', { key: 'R', shiftKey: true });
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+        expect(toggle('home')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it.each(['standard', 'emacs'] as const)('[ and ] close and open the group, { and } close and open all in %s style', (style) => {
+        renderWithStyle(style, <FoldHarness groups={groups} />);
+
+        pressAll('[');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+        expect(document.activeElement).toBe(toggle('work'));
+
+        pressAll(']');
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+
+        pressAll({ key: '{', shiftKey: true });
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle('home')).toHaveAttribute('aria-expanded', 'false');
+
+        pressAll({ key: '}', shiftKey: true });
+        expect(toggle('home')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('keeps z for undo in Standard style', () => {
+        renderWithStyle('standard', <FoldHarness groups={groups} />);
+
+        pressAll('z', 'a');
+
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('folds with AltGr brackets on layouts that type [ and ] with AltGr', () => {
+        renderWithStyle('standard', <FoldHarness groups={groups} />);
+
+        pressAll({ key: '[', ctrlKey: true, altKey: true });
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'false');
+
+        pressAll({ key: ']', ctrlKey: true, altKey: true });
+        expect(toggle('work')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('zR reopens nested groups that mount only when their parent opens', () => {
+        const NestedHarness = () => {
+            const [outerOpen, setOuterOpen] = useState(true);
+            const [innerOpen, setInnerOpen] = useState(true);
+            return (
+                <div data-main-content tabIndex={-1}>
+                    <button type="button" aria-expanded={outerOpen} data-fold-toggle="outer" onClick={() => setOuterOpen(!outerOpen)}>Outer</button>
+                    {outerOpen && (
+                        <div data-fold-member="outer">
+                            <button type="button" aria-expanded={innerOpen} data-fold-toggle="inner" onClick={() => setInnerOpen(!innerOpen)}>Inner</button>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+        renderWithStyle('vim', <NestedHarness />);
+        const byKey = (key: string) => document.querySelector(`[data-fold-toggle="${key}"]`);
+
+        pressAll('z', { key: 'M', shiftKey: true });
+        expect(byKey('outer')).toHaveAttribute('aria-expanded', 'false');
+        expect(byKey('inner')).toBeNull();
+
+        pressAll('z', { key: 'R', shiftKey: true });
+        expect(byKey('outer')).toHaveAttribute('aria-expanded', 'true');
+        expect(byKey('inner')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('folds a group whose header is scrolled out of a virtual list', () => {
+        const axes = ['context', 'none'] as const;
+        const VirtualHarness = () => {
+            const { collapsedGroups, setCollapsedGroups } = useCollapsedGroupsViewState('fold-virtual-test', axes);
+            const tasks = groups.flatMap((group) => group.tasks);
+            const { collapsedGroupIds, foldGroupOfTask, foldAllGroups, visibleTasks } = useTaskGroupCollapse({
+                axis: 'context',
+                groups,
+                tasks,
+                idPrefix: 'virtual',
+                collapsedGroups,
+                setCollapsedGroups,
+            });
+            const [selectedIndex, setSelectedIndex] = useState(1);
+            useTaskListScope({
+                getTasks: () => visibleTasks,
+                getSelectedIndex: () => selectedIndex,
+                setSelectedIndex,
+                t: (key: string) => key,
+                foldGroup: foldGroupOfTask,
+                foldAllGroups,
+            });
+            return (
+                <div data-main-content tabIndex={-1} data-collapsed={Array.from(collapsedGroupIds).sort().join(',')}>
+                    {visibleTasks.map((task) => <div key={task.id} data-task-id={task.id}>{task.title}</div>)}
+                </div>
+            );
+        };
+        renderWithStyle('vim', <VirtualHarness />);
+        const collapsedIds = () => document.querySelector('[data-main-content]')?.getAttribute('data-collapsed');
+
+        pressAll('z', 'c');
+        expect(collapsedIds()).toBe('work');
+
+        pressAll('z', { key: 'R', shiftKey: true });
+        expect(collapsedIds()).toBe('');
+
+        pressAll('z', { key: 'M', shiftKey: true });
+        expect(collapsedIds()).toBe('home,work');
     });
 });

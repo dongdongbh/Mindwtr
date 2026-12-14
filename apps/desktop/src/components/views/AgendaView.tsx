@@ -1327,6 +1327,7 @@ export function AgendaView() {
                     onClick={() => toggleSection('focus')}
                     aria-expanded={expandedSections.focus}
                     aria-controls="agenda-section-focus"
+                    data-fold-toggle="agenda-section-focus"
                     className="flex w-full items-center gap-2 rounded-md text-left text-lg font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                     {expandedSections.focus
@@ -1341,7 +1342,7 @@ export function AgendaView() {
             </h3>
 
             {focusHiddenByAreaLabel && <p className="mb-3 text-sm text-muted-foreground" data-testid="focus-hidden-by-area">{focusHiddenByAreaLabel}</p>}
-            {expandedSections.focus && <div id="agenda-section-focus">{focusListBody}</div>}
+            {expandedSections.focus && <div id="agenda-section-focus" data-fold-member="agenda-section-focus">{focusListBody}</div>}
         </div>
     ) : null;
 
@@ -1635,7 +1636,7 @@ export function AgendaView() {
                                                 onToggleGroup={toggleNextActionGroup}
                                             />
                                             {!collapsed && (
-                                                <div id={controlsId} className="ml-4 border-l border-border/40 pl-3">
+                                                <div id={controlsId} data-fold-member={controlsId} className="ml-4 border-l border-border/40 pl-3">
                                                     <AgendaTaskList
                                                         recentlyCompleted={recentlyCompletedById}
                                                         tasks={group.tasks}
