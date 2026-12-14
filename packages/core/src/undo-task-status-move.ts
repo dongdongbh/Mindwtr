@@ -7,7 +7,7 @@ import { getTaskReminderPolicy } from './task-reminder-policy';
 import { runStoreCommand } from './store-write-gate';
 import { isTaskFinished } from './task-status';
 import type { Task, TaskStatus } from './types';
-import { restoreTaskSnapshot } from './undo-task-completion';
+import { restoreTaskSnapshot, settleTaskReopenFollowUps } from './undo-task-completion';
 
 export type TaskStatusMoveSnapshot = { restoreUpdates: Partial<Task>; movedRevision: string };
 
@@ -34,7 +34,9 @@ export function moveTaskWithUndo(
         const write = state.moveTask(taskId, status);
         const immediate = useTaskStore.getState()._tasksById.get(taskId);
         const result = await write;
-        const moved = immediate !== before ? immediate : useTaskStore.getState()._tasksById.get(taskId);
+        const reopened = before?.status === 'done' && status !== 'done';
+        if (reopened) await settleTaskReopenFollowUps();
+        const moved = immediate !== before && !reopened ? immediate : useTaskStore.getState()._tasksById.get(taskId);
         if (!result.success || !before || !moved) return result;
         return { ...result, undo: { restoreUpdates: captureStatusMoveFields(before), movedRevision: revisionOf(moved) } };
     });

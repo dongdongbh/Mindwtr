@@ -432,6 +432,7 @@ export { NATIVE_REMINDER_STATE_STORAGE_KEY } from './native-host-contract-remind
 import { createAttachmentMethods, readNativeAttachments, type NativeAttachmentsHost } from './native-host-contract-attachments';
 import { mergeTaskDraftAttachments } from './attachment-editor-model';
 import { createCaptureModalMethods } from './native-host-contract-capture-modal';
+import { configureTaskReopenSnapshotStorage } from './task-reopen-snapshots';
 
 export const NATIVE_HOST_CONTRACT_VERSION = 1;
 export const NATIVE_HOST_MAX_WINDOW = 100;
@@ -1125,6 +1126,7 @@ export function createNativeHostContract(options: {
 } = {}) {
 
     startNativeRequestSession();
+    configureTaskReopenSnapshotStorage(null);
     setNativeReplayTokens(options.replayTokens ?? 'optional');
     const processId = generateUUID();
     let language: Language = 'en';

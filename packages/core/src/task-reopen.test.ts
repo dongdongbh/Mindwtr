@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { mockAppData } from './sync-test-utils';
-import { configureTaskReopenSnapshotStorage, TASK_REOPEN_FALLBACK_STATUS, TASK_REOPEN_SNAPSHOT_LIMIT } from './task-reopen-snapshots';
+import { configureTaskReopenSnapshotStorage, disableTaskReopenTracking, TASK_REOPEN_FALLBACK_STATUS, TASK_REOPEN_SNAPSHOT_LIMIT } from './task-reopen-snapshots';
 import type { Task } from './types';
-import { reopenTask, undoTaskCompletion } from './undo-task-completion';
+import { reopenTask, settleTaskReopenFollowUps, undoTaskCompletion } from './undo-task-completion';
+import { moveTaskWithUndo, undoTaskStatusMove } from './undo-task-status-move';
 
 const NOW = new Date().toISOString();
 const task = (id: string, extra: Partial<Task> = {}): Task => ({
@@ -117,7 +118,73 @@ describe('reopening a completed task (#1302)', () => {
     it('keeps an explicitly chosen status and restores only the star', async () => {
         seed([task('a', { status: 'next', isFocusedToday: true, focusOrder: 2 })]);
         await complete('a');
-        await reopenTask('a', { status: 'waiting' });
+        await useTaskStore.getState().moveTask('a', 'waiting');
+        await settleTaskReopenFollowUps();
         expect(row('a')).toMatchObject({ status: 'waiting', isFocusedToday: true, focusOrder: 2 });
+    });
+
+    it.each([
+        ['a task editor status change', (id: string) => useTaskStore.getState().updateTask(id, { status: 'waiting', title: 'Edited title' })],
+        ['a Board drag or a navigation drop', (id: string) => useTaskStore.getState().moveTask(id, 'waiting')],
+        ['a bulk status change', (id: string) => useTaskStore.getState().batchMoveTasks([id], 'waiting')],
+        ['a bulk edit', (id: string) => useTaskStore.getState().batchUpdateTasks([{ id, updates: { status: 'waiting' } }])],
+    ])('brings back the star and order when %s reopens a done task', async (_name, reopen) => {
+        seed([task('a', { isFocusedToday: true, focusOrder: 5 })]);
+        await complete('a');
+        expect((await reopen('a')).success).toBe(true);
+        await settleTaskReopenFollowUps();
+        expect(row('a')).toMatchObject({ status: 'waiting', isFocusedToday: true, focusOrder: 5 });
+    });
+
+    it('lets Undo of the status move put the reopened task back in Done after its star came back', async () => {
+        seed([task('a', { isFocusedToday: true, focusOrder: 5 })]);
+        await complete('a');
+        const moved = await moveTaskWithUndo('a', 'waiting');
+        expect(row('a')).toMatchObject({ status: 'waiting', isFocusedToday: true, focusOrder: 5 });
+        expect((await undoTaskStatusMove('a', moved.undo!)).success).toBe(true);
+        expect(row('a')).toMatchObject({ status: 'done', isFocusedToday: false });
+    });
+
+    it('removes an untouched next occurrence when a status change reopens a recurring task', async () => {
+        seed([]);
+        const created = await useTaskStore.getState().addTask('Water the plants', { status: 'next', recurrence: { rule: 'daily', strategy: 'strict' }, dueDate: '2026-10-25' });
+        await complete(created.id);
+        const next = useTaskStore.getState()._allTasks.find((entry) => entry.id !== created.id && !entry.deletedAt)!;
+        await useTaskStore.getState().moveTask(created.id, 'next');
+        await settleTaskReopenFollowUps();
+        expect(useTaskStore.getState()._allTasks.find((entry) => entry.id === next.id)?.deletedAt).toBeTruthy();
+    });
+
+    it('leaves the star and the record alone when sync or a reload reopens the task', async () => {
+        seed([task('a', { isFocusedToday: true, focusOrder: 5 })]);
+        await complete('a');
+        const synced = { ...row('a'), status: 'next' as const, completedAt: undefined, rev: 9, revBy: 'other-device' };
+        useTaskStore.setState((state) => ({ _allTasks: state._allTasks.map((entry) => entry.id === 'a' ? synced : entry) }));
+        await settleTaskReopenFollowUps();
+        expect(row('a')).toMatchObject({ status: 'next', isFocusedToday: false });
+        expect(row('a').focusOrder).toBeUndefined();
+
+        seed([task('b', { isFocusedToday: true, focusOrder: 6 })]);
+        await complete('b');
+        const doneB = row('b');
+        const loaded = mockAppData([{ ...doneB, status: 'next', completedAt: undefined, rev: 9, revBy: 'other-device' }]);
+        setStorageAdapter({ getData: async () => loaded, saveData: async () => undefined });
+        await useTaskStore.getState().fetchData({ silent: true });
+        await settleTaskReopenFollowUps();
+        expect(row('b')).toMatchObject({ status: 'next', isFocusedToday: false });
+
+        useTaskStore.setState((state) => ({ _allTasks: state._allTasks.map((entry) => entry.id === 'b' ? doneB : entry) }));
+        expect((await useTaskStore.getState().moveTask('b', 'next')).success).toBe(true);
+        await settleTaskReopenFollowUps();
+        expect(row('b').isFocusedToday).toBe(true);
+    });
+
+    it('does nothing in a process that never turned tracking on, such as the MCP server', async () => {
+        disableTaskReopenTracking();
+        seed([task('a', { isFocusedToday: true, focusOrder: 5 })]);
+        await complete('a');
+        await useTaskStore.getState().moveTask('a', 'next');
+        await settleTaskReopenFollowUps();
+        expect(row('a').isFocusedToday).toBe(false);
     });
 });

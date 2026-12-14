@@ -7,6 +7,7 @@ import { createNativeHostContract, type NativeHostResult } from './native-host-c
 import { openSqliteHost, requestId as newRequestId } from './screen-parity.replay';
 import { flushPendingSave, getStorageAdapter, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import type { AppSettings, Task } from './types';
+import { settleTaskReopenFollowUps } from './undo-task-completion';
 import { generateUUID } from './uuid';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 
@@ -1111,6 +1112,7 @@ describe('native host contract: reminders over SQLite, after process death', () 
     });
     const later = async (change: () => Promise<unknown>) => {
         await change();
+        await settleTaskReopenFollowUps();
         await flushPendingSave();
     };
     const standups = () => useTaskStore.getState()._allTasks.filter((entry) => entry.title === 'Standup' && !entry.deletedAt);
@@ -1135,7 +1137,7 @@ describe('native host contract: reminders over SQLite, after process death', () 
         expect(await env.receiptIds()).toEqual([input.requestId]);
     });
 
-    it('strict Complete proves the original SQLite receipt after a later recurring task reopen and edit', async () => {
+    it('strict Complete proves the original SQLite receipt after a later recurring task reopen and edit, which removes the untouched next instance (#1302)', async () => {
         env = await openSqliteHost({ tasks: TASKS }, undefined, { reminderPlatform: 'ios' });
         const input = { requestId: newRequestId(), taskId: 't-standup' };
         const first = await env.host.commitReminderCompletion(input);
@@ -1147,7 +1149,7 @@ describe('native host contract: reminders over SQLite, after process death', () 
         expect(await env.host.retryReminderCompletion(input)).toEqual(first);
         expect(await env.host.commitReminderCompletion(input)).toEqual(first);
         expect(await env.sql('SELECT * FROM tasks ORDER BY id')).toEqual(before);
-        expect(standups()).toHaveLength(2);
+        expect(standups()).toHaveLength(1);
     });
 
     it.each([

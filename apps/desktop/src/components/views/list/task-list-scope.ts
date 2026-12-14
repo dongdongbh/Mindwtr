@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, isTaskActionable, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
+import { formatI18nTemplate, formatTaskMarkedDoneMessage, formatTaskMovedMessage, moveTaskWithUndo, translateWithFallback, useTaskStore } from '@mindwtr/core';
 import type { StoreActionResult, Task, TaskStatus } from '@mindwtr/core';
 
 import { useOptionalKeybindings, type TaskInsertPosition, type TaskListScope } from '../../../contexts/keybinding-context';
@@ -293,10 +293,6 @@ export function createTaskListScope(deps: TaskListScopeDeps): TaskListScope {
         setStatusSelected: (status: TaskStatus) => {
             const task = selectedTask();
             if (!task || task.status === status) return;
-            if (task.status === 'done' && isTaskActionable(status)) {
-                void reopenTask(task.id, { status }).catch((error) => reportError('Failed to reopen completed task', error));
-                return;
-            }
             const previousStatus = task.status;
             const wasFocusedToday = task.isFocusedToday === true;
             void Promise.resolve(moveTask(task.id, status))

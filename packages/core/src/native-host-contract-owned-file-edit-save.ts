@@ -15,6 +15,7 @@ import { createOwnedCompleteTaskChecklistSaveAuthority, type NativeTaskChecklist
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { taskEditValuesEqual } from './json-value-equality';
 import { createTaskDraft, type TaskDraft } from './task-draft';
+import { withUntrackedTaskWrites } from './task-reopen-snapshots';
 
 const REQUEST_BYTES = 8 * 1024 * 1024;
 const PREPARED_BYTES = 16 * 1024 * 1024;
@@ -249,7 +250,7 @@ export function createOwnedEditorCompleteTaskDraftSaveMethods(deps: NativeTaskCh
         async commitPreparedOwnedEditorCompleteTaskCancellationUndo(input: OwnedEditorCompleteCancellationUndoEnvelope): Promise<NativeHostResult<{ id: string }>> {
             const ready = deps.readiness(); if (!ready.ok) return ready;
             const checked = readUndo(input); if (!checked) return invalid();
-            return authority.commitUndo(checked.envelope, checked.cancel.proof, checked.cancel.envelope, checked.envelope);
+            return withUntrackedTaskWrites(() => authority.commitUndo(checked.envelope, checked.cancel.proof, checked.cancel.envelope, checked.envelope));
         },
     };
 }

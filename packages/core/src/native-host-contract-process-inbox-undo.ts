@@ -12,6 +12,7 @@ import type { NativeRequestReceipts } from './native-request-receipts';
 import { useTaskStore } from './store';
 import type { PreparedChecklistEffect, TaskStore } from './store-types';
 import type { AppSettings, Area, Project, Section, Task } from './types';
+import { withUntrackedTaskWrites } from './task-reopen-snapshots';
 
 export type NativeInboxDecisionEnvelope = { request: NativeInboxWriteRequest; prepared: NativePreparedInboxWrite };
 export type NativeInboxUndoRequest = { requestId: string; decisionRequestId: string; taskId: string };
@@ -282,7 +283,7 @@ export function createInboxUndoMethods(deps: { readiness: () => NativeHostResult
             const saved = deps.receipts.saved<NativeInboxUndoResult>(envelope.request.requestId, payload);
             if (saved) return saved.ok && !same(saved.value, envelope.prepared.result) ? fail('INVALID_INPUT', 'Saved Undo result does not match its journal') : saved;
             if (!savedDecision(envelope.prepared.decision)) return fail('STALE_REVISION', 'Process Inbox decision has no exact saved receipt');
-            return deps.receipts.run(envelope.request.requestId, payload, async () => {
+            return withUntrackedTaskWrites(() => deps.receipts.run(envelope.request.requestId, payload, async () => {
                 const state = useTaskStore.getState(), prepared = envelope.prepared;
                 const source = state._tasksById.get(envelope.request.taskId);
                 if (!source) return fail('STALE_REVISION', 'Process Inbox task is gone');
@@ -294,7 +295,7 @@ export function createInboxUndoMethods(deps: { readiness: () => NativeHostResult
                 catch { return fail('STALE_REVISION', 'Process Inbox decision or its recurring follow-up changed'); }
                 const applied = await state.commitPreparedChecklistEffect(prepared.effect, { requireBefore: true });
                 return applied.success ? { ok: true, value: prepared.result } : fail('STALE_REVISION', applied.error ?? 'Process Inbox Undo conflicts with current data');
-            });
+            }));
         },
     };
 }

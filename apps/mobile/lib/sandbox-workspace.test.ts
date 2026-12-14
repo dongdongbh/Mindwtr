@@ -25,6 +25,7 @@ const core = vi.hoisted(() => ({
     isSandboxMode: vi.fn(() => false),
     parseSandboxBootRequest: vi.fn(),
     setStorageAdapter: vi.fn(),
+    configureTaskReopenSnapshotStorage: vi.fn(),
     useTaskStore: { getState: vi.fn(() => ({ settings: { language: 'en', theme: 'system' } })) },
     waitForSyncDocumentOperationsIdle: vi.fn(),
 }));
@@ -444,6 +445,7 @@ describe('mobile sandbox workspace transition', () => {
         expect(asyncStorage.getItem).toHaveBeenCalledTimes(1);
         expect(asyncStorage.removeItem).toHaveBeenCalledTimes(1);
         expect(core.initializeSandboxRuntime).toHaveBeenCalledTimes(1);
+        expect(core.configureTaskReopenSnapshotStorage).toHaveBeenCalledWith(null);
         expect(core.setStorageAdapter).toHaveBeenCalledWith(mobileStorage);
     });
 });

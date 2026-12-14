@@ -1133,11 +1133,6 @@ export const TaskItem = memo(function TaskItem({
             return;
         }
         const previousStatus = task.status;
-        if (previousStatus === 'done' && isTaskActionable(nextStatus)) {
-            void reopenTask(task.id, { status: nextStatus })
-                .catch((error) => reportError('Failed to reopen completed task', error));
-            return;
-        }
         const wasFocusedToday = task.isFocusedToday === true;
         const move: ReturnType<typeof moveTaskWithUndo> = nextStatus === 'done'
             ? trackInboxCompletion([task.id], () => moveTask(task.id, nextStatus))

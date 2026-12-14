@@ -51,6 +51,7 @@ import { isTaskEditorTimeSpentEnabled } from './task-editor-schedule';
 import { normalizeTimeSpentMinutes } from './time-spent';
 import { hasTimeComponent } from './date';
 import { normalizeRelativeStartOffset } from './task-relative-start';
+import { withUntrackedTaskWrites } from './task-reopen-snapshots';
 
 const isDeferredDestinationProject = (project: Project) => project.status === 'someday' || project.status === 'waiting';
 
@@ -3331,29 +3332,31 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
                 : saved ?? { ok: true, value: null };
         },
         async commitPreparedTaskCompletionUndo(input: NativeTaskCompletionUndoEnvelope): Promise<NativeHostResult<{ id: string }>> {
-            const envelope = readCompletionUndo(input, deps.validateField);
-            if (!envelope) return fail('INVALID_INPUT', 'Prepared completion Undo is malformed');
-            const ready = deps.readiness();
-            if (!ready.ok) return ready;
-            if (envelope.prepared.kind === 'rowCompleteUndo') {
-                if (!isNativeRequestReceiptDurable('rowTaskCompletionUndo')) return fail('SAVE_FAILED', 'Row completion Undo receipt storage is unavailable');
-                const result = await commitHistoryRowWrite(envelope as NativeRawReferenceEnvelope);
-                if (result.ok) diagnoseRowCompletion('rowCompleteUndo');
-                return result;
-            }
-            if (envelope.prepared.kind === 'referenceCompleteUndo' || envelope.prepared.kind === 'boardCompleteUndo') return commitHistoryRowWrite(envelope as NativeRawReferenceEnvelope);
-            const payload = canonicalJSON(['taskCompletionUndo', envelope]);
-            const savedUndo = deps.receipts.saved<{ id: string }>(envelope.request.requestId, payload);
-            if (savedUndo) return savedUndo.ok && !same(savedUndo.value, envelope.prepared.result)
-                ? fail('INVALID_INPUT', 'Saved completion Undo result does not match its journal') : savedUndo;
-            const confirmed = deps.receipts.saved<NativeTaskCompletionResult>(envelope.prepared.completion.request.requestId,
-                canonicalJSON(['taskCompletion', envelope.prepared.completion]));
-            if (!confirmed?.ok || !same(confirmed.value, envelope.prepared.completion.prepared.result))
-                return fail('STALE_REVISION', 'Completion has no saved request receipt');
-            const result = await commitReceipted(envelope.request.requestId, payload,
-                envelope.prepared.effect, envelope.prepared.result);
-            return result.ok && !same(result.value, envelope.prepared.result)
-                ? fail('INVALID_INPUT', 'Saved completion Undo result does not match its journal') : result;
+            return withUntrackedTaskWrites(async () => {
+                const envelope = readCompletionUndo(input, deps.validateField);
+                if (!envelope) return fail('INVALID_INPUT', 'Prepared completion Undo is malformed');
+                const ready = deps.readiness();
+                if (!ready.ok) return ready;
+                if (envelope.prepared.kind === 'rowCompleteUndo') {
+                    if (!isNativeRequestReceiptDurable('rowTaskCompletionUndo')) return fail('SAVE_FAILED', 'Row completion Undo receipt storage is unavailable');
+                    const result = await commitHistoryRowWrite(envelope as NativeRawReferenceEnvelope);
+                    if (result.ok) diagnoseRowCompletion('rowCompleteUndo');
+                    return result;
+                }
+                if (envelope.prepared.kind === 'referenceCompleteUndo' || envelope.prepared.kind === 'boardCompleteUndo') return commitHistoryRowWrite(envelope as NativeRawReferenceEnvelope);
+                const payload = canonicalJSON(['taskCompletionUndo', envelope]);
+                const savedUndo = deps.receipts.saved<{ id: string }>(envelope.request.requestId, payload);
+                if (savedUndo) return savedUndo.ok && !same(savedUndo.value, envelope.prepared.result)
+                    ? fail('INVALID_INPUT', 'Saved completion Undo result does not match its journal') : savedUndo;
+                const confirmed = deps.receipts.saved<NativeTaskCompletionResult>(envelope.prepared.completion.request.requestId,
+                    canonicalJSON(['taskCompletion', envelope.prepared.completion]));
+                if (!confirmed?.ok || !same(confirmed.value, envelope.prepared.completion.prepared.result))
+                    return fail('STALE_REVISION', 'Completion has no saved request receipt');
+                const result = await commitReceipted(envelope.request.requestId, payload,
+                    envelope.prepared.effect, envelope.prepared.result);
+                return result.ok && !same(result.value, envelope.prepared.result)
+                    ? fail('INVALID_INPUT', 'Saved completion Undo result does not match its journal') : result;
+            });
         },
         async getRowQuickStatusOptions(input: { id: string; taskRevision: string }): Promise<NativeHostResult<NativeRowQuickStatusOptions>> {
             const v = detach(input, 4_096), ref = readRowQuickStatusSourceRef(v);

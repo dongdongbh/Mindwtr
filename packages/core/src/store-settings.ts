@@ -41,6 +41,7 @@ import { DEFAULT_TOMBSTONE_RETENTION_DAYS, purgeExpiredTombstones } from './sync
 import { buildLoadContext, runAutoArchive, runLoadMigrations } from './store-load-migrations';
 import { createSeedGettingStartedAction } from './getting-started-seed';
 import { beginNotifyProfile, endNotifyProfile, profilerNow, recordDerivedStateRebuild, type NotifyProfile } from './store-notify-profiler';
+import { withUntrackedTaskWrites } from './task-reopen-snapshots';
 import { buildGeneralSettingsUpdate } from './general-settings-model';
 import { buildGtdSettingsUpdate, GTD_DEFAULT_AREA_ACTIVE_OPTION, isGtdSettingStored, type GtdSettingsEdit } from './gtd-settings-model';
 import type { PomodoroDurations } from './pomodoro';
@@ -616,7 +617,7 @@ export const createSettingsActions = ({
             if (notifyProfilingEnabled) beginNotifyProfile();
             try {
                 await measureCoreStartupPhase('core.fetch_data.zustand_set_state', async () => {
-                    set((state) => {
+                    withUntrackedTaskWrites(() => set((state) => {
                         const producerStartedAt = Date.now();
                         if (!isResultStillRelevant()) {
                             stateUpdateSkipped = true;
@@ -746,7 +747,7 @@ export const createSettingsActions = ({
                             isLoading: false,
                             lastDataChangeAt: nextLastDataChangeAt,
                         };
-                    });
+                    }));
                     if (dataChangeAdvance) {
                         options?.onDataChangeAdvanced?.(dataChangeAdvance.previousChangeAt, dataChangeAdvance.nextChangeAt);
                     }

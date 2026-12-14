@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { reloadAppAsync } from 'expo';
 import {
     acquireWorkspaceTransitionLock,
+    configureTaskReopenSnapshotStorage,
     createSandboxBootRequest,
     createSandboxData,
     createSandboxStorage,
@@ -75,6 +76,7 @@ export async function consumeMobileSandboxBootRequest(
 async function initializeMobileWorkspaceFromStorage(
     storage: BootRequestStorage = AsyncStorage,
 ): Promise<MobileWorkspaceBootstrap> {
+    configureTaskReopenSnapshotStorage(null);
     const request = await consumeMobileSandboxBootRequest(storage);
     if (request.settings !== null) {
         try {
