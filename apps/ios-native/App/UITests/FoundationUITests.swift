@@ -25100,9 +25100,11 @@ final class FoundationUITests: XCTestCase {
         let menuShot = XCTAttachment(screenshot: app.screenshot()); menuShot.name = "Menu while sync stalls"; menuShot.lifetime = .keepAlways; add(menuShot)
         let settings = app.buttons["menu-settings"]
         expectation(for: NSPredicate(format: "exists == true AND enabled == true"), evaluatedWith: settings)
-        waitForExpectations(timeout: 60)
+        waitForExpectations(timeout: 3)
         settings.tap()
-        XCTAssertTrue(app.buttons["settings-general"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any)["sync-waiting-notice"].firstMatch.waitForExistence(timeout: 3))
+        let settingsShot = XCTAttachment(screenshot: app.screenshot()); settingsShot.name = "Settings while sync stalls"; settingsShot.lifetime = .keepAlways; add(settingsShot)
+        XCTAssertTrue(app.buttons["settings-general"].waitForExistence(timeout: 60))
         app.terminate()
     }
 
