@@ -559,7 +559,7 @@ struct ProjectDetailScreen: View {
         }
         .disabled(model.projectAttachmentOpening)
         .accessibilityHidden(model.projectFileOpenPresentation != nil)
-        .edgeSwipeBack(allowed: { !model.projectRowAreaOverList && !ProjectDetailTopBar.backDisabled(model) }) {
+        .edgeSwipeBack(allowed: { !model.projectRowAreaOverList && !model.projectConvertPresented && !model.sectionMovePresented && !ProjectDetailTopBar.backDisabled(model) }) {
             resignProjectNotesInput()
             await model.closeProject()
         }

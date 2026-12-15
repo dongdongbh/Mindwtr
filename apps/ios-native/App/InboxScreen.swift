@@ -243,6 +243,7 @@ struct InboxScreen: View {
                     .allowsHitTesting(!model.morePresented && !model.inboxGroupPresented && !model.inboxFiltersPresented && !(model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented))
                     .accessibilityElement(children: model.menuPanelPresented ? .ignore : .contain)
                     .accessibilityHidden(model.menuPanelPresented)
+                    .environment(\.edgeSwipeBackBlocked, model.morePresented || !model.somedayPanel.isEmpty || !model.referencePanel.isEmpty || model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || !model.historyPanel.isEmpty || model.capturePresented || model.areaPickerPresented || model.taskPresented || model.inboxFiltersPresented)
                     if model.morePresented { MoreMenuSheet(model: model, palette: palette) }
                     if !model.somedayPanel.isEmpty { SomedayPanel(model: model, palette: palette) }
                     if !model.referencePanel.isEmpty { ReferencePanel(model: model, palette: palette) }
@@ -297,6 +298,7 @@ struct InboxScreen: View {
                     }
                     .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.mindSweepPresented || model.processInboxPresented)
                     .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.areaPickerPresented || model.taskPresented || model.mindSweepPresented || model.processInboxPresented)
+                    .environment(\.edgeSwipeBackBlocked, model.reviewPickerPresented || model.capturePresented || model.areaPickerPresented || model.taskPresented || model.inboxFiltersPresented)
             }
             if model.selectedSurface == .review && model.reviewPicker == .start {
                 ReviewStartPicker(model: model, palette: palette)
@@ -2610,9 +2612,35 @@ private final class TaskRowSwipePanRecognizer: UIPanGestureRecognizer {
     }
 }
 
+private struct EdgeSwipeBackBlockedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var edgeSwipeBackBlocked: Bool {
+        get { self[EdgeSwipeBackBlockedKey.self] }
+        set { self[EdgeSwipeBackBlockedKey.self] = newValue }
+    }
+}
+
 extension View {
     func edgeSwipeBack(allowed: @escaping () -> Bool, back: @escaping () async -> Void) -> some View {
         modifier(EdgeSwipeBack(allowed: allowed, back: back))
+    }
+}
+
+private enum EdgeSwipeBackMath {
+    static func clampedOffset(translationX: CGFloat, isRightToLeft: Bool) -> CGFloat {
+        let away: CGFloat = isRightToLeft ? -1 : 1
+        return away * max(0, away * translationX)
+    }
+
+    static func shouldCommit(translationX: CGFloat, velocityX: CGFloat, width: CGFloat, isRightToLeft: Bool) -> Bool {
+        guard width > 0 else { return false }
+        let away: CGFloat = isRightToLeft ? -1 : 1
+        let distance = away * translationX
+        let speed = away * velocityX
+        return distance > width / 3 || (speed > 500 && distance > 0)
     }
 }
 
@@ -2622,52 +2650,39 @@ private struct EdgeSwipeBack: ViewModifier {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.edgeSwipeBackBlocked) private var blocked
     @State private var offset: CGFloat = 0
-    @State private var width: CGFloat = 0
-    @GestureState private var legacyDrag: CGFloat = 0
-    private static let edgeWidth: CGFloat = 20
 
-    private var away: CGFloat { layoutDirection == .rightToLeft ? -1 : 1 }
+    private var isRightToLeft: Bool { layoutDirection == .rightToLeft }
+    private var edge: UIRectEdge { isRightToLeft ? .right : .left }
 
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
             content.offset(x: offset).contentShape(Rectangle())
-                .gesture(EdgeSwipeBackPan(edge: layoutDirection == .rightToLeft ? .right : .left, allowed: canGoBack,
-                                          changed: { offset = $0 }, ended: finish))
+                .gesture(EdgeSwipeBackPan(edge: edge, allowed: canGoBack,
+                                          changed: { offset = EdgeSwipeBackMath.clampedOffset(translationX: $0, isRightToLeft: isRightToLeft) },
+                                          ended: finish))
         } else {
-            content.offset(x: offset + legacyDrag).contentShape(Rectangle())
-                .background(GeometryReader { geometry in
-                    Color.clear.onAppear { width = geometry.size.width }
-                        .onChange(of: geometry.size.width) { width = $0 }
-                })
-                .simultaneousGesture(DragGesture(minimumDistance: 12, coordinateSpace: .global)
-                    .updating($legacyDrag) { value, state, _ in
-                        if startsAtEdge(value.startLocation.x) && canGoBack() {
-                            state = away * max(0, away * value.translation.width)
-                        }
-                    }
-                    .onEnded { value in
-                        guard startsAtEdge(value.startLocation.x) && canGoBack() else { return }
-                        offset = away * max(0, away * value.translation.width)
-                        finish(away * value.translation.width > width / 3
-                            || away * value.predictedEndTranslation.width > width / 2, width: width)
-                    })
+            content
+                .background(EdgeSwipeBackHost(edge: edge, allowed: canGoBack,
+                                              changed: { offset = EdgeSwipeBackMath.clampedOffset(translationX: $0, isRightToLeft: isRightToLeft) },
+                                              ended: finish)
+                    .allowsHitTesting(false))
+                .offset(x: offset)
+                .contentShape(Rectangle())
         }
     }
 
-    private func canGoBack() -> Bool { isEnabled && allowed() }
-
-    private func startsAtEdge(_ x: CGFloat) -> Bool {
-        layoutDirection == .rightToLeft ? x >= width - Self.edgeWidth : x <= Self.edgeWidth
-    }
+    private func canGoBack() -> Bool { isEnabled && !blocked && allowed() }
 
     private func finish(_ commit: Bool, width: CGFloat) {
         let motion: Animation? = reduceMotion ? nil : .easeOut(duration: 0.2)
         guard commit else {
-            withAnimation(motion) { offset = 0 }
+            if offset != 0 { withAnimation(motion) { offset = 0 } }
             return
         }
-        withAnimation(motion) { offset = offset < 0 ? -width : width }
+        let away: CGFloat = isRightToLeft ? -1 : 1
+        withAnimation(motion) { offset = away * width }
         Task { @MainActor in
             await back()
             var settle = Transaction()
@@ -2692,19 +2707,20 @@ private struct EdgeSwipeBackPan: UIGestureRecognizerRepresentable {
         return pan
     }
     func updateUIGestureRecognizer(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
-        recognizer.edges = edge
+        if recognizer.edges != edge { recognizer.edges = edge }
         context.coordinator.allowed = allowed
     }
     func handleUIGestureRecognizerAction(_ recognizer: UIScreenEdgePanGestureRecognizer, context: Context) {
+        let isRightToLeft = edge == .right
         switch recognizer.state {
-        case .changed:
+        case .began, .changed:
             if let translation = context.converter.localTranslation { changed(translation.x) }
         case .ended:
             let width = recognizer.view?.bounds.width ?? 0
-            let away: CGFloat = edge == .right ? -1 : 1
-            let distance = away * recognizer.translation(in: recognizer.view).x
-            let speed = away * recognizer.velocity(in: recognizer.view).x
-            ended(distance > width / 3 || (speed > 500 && distance > 0), width)
+            let translationX = recognizer.translation(in: recognizer.view).x
+            let velocityX = recognizer.velocity(in: recognizer.view).x
+            ended(EdgeSwipeBackMath.shouldCommit(translationX: translationX, velocityX: velocityX,
+                                                 width: width, isRightToLeft: isRightToLeft), width)
         case .cancelled, .failed:
             ended(false, 0)
         default:
@@ -2719,6 +2735,151 @@ private struct EdgeSwipeBackPan: UIGestureRecognizerRepresentable {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                                shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
             other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
+        }
+    }
+}
+
+private struct EdgeSwipeBackHost: UIViewRepresentable {
+    let edge: UIRectEdge
+    let allowed: () -> Bool
+    let changed: (CGFloat) -> Void
+    let ended: (Bool, CGFloat) -> Void
+
+    func makeUIView(context: Context) -> AnchorView { AnchorView(frame: .zero) }
+    func updateUIView(_ view: AnchorView, context: Context) {
+        view.configure(edge: edge, allowed: allowed, changed: changed, ended: ended)
+    }
+    static func dismantleUIView(_ view: AnchorView, coordinator: ()) { view.detach() }
+
+    final class AnchorView: UIView, UIGestureRecognizerDelegate {
+        private weak var hostView: UIView?
+        private var recognizer: UIScreenEdgePanGestureRecognizer?
+        private var edge: UIRectEdge = .left
+        private var allowed: () -> Bool = { false }
+        private var changed: (CGFloat) -> Void = { _ in }
+        private var ended: (Bool, CGFloat) -> Void = { _, _ in }
+        private var detached = false
+        private var tracking = false
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            backgroundColor = .clear
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        func configure(edge: UIRectEdge, allowed: @escaping () -> Bool,
+                       changed: @escaping (CGFloat) -> Void, ended: @escaping (Bool, CGFloat) -> Void) {
+            detached = false
+            self.edge = edge
+            self.allowed = allowed
+            self.changed = changed
+            self.ended = ended
+            if let existing = recognizer, existing.edges != edge { existing.edges = edge }
+            attachIfNeeded()
+        }
+
+        override func didMoveToSuperview() { super.didMoveToSuperview(); attachIfNeeded() }
+        override func didMoveToWindow() { super.didMoveToWindow(); attachIfNeeded() }
+
+        func detach() {
+            detached = true
+            tracking = false
+            removeRecognizer()
+        }
+
+        private func owningViewController() -> UIViewController? {
+            var responder: UIResponder? = next
+            while let current = responder {
+                if let controller = current as? UIViewController { return controller }
+                responder = current.next
+            }
+            return nil
+        }
+
+        private func resolveHostView() -> UIView? {
+            if let view = owningViewController()?.view { return view }
+            var ancestor = superview
+            var top: UIView?
+            while let candidate = ancestor {
+                if candidate is UIWindow { break }
+                top = candidate
+                ancestor = candidate.superview
+            }
+            return top
+        }
+
+        private func attachIfNeeded() {
+            guard !detached, window != nil, let target = resolveHostView() else {
+                removeRecognizer()
+                return
+            }
+            if hostView === target, let existing = recognizer {
+                if existing.edges != edge { existing.edges = edge }
+                return
+            }
+            removeRecognizer()
+            let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
+            pan.edges = edge
+            pan.delegate = self
+            target.addGestureRecognizer(pan)
+            hostView = target
+            recognizer = pan
+        }
+
+        private func removeRecognizer() {
+            if let pan = recognizer {
+                pan.delegate = nil
+                pan.removeTarget(self, action: nil)
+                pan.view?.removeGestureRecognizer(pan)
+            }
+            recognizer = nil
+            hostView = nil
+        }
+
+        private func canRecognize() -> Bool {
+            !detached && window != nil && owningViewController()?.presentedViewController == nil && allowed()
+        }
+
+        @objc private func handlePan(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+            let view = recognizer.view
+            let rawX = recognizer.translation(in: view).x
+            switch recognizer.state {
+            case .began, .changed:
+                tracking = true
+                changed(rawX)
+            case .ended:
+                guard tracking else { return }
+                tracking = false
+                let width = view?.bounds.width ?? 0
+                let velocityX = recognizer.velocity(in: view).x
+                let commit = EdgeSwipeBackMath.shouldCommit(
+                    translationX: rawX, velocityX: velocityX, width: width, isRightToLeft: edge == .right
+                )
+                ended(commit, width)
+            case .cancelled, .failed:
+                guard tracking else { return }
+                tracking = false
+                ended(false, 0)
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            canRecognize()
+        }
+
+        override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            if gestureRecognizer === recognizer { return canRecognize() }
+            return super.gestureRecognizerShouldBegin(gestureRecognizer)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            guard canRecognize() else { return false }
+            return other is UIPanGestureRecognizer && !(other is UIScreenEdgePanGestureRecognizer)
         }
     }
 }
