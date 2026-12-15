@@ -324,7 +324,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'itemsAtTop', 'desktopWindow', 'desktopPointer',
     'writer',
     'rule', 'monthCount',
-    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows',
+    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved',
 ];
 
 describe('release diagnostics field names', () => {

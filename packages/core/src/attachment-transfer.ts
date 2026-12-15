@@ -9,6 +9,7 @@ import {
 import { computeSha256Hex, isSha256Hex } from './attachment-hash';
 import { globalProgressTracker } from './attachment-progress';
 import { MAX_DOWNLOAD_BYTES } from './http-utils';
+import { logInfo } from './logger';
 import type { AppData, Attachment, AttachmentSettings } from './types';
 
 type PendingRemoteAttachmentDeleteEntry = NonNullable<AttachmentSettings['pendingRemoteDeletes']>[number];
@@ -157,15 +158,11 @@ export const reportProgress = (
 
 export const collectAttachmentsById = (appData: AppData): Map<string, Attachment> => {
     const attachmentsById = new Map<string, Attachment>();
-    for (const task of appData.tasks) {
-        if (task.deletedAt) continue;
-        for (const attachment of task.attachments || []) {
-            attachmentsById.set(attachment.id, attachment);
-        }
-    }
-    for (const project of appData.projects) {
-        if (project.deletedAt) continue;
-        for (const attachment of project.attachments || []) {
+    for (const owner of [...appData.tasks, ...appData.projects]) {
+        if (owner.deletedAt) continue;
+        for (const attachment of owner.attachments || []) {
+            const collected = attachmentsById.get(attachment.id);
+            if (attachment.deletedAt && collected && !collected.deletedAt) continue;
             attachmentsById.set(attachment.id, attachment);
         }
     }
@@ -314,18 +311,20 @@ export const applyAttachmentPatches = (
 ): AppData => {
     if (patches.size === 0) return appData;
     let changed = false;
+    const patchFor = (attachment: Attachment): Attachment | undefined => {
+        const patch = patches.get(attachment.id);
+        return patch && (patch.deletedAt || !attachment.deletedAt) ? patch : undefined;
+    };
     const patchOwners = <T extends { deletedAt?: string; attachments?: Attachment[] }>(items: T[]): T[] => {
         let itemsChanged = false;
         const next = items.map((owner) => {
-            if (owner.deletedAt || !owner.attachments?.some((attachment) => patches.has(attachment.id))) {
+            if (owner.deletedAt || !owner.attachments?.some(patchFor)) {
                 return owner;
             }
             itemsChanged = true;
             return {
                 ...owner,
-                attachments: owner.attachments.map(
-                    (attachment) => patches.get(attachment.id) ?? attachment,
-                ),
+                attachments: owner.attachments.map((attachment) => patchFor(attachment) ?? attachment),
             };
         });
         if (itemsChanged) changed = true;
@@ -333,6 +332,16 @@ export const applyAttachmentPatches = (
     };
     const tasks = patchOwners(appData.tasks);
     const projects = patchOwners(appData.projects);
+    const keptRemoved = [...appData.tasks, ...appData.projects].reduce((count, owner) => count + (owner.deletedAt ? 0
+        : (owner.attachments ?? []).filter((attachment) => patches.has(attachment.id) && !patchFor(attachment)).length), 0);
+    if (keptRemoved > 0) {
+        try {
+            logInfo('Attachment update skipped a removed copy that shares its id', {
+                scope: 'transfer', category: 'storage', force: true,
+                context: { releaseCheck: 'v1.4.1/attachment-patch-keeps-removed-copy', keptRemoved },
+            });
+        } catch { }
+    }
     return changed ? { ...appData, tasks, projects } : appData;
 };
 

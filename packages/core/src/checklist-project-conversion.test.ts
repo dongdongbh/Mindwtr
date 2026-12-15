@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from './logger';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { checklistProjectBlockReason, prepareChecklistProjectConversion, type ProjectConversionOptions } from './checklist-project-conversion';
-import { runAttachmentCleanupLifecycle, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
+import { markMissingLocalAttachmentFiles, runAttachmentCleanupLifecycle, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
+import { applyAttachmentPatches, collectAttachmentsById } from './attachment-transfer';
 import { prepareNativeAttachmentCleanupWitness } from './native-attachment-cleanup';
 import { mergeAppDataWithStats } from './sync';
 import type { AppData, Attachment, Task } from './types';
@@ -298,11 +299,39 @@ describe('task to project review fixes', () => {
         await useTaskStore.getState().restoreTask('source');
         const now = new Date().toISOString();
         await useTaskStore.getState().updateTask('source', { attachments: [{ ...file, deletedAt: now, updatedAt: now }] });
+        const info = vi.spyOn(logger, 'logInfo');
         const cleaned = await cleanup(await snapshot());
+        await cleanup((await cleanup(cleaned.data)).data);
+        expect(info.mock.calls.filter(([message]) => message === 'Attachment cleanup kept a row that shares a cleaned id')
+            .map(([, options]) => options?.context)).toEqual([{ releaseCheck: 'v1.4.1/attachment-cleanup-shared-id', keptRows: 1 }]);
+        info.mockRestore();
         expect(cleaned.local).toEqual([]);
         expect(cleaned.remote).toEqual([]);
         expect(cleaned.data.projects[0].attachments?.[0]).toMatchObject({ uri: file.uri, localStatus: 'available' });
         expect(cleaned.data.projects[0].attachments?.[0].deletedAt).toBeUndefined();
+    });
+    it('keeps the restored item\'s removed copy removed when the project copy is uploaded, downloaded or found missing', async () => {
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        await useTaskStore.getState().restoreTask('source');
+        const now = new Date().toISOString();
+        const removed = { ...file, deletedAt: now, updatedAt: now };
+        await useTaskStore.getState().updateTask('source', { attachments: [removed] });
+        const data = await snapshot();
+        const taskCopy = (next: AppData) => next.tasks.find(task => task.id === 'source')!.attachments;
+        expect(collectAttachmentsById(data).get(file.id)).toEqual(file);
+        const reversed = { ...data, projects: data.projects.map(project => ({ ...project, attachments: [removed] })),
+            tasks: data.tasks.map(task => task.id === 'source' ? { ...task, attachments: [file] } : task) };
+        expect(collectAttachmentsById(reversed).get(file.id)).toEqual(file);
+        const info = vi.spyOn(logger, 'logInfo');
+        const uploaded = applyAttachmentPatches(data, new Map([[file.id, { ...file, cloudKey: 'attachments/att1-v2.pdf' }]]));
+        expect(info.mock.calls.filter(([message]) => message === 'Attachment update skipped a removed copy that shares its id')
+            .map(([, options]) => options?.context)).toEqual([{ releaseCheck: 'v1.4.1/attachment-patch-keeps-removed-copy', keptRemoved: 1 }]);
+        info.mockRestore();
+        expect(taskCopy(uploaded)).toEqual([removed]);
+        expect(uploaded.projects[0].attachments).toEqual([{ ...file, cloudKey: 'attachments/att1-v2.pdf' }]);
+        const missing = await markMissingLocalAttachmentFiles(data, async () => 'confirmed-not-found');
+        expect(taskCopy(missing)).toEqual([removed]);
+        expect(missing.projects[0].attachments).toEqual([{ ...file, localStatus: 'missing' }]);
     });
     it('deletes the shared file only when both rows are gone; the native path waits until one row is left', async () => {
         const command = await convertItem(inboxItem(), inboxOptions(['Call']));

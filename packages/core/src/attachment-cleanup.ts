@@ -389,9 +389,13 @@ export function applyAttachmentCleanupResult(appData: AppData, result: Attachmen
         }
         return next;
     };
-    const keptRows = [...appData.tasks, ...appData.projects].reduce((count, parent) => count
+    const parents = [...appData.tasks, ...appData.projects];
+    const newlyMissingIds = new Set(parents.flatMap((parent) => (parent.attachments ?? [])
+        .filter((attachment) => attachment.deletedAt && processedFileTombstoneIds.has(attachment.id) && attachment.localStatus !== 'missing')
+        .map((attachment) => attachment.id)));
+    const keptRows = parents.reduce((count, parent) => count
         + (parent.attachments ?? []).filter((attachment) => (!parent.purgedAt && removableIds.has(attachment.id))
-            || (!attachment.deletedAt && processedFileTombstoneIds.has(attachment.id))).length, 0);
+            || (!attachment.deletedAt && newlyMissingIds.has(attachment.id))).length, 0);
     if (keptRows > 0) {
         try {
             logInfo('Attachment cleanup kept a row that shares a cleaned id', {
