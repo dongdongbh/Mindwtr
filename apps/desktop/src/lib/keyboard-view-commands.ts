@@ -74,6 +74,7 @@ export function foldAllSections(action: 'open' | 'close'): boolean {
 }
 
 export function focusFoldToggleWhenMounted(key: string, attempts = 8): void {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
     const toggle = foldToggles().find((candidate) => candidate.dataset.foldToggle === key);
     if (toggle) {
         toggle.focus();

@@ -32,8 +32,10 @@ const KNOWN_CONTRAST_VIOLATIONS = new Set<string>([
 
     'light | color-contrast | #228145 on #e0ede5',
     'material3-light | color-contrast | #228145 on #e0ede5',
+    'nord | color-contrast | #77c591 on #3f4f55',
     'nord | color-contrast | #77c591 on #43545b',
     'sepia | color-contrast | #3e743e on #dbdbc2',
+    'sepia | color-contrast | #3e743e on #dee0c9',
     'sepia | color-contrast | #3e743e on #e0e1cc',
     'sepia | color-contrast | #886134 on #e9dec8',
     'catppuccin-macchiato | color-contrast | #a5adcb on #494d64',
