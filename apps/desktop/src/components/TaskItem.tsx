@@ -3,7 +3,9 @@ import { taskDraftToUpdatePatch } from '@mindwtr/core/task-draft';
 import { TaskProjectConversionDialog } from './TaskProjectConversionDialog';
 import { useState, memo, useEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
 import {
+    applyTaskChecklistEdit,
     checklistProjectBlockReason,
+    generateUUID,
     prepareChecklistProjectConversion,
     DEFAULT_PROJECT_COLOR,
     Task,
@@ -458,6 +460,33 @@ export const TaskItem = memo(function TaskItem({
             };
         });
     }, [effectiveReadOnly, task.checklist, task.id]);
+    const handleAddChecklistItem = useCallback((title: string) => {
+        if (effectiveReadOnly) return;
+        void updateTaskFromLatest(task.id, (latest) => {
+            const edited = applyTaskChecklistEdit(
+                latest.checklist,
+                { kind: 'append', title },
+                { newId: generateUUID },
+            );
+            if (!edited) return null;
+            return { checklist: edited.checklist };
+        });
+    }, [effectiveReadOnly, task.id]);
+    const handleDeleteChecklistItem = useCallback((itemId: string) => {
+        if (effectiveReadOnly) return;
+        void updateTaskFromLatest(task.id, (latest) => {
+            const checklist = latest.checklist || [];
+            const index = checklist.findIndex((item) => item.id === itemId);
+            if (index < 0) return null;
+            const edited = applyTaskChecklistEdit(
+                checklist,
+                { kind: 'remove', index },
+                { newId: generateUUID },
+            );
+            if (!edited) return null;
+            return { checklist: edited.checklist };
+        });
+    }, [effectiveReadOnly, task.id]);
     const recurrence = useTaskItemRecurrence({
         task,
         draft,
@@ -1559,9 +1588,14 @@ export const TaskItem = memo(function TaskItem({
         onOpenContextToken: handleOpenContextToken,
         openAttachment,
         onToggleChecklistItem: handleToggleChecklistItem,
+        onAddChecklistItem: effectiveReadOnly ? undefined : handleAddChecklistItem,
+        onDeleteChecklistItem: effectiveReadOnly ? undefined : handleDeleteChecklistItem,
         focusToggle: effectiveFocusToggle,
         pomodoroQuickStart,
     }), [
+        effectiveReadOnly,
+        handleAddChecklistItem,
+        handleDeleteChecklistItem,
         handleDeleteTask,
         handleDuplicateTask,
         effectiveFocusToggle,

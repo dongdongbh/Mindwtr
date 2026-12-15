@@ -1,4 +1,4 @@
-import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, XCircle } from 'lucide-react';
+import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, X, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
 import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
@@ -34,6 +34,8 @@ interface TaskItemDisplayActions {
     onOpenContextToken?: (token: string) => void;
     openAttachment: (attachment: Attachment) => void;
     onToggleChecklistItem?: (index: number) => void;
+    onAddChecklistItem?: (title: string) => void;
+    onDeleteChecklistItem?: (itemId: string) => void;
     focusToggle?: {
         isFocused: boolean;
         canToggle: boolean;
@@ -170,9 +172,26 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         onOpenContextToken,
         openAttachment,
         onToggleChecklistItem,
+        onAddChecklistItem,
+        onDeleteChecklistItem,
         focusToggle,
         pomodoroQuickStart,
     } = actions;
+    const [keepChecklistVisibleAfterClear, setKeepChecklistVisibleAfterClear] = useState(false);
+    const [newChecklistItemTitle, setNewChecklistItemTitle] = useState('');
+    const newChecklistInputRef = useRef<HTMLInputElement | null>(null);
+    useEffect(() => {
+        if (!isViewOpen) {
+            setKeepChecklistVisibleAfterClear(false);
+            setNewChecklistItemTitle('');
+        }
+    }, [isViewOpen, task.id]);
+    const checklistItems = task.checklist || [];
+    const canAddChecklistItem = !readOnly && Boolean(onAddChecklistItem);
+    const canDeleteChecklistItem = !readOnly && Boolean(onDeleteChecklistItem);
+    const showChecklistSection = checklistItems.length > 0 || (keepChecklistVisibleAfterClear && canAddChecklistItem);
+    const addChecklistItemLabel = tFallback(t, 'taskEdit.addItem', 'Add Item');
+    const deleteChecklistItemLabel = tFallback(t, 'common.delete', 'Delete');
     const pomodoroQuickStartTitle = pomodoroQuickStart
         ? tFallback(t, 'pomodoro.startForTask', 'Start focus session')
             + (pomodoroQuickStart.sessionCount > 0
@@ -1213,16 +1232,18 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             )}
                             {hasMetadata && renderMetadataRow("gap-3 mt-2", true)}
 
-                            {(task.checklist || []).length > 0 && (
+                            {showChecklistSection && (
                                 <div
                                     className="mt-3 space-y-1 pl-1"
                                     onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onDoubleClick={(e) => e.stopPropagation()}
                                 >
-                                    {(task.checklist || []).map((item, index) => (
+                                    {checklistItems.map((item, index) => (
                                         <div
                                             key={item.id || index}
                                             className={cn(
-                                                "w-full flex items-start gap-2 text-left text-xs text-muted-foreground rounded px-1.5 py-1 hover:bg-muted/60 transition-colors",
+                                                "group/checklist-item w-full flex items-start gap-2 text-left text-xs text-muted-foreground rounded px-1.5 py-1 hover:bg-muted/60 transition-colors",
                                                 readOnly ? "hover:bg-transparent" : "cursor-pointer"
                                             )}
                                             onClick={(event) => {
@@ -1256,10 +1277,66 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             </button>
                                             <InlineMarkdown
                                                 markdown={item.title}
-                                                className={cn("min-w-0 [overflow-wrap:anywhere]", item.isCompleted && "line-through")}
+                                                className={cn("min-w-0 flex-1 [overflow-wrap:anywhere]", item.isCompleted && "line-through")}
                                             />
+                                            {canDeleteChecklistItem && item.id && (
+                                                <button
+                                                    type="button"
+                                                    onPointerDown={(event) => event.stopPropagation()}
+                                                    onClick={(event) => {
+                                                        event.stopPropagation();
+                                                        setKeepChecklistVisibleAfterClear(true);
+                                                        onDeleteChecklistItem?.(item.id);
+                                                    }}
+                                                    aria-label={`${deleteChecklistItemLabel}: ${item.title}`}
+                                                    title={deleteChecklistItemLabel}
+                                                    className="shrink-0 ml-auto flex h-4 w-4 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover/checklist-item:opacity-100 group-focus-within/checklist-item:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                                >
+                                                    <X className="h-3 w-3" aria-hidden="true" />
+                                                </button>
+                                            )}
                                         </div>
                                     ))}
+                                    {canAddChecklistItem && (
+                                        <div
+                                            className="flex items-center gap-2 rounded px-1.5 py-1"
+                                            onPointerDown={(event) => event.stopPropagation()}
+                                            onClick={(event) => event.stopPropagation()}
+                                        >
+                                            <span
+                                                className="w-3 h-3 shrink-0 border border-dashed border-muted-foreground/50 rounded"
+                                                aria-hidden="true"
+                                            />
+                                            <input
+                                                ref={newChecklistInputRef}
+                                                type="text"
+                                                value={newChecklistItemTitle}
+                                                onChange={(event) => setNewChecklistItemTitle(event.target.value)}
+                                                onPointerDown={(event) => event.stopPropagation()}
+                                                onClick={(event) => event.stopPropagation()}
+                                                onKeyDown={(event) => {
+                                                    event.stopPropagation();
+                                                    if (isImeComposing(event)) return;
+                                                    if (event.key === 'Escape') {
+                                                        event.preventDefault();
+                                                        event.currentTarget.blur();
+                                                        return;
+                                                    }
+                                                    if (event.key === 'Enter') {
+                                                        event.preventDefault();
+                                                        const trimmed = newChecklistItemTitle.trim();
+                                                        if (!trimmed) return;
+                                                        onAddChecklistItem?.(trimmed);
+                                                        setNewChecklistItemTitle('');
+                                                        newChecklistInputRef.current?.focus();
+                                                    }
+                                                }}
+                                                placeholder={addChecklistItemLabel}
+                                                aria-label={addChecklistItemLabel}
+                                                className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </div>

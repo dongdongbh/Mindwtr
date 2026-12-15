@@ -3472,4 +3472,47 @@ describe('TaskItem', () => {
 
         expect(commits.length).toBeGreaterThan(1);
     });
+
+    it('adds and deletes checklist items inline in an expanded task row via core checklist edits (#1302)', async () => {
+        const task: Task = {
+            ...mockTask,
+            id: 'inline-checklist-task',
+            title: 'Weekly groceries',
+            status: 'next',
+            checklist: [
+                { id: 'c-1', title: 'Apples', isCompleted: false },
+                { id: 'c-2', title: 'Bread', isCompleted: false },
+            ],
+        };
+        act(() => {
+            useTaskStore.setState({
+                tasks: [task],
+                _allTasks: [task],
+                _tasksById: new Map([[task.id, task]]),
+            });
+            useUiStore.setState({ expandedTaskIds: { [task.id]: true } });
+        });
+
+        const view = render(<LanguageProvider><TaskItem task={task} /></LanguageProvider>);
+
+        const addInput = view.getByRole('textbox', { name: 'Add Item' }) as HTMLInputElement;
+        addInput.focus();
+        fireEvent.change(addInput, { target: { value: '  Coffee  ' } });
+        fireEvent.keyDown(addInput, { key: 'Enter' });
+
+        await waitFor(() => {
+            const latest = useTaskStore.getState()._allTasks.find((item) => item.id === task.id);
+            expect(latest?.checklist?.map((item) => item.title)).toEqual(['Apples', 'Bread', 'Coffee']);
+        });
+        expect(document.activeElement).toBe(addInput);
+
+        const afterAdd = useTaskStore.getState()._allTasks.find((item) => item.id === task.id)!;
+        view.rerender(<LanguageProvider><TaskItem task={afterAdd} /></LanguageProvider>);
+
+        fireEvent.click(view.getByRole('button', { name: 'Delete: Bread' }));
+        await waitFor(() => {
+            const latest = useTaskStore.getState()._allTasks.find((item) => item.id === task.id);
+            expect(latest?.checklist?.map((item) => item.title)).toEqual(['Apples', 'Coffee']);
+        });
+    });
 });

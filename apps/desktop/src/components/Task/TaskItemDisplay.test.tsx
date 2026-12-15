@@ -2262,4 +2262,174 @@ describe('TaskItemDisplay', () => {
         expect(referenceChecklist.queryByText('1/2')).not.toBeInTheDocument();
         referenceChecklist.unmount();
     });
+
+    it('adds trimmed inline checklist items on Enter, keeps focus, ignores IME composing, and blurs on Escape (#1302)', () => {
+        const onAddChecklistItem = vi.fn();
+        const onToggleView = vi.fn();
+        const onToggleSelect = vi.fn();
+        const checklistTask: Task = {
+            ...baseTask,
+            status: 'next',
+            checklist: [{ id: 'item-1', title: 'Pack charger', isCompleted: false }],
+        };
+        const { getByRole } = render(
+            <LanguageProvider>
+                <TaskItemDisplay
+                    task={checklistTask}
+                    language="en"
+                    selectionMode={false}
+                    isViewOpen
+                    actions={{
+                        onToggleSelect,
+                        onToggleView,
+                        onEdit: vi.fn(),
+                        onDelete: vi.fn(),
+                        onDuplicate: vi.fn(),
+                        onStatusChange: vi.fn(),
+                        openAttachment: vi.fn(),
+                        onToggleChecklistItem: vi.fn(),
+                        onAddChecklistItem,
+                        onDeleteChecklistItem: vi.fn(),
+                    }}
+                    visibleAttachments={[]}
+                    recurrenceRule=""
+                    recurrenceStrategy="strict"
+                    prioritiesEnabled={false}
+                    timeEstimatesEnabled={false}
+                    isStagnant={false}
+                    showQuickDone={false}
+                    readOnly={false}
+                    t={(key: string) => key}
+                />
+            </LanguageProvider>
+        );
+
+        const input = getByRole('textbox', { name: 'Add Item' }) as HTMLInputElement;
+        fireEvent.pointerDown(input);
+        fireEvent.click(input);
+        input.focus();
+        expect(onToggleView).not.toHaveBeenCalled();
+        expect(onToggleSelect).not.toHaveBeenCalled();
+
+        fireEvent.change(input, { target: { value: '   ' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onAddChecklistItem).not.toHaveBeenCalled();
+
+        fireEvent.change(input, { target: { value: '  Buy milk  ' } });
+        fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+        expect(onAddChecklistItem).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(onAddChecklistItem).toHaveBeenCalledTimes(1);
+        expect(onAddChecklistItem).toHaveBeenCalledWith('Buy milk');
+        expect(input.value).toBe('');
+        expect(document.activeElement).toBe(input);
+
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(document.activeElement).not.toBe(input);
+    });
+
+    it('deletes the clicked checklist item by id and keeps the checklist section visible for the current expansion after clearing the last item (#1302)', () => {
+        const onDeleteChecklistItem = vi.fn();
+        const onToggleChecklistItem = vi.fn();
+        const onToggleView = vi.fn();
+        const taskWithTwo: Task = {
+            ...baseTask,
+            status: 'next',
+            checklist: [
+                { id: 'item-1', title: 'First step', isCompleted: false },
+                { id: 'item-2', title: 'Second step', isCompleted: false },
+            ],
+        };
+        const renderRow = (task: Task, isViewOpen = true) => (
+            <LanguageProvider>
+                <TaskItemDisplay
+                    task={task}
+                    language="en"
+                    selectionMode={false}
+                    isViewOpen={isViewOpen}
+                    actions={{
+                        onToggleView,
+                        onEdit: vi.fn(),
+                        onDelete: vi.fn(),
+                        onDuplicate: vi.fn(),
+                        onStatusChange: vi.fn(),
+                        openAttachment: vi.fn(),
+                        onToggleChecklistItem,
+                        onAddChecklistItem: vi.fn(),
+                        onDeleteChecklistItem,
+                    }}
+                    visibleAttachments={[]}
+                    recurrenceRule=""
+                    recurrenceStrategy="strict"
+                    prioritiesEnabled={false}
+                    timeEstimatesEnabled={false}
+                    isStagnant={false}
+                    showQuickDone={false}
+                    readOnly={false}
+                    t={(key: string) => key}
+                />
+            </LanguageProvider>
+        );
+
+        const view = render(renderRow(taskWithTwo, true));
+        fireEvent.click(view.getByRole('button', { name: 'Delete: Second step' }));
+        expect(onDeleteChecklistItem).toHaveBeenCalledWith('item-2');
+        expect(onToggleChecklistItem).not.toHaveBeenCalled();
+        expect(onToggleView).not.toHaveBeenCalled();
+
+        const taskWithOne: Task = { ...baseTask, status: 'next', checklist: [taskWithTwo.checklist![0]] };
+        view.rerender(renderRow(taskWithOne, true));
+        fireEvent.click(view.getByRole('button', { name: 'Delete: First step' }));
+        expect(onDeleteChecklistItem).toHaveBeenCalledWith('item-1');
+
+        const taskWithNone: Task = { ...baseTask, status: 'next', checklist: [] };
+        view.rerender(renderRow(taskWithNone, true));
+        expect(view.getByRole('textbox', { name: 'Add Item' })).toBeInTheDocument();
+
+        view.rerender(renderRow(taskWithNone, false));
+        view.rerender(renderRow(taskWithNone, true));
+        expect(view.queryByRole('textbox', { name: 'Add Item' })).not.toBeInTheDocument();
+    });
+
+    it('hides inline checklist add and delete controls when readOnly is true (#1302)', () => {
+        const checklistTask: Task = {
+            ...baseTask,
+            status: 'next',
+            checklist: [{ id: 'item-1', title: 'Read-only step', isCompleted: false }],
+        };
+        const { queryByRole } = render(
+            <LanguageProvider>
+                <TaskItemDisplay
+                    task={checklistTask}
+                    language="en"
+                    selectionMode={false}
+                    isViewOpen
+                    actions={{
+                        onToggleView: vi.fn(),
+                        onEdit: vi.fn(),
+                        onDelete: vi.fn(),
+                        onDuplicate: vi.fn(),
+                        onStatusChange: vi.fn(),
+                        openAttachment: vi.fn(),
+                        onToggleChecklistItem: vi.fn(),
+                        onAddChecklistItem: vi.fn(),
+                        onDeleteChecklistItem: vi.fn(),
+                    }}
+                    visibleAttachments={[]}
+                    recurrenceRule=""
+                    recurrenceStrategy="strict"
+                    prioritiesEnabled={false}
+                    timeEstimatesEnabled={false}
+                    isStagnant={false}
+                    showQuickDone={false}
+                    readOnly
+                    t={(key: string) => key}
+                />
+            </LanguageProvider>
+        );
+
+        expect(queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+        expect(queryByRole('textbox', { name: 'Add Item' })).not.toBeInTheDocument();
+    });
 });
