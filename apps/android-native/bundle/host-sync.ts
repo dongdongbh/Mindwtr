@@ -39,6 +39,7 @@ import {
     getSyncConflictCount,
     isLikelyOfflineSyncError,
     loadWebDavSyncConfig,
+    logInfo,
     nameNotifyListener,
     normalizeExternalCalendarColor,
     normalizeCloudProvider,
@@ -131,16 +132,39 @@ const unavailableCipher = (): never => {
 };
 
 
+let loggedNativeBase64 = false;
+
+const logNativeBase64Once = () => {
+    if (loggedNativeBase64) return;
+    const mode = (globalThis as { __mindwtrBase64Backend?: unknown }).__mindwtrBase64Backend;
+    if (mode !== 'engine' && mode !== 'bridge' && mode !== 'js') return;
+    loggedNativeBase64 = true;
+    logInfo('Native base64 crypto bridge ran', {
+        scope: 'sync',
+        force: true,
+        context: {
+            releaseCheck: 'v1.4.1/native-base64',
+            mode,
+        },
+    });
+};
+
 export const createHostSyncCrypto = (call: HostCryptoCall | undefined): SyncCryptoPrimitives => {
     if (!call) {
         return { argon2id: async () => unavailableCipher(), aesGcmSeal: async () => unavailableCipher(), aesGcmOpen: async () => unavailableCipher(), randomBytes: () => unavailableCipher() };
     }
     return {
         argon2id: (pass, salt, params, dkLen) => call({ op: 'argon2id', pass, salt, m: params.mKib, t: params.t, p: params.p, dkLen }),
-        aesGcmSeal: (key, nonce, plaintext, aad) => call({ op: 'aesGcmSeal', key, nonce, data: plaintext, aad }),
+        aesGcmSeal: async (key, nonce, plaintext, aad) => {
+            const sealed = await call({ op: 'aesGcmSeal', key, nonce, data: plaintext, aad });
+            logNativeBase64Once();
+            return sealed;
+        },
         aesGcmOpen: async (key, nonce, ctAndTag, aad) => {
             try {
-                return await call({ op: 'aesGcmOpen', key, nonce, data: ctAndTag, aad });
+                const opened = await call({ op: 'aesGcmOpen', key, nonce, data: ctAndTag, aad });
+                logNativeBase64Once();
+                return opened;
             } catch (error) {
                 if ((error as { code?: unknown } | null)?.code === 'auth') throw new SyncCryptoAuthError();
                 throw error;

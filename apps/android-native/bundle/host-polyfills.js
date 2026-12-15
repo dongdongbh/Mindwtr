@@ -527,7 +527,13 @@
 
     var BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
     var base64Codes = null;
-    var toBase64 = function (bytes) {
+    var hasEngineToBase64 = typeof Uint8Array === 'function' && typeof Uint8Array.prototype.toBase64 === 'function';
+    var hasEngineFromBase64 = typeof Uint8Array === 'function' && typeof Uint8Array.fromBase64 === 'function';
+    var hasBridgeBase64 = function () {
+        var bridge = global.__mindwtrNative;
+        return !!(bridge && typeof bridge.base64Encode === 'function' && typeof bridge.base64Decode === 'function');
+    };
+    var toBase64Js = function (bytes) {
         var parts = [];
         var chunk = '';
         for (var i = 0; i < bytes.length; i += 3) {
@@ -539,10 +545,26 @@
         parts.push(chunk);
         return parts.join('');
     };
+    var toBase64 = function (bytes) {
+        if (hasEngineToBase64 && bytes instanceof Uint8Array) {
+            global.__mindwtrBase64Backend = 'engine';
+            return bytes.toBase64();
+        }
+        if (hasBridgeBase64()) {
+            var buffer = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
+                ? bytes.buffer
+                : bytes.slice().buffer;
+            var encoded = hostCall(native().base64Encode(buffer));
+            if (typeof encoded === 'string') {
+                global.__mindwtrBase64Backend = 'bridge';
+                return encoded;
+            }
+        }
+        global.__mindwtrBase64Backend = 'js';
+        return toBase64Js(bytes);
+    };
 
-    var fromBase64 = function (text) {
-        var unreadable = function () { return new TypeError('Network request failed: the host sent an unreadable body'); };
-        if (typeof text !== 'string' || text.length % 4 !== 0) throw unreadable();
+    var fromBase64Js = function (text, unreadable) {
         if (!base64Codes) {
             base64Codes = new Uint8Array(128).fill(255);
             for (var c = 0; c < 64; c += 1) base64Codes[BASE64.charCodeAt(c)] = c;
@@ -569,6 +591,41 @@
             if (j < bytes.length) bytes[j++] = n & 255;
         }
         return bytes;
+    };
+    var fromBase64 = function (text) {
+        var unreadable = function () { return new TypeError('Network request failed: the host sent an unreadable body'); };
+        if (typeof text !== 'string' || text.length % 4 !== 0) throw unreadable();
+        if (text.length === 0) {
+            global.__mindwtrBase64Backend = hasEngineFromBase64 ? 'engine' : hasBridgeBase64() ? 'bridge' : 'js';
+            return new Uint8Array(0);
+        }
+        var padding = text.charAt(text.length - 1) === '=' ? (text.charAt(text.length - 2) === '=' ? 2 : 1) : 0;
+        var firstPad = text.indexOf('=');
+        if (firstPad >= 0 && firstPad < text.length - padding) throw unreadable();
+        var expectedLen = (text.length / 4) * 3 - padding;
+        if (hasEngineFromBase64) {
+            var decoded;
+            try { decoded = Uint8Array.fromBase64(text); } catch (_error) { throw unreadable(); }
+            if (!(decoded instanceof Uint8Array) || decoded.length !== expectedLen) throw unreadable();
+            global.__mindwtrBase64Backend = 'engine';
+            return decoded;
+        }
+        if (hasBridgeBase64()) {
+            var raw;
+            try { raw = hostCall(native().base64Decode(text)); } catch (_error) { throw unreadable(); }
+            var out = raw instanceof Uint8Array
+                ? raw
+                : ArrayBuffer.isView(raw)
+                    ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+                    : (raw instanceof ArrayBuffer || Object.prototype.toString.call(raw) === '[object ArrayBuffer]')
+                        ? new Uint8Array(raw)
+                        : null;
+            if (!out || out.length !== expectedLen) throw unreadable();
+            global.__mindwtrBase64Backend = 'bridge';
+            return out;
+        }
+        global.__mindwtrBase64Backend = 'js';
+        return fromBase64Js(text, unreadable);
     };
     var bytesOf = function (body) {
         if (body instanceof ArrayBuffer) return new Uint8Array(body);
@@ -1107,7 +1164,10 @@
                     payload[key] = ArrayBuffer.isView(value) ? toBase64(bytesOf(value)) : value;
                 }
                 startIo(hostCall(native().cryptoCall(JSON.stringify(payload))), function (answer) {
-                    if (answer.error === undefined) { resolve(fromBase64(answer.base64)); return; }
+                    if (answer.error === undefined) {
+                        try { resolve(fromBase64(answer.base64)); } catch (decodeError) { reject(decodeError); }
+                        return;
+                    }
                     var error = new Error(answer.error);
                     if (answer.auth) error.code = 'auth';
                     reject(error);

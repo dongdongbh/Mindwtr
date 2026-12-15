@@ -34484,10 +34484,31 @@ private final class Engine: @unchecked Sendable {
                 return digest
             } ?? "!MindwtrNativeError:Stable sync hash is unavailable"
         }
+        let base64Encode: @convention(block) (JSValue) -> String = { [weak self, weak context] value in
+            guard let self, let context, self.context === context, value.context === context else {
+                return "!MindwtrNativeError:Base64 encode is unavailable"
+            }
+            return self.guarded {
+                guard let encoded = NativeBase64.encodeJSValue(value, in: context) else {
+                    throw HostFailure("Base64 encode requires binary bytes")
+                }
+                return encoded
+            } ?? "!MindwtrNativeError:Base64 encode is unavailable"
+        }
+        let base64Decode: @convention(block) (JSValue) -> JSValue = { [weak self, weak context] value in
+            guard let self, let context, self.context === context, value.context === context else {
+                return JSValue(object: "!MindwtrNativeError:Base64 decode is unavailable", in: JSContext.current())
+            }
+            if let decoded = NativeBase64.decodeToJSValue(value, in: context) {
+                return decoded
+            }
+            return JSValue(object: "!MindwtrNativeError:Network request failed: the host sent an unreadable body", in: context)
+        }
         let bridge = JSValue(newObjectIn: context)!
         for (name, block) in ["sqlRun": run as Any, "sqlAll": all as Any, "sqlExec": exec as Any,
                               "nowMs": now as Any, "randomBytes": random as Any, "rnStateCommit": rnState as Any, "log": log as Any, "logFile": logFile as Any,
-                              "syncProgress": syncProgressBlock as Any, "hashStableSyncJson": hashStableSyncJson as Any] {
+                              "syncProgress": syncProgressBlock as Any, "hashStableSyncJson": hashStableSyncJson as Any,
+                              "base64Encode": base64Encode as Any, "base64Decode": base64Decode as Any] {
             bridge.setObject(block, forKeyedSubscript: name as NSString)
         }
         let netFetch: @convention(block) (JSValue) -> String = { [weak self] request in

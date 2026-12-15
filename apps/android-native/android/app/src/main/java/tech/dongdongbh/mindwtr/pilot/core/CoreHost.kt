@@ -448,6 +448,8 @@ class CoreHost(
 
         bridge.setProperty("cryptoCall", guarded { args -> io.crypto(args[0] as String) })
         bridge.setProperty("hashStableSyncJson", guarded { args -> StableSyncJsonHash.hash(args[0] as String) })
+        bridge.setProperty("base64Encode", guarded { args -> NativeBase64.encode(args[0] as ByteArray) })
+        bridge.setProperty("base64Decode", guarded { args -> NativeBase64.decode(args[0] as String) })
         bridge.setProperty("ioNext", guarded { _ -> io.next() })
         bridge.setProperty("ioBody", guarded { _ -> io.body() })
 
