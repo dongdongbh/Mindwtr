@@ -31035,13 +31035,19 @@ private final class Engine: @unchecked Sendable {
             cancelledReply: cancelledReply)
     }
 
-    private final class YieldingDirectorySyncState {
+    private final class YieldingDirectorySyncState: @unchecked Sendable {
+        private let lock = NSLock()
         var live = true
         var pickedConsumed = false
         var completedCycles = 0
         var hadProbe = false
         var baseline: [Data?]?
-        var turnID: UUID?
+        private var currentTurnID: UUID?
+        private var currentJobs: NativeFileSyncJobs?
+        func setTurnID(_ id: UUID) { lock.lock(); currentTurnID = id; lock.unlock() }
+        func turnID() -> UUID? { lock.lock(); defer { lock.unlock() }; return currentTurnID }
+        func setJobs(_ jobs: NativeFileSyncJobs?) { lock.lock(); currentJobs = jobs; lock.unlock() }
+        func abortJobs() { lock.lock(); let jobs = currentJobs; lock.unlock(); jobs?.abort() }
     }
 
     private final class YieldingForegroundScope {
@@ -31055,7 +31061,8 @@ private final class Engine: @unchecked Sendable {
         let state = YieldingDirectorySyncState()
         let installCancelHandler: () -> Void = { [weak self] in
             cancellation.setCancellationHandler { [weak self] in
-                guard let turnID = state.turnID else { return }
+                state.abortJobs()
+                guard let turnID = state.turnID() else { return }
                 self?.queue.async { self?.cancelActiveSyncTurn(id: turnID) }
             }
         }
@@ -31067,7 +31074,8 @@ private final class Engine: @unchecked Sendable {
                 cancellation.cancel()
                 throw Self.foregroundSyncFailure
             }
-            if state.live { installCancelHandler() } else { cancellation.setCancellationHandler(nil) }
+            state.setJobs(nil)
+            if !state.live { cancellation.setCancellationHandler(nil) }
             self.fileSyncTurn = nil
         }
         let mapError: (Error) -> Error = { [weak self] error in
@@ -31164,11 +31172,9 @@ private final class Engine: @unchecked Sendable {
                         #endif
                         jobs.setWake { [weak self] in self?.wakeSyncPump() }
                         state.baseline = try snapshot()
+                        state.setJobs(jobs)
                         self.fileSyncTurn = FileSyncTurn(runtime: runtime, generation: generation, databaseURL: originalDatabase, cancellation: cancellation, jobs: jobs)
-                        cancellation.setCancellationHandler { [weak self] in
-                            jobs.abort()
-                            if let turnID = state.turnID { self?.queue.async { self?.cancelActiveSyncTurn(id: turnID) } }
-                        }
+                        if cancellation.isCancelled { jobs.abort() }
                         state.hadProbe = state.hadProbe || probe
                         var reply: [String: Any] = ["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()]
                         if moved { reply["moved"] = true }
@@ -31206,7 +31212,7 @@ private final class Engine: @unchecked Sendable {
             }
             let turn = ActiveSyncTurn(ticket: id, command: command, runtime: runtime, generation: generation,
                 cancellation: cancellation, directoryFileSync: true, finish: finish)
-            state.turnID = turn.id
+            state.setTurnID(turn.id)
             turn.onCancel = { [weak self] in
                 guard let self, let jobs = self.fileSyncTurn?.jobs else { return }
                 do { try jobs.closeAndDrain() }
@@ -31215,6 +31221,7 @@ private final class Engine: @unchecked Sendable {
                     self.releaseRuntime()
                     throw Self.foregroundSyncFailure
                 }
+                state.setJobs(nil)
                 self.fileSyncTurn = nil
             }
             turn.onSuccess = { [weak self] (_: JSContext, _: JSValue) in

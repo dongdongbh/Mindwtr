@@ -207,7 +207,6 @@ final class NativeFileSyncJobs: @unchecked Sendable {
     private func startClosing() -> Task<Void, Error> {
         withLock {
             accepting = false
-            wake = nil
             if let closing { return closing }
             let session = self.session!
             let attachments = self.attachments
@@ -236,6 +235,7 @@ final class NativeFileSyncJobs: @unchecked Sendable {
         _ = startClosing()
         condition.lock(); defer { condition.unlock() }
         while active != 0 || !closeFinished { condition.wait() }
+        wake = nil
         if closeFailed { throw Failure.unavailable }
     }
     func next() -> String? {

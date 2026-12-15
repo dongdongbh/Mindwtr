@@ -958,6 +958,31 @@ final class NativeFileSyncBindingTests: XCTestCase {
             .write(to: root.appendingPathComponent("cancel-cleanup-result.json"))
     }
 
+    func testMailboxFiresWakeWhenPrepareFailsOnMissingDirectoryAndWhenClosing() async throws {
+        let bookmark = try CoreHost.captureSyncDirectoryBookmark(selected)
+        try FileManager.default.removeItem(at: selected)
+        let failedJobs = try NativeFileSyncJobs(bookmark: bookmark)
+        let prepareWoke = DispatchSemaphore(value: 0)
+        failedJobs.setWake { prepareWoke.signal() }
+        _ = failedJobs.submit(try json(["turn": failedJobs.token, "op": "prepare"]))
+        XCTAssertEqual(prepareWoke.wait(timeout: .now() + 5), .success)
+        let failedReply = try object(XCTUnwrap(failedJobs.next()))
+        XCTAssertNotNil(failedReply["error"])
+        try failedJobs.closeAndDrain()
+
+        try FileManager.default.createDirectory(at: selected, withIntermediateDirectories: true)
+        let closingJobs = try NativeFileSyncJobs(directoryURL: selected)
+        let opened = try await reply(closingJobs, ["turn": closingJobs.token, "op": "open"])
+        XCTAssertNil(opened["error"])
+        let closeWoke = DispatchSemaphore(value: 0)
+        closingJobs.setWake { closeWoke.signal() }
+        _ = closingJobs.submit(try json(["turn": closingJobs.token, "op": "close"]))
+        XCTAssertEqual(closeWoke.wait(timeout: .now() + 5), .success)
+        let closedReply = try object(XCTUnwrap(closingJobs.next()))
+        XCTAssertNil(closedReply["error"])
+        try closingJobs.closeAndDrain()
+    }
+
     func testDirectorySyncSettingsThrowsCoreHostRejectionWhenSaveDraftsAreBusy() async throws {
         let host = host(); _ = try await host.start()
         let drafts = EditorDraftStore(databaseURL: root.appendingPathComponent("core.sqlite"))
