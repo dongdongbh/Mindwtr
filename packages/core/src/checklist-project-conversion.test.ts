@@ -274,6 +274,25 @@ describe('task to project review fixes', () => {
         const merged = mergeAppDataWithStats(cleaned.data, peer).data;
         expect(merged.projects[0].attachments).toEqual([expect.objectContaining({ uri: file.uri, deletedAt: expect.any(String) })]);
     });
+    it('deletes the shared file once the trashed item is purged, after a cleanup ran while the item was still in Trash', async () => {
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        const project = useTaskStore.getState()._allProjects[0];
+        const now = new Date().toISOString();
+        await useTaskStore.getState().updateProject(project.id, { attachments: project.attachments!.map(a => ({ ...a, deletedAt: now, updatedAt: now })) });
+        const whileInTrash = await cleanup(await snapshot());
+        expect(whileInTrash).toMatchObject({ local: [], remote: [] });
+        saved = whileInTrash.data;
+        await useTaskStore.getState().fetchData();
+        await useTaskStore.getState().purgeTask('source');
+        const purged = await snapshot();
+        expect(purged.settings.attachments?.pendingRemoteDeletes).toEqual([expect.objectContaining({ cloudKey: file.cloudKey })]);
+        const afterPurge = await cleanup(purged);
+        expect(afterPurge.local).toEqual([file.uri]);
+        expect(afterPurge.remote).toEqual([file.cloudKey]);
+        expect(afterPurge.data.tasks.find(task => task.id === 'source')?.attachments).toEqual([]);
+        expect(afterPurge.data.projects[0].attachments).toEqual([expect.objectContaining({ id: file.id, deletedAt: now })]);
+        expect(await cleanup(afterPurge.data)).toMatchObject({ local: [], remote: [] });
+    });
     it('keeps the project file when the restored item drops its own copy', async () => {
         await convertItem(inboxItem(), inboxOptions(['Call']));
         await useTaskStore.getState().restoreTask('source');

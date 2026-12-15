@@ -482,6 +482,10 @@ export async function runAttachmentCleanupLifecycle(
     const purgedParentAttachmentIds = findPurgedParentAttachmentIds(options.appData);
 
 
+    const shouldDeleteLocalResource = (attachment: Attachment) => shouldDeleteAttachmentLocalResource(
+        purgedParentAttachmentIds.has(attachment.id) ? { ...attachment, localStatus: undefined } : attachment,
+        liveResourceReferences,
+    );
     const pendingCloudKeys = new Set(previousPendingByCloudKey.keys());
     const hasFreshWork = (attachment: Attachment) => (
         attachmentHasFreshCleanupWork(attachment, purgedParentAttachmentIds.has(attachment.id), pendingCloudKeys, null)
@@ -499,7 +503,7 @@ export async function runAttachmentCleanupLifecycle(
         processedCount += 1;
         await options.beforeEachAttachment?.();
         const cloudKey = sanitizeAttachmentCloudKeyForSyncMerge(attachment.cloudKey);
-        const deferredLocalCleanup = shouldDeleteAttachmentLocalResource(attachment, liveResourceReferences)
+        const deferredLocalCleanup = shouldDeleteLocalResource(attachment)
             && await options.deleteLocalAttachment(attachment) === false;
         if (deferredLocalCleanup) {
             if (cloudKey) deferredRemoteCloudKeys.add(cloudKey);
@@ -529,7 +533,7 @@ export async function runAttachmentCleanupLifecycle(
     for (const attachment of orderedTargets.slice(processedCount)) {
         const cloudKey = sanitizeAttachmentCloudKeyForSyncMerge(attachment.cloudKey);
         if (cloudKey && remoteCleanupTargets.has(cloudKey) && attachment.kind === 'file'
-            && normalizeAttachmentCleanupUri(attachment.uri) && shouldDeleteAttachmentLocalResource(attachment, liveResourceReferences)) {
+            && normalizeAttachmentCleanupUri(attachment.uri) && shouldDeleteLocalResource(attachment)) {
             deferredRemoteCloudKeys.add(cloudKey);
         }
     }
