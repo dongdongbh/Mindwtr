@@ -1524,7 +1524,13 @@ class SharedSyncRunMachine {
         if (localFingerprint !== remoteFingerprint
             && await this.documentFingerprint(keepRemoteAIProviderForm(localData, remoteData)) !== remoteFingerprint) return null;
 
-        await this.recordFastSyncState(localData, { allowRemoteFingerprintRead: false });
+        const fastStateSaved = await this.recordFastSyncState(localData, { allowRemoteFingerprintRead: false });
+        if (fastStateSaved && this.backend === 'webdav') {
+            this.notifier.logInfo('Sync read check saved the WebDAV fast-check state', {
+                releaseCheck: 'v1.4.1/webdav-read-check-fast-state',
+                backend: this.backend,
+            });
+        }
         await this.persistUnchangedSyncStatus();
         this.publishIdleCycleSnapshot(localData, localFingerprint);
         this.state.readCheckRemoteData = undefined;
@@ -1536,32 +1542,33 @@ class SharedSyncRunMachine {
     private async recordFastSyncState(
         data: AppData,
         options: { allowRemoteFingerprintRead?: boolean } = {},
-    ): Promise<void> {
+    ): Promise<boolean> {
         const scope = this.state.fastSyncScope;
-        if (!scope || this.hasPendingCycleSideEffects(data)) return;
-        if (this.store.getLastDataChangeAt() > this.state.localSnapshotChangeAt) return;
-        if (this.state.lastRemoteWriteMergedServerData) return;
+        if (!scope || this.hasPendingCycleSideEffects(data)) return false;
+        if (this.store.getLastDataChangeAt() > this.state.localSnapshotChangeAt) return false;
+        if (this.state.lastRemoteWriteMergedServerData) return false;
 
         let remoteFingerprint = this.io?.getCachedRemoteFingerprint?.() ?? null;
         if (!remoteFingerprint && this.state.lastRemoteWriteFingerprint) {
             remoteFingerprint = this.state.lastRemoteWriteFingerprint;
         }
         if (!remoteFingerprint) {
-            if (options.allowRemoteFingerprintRead === false) return;
+            if (options.allowRemoteFingerprintRead === false) return false;
             try {
                 remoteFingerprint = await this.readRemoteFingerprint();
             } catch (error) {
                 this.notifier.logWarning('Failed to refresh sync fast-check state', error);
-                return;
+                return false;
             }
         }
-        if (!remoteFingerprint) return;
+        if (!remoteFingerprint) return false;
         await this.writeFastSyncState({
             scope,
             localFingerprint: await this.localDocumentFingerprint(data),
             remoteFingerprint,
             checkedAt: this.nowIso(),
         });
+        return true;
     }
 
 

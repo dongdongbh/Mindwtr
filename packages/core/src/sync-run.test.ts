@@ -21,6 +21,7 @@ import { cloneAppData } from './sync-runtime-utils';
 import { computeRemoteSyncDocumentFingerprint, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
 import { areSyncPayloadsEqual, toStableSyncJson } from './sync-helpers';
 import type { FastSyncState } from './sync-fast-sync';
+import { createSyncBackendIO, type SyncTransport } from './sync-backend-io';
 import {
     SyncFileGenerationCorruptError,
     SyncFileLockBusyError,
@@ -6197,5 +6198,120 @@ describe('AI provider form between devices that sync each other', () => {
         const { writes } = await loop(old, b);
         expect(writes.filter((write) => write.label === 'B' || write.round > 1)).toEqual([]);
         expect(localProvider(b)).toBe('openai-compatible');
+    });
+});
+
+describe('WebDAV read check keeps the read ETag for the fast check', () => {
+    const DAV_URL = 'https://dav.example.com/mindwtr/data.json';
+    const webdavCycle = (
+        etag: string | null,
+        local = createData([createTask('t-1', 'Task')]),
+        ctxExtra: { allowLegacyWebdavPlaintext?: boolean } = {},
+    ) => {
+        const server = { doc: cloneAppData(toRemoteSyncDocument(createData([createTask('t-1', 'Task')]))), etag };
+        const transport = {
+            webdavGet: vi.fn(async () => ({ data: cloneAppData(server.doc), exists: true, strongEtag: server.etag })),
+            webdavHead: vi.fn(async () => ({
+                exists: true,
+                fingerprint: server.etag ? `webdav:v1:etag=${server.etag}` : 'webdav:v1:mtime=Mon, 01 Jun 2026 00:00:00 GMT:len=42',
+            })),
+            webdavPut: vi.fn(async (data: AppData) => {
+                server.doc = cloneAppData(data);
+                server.etag = '"doc-put"';
+                return { etag: server.etag };
+            }),
+        } as unknown as SyncTransport;
+        const io = createSyncBackendIO({ backend: 'webdav', cloudProvider: 'selfhosted', webdav: { url: DAV_URL }, dropboxRev: null, ...ctxExtra }, transport);
+        const bundle = createHarness({
+            local, remote: null, backend: 'webdav', fastSyncScope: 'webdav-scope', io, policy: { enableReadCheckSkip: true },
+        });
+        return { ...bundle, server, transport };
+    };
+
+    it('a read check with a strong ETag saves the state, so the next automatic sync sends only a HEAD', async () => {
+        const { run, harness, transport } = webdavCycle('"doc-v1"');
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(harness.fastStates.get('webdav-scope')?.remoteFingerprint).toBe('webdav:v1:etag="doc-v1"');
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check saved the WebDAV fast-check state',
+            extra: { releaseCheck: 'v1.4.1/webdav-read-check-fast-state', backend: 'webdav' },
+        });
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(transport.webdavGet).toHaveBeenCalledTimes(1);
+        expect(transport.webdavHead).toHaveBeenCalledTimes(1);
+    });
+
+    it('a new strong ETag after the saved state makes the next automatic sync read the remote again', async () => {
+        const { run, server, transport, harness } = webdavCycle('"doc-v1"');
+        await run();
+        server.doc = cloneAppData(toRemoteSyncDocument(createData([
+            {
+                ...createTask('t-1', 'Changed elsewhere'),
+                pushCount: 0, tags: [], contexts: [], isFocusedToday: false, suppressMindwtrReminders: false,
+                rev: 2, updatedAt: '2026-07-02T00:00:00.000Z',
+            },
+        ])));
+        server.etag = '"doc-v2"';
+
+        const result = await run();
+
+        expect(result.skipped).toBeUndefined();
+        expect(transport.webdavGet).toHaveBeenCalledTimes(2);
+        expect(harness.persisted.tasks[0].title).toBe('Changed elsewhere');
+        expect(transport.webdavPut).not.toHaveBeenCalled();
+        expect(harness.fastStates.get('webdav-scope')?.remoteFingerprint).toBe('webdav:v1:etag="doc-v2"');
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(transport.webdavGet).toHaveBeenCalledTimes(2);
+    });
+
+    it('after a local change is uploaded, the saved state carries the upload ETag, not the read ETag', async () => {
+        const local = createData([createTask('t-1', 'Task'), createTask('t-2', 'Local only')]);
+        const { run, transport, harness, server } = webdavCycle('"doc-v1"', local);
+
+        const result = await run();
+
+        expect(result.skipped).toBeUndefined();
+        expect(transport.webdavPut).toHaveBeenCalledTimes(1);
+        expect(server.doc.tasks.map((task) => task.id).sort()).toEqual(['t-1', 't-2']);
+        expect(harness.fastStates.get('webdav-scope')?.remoteFingerprint).toBe('webdav:v1:etag="doc-put"');
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(transport.webdavGet).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+        ['a weak ETag', 'W/"doc-v1"'],
+        ['no ETag', null],
+    ])('with %s the read check saves no state, so a content change under the same tag is still read', async (_name, etag) => {
+        const { run, server, transport, harness } = webdavCycle(etag);
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(harness.fastStates.size).toBe(0);
+        expect(harness.infos.map((info) => info.message)).not.toContain('Sync read check saved the WebDAV fast-check state');
+        server.doc.tasks[0] = { ...server.doc.tasks[0], title: 'Changed elsewhere', rev: 2, updatedAt: '2026-07-02T00:00:00.000Z' };
+
+        const result = await run();
+
+        expect(result.skipped).toBeUndefined();
+        expect(transport.webdavGet).toHaveBeenCalledTimes(2);
+        expect(harness.persisted.tasks[0].title).toBe('Changed elsewhere');
+    });
+
+    it('in legacy plaintext mode after an empty-folder probe, a strong ETag from GET still saves fast-check state', async () => {
+        const { run, harness, transport } = webdavCycle('"doc-v1"', undefined, { allowLegacyWebdavPlaintext: true });
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(harness.fastStates.get('webdav-scope')?.remoteFingerprint).toBe('webdav:v1:etag="doc-v1"');
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check saved the WebDAV fast-check state',
+            extra: { releaseCheck: 'v1.4.1/webdav-read-check-fast-state', backend: 'webdav' },
+        });
+
+        expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(transport.webdavGet).toHaveBeenCalledTimes(1);
+        expect(transport.webdavHead).toHaveBeenCalledTimes(1);
     });
 });

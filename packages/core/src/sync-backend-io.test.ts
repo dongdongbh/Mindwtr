@@ -586,6 +586,62 @@ describe('createSyncBackendIO', () => {
     });
 });
 
+describe('WebDAV cached remote fingerprint from a read', () => {
+    const ctx = (extra: Partial<SyncBackendContext> = {}): SyncBackendContext => ({
+        backend: 'webdav', cloudProvider: 'selfhosted', webdav: { url: 'https://dav.example.com/mindwtr/data.json' }, dropboxRev: null, ...extra,
+    });
+    const readWith = (strongEtag: string | null, exists = true) => makeTransport({
+        webdavGet: vi.fn().mockResolvedValue({ data: exists ? APP_DATA : null, exists, strongEtag }),
+    });
+
+    it('keeps the strong ETag of the last read and drops it when a write starts', async () => {
+        const io = createSyncBackendIO(ctx(), readWith('"doc-v1"'));
+        expect(io.getCachedRemoteFingerprint!()).toBeNull();
+        await io.readRemote();
+        expect(io.getCachedRemoteFingerprint!()).toBe('webdav:v1:etag="doc-v1"');
+        await io.writeRemote(APP_DATA);
+        expect(io.getCachedRemoteFingerprint!()).toBeNull();
+    });
+
+    it.each([
+        ['a weak ETag', 'W/"doc-v1"', true],
+        ['an unquoted ETag', 'doc-v1', true],
+        ['no ETag', null, true],
+        ['a missing document', null, false],
+    ])('keeps nothing after a read with %s', async (_name, etag, exists) => {
+        const io = createSyncBackendIO(ctx(), readWith(etag, exists));
+        await io.readRemote();
+        expect(io.getCachedRemoteFingerprint!()).toBeNull();
+    });
+
+    it('keeps a strong ETag in the legacy plaintext mode and keeps nothing for a weak ETag', async () => {
+        const legacyStrong = createSyncBackendIO(ctx({ allowLegacyWebdavPlaintext: true }), readWith('"doc-v1"'));
+        await legacyStrong.readRemote();
+        expect(legacyStrong.getCachedRemoteFingerprint!()).toBe('webdav:v1:etag="doc-v1"');
+
+        const legacyWeak = createSyncBackendIO(ctx({ allowLegacyWebdavPlaintext: true }), readWith('W/"doc-v1"'));
+        await legacyWeak.readRemote();
+        expect(legacyWeak.getCachedRemoteFingerprint!()).toBeNull();
+    });
+
+    it('keeps nothing after adopting a fingerprint for a write', async () => {
+        const io = createSyncBackendIO(ctx(), readWith('"doc-v1"'));
+        await io.readRemote();
+        io.adoptRemoteFingerprintForWrite!('webdav:v1:etag="doc-v2"');
+        expect(io.getCachedRemoteFingerprint!()).toBeNull();
+    });
+
+    it('drops the cached ETag when a later read fails', async () => {
+        const webdavGet = vi.fn()
+            .mockResolvedValueOnce({ data: APP_DATA, exists: true, strongEtag: '"doc-v1"' })
+            .mockRejectedValueOnce(new Error('offline'));
+        const io = createSyncBackendIO(ctx(), makeTransport({ webdavGet }));
+        await io.readRemote();
+        await expect(io.readRemote()).rejects.toThrow('offline');
+        expect(io.getCachedRemoteFingerprint!()).toBeNull();
+    });
+});
+
 describe('adoptRemoteFingerprintForWrite', () => {
     const webdavCtx = (extra: Partial<SyncBackendContext> = {}): SyncBackendContext => ({
         backend: 'webdav',

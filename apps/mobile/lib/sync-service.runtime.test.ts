@@ -1557,7 +1557,7 @@ describe('mobile sync-service runtime', () => {
     expect(asyncStorageMocks.setItem.mock.calls.some(([key]) => key === '@mindwtr_local_sync_status_v1')).toBe(true);
   });
 
-  it('reuses the local snapshot when fast and read checks fall through to a full WebDAV sync', async () => {
+  it('reuses the local snapshot when fast and read checks fall through to a full WebDAV sync, saving the ETag of the document it read', async () => {
     const remoteFingerprint = 'webdav:v1:etag="fast"';
     const changedRemoteFingerprint = 'webdav:v1:etag="changed"';
     const scope = computeStableValueFingerprint({
@@ -1600,11 +1600,13 @@ describe('mobile sync-service runtime', () => {
 
     expect(result).toEqual({ success: true, stats: emptyStats });
     expect(storageMocks.getData).toHaveBeenCalledTimes(1);
-    expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(2);
+    expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(1);
 
 
     expect(coreMocks.webdavGetJson).toHaveBeenCalledTimes(2);
     expect(coreMocks.performSyncCycle).toHaveBeenCalledTimes(1);
+    const fastStateWrite = asyncStorageMocks.setItem.mock.calls.find(([key]) => key === '@mindwtr_fast_sync_state_v1');
+    expect(JSON.parse(fastStateWrite?.[1] as string).remoteFingerprint).toBe('webdav:v1:etag="initial"');
   });
 
   it('runs a full sync cycle after attachment pre-sync mutates local data', async () => {

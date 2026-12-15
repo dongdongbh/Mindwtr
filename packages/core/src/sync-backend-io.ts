@@ -137,6 +137,7 @@ export function createSyncBackendIO(
     let fileRemoteNeedsRepair = false;
     let webdavDocumentVersion: WebDavDocumentVersion | null = null;
     let webdavDocumentSnapshot: string | null = null;
+    let webdavReadFingerprint: string | null = null;
     const snapshotWebdavRead = (remote: WebdavSyncDocumentRead): string => JSON.stringify({
         exists: remote.exists,
         data: remote.data,
@@ -250,13 +251,15 @@ export function createSyncBackendIO(
             return null;
         },
         getSyncUrl: () => ctx.syncUrl,
-        getCachedRemoteFingerprint: () => (
-            ctx.backend === 'cloud' && ctx.cloudProvider === 'dropbox' && ctx.dropboxRev
+        getCachedRemoteFingerprint: () => {
+            if (ctx.backend === 'webdav') return webdavReadFingerprint;
+            return ctx.backend === 'cloud' && ctx.cloudProvider === 'dropbox' && ctx.dropboxRev
                 ? buildDropboxRevFingerprint(ctx.dropboxRev)
-                : null
-        ),
+                : null;
+        },
         adoptRemoteFingerprintForWrite: (fingerprint) => {
             if (ctx.backend === 'webdav') {
+                webdavReadFingerprint = null;
 
 
                 if (ctx.allowLegacyWebdavPlaintext) return false;
@@ -290,9 +293,11 @@ export function createSyncBackendIO(
                     throw new Error('WebDAV URL not configured');
                 }
                 ctx.syncUrl = normalizeWebdavUrl(ctx.webdav.url);
+                webdavReadFingerprint = null;
                 try {
                     const remote = await readWebdavDocument();
                     webdavDocumentVersion = { exists: remote.exists, strongEtag: remote.strongEtag };
+                    const readEtag = remote.exists ? normalizeStrongWebdavEtag(remote.strongEtag) : null;
                     webdavDocumentSnapshot = traceSection('sync:readSnapshot', () => snapshotWebdavRead(remote));
 
 
@@ -304,6 +309,9 @@ export function createSyncBackendIO(
                     ) {
                         ctx.allowLegacyWebdavPlaintext = true;
                     }
+                    webdavReadFingerprint = readEtag
+                        ? `${WEBDAV_ETAG_FINGERPRINT_PREFIX}${readEtag}`
+                        : null;
                     return remote.data;
                 } catch (error) {
 
@@ -345,6 +353,7 @@ export function createSyncBackendIO(
                 return;
             }
             if (ctx.backend === 'webdav') {
+                webdavReadFingerprint = null;
                 if (ctx.webdav?.url) {
                     ctx.syncUrl = normalizeWebdavUrl(ctx.webdav.url);
                 }
