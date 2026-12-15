@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useTaskStore, type Task } from '@mindwtr/core';
 import { LanguageProvider } from '../contexts/language-context';
@@ -91,7 +91,10 @@ describe('task menu items that open the editor at a field (#1683)', () => {
     });
 
     it('Create project from task makes a project from the task', async () => {
-        openMenuItem(baseTask, 'Create project from task');
+        const view = openMenuItem(baseTask, 'Create project from task');
+        const dialog = within(await view.findByRole('dialog', { name: 'Create project from task' }));
+        fireEvent.change(dialog.getByRole('textbox', { name: 'Next action' }), { target: { value: 'Book flights' } });
+        fireEvent.click(dialog.getByRole('button', { name: 'Create project from task' }));
 
         await waitFor(() => expect(
             useTaskStore.getState()._allProjects.some((project) => project.title === 'Plan the trip' && !project.deletedAt),

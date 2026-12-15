@@ -201,6 +201,9 @@ test('creating a project from task details saves the edited title first', async 
     await page.getByText('Original conversion title', { exact: true }).dblclick();
     await page.getByRole('combobox', { name: 'Title', exact: true }).fill('Edited conversion title');
     await page.getByRole('button', { name: 'Create project from task', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Create project from task' });
+    await dialog.getByRole('textbox', { name: 'Next action' }).fill('Book flights');
+    await dialog.getByRole('button', { name: 'Create project from task', exact: true }).click();
     await expect.poll(() => page.evaluate(() => {
         const data = JSON.parse(localStorage.getItem('mindwtr-data') ?? '{}');
         return data.projects?.some((project: { title: string }) => project.title === 'Edited conversion title');
