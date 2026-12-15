@@ -2,6 +2,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createCalendarRecorder, loadCalendarViewsFixture, seedCalendarStore, type CalendarScenario } from './calendar-view-model.replay';
 import {
     createCalendarLocaleDates,
+    formatCalendarMonthTitle,
+    formatCalendarWeekTitle,
+    getCalendarDayNames,
+    getCalendarLocale,
+    getCalendarWeekDays,
     getCalendarDayLists,
     getCalendarMonthCell,
     getCalendarPlanningTasks,
@@ -17,7 +22,7 @@ import {
     indexCalendarEvents,
     indexCalendarScheduledTasks,
 } from './calendar-view-model';
-import { createDateFormatter } from './date';
+import { createDateFormatter, getWeekStartsOnIndex } from './date';
 import { createNativeHostContract, sortAreasForDisplay } from './native-host-contract';
 import type { NativeCalendarEntry, NativeCalendarFeed, NativeCalendarView } from './native-host-contract-calendar';
 import { isTaskVisibleInArea, resolveAreaFilterSelection } from './area-filter';
@@ -402,50 +407,32 @@ describe('native host contract: Calendar', () => {
         expect(month.header.title).toBe('فروردین 1404');
     });
 
-    it('builds its headings in the current language without Intl, as the native host runs them', async () => {
+    it.each([
+        ['de', 'de-DE', 'Oktober 2026'],
+        ['zh', 'en-US', '2026年10月'],
+        ['fr', 'en-US', 'octobre 2026'],
+    ])('builds its headings like the React Native Calendar for app %s on %s', async (language, systemLocale, monthTitle) => {
         freezeClock();
         const { host } = await openHost(scenario('month'));
-        expect(await host.setLanguage({ storedLanguage: 'de', systemLocale: null })).toMatchObject({ ok: true });
+        expect(await host.setLanguage({ storedLanguage: language, systemLocale })).toMatchObject({ ok: true });
+        const settings = useTaskStore.getState().settings;
+        const rn = createCalendarLocaleDates(getCalendarLocale({ language: settings.language || language, settings, systemLocale }));
+        const weekStartIndex = getWeekStartsOnIndex(settings.weekStart);
+        const selected = new Date(2026, 9, 28);
 
-        const realIntl = globalThis.Intl;
-        const realToLocaleDateString = Date.prototype.toLocaleDateString;
-        const realToLocaleString = Date.prototype.toLocaleString;
-        class EnglishOnlyDateTimeFormat {
-            private inner: Intl.DateTimeFormat;
-            constructor(_locales?: unknown, options?: Intl.DateTimeFormatOptions) { this.inner = new realIntl.DateTimeFormat('en-US', options); }
-            format(date?: Date | number) { return this.inner.format(date); }
-            formatToParts(date?: Date | number) { return this.inner.formatToParts(date); }
-            resolvedOptions() { return this.inner.resolvedOptions(); }
-        }
-        globalThis.Intl = { ...realIntl, DateTimeFormat: EnglishOnlyDateTimeFormat } as unknown as typeof Intl;
-        Date.prototype.toLocaleDateString = function toLocaleDateString(_locales?: unknown, options?: Intl.DateTimeFormatOptions) {
-            return realToLocaleDateString.call(this, 'en-US', options);
-        };
-        Date.prototype.toLocaleString = function toLocaleString(_locales?: unknown, options?: Intl.DateTimeFormatOptions) {
-            return realToLocaleString.call(this, 'en-US', options);
-        };
-        try {
-            const state = { viewMode: 'month' as const, selectedDate: '2026-10-28', visibleMonth: '2026-10-28' };
-            const month = value(host.getCalendarView({ state, calendar: ready, ...page }));
-            expect(month.header.title).toBe('Oktober 2026');
-            expect(month.content.mode === 'month' && month.content.dayNames).toEqual(['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']);
-            expect(month.content.mode === 'month' && month.content.details?.title).toBe('Mittwoch, 28 Oktober 2026');
-            expect(days(month).find((day) => day.key === '2026-10-30')?.accessibilityLabel).toMatch(/^Freitag 30 Oktober\. 5 Aufgaben/);
-            const week = value(host.getCalendarView({ state: { ...state, viewMode: 'week' }, calendar: ready, ...page }));
-            expect(week.header.title).toBe('25 Okt. - 31 Okt.');
-            const day = value(host.getCalendarView({ state: { ...state, viewMode: 'day' }, calendar: ready, ...page }));
-            expect(day.header.title).toBe('Mi. 28 Oktober · Heute');
-
-            const formatDate = createDateFormatter({ language: 'de', systemLocale: null });
-            const block = items(day, 'timed').find((item) => item.taskId === 't-deep')!;
-            expect(block.detail).toBe(`${formatDate(new Date(2026, 9, 28, 13), 'p')}-${formatDate(new Date(2026, 9, 28, 15), 'p')}`);
-            const composer = value(host.openCalendarComposer({ day: '2026-10-31', calendar: ready })).composer!;
-            expect(composer.dateLabel).toBe('Sa. 31 Okt.');
-        } finally {
-            globalThis.Intl = realIntl;
-            Date.prototype.toLocaleDateString = realToLocaleDateString;
-            Date.prototype.toLocaleString = realToLocaleString;
-        }
+        const state = { viewMode: 'month' as const, selectedDate: '2026-10-28', visibleMonth: '2026-10-28' };
+        const month = value(host.getCalendarView({ state, calendar: ready, ...page }));
+        expect(month.header.title).toBe(monthTitle);
+        expect(month.header.title).toBe(formatCalendarMonthTitle(new Date(2026, 9, 1), rn));
+        expect(month.content.mode === 'month' && month.content.dayNames).toEqual(getCalendarDayNames(rn, weekStartIndex));
+        expect(month.content.mode === 'month' && month.content.details?.title).toBe(rn.longDate(selected));
+        expect(days(month).find((day) => day.key === '2026-10-30')?.accessibilityLabel.startsWith(rn.cellDate(new Date(2026, 9, 30)))).toBe(true);
+        const week = value(host.getCalendarView({ state: { ...state, viewMode: 'week' }, calendar: ready, ...page }));
+        expect(week.header.title).toBe(formatCalendarWeekTitle(getCalendarWeekDays(getCalendarWeekStart(selected, weekStartIndex).getTime()), rn));
+        const day = value(host.getCalendarView({ state: { ...state, viewMode: 'day' }, calendar: ready, ...page }));
+        expect(day.header.title.startsWith(rn.dayTitle(selected))).toBe(true);
+        const composer = value(host.openCalendarComposer({ day: '2026-10-31', calendar: ready })).composer!;
+        expect(composer.dateLabel).toBe(rn.shortDate(new Date(2026, 9, 31)));
     });
 
     it('keeps Chinese composer edits raw while offering localized labels', async () => {

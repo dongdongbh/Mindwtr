@@ -63,6 +63,7 @@ import {
     getCalendarHourLabels,
     getCalendarItemTitle,
     getCalendarMonthItemTitle,
+    createCalendarLocaleDates,
     createCalendarPatternDates,
     getCalendarModeOptions,
     getCalendarMonthCell,
@@ -85,6 +86,7 @@ import {
     getCalendarScreenText,
     getCalendarSearchResults,
     getCalendarSourceNames,
+    getCalendarLocale,
     getCalendarSystem,
     getCalendarTaskSheet,
     getCalendarToasts,
@@ -1186,6 +1188,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
         const flags = resolveFeatureFlags(settings);
         const t = deps.t();
         const formatDate = createDateFormatter(config) as DateFormatter;
+        const calendarSystem = getCalendarSystem({ language, settings, systemLocale });
         anchorProjections(now);
         return {
             store,
@@ -1194,8 +1197,10 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             now,
             dataRevision,
 
-            dates: createCalendarPatternDates(createDateFormatter(config, { jalaliMonthNames: true })),
-            calendarSystem: getCalendarSystem({ language, settings, systemLocale }),
+            dates: calendarSystem === 'jalali'
+                ? createCalendarPatternDates(createDateFormatter(config, { jalaliMonthNames: true }))
+                : createCalendarLocaleDates(getCalendarLocale({ language, settings, systemLocale })),
+            calendarSystem,
             formatDate,
             weekStartIndex: getWeekStartsOnIndex(settings.weekStart),
             flags,
