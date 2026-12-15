@@ -65,7 +65,7 @@ export function TaskEditorPane({
         if (focusWasInPane) window.setTimeout(() => focusTaskRowOrMain(taskId), 0);
     }, [taskId]);
 
-    const taskMissing = Boolean(taskId) && (!task || Boolean(task.deletedAt));
+    const taskMissing = Boolean(taskId) && !task;
     useEffect(() => {
         if (taskMissing) close();
     }, [close, taskMissing]);
@@ -115,7 +115,7 @@ export function TaskEditorPane({
         commitWidth(width + step);
     };
 
-    if (!pane || !task || task.deletedAt) return null;
+    if (!pane || !task) return null;
     const editorLabel = tFallback(t, 'taskEdit.editTask', 'Edit Task');
     return (
         <aside

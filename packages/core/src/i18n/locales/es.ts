@@ -670,6 +670,8 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.discardChangesDesc': "Tus cambios se perderán si sales ahora.",
 'taskEdit.unsavedChanges': 'Cambios sin guardar',
 'taskEdit.saveOrDiscardChanges': '¿Guardar los cambios antes de salir?',
+'taskEdit.completedWhileEditing': 'Esta tarea se marcó como hecha. ¿Guardar tus cambios en ella?',
+'taskEdit.deletedWhileEditing': 'Esta tarea se eliminó. Guardar conserva tus cambios en ella en la Papelera.',
 'taskEdit.startDateLabel': "Fecha de inicio",
 'taskEdit.dueDateLabel': "Fecha de vencimiento",
 'taskEdit.reviewDateLabel': "Fecha de revisión",

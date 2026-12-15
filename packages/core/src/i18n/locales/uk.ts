@@ -685,6 +685,8 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.discardChangesDesc": "Ваші зміни буде втрачено, якщо ви покинете зараз.",
     'taskEdit.unsavedChanges': 'Незбережені зміни',
     'taskEdit.saveOrDiscardChanges': 'Зберегти зміни перед виходом?',
+    'taskEdit.completedWhileEditing': 'Це завдання позначено виконаним. Зберегти ваші зміни в ньому?',
+    'taskEdit.deletedWhileEditing': 'Це завдання видалено. Збереження залишить ваші зміни в ньому в Кошику.',
     "taskEdit.startDateLabel": "Дата початку",
     "taskEdit.dueDateLabel": "Термін виконання",
     "taskEdit.reviewDateLabel": "Дата огляду",

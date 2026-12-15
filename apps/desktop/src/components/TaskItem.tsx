@@ -813,7 +813,7 @@ export const TaskItem = memo(function TaskItem({
     );
 
     useEffect(() => {
-        if (effectiveReadOnly && isEditing) {
+        if (effectiveReadOnly && isEditing && !inEditorPane) {
             setIsEditing(false);
             if (editingTaskId === task.id) {
                 setEditingTaskId(null);
@@ -825,7 +825,7 @@ export const TaskItem = memo(function TaskItem({
             return;
         }
         wasEditingRef.current = true;
-    }, [effectiveReadOnly, isEditing, editingTaskId, setEditingTaskId, task.id]);
+    }, [effectiveReadOnly, inEditorPane, isEditing, editingTaskId, setEditingTaskId, task.id]);
 
     useEffect(() => {
         if (!isEditing) return;
@@ -1326,8 +1326,8 @@ export const TaskItem = memo(function TaskItem({
 
 
     const hasPendingEdits = useCallback(
-        () => isImportingFiles || isTaskDraftDirty(draft, task) || areDraftAttachmentsDirty(editAttachments, task),
-        [draft, editAttachments, isImportingFiles, task],
+        () => isImportingFiles || isTaskDraftDirty(draft, editBaselineTask) || areDraftAttachmentsDirty(editAttachments, editBaselineTask),
+        [draft, editAttachments, editBaselineTask, isImportingFiles],
     );
     const recordExitDecision = useCallback((outcome: 'saved' | 'discarded' | 'stayed') => {
         void logInfo('Task editor exit decided', {
@@ -1369,6 +1369,10 @@ export const TaskItem = memo(function TaskItem({
             if (releaseExitRequestRef.current === release) releaseExitRequestRef.current = null;
         };
     }, [isEditing, requestEditorExit]);
+    const paneTaskLeftEditableState = inEditorPane && isEditing && (effectiveReadOnly || Boolean(task.deletedAt));
+    useEffect(() => {
+        if (paneTaskLeftEditableState) requestEditorExit(() => {});
+    }, [paneTaskLeftEditableState]);
     const saveAndExitEditor = useCallback(async () => {
         if (isSavingExit) return;
         setIsSavingExit(true);
@@ -1915,7 +1919,11 @@ export const TaskItem = memo(function TaskItem({
                     <DialogBody className="px-6 pt-6 pb-4">
                         <h2 className="text-lg font-semibold">{tFallback(t, 'taskEdit.unsavedChanges', 'Unsaved changes')}</h2>
                         <p className="mt-2 text-sm text-muted-foreground">
-                            {tFallback(t, 'taskEdit.saveOrDiscardChanges', 'Save your changes before leaving?')}
+                            {task.deletedAt
+                                ? tFallback(t, 'taskEdit.deletedWhileEditing', 'This task was deleted. Save keeps your changes on it in Trash.')
+                                : inEditorPane && task.status === 'done'
+                                    ? tFallback(t, 'taskEdit.completedWhileEditing', 'This task was marked done. Save your changes to it?')
+                                    : tFallback(t, 'taskEdit.saveOrDiscardChanges', 'Save your changes before leaving?')}
                         </p>
                     </DialogBody>
                     <DialogFooter className="flex justify-end gap-2 px-6 pb-6">

@@ -178,6 +178,44 @@ describe('TaskEditorPane', () => {
         expect(useTaskStore.getState()._allTasks[0].recurrence).toMatchObject({ rule: 'weekly' });
     });
 
+    it('keeps a dirty draft when the task is marked done elsewhere and asks whether to save it', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ status: 'done', completedAt: '2026-12-02T00:00:00.000Z' });
+
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        expect(prompt).toHaveTextContent('This task was marked done');
+        expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'Plan the trip' }));
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ title: 'Plan the trip', status: 'done' });
+    });
+
+    it('closes without asking when a clean draft task is marked done elsewhere', async () => {
+        const { view } = openPane();
+        writeOutside({ status: 'done', completedAt: '2026-12-02T00:00:00.000Z' });
+
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+    });
+
+    it('keeps a dirty draft when the task is deleted elsewhere until the user chooses', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
+
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        expect(prompt).toHaveTextContent('This task was deleted');
+        expect(within(pane(view.container)!).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Discard' }));
+
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(useUiStore.getState().editorPane).toBeNull();
+        expect(updateTask).not.toHaveBeenCalled();
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });

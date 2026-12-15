@@ -674,6 +674,8 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.discardChangesDesc': 'A módosításai elvesznek, ha most kilép.',
     'taskEdit.unsavedChanges': 'Nem mentett módosítások',
     'taskEdit.saveOrDiscardChanges': 'Elmenti a módosításokat, mielőtt kilép?',
+    'taskEdit.completedWhileEditing': 'Ezt a feladatot késznek jelölték. Menti a módosításokat?',
+    'taskEdit.deletedWhileEditing': 'Ezt a feladatot törölték. A mentés megtartja a módosításokat rajta a Kukában.',
     'taskEdit.startDateLabel': 'Kezdő dátum',
     'taskEdit.dueDateLabel': 'Határidő',
     'taskEdit.reviewDateLabel': 'Áttekintés dátuma',

@@ -694,6 +694,8 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.discardChangesDesc': 'اگر اکنون خارج شوید، تغییرات شما از بین می‌روند.',
         'taskEdit.unsavedChanges': 'تغییرات ذخیره\u200cنشده',
         'taskEdit.saveOrDiscardChanges': 'پیش از خروج، تغییرات را ذخیره می\u200cکنید؟',
+        'taskEdit.completedWhileEditing': 'این کار انجام\u200cشده علامت خورد. تغییرات آن را ذخیره می\u200cکنید؟',
+        'taskEdit.deletedWhileEditing': 'این کار حذف شد. ذخیره، تغییرات شما را روی آن در زباله\u200cدان نگه می\u200cدارد.',
         'taskEdit.startDateLabel': 'تاریخ شروع',
         'taskEdit.dueDateLabel': 'تاریخ سررسید',
         'taskEdit.reviewDateLabel': 'تاریخ مرور',

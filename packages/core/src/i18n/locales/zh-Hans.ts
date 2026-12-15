@@ -731,6 +731,8 @@ export const zhHans: Record<string, string> = {
         'taskEdit.discardChangesDesc': '如果现在离开，你的更改将会丢失。',
         'taskEdit.unsavedChanges': '未保存的更改',
         'taskEdit.saveOrDiscardChanges': '离开前要保存更改吗？',
+        'taskEdit.completedWhileEditing': '此任务已被标记为完成。要保存你对它的更改吗？',
+        'taskEdit.deletedWhileEditing': '此任务已被删除。保存会把你的更改保留在垃圾桶中的这个任务上。',
         'taskEdit.startDateLabel': '开始日期',
         'taskEdit.dueDateLabel': '截止日期',
         'taskEdit.reviewDateLabel': '回顾日期',

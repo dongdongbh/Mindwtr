@@ -684,6 +684,8 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.discardChangesDesc': 'Dine ændringer vil gå tabt, hvis du forlader nu.',
     'taskEdit.unsavedChanges': 'Ikke-gemte ændringer',
     'taskEdit.saveOrDiscardChanges': 'Vil du gemme ændringerne, før du forlader?',
+    'taskEdit.completedWhileEditing': 'Opgaven blev markeret som udført. Vil du gemme dine ændringer i den?',
+    'taskEdit.deletedWhileEditing': 'Opgaven blev slettet. Gem beholder dine ændringer på den i Papirkurv.',
     'taskEdit.startDateLabel': 'Startdato',
     'taskEdit.dueDateLabel': 'Forfaldsdato',
     'taskEdit.reviewDateLabel': 'Gennemgangsdato',

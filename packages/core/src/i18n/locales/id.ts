@@ -685,6 +685,8 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.discardChangesDesc': 'Perubahan Anda akan hilang jika Anda keluar sekarang.',
     'taskEdit.unsavedChanges': 'Perubahan belum disimpan',
     'taskEdit.saveOrDiscardChanges': 'Simpan perubahan Anda sebelum keluar?',
+    'taskEdit.completedWhileEditing': 'Tugas ini ditandai selesai. Simpan perubahan Anda padanya?',
+    'taskEdit.deletedWhileEditing': 'Tugas ini dihapus. Simpan mempertahankan perubahan Anda pada tugas ini di Sampah.',
     'taskEdit.startDateLabel': 'Tanggal Mulai',
     'taskEdit.dueDateLabel': 'Tenggat',
     'taskEdit.reviewDateLabel': 'Tanggal Tinjauan',
