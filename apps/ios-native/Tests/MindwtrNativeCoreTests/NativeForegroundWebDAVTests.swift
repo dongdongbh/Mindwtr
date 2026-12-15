@@ -175,13 +175,6 @@ private struct ForegroundBoundarySnapshot {
     let requests: Int
 }
 
-private final class ForegroundWriteOrder: @unchecked Sendable {
-    private let lock = NSLock()
-    private var finished = false
-    func finish() { lock.lock(); finished = true; lock.unlock() }
-    var done: Bool { lock.lock(); defer { lock.unlock() }; return finished }
-}
-
 private final class ForegroundBoundaryState: @unchecked Sendable {
     private let lock = NSLock()
     private var armed = false
@@ -884,7 +877,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         return Set(rows.compactMap { $0["title"] as? String })
     }
 
-    func testLocalChangeSyncHoldsATapThatArrivesMidMergeThenRunsItAndKeepsBothChanges() async throws {
+    func testLocalChangeSyncStopsForATapMidMergeThenTheNextSyncKeepsAllThreeChanges() async throws {
         try await seed()
         let setup = core()
         try await openAndTest(setup); try await save(setup); await setup.close()
@@ -900,24 +893,26 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         let gate = remote.holdNextRequest()
         let sync = Task { try await host.foregroundSync(command: "syncChange", requestJSON: "{}") }
         XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The change sync must reach the network")
-        let order = ForegroundWriteOrder()
-        let tap = Task { try await Self.captureTask(host, "Tap during the merge"); order.finish() }
-        try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertFalse(order.done, "A write that arrives during the merge waits for the sync's engine turn")
+        let started = Date()
+        try await Self.captureTask(host, "Tap during the merge")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "A tap during a change sync stops the sync and saves at once")
+        let stopped = try object(await sync.value)
+        XCTAssertEqual(stopped["ok"] as? Bool, true, "The stopped sync settles cleanly")
         gate.release.signal()
-
-        let reply = try object(await sync.value)
-        XCTAssertEqual(reply["ok"] as? Bool, true)
-        XCTAssertEqual(try json(try XCTUnwrap(reply["value"] as? [String: Any])), try json(["success": true, "skipped": false]))
-        try await tap.value
-        XCTAssertTrue(order.done, "The waiting write runs after the sync instead of being refused")
+        XCTAssertTrue(try liveTaskTitles().isSuperset(of: ["Local change before the sync", "Tap during the merge"]))
+        let schedule = try await host.syncChangeSchedule()
+        let delayMs = try XCTUnwrap(schedule.delayMs, "The stopped sync is owed and scheduled again")
+        try await Task.sleep(nanoseconds: UInt64(max(0, delayMs) + 100) * 1_000_000)
+        let rerun = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
+        XCTAssertEqual(rerun["ok"] as? Bool, true)
+        XCTAssertEqual(try json(try XCTUnwrap(rerun["value"] as? [String: Any])), try json(["success": true, "skipped": false]))
         XCTAssertTrue(try liveTaskTitles().isSuperset(of: ["Remote change", "Local change before the sync", "Tap during the merge"]),
-            "The merge and both local writes are all kept")
+            "The next sync merges the remote change and keeps both local writes")
         let uploaded = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
         XCTAssertTrue(uploaded.contains("Local change before the sync"))
-        XCTAssertFalse(uploaded.contains("Tap during the merge"), "The write that waited is not inside the finished merge")
-        let schedule = try await host.syncChangeSchedule()
-        XCTAssertNotNil(schedule.delayMs, "The write that waited is the next pending change")
+        XCTAssertTrue(uploaded.contains("Tap during the merge"), "The next sync uploads the tap that stopped the first one")
+        let settled = try await host.syncChangeSchedule()
+        XCTAssertNil(settled.delayMs, "The completed rerun clears the owed change sync")
         await host.close()
     }
 
