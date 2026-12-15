@@ -1756,7 +1756,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
 
 const LANE_MENU_READ_NAMES = ['more', 'projects', 'projectDetailView', 'waiting', 'someday', 'reference', 'done', 'history',
     'archive', 'contexts', 'trash', 'reviewOverview', 'inbox', 'focus', 'focusSection', 'focusRowMenus', 'settingsMenu',
-    'bulk', 'inboxTokens', 'focusControls', 'somedaySections', 'board', 'boardList'] as const;
+    'bulk', 'inboxTokens', 'focusControls', 'somedaySections', 'board', 'boardList', 'syncBadge'] as const;
 const laneMenuRead = (name: string, input: never): Reply => name === 'focus'
     ? contract.getFocus(Object.fromEntries(Object.entries(input as object).filter(([field]) => field !== 'todayWidgetFilter')) as never)
     : MENU_READS[name](input);

@@ -2635,7 +2635,7 @@ public final class CoreHost: @unchecked Sendable {
         case .calendarAccess?: throw CoreHostRejection(message: "INVALID_INPUT: Calendar access requires its explicit facade")
         case .calendarPush?, nil: break
         }
-        if NativeReadLane.methods.contains(method), engine.readLane.isOpen { return try await laneCall(method, argumentsJSON: argumentsJSON) }
+        if NativeReadLane.methods.contains(method) { return try await laneCall(method, argumentsJSON: argumentsJSON) }
         if HostMethod.registry[method]?.journaled == true, !NativeReadLane.writesThatKeepSyncRunning.contains(method) { engine.readLane.requestStop() }
         return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled == true) { try $0.call(method, argumentsJSON: argumentsJSON) }
     }
@@ -2644,7 +2644,7 @@ public final class CoreHost: @unchecked Sendable {
         let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: false)
         return try await withCheckedThrowingContinuation { continuation in
             let request = NativeReadLane.Request(method: method, argumentsJSON: argumentsJSON, sequence: sequence, continuation: continuation)
-            _ = readLane.offer(request)
+            readLane.offer(request)
             Task {
                 do {
                     let value: String? = try await perform(holdsReadOrder: false) { engine in

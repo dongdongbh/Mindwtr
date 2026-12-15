@@ -38,6 +38,8 @@ final class NativeReadLane: @unchecked Sendable {
 
         func release() { lock.withLock { if owner == .lane { owner = nil } } }
 
+        var isClaimed: Bool { lock.withLock { owner != nil } }
+
         func finish(_ result: Result<String, Error>, as claimant: Owner) {
             let waiting: CheckedContinuation<String, Error>? = lock.withLock {
                 if owner == nil { owner = claimant }
@@ -71,11 +73,10 @@ final class NativeReadLane: @unchecked Sendable {
 
     func started(_ sequence: UInt64) { lock.withLock { _ = orderHolds.remove(sequence) } }
 
-    func offer(_ request: Request) -> Bool {
+    func offer(_ request: Request) {
         lock.withLock {
-            guard open else { return false }
+            waiting.removeAll { $0.isClaimed }
             waiting.append(request)
-            return true
         }
     }
 
@@ -93,9 +94,9 @@ final class NativeReadLane: @unchecked Sendable {
     func end() -> (served: Int, fallback: Int, reason: String) {
         lock.withLock {
             open = false
+            waiting.removeAll { $0.isClaimed }
             if !waiting.isEmpty, firstFallback == nil { firstFallback = "unserved" }
             fallback += waiting.count
-            waiting.removeAll()
             return (served, fallback, firstFallback ?? "none")
         }
     }

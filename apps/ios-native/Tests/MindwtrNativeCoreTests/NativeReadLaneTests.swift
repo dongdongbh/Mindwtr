@@ -27,7 +27,7 @@ final class NativeReadLaneTests: XCTestCase {
         lane.begin()
         let write = lane.sequence(holdsOrder: true)
         let (read, reply) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         XCTAssertNil(lane.next())
         lane.started(write)
         XCTAssertTrue(lane.next() === read)
@@ -42,7 +42,7 @@ final class NativeReadLaneTests: XCTestCase {
         lane.begin()
         _ = lane.sequence(holdsOrder: false)
         let (read, _) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         XCTAssertTrue(lane.next() === read)
         read.finish(.success("lane"), as: .lane)
     }
@@ -52,7 +52,7 @@ final class NativeReadLaneTests: XCTestCase {
         lane.begin()
         let (read, reply) = await request(lane)
         _ = lane.sequence(holdsOrder: true)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         XCTAssertTrue(lane.next() === read)
         read.finish(.success("lane"), as: .lane)
         let value = try await reply.value
@@ -63,7 +63,7 @@ final class NativeReadLaneTests: XCTestCase {
         let lane = NativeReadLane()
         lane.begin()
         let (read, reply) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         XCTAssertTrue(lane.next() === read)
         lane.handBack(read, reason: "refused")
         XCTAssertTrue(read.claim(.queue))
@@ -80,7 +80,7 @@ final class NativeReadLaneTests: XCTestCase {
         let lane = NativeReadLane()
         lane.begin()
         let (read, reply) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         XCTAssertTrue(lane.next() === read)
         XCTAssertFalse(read.claim(.queue))
         read.finish(.failure(CancellationError()), as: .queue)
@@ -97,26 +97,52 @@ final class NativeReadLaneTests: XCTestCase {
         let lane = NativeReadLane()
         lane.begin()
         let (read, reply) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        lane.offer(read)
         read.finish(.failure(CancellationError()), as: .queue)
         XCTAssertNil(lane.next())
         do { _ = try await reply.value; XCTFail("The read must fail") } catch { XCTAssertTrue(error is CancellationError) }
     }
 
-    func testAClosedLaneTakesNoReadAndCountsWaitingOnesAsFallback() async {
+    func testAReadOfferedBeforeTheSyncStartsIsServedOnceTheLaneOpens() async throws {
         let lane = NativeReadLane()
-        let (early, _) = await request(lane)
-        XCTAssertFalse(lane.offer(early))
+        let (early, reply) = await request(lane)
+        lane.offer(early)
+        XCTAssertNil(lane.next())
         lane.begin()
-        let (read, _) = await request(lane)
-        XCTAssertTrue(lane.offer(read))
+        XCTAssertTrue(lane.next() === early)
+        early.finish(.success("lane"), as: .lane)
+        let value = try await reply.value
+        XCTAssertEqual(value, "lane")
+    }
+
+    func testAReadLeftWaitingWhenASyncEndsCountsAsFallbackAndTheNextSyncCanServeIt() async throws {
+        let lane = NativeReadLane()
+        lane.begin()
+        let (read, reply) = await request(lane)
+        lane.offer(read)
         let counts = lane.end()
         XCTAssertEqual(counts.fallback, 1)
         XCTAssertEqual(counts.reason, "unserved")
         XCTAssertNil(lane.next())
+        lane.begin()
+        XCTAssertTrue(lane.next() === read)
+        read.finish(.success("lane"), as: .lane)
+        let value = try await reply.value
+        XCTAssertEqual(value, "lane")
+    }
+
+    func testAReadTheQueueAlreadyClaimedIsNotServedByALaterSync() async throws {
+        let lane = NativeReadLane()
+        let (read, reply) = await request(lane)
+        lane.offer(read)
         XCTAssertTrue(read.claim(.queue))
-        early.finish(.success(""), as: .queue)
-        read.finish(.success(""), as: .queue)
+        read.finish(.success("queue"), as: .queue)
+        lane.begin()
+        XCTAssertNil(lane.next())
+        let counts = lane.end()
+        XCTAssertEqual(counts.fallback, 0)
+        let value = try await reply.value
+        XCTAssertEqual(value, "queue")
     }
 
     func testAWriteStopsOnlyTheSyncThatIsServingReads() {

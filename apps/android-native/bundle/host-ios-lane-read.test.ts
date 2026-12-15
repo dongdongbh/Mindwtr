@@ -162,7 +162,7 @@ test('lane inboxView and areaFilter are pure and match the queue reply', async (
 test.each([
     ['menuRead', ['generalSettings', '{}']],
     ['menuRead', ['calendar', '{}']],
-    ['menuRead', ['syncBadge', '{}']],
+    ['menuRead', ['calendarPreferences', '{}']],
     ['menuRead', ['dataSettings', '{}']],
     ['menuRead', ['calendarItem', '{}']],
     ['appLockOptions', ['{}']],
