@@ -1787,6 +1787,18 @@ const laneRead = (method: unknown, argumentsJSON: unknown): unknown => {
         requireSaved();
         return unwrap(contract.openQuickCapture(JSON.parse(first)));
     }
+    if (method === 'captureView' && args.length === 1 && typeof first === 'string') {
+        requireSaved();
+        return unwrap(contract.getQuickCaptureView(JSON.parse(first)));
+    }
+    if (method === 'captureEdit' && args.length === 1 && typeof first === 'string') {
+        requireSaved();
+        return unwrap(contract.editQuickCapture(JSON.parse(first)));
+    }
+    if (method === 'captureAutocomplete' && args.length === 1 && typeof first === 'string') {
+        requireSaved();
+        return unwrap(contract.getQuickCaptureAutocomplete(JSON.parse(first)));
+    }
     return undefined;
 };
 

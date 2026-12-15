@@ -151,6 +151,20 @@ test('lane captureOpenContext is pure and matches the queue reply', async () => 
     expect(lane).toEqual({ ok: true, value: (await settle(host.captureOpenContext(input))).value });
 });
 
+test('lane captureView, captureEdit and captureAutocomplete are pure and match the queue reply', async () => {
+    const opened = (await settle(host.captureOpen())).value;
+    const viewInput = JSON.stringify({ text: 'Task during sync', options: opened.options });
+    const viewLane = pureLaneRead('captureView', [viewInput]);
+    expect(viewLane).toMatchObject({ ok: true, value: { canSave: true } });
+    expect(viewLane).toEqual({ ok: true, value: (await settle(host.captureView(viewInput))).value });
+    const editInput = JSON.stringify({ text: 'Task during sync', options: opened.options, edit: { type: 'setNote', value: 'Note' } });
+    const editLane = pureLaneRead('captureEdit', [editInput]);
+    expect(editLane).toEqual({ ok: true, value: (await settle(host.captureEdit(editInput))).value });
+    const autoInput = JSON.stringify({ text: 'Task @', caret: 6, selectionEnd: 6 });
+    const autoLane = pureLaneRead('captureAutocomplete', [autoInput]);
+    expect(autoLane).toEqual({ ok: true, value: (await settle(host.captureAutocomplete(autoInput))).value });
+});
+
 test('lane inboxView and areaFilter are pure and match the queue reply', async () => {
     const page = JSON.stringify({ offset: 0, limit: 50 });
     const inbox = pureLaneRead('inboxView', [page]);
