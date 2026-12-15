@@ -11,7 +11,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'staleTaskCount', 'staleProjectCount',
     'pruned',
     'adopted', 'rowsBefore', 'rowsAfter',
-    'presentation', 'adoptedFields', 'conflicts',
+    'presentation', 'adoptedFields', 'conflicts', 'importRunning',
     'section', 'grouping', 'collapsed', 'refresh',
 
     'entityType',

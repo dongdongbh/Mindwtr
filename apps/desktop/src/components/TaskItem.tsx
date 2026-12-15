@@ -948,6 +948,7 @@ export const TaskItem = memo(function TaskItem({
         const outcome = rebaseDraftOnto(task, {
             editAttachments,
             submitted: submittedUpdatesRef.current,
+            importingFiles: isImportingFiles,
         });
         submittedUpdatesRef.current = null;
         if (!outcome || (outcome.adoptedFields === 0 && outcome.conflicts === 0)) return;
@@ -958,9 +959,10 @@ export const TaskItem = memo(function TaskItem({
                 presentation: inEditorPane ? 'pane' : editorPresentation ?? settings?.gtd?.taskEditor?.presentation ?? 'inline',
                 adoptedFields: String(outcome.adoptedFields),
                 conflicts: String(outcome.conflicts),
+                importRunning: String(isImportingFiles),
             },
         });
-    }, [editAttachments, editorPresentation, inEditorPane, isEditing, rebaseDraftOnto, settings?.gtd?.taskEditor?.presentation, submitInFlight, task]);
+    }, [editAttachments, editorPresentation, inEditorPane, isEditing, isImportingFiles, rebaseDraftOnto, settings?.gtd?.taskEditor?.presentation, submitInFlight, task]);
 
     const project = currentProject;
     const taskArea = currentTaskArea;

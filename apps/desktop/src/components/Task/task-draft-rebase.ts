@@ -45,17 +45,21 @@ export function rebaseTaskDraft({
     latest,
     attachments,
     submitted,
+    holdAttachments = false,
 }: {
     base: Task;
     draft: TaskDraft;
     latest: Task;
     attachments?: Attachment[];
     submitted?: Partial<Task> | null;
+    holdAttachments?: boolean;
 }): RebasedTaskDraft {
     const mine = taskDraftToChangedUpdatePatch(draft, base, attachments ? { attachments } : {}) ?? {};
     let nextBase = latest;
     const conflicts: TaskDraftConflict[] = [];
-    for (const field of Object.keys(mine) as (keyof Task)[]) {
+    const editedFields = new Set(Object.keys(mine) as (keyof Task)[]);
+    if (holdAttachments) editedFields.add('attachments');
+    for (const field of editedFields) {
         const theirs = latest[field];
         if (taskEditValuesEqual(theirs, base[field])) continue;
         if (taskEditValuesEqual(theirs, mine[field])) continue;

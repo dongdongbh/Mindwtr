@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Task } from '@mindwtr/core';
+import { mergeTaskDraftOntoLatest, taskDraftToChangedUpdatePatch, type Attachment, type Task } from '@mindwtr/core';
 
 import { useTaskItemEditState } from './useTaskItemEditState';
 
@@ -14,8 +14,7 @@ const baseTask: Task = {
     updatedAt: '2026-05-16T00:00:00.000Z',
 };
 
-const renderEditState = (task: Task) => {
-    const resetAttachmentState = vi.fn();
+const renderEditState = (task: Task, resetAttachmentState = vi.fn()) => {
     return renderHook(
         ({ currentTask }: { currentTask: Task }) => useTaskItemEditState({
             task: currentTask,
@@ -83,5 +82,24 @@ describe('useTaskItemEditState', () => {
         expect(result.current.draft.status).toBe('inbox');
 
         expect(result.current.draft.focusedToday).toBe(false);
+    });
+
+    it('keeps a running file import and the outside attachment when an outside attachment arrives', () => {
+        const link = (id: string): Attachment => ({
+            id, kind: 'link', title: id, uri: `https://example.com/${id}`, createdAt: baseTask.createdAt, updatedAt: baseTask.createdAt,
+        });
+        const resetAttachmentState = vi.fn();
+        const { result } = renderEditState(baseTask, resetAttachmentState);
+        const latest = { ...baseTask, attachments: [link('theirs')], updatedAt: '2026-05-17T00:00:00.000Z' };
+
+        act(() => {
+            result.current.rebaseOnto(latest, { editAttachments: [], importingFiles: true });
+        });
+
+        expect(resetAttachmentState).not.toHaveBeenCalled();
+        const imported = [link('imported')];
+        const patch = taskDraftToChangedUpdatePatch(result.current.draft, result.current.baselineTask, { attachments: imported }) ?? {};
+        const saved = mergeTaskDraftOntoLatest(result.current.baselineTask, patch, latest);
+        expect(saved.attachments?.map((attachment) => attachment.id).sort()).toEqual(['imported', 'theirs']);
     });
 });

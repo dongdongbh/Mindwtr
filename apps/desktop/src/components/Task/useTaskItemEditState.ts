@@ -23,7 +23,7 @@ type UseTaskItemEditStateOptions = {
 
 export type TaskDraftRebaseOutcome = { adoptedFields: number; conflicts: number };
 
-type RebaseOptions = { editAttachments?: Attachment[]; submitted?: Partial<Task> | null };
+type RebaseOptions = { editAttachments?: Attachment[]; submitted?: Partial<Task> | null; importingFiles?: boolean };
 
 export type TaskItemEditState = {
     baselineTask: Task;
@@ -53,8 +53,15 @@ const countChangedDraftFields = (before: TaskDraft, after: TaskDraft): number =>
         .length
 );
 
-const rebaseSession = (state: RebasedTaskDraft, latest: Task, attachments: Attachment[] | undefined, submitted: RebaseOptions['submitted']) => (
-    rebaseTaskDraft({ base: state.base, draft: state.draft, latest, attachments, submitted })
+const rebaseSession = (state: RebasedTaskDraft, latest: Task, attachments: Attachment[] | undefined, options: RebaseOptions) => (
+    rebaseTaskDraft({
+        base: state.base,
+        draft: state.draft,
+        latest,
+        attachments,
+        submitted: options.submitted,
+        holdAttachments: options.importingFiles,
+    })
 );
 
 export function useTaskItemEditState({
@@ -84,14 +91,15 @@ export function useTaskItemEditState({
         if (!taskEditValuesEqual(saved.attachments ?? [], editAttachments ?? [])) resetAttachmentState(saved.attachments);
     }, [resetAttachmentState]);
 
-    const rebaseOnto = useCallback<TaskItemEditState['rebaseOnto']>((latest, { editAttachments, submitted }) => {
+    const rebaseOnto = useCallback<TaskItemEditState['rebaseOnto']>((latest, options) => {
+        const { editAttachments, importingFiles } = options;
         const current = sessionRef.current;
         if (current.latest === latest) return null;
         const attachmentsEdited = editAttachments !== undefined && areDraftAttachmentsDirty(editAttachments, current.base);
         const attachments = attachmentsEdited ? editAttachments : undefined;
-        const preview = rebaseSession(current, latest, attachments, submitted);
-        setSession((state) => (state.latest === latest ? state : rebaseSession(state, latest, attachments, submitted)));
-        if (!attachmentsEdited && !taskEditValuesEqual(latest.attachments ?? [], current.base.attachments ?? [])) {
+        const preview = rebaseSession(current, latest, attachments, options);
+        setSession((state) => (state.latest === latest ? state : rebaseSession(state, latest, attachments, options)));
+        if (!importingFiles && !attachmentsEdited && !taskEditValuesEqual(latest.attachments ?? [], current.base.attachments ?? [])) {
             resetAttachmentState(latest.attachments);
         }
         return {
