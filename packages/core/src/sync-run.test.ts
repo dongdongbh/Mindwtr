@@ -2451,6 +2451,23 @@ describe('runSharedSyncCycle', () => {
         }));
     });
 
+    it('reports a failed sync with the server path only, so a shared log never shows the server host', async () => {
+        const { notifier, run } = createHarness({
+            remote: createData([createTask('t-remote', 'Remote task')]),
+            io: {
+                getSyncUrl: () => 'https://rpi.local.example.org:8787/v1/data?token=synthetic',
+                writeRemote: vi.fn(async () => {
+                    throw new Error('boom');
+                }),
+            },
+        });
+
+        await run();
+
+        expect(notifier.logSyncError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ url: '/v1/data' }));
+        expect(JSON.stringify(vi.mocked(notifier.logSyncError).mock.calls)).not.toContain('example.org');
+    });
+
     it('marks the retry backoff locally and reports the error when the remote write fails', async () => {
         const { harness, hooks, notifier, run } = createHarness({
             remote: createData([createTask('t-remote', 'Remote task')]),

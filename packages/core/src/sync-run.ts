@@ -154,6 +154,15 @@ type SharedSyncRunState = {
 
 const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
+const syncUrlPathForLog = (url: string | undefined): string | undefined => {
+    if (!url) return undefined;
+    try {
+        return new URL(url).pathname;
+    } catch {
+        return url;
+    }
+};
+
 
 const computeAttachmentIdentityDigest = (data: AppData): string => {
     const parts: string[] = [];
@@ -2455,7 +2464,7 @@ class SharedSyncRunMachine {
             const logPath = await this.notifier.logSyncError(error, {
                 backend: this.backend,
                 step: this.state.step,
-                url: this.io?.getSyncUrl?.(),
+                url: syncUrlPathForLog(this.io?.getSyncUrl?.()),
             });
             logHint = logPath ? ` (log: ${logPath})` : '';
         } catch (logError) {
