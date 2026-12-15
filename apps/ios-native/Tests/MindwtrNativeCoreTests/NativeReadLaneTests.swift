@@ -34,6 +34,17 @@ final class NativeReadLaneTests: XCTestCase {
         read.finish(.success("lane"), as: .lane)
         let value = try await reply.value
         XCTAssertEqual(value, "lane")
+        XCTAssertEqual(lane.end().reason, "order")
+    }
+
+    func testOnlyWritesHoldReadOrder() async throws {
+        let lane = NativeReadLane()
+        lane.begin()
+        _ = lane.sequence(holdsOrder: false)
+        let (read, _) = await request(lane)
+        XCTAssertTrue(lane.offer(read))
+        XCTAssertTrue(lane.next() === read)
+        read.finish(.success("lane"), as: .lane)
     }
 
     func testAReadIssuedBeforeAWriteIsServedFirst() async throws {
@@ -54,13 +65,15 @@ final class NativeReadLaneTests: XCTestCase {
         let (read, reply) = await request(lane)
         XCTAssertTrue(lane.offer(read))
         XCTAssertTrue(lane.next() === read)
-        lane.handBack(read)
+        lane.handBack(read, reason: "refused")
         XCTAssertTrue(read.claim(.queue))
         read.finish(.success("queue"), as: .queue)
         read.finish(.success("lane"), as: .lane)
         let value = try await reply.value
         XCTAssertEqual(value, "queue")
-        XCTAssertEqual(lane.end().fallback, 1)
+        let counts = lane.end()
+        XCTAssertEqual(counts.fallback, 1)
+        XCTAssertEqual(counts.reason, "refused")
     }
 
     func testTheQueueSkipsAReadTheLaneServed() async throws {
@@ -75,7 +88,9 @@ final class NativeReadLaneTests: XCTestCase {
         lane.noteServed()
         let value = try await reply.value
         XCTAssertEqual(value, "lane")
-        XCTAssertEqual(lane.end().served, 1)
+        let counts = lane.end()
+        XCTAssertEqual(counts.served, 1)
+        XCTAssertEqual(counts.reason, "none")
     }
 
     func testAQueueFailureBeforeTheLaneClaimsEndsTheReadAndTheLaneSkipsIt() async {
@@ -95,7 +110,9 @@ final class NativeReadLaneTests: XCTestCase {
         lane.begin()
         let (read, _) = await request(lane)
         XCTAssertTrue(lane.offer(read))
-        XCTAssertEqual(lane.end().fallback, 1)
+        let counts = lane.end()
+        XCTAssertEqual(counts.fallback, 1)
+        XCTAssertEqual(counts.reason, "unserved")
         XCTAssertNil(lane.next())
         XCTAssertTrue(read.claim(.queue))
         early.finish(.success(""), as: .queue)

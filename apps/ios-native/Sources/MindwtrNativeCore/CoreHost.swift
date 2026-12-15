@@ -2637,7 +2637,7 @@ public final class CoreHost: @unchecked Sendable {
         }
         if NativeReadLane.methods.contains(method), engine.readLane.isOpen { return try await laneCall(method, argumentsJSON: argumentsJSON) }
         if HostMethod.registry[method]?.journaled == true, !NativeReadLane.writesThatKeepSyncRunning.contains(method) { engine.readLane.requestStop() }
-        return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled ?? true) { try $0.call(method, argumentsJSON: argumentsJSON) }
+        return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled == true) { try $0.call(method, argumentsJSON: argumentsJSON) }
     }
 
     private func laneCall(_ method: String, argumentsJSON: String) async throws -> String {
@@ -3719,7 +3719,7 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, holdsReadOrder: Bool = true,
+    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, holdsReadOrder: Bool = false,
         _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
         let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: holdsReadOrder)
         defer { readLane.started(sequence) }
@@ -33831,38 +33831,44 @@ private final class Engine: @unchecked Sendable {
     private func serveLaneReads(_ runtime: JSContext, _ host: JSValue) {
         let deadline = Date().addingTimeInterval(NativeReadLane.budget)
         while Date() < deadline, let request = readLane.next() {
-            guard let value = laneReadValue(request, runtime, host) else { readLane.handBack(request); continue }
+            let value: String
+            switch laneReadValue(request, runtime, host) {
+            case .success(let served): value = served
+            case .failure(let refusal): readLane.handBack(request, reason: refusal.reason); continue
+            }
             readLane.noteServed()
             request.finish(.success(value), as: .lane)
         }
     }
 
-    private func laneReadValue(_ request: NativeReadLane.Request, _ runtime: JSContext, _ host: JSValue) -> String? {
-        guard started, !closed, !recoveryActivationPending, context === runtime, runtime.exception == nil,
-              let database, database.autocommit,
-              (runtime.objectForKeyedSubscript("__ioOpen")?.call(withArguments: [])?.toInt32() ?? 0) > 0 else { return nil }
+    private func laneReadValue(_ request: NativeReadLane.Request, _ runtime: JSContext, _ host: JSValue) -> Result<String, NativeReadLane.Refusal> {
+        guard started, !closed, !recoveryActivationPending, context === runtime, runtime.exception == nil, let database else { return .failure(.init("state")) }
+        guard database.autocommit else { return .failure(.init("transaction")) }
+        guard (runtime.objectForKeyedSubscript("__ioOpen")?.call(withArguments: [])?.toInt32() ?? 0) > 0 else { return .failure(.init("not-waiting")) }
         do {
             try turnAdmission.admitCall(request.method, pomodoroOwned: false, reminderCompletionOwned: false)
             try denyCleanupOwner()
-            _ = try arguments(request.method, request.argumentsJSON)
-            _ = try database.execute("PRAGMA query_only = 1")
-        } catch { return nil }
+        } catch { return .failure(.init("admission")) }
+        do { _ = try arguments(request.method, request.argumentsJSON) } catch { return .failure(.init("arguments")) }
+        do { _ = try database.execute("PRAGMA query_only = 1") } catch { return .failure(.init("query-only")) }
         defer {
             runtime.exception = nil
             _ = try? database.execute("PRAGMA query_only = 0")
         }
         guard let reply = host.invokeMethod("laneRead", withArguments: [request.method, request.argumentsJSON]),
               runtime.exception == nil, reply.isString, let json = reply.toString(),
-              let envelope = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
-              envelope["ok"] as? Bool == true, let value = envelope["value"],
-              let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else { return nil }
-        return String(decoding: data, as: UTF8.self)
+              let envelope = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return .failure(.init("reply")) }
+        guard envelope["ok"] as? Bool == true, let value = envelope["value"] else {
+            return .failure(.init(envelope["error"] as? String == "LANE_REFUSED" ? "refused" : "failed"))
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else { return .failure(.init("reply")) }
+        return .success(String(decoding: data, as: UTF8.self))
     }
 
     private func settleReadLane(_ runtime: JSContext, _ host: JSValue) {
         let counts = readLane.end()
         guard counts.served + counts.fallback > 0, context === runtime, runtime.exception == nil else { return }
-        _ = host.invokeMethod("nativeReadLaneSettled", withArguments: [counts.served, counts.fallback])
+        _ = host.invokeMethod("nativeReadLaneSettled", withArguments: [counts.served, counts.fallback, counts.reason])
         runtime.exception = nil
     }
 

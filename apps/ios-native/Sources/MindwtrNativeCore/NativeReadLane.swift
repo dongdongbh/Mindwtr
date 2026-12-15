@@ -8,6 +8,11 @@ final class NativeReadLane: @unchecked Sendable {
 
     enum Owner { case lane, queue }
 
+    struct Refusal: Error {
+        let reason: String
+        init(_ reason: String) { self.reason = reason }
+    }
+
     final class Request: @unchecked Sendable {
         let method: String
         let argumentsJSON: String
@@ -50,6 +55,7 @@ final class NativeReadLane: @unchecked Sendable {
     private var nextSequence: UInt64 = 0
     private var orderHolds: Set<UInt64> = []
     private var stopRequested = false
+    private var firstFallback: String?
     private(set) var served = 0
     private(set) var fallback = 0
 
@@ -73,7 +79,7 @@ final class NativeReadLane: @unchecked Sendable {
         }
     }
 
-    func begin() { lock.withLock { open = true; served = 0; fallback = 0; stopRequested = false } }
+    func begin() { lock.withLock { open = true; served = 0; fallback = 0; stopRequested = false; firstFallback = nil } }
 
     func requestStop() { lock.withLock { if open { stopRequested = true } } }
 
@@ -84,12 +90,13 @@ final class NativeReadLane: @unchecked Sendable {
         }
     }
 
-    func end() -> (served: Int, fallback: Int) {
+    func end() -> (served: Int, fallback: Int, reason: String) {
         lock.withLock {
             open = false
+            if !waiting.isEmpty, firstFallback == nil { firstFallback = "unserved" }
             fallback += waiting.count
             waiting.removeAll()
-            return (served, fallback)
+            return (served, fallback, firstFallback ?? "none")
         }
     }
 
@@ -97,7 +104,10 @@ final class NativeReadLane: @unchecked Sendable {
         lock.withLock {
             guard open else { return nil }
             while let first = waiting.first {
-                if let oldestHold = orderHolds.min(), oldestHold < first.sequence { return nil }
+                if let oldestHold = orderHolds.min(), oldestHold < first.sequence {
+                    if firstFallback == nil { firstFallback = "order" }
+                    return nil
+                }
                 waiting.removeFirst()
                 if first.claim(.lane) { return first }
             }
@@ -107,8 +117,11 @@ final class NativeReadLane: @unchecked Sendable {
 
     func noteServed() { lock.withLock { served += 1 } }
 
-    func handBack(_ request: Request) {
-        lock.withLock { fallback += 1 }
+    func handBack(_ request: Request, reason: String) {
+        lock.withLock {
+            fallback += 1
+            if firstFallback == nil { firstFallback = reason }
+        }
         request.release()
     }
 }

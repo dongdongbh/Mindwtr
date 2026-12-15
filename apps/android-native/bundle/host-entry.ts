@@ -3273,14 +3273,14 @@ globalThis.MindwtrHost = {
         return stopped;
     },
 
-    nativeReadLaneSettled(served: number, fallback: number): void {
+    nativeReadLaneSettled(served: number, fallback: number, reason: string): void {
         if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter
             || isSandboxMode() || isWorkspaceTransitionActive()) return;
         try {
             logInfo('Native iOS read during sync', {
                 scope: 'native-ios', force: true,
                 context: { releaseCheck: 'v1.4.1/ios-read-during-sync', outcome: served > 0 ? 'served' : 'fallback',
-                    served: String(served), fallback: String(fallback) },
+                    served: String(served), fallback: String(fallback), reason: String(reason) },
             });
         } catch {                                                              }
     },
