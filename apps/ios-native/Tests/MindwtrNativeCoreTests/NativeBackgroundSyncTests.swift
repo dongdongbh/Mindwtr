@@ -2,9 +2,11 @@ import XCTest
 @testable import MindwtrNativeCore
 
 private final class FakeBackgroundScheduler: NativeBackgroundSyncScheduling {
-    var submitted: [(String, Date)] = []
+    var submitted: [(String, Date, Bool)] = []
     var cancelled: [String] = []
-    func submit(identifier: String, earliestBeginDate: Date) throws { submitted.append((identifier, earliestBeginDate)) }
+    func submit(identifier: String, earliestBeginDate: Date, requiresNetworkConnectivity: Bool) throws {
+        submitted.append((identifier, earliestBeginDate, requiresNetworkConnectivity))
+    }
     func cancel(identifier: String) { cancelled.append(identifier) }
 }
 
@@ -19,8 +21,8 @@ final class NativeBackgroundSyncTests: XCTestCase {
         scheduler = FakeBackgroundScheduler()
     }
 
-    private func makeSync() -> NativeBackgroundSync {
-        NativeBackgroundSync(scheduler: scheduler, defaults: defaults, now: { [unowned self] in self.clock })
+    private func makeSync(calendar: Calendar = .autoupdatingCurrent) -> NativeBackgroundSync {
+        NativeBackgroundSync(scheduler: scheduler, defaults: defaults, calendar: calendar, now: { [unowned self] in self.clock })
     }
 
     func testScheduleUsesRNIdentifierAndFifteenMinuteIntervalAndCancelsWhenUnwanted() {
@@ -28,6 +30,7 @@ final class NativeBackgroundSyncTests: XCTestCase {
         sync.schedule(true)
         XCTAssertEqual(scheduler.submitted.map { $0.0 }, ["com.expo.modules.backgroundtask.processing"])
         XCTAssertEqual(scheduler.submitted.first?.1, clock.addingTimeInterval(15 * 60))
+        XCTAssertEqual(scheduler.submitted.first?.2, true)
         sync.schedule(false)
         XCTAssertEqual(scheduler.cancelled, ["com.expo.modules.backgroundtask.processing"])
     }
@@ -148,5 +151,41 @@ final class NativeBackgroundSyncTests: XCTestCase {
         run.end(.skipped)
         XCTAssertTrue(scheduler.submitted.isEmpty)
         XCTAssertEqual(scheduler.cancelled, [NativeBackgroundSync.identifier])
+    }
+
+    func testDueBadgeOnlyModeSchedulesNextLocalMidnightWithoutNetworkAcrossDSTAndReschedulesOnRunEnd() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        clock = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 8, hour: 10, minute: 30)))
+        let expectedRollover = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 0, minute: 0, second: 1)))
+        let sync = makeSync(calendar: calendar)
+        sync.schedule(.dueBadge)
+        XCTAssertEqual(scheduler.submitted.count, 1)
+        XCTAssertEqual(scheduler.submitted.first?.0, NativeBackgroundSync.identifier)
+        XCTAssertEqual(scheduler.submitted.first?.1, expectedRollover)
+        XCTAssertEqual(scheduler.submitted.first?.2, false)
+        let run = sync.begin { _ in }
+        run.setScheduleMode(.dueBadge)
+        clock = expectedRollover
+        run.end(.finished)
+        let nextRollover = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 3, day: 10, hour: 0, minute: 0, second: 1)))
+        XCTAssertEqual(scheduler.submitted.count, 2)
+        XCTAssertEqual(scheduler.submitted.last?.1, nextRollover)
+        XCTAssertEqual(scheduler.submitted.last?.2, false)
+    }
+
+    func testSyncAndDueBadgeModeUsesFifteenMinutesByDayAndCapsToMidnightNearRollover() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(secondsFromGMT: 0))
+        let sync = makeSync(calendar: calendar)
+        clock = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 14, minute: 0)))
+        sync.schedule(.syncAndDueBadge)
+        XCTAssertEqual(scheduler.submitted.last?.1, clock.addingTimeInterval(15 * 60))
+        XCTAssertEqual(scheduler.submitted.last?.2, true)
+        clock = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 23, minute: 55)))
+        let midnight = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 0, minute: 0, second: 1)))
+        sync.schedule(.syncAndDueBadge)
+        XCTAssertEqual(scheduler.submitted.last?.1, midnight)
+        XCTAssertEqual(scheduler.submitted.last?.2, true)
     }
 }

@@ -29,6 +29,15 @@ public struct NativeAppIconBadgeSystem: Sendable {
 public final class NativeAppIconBadge {
     public enum Change: Sendable, Equatable { case enabled, disabled, denied }
     public enum Outcome: String, Sendable { case applied, denied, failed }
+    public enum RefreshOutcome: String, Sendable, Equatable { case applied, unchanged, cleared, denied, failed }
+    public struct RefreshEvaluation: Sendable, Equatable {
+        public let count: Int
+        public let outcome: RefreshOutcome
+        public init(count: Int, outcome: RefreshOutcome) {
+            self.count = count
+            self.outcome = outcome
+        }
+    }
     public struct Publication: Sendable, Equatable {
         public let count: Int
         public let enabled: Bool
@@ -85,25 +94,27 @@ public final class NativeAppIconBadge {
         return .disabled
     }
 
-    public func publish(count: () async throws -> Int) async {
+    @discardableResult
+    public func publish(count: () async throws -> Int) async -> RefreshEvaluation? {
         let revision = generation
         let allowed = await system.authorized()
-        guard revision == generation else { return }
+        guard revision == generation else { return nil }
         guard enabled else {
-            if allowed { await apply(Target(count: 0, enabled: false, denied: false), revision: revision) }
-            return
+            guard allowed, let outcome = await apply(Target(count: 0, enabled: false, denied: false), revision: revision) else { return nil }
+            return RefreshEvaluation(count: 0, outcome: outcome)
         }
         guard allowed else {
-            await apply(Target(count: 0, enabled: false, denied: true), revision: revision)
-            return
+            guard let outcome = await apply(Target(count: 0, enabled: false, denied: true), revision: revision) else { return nil }
+            return RefreshEvaluation(count: 0, outcome: outcome)
         }
-        guard let value = try? await count(), value >= 0, revision == generation, enabled else { return }
-        await apply(Target(count: value, enabled: true, denied: false), revision: revision)
+        guard let value = try? await count(), value >= 0, revision == generation, enabled,
+              let outcome = await apply(Target(count: value, enabled: true, denied: false), revision: revision) else { return nil }
+        return RefreshEvaluation(count: value, outcome: outcome)
     }
 
     public func clear() async {
         generation &+= 1
-        await apply(Target(count: 0, enabled: enabled, denied: false), revision: generation)
+        _ = await apply(Target(count: 0, enabled: enabled, denied: false), revision: generation)
     }
 
     private func store(_ value: Bool) {
@@ -113,19 +124,27 @@ public final class NativeAppIconBadge {
         failed = nil
     }
 
-    private func apply(_ target: Target, revision: Int) async {
-        guard applied != target, applying != target, revision == generation else { return }
+    @discardableResult
+    private func apply(_ target: Target, revision: Int) async -> RefreshOutcome? {
+        guard revision == generation else { return nil }
+        if applied == target { return .unchanged }
+        guard applying != target else { return nil }
         applied = nil; applying = target
         defer { if applying == target { applying = nil } }
         do {
             try await system.setCount(target.count)
-            guard applying == target else { return }
+            guard applying == target else { return nil }
             applied = target; failed = nil
             report?(Publication(count: target.count, enabled: target.enabled, result: target.denied ? .denied : .applied))
+            if target.denied { return .denied }
+            return target.enabled ? .applied : .cleared
         } catch {
-            guard applying == target, failed != target else { return }
-            failed = target
-            report?(Publication(count: target.count, enabled: target.enabled, result: .failed))
+            guard applying == target else { return nil }
+            if failed != target {
+                failed = target
+                report?(Publication(count: target.count, enabled: target.enabled, result: .failed))
+            }
+            return .failed
         }
     }
 }

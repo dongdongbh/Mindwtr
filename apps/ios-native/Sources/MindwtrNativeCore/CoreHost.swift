@@ -27308,6 +27308,8 @@ private final class Engine: @unchecked Sendable {
                 && Self.isInteger(context["count"]) && (context["count"] as? NSNumber).map { (0.0...100_000.0).contains($0.doubleValue) } == true
                 && (context["enabled"] as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true
                 && Self.clientDiagnostic(["releaseCheck": "", "result": context["result"] as Any], "", tokens: ["result"])
+        case "Native iOS background due badge refreshed":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-background-due-badge", tokens: ["source", "outcome"], counts: ["count"])
         case "Native iOS Share protected publication imported":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-share-protection", "operation": "share-import", "outcome": "confirmed"])
         case "Native iOS production Share route admitted":

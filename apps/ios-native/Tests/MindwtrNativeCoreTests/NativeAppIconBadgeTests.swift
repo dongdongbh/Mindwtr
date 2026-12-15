@@ -200,4 +200,25 @@ final class NativeAppIconBadgeTests: XCTestCase {
         XCTAssertEqual(fake.writes, [6, 0, 6])
         XCTAssertTrue(subject.enabled)
     }
+
+    func testPublishReportsAppliedUnchangedClearedDeniedAndFailedEvaluations() async throws {
+        let fake = FakeSystem(authorized: true)
+        let (subject, _) = badge(fake)
+        let initialCleared = await subject.publish { 9 }
+        XCTAssertEqual(initialCleared, .init(count: 0, outcome: .cleared))
+        let repeatCleared = await subject.publish { 9 }
+        XCTAssertEqual(repeatCleared, .init(count: 0, outcome: .unchanged))
+        _ = try await subject.setEnabled(true)
+        let applied = await subject.publish { 2 }
+        XCTAssertEqual(applied, .init(count: 2, outcome: .applied))
+        let unchanged = await subject.publish { 2 }
+        XCTAssertEqual(unchanged, .init(count: 2, outcome: .unchanged))
+        fake.fail = true
+        let failed = await subject.publish { 4 }
+        XCTAssertEqual(failed, .init(count: 4, outcome: .failed))
+        fake.fail = false
+        fake.authorized = false
+        let denied = await subject.publish { 4 }
+        XCTAssertEqual(denied, .init(count: 0, outcome: .denied))
+    }
 }

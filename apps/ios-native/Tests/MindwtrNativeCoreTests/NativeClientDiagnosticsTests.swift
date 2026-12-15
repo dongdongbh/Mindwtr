@@ -93,6 +93,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS host read refused", ["level": "warn", "method": "inboxView", "code": "NOT_READY"]),
             ("Native iOS error message replaced", ["releaseCheck": "v1.4.1/ios-error-message-localized", "code": "SAVE_FAILED", "type": "CoreHostRejection"]),
             ("Native iOS due badge updated", ["releaseCheck": "v1.3.9/ios-due-badge", "count": 3, "enabled": true, "result": "applied"]),
+            ("Native iOS background due badge refreshed", ["releaseCheck": "v1.4.1/ios-background-due-badge", "source": "background-sync", "outcome": "applied", "count": 2]),
             ("Native iOS Share protected publication imported", ["releaseCheck": "v1.3.9/ios-share-protection", "operation": "share-import", "outcome": "confirmed"]),
             ("Native iOS production Share route admitted", ["releaseCheck": "v1.3.9/ios-production-share-route", "operation": "import", "outcome": "ready"]),
         ]

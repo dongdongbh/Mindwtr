@@ -539,6 +539,16 @@ describe('release diagnostics field names', () => {
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });
 
+    it('preserves the iOS background due badge refresh receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/ios-background-due-badge',
+            source: 'background-sync',
+            outcome: 'applied',
+            count: '2',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
     it('survive the log sanitizer intact', () => {
         const probe = Object.fromEntries(RELEASE_CHECK_FIELD_NAMES.map((name) => [name, 'probe-value']));
         const sanitized = sanitizeLogContext(probe) ?? {};

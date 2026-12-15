@@ -1010,9 +1010,9 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
 
 final class NativeBackgroundTaskScheduler: NativeBackgroundSyncScheduling {
     static let sync = NativeBackgroundSync(scheduler: NativeBackgroundTaskScheduler())
-    func submit(identifier: String, earliestBeginDate: Date) throws {
+    func submit(identifier: String, earliestBeginDate: Date, requiresNetworkConnectivity: Bool) throws {
         let request = BGProcessingTaskRequest(identifier: identifier)
-        request.requiresNetworkConnectivity = true
+        request.requiresNetworkConnectivity = requiresNetworkConnectivity
         request.requiresExternalPower = false
         request.earliestBeginDate = earliestBeginDate
         try BGTaskScheduler.shared.submit(request)

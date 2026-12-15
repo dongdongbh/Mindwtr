@@ -351,11 +351,11 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 ## Notifications and reminders
 
-- Reach: Settings › Notifications. Reminder notifications offer Open, Complete, Snooze and Dismiss. Dismiss, Complete and Snooze run without opening Mindwtr, as in RN (#1386).
-- Selectors: `notifications-title`, `notifications-scroll`, `notifications-time-wheel`, `notifications-picker-done`
-- Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/App/MindwtrNativeApp.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeReminderResponse.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeReminderEffects.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testNativeNotificationsSettings…, testNativeReminderResponse…), `apps/ios-native/Tests/MindwtrNativeCoreTests/ReminderResponseRouteHostTests.swift`
-- Notes: Open closes a task sheet with nothing to save, as RN does (#1410). Open waits for any active draft before it navigates. Real OS delivery has no physical-device proof yet.
+- Reach: Settings › Notifications. Reminder notifications offer Open, Complete, Snooze and Dismiss. Dismiss, Complete and Snooze run without opening Mindwtr, as in RN (#1386). App icon badge counts tasks due today and overdue (#1387).
+- Selectors: `notifications-title`, `notifications-scroll`, `notifications-time-wheel`, `notifications-picker-done`, `notifications-app-icon-badge`
+- Code: `apps/ios-native/App/SettingsScreen.swift`, `apps/ios-native/App/MindwtrNativeApp.swift`, `apps/ios-native/App/CoreModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeReminderResponse.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeReminderEffects.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeAppIconBadge.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeBackgroundSync.swift`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testNativeNotificationsSettings…, testNativeReminderResponse…), `apps/ios-native/Tests/MindwtrNativeCoreTests/ReminderResponseRouteHostTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeAppIconBadgeTests.swift`, `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeBackgroundSyncTests.swift`
+- Notes: Open closes a task sheet with nothing to save, as RN does (#1410). Open waits for any active draft before it navigates. Real OS delivery has no physical-device proof yet. App icon badge refreshes in the foreground, on background reminder Complete, when leaving the app, and during opportunistic iOS `BGProcessingTask` runs after background syncs or after local midnight (even without sync configured).
 
 ## Settings › Data
 

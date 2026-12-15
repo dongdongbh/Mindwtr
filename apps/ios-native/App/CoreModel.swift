@@ -10331,6 +10331,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             ]))
         }
         await recordNotificationResponse(owner, action: action.rawValue, outcome: outcome)
+        if !notificationResponseForeground, action == .complete, outcome == "confirmed" {
+            await refreshAppIconBadgeInBackground(host: owner.host, source: "reminder-complete") { [weak self] in
+                self?.notificationResponseCurrent(owner) == true
+            }
+        }
         return true
     }
 
@@ -11146,6 +11151,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer {
             appIconBadgeBusy = false
             requestSearchLifecycle(token: completedStartupToken, active: searchSceneActive, force: true)
+            scheduleBackgroundSync()
         }
         do {
             if try await badge.setEnabled(enabled) == .denied { appIconBadgeNotice = label("settings.appIconBadgeDenied") }
@@ -11167,6 +11173,35 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard self.searchOwnerCurrent(owner), let count = Int(raw) else { throw CancellationError() }
             return count
         }
+    }
+
+    private func refreshAppIconBadgeInBackground(host targetHost: CoreHost, source: String,
+                                                 isCurrent: @escaping () -> Bool) async {
+        guard let badge = appIconBadge, badge.enabled, workspaceAdmissionsOpen,
+              host === targetHost, targetHost.workspaceMode == .personal, isCurrent() else { return }
+        let evaluation = await badge.publish {
+            guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent() else { throw CancellationError() }
+            let observation = try await targetHost.searchObservation()
+            guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent(), observation.ready else {
+                throw CancellationError()
+            }
+            let raw = try await targetHost.call("iosTaskIconBadgeCount")
+            guard self.workspaceAdmissionsOpen, self.host === targetHost, isCurrent(), let count = Int(raw) else {
+                throw CancellationError()
+            }
+            return count
+        }
+        guard let evaluation, workspaceAdmissionsOpen, host === targetHost,
+              targetHost.workspaceMode == .personal else { return }
+        _ = try? await targetHost.call("logLine", argumentsJSON: json([
+            "Native iOS background due badge refreshed",
+            try json([
+                "releaseCheck": "v1.4.1/ios-background-due-badge",
+                "source": source,
+                "outcome": evaluation.outcome.rawValue,
+                "count": evaluation.count,
+            ]),
+        ]))
     }
 
     func retrySearchConsent() async {
@@ -11915,6 +11950,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             do {
                 let result: CoreObject = try self.decode(try await owner.host.foregroundSync(command: owner.reason.command, requestJSON: "{}"))
                 try self.validateForegroundSyncReply(result)
+                if !self.foregroundSyncSceneActive {
+                    await self.refreshAppIconBadgeInBackground(host: owner.host, source: "leave-sync") { [weak self] in
+                        self?.backgroundSyncCurrent(owner) == true
+                    }
+                }
             } catch is CancellationError {
                 await self.logSyncCancelledCleanly(owner.reason.command)
             } catch let refusal as CoreHostRejection {
@@ -11974,10 +12014,25 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func scheduleBackgroundSync() {
         guard workspaceAdmissionsOpen, settingsSyncAvailable, ready, let currentHost = host,
               currentHost.workspaceMode == .personal else { return }
+        let dueBadge = appIconBadgeEligible
+        let enteredBackground = UIApplication.shared.applicationState != .active
         Task { [weak self] in
+            guard let self else { return }
+            if enteredBackground, dueBadge, !self.busy, !self.syncRunning {
+                await self.refreshAppIconBadgeInBackground(host: currentHost, source: "enter-background") { [weak self] in
+                    guard let self else { return false }
+                    return self.ready && !self.busy && !self.syncRunning && !self.retryNeeded
+                        && !self.settingsSyncRestartRequired && !self.appLockRecoveryPending
+                        && self.completedStartupToken != nil && self.startupSyncCompletedHost === currentHost
+                }
+            }
             let backend: String?
             do { backend = try await currentHost.backgroundSyncBackend() } catch { return }
-            self?.backgroundSync.schedule(backend != nil)
+            guard self.host === currentHost, self.workspaceAdmissionsOpen else { return }
+            self.backgroundSync.schedule(NativeBackgroundScheduleMode(
+                hasSyncBackend: backend != nil,
+                dueBadgeEnabled: self.appIconBadgeEligible
+            ))
         }
     }
 
@@ -12023,7 +12078,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         if let refusal = backgroundSyncRefusal { return skipBackgroundSync(run, refusal) }
         guard let currentHost = host, let token = completedStartupToken else { return skipBackgroundSync(run, "not-ready") }
-        guard !backgroundSync.coolingDown else { return skipBackgroundSync(run, "cooldown") }
         backgroundSyncRun = nil
         let owner = ForegroundSyncOwner(id: UUID(), host: currentHost, startupToken: token, reason: .background,
             generation: foregroundSyncGeneration)
@@ -12052,16 +12106,37 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let stored: String?
         do { stored = try await owner.host.backgroundSyncBackend() }
         catch { return await skipBackgroundSyncRun(run, "unavailable") }
+        let dueBadge = appIconBadgeEligible
+        run.setScheduleMode(NativeBackgroundScheduleMode(hasSyncBackend: stored != nil, dueBadgeEnabled: dueBadge))
         guard let backend = stored else {
+            if dueBadge {
+                run.backend = "none"
+                guard backgroundSyncCurrent(owner) else { return await skipBackgroundSyncRun(run, "superseded") }
+                await refreshAppIconBadgeInBackground(host: owner.host, source: "background-task") { [weak self] in
+                    self?.backgroundSyncCurrent(owner) == true
+                }
+                return await finishBackgroundSync(run, .finished, "badge-only")
+            }
             run.unwanted()
             return await skipBackgroundSyncRun(run, "not-configured")
         }
         run.backend = backend
+        if backgroundSync.coolingDown {
+            await refreshAppIconBadgeInBackground(host: owner.host, source: "background-cooldown") { [weak self] in
+                self?.backgroundSyncCurrent(owner) == true
+            }
+            return await skipBackgroundSyncRun(run, "cooldown")
+        }
         if backend == "cloudkit" {
             let account: String
             do { account = try await owner.host.cloudKitAccountStatus() }
             catch { return await skipBackgroundSyncRun(run, "icloud-check-failed") }
-            guard account == "available" else { return await skipBackgroundSyncRun(run, "icloud-" + account) }
+            guard account == "available" else {
+                await refreshAppIconBadgeInBackground(host: owner.host, source: "background-sync") { [weak self] in
+                    self?.backgroundSyncCurrent(owner) == true
+                }
+                return await skipBackgroundSyncRun(run, "icloud-" + account)
+            }
         }
         guard backgroundSyncCurrent(owner) else { return await skipBackgroundSyncRun(run, "superseded") }
         let result: CoreObject
@@ -12079,10 +12154,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         let value = result.object("value")
         guard result.flag("ok"), value.flag("success") else {
+            await refreshAppIconBadgeInBackground(host: owner.host, source: "background-sync") { [weak self] in
+                self?.backgroundSyncCurrent(owner) == true
+            }
             return await finishBackgroundSync(run, .failed, "sync-failed")
         }
-        guard !value.flag("skipped") else { return await finishBackgroundSync(run, .finished, "paced") }
+        guard !value.flag("skipped") else {
+            await refreshAppIconBadgeInBackground(host: owner.host, source: "background-sync") { [weak self] in
+                self?.backgroundSyncCurrent(owner) == true
+            }
+            return await finishBackgroundSync(run, .finished, "paced")
+        }
         let reminders = await replanRemindersAfterBackgroundSync(owner) ? "replanned" : "failed"
+        await refreshAppIconBadgeInBackground(host: owner.host, source: "background-sync") { [weak self] in
+            self?.backgroundSyncCurrent(owner) == true
+        }
         if UIApplication.shared.applicationState == .active { refreshRequested = true }
         await finishBackgroundSync(run, .finished, "synced", reminders: reminders)
     }
