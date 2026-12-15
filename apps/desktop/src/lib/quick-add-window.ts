@@ -14,4 +14,9 @@ export const consumeQuickAddPending = (target: string): Promise<boolean> => (
 );
 
 
+export const fitQuickAddWindow = (height: number): Promise<void> => (
+    invokeNative<void>('fit_quick_add_window', { height })
+);
+
+
 export const hideQuickAddWindow = (): Promise<void> => invokeNative<void>('hide_quick_add_window');

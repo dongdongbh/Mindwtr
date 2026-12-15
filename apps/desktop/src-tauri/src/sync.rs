@@ -10789,6 +10789,10 @@ mod tests {
                 "window show/focus/activation-policy calls only, no I/O in the call graph",
             ),
             (
+                "fit_quick_add_window",
+                "window resize and position adjustment, OS window API only",
+            ),
+            (
                 "hide_quick_add_window",
                 "window hide + foreground-window restore, OS window API only",
             ),

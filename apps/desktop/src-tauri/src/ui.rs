@@ -8,7 +8,7 @@ use windows_sys::Win32::{
 
 const QUIT_WATCHDOG_SECONDS: u64 = 5;
 const QUICK_ADD_WINDOW_WIDTH: f64 = 620.0;
-const QUICK_ADD_WINDOW_HEIGHT: f64 = 420.0;
+const QUICK_ADD_WINDOW_HEIGHT: f64 = 353.0;
 const GNOME_INTERFACE_SCHEMA: &str = "org.gnome.desktop.interface";
 const GNOME_COLOR_SCHEME_KEY: &str = "color-scheme";
 const GNOME_GTK_THEME_KEY: &str = "gtk-theme";
@@ -998,6 +998,22 @@ pub(crate) fn create_quick_add_window(app: &tauri::AppHandle) -> Result<(), Stri
         .map_err(|error| format!("Failed to create quick add window: {error}"))
 }
 
+fn quick_add_window_logical_height(window: &tauri::WebviewWindow) -> f64 {
+    let scale = window
+        .scale_factor()
+        .ok()
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(1.0);
+    window
+        .inner_size()
+        .ok()
+        .map(|size| size.to_logical::<f64>(scale).height)
+        .filter(|height| {
+            height.is_finite() && *height >= crate::quick_add_placement::QUICK_ADD_MIN_HEIGHT
+        })
+        .unwrap_or(QUICK_ADD_WINDOW_HEIGHT)
+}
+
 fn place_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow) {
     let available = app.available_monitors().unwrap_or_default();
     let monitors: Vec<crate::quick_add_placement::MonitorReading> = app
@@ -1008,11 +1024,12 @@ fn place_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow)
         .chain(available.iter())
         .map(Into::into)
         .collect();
+    let window_height = quick_add_window_logical_height(window);
     let Some(placement) = crate::quick_add_placement::quick_add_placement(
         crate::quick_add_placement::MonitorGeometry::current(),
         &monitors,
         app.cursor_position().ok(),
-        (QUICK_ADD_WINDOW_WIDTH, QUICK_ADD_WINDOW_HEIGHT),
+        (QUICK_ADD_WINDOW_WIDTH, window_height),
     ) else {
         if let Err(error) = window.center() {
             log::warn!("Failed to center quick add window: {error}");
@@ -1028,6 +1045,47 @@ fn place_quick_add_window(app: &tauri::AppHandle, window: &tauri::WebviewWindow)
     if let Err(error) = window.set_position(placement.position) {
         log::warn!("Failed to position quick add window: {error}");
     }
+}
+
+#[tauri::command]
+pub(crate) fn fit_quick_add_window(app: tauri::AppHandle, height: f64) -> Result<(), String> {
+    let Some(window) = app.get_webview_window(QUICK_ADD_WINDOW_LABEL) else {
+        return Ok(());
+    };
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .map(|m| crate::quick_add_placement::MonitorReading::from(&m));
+    let scale_factor = window
+        .scale_factor()
+        .ok()
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(1.0);
+    let outer_position = window.outer_position().ok();
+    let Some(fit) = crate::quick_add_placement::quick_add_window_fit(
+        crate::quick_add_placement::MonitorGeometry::current(),
+        monitor.as_ref(),
+        outer_position,
+        scale_factor,
+        height,
+    ) else {
+        return Ok(());
+    };
+    if let Err(error) = window.set_size(tauri::LogicalSize::new(
+        QUICK_ADD_WINDOW_WIDTH,
+        fit.logical_height,
+    )) {
+        log::debug!("Could not resize quick add window: {error}");
+        return Ok(());
+    }
+    if let Some(position) = fit.position {
+        if let Err(error) = window.set_position(position) {
+            log::debug!("Could not reposition quick add window after resize: {error}");
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn hide_quick_add_window_for_app(app: &tauri::AppHandle) -> Result<(), String> {
@@ -1426,5 +1484,13 @@ mod tests {
         assert!(should_capture_quick_add_focus(false, false));
         assert!(should_capture_quick_add_focus(true, false));
         assert!(!should_capture_quick_add_focus(true, true));
+    }
+
+    #[test]
+    fn quick_add_initial_height_matches_collapsed_bounds() {
+        assert_eq!(QUICK_ADD_WINDOW_WIDTH, 620.0);
+        assert_eq!(QUICK_ADD_WINDOW_HEIGHT, 353.0);
+        assert!(QUICK_ADD_WINDOW_HEIGHT >= crate::quick_add_placement::QUICK_ADD_MIN_HEIGHT);
+        assert!(QUICK_ADD_WINDOW_HEIGHT <= crate::quick_add_placement::QUICK_ADD_MAX_HEIGHT);
     }
 }

@@ -59,11 +59,21 @@ impl CursorDisplay {
     }
 }
 
+pub(crate) const QUICK_ADD_MIN_HEIGHT: f64 = 200.0;
+pub(crate) const QUICK_ADD_MAX_HEIGHT: f64 = 760.0;
+pub(crate) const QUICK_ADD_WORK_AREA_MARGIN: f64 = 48.0;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct QuickAddPlacement {
     pub(crate) monitor_index: usize,
     pub(crate) cursor: CursorDisplay,
     pub(crate) position: Position,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct QuickAddWindowFit {
+    pub(crate) logical_height: f64,
+    pub(crate) position: Option<Position>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -150,6 +160,93 @@ pub(crate) fn quick_add_placement(
     Some(QuickAddPlacement {
         monitor_index,
         cursor: cursor_display,
+        position,
+    })
+}
+
+pub(crate) fn quick_add_window_fit(
+    geometry: MonitorGeometry,
+    monitor: Option<&MonitorReading>,
+    current_outer_position: Option<PhysicalPosition<i32>>,
+    window_scale_factor: f64,
+    requested_logical_height: f64,
+) -> Option<QuickAddWindowFit> {
+    if !requested_logical_height.is_finite() {
+        return None;
+    }
+
+    let safe_window_scale = if window_scale_factor.is_finite() && window_scale_factor > 0.0 {
+        window_scale_factor
+    } else {
+        1.0
+    };
+
+    let work_area = monitor.map(|m| monitor_work_area(geometry, m));
+    let max_height = match (monitor, work_area) {
+        (Some(m), Some(area)) => {
+            let monitor_scale = if m.scale_factor.is_finite() && m.scale_factor > 0.0 {
+                m.scale_factor
+            } else {
+                1.0
+            };
+            let logical_work_area_height = if geometry.places_in_points() {
+                area.height
+            } else {
+                area.height / monitor_scale
+            };
+            QUICK_ADD_MAX_HEIGHT.min(
+                (logical_work_area_height - QUICK_ADD_WORK_AREA_MARGIN).max(QUICK_ADD_MIN_HEIGHT),
+            )
+        }
+        _ => QUICK_ADD_MAX_HEIGHT,
+    };
+
+    let logical_height = requested_logical_height
+        .ceil()
+        .clamp(QUICK_ADD_MIN_HEIGHT, max_height);
+
+    let position = match (monitor, work_area, current_outer_position) {
+        (Some(m), Some(area), Some(current_pos)) => {
+            let monitor_scale = if m.scale_factor.is_finite() && m.scale_factor > 0.0 {
+                m.scale_factor
+            } else {
+                1.0
+            };
+            let (current_x, current_y, fitted_height_in_space) = if geometry.places_in_points() {
+                (
+                    f64::from(current_pos.x) / safe_window_scale,
+                    f64::from(current_pos.y) / safe_window_scale,
+                    logical_height,
+                )
+            } else {
+                (
+                    f64::from(current_pos.x),
+                    f64::from(current_pos.y),
+                    logical_height * monitor_scale,
+                )
+            };
+            let work_area_bottom = area.y + area.height;
+            if current_y + fitted_height_in_space > work_area_bottom {
+                let next_y = (work_area_bottom - fitted_height_in_space)
+                    .max(area.y)
+                    .floor();
+                if geometry.places_in_points() {
+                    Some(Position::Logical(LogicalPosition::new(current_x, next_y)))
+                } else {
+                    Some(Position::Physical(PhysicalPosition::new(
+                        current_x.round() as i32,
+                        next_y.round() as i32,
+                    )))
+                }
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
+
+    Some(QuickAddWindowFit {
+        logical_height,
         position,
     })
 }
@@ -350,5 +447,114 @@ mod tests {
             quick_add_placement(MonitorGeometry::AppKit, &[], None, WINDOW),
             None
         );
+    }
+
+    #[test]
+    fn fit_clamps_to_min_height() {
+        let primary = monitor(0, 0, 1920, 1080, 1.0);
+        let fit = quick_add_window_fit(
+            MonitorGeometry::Gtk,
+            Some(&primary),
+            Some(PhysicalPosition::new(650, 200)),
+            1.0,
+            120.0,
+        )
+        .unwrap();
+
+        assert_eq!(fit.logical_height, 200.0);
+        assert_eq!(fit.position, None);
+    }
+
+    #[test]
+    fn fit_clamps_to_max_height_on_tall_work_area() {
+        let primary = monitor(0, 0, 1920, 1080, 1.0);
+        let fit = quick_add_window_fit(
+            MonitorGeometry::Gtk,
+            Some(&primary),
+            Some(PhysicalPosition::new(650, 100)),
+            1.0,
+            900.0,
+        )
+        .unwrap();
+
+        assert_eq!(fit.logical_height, 760.0);
+        assert_eq!(fit.position, None);
+    }
+
+    #[test]
+    fn fit_clamps_to_short_work_area_minus_margin() {
+        let primary = monitor(0, 0, 1366, 600, 1.0);
+        let fit = quick_add_window_fit(
+            MonitorGeometry::Gtk,
+            Some(&primary),
+            Some(PhysicalPosition::new(373, 20)),
+            1.0,
+            700.0,
+        )
+        .unwrap();
+
+        assert_eq!(fit.logical_height, 552.0);
+        assert_eq!(fit.position, None);
+    }
+
+    #[test]
+    fn fit_moves_window_up_when_bottom_overflows_work_area_on_gtk_hidpi() {
+        let mut primary = monitor(0, 0, 3840, 2160, 2.0);
+        primary.work_area = PhysicalRect {
+            position: PhysicalPosition::new(0, 32),
+            size: PhysicalSize::new(1920, 1048),
+        };
+        let fit = quick_add_window_fit(
+            MonitorGeometry::Gtk,
+            Some(&primary),
+            Some(PhysicalPosition::new(1300, 1400)),
+            2.0,
+            500.0,
+        )
+        .unwrap();
+
+        assert_eq!(fit.logical_height, 500.0);
+        assert_eq!(
+            fit.position,
+            Some(Position::Logical(LogicalPosition::new(650.0, 580.0)))
+        );
+    }
+
+    #[test]
+    fn fit_moves_window_up_when_bottom_overflows_work_area_on_win32_scaled() {
+        let mut primary = monitor(0, 0, 1920, 1080, 1.5);
+        primary.work_area = PhysicalRect {
+            position: PhysicalPosition::new(0, 0),
+            size: PhysicalSize::new(1920, 1032),
+        };
+        let fit = quick_add_window_fit(
+            MonitorGeometry::Win32,
+            Some(&primary),
+            Some(PhysicalPosition::new(300, 600)),
+            1.5,
+            400.0,
+        )
+        .unwrap();
+
+        assert_eq!(fit.logical_height, 400.0);
+        assert_eq!(
+            fit.position,
+            Some(Position::Physical(PhysicalPosition::new(300, 432)))
+        );
+    }
+
+    #[test]
+    fn fit_rejects_non_finite_heights_and_handles_missing_monitor() {
+        assert_eq!(
+            quick_add_window_fit(MonitorGeometry::AppKit, None, None, 2.0, f64::NAN),
+            None
+        );
+        assert_eq!(
+            quick_add_window_fit(MonitorGeometry::AppKit, None, None, 2.0, f64::INFINITY),
+            None
+        );
+        let fit = quick_add_window_fit(MonitorGeometry::AppKit, None, None, 2.0, 820.0).unwrap();
+        assert_eq!(fit.logical_height, 760.0);
+        assert_eq!(fit.position, None);
     }
 }
