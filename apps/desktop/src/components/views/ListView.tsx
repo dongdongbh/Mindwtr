@@ -285,6 +285,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     );
     const { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled } = resolveFeatureFlags(settings);
     const isReferenceView = statusFilter === 'reference';
+    const isCompletedDateList = statusFilter === 'done' || statusFilter === 'archived';
     const {
         allContexts,
         allTags,
@@ -349,6 +350,8 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     );
     const activeListFilterCriteria = useMemo<FilterCriteria>(() => ({
         ...listFilterCriteria,
+        anyDateRange: isCompletedDateList ? undefined : listFilterCriteria.anyDateRange,
+        completedDateRange: isCompletedDateList ? listFilterCriteria.completedDateRange : undefined,
         contexts: isReferenceView ? undefined : listFilterCriteria.contexts,
         excludedContexts: isReferenceView ? undefined : listFilterCriteria.excludedContexts,
         contextMatchMode: isReferenceView ? undefined : listFilterCriteria.contextMatchMode,
@@ -358,6 +361,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     }), [
         activePriorities,
         activeTimeEstimates,
+        isCompletedDateList,
         isReferenceView,
         listFilterCriteria,
         showPriorityFilters,
@@ -565,7 +569,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     ]);
     const deferredFilterInputs = useDeferredValue(filterInputs);
     const nextVisibilityEnabled = statusFilter === 'next';
-    const nextVisibilityDayKey = useLocalDayKey(nextVisibilityEnabled);
+    const nextVisibilityDayKey = useLocalDayKey(nextVisibilityEnabled || Boolean(activeListFilterCriteria.completedDateRange || activeListFilterCriteria.anyDateRange));
     const nextVisibilityTick = useFutureStartRevealTick(baseTasks, nextVisibilityEnabled);
 
     const filteredTasks = useMemo(() => {
@@ -1452,8 +1456,19 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
 
                         {showFilters && (showFiltersPanel || hasFilterChips) && !isProcessing && (
                             <ListFiltersPanel
-                                anyDateRange={listFilterCriteria.anyDateRange}
-                                onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
+                                {...(isCompletedDateList
+                                    ? {
+                                        completedDateRange: listFilterCriteria.completedDateRange,
+                                        onCompletedDateRangeChange: (value) => setListFilters({
+                                            criteria: { ...listFilterCriteria, completedDateRange: value },
+                                        }),
+                                    }
+                                    : {
+                                        anyDateRange: listFilterCriteria.anyDateRange,
+                                        onAnyDateRangeChange: (value) => setListFilters({
+                                            criteria: { ...listFilterCriteria, anyDateRange: value },
+                                        }),
+                                    })}
                                 t={t}
                                 activeFilterChips={activeFilterChips}
                                 hasFilters={hasFilterChips}

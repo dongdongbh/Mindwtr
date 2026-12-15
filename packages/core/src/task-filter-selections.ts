@@ -99,10 +99,14 @@ export function taskMatchesFilterSearchQuery(task: Task, searchQueryValue: strin
 export function taskMatchesFilterSelections(
   task: Task,
   selections: { criteria: FilterCriteria; searchQuery: string },
+  options?: { now?: Date },
 ): boolean {
   if (!taskMatchesFilterSearchQuery(task, selections.searchQuery)) return false;
   if (!hasActiveFilterCriteria(selections.criteria)) return true;
-  return taskMatchesFilterCriteria(task, selections.criteria, { tokenMatchMode: 'all' });
+  return taskMatchesFilterCriteria(task, selections.criteria, {
+    tokenMatchMode: 'all',
+    ...(options?.now ? { now: options.now } : {}),
+  });
 }
 
 export function useTaskFilterSelections({

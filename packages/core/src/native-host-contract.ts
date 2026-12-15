@@ -5340,7 +5340,7 @@ function createListViewMethods(deps: ListViewDeps) {
                     ? { query: resolved.searchQuery, placeholder: tFallback(t, 'common.search', 'Search') }
                     : null,
                 filters: {
-                    ...nativeFilterView(resolved, view.options, view.tokens, null, t),
+                    ...nativeFilterView(resolved, view.options, view.tokens, null, t, 'completed'),
                     buttonLabel: resolved.hasActive ? `${view.menu.filtersLabel} · ${resolved.activeCount}` : null,
                     chips: resolved.chips.map(({ id, label, excluded }) => ({ id, label, excluded })),
                     tokenOptions: view.options.tokens,

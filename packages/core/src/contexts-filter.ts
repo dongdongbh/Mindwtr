@@ -65,6 +65,7 @@ export function buildContextsFilterModel(input: {
             case 'toggleStatus': forget('statuses'); break;
             case 'toggleToken': case 'removeToken': forget('contexts', 'tags', 'excludedContexts', 'excludedTags'); break;
             case 'setAnyDateRange': forget('anyDateRange'); break;
+            case 'setCompletedDateRange': forget('completedDateRange'); break;
             case 'setLocation': forget('locations'); break;
             case 'togglePriority': forget('priority'); break;
             case 'toggleEnergyLevel': forget('energy'); break;

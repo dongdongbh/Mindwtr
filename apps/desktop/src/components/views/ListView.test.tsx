@@ -2034,3 +2034,72 @@ describe('ListView in Focus mode', () => {
     }
   });
 });
+
+describe('ListView Done completed-date filter', () => {
+  beforeEach(() => {
+    useUiStore.setState(initialUiState, true);
+    useTaskStore.setState(initialTaskState, true);
+  });
+
+  it('shows Completed date presets and custom range on Done while hiding Task dates, and filters tasks by completedAt', () => {
+    const today = new Date();
+    const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0).toISOString();
+    const tenDaysAgo = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 10, 12, 0, 0).toISOString();
+    const pad = (value: number) => String(value).padStart(2, '0');
+    const formatLocal = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    const tenDaysAgoDay = formatLocal(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 10));
+
+    useTaskStore.setState({
+      tasks: [
+        makeTask('done-today', { title: 'Finished today', status: 'done', completedAt: todayIso }),
+        makeTask('done-older', { title: 'Finished earlier', status: 'done', completedAt: tenDaysAgo }),
+        makeTask('done-undated', { title: 'Finished without date', status: 'done', completedAt: undefined }),
+      ],
+      _allTasks: [
+        makeTask('done-today', { title: 'Finished today', status: 'done', completedAt: todayIso }),
+        makeTask('done-older', { title: 'Finished earlier', status: 'done', completedAt: tenDaysAgo }),
+        makeTask('done-undated', { title: 'Finished without date', status: 'done', completedAt: undefined }),
+      ],
+      lastDataChangeAt: 1,
+    });
+
+    const view = renderListView('done', 'Completed');
+    fireEvent.click(view.getByRole('button', { name: 'Filters' }));
+    expect(view.queryByRole('button', { name: 'Task dates' })).not.toBeInTheDocument();
+
+    fireEvent.click(view.getByRole('button', { name: 'Completed' }));
+    expect(view.queryByRole('button', { name: 'Next 7 days' })).not.toBeInTheDocument();
+    fireEvent.click(view.getByRole('button', { name: 'Last 7 days' }));
+
+    expect(view.getByText('Finished today')).toBeInTheDocument();
+    expect(view.queryByText('Finished earlier')).not.toBeInTheDocument();
+    expect(view.queryByText('Finished without date')).not.toBeInTheDocument();
+    expect(view.getAllByText('Completed: Last 7 days').length).toBeGreaterThan(0);
+
+    fireEvent.click(view.getByRole('button', { name: 'Custom range' }));
+    fireEvent.change(view.getByLabelText('From'), { target: { value: tenDaysAgoDay } });
+    fireEvent.change(view.getByLabelText('To'), { target: { value: tenDaysAgoDay } });
+
+    expect(view.queryByText('Finished today')).not.toBeInTheDocument();
+    expect(view.getByText('Finished earlier')).toBeInTheDocument();
+    expect(view.queryByText('Finished without date')).not.toBeInTheDocument();
+
+    fireEvent.click(view.getByRole('button', { name: /^Remove filter: Completed:/ }));
+    expect(view.getByText('Finished today')).toBeInTheDocument();
+    expect(view.getByText('Finished earlier')).toBeInTheDocument();
+    expect(view.getByText('Finished without date')).toBeInTheDocument();
+  });
+
+  it('keeps Task dates on Next Actions instead of Completed date filter', () => {
+    useTaskStore.setState({
+      tasks: [makeTask('next-1', { title: 'Next task', status: 'next' })],
+      _allTasks: [makeTask('next-1', { title: 'Next task', status: 'next' })],
+      lastDataChangeAt: 1,
+    });
+
+    const view = renderListView('next', 'Next Actions');
+    fireEvent.click(view.getByRole('button', { name: 'Filters' }));
+    expect(view.getByRole('button', { name: 'Task dates' })).toBeInTheDocument();
+    expect(view.queryByRole('button', { name: 'Completed' })).not.toBeInTheDocument();
+  });
+});

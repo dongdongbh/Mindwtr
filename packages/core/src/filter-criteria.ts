@@ -1,5 +1,6 @@
 import { normalizeFilterCriteria } from './saved-filters';
 import type {
+    CompletedDateRange,
     DateRange,
     FilterCriteria,
     MultiValueFilterMatchMode,
@@ -12,6 +13,7 @@ import type {
 
 export type FilterSelections = {
     anyDateRange?: DateRange;
+    completedDateRange?: CompletedDateRange;
 
     tokens: string[];
 
@@ -41,6 +43,7 @@ export function criteriaFromSelections(selections: Partial<FilterSelections>): F
     const timeEstimates = selections.timeEstimates ?? [];
     return {
         ...(selections.anyDateRange ? { anyDateRange: selections.anyDateRange } : {}),
+        ...(selections.completedDateRange ? { completedDateRange: selections.completedDateRange } : {}),
         ...(contexts.length > 0 ? { contexts } : {}),
 
         ...(contexts.length > 1 && selections.contextMatchMode
@@ -68,6 +71,7 @@ export function selectionsFromCriteria(criteria: FilterCriteria | undefined): Fi
     const normalized = normalizeFilterCriteria(criteria ?? {});
     return {
         ...(normalized.anyDateRange ? { anyDateRange: normalized.anyDateRange } : {}),
+        ...(normalized.completedDateRange ? { completedDateRange: normalized.completedDateRange } : {}),
         tokens: [...(normalized.contexts ?? []), ...(normalized.tags ?? [])],
         excludedTokens: [...(normalized.excludedContexts ?? []), ...(normalized.excludedTags ?? [])],
         projects: normalized.projects ?? [],
@@ -101,6 +105,7 @@ export function countActiveFilterCriteria(criteria: FilterCriteria | undefined):
         + (normalized.locations?.length ?? 0)
         + (normalized.timeEstimates?.length ?? 0)
         + (normalized.anyDateRange ? 1 : 0)
+        + (normalized.completedDateRange ? 1 : 0)
         + (normalized.dueDateRange ? 1 : 0)
         + (normalized.startDateRange ? 1 : 0)
         + (normalized.timeEstimateRange ? 1 : 0)

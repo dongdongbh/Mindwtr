@@ -548,6 +548,7 @@ export function applyFocusControlEdit(
             const forget = (...fields: (keyof FilterCriteria)[]) => { fields.forEach((field) => { delete preserved[field]; }); };
             switch (edit.edit.type) {
                 case 'setAnyDateRange': forget('anyDateRange'); break;
+                case 'setCompletedDateRange': forget('completedDateRange'); break;
                 case 'removeToken':
                 case 'toggleToken': forget('contexts', 'tags', 'excludedContexts', 'excludedTags'); break;
                 case 'toggleProject':

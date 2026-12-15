@@ -1,8 +1,9 @@
+import { CompletedDateFilter } from './CompletedDateFilter';
 import { TaskDateFilter } from './TaskDateFilter';
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Filter } from 'lucide-react';
 import { tFallback } from '@mindwtr/core';
-import type { DateRange, MultiValueFilterMatchMode, TaskPriority, TimeEstimateFilterValue } from '@mindwtr/core';
+import type { CompletedDateRange, DateRange, MultiValueFilterMatchMode, TaskPriority, TimeEstimateFilterValue } from '@mindwtr/core';
 
 import { cn } from '../../../lib/utils';
 import { PriorityFlag } from '../../Task/PriorityFlag';
@@ -28,6 +29,8 @@ interface ListFiltersPanelProps {
     onClearFilters: () => void;
     anyDateRange?: DateRange;
     onAnyDateRangeChange?: (value: DateRange | undefined) => void;
+    completedDateRange?: CompletedDateRange;
+    onCompletedDateRangeChange?: (value: CompletedDateRange | undefined) => void;
     allTokens: string[];
     selectedTokens: string[];
     excludedTokens: string[];
@@ -66,6 +69,8 @@ export function ListFiltersPanel({
     onClearFilters,
     anyDateRange,
     onAnyDateRangeChange,
+    completedDateRange,
+    onCompletedDateRangeChange,
     allTokens,
     selectedTokens,
     excludedTokens,
@@ -189,9 +194,24 @@ export function ListFiltersPanel({
                         </label>
                     )}
                     <div className="rounded-md border border-border/60 px-2">
-                    {onAnyDateRangeChange && (
-                        <TaskDateFilter id="list-date-filters" value={anyDateRange} onChange={onAnyDateRangeChange}
-                            expanded={expandedCategory === 'dates'} onToggle={() => toggleCategory('dates')} t={t} />
+                    {onCompletedDateRangeChange ? (
+                        <CompletedDateFilter
+                            id="list-completed-date-filters"
+                            value={completedDateRange}
+                            onChange={onCompletedDateRangeChange}
+                            expanded={expandedCategory === 'dates'}
+                            onToggle={() => toggleCategory('dates')}
+                            t={t}
+                        />
+                    ) : onAnyDateRangeChange && (
+                        <TaskDateFilter
+                            id="list-date-filters"
+                            value={anyDateRange}
+                            onChange={onAnyDateRangeChange}
+                            expanded={expandedCategory === 'dates'}
+                            onToggle={() => toggleCategory('dates')}
+                            t={t}
+                        />
                     )}
                         <FilterCategory
                             id="list-token-filters"

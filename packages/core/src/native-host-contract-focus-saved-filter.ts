@@ -89,7 +89,7 @@ const validRawFilter = (value: unknown): value is SavedFilter => {
             && criteria[key] !== 'any' && criteria[key] !== 'all')
         || ['hasDescription', 'isStarred'].some((key) => criteria[key] != null
             && typeof criteria[key] !== 'boolean')
-        || ['dueDateRange', 'startDateRange', 'anyDateRange', 'timeEstimateRange'].some((key) =>
+        || ['dueDateRange', 'startDateRange', 'anyDateRange', 'completedDateRange', 'timeEstimateRange'].some((key) =>
             criteria[key] != null && !record(criteria[key]))) return false;
     return normalizeSavedFilter(value) !== null;
 };

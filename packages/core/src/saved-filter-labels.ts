@@ -1,5 +1,5 @@
 import { safeFormatDate } from './date';
-import type { FilterCriteria } from './types';
+import type { CompletedDateRange, DateRange, FilterCriteria } from './types';
 
 export type SavedFilterCriteriaChip = {
     id: string;
@@ -23,8 +23,12 @@ const LOCATION_CHIP_PREFIX = 'location:';
 
 const DATE_RANGE_PRESET_LABELS: Record<string, string> = {
     today: 'Today',
+    yesterday: 'Yesterday',
+    last_7_days: 'Last 7 days',
+    last_30_days: 'Last 30 days',
     this_week: 'This week',
     this_month: 'This month',
+    last_month: 'Last month',
     overdue: 'Overdue',
     no_date: 'No date',
     next_7_days: 'Next 7 days',
@@ -54,7 +58,7 @@ function formatDateValue(value: string, options: SavedFilterCriteriaChipOptions)
 
 function formatDateRange(
     label: string,
-    range: FilterCriteria['dueDateRange'],
+    range: DateRange | CompletedDateRange | undefined,
     options: SavedFilterCriteriaChipOptions,
 ): string | null {
     if (!range) return null;
@@ -147,6 +151,10 @@ export function buildAdvancedFilterCriteriaChips(
     const anyDateRange = formatDateRange(taskDatesLabel, criteria.anyDateRange, options);
     if (anyDateRange) chips.push({ id: 'anyDateRange', label: anyDateRange });
 
+    const completedDateLabel = resolveText(options, 'filters.completedDate', 'Completed');
+    const completedDateRange = formatDateRange(completedDateLabel, criteria.completedDateRange, options);
+    if (completedDateRange) chips.push({ id: 'completedDateRange', label: completedDateRange });
+
     const timeEstimateRange = formatTimeEstimateRange(criteria.timeEstimateRange, options);
     if (timeEstimateRange) chips.push({ id: 'timeEstimateRange', label: timeEstimateRange });
 
@@ -230,6 +238,11 @@ export function removeAdvancedFilterCriteriaChip(criteria: FilterCriteria, chipI
 
     if (chipId === 'anyDateRange') {
         const { anyDateRange: _removed, ...next } = criteria;
+        return next;
+    }
+
+    if (chipId === 'completedDateRange') {
+        const { completedDateRange: _removed, ...next } = criteria;
         return next;
     }
 

@@ -4,6 +4,7 @@ import { tFallback } from './i18n';
 import { buildAdvancedFilterCriteriaChips } from './saved-filter-labels';
 import type { TaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
 import type {
+    CompletedDateRange,
     DateRange,
     FilterCriteria,
     MultiValueFilterMatchMode,
@@ -26,6 +27,7 @@ export type ListFilterState = {
     timeEstimates: TimeEstimateFilterValue[];
     location: string;
     anyDateRange?: DateRange;
+    completedDateRange?: CompletedDateRange;
     contextMatchMode: MultiValueFilterMatchMode;
     tagMatchMode: MultiValueFilterMatchMode;
 };
@@ -57,6 +59,7 @@ export type ListFilterEdit =
     | { type: 'setSearch'; value: string }
     | { type: 'setLocation'; value: string }
     | { type: 'setAnyDateRange'; value: DateRange | null }
+    | { type: 'setCompletedDateRange'; value: CompletedDateRange | null }
     | { type: 'setMatchMode'; kind: 'context' | 'tag'; value: MultiValueFilterMatchMode }
     | { type: 'clear' };
 
@@ -114,6 +117,10 @@ export function applyListFilterEdit(state: ListFilterState, edit: ListFilterEdit
         case 'setAnyDateRange': {
             const { anyDateRange: _previous, ...rest } = state;
             return edit.value ? { ...rest, anyDateRange: edit.value } : rest;
+        }
+        case 'setCompletedDateRange': {
+            const { completedDateRange: _previous, ...rest } = state;
+            return edit.value ? { ...rest, completedDateRange: edit.value } : rest;
         }
         case 'setMatchMode':
             return edit.kind === 'context' ? { ...state, contextMatchMode: edit.value } : { ...state, tagMatchMode: edit.value };
@@ -181,6 +188,7 @@ export function resolveListFilterState(
         contextMatchMode: state.contextMatchMode,
         tagMatchMode: state.tagMatchMode,
         anyDateRange: state.anyDateRange,
+        completedDateRange: state.completedDateRange,
     });
     const criteria: FilterCriteria = {
         ...currentCriteria,
@@ -233,6 +241,20 @@ export function resolveListFilterState(
             excluded: false,
             edit: { type: 'setAnyDateRange', value: null },
         });
+    }
+    if (state.completedDateRange) {
+        const chip = buildAdvancedFilterCriteriaChips(
+            { completedDateRange: state.completedDateRange },
+            { resolveText: (key, fallback) => tFallback(t, key, fallback) },
+        )[0];
+        if (chip) {
+            chips.push({
+                id: 'completedDateRange',
+                label: chip.label,
+                excluded: false,
+                edit: { type: 'setCompletedDateRange', value: null },
+            });
+        }
     }
     const location = state.location.trim();
     if (visibility.location && location) {

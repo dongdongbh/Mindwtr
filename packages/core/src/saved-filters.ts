@@ -9,6 +9,8 @@ import {
     startOfDay,
     startOfMonth,
     startOfWeek,
+    subDays,
+    subMonths,
 } from 'date-fns';
 
 import { TIME_ESTIMATE_FILTER_OPTIONS, timeEstimateToFilterBucket, timeEstimateToMinutes } from './calendar-scheduling';
@@ -18,6 +20,8 @@ import { safeParseDate, safeParseDueDate } from './date';
 import { matchesHierarchicalToken, normalizePrefixedToken } from './hierarchy-utils';
 import { logInfo } from './logger';
 import type {
+    CompletedDatePreset,
+    CompletedDateRange,
     DateRange,
     FilterCriteria,
     FilterPriority,
@@ -71,6 +75,22 @@ export const isSavedFilterSortField = (value: unknown): value is SortField =>
     typeof value === 'string' && SORT_FIELD_VALUES.has(value as SortField);
 
 const DATE_PRESET_VALUES = new Set(['today', 'this_week', 'this_month', 'overdue', 'no_date', 'next_7_days', 'overdue_next_7_days', 'next_14_days', 'next_30_days', 'upcoming']);
+export const COMPLETED_DATE_PRESETS = ['today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month'] as const satisfies readonly CompletedDatePreset[];
+const COMPLETED_DATE_PRESET_VALUES = new Set<CompletedDatePreset>(COMPLETED_DATE_PRESETS);
+const ISO_DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const parseLocalIsoDateOnly = (value: string): Date | null => {
+    const match = ISO_DATE_ONLY_PATTERN.exec(value);
+    if (!match) return null;
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const parsed = new Date(year, month - 1, day);
+    if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) {
+        return null;
+    }
+    return parsed;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -136,6 +156,64 @@ export function normalizeDateRange(value: unknown): DateRange | undefined {
     return from || to ? { from, to } : undefined;
 }
 
+export function normalizeCompletedDateRange(value: unknown): CompletedDateRange | undefined {
+    if (!isRecord(value)) return undefined;
+    if (typeof value.preset === 'string' && COMPLETED_DATE_PRESET_VALUES.has(value.preset as CompletedDatePreset)) {
+        return { preset: value.preset as CompletedDatePreset };
+    }
+    const rawFrom = typeof value.from === 'string' ? value.from.trim() : undefined;
+    const rawTo = typeof value.to === 'string' ? value.to.trim() : undefined;
+    const from = rawFrom && parseLocalIsoDateOnly(rawFrom) ? rawFrom : undefined;
+    const to = rawTo && parseLocalIsoDateOnly(rawTo) ? rawTo : undefined;
+    if (!from && !to) return undefined;
+    if (from && to && from > to) return undefined;
+    return { ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
+
+export function taskCompletedInRange(
+    task: Pick<Task, 'completedAt'>,
+    range: CompletedDateRange,
+    now: Date = new Date(),
+): boolean {
+    if (!task.completedAt) return false;
+    const completedAt = safeParseDate(task.completedAt);
+    if (!completedAt) return false;
+
+    if ('preset' in range) {
+        if (!COMPLETED_DATE_PRESET_VALUES.has(range.preset)) return false;
+        const todayStart = startOfDay(now);
+        const todayEnd = endOfDay(now);
+        switch (range.preset) {
+            case 'today':
+                return completedAt >= todayStart && completedAt <= todayEnd;
+            case 'yesterday': {
+                const yesterday = subDays(now, 1);
+                return completedAt >= startOfDay(yesterday) && completedAt <= endOfDay(yesterday);
+            }
+            case 'last_7_days':
+                return completedAt >= startOfDay(subDays(now, 6)) && completedAt <= todayEnd;
+            case 'last_30_days':
+                return completedAt >= startOfDay(subDays(now, 29)) && completedAt <= todayEnd;
+            case 'this_month':
+                return completedAt >= startOfMonth(now) && completedAt <= endOfMonth(now);
+            case 'last_month': {
+                const previousMonth = subMonths(startOfMonth(now), 1);
+                return completedAt >= startOfMonth(previousMonth) && completedAt <= endOfMonth(previousMonth);
+            }
+        }
+    }
+
+    const from = range.from !== undefined ? parseLocalIsoDateOnly(range.from.trim()) : null;
+    const to = range.to !== undefined ? parseLocalIsoDateOnly(range.to.trim()) : null;
+    if (range.from !== undefined && !from) return false;
+    if (range.to !== undefined && !to) return false;
+    if (!from && !to) return false;
+    if (from && to && from > to) return false;
+    if (from && completedAt < startOfDay(from)) return false;
+    if (to && completedAt > endOfDay(to)) return false;
+    return true;
+}
+
 export function normalizeFilterCriteria(value: unknown): FilterCriteria {
     if (!isRecord(value)) return {};
     const criteria: FilterCriteria = {};
@@ -177,9 +255,11 @@ export function normalizeFilterCriteria(value: unknown): FilterCriteria {
     const dueDateRange = normalizeDateRange(value.dueDateRange);
     const startDateRange = normalizeDateRange(value.startDateRange);
     const anyDateRange = normalizeDateRange(value.anyDateRange);
+    const completedDateRange = normalizeCompletedDateRange(value.completedDateRange);
     if (dueDateRange) criteria.dueDateRange = dueDateRange;
     if (startDateRange) criteria.startDateRange = startDateRange;
     if (anyDateRange) criteria.anyDateRange = anyDateRange;
+    if (completedDateRange) criteria.completedDateRange = completedDateRange;
 
     if (isRecord(value.timeEstimateRange)) {
         const min = typeof value.timeEstimateRange.min === 'number' && Number.isFinite(value.timeEstimateRange.min)
@@ -215,6 +295,7 @@ export function hasActiveFilterCriteria(criteria: FilterCriteria | undefined): b
         || normalized.dueDateRange
         || normalized.startDateRange
         || normalized.anyDateRange
+        || normalized.completedDateRange
         || normalized.statuses?.length
         || normalized.assignedTo?.length
         || normalized.locations?.length
@@ -436,6 +517,9 @@ const taskMatchesPreparedFilterCriteria = (
                     || matchesDateRange(task.dueDate, range, safeParseDueDate, { ...options, includeOverdueDue: true })
                     || matchesDateRange(task.reviewAt, range, safeParseDate, options);
         if (!matches) return false;
+    }
+    if (normalized.completedDateRange && !taskCompletedInRange(task, normalized.completedDateRange, now)) {
+        return false;
     }
     if (!matchesAssignedTo(normalized.assignedTo, task.assignedTo)) return false;
     if (!matchesLocation(normalized.locations, task.location)) return false;

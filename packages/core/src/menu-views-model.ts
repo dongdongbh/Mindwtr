@@ -606,7 +606,7 @@ export function buildStatusListModel(input: {
     const isReference = kind === 'reference';
     const matchesReferenceSearch = createReferenceSearchPredicate(isReference ? input.searchQuery : '');
     const filterSelections = { criteria: input.criteria, searchQuery: isReference ? '' : input.searchQuery };
-    const filtered = input.tasks.filter((task) => matchesReferenceSearch(task) && taskMatchesFilterSelections(task, filterSelections));
+    const filtered = input.tasks.filter((task) => matchesReferenceSearch(task) && taskMatchesFilterSelections(task, filterSelections, { now: input.now }));
     const sortBy = kind === 'done'
         ? resolveDoneTaskSortBy(settings?.taskSortBy, input.viewSortBy, settings)
         : resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);

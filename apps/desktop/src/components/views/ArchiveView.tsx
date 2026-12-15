@@ -224,6 +224,7 @@ export function ArchiveView() {
     const showTimeEstimateFilters = metadataFilterVisibility.timeEstimate;
     const activeFilterCriteria = useMemo<FilterCriteria>(() => ({
         ...listFilterCriteria,
+        anyDateRange: undefined,
         priority: showPriorityFilters ? selectedPriorities : undefined,
         timeEstimates: showTimeEstimateFilters ? selectedTimeEstimates : undefined,
         timeEstimateRange: showTimeEstimateFilters ? listFilterCriteria.timeEstimateRange : undefined,
@@ -251,6 +252,7 @@ export function ArchiveView() {
         };
     }, [archivedBaseTasks, excludedTokens, selectedTokens]);
 
+    const completedFilterDayKey = useLocalDayKey(Boolean(activeFilterCriteria.completedDateRange));
     const archivedTasks = useMemo(() => {
         const criteriaPredicate = hasActiveFilterCriteria(activeFilterCriteria)
             ? createTaskFilterPredicate(activeFilterCriteria, { projects, tokenMatchMode: 'all' })
@@ -262,7 +264,7 @@ export function ArchiveView() {
             return true;
         });
         return sortBy === 'default' ? sortDoneTasksForListView(filtered) : sortTasksBy(filtered, sortBy);
-    }, [activeFilterCriteria, archivedBaseTasks, projects, searchQuery, sortBy]);
+    }, [activeFilterCriteria, archivedBaseTasks, completedFilterDayKey, projects, searchQuery, sortBy]);
 
     const areaNameById = useMemo(
         () => new Map(areas.filter((area) => !area.deletedAt).map((area) => [area.id, area.name])),
@@ -670,8 +672,8 @@ export function ArchiveView() {
             <ViewChrome>
                 {segment === 'tasks' && (filtersOpen || hasFilterChips) && (
                     <ListFiltersPanel
-                        anyDateRange={listFilterCriteria.anyDateRange}
-                        onAnyDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, anyDateRange: value } })}
+                        completedDateRange={listFilterCriteria.completedDateRange}
+                        onCompletedDateRangeChange={(value) => setListFilters({ criteria: { ...listFilterCriteria, completedDateRange: value } })}
                         t={t}
                         activeFilterChips={activeFilterChips}
                         hasFilters={hasFilterChips}

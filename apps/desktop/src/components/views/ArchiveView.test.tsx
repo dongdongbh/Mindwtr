@@ -880,6 +880,28 @@ describe('ArchiveView', () => {
         expect(screen.getByText('Second archived project')).toBeInTheDocument();
         expect(screen.queryByText('Archived project')).not.toBeInTheDocument();
     });
+
+    it('uses the Completed date filter instead of Task dates to filter archived tasks', () => {
+        const today = new Date();
+        const todayIso = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12, 0, 0).toISOString();
+        const oldIso = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 45, 12, 0, 0).toISOString();
+        const recentTask: Task = { ...archivedTask, id: 'arch-recent', title: 'Archived today', completedAt: todayIso };
+        const olderTask: Task = { ...archivedTask, id: 'arch-old', title: 'Archived long ago', completedAt: oldIso };
+        useTaskStore.setState({
+            _allTasks: [recentTask, olderTask],
+            _tasksById: new Map([[recentTask.id, recentTask], [olderTask.id, olderTask]]),
+        });
+
+        render(<LanguageProvider><ArchiveView /></LanguageProvider>);
+        fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+        expect(screen.queryByRole('button', { name: 'Task dates' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+
+        expect(screen.getByText('Archived today')).toBeInTheDocument();
+        expect(screen.queryByText('Archived long ago')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Completed: Today').length).toBeGreaterThan(0);
+    });
 });
 
 describe('ArchiveView in Focus mode', () => {

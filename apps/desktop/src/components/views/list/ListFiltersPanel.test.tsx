@@ -167,4 +167,19 @@ describe('ListFiltersPanel', () => {
 
         expect(screen.getByRole('checkbox', { name: 'Include archived projects' })).toBeChecked();
     });
+
+    it('renders CompletedDateFilter instead of TaskDateFilter when onCompletedDateRangeChange is provided', () => {
+        const onCompletedDateRangeChange = vi.fn();
+        render(<ListFiltersPanel {...createProps({
+            completedDateRange: { preset: 'yesterday' },
+            onCompletedDateRangeChange,
+            onAnyDateRangeChange: vi.fn(),
+        })} />);
+
+        expect(screen.queryByRole('button', { name: 'filters.taskDates' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Completed' }));
+        expect(screen.getByRole('button', { name: 'yesterday' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'last_7_days' }));
+        expect(onCompletedDateRangeChange).toHaveBeenCalledWith({ preset: 'last_7_days' });
+    });
 });

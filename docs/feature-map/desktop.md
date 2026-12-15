@@ -217,9 +217,9 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 - Reach: Sidebar › More › History. Tabs: Done and Archived. Archived has Tasks and Projects segments.
 - Shortcuts: `gd` Done, `ga` Archived (Vim, Standard). `Alt+D`, `Alt+Shift+A` (Emacs). `Left`/`Right`/`Home`/`End` switch tabs.
-- Code: `apps/desktop/src/components/views/HistoryView.tsx`, `apps/desktop/src/components/views/ArchiveView.tsx`
-- Checks: `e2e/ui-simplification.spec.ts`, `apps/desktop/src/components/views/ArchiveView.test.tsx`
-- Notes: The old `done` and `archived` view ids open the matching History tab. A cancelled task is restored from Archived.
+- Code: `apps/desktop/src/components/views/HistoryView.tsx`, `apps/desktop/src/components/views/ArchiveView.tsx`, `apps/desktop/src/components/views/list/CompletedDateFilter.tsx`
+- Checks: `e2e/ui-simplification.spec.ts`, `apps/desktop/src/components/views/ArchiveView.test.tsx`, `apps/desktop/src/components/views/list/CompletedDateFilter.test.tsx`, `apps/desktop/src/components/views/ListView.test.tsx`
+- Notes: The old `done` and `archived` view ids open the matching History tab. A cancelled task is restored from Archived. Filters on Done and Archived tasks use Completed date presets (Any time, Today, Yesterday, Last 7 days, Last 30 days, This month, Last month) and an inclusive Custom range (From and To) instead of future Task dates.
 
 ## Trash
 

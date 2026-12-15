@@ -317,6 +317,18 @@ export type DateRange =
     | { preset: 'today' | 'this_week' | 'this_month' | 'overdue' | 'no_date' | 'next_7_days' | 'overdue_next_7_days' | 'next_14_days' | 'next_30_days' | 'upcoming' }
     | { from?: string; to?: string };
 
+export type CompletedDatePreset =
+    | 'today'
+    | 'yesterday'
+    | 'last_7_days'
+    | 'last_30_days'
+    | 'this_month'
+    | 'last_month';
+
+export type CompletedDateRange =
+    | { preset: CompletedDatePreset }
+    | { from?: string; to?: string };
+
 export interface FilterCriteria {
     contexts?: string[];
     contextMatchMode?: MultiValueFilterMatchMode;
@@ -336,6 +348,7 @@ export interface FilterCriteria {
     startDateRange?: DateRange;
 
     anyDateRange?: DateRange;
+    completedDateRange?: CompletedDateRange;
     statuses?: TaskStatus[];
     assignedTo?: string[];
     locations?: string[];
