@@ -938,6 +938,9 @@ export const TaskItem = memo(function TaskItem({
         onSubmitInFlightChange: setSubmitInFlight,
         onSubmitWrite: recordSubmittedUpdates,
         onDraftSaved: adoptSavedDraft,
+        unresolvedConflictMessage: draftConflicts.length > 0
+            ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
+            : null,
     });
 
     useEffect(() => {
@@ -1410,12 +1413,8 @@ export const TaskItem = memo(function TaskItem({
     }, [isEditing, isModalEditor]);
     const handleEditorCancel = useCallback(() => requestEditorExit(() => {}), [requestEditorExit]);
     const submitEditor = useCallback((event?: React.FormEvent) => {
-        if (draftConflicts.length > 0) {
-            event?.preventDefault();
-            return;
-        }
         void handleSubmit(event, inEditorPane ? { keepEditing: true } : undefined);
-    }, [draftConflicts.length, handleSubmit, inEditorPane]);
+    }, [handleSubmit, inEditorPane]);
 
 
     useEffect(() => {

@@ -121,6 +121,20 @@ describe('TaskEditorPane', () => {
         await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'My title' }));
     });
 
+    it('Mark done does not write past an unresolved conflict', async () => {
+        const { editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'My title' } });
+        writeOutside({ title: 'Their title' });
+        await within(editor).findByTestId('task-editor-conflicts');
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Done' }));
+        await act(async () => { await Promise.resolve(); });
+
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ title: 'Their title', status: 'next' });
+        expect(pane(document.body)).not.toBeNull();
+    });
+
     it('take the new value puts it in the field and leaves nothing to save', async () => {
         const { editor } = openPane();
         fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'My title' } });
