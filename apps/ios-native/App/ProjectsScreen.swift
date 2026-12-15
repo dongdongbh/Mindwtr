@@ -559,6 +559,10 @@ struct ProjectDetailScreen: View {
         }
         .disabled(model.projectAttachmentOpening)
         .accessibilityHidden(model.projectFileOpenPresentation != nil)
+        .edgeSwipeBack(allowed: { !model.projectRowAreaOverList && !ProjectDetailTopBar.backDisabled(model) }) {
+            resignProjectNotesInput()
+            await model.closeProject()
+        }
     }
 
     private func confirmProjectCancel() {
@@ -1594,14 +1598,18 @@ private struct ProjectDetailTopBar: View {
     let onCancelProject: () -> Void
     let onDeleteProject: () -> Void
 
+    static func backDisabled(_ model: CoreModel) -> Bool {
+        model.busy || model.retryNeeded || model.projectRenameEditing
+            || model.projectAttachmentOpening || model.projectFileAddOpening || model.projectFileImporterPresented
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             Button { onResign(); Task { await model.closeProject() } } label: {
                 AppIcon(name: "chevron", size: 24).rotationEffect(.degrees(90)).foregroundStyle(palette.tint)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).disabled(model.busy || model.retryNeeded || model.projectRenameEditing
-                || model.projectAttachmentOpening || model.projectFileAddOpening || model.projectFileImporterPresented)
+            .buttonStyle(.plain).disabled(Self.backDisabled(model))
             .accessibilityLabel(model.label("common.back")).accessibilityIdentifier("project-back")
             if model.projectRenameEditing {
                 TextField(model.label("taskEdit.titleLabel"), text: Binding(

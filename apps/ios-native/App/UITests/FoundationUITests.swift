@@ -1657,6 +1657,99 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    private func edgeSwipe(_ app: XCUIApplication, fromX x: CGFloat = 2, rightToLeft: Bool = false) {
+        let window = app.windows.firstMatch
+        let startX = rightToLeft ? window.frame.width - x : x
+        let start = window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: startX, dy: window.frame.height * 0.55))
+        let travel = window.frame.width * 0.7 * (rightToLeft ? -1 : 1)
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: travel, dy: 0)),
+                    withVelocity: .default, thenHoldForDuration: 0.05)
+    }
+
+    func testLeftEdgeSwipeGoesBackLikeTheBackArrowOnPushedScreens() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(
+            tasks: [seedTask("swipe-back-task", "Swipe back project task", status: "next", ["projectId": "swipe-back-project"]),
+                    seedTask("swipe-back-waiting", "Swipe back waiting task", status: "waiting")],
+            projects: [seedProject("swipe-back-project", "Swipe back project")]))
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.open(URL(string: "mindwtr-native-dev://open?project=swipe-back-project")!); defer { app.terminate() }
+        let projectTitle = app.staticTexts["project-detail-title"]
+        XCTAssertTrue(projectTitle.waitForExistence(timeout: 40))
+        boardEnabled(app.buttons["project-back"], timeout: 30)
+        let projectTask = app.scrollViews["project-detail-scroll"].buttons["task-title-swipe-back-task"]
+        boardEnabled(projectTask, timeout: 30)
+        projectTask.tap()
+        boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        edgeSwipe(app)
+        boardTap(app, "task-view-close")
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(projectTitle.exists, "An edge swipe inside the task sheet must not leave the project")
+        boardTap(app, "project-rename-open")
+        boardEnabled(app.buttons["project-rename-cancel"], timeout: 30)
+        edgeSwipe(app)
+        XCTAssertTrue(app.buttons["project-rename-cancel"].exists, "An edge swipe while the back arrow is disabled must not leave the project")
+        boardTap(app, "project-rename-cancel")
+        boardEnabled(app.buttons["project-back"], timeout: 30)
+        edgeSwipe(app)
+        XCTAssertTrue(app.scrollViews["projects-scroll"].waitForExistence(timeout: 30))
+        XCTAssertTrue(projectTitle.waitForNonExistence(timeout: 10))
+
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+        boardEnabled(app.buttons["waiting-back"], timeout: 30)
+        boardTap(app, "area-open")
+        XCTAssertTrue(app.buttons["area-dismiss"].waitForExistence(timeout: 10))
+        edgeSwipe(app)
+        XCTAssertTrue(app.staticTexts["waiting-title"].exists, "An edge swipe over the area picker must not leave Waiting")
+        if app.buttons["area-dismiss"].exists {
+            app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        }
+        XCTAssertTrue(app.buttons["area-dismiss"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["waiting-title"].exists)
+        boardEnabled(app.buttons["waiting-back"], timeout: 30)
+        edgeSwipe(app)
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForNonExistence(timeout: 10))
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+
+        task97Open(app)
+        edgeSwipe(app, fromX: 60)
+        XCTAssertTrue(app.buttons["general-back"].exists, "A drag that starts away from the edge must not go back")
+        edgeSwipe(app)
+        boardEnabled(app.buttons["settings-back"], timeout: 10)
+        XCTAssertFalse(app.buttons["general-back"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot()); screenshot.name = "Settings after edge swipe"; screenshot.lifetime = .keepAlways; add(screenshot)
+        edgeSwipe(app)
+        XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 10))
+
+        boardOpen(app)
+        edgeSwipe(app)
+        XCTAssertTrue(app.staticTexts["board-title"].exists, "Board is a top-level screen with nothing to go back to")
+
+        if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
+        else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
+        boardTap(app, "review-start"); boardTap(app, "review-start-daily")
+        boardEnabled(app.buttons["review-guide-close"], timeout: 30)
+        edgeSwipe(app)
+        XCTAssertTrue(app.buttons["review-guide-close"].waitForNonExistence(timeout: 10))
+        boardEnabled(app.buttons["review-start"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    func testRightEdgeSwipeGoesBackInRightToLeftLanguages() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(ar)"]
+        app.launch(); defer { app.terminate() }
+        task97Open(app)
+        edgeSwipe(app, rightToLeft: false)
+        XCTAssertTrue(app.buttons["general-back"].exists, "In a right-to-left language the left edge is the trailing edge")
+        edgeSwipe(app, rightToLeft: true)
+        boardEnabled(app.buttons["settings-back"], timeout: 10)
+        XCTAssertFalse(app.buttons["general-back"].exists)
+    }
+
     func testNativeWidgetScreenLinksOpenTheRNDestinations() throws {
         let app = try task454App("ROUTES")
         try task454Open(app, "mindwtr-native-dev:///waiting"); defer { app.terminate() }

@@ -352,6 +352,7 @@ struct ReviewGuideScreen: View {
             footer
         }
         .foregroundStyle(palette.text).background(palette.bg.ignoresSafeArea())
+        .edgeSwipeBack(allowed: { !model.busy && !model.retryNeeded }) { await model.closeReviewGuide() }
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { Task { await model.closeReviewGuide() } }
         .accessibilityHidden(model.reviewProjectTaskPresented)
