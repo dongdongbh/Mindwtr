@@ -1886,6 +1886,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun cancelCaptureLines() { capture?.let { keepCapture(it.copy(confirm = null, lineIds = emptyList(), linesText = null)) } }
 
 
+    fun createCaptureOneTask() {
+        val current = capture ?: return
+        if (current.lineIds.isEmpty() || current.pending != null || busy || failedAction != null) return
+        val request = JSONObject().put("text", current.linesText ?: current.text).put("note", current.options.optString("note")).toString()
+        perform { runtime ->
+            val plan = runtime.menuRead("captureOneTask", request)
+            ui { capture?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keepCapture(it.asOneTask(plan)); pumpCapture() } }
+        }
+    }
+
+
     fun importCaptureText(uri: android.net.Uri) {
         if (capture == null) return
         perform { runtime ->

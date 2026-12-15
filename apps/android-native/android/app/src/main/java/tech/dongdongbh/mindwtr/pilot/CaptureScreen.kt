@@ -164,6 +164,11 @@ data class CaptureDraft(
 }
 
 
+fun CaptureDraft.asOneTask(plan: JSONObject): CaptureDraft = copy(text = plan.getString("text"), confirm = null, lineIds = emptyList(),
+    linesText = null, queuedSave = "save",
+    requests = requests + JSONObject().put("edit", JSONObject().put("type", "setNote").put("value", plan.getString("note"))))
+
+
 class CaptureStore(private val dir: File) {
     private val file = File(dir, "capture")
     fun read(): CaptureDraft? = runCatching { CaptureDraft.restore(JSONObject(file.readText())) }.getOrNull()
@@ -754,15 +759,17 @@ private fun InboxViewModel.CaptureDestinationPicker(draft: CaptureDraft, picker:
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InboxViewModel.LinesConfirm(model: InboxViewModel, confirm: JSONObject, locked: Boolean) {
     val c = LocalTheme.current.colors
     PickerCard(confirm.getString("title"), this::cancelCaptureLines) {
         Text(confirm.getString("message"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
 
             val canCreate = writable && !busy && (failedAction == null || failedAction == capture?.pending)
             DialogAction(confirm.getString("cancelLabel"), c.secondaryText, !locked, this@LinesConfirm::cancelCaptureLines)
+            DialogAction(confirm.getString("oneTaskLabel"), c.tint, canCreate && capture?.pending == null, this@LinesConfirm::createCaptureOneTask)
             DialogAction(confirm.getString("confirmLabel"), c.tint, canCreate, this@LinesConfirm::createCaptureLines)
         }
     }

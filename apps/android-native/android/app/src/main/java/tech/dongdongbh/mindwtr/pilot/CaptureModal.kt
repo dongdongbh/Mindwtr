@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -218,8 +219,9 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
         modal.confirm?.let { confirm ->
             PickerCard(confirm.getString("title"), { if (!locked) cancelLines() }) {
                 Text(confirm.getString("message"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     DialogAction(confirm.getString("cancelLabel"), c.secondaryText, !locked) { cancelLines() }
+                    DialogAction(confirm.getString("oneTaskLabel"), c.tint, canSave && modal.pending == null) { createOneTask() }
                     DialogAction(confirm.getString("confirmLabel"), c.tint, canSave) { createLines() }
                 }
             }

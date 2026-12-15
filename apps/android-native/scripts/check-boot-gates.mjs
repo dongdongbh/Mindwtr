@@ -1094,7 +1094,7 @@ assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
 
 assert.equal(code(model).match(/\bperform\(action\)/g).length, 17, 'complete, its Undo, a Process Inbox decision\'s Undo, editor save, Reset checklist, task star, project star, status, project create, area filter, saved search, Process Inbox answer, the storage retry, the journal replay\'s retry, and the capture popup\'s capture, lines and picker create');
-assert.equal(code(model).match(/\bperform\s*\{/g).length, 11, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit, Import .txt');
+assert.equal(code(model).match(/\bperform\s*\{/g).length, 12, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit, Import .txt, Create as one task');
 
 
 const backgroundFn = code(model.slice(model.indexOf('internal fun <T> background('), model.indexOf('internal fun perform(')));
@@ -4097,6 +4097,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(hostEntry, /const result = contract\.routeNotificationOpen\(payload\);/);
     assert.match(entryKt, /getStringExtra\(CoreNotifications\.EXTRA_OPEN\)\?\.let \{ data -> return@runCatching JSONObject\(\)\.put\("kind", "notification"\)\.put\("data", JSONObject\(data\)\) \}/);
     assert.match(hostEntry, /^\s+captureImport: \(input\) => contract\.planQuickCaptureImport\(input\),$/m);
+    assert.match(hostEntry, /^\s+captureOneTask: \(input\) => contract\.planQuickCaptureOneTask\(input\),$/m);
+    assert.match(model, /val plan = runtime\.menuRead\("captureOneTask", request\)/);
+    assert.match(captureUi, /DialogAction\(confirm\.getString\("cancelLabel"\)[^\n]+\n\s+DialogAction\(confirm\.getString\("oneTaskLabel"\)[^\n]+createCaptureOneTask\)\n\s+DialogAction\(confirm\.getString\("confirmLabel"\)/);
     assert.ok(hostEntry.includes("releaseCheck: 'v1.3.3/native-android-entry-point', kind, outcome }"));
 
 
