@@ -446,6 +446,7 @@ export const itOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': 'Creare {{count}} attività?',
         "quickAdd.bulkConfirmBody": "Le righe vuote verranno ignorate. Ogni riga usa la sintassi della cattura rapida.",
         'quickAdd.bulkConfirmCreate': 'Crea attività',
+        'quickAdd.bulkConfirmOneTask': "Crea come un'unica attività",
         'quickAdd.bulkMoreLines': '+{{count}} altre',
         'quickAdd.bulkImportTextFile': 'Importa .txt',
         'quickAdd.bulkImportTextFileLabel': 'Importa file di testo',

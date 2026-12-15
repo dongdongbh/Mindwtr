@@ -245,6 +245,7 @@ export const arOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'تمكين الوصول إلى الميكروفون لتسجيل اللقطات الصوتية.',
         'quickAdd.audioErrorTitle': 'فشل التسجيل',
         'quickAdd.audioErrorBody': 'لم نتمكن من تسجيل الصوت. يرجى المحاولة مرة أخرى.',
+        'quickAdd.bulkConfirmOneTask': 'إنشاء كمهمة واحدة',
         'quickAdd.invalidDateCommand': 'أمر تاريخ غير صالح',
         'quickAdd.saveAndEdit': 'حفظ وتحرير',
         'quickDate.today': 'اليوم',

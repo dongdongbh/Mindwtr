@@ -337,6 +337,7 @@ export const daOverrides: Record<string, string> = {
     'quickAdd.bulkConfirmTitle': 'Opret {{count}} opgaver?',
     'quickAdd.bulkConfirmBody': 'Tomme linjer springes over. Hver linje bruger syntaksen til hurtig tilføjelse.',
     'quickAdd.bulkConfirmCreate': 'Opret opgaver',
+    'quickAdd.bulkConfirmOneTask': 'Opret som én opgave',
     'quickAdd.bulkMoreLines': '+{{count}} mere',
     'quickAdd.bulkImportTextFile': 'Importer .txt',
     'quickAdd.bulkImportTextFileLabel': 'Importer tekstfil',

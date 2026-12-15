@@ -341,6 +341,7 @@ export const faOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': '{{count}} کار ایجاد شود؟',
         'quickAdd.bulkConfirmBody': 'خطوط خالی نادیده گرفته می‌شوند. هر خط از نحو افزودن سریع استفاده می‌کند.',
         'quickAdd.bulkConfirmCreate': 'ایجاد کارها',
+        'quickAdd.bulkConfirmOneTask': 'ایجاد به‌عنوان یک کار',
         'quickAdd.bulkMoreLines': '{{count}}+ مورد دیگر',
         'quickAdd.bulkImportTextFile': 'وارد کردن فایل .txt',
         'quickAdd.bulkImportTextFileLabel': 'وارد کردن فایل متنی',

@@ -330,6 +330,7 @@ export const idOverrides: Record<string, string> = {
     'quickAdd.bulkConfirmTitle': 'Buat {{count}} tugas?',
     'quickAdd.bulkConfirmBody': 'Baris kosong akan dilewati. Setiap baris menggunakan sintaks Tambah Cepat.',
     'quickAdd.bulkConfirmCreate': 'Buat tugas',
+    'quickAdd.bulkConfirmOneTask': 'Buat sebagai satu tugas',
     'quickAdd.bulkMoreLines': '+{{count}} lainnya',
     'quickAdd.bulkImportTextFile': 'Impor .txt',
     'quickAdd.bulkImportTextFileLabel': 'Impor file teks',

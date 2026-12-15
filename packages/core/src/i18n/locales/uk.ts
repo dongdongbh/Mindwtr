@@ -365,6 +365,7 @@ export const ukOverrides: Record<string, string> = {
     "quickAdd.bulkConfirmTitle": "Створити {{count}} завдань?",
     "quickAdd.bulkConfirmBody": "Порожні рядки будуть пропущені. Кожен рядок використовує синтаксис швидкого додавання.",
     "quickAdd.bulkConfirmCreate": "Створіть завдання",
+    "quickAdd.bulkConfirmOneTask": "Створити як одне завдання",
     "quickAdd.bulkMoreLines": "+ ще {{count}}",
     "quickAdd.bulkImportTextFile": "Імпорт .txt",
     "quickAdd.bulkImportTextFileLabel": "Імпортувати текстовий файл",

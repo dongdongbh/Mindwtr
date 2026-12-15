@@ -376,6 +376,7 @@ export const koOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': '{{count}}개의 할 일을 생성하시겠습니까?',
         'quickAdd.bulkConfirmBody': '빈 줄은 무시됩니다. 각 줄은 빠른 추가 문법을 사용합니다.',
         'quickAdd.bulkConfirmCreate': '할 일 생성',
+        'quickAdd.bulkConfirmOneTask': '하나의 할 일로 생성',
         'quickAdd.bulkMoreLines': '+{{count}}개 더보기',
         'quickAdd.bulkImportTextFile': '.txt 가져오기',
         'quickAdd.bulkImportTextFileLabel': '텍스트 파일 가져오기',

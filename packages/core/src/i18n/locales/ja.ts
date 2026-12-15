@@ -339,6 +339,7 @@ export const jaOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': '{{count}}件のタスクを作成しますか？',
         'quickAdd.bulkConfirmBody': '空行は読み飛ばされます。1行ごとにクイック追加の記法が使えます。',
         'quickAdd.bulkConfirmCreate': 'タスクを作成',
+        'quickAdd.bulkConfirmOneTask': '1つのタスクとして作成',
         'quickAdd.bulkMoreLines': '他{{count}}件',
         'quickAdd.bulkImportTextFile': '.txt を読み込む',
         'quickAdd.bulkImportTextFileLabel': 'テキストファイルを読み込む',

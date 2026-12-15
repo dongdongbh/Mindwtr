@@ -335,6 +335,7 @@ export const en: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': 'Create {{count}} tasks?',
         'quickAdd.bulkConfirmBody': 'Blank lines will be skipped. Each line uses Quick Add syntax.',
         'quickAdd.bulkConfirmCreate': 'Create tasks',
+        'quickAdd.bulkConfirmOneTask': 'Create as one task',
         'quickAdd.bulkMoreLines': '+{{count}} more',
         'quickAdd.bulkImportTextFile': 'Import .txt',
         'quickAdd.bulkImportTextFileLabel': 'Import text file',

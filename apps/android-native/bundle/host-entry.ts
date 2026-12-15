@@ -1696,6 +1696,7 @@ const MENU_READS: Record<string, (input: never) => Reply> = {
 
     entryPoint: (input) => logEntryPoint(input, isNotificationTap(input) ? notificationEntry(input) : contract.resolveNativeEntryPoint(input)),
     captureImport: (input) => contract.planQuickCaptureImport(input),
+    captureOneTask: (input) => contract.planQuickCaptureOneTask(input),
 
     captureModalOpen: (input) => contract.openCaptureModal(input),
     captureModalView: (input) => contract.getCaptureModalView(input),

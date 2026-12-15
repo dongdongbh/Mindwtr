@@ -271,6 +271,7 @@ export const trOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Ses kayıtlarını kaydetmek için mikrofon erişimini etkinleştirin.',
         'quickAdd.audioErrorTitle': 'Kayıt başarısız oldu',
         'quickAdd.audioErrorBody': 'Ses kaydedemedik. Lütfen tekrar deneyin.',
+        'quickAdd.bulkConfirmOneTask': 'Tek görev olarak oluştur',
         'quickAdd.invalidDateCommand': 'Geçersiz tarih komutu',
         'quickAdd.saveAndEdit': 'Kaydet ve düzenle',
         'quickDate.today': 'Bugün',

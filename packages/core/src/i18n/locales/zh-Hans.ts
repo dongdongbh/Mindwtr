@@ -412,6 +412,7 @@ export const zhHans: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': '创建 {{count}} 个任务？',
         'quickAdd.bulkConfirmBody': '空行会被跳过。每一行都会使用快速添加语法。',
         'quickAdd.bulkConfirmCreate': '创建任务',
+        'quickAdd.bulkConfirmOneTask': '创建为一个任务',
         'quickAdd.bulkMoreLines': '还有 {{count}} 行',
         'quickAdd.bulkImportTextFile': '导入 .txt',
         'quickAdd.bulkImportTextFileLabel': '导入文本文件',

@@ -350,6 +350,7 @@ export const nlOverrides: Record<string, string> = {
         'quickAdd.audioProcessing': 'Spraakopname verwerken...',
         'quickAdd.audioSavingSpeechToText': 'Opname opslaan en spraak naar tekst omzetten.',
         'quickAdd.audioNoteTitle': 'Spraaknotitie',
+        'quickAdd.bulkConfirmOneTask': 'Als één taak aanmaken',
         'quickAdd.invalidDateCommand': 'Ongeldige datumopdracht',
         'quickAdd.saveAndEdit': 'Opslaan en bewerken',
         'quickDate.today': 'Vandaag',

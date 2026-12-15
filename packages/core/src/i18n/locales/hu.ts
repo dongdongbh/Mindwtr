@@ -335,6 +335,7 @@ export const huOverrides: Record<string, string> = {
     'quickAdd.bulkConfirmTitle': 'Létrehoz {{count}} feladatot?',
     'quickAdd.bulkConfirmBody': 'Az üres sorok kimaradnak. Minden sor a gyors hozzáadás szintaxisát használja.',
     'quickAdd.bulkConfirmCreate': 'Feladatok létrehozása',
+    'quickAdd.bulkConfirmOneTask': 'Létrehozás egy feladatként',
     'quickAdd.bulkMoreLines': '+{{count}} további',
     'quickAdd.bulkImportTextFile': '.txt importálása',
     'quickAdd.bulkImportTextFileLabel': 'Szövegfájl importálása',

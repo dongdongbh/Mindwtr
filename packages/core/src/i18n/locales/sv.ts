@@ -341,6 +341,7 @@ export const svOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': 'Skapa {{count}} uppgifter?',
         'quickAdd.bulkConfirmBody': 'Tomma rader hoppas över. Varje rad använder Snabbtillägg-syntax.',
         'quickAdd.bulkConfirmCreate': 'Skapa uppgifter',
+        'quickAdd.bulkConfirmOneTask': 'Skapa som en uppgift',
         'quickAdd.bulkMoreLines': '+{{count}} till',
         'quickAdd.bulkImportTextFile': 'Importera .txt',
         'quickAdd.bulkImportTextFileLabel': 'Importera textfil',

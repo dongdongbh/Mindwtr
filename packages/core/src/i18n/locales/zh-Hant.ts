@@ -412,6 +412,7 @@ export const zhHant: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': '建立 {{count}} 個任務？',
         'quickAdd.bulkConfirmBody': '空行會被跳過。每一行都會使用快速新增語法。',
         'quickAdd.bulkConfirmCreate': '建立任務',
+        'quickAdd.bulkConfirmOneTask': '建立為一個任務',
         'quickAdd.bulkMoreLines': '還有 {{count}} 行',
         'quickAdd.bulkImportTextFile': '匯入 .txt',
         'quickAdd.bulkImportTextFileLabel': '匯入文字檔案',

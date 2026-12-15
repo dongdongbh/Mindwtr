@@ -187,7 +187,25 @@ export function splitQuickAddBulkLines(input: string): string[] {
     return lines.length > 0 && /\n[ \t]*\n/.test(normalized) ? [lines.join(' ')] : lines;
 }
 
-export const QUICK_ADD_STATUS_COMMANDS = ['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as const satisfies readonly TaskStatus[];
+export function planQuickAddOneTask(input: string, typedNote = ''): { text: string; note: string } {
+    const normalized = String(input || '').replace(/\r\n?/g, '\n');
+    const noteCommand = /(?:^|\s)\/note:/i.exec(normalized);
+    let text: string;
+    let note: string;
+    if (noteCommand) {
+        const noteStart = noteCommand.index + noteCommand[0].length;
+        text = normalized.slice(0, noteStart - '/note:'.length).split('\n').map((line) => line.trim()).filter(Boolean).join(' ');
+        note = normalized.slice(noteStart).trim();
+    } else {
+        const lines = normalized.split('\n');
+        const titleIndex = lines.findIndex((line) => line.trim());
+        text = titleIndex < 0 ? '' : lines[titleIndex].trim();
+        note = titleIndex < 0 ? '' : lines.slice(titleIndex + 1).join('\n').trim();
+    }
+    return { text, note: [String(typedNote || '').trim(), note].filter(Boolean).join('\n') };
+}
+
+export const QUICK_ADD_STATUS_COMMANDS =['inbox', 'next', 'waiting', 'someday', 'reference', 'done', 'archived'] as const satisfies readonly TaskStatus[];
 export type QuickAddStatusCommand = typeof QUICK_ADD_STATUS_COMMANDS[number];
 
 const STATUS_TOKENS: Record<string, TaskStatus> = {

@@ -335,6 +335,7 @@ export const esOverrides: Record<string, string> = {
 'quickAdd.bulkConfirmTitle': "¿Crear {{count}} tareas?",
 'quickAdd.bulkConfirmBody': "Las líneas en blanco se omitirán. Cada línea usa la sintaxis de captura rápida.",
 'quickAdd.bulkConfirmCreate': "Crear tareas",
+'quickAdd.bulkConfirmOneTask': "Crear como una sola tarea",
 'quickAdd.bulkMoreLines': "+{{count}} más",
 'quickAdd.bulkImportTextFile': "Importar .txt",
 'quickAdd.bulkImportTextFileLabel': "Importar archivo de texto",

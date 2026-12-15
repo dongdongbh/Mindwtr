@@ -34227,6 +34227,28 @@ extension FoundationUITests {
     func testTask500OrdinarySaveBulkClosesAddAnotherFromFocusNormal() throws { try task500Normal("NORMAL", largest: false, edit: false) }
     func testTask500SaveEditBulkClosesAddAnotherFromFocusLargest() throws { try task500Normal("LARGEST", largest: true, edit: true) }
 
+    func testTask1686CreateAsOneTaskKeepsTheOtherLinesInTheNote() throws {
+        let app = try task500App("ONE-TASK"); defer { app.terminate() }
+        task500Capture(app); task500Question(app)
+        let buttons = ["capture-lines-cancel", "capture-lines-one-task", "capture-lines-create"].map { app.buttons[$0] }
+        XCTAssertEqual(buttons.map(\.label), ["Cancel", "Create as one task", "Create tasks"])
+        XCTAssertEqual(buttons.map(\.frame).sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }, buttons.map(\.frame))
+        XCTAssertGreaterThanOrEqual(buttons[1].frame.height, 44 - 0.01)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task1686 confirmation"
+        shot.lifetime = .keepAlways; add(shot)
+        boardTap(app, "capture-lines-one-task")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textViews["capture-input"])
+        waitForExpectations(timeout: 30)
+        boardTap(app, "tab-inbox")
+        let title = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier BEGINSWITH %@", "Task500 first", "task-title-"))
+        XCTAssertTrue(title.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertEqual(title.count, 1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@ AND identifier BEGINSWITH %@", "Task500 second", "task-title-")).firstMatch.exists)
+        title.firstMatch.tap()
+        let note = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Task500 second")).firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 30))
+    }
+
     func testTask500CancelHeaderBackdropPreserveDraftWithoutSubmitting() throws {
         let app = try task500App("CANCEL"); defer { app.terminate() }
         task500Capture(app); boardTap(app, "capture-options")

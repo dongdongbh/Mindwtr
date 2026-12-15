@@ -265,6 +265,7 @@ export const hiOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'ऑडियो कैप्चर रिकॉर्ड करने के लिए माइक्रोफ़ोन एक्सेस सक्षम करें।',
         'quickAdd.audioErrorTitle': 'रिकॉर्डिंग विफल रही',
         'quickAdd.audioErrorBody': 'हम ऑडियो रिकॉर्ड नहीं कर सके. कृपया पुन: प्रयास करें।',
+        'quickAdd.bulkConfirmOneTask': 'एक कार्य के रूप में बनाएँ',
         'quickAdd.invalidDateCommand': 'अमान्य तारीख आदेश',
         'quickAdd.saveAndEdit': 'सहेजें और संपादित करें',
         'quickDate.today': 'आज',

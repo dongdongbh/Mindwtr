@@ -2208,6 +2208,7 @@ export const deOverrides: Record<string, string> = {
         'projects.taskReorderFailed': 'Aufgaben konnten nicht neu angeordnet werden.',
         'quickAdd.bulkConfirmBody': 'Leerzeilen werden übersprungen. Jede Zeile verwendet die Schnell-hinzufügen-Syntax.',
         'quickAdd.bulkConfirmCreate': 'Aufgaben erstellen',
+        'quickAdd.bulkConfirmOneTask': 'Als eine Aufgabe erstellen',
         'quickAdd.bulkConfirmTitle': '{{count}} Aufgaben erstellen?',
         'quickAdd.bulkCreateError': 'Es konnten nicht alle Aufgaben erstellt werden.',
         'quickAdd.bulkImportError': 'Diese Textdatei konnte nicht gelesen werden.',

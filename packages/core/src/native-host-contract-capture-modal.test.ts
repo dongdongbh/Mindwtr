@@ -442,7 +442,7 @@ describe('native host contract: the capture confirmation screen', () => {
         const asked = value(await host.submitCaptureModal({ params, draft, captureId: requestId() }));
         expect(asked).toEqual({
             kind: 'confirmLines', lineCount: 2,
-            confirm: { title: 'Create 2 tasks?', message: 'Buy eggs\nCall plumber +Plumbing', confirmLabel: 'Create tasks', cancelLabel: 'Cancel' },
+            confirm: { title: 'Create 2 tasks?', message: 'Buy eggs\nCall plumber +Plumbing', confirmLabel: 'Create tasks', oneTaskLabel: 'Create as one task', cancelLabel: 'Cancel' },
         });
         const input = { params, draft, captureIds: [requestId(), requestId()] };
 

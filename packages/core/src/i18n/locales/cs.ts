@@ -306,6 +306,7 @@ export const csOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': 'Vytvořit {{count}} úkolů?',
         'quickAdd.bulkConfirmBody': 'Prázdné řádky budou přeskočeny. Každý řádek používá syntaxi rychlého přidání.',
         'quickAdd.bulkConfirmCreate': 'Vytvořit úkoly',
+        'quickAdd.bulkConfirmOneTask': 'Vytvořit jako jeden úkol',
         'quickAdd.bulkMoreLines': '+{{count}} dalších',
         'quickAdd.bulkImportTextFile': 'Importovat .txt',
         'quickAdd.bulkImportTextFileLabel': 'Importovat textový soubor',

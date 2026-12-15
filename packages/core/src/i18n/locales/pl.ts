@@ -266,6 +266,7 @@ export const plOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Włącz dostęp do mikrofonu, aby nagrywać notatki głosowe.',
         'quickAdd.audioErrorTitle': 'Nagrywanie nie powiodło się',
         'quickAdd.audioErrorBody': 'Nie udało się nagrać dźwięku. Spróbuj ponownie.',
+        'quickAdd.bulkConfirmOneTask': 'Utwórz jako jedno zadanie',
         'quickAdd.invalidDateCommand': 'Nieprawidłowe polecenie daty',
         'quickAdd.saveAndEdit': 'Zapisz i edytuj',
         'quickDate.today': 'Dzisiaj',

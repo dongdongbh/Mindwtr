@@ -31,6 +31,7 @@ import {
     resolveAreaFilterSelection,
     safeFormatDate,
     generateUUID,
+    planQuickAddOneTask,
     splitQuickAddBulkLines,
     DEFAULT_PROJECT_COLOR,
     formatFocusTaskLimitText,
@@ -109,6 +110,9 @@ type ParsedQuickAddTask = {
     input: string;
     parsed: QuickAddResult;
 };
+
+const withOneTaskNote = (parsed: QuickAddResult, note: string): QuickAddResult =>
+    note ? { ...parsed, props: { ...parsed.props, description: note } } : parsed;
 
 const IS_MAC_PLATFORM = typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent);
 const SAVE_AND_EDIT_SHORTCUT_HINT = IS_MAC_PLATFORM ? '⌘Enter' : 'Ctrl+Enter';
@@ -204,6 +208,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
     latestValueRef.current = value;
     const [pastingImageCount, setPastingImageCount] = useState(0);
     const [bulkQuickAddLines, setBulkQuickAddLines] = useState<string[] | null>(null);
+    const [bulkQuickAddText, setBulkQuickAddText] = useState('');
     const [bulkQuickAddError, setBulkQuickAddError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const lastActiveElementRef = useRef<HTMLElement | null>(null);
@@ -602,6 +607,10 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             return;
         }
         event.preventDefault();
+        const input = event.currentTarget;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        setBulkQuickAddText(`${input.value.slice(0, start)}${pastedText}${input.value.slice(end)}`);
         setBulkQuickAddLines(lines);
         setBulkQuickAddError(null);
     }, [attachImagesFromAsyncClipboard, attachPastedImageFiles]);
@@ -610,6 +619,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         const lines = splitQuickAddBulkLines(text);
         setBulkQuickAddError(null);
         if (lines.length > 1) {
+            setBulkQuickAddText(text);
             setBulkQuickAddLines(lines);
         } else if (lines.length === 1) {
             setValue(lines[0]);
@@ -1206,14 +1216,14 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         }
     };
 
-    const confirmBulkQuickAdd = async () => {
+    const confirmBulkQuickAdd = async ({ asOneTask = false }: { asOneTask?: boolean } = {}) => {
         if (!bulkQuickAddLines || bulkQuickAddLines.length === 0 || isPastingImage) return;
         const session = activeSubmissionSessionRef.current;
         if (session === null || !submissionCoordinatorRef.current.tryBeginSubmission(session)) return;
         setIsSubmitting(true);
         try {
             try {
-                if (!isSandboxMode()) await createDesktopRecoverySnapshot();
+                if (!asOneTask && !isSandboxMode()) await createDesktopRecoverySnapshot();
             } catch (error) {
                 reportError('Failed to create a recovery snapshot before bulk quick add', error);
                 setBulkQuickAddError(tFallback(t, 'quickAdd.bulkCreateError', 'Could not create all tasks.'));
@@ -1229,10 +1239,11 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                 currentProjects = currentState.projects;
                 currentAreas = currentState.areas;
             }
-            const parsedItems: ParsedQuickAddTask[] = bulkQuickAddLines.map((line) => ({
-                input: line,
-                parsed: parseQuickAdd(line, currentProjects, new Date(), currentAreas, quickAddParseOptions),
-            }));
+            const parseLine = (line: string) => parseQuickAdd(line, currentProjects, new Date(), currentAreas, quickAddParseOptions);
+            const oneTask = asOneTask ? planQuickAddOneTask(bulkQuickAddText) : null;
+            const parsedItems: ParsedQuickAddTask[] = oneTask
+                ? [{ input: oneTask.text, parsed: withOneTaskNote(parseLine(oneTask.text), oneTask.note) }]
+                : bulkQuickAddLines.map((line) => ({ input: line, parsed: parseLine(line) }));
             const invalid = parsedItems.find((item) => item.parsed.invalidDateCommands?.length);
             if (invalid?.parsed.invalidDateCommands?.length) {
                 setBulkQuickAddError(
@@ -1692,6 +1703,19 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                             )}
                         >
                             {t('common.cancel')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                void confirmBulkQuickAdd({ asOneTask: true });
+                            }}
+                            disabled={isSubmitting}
+                            className={cn(
+                                'px-3 py-1.5 rounded-md text-sm bg-muted hover:bg-muted/80',
+                                isSubmitting && 'opacity-50 cursor-not-allowed',
+                            )}
+                        >
+                            {tFallback(t, 'quickAdd.bulkConfirmOneTask', 'Create as one task')}
                         </button>
                         <button
                             type="button"

@@ -320,6 +320,7 @@ export const viOverrides: Record<string, string> = {
         'quickAdd.bulkConfirmTitle': 'Tạo {{count}} nhiệm vụ?',
         'quickAdd.bulkConfirmBody': 'Dòng trống sẽ bị bỏ qua. Mỗi dòng dùng cú pháp Thêm nhanh.',
         'quickAdd.bulkConfirmCreate': 'Tạo nhiệm vụ',
+        'quickAdd.bulkConfirmOneTask': 'Tạo thành một nhiệm vụ',
         'quickAdd.bulkMoreLines': '+{{count}} dòng nữa',
         'quickAdd.bulkImportTextFile': 'Nhập .txt',
         'quickAdd.bulkImportTextFileLabel': 'Nhập tệp văn bản',

@@ -315,7 +315,7 @@ describe('native host contract: planQuickCaptureImport', () => {
         const plan = (text: string | null) => value(host.planQuickCaptureImport({ text }));
         expect(plan('Buy milk\r\nCall mom\n')).toEqual({
             kind: 'confirmLines',
-            confirm: { title: 'Create 2 tasks?', message: 'Buy milk\nCall mom', confirmLabel: 'Create tasks', cancelLabel: 'Cancel' },
+            confirm: { title: 'Create 2 tasks?', message: 'Buy milk\nCall mom', confirmLabel: 'Create tasks', oneTaskLabel: 'Create as one task', cancelLabel: 'Cancel' },
             lineCount: 2,
             text: 'Buy milk\r\nCall mom\n',
         });
@@ -337,6 +337,15 @@ describe('native host contract: planQuickCaptureImport', () => {
         expect(value(await host.submitQuickCaptureLines({ text: plan.text, options, captureIds: ids, snapshotFileName: snapshot?.fileName ?? null })))
             .toEqual({ kind: 'saved', taskIds: ids });
         expect(ids.map((id) => useTaskStore.getState()._tasksById.get(id)?.title)).toEqual(['One', 'Two']);
+    });
+
+    it('splits a pasted block into one task\'s text and note for Create as one task (#1686)', () => {
+        expect(value(host.planQuickCaptureOneTask({ text: 'Trip @home\r\nBook flights\n  Pack', note: 'typed' })))
+            .toEqual({ text: 'Trip @home', note: 'typed\nBook flights\n  Pack' });
+        expect(value(host.planQuickCaptureOneTask({ text: 'Call /note: one\ntwo', note: '' }))).toEqual({ text: 'Call', note: 'one\ntwo' });
+        expect(host.planQuickCaptureOneTask({ text: 'x'.repeat(100_001), note: '' })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(host.planQuickCaptureOneTask({ text: 'One', note: 3 } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(host.planQuickCaptureOneTask({ text: 'One', note: '', extra: true } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
     it('refuses in sandbox mode, as React Native does', () => {

@@ -519,7 +519,7 @@ describe('native host contract: the capture popup', () => {
         const text = 'Buy eggs @errands\nCall plumber';
         expect(value(await host.submitQuickCapture({ text, options, captureId: generateUUID() }))).toEqual({
             kind: 'confirmLines',
-            confirm: { title: 'Create 2 tasks?', message: 'Buy eggs @errands\nCall plumber', confirmLabel: 'Create tasks', cancelLabel: 'Cancel' },
+            confirm: { title: 'Create 2 tasks?', message: 'Buy eggs @errands\nCall plumber', confirmLabel: 'Create tasks', oneTaskLabel: 'Create as one task', cancelLabel: 'Cancel' },
             lineCount: 2,
         });
         expect(recorder.log).toEqual([]);

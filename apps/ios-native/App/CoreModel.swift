@@ -46127,6 +46127,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { notice = self.userMessage(error) }
     }
 
+    func confirmCaptureAsOneTask() async {
+        guard canConfirmCaptureLines, let confirmation = captureLinesConfirmation else { return }
+        captureImportTypedDraft = nil
+        cancelCaptureLinesConfirmation()
+        do {
+            let options = try decode(confirmation.options)
+            let oneTask = try await query("menuRead", ["captureOneTask", try json(["text": confirmation.text, "note": options.text("note")])])
+            draft = oneTask.text("text")
+            noteDraft = oneTask.text("note")
+            invalidatePreview()
+            capture = try await readCapture(text: draft, note: noteDraft, options: capture.object("options"), picker: nil)
+            previewedText = draft
+            await saveCapture()
+        } catch { notice = self.userMessage(error) }
+    }
+
     private func enrichCapturedLinkTitle(_ submission: CaptureSubmission, taskID: String) {
         if case .lines = submission.kind { return }
         guard let request = try? decode(submission.request), !taskID.isEmpty,
@@ -48290,7 +48306,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   let count = result["lineCount"] as? NSNumber, CFGetTypeID(count) != CFBooleanGetTypeID(),
                   count.doubleValue.rounded(.towardZero) == count.doubleValue, count.doubleValue >= 2,
                   count.doubleValue < Double(Int.max),
-                  Set(copy.keys) == Set(["title", "message", "confirmLabel", "cancelLabel"]),
+                  Set(copy.keys) == Set(["title", "message", "confirmLabel", "oneTaskLabel", "cancelLabel"]),
                   copy.values.allSatisfy({ ($0 as? String)?.isEmpty == false }) else { throw CocoaError(.coderReadCorrupt) }
             guard captureNavigationID == submission.navigationID, !appLock.concealed,
                   UIApplication.shared.applicationState == .active, !Task.isCancelled else { return }

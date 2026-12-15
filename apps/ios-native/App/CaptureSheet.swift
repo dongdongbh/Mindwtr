@@ -112,6 +112,12 @@ struct CaptureSheet: View {
         }
         .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
         .accessibilityIdentifier("capture-lines-cancel")
+        Button { Task { await model.confirmCaptureAsOneTask() } } label: {
+            Text(model.bulkConfirm.text("oneTaskLabel")).rnFont(14, .semibold)
+                .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.canConfirmCaptureLines })
+        .accessibilityIdentifier("capture-lines-one-task")
         Button { Task { await model.confirmCaptureLines() } } label: {
             Text(model.bulkConfirm.text("confirmLabel")).rnFont(14, .bold)
                 .foregroundStyle(palette.captureForeground).padding(.horizontal, 12)

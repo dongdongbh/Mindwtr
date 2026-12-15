@@ -299,6 +299,7 @@ export const frOverrides: Record<string, string> = {
         'quickAdd.audioPermissionBody': 'Activez l’accès au microphone pour enregistrer des captures audio.',
         'quickAdd.audioErrorTitle': 'L’enregistrement a échoué',
         'quickAdd.audioErrorBody': 'Nous n’avons pas pu enregistrer l’audio. Veuillez réessayer.',
+        'quickAdd.bulkConfirmOneTask': 'Créer une seule tâche',
         'quickAdd.invalidDateCommand': 'Commande de date invalide.',
         'quickAdd.saveAndEdit': 'Enregistrer et modifier',
 

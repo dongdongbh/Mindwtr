@@ -444,6 +444,7 @@ export function getQuickCaptureBulkConfirm(lines: readonly string[], t: Translat
         title: tFallback(t, 'quickAdd.bulkConfirmTitle', 'Create {{count}} tasks?').replace('{{count}}', String(lines.length)),
         message: `${preview}${suffix}`,
         confirmLabel: tFallback(t, 'quickAdd.bulkConfirmCreate', 'Create tasks'),
+        oneTaskLabel: tFallback(t, 'quickAdd.bulkConfirmOneTask', 'Create as one task'),
         cancelLabel: t('common.cancel'),
     };
 }

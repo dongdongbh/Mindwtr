@@ -1233,6 +1233,55 @@ describe('QuickAddModal', () => {
         ]);
     });
 
+    it.each([
+        ['the in-app Add task dialog', false],
+        ['the mindwtr --quick-add window', true],
+    ])('creates a multi-line paste as one task from %s (#1686)', async (_entry, standaloneWindow) => {
+        (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = standaloneWindow ? {} : undefined;
+        const addTasks = vi.fn(async () => ({ success: true, ids: ['task-id'] }));
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                addTasks,
+                fetchData: vi.fn(async () => undefined) as unknown as typeof initialTaskState.fetchData,
+            }));
+        });
+
+        renderQuickAddModal({ standaloneWindow });
+
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: { initialValue: 'Meeting @office /note: ' } }));
+            await Promise.resolve();
+        });
+
+        const input = screen.getByPlaceholderText('Add Task') as HTMLInputElement;
+        input.setSelectionRange(input.value.length, input.value.length);
+        fireEvent.paste(input, {
+            clipboardData: {
+                files: [],
+                items: [],
+                getData: (type: string) => type === 'text/plain' ? 'Agenda\r\n- budget #q3\r\n- hiring' : '',
+            },
+        });
+
+        expect(await screen.findByText('Create 3 tasks?')).toBeInTheDocument();
+        const buttons = screen.getAllByRole('button').filter((button) => button.closest('[aria-labelledby="quick-add-bulk-title"]'));
+        expect(buttons.map((button) => button.textContent)).toEqual(['Cancel', 'Create as one task', 'Create tasks']);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Create as one task' }));
+
+        await waitFor(() => expect(addTasks).toHaveBeenCalledTimes(1));
+        expect(addTasks).toHaveBeenCalledWith([{
+            title: 'Meeting',
+            initialProps: expect.objectContaining({ contexts: ['@office'], description: 'Agenda\n- budget #q3\n- hiring', status: 'inbox' }),
+        }]);
+        await waitFor(() => expect(screen.queryByText('Create 3 tasks?')).not.toBeInTheDocument());
+        if (standaloneWindow) {
+            await waitFor(() => expect(tauriMocks.emitTo).toHaveBeenCalledWith(
+                QUICK_ADD_MAIN_WINDOW_LABEL, QUICK_ADD_SAVED_EVENT, expect.objectContaining({ savedAt: expect.any(String) })));
+        }
+    });
+
     it('automatically keeps blank-line-separated project text as one task', async () => {
         const addTask = vi.fn(async () => ({ success: true, id: 'task-id' }));
         act(() => {

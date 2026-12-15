@@ -21,7 +21,7 @@ import { CAPTURE_MODAL_PARAM_LIMIT } from './native-host-contract-capture-modal'
 import { tFallback, type TranslateFn } from './i18n';
 import { NATIVE_HOST_CONTRACT_VERSION, type NativeHostResult } from './native-host-contract';
 import { fail, isObjectRecord, isText } from './native-host-contract-menu-views';
-import { splitQuickAddBulkLines } from './quick-add';
+import { planQuickAddOneTask, splitQuickAddBulkLines } from './quick-add';
 import {
     createQuickCaptureOptions,
     getQuickCaptureBulkConfirm,
@@ -87,6 +87,7 @@ export type NativeQuickCaptureImport =
 const URL_LIMIT = 16_000;
 
 const TEXT_LIMIT = 100_000;
+const NOTE_LIMIT = 500_000;
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 const isOptionalString = (value: unknown): value is string | null => value === null || typeof value === 'string';
 const longerThan = (value: string | null, max: number) => (value?.length ?? 0) > max;
@@ -343,6 +344,17 @@ export function createEntryPointMethods(deps: EntryPointDeps) {
             if (lines.length === 0) return { ok: true, value: { kind: 'empty' } };
             if (lines.length === 1) return { ok: true, value: { kind: 'setText', text: lines[0] } };
             return { ok: true, value: { kind: 'confirmLines', confirm: getQuickCaptureBulkConfirm(lines, t), lineCount: lines.length, text: input.text } };
+        },
+
+
+        planQuickCaptureOneTask(input: { text: string; note: string }): NativeHostResult<{ text: string; note: string }> {
+            const ready = deps.readiness();
+            if (!ready.ok) return ready;
+            if (!isObjectRecord(input) || Object.keys(input).some((key) => key !== 'text' && key !== 'note')
+                || !isText(input.text, TEXT_LIMIT) || !isText(input.note, NOTE_LIMIT)) {
+                return fail('INVALID_INPUT', 'The pasted text and the typed note are required');
+            }
+            return { ok: true, value: planQuickAddOneTask(input.text, input.note) };
         },
     };
 }
