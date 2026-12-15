@@ -25267,6 +25267,7 @@ final class FoundationUITests: XCTestCase {
         guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
             throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
         }
+        try localCloudControl(cloud.url, "release")
         continueAfterFailure = false
         let library = UUID().uuidString.lowercased(), title = "Task1682 inbox row"
         try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-row", title)])
@@ -25290,6 +25291,7 @@ final class FoundationUITests: XCTestCase {
         guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
             throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
         }
+        try localCloudControl(cloud.url, "release")
         continueAfterFailure = false
         let library = UUID().uuidString.lowercased(), title = "Task1682 resume row"
         try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("task1682-resume", title)])

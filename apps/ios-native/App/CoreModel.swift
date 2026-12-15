@@ -2128,6 +2128,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                leavesUnsavedEdit: selectedSurface == .project) == .navigateNow
     }
     private var syncRunning: Bool { syncChangeTask != nil || foregroundSyncOwner != nil || foregroundSyncTask != nil }
+    @ObservationIgnored private var aboutUpdateAvailableSeen = false
+    @ObservationIgnored private var settingsUpdateStateOwed = false
     #if DEBUG || NATIVE_DEVICE_TEST
     @ObservationIgnored private var visibleBusyAfterReadyNoted = false
     private(set) var visibleBusyAfterReadyCount = 0
@@ -11854,7 +11856,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func finishChangeSync(_ owner: CoreHost, token: UUID, synced: Bool, deferred: Bool, requeue: ForegroundSyncReason? = nil) {
         syncChangeTask = nil
         guard host === owner, completedStartupToken == token else { return }
-        if synced && UIApplication.shared.applicationState == .active { refreshRequested = true }
+        if (synced || settingsUpdateStateOwed && selectedSurface == .settings) && UIApplication.shared.applicationState == .active { refreshRequested = true }
         admitForegroundSync()
         admitRequestedArchiveRetention()
         admitBackgroundSync()
@@ -14177,9 +14179,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard current() else { return }
         do {
-            let state = try await readAboutUpdateState(host: currentHost)
-            guard current() else { return }
-            var input: CoreObject = ["query": search, "updateAvailable": state.available]
+            let updateAvailable: Bool
+            if syncRunning {
+                updateAvailable = aboutUpdateAvailableSeen
+                settingsUpdateStateOwed = true
+            } else {
+                updateAvailable = try await readAboutUpdateState(host: currentHost).available
+                aboutUpdateAvailableSeen = updateAvailable
+                settingsUpdateStateOwed = false
+                guard current() else { return }
+            }
+            var input: CoreObject = ["query": search, "updateAvailable": updateAvailable]
             if !syncBadge.isEmpty { input["syncBadge"] = syncBadge.text("state") }
             let result = try await query("menuRead", ["settingsMenu", try json(input)])
             guard !result.text("title").isEmpty, result["groups"] is [[CoreObject]],
