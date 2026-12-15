@@ -13,6 +13,10 @@ import { invokeNative } from './tauri-invoke';
 import { getDesktopTimerHost, isTauriRuntime } from './runtime';
 import { hashString, toStableJson } from './sync-service-utils';
 import { logInfo, logWarn } from './app-log';
+import {
+    invalidateDesktopIdleSnapshot,
+    setDesktopLocalApiListenerActive,
+} from './desktop-idle-snapshot-guard';
 import { isFileContentChange } from './file-change-event';
 
 const IGNORE_WINDOW_MS = 2000;
@@ -996,6 +1000,7 @@ export const createLocalDataWatcherController = (
 
     function handleLocalApiWrite(generation: number): void {
         if (!isCurrentWatcherGeneration(generation)) return;
+        invalidateDesktopIdleSnapshot('local-api-event');
         if (sqliteRefreshInFlight) {
             localApiWriteDuringRefresh = true;
             return;
@@ -1015,7 +1020,9 @@ export const createLocalDataWatcherController = (
                 return;
             }
             stopLocalApiWriteListener = unlisten;
+            setDesktopLocalApiListenerActive(true);
         } catch (error) {
+            setDesktopLocalApiListenerActive(false);
             localDataWatcherDependencies.logWarn(
                 '[local-data-watcher] Failed to listen for local API writes: ' + String(error),
             );
@@ -1026,6 +1033,7 @@ export const createLocalDataWatcherController = (
         const unlisten = stopLocalApiWriteListener;
         stopLocalApiWriteListener = null;
         localApiWriteDuringRefresh = false;
+        setDesktopLocalApiListenerActive(false);
         runWatcherCleanupSafely(unlisten, 'stop local API write listener');
     };
 
@@ -1038,6 +1046,7 @@ export const createLocalDataWatcherController = (
             const previous = knownDataVersion;
             knownDataVersion = version;
             if (previous === null || previous === version) return;
+            invalidateDesktopIdleSnapshot('data-version');
             if (sqliteDebounceTimer || hasPendingSqliteChangeDuringSelfWrite) return;
             externalChangeDetectedBy = 'data_version';
             await handleSqliteChange();
@@ -1065,6 +1074,7 @@ export const createLocalDataWatcherController = (
     async function handleExternalChange(
         options: { immediate?: boolean; ignoreSelfWindow?: boolean } = {},
     ): Promise<void> {
+        invalidateDesktopIdleSnapshot('external-change');
         if (isWorkspaceTransitionActive()) {
             deferredExternalChangeDuringTransition = true;
             return;

@@ -68,6 +68,7 @@ import {
 } from './attachment-presence-scope';
 import { isAttachmentDownloadBackedOff } from './sync-attachment-backends';
 import { SyncService, __syncServiceTestUtils } from './sync-service';
+import { createLocalDataWatcherController } from './local-data-watcher';
 
 const waitForAssertion = async (assertion: () => void, maxAttempts = 200): Promise<void> => {
     let lastError: unknown = null;
@@ -4883,5 +4884,269 @@ describe('Dropbox connection status probe reporting', () => {
         failure = 'keyring down';
         await expect(SyncService.isDropboxConnected('app-key')).resolves.toBe(false);
         expect(reportError).toHaveBeenCalledTimes(3);
+    });
+});
+
+describe('desktop carryIdleCycleSnapshot and external DB write invalidation', () => {
+    const makeTask = (id: string, title: string): AppData['tasks'][number] => ({
+        id,
+        title,
+        status: 'inbox',
+        tags: [],
+        contexts: [],
+        createdAt: '2026-07-01T00:00:00.000Z',
+        updatedAt: '2026-07-01T00:00:00.000Z',
+        rev: 1,
+        revBy: 'desktop-a',
+    });
+
+    const createDesktopIdleHarness = async (options: {
+        startWatcher?: boolean;
+        failDataVersion?: boolean;
+        editLockCount?: number;
+    } = {}) => {
+        const initialTask = makeTask('t-1', 'Initial task');
+        let sqliteData: AppData = {
+            tasks: [initialTask],
+            projects: [],
+            sections: [],
+            areas: [],
+            people: [],
+            settings: {},
+        };
+        let remoteData: AppData = JSON.parse(JSON.stringify(sqliteData)) as AppData;
+        let sqliteDataVersion = 7;
+        let getDataCalls = 0;
+        let writeRemoteCalls = 0;
+        let localApiListener: (() => void) | null = null;
+        const infoLogs: Array<{ message: string; extra?: Record<string, unknown> }> = [];
+        const storeState = {
+            lastDataChangeAt: 100,
+            settings: {} as AppData['settings'],
+            _allTasks: [...sqliteData.tasks],
+            _allProjects: [],
+            _allSections: [],
+            _allAreas: [],
+            _allPeople: [],
+            fetchData: vi.fn(async () => undefined),
+            updateSettings: vi.fn(async () => undefined),
+            setError: vi.fn(),
+        };
+
+        const previousTauriInternals = (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+        (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+
+        const watcher = createLocalDataWatcherController({
+            isWindowVisible: () => false,
+            getEditLockCount: () => options.editLockCount ?? 0,
+            watchFile: async () => () => undefined,
+            readDataVersion: async () => sqliteDataVersion,
+            listenLocalApiWrite: async (onWrite) => {
+                localApiListener = onWrite;
+                return () => {
+                    if (localApiListener === onWrite) localApiListener = null;
+                };
+            },
+            startDataVersionPoll: () => () => undefined,
+            logInfo: () => undefined,
+            logWarn: () => undefined,
+            logReleaseCheck: () => undefined,
+        });
+        if (options.startWatcher !== false) {
+            await watcher.start('/tmp/mindwtr-test/data.json', '/tmp/mindwtr-test/mindwtr.db');
+        }
+
+        const setupSpy = vi.spyOn(SyncService as any, 'setupDesktopCycle').mockImplementation(async () => ({
+            kind: 'ready',
+            backend: 'webdav',
+            cloudProvider: 'selfhosted',
+            fastSyncScope: 'desktop-idle-scope',
+            io: {
+                readRemote: vi.fn(async () => JSON.parse(JSON.stringify(remoteData)) as AppData),
+                writeRemote: vi.fn(async (sanitized: AppData) => {
+                    writeRemoteCalls += 1;
+                    remoteData = JSON.parse(JSON.stringify(sanitized)) as AppData;
+                    return { fingerprint: `webdav:v1:etag="v${writeRemoteCalls + 1}"` };
+                }),
+                readRemoteFingerprint: vi.fn(async () => `webdav:v1:etag="v${writeRemoteCalls + 1}"`),
+                getCachedRemoteFingerprint: () => `webdav:v1:etag="v${writeRemoteCalls + 1}"`,
+            },
+        }));
+
+        __syncServiceTestUtils.setDependenciesForTests({
+            isTauriRuntime: () => true,
+            invoke: vi.fn(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_sqlite_data_version') {
+                    if (options.failDataVersion) throw new Error('sqlite version unavailable');
+                    return sqliteDataVersion;
+                }
+                if (command === 'get_data') {
+                    getDataCalls += 1;
+                    return JSON.parse(JSON.stringify(sqliteData));
+                }
+                if (command === 'save_data') {
+                    sqliteData = JSON.parse(JSON.stringify(args?.data ?? sqliteData)) as AppData;
+                    return JSON.parse(JSON.stringify(sqliteData));
+                }
+                return undefined;
+            }) as any,
+            markLocalWrite: vi.fn(),
+            markLocalSqliteWrite: vi.fn(),
+            applySyncedDataToStore: vi.fn((data: AppData) => {
+                storeState._allTasks = [...data.tasks];
+            }),
+            getExternalCalendars: async () => [],
+            setExternalCalendars: vi.fn(),
+            flushPendingSave: vi.fn(async () => undefined),
+            getStoreState: () => storeState as any,
+            getInMemoryAppDataSnapshot: () => JSON.parse(JSON.stringify({
+                tasks: storeState._allTasks,
+                projects: storeState._allProjects,
+                sections: storeState._allSections,
+                areas: storeState._allAreas,
+                people: storeState._allPeople,
+                settings: storeState.settings,
+            })) as AppData,
+            logInfo: vi.fn(async (message: string, context?: { extra?: Record<string, unknown> }) => {
+                infoLogs.push({ message, extra: context?.extra });
+                return null;
+            }),
+        });
+
+        const primeIdleSnapshot = async () => {
+            expect(await SyncService.performSync({ manual: false })).toMatchObject({ success: true });
+            expect(await SyncService.performSync({ manual: false })).toMatchObject({ success: true, skipped: 'unchanged' });
+        };
+
+        return {
+            watcher,
+            setupSpy,
+            infoLogs,
+            getDataCalls: () => getDataCalls,
+            writeRemoteCalls: () => writeRemoteCalls,
+            getRemoteTasks: () => remoteData.tasks.map((task) => task.title),
+            writeExternalSqlite: (task: AppData['tasks'][number], bumpDataVersion: boolean) => {
+                sqliteData = { ...sqliteData, tasks: [...sqliteData.tasks, task] };
+                if (bumpDataVersion) sqliteDataVersion += 1;
+            },
+            emitLocalApiDataChanged: () => {
+                localApiListener?.();
+            },
+            primeIdleSnapshot,
+            cleanup: () => {
+                watcher.stop();
+                setupSpy.mockRestore();
+                if (previousTauriInternals === undefined) {
+                    delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+                } else {
+                    (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = previousTauriInternals;
+                }
+            },
+        };
+    };
+
+    it('reuses the carried idle snapshot on an unchanged automatic sync without calling get_data again', async () => {
+        const h = await createDesktopIdleHarness();
+        try {
+            await h.primeIdleSnapshot();
+            const callsBefore = h.getDataCalls();
+            h.infoLogs.length = 0;
+
+            const result = await SyncService.performSync({ manual: false });
+
+            expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+            expect(h.getDataCalls()).toBe(callsBefore);
+            expect(h.infoLogs).toContainEqual({
+                message: 'Desktop sync idle snapshot checked',
+                extra: {
+                    releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+                    outcome: 'reused',
+                },
+            });
+        } finally {
+            h.cleanup();
+        }
+    });
+
+    it('drops the carried idle snapshot when an external MCP or CLI write increments SQLite data_version', async () => {
+        const h = await createDesktopIdleHarness();
+        try {
+            await h.primeIdleSnapshot();
+            const callsBefore = h.getDataCalls();
+            h.infoLogs.length = 0;
+
+            h.writeExternalSqlite(makeTask('t-mcp', 'Written by MCP'), true);
+
+            const result = await SyncService.performSync({ manual: false });
+
+            expect(result.success).toBe(true);
+            expect(result.skipped).toBeUndefined();
+            expect(h.getDataCalls()).toBeGreaterThan(callsBefore);
+            expect(h.getRemoteTasks()).toContain('Written by MCP');
+            expect(h.infoLogs).toContainEqual({
+                message: 'Desktop sync idle snapshot checked',
+                extra: {
+                    releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+                    outcome: 'dropped',
+                    reason: 'data-version',
+                },
+            });
+        } finally {
+            h.cleanup();
+        }
+    });
+
+    it('drops the carried idle snapshot immediately on local-api-data-changed even when data_version is unchanged', async () => {
+        const h = await createDesktopIdleHarness({ editLockCount: 1 });
+        try {
+            await h.primeIdleSnapshot();
+            const callsBefore = h.getDataCalls();
+            h.infoLogs.length = 0;
+
+            h.writeExternalSqlite(makeTask('t-api', 'Written by Local API'), false);
+            h.emitLocalApiDataChanged();
+
+            const result = await SyncService.performSync({ manual: false });
+
+            expect(result.success).toBe(true);
+            expect(result.skipped).toBeUndefined();
+            expect(h.getDataCalls()).toBeGreaterThan(callsBefore);
+            expect(h.getRemoteTasks()).toContain('Written by Local API');
+            expect(h.infoLogs).toContainEqual({
+                message: 'Desktop sync idle snapshot checked',
+                extra: {
+                    releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+                    outcome: 'dropped',
+                    reason: 'local-api-event',
+                },
+            });
+        } finally {
+            h.cleanup();
+        }
+    });
+
+    it('fails closed and still reads get_data when the local-api listener is inactive or data_version is unavailable', async () => {
+        const hNoListener = await createDesktopIdleHarness({ startWatcher: false });
+        try {
+            await hNoListener.primeIdleSnapshot();
+            const callsBefore = hNoListener.getDataCalls();
+            await SyncService.performSync({ manual: false });
+            expect(hNoListener.getDataCalls()).toBeGreaterThan(callsBefore);
+        } finally {
+            hNoListener.cleanup();
+        }
+
+        await SyncService.resetForTests();
+        localStorage.clear();
+
+        const hNoVersion = await createDesktopIdleHarness({ failDataVersion: true });
+        try {
+            await hNoVersion.primeIdleSnapshot();
+            const callsBefore = hNoVersion.getDataCalls();
+            await SyncService.performSync({ manual: false });
+            expect(hNoVersion.getDataCalls()).toBeGreaterThan(callsBefore);
+        } finally {
+            hNoVersion.cleanup();
+        }
     });
 });

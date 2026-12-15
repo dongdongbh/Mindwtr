@@ -985,9 +985,8 @@ class SharedSyncRunMachine {
             && carried.changeAt === currentChangeAt
             && !this.state.preSyncedLocalData
             && !this.options.activationProbe
-
-
             && (await this.readFastSyncState(carried.scope))?.localFingerprint === carried.fingerprint
+            && (this.storage.isCarriedIdleSnapshotFresh ? await this.storage.isCarriedIdleSnapshotFresh() : true)
         ) {
             this.state.localSnapshotChangeAt = currentChangeAt;
             this.state.localDataCache = { changeAt: currentChangeAt, data: carried.data };

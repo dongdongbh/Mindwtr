@@ -109,6 +109,14 @@ import { showSyncErrorToast } from './sync-error-toast';
 import { logInfo, logSyncError, logWarn, sanitizeLogMessage } from './app-log';
 import { useUiStore } from '../store/ui-store';
 import { markLocalSqliteWrite, markLocalWrite } from './local-data-watcher';
+import {
+    checkDesktopIdleSnapshotFresh,
+    consumeDesktopIdleSnapshotDropReason,
+    getDesktopIdleSnapshotEpoch,
+    invalidateDesktopIdleSnapshot,
+    recordDesktopIdleSnapshotRead,
+    resetDesktopIdleSnapshotGuardForTests,
+} from './desktop-idle-snapshot-guard';
 import { ExternalCalendarService } from './external-calendar-service';
 import { webStorage } from './storage-adapter-web';
 import { buildChangedEntityBaseline } from './storage-save-baseline';
@@ -533,14 +541,40 @@ const mergeLocalSyncStatus = (data: AppData): AppData => {
 let lastObservedPersistedDataForSync: AppData | null = null;
 let lastObservedIsSqliteRead = false;
 
+const readSqliteDataVersionOrNull = async (): Promise<number | null> => {
+    if (!isTauriRuntimeEnv()) return null;
+    try {
+        const version = await invokeSyncNative<unknown>('get_sqlite_data_version');
+        return typeof version === 'number' && Number.isFinite(version) ? version : null;
+    } catch {
+        return null;
+    }
+};
+
 const readLocalDataForSync = async (): Promise<AppData> => {
+    const droppedReason = consumeDesktopIdleSnapshotDropReason();
+    if (droppedReason) {
+        logSyncInfo('Desktop sync idle snapshot checked', {
+            releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+            outcome: 'dropped',
+            reason: droppedReason,
+        });
+    }
     if (isTauriRuntimeEnv()) {
         try {
+            const epochBefore = getDesktopIdleSnapshotEpoch();
+            const versionBefore = await readSqliteDataVersionOrNull();
             const persisted = await invokeSyncNative<AppData>('get_data');
+            const versionAfter = await readSqliteDataVersionOrNull();
+            recordDesktopIdleSnapshotRead(
+                versionBefore !== null && versionAfter === versionBefore ? versionBefore : null,
+                epochBefore,
+            );
             lastObservedPersistedDataForSync = persisted;
             lastObservedIsSqliteRead = true;
             return mergeLocalSyncStatus(normalizeAppData(persisted));
         } catch (error) {
+            recordDesktopIdleSnapshotRead(null, getDesktopIdleSnapshotEpoch());
             logSyncWarning('Failed to read persisted local data for sync; using in-memory snapshot', error);
         }
     } else {
@@ -613,6 +647,7 @@ async function persistLocalDataForSync(
 
     lastObservedPersistedDataForSync = data;
     lastObservedIsSqliteRead = false;
+    invalidateDesktopIdleSnapshot('external-change');
     syncServiceDependencies.markLocalSqliteWrite();
     return canonical;
 }
@@ -1347,6 +1382,7 @@ export class SyncService {
 
 
         SyncService.syncOrchestrator.reset();
+        resetDesktopIdleSnapshotGuardForTests();
         await runSyncDocumentExclusive(async () => undefined);
         await SyncService.legacyMigrationPromise?.catch(() => undefined);
         await SyncService.stopFileWatcher();
@@ -3492,6 +3528,22 @@ export class SyncService {
                 },
                 storage: {
                     readPersistedLocal: () => readLocalDataForSync(),
+                    isCarriedIdleSnapshotFresh: async () => {
+                        const check = await checkDesktopIdleSnapshotFresh(readSqliteDataVersionOrNull);
+                        if (check.fresh) {
+                            logSyncInfo('Desktop sync idle snapshot checked', {
+                                releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+                                outcome: 'reused',
+                            });
+                            return true;
+                        }
+                        logSyncInfo('Desktop sync idle snapshot checked', {
+                            releaseCheck: 'v1.4.1/desktop-idle-sync-snapshot',
+                            outcome: 'dropped',
+                            reason: check.reason,
+                        });
+                        return false;
+                    },
                     persistLocal: persistLocalData,
                     applyDataToStore: (data) => syncServiceDependencies.applySyncedDataToStore(data),
                     persistSyncStatus: (updates) => persistSyncSettings(updates),
@@ -3655,6 +3707,7 @@ export class SyncService {
 
                     preSyncAttachmentsBeforeFastCheck: true,
                     enableReadCheckSkip: false,
+                    carryIdleCycleSnapshot: isTauriRuntimeEnv(),
                     postMergeAttachmentErrorPolicy: 'warn',
                     attachmentPhasesEnabled: isTauriRuntimeEnv(),
                 },

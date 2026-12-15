@@ -144,6 +144,9 @@ export interface SyncRunStorage {
     readPersistedLocal(options?: SqliteStaleOption): Promise<AppData>;
 
 
+    isCarriedIdleSnapshotFresh?(): Promise<boolean>;
+
+
     persistLocal(data: AppData, options?: { token?: SqliteReadToken } & SqliteStaleOption): Promise<AppData | void>;
 
     readTokenOf?(data: AppData): SqliteReadToken | undefined;
