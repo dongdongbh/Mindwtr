@@ -34245,8 +34245,9 @@ extension FoundationUITests {
         XCTAssertEqual(title.count, 1)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@ AND identifier BEGINSWITH %@", "Task500 second", "task-title-")).firstMatch.exists)
         title.firstMatch.tap()
-        let note = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Task500 second")).firstMatch
+        let note = app.textViews["task-editor-note"]
         XCTAssertTrue(note.waitForExistence(timeout: 30))
+        XCTAssertEqual(note.value as? String, "Task500 second")
     }
 
     func testTask500CancelHeaderBackdropPreserveDraftWithoutSubmitting() throws {

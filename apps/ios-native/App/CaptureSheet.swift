@@ -99,27 +99,27 @@ struct CaptureSheet: View {
             Text(model.bulkConfirm.text("message")).rnFont(14).foregroundStyle(palette.secondary)
                 .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("capture-lines-message")
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { linesConfirmationButtons }
-                VStack(spacing: 12) { linesConfirmationButtons }
+                HStack(spacing: 12) { linesConfirmationButtons(oneRow: true) }
+                VStack(spacing: 12) { linesConfirmationButtons(oneRow: false) }
             }
         }
     }
 
-    @ViewBuilder private var linesConfirmationButtons: some View {
+    @ViewBuilder private func linesConfirmationButtons(oneRow: Bool) -> some View {
         Button { model.cancelCaptureLinesConfirmation() } label: {
-            Text(model.bulkConfirm.text("cancelLabel")).rnFont(14, .semibold)
+            Text(model.bulkConfirm.text("cancelLabel")).rnFont(14, .semibold).fixedSize(horizontal: oneRow, vertical: false)
                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).modifier(ModelDisabled { model.busy || model.retryNeeded })
         .accessibilityIdentifier("capture-lines-cancel")
         Button { Task { await model.confirmCaptureAsOneTask() } } label: {
-            Text(model.bulkConfirm.text("oneTaskLabel")).rnFont(14, .semibold)
+            Text(model.bulkConfirm.text("oneTaskLabel")).rnFont(14, .semibold).fixedSize(horizontal: oneRow, vertical: false)
                 .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).modifier(ModelDisabled { !model.canConfirmCaptureLines })
         .accessibilityIdentifier("capture-lines-one-task")
         Button { Task { await model.confirmCaptureLines() } } label: {
-            Text(model.bulkConfirm.text("confirmLabel")).rnFont(14, .bold)
+            Text(model.bulkConfirm.text("confirmLabel")).rnFont(14, .bold).fixedSize(horizontal: oneRow, vertical: false)
                 .foregroundStyle(palette.captureForeground).padding(.horizontal, 12)
                 .frame(maxWidth: .infinity, minHeight: 44).background(palette.captureBackground, in: RoundedRectangle(cornerRadius: 10))
         }
