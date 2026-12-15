@@ -22,4 +22,12 @@ class PickerLocaleTest {
         assertEquals(Locale.GERMANY, appLocale(null, Locale.GERMANY))
         assertEquals(Locale.GERMANY, appLocale("", Locale.GERMANY))
     }
+
+    @Test
+    fun phoneTagCarriesThePhoneClock() {
+        assertEquals("en-US-u-hc-h23", phoneLocaleTag(Locale.US, is24Hour = true))
+        assertEquals("de-DE-u-hc-h12", phoneLocaleTag(Locale.GERMANY, is24Hour = false))
+        assertEquals("en-US-u-fw-mon-hc-h23", phoneLocaleTag(Locale.forLanguageTag("en-US-u-fw-mon"), is24Hour = true))
+        assertEquals("en-US-u-hc-h12", phoneLocaleTag(Locale.forLanguageTag("en-US-u-hc-h23"), is24Hour = false))
+    }
 }

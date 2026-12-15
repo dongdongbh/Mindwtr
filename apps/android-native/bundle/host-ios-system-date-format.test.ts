@@ -74,3 +74,18 @@ test('logs the system date format once per value, and again when the user change
     const lines = log().split('\n').filter((line) => line.includes('"message":"System date format configured"'));
     expect(lines).toHaveLength(2);
 });
+
+test('logs the phone hour cycle once per value, and again when the 24-hour switch changes', async () => {
+    const { host, settle, log } = await openIosHost(new Map());
+    for (const system of ['en_US@hours=h23', 'en_US@hours=h23', 'en_US@hours=h12', 'en-US-u-hc-h23']) {
+        expect(await settle(host.language('en', system))).toMatchObject({ ok: true });
+    }
+    for (let step = 0; step < 20; step++) await new Promise((done) => setTimeout(done, 0));
+    const lines = log().split('\n').filter((line) => line.includes('"message":"System hour cycle configured"'));
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('"releaseCheck":"v1.4.1/native-system-hour-cycle"');
+    expect(lines[0]).toContain('"platform":"ios"');
+    expect(lines[0]).toContain('"format":"24h"');
+    expect(lines[1]).toContain('"format":"12h"');
+    expect(lines[2]).toContain('"format":"24h"');
+});

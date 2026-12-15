@@ -71,12 +71,23 @@ describe('dates follow the app language, not the device language', () => {
     it.each([
         ['en', 'en-US-u-hc-h23', '12/14/2026, 21:58'],
         ['en', 'en_US@hours=h23', '12/14/2026, 21:58'],
+        ['en', 'en_US@calendar=gregorian;hours=h23', '12/14/2026, 21:58'],
+        ['en', 'en-US-u-fw-mon-hc-h23', '12/14/2026, 21:58'],
         ['zh', 'en-US-u-hc-h23', '12/14/2026 21:58'],
         ['en', 'en-GB-u-hc-h12', '14/12/2026, 9:58 PM'],
         ['ja', 'ja-JP-u-hc-h12', '2026/12/14 午後9:58'],
     ])('follows the phone 12/24-hour switch for app %s on %s with the System time format', (language, systemLocale, expected) => {
         expect(render({ language, systemLocale, dateFormat: 'system', timeFormat: 'system' })[0]).toBe(expected);
         expect(render({ language, systemLocale, dateFormat: 'system', timeFormat: '24h' })[0]).toMatch(/21:58$/);
+    });
+
+    it('keeps the phone hour cycle alongside an iOS systemDateFormat when app language is explicit', () => {
+        const format24 = createDateFormatter({ language: 'en', systemLocale: 'en_US@hours=h23', dateFormat: 'system', timeFormat: 'system', systemDateFormat: 'M/d/yy' });
+        expect(format24(at, 'Pp')).toBe('12/14/26, 21:58');
+        expect(format24(at, 'p')).toBe('21:58');
+        const format12 = createDateFormatter({ language: 'en', systemLocale: 'en_US@hours=h12', dateFormat: 'system', timeFormat: 'system', systemDateFormat: 'M/d/yy' });
+        expect(format12(at, 'Pp')).toBe('12/14/26, 9:58 PM');
+        expect(format12(at, 'p')).toBe('9:58 PM');
     });
 
     it('names calendar months and weekdays in the app language', () => {

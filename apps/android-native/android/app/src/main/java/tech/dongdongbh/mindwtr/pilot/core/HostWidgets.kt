@@ -9,7 +9,7 @@ import tech.dongdongbh.mindwtr.androidwidget.CheckoffStore
 import tech.dongdongbh.mindwtr.androidwidget.WidgetListStore
 import tech.dongdongbh.mindwtr.androidwidget.WidgetPayloadStore
 import tech.dongdongbh.mindwtr.androidwidget.WidgetRenderer
-import java.util.Locale
+import tech.dongdongbh.mindwtr.pilot.PhoneLocale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -24,7 +24,7 @@ class HostWidgets(private val app: Context, val appState: () -> String) {
         val night = app.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         return JSONObject()
             .put("systemColorScheme", if (night) "dark" else "light")
-            .put("systemLocale", Locale.getDefault().toLanguageTag())
+            .put("systemLocale", PhoneLocale.tag())
             .put("listSelections", JSONArray(WidgetListStore.selections(app)))
             .put("stale", stale)
 

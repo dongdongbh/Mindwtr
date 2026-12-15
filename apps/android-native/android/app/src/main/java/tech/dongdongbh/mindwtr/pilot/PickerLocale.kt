@@ -27,6 +27,23 @@ object AppClock {
 }
 
 
+object PhoneLocale {
+    @Volatile private var app: Context? = null
+
+    fun install(context: Context) { app = context.applicationContext }
+
+    fun tag(): String {
+        val device = Locale.getDefault()
+        return app?.let { phoneLocaleTag(device, DateFormat.is24HourFormat(it)) } ?: device.toLanguageTag()
+    }
+}
+
+
+internal fun phoneLocaleTag(device: Locale, is24Hour: Boolean): String =
+    runCatching { Locale.Builder().setLocale(device).setUnicodeLocaleKeyword("hc", if (is24Hour) "h23" else "h12").build().toLanguageTag() }
+        .getOrElse { device.toLanguageTag() }
+
+
 internal fun appLocale(language: String?, device: Locale = Locale.getDefault()): Locale {
     val app = Locale.forLanguageTag(if (language == "zh") "zh-Hans" else language.orEmpty())
     if (app.language.isEmpty()) return device

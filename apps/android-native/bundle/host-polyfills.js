@@ -1414,11 +1414,12 @@
 
         var Locale = function Locale(tag) {
             mark('Intl.Locale');
-            var text = String(tag || 'en');
-            var pieces = text.split('-');
-            this.baseName = text;
+            var pieces = String(tag || 'en').replace(/_/g, '-').split('-');
+            var subtags = [pieces[0]];
+            for (var i = 1; i < pieces.length && pieces[i].length > 1; i += 1) subtags.push(pieces[i]);
+            this.baseName = subtags.join('-');
             this.language = pieces[0];
-            this.region = pieces.length > 1 ? pieces[pieces.length - 1] : undefined;
+            this.region = subtags.slice(1).filter(function (subtag) { return /^([A-Za-z]{2}|[0-9]{3})$/.test(subtag); })[0];
             this.calendar = undefined;
         };
         Locale.prototype.toString = function () { return this.baseName; };

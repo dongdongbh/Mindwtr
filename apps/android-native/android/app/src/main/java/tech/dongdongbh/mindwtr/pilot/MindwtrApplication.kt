@@ -13,6 +13,7 @@ import tech.dongdongbh.mindwtr.androidwidget.CaptureSyncHeadlessService
 class MindwtrApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        PhoneLocale.install(this)
 
         CaptureSyncHeadlessService.install(this,
             queued = { context -> CoreWork.enqueue(context, CoreJob.INGEST).result.get(DURABLE_WAIT_SECONDS, TimeUnit.SECONDS) },

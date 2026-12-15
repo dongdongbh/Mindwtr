@@ -190,6 +190,13 @@ describe('date utils', () => {
         expect(normalizeWeekStartPreference('friday')).toBe('system');
     });
 
+    it('infers the week start from a phone identifier that carries its hour cycle', () => {
+        expect(getSystemWeekStart('en_US@hours=h12')).toBe('sunday');
+        expect(getSystemWeekStart('en_US@calendar=gregorian;hours=h23')).toBe('sunday');
+        expect(getSystemWeekStart('de_DE@hours=h23')).toBe('monday');
+        expect(getSystemWeekStart('en-US-u-hc-h12')).toBe('sunday');
+    });
+
     it('infers the week start from the locale', () => {
         expect(getSystemWeekStart('de-DE')).toBe('monday');
         expect(getSystemWeekStart('fr-FR')).toBe('monday');

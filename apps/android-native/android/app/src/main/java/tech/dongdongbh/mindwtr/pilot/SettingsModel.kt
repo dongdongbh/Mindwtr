@@ -23,7 +23,6 @@ import tech.dongdongbh.mindwtr.pilot.core.DeviceWrites
 import tech.dongdongbh.mindwtr.pilot.core.RnKeyValue
 import tech.dongdongbh.mindwtr.pilot.core.routedDeviceStore
 import java.io.File
-import java.util.Locale
 import java.util.UUID
 
 
@@ -65,7 +64,7 @@ private val MANAGE_LISTS = listOf("areas", "people", "contexts", "tags")
 
 fun applyDeviceChoices(runtime: CoreHost, prefs: SharedPreferences) {
     prefs.getString(LANGUAGE_KEY, null)?.let { stored ->
-        runtime.language(stored, Locale.getDefault().toLanguageTag())
+        runtime.language(stored, PhoneLocale.tag())
         loadLabels(runtime)
     }
     prefs.getString(THEME_KEY, null)?.let { stored -> runCatching { ThemeChoice.load(runtime.theme(stored)) } }
@@ -75,7 +74,7 @@ fun applyDeviceChoices(runtime: CoreHost, prefs: SharedPreferences) {
 fun applySyncedChoices(runtime: CoreHost, prefs: SharedPreferences) {
     runCatching {
         val before = prefs.getString(LANGUAGE_KEY, null)
-        val reply = runtime.languageSaved(before.orEmpty(), Locale.getDefault().toLanguageTag())
+        val reply = runtime.languageSaved(before.orEmpty(), PhoneLocale.tag())
         reply.optJSONArray("deviceWrites")?.takeIf { it.length() > 0 }?.let { deviceStore(prefs).store(it, null, replay = false) }
         if (reply.optString("language") != Labels.language) loadLabels(runtime)
     }.onFailure { Log.w(CoreHost.TAG, "Native Android synced language not applied ${failureForLog(it)}") }
@@ -492,7 +491,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         val writes = reply.optJSONArray("deviceWrites") ?: return
         val keys = List(writes.length()) { writes.getJSONObject(it).getString("key") }
         if (LANGUAGE_KEY in keys) {
-            runtime.language(prefs.getString(LANGUAGE_KEY, null).orEmpty(), Locale.getDefault().toLanguageTag())
+            runtime.language(prefs.getString(LANGUAGE_KEY, null).orEmpty(), PhoneLocale.tag())
             loadLabels(runtime)
         }
         if (THEME_KEY in keys) runCatching { ThemeChoice.load(runtime.theme(prefs.getString(THEME_KEY, null).orEmpty())) }

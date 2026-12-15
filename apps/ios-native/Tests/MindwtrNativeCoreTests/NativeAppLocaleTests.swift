@@ -41,4 +41,23 @@ final class NativeAppLocaleTests: XCTestCase {
     func testNoAppLanguageKeepsTheDeviceLocale() {
         XCTAssertEqual(NativeAppLocale.locale(language: "", device: Locale(identifier: "de_DE")).identifier, "de_DE")
     }
+
+    func testThePhoneIdentifierCarriesThePhoneClock() {
+        var twentyFourHour = Locale.Components(identifier: "en_US")
+        twentyFourHour.hourCycle = .zeroToTwentyThree
+        XCTAssertTrue(NativeAppLocale.phoneIdentifier(Locale(components: twentyFourHour)).hasSuffix("hours=h23"))
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US")), "en_US@hours=h12")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "de_DE")), "de_DE@hours=h23")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US@calendar=japanese")), "en_US@calendar=japanese;hours=h12")
+    }
+
+    func testThePhoneIdentifierReadsTheDateFormatterHourTemplate() {
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US"), hourFormat: "HH"), "en_US@hours=h23")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US"), hourFormat: "k"), "en_US@hours=h23")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "de_DE"), hourFormat: "h a"), "de_DE@hours=h12")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "de_DE"), hourFormat: "K a"), "de_DE@hours=h12")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US"), hourFormat: "'H' h a"), "en_US@hours=h12")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "en_US"), hourFormat: ""), "en_US@hours=h12")
+        XCTAssertEqual(NativeAppLocale.phoneIdentifier(Locale(identifier: "de_DE"), hourFormat: ""), "de_DE@hours=h23")
+    }
 }

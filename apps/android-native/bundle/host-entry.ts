@@ -466,6 +466,12 @@ const REPEATED_RECEIPTS = new Set([
 const REPEATED_RECEIPT_INTERVAL_MS = 60_000;
 const MAX_TRACKED_RECEIPTS = 256;
 let lastLoggedSystemDateFormat: string | null = null;
+let lastLoggedSystemHourCycle: string | null = null;
+const systemHourCycleForLog = (system: string): '24h' | '12h' | 'locale-default' => {
+    const match = String(system || '').match(/(?:-u(?:-[a-z0-9]{2,8})*?-hc-|@(?:[^@]*;)?hours=)(h11|h12|h23|h24)\b/i)?.[1]?.toLowerCase();
+    if (!match) return 'locale-default';
+    return match === 'h23' || match === 'h24' ? '24h' : '12h';
+};
 const receiptWrittenAt = new Map<string, number>();
 const repeatedReceipt = (entry: Parameters<typeof diagnosticsFileLog.append>[0]): boolean => {
     const releaseCheck = entry.context?.releaseCheck;
@@ -3631,6 +3637,16 @@ globalThis.MindwtrHost = {
         return submit(async () => {
             const resolved = unwrap(await contract.setLanguage({ storedLanguage: stored || null, systemLocale: system || null }));
             if (globalThis.__mindwtrHostPlatform === 'ios') iosVoiceSystemLocale = system || null;
+            const hourCycle = systemHourCycleForLog(system);
+            if (hourCycle !== lastLoggedSystemHourCycle) {
+                lastLoggedSystemHourCycle = hourCycle;
+                try {
+                    logInfo('System hour cycle configured', { scope: 'regional-format', force: true,
+                        context: { releaseCheck: 'v1.4.1/native-system-hour-cycle',
+                            platform: globalThis.__mindwtrHostPlatform === 'ios' ? 'ios' : 'android',
+                            format: hourCycle } });
+                } catch { }
+            }
             iosReminderEffects.languageResolved(resolved.language); return resolved;
         });
     },

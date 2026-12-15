@@ -30,7 +30,6 @@ import tech.dongdongbh.mindwtr.pilot.core.WidgetAudioDrain
 import tech.dongdongbh.mindwtr.pilot.core.debugProperty
 import tech.dongdongbh.mindwtr.pilot.core.traced
 import java.io.File
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.ExecutionException
@@ -550,7 +549,7 @@ internal object ProcessCoreHost {
 
 
     private fun setLanguage(runtime: CoreHost, stored: String?): Unit = traced("boot:language") {
-        runtime.language(stored ?: "", Locale.getDefault().toLanguageTag())
+        runtime.language(stored ?: "", PhoneLocale.tag())
         loadLabels(runtime)
     }
 

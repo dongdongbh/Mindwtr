@@ -351,7 +351,7 @@ export function setHostSystemLocale(locale: string | null): void {
 
 
 export function getSystemWeekStart(localeInput?: string | null): WeekStartSetting {
-    let locale = typeof localeInput === 'string' && localeInput.trim() ? localeInput.trim() : (hostSystemLocale ?? '');
+    let locale = normalizeLocaleTag(typeof localeInput === 'string' && localeInput.trim() ? localeInput : hostSystemLocale);
     if (!locale) {
         try {
             if (typeof navigator !== 'undefined' && typeof navigator.language === 'string' && navigator.language) {

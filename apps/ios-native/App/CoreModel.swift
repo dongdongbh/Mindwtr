@@ -18246,7 +18246,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   write["value"] as? String == uiLanguage else { throw CocoaError(.coderReadCorrupt) }
         }
 
-        _ = try await query("language", [uiLanguage, Locale.current.identifier])
+        _ = try await query("language", [uiLanguage, NativeAppLocale.phoneIdentifier()])
         _ = try await query("iosSystemDateFormat", [Self.systemShortDateFormat()])
         if uiLanguage != currentLanguage || strings.isEmpty { try await readStrings() }
         if currentLanguage != uiLanguage { currentLanguage = uiLanguage }
