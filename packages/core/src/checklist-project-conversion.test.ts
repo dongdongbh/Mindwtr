@@ -264,7 +264,11 @@ describe('task to project review fixes', () => {
         const now = new Date().toISOString();
         await useTaskStore.getState().updateProject(project.id, { attachments: project.attachments!.map(a => ({ ...a, deletedAt: now, updatedAt: now })) });
         await useTaskStore.getState().purgeTask('source');
+        const info = vi.spyOn(logger, 'logInfo');
         const cleaned = await cleanup(await snapshot());
+        expect(info.mock.calls.filter(([message]) => message === 'Attachment cleanup kept a row that shares a cleaned id')
+            .map(([, options]) => options?.context)).toEqual([{ releaseCheck: 'v1.4.1/attachment-cleanup-shared-id', keptRows: 1 }]);
+        info.mockRestore();
         expect(cleaned.local).toEqual([file.uri]);
         expect(cleaned.remote).toEqual([file.cloudKey]);
         const merged = mergeAppDataWithStats(cleaned.data, peer).data;
