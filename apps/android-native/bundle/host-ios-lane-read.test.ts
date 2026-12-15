@@ -69,6 +69,10 @@ beforeAll(async () => {
     Object.assign(ids, await fixture.seed());
     const focus = await settle(host.menuRead('focus', JSON.stringify({ limit: 20, todayWidgetFilter: 'hold' })));
     focusRevision = focus.value.revision ?? focus.value.sections?.find?.((section: { key?: string; revision?: string }) => section.key === 'next')?.revision ?? '';
+    inboxRevision = (await settle(host.inboxView(JSON.stringify({ offset: 0, limit: 50 })))).value.revision;
+    const board = await settle(host.menuRead('board', JSON.stringify({ filters: {}, limit: 20 })));
+    boardRevision = board.value.revision;
+    boardFilters = board.value.filters;
 });
 afterAll(() => database.close());
 
@@ -98,8 +102,17 @@ const laneInput = (name: string): Record<string, unknown> => ({
     focus: { limit: 20 },
     focusSection: { key: 'next', offset: 0, limit: 10, revision: focusRevision },
     focusRowMenus: { deferIds: [ids.taskId], reviewIds: [] },
+    bulk: { list: 'inbox', params: {}, taskIds: [], anchorId: null, rangeSelectMode: false, busy: false },
+    inboxTokens: { params: {}, offset: 0, limit: 50, revision: inboxRevision, query: '' },
+    focusControls: { list: 'tokens', offset: 0, limit: 100, revision: focusRevision },
+    somedaySections: { offset: 0, limit: 25 },
+    board: { filters: {}, limit: 20 },
+    boardList: { filters: boardFilters, list: 'cards', status: 'next', offset: 0, limit: 10, revision: boardRevision },
 } as Record<string, Record<string, unknown>>)[name] ?? {};
 let focusRevision = '';
+let inboxRevision = '';
+let boardRevision = '';
+let boardFilters: unknown = {};
 
 const pureLaneRead = (method: string, args: unknown[]) => {
     const before = fixture.snapshot();
@@ -123,7 +136,7 @@ test.each(LANE_NAMES)('lane menuRead %s touches no native call, timer, secret or
     const lane = pureLaneRead('menuRead', [name, json]);
     const queued = await settle(host.menuRead(name, json));
     expect(lane).toEqual(queued.ok ? { ok: true, value: queued.value } : { ok: false, error: queued.error });
-    expect(lane.ok).toBe(true);
+    expect({ name, lane }).toMatchObject({ name, lane: { ok: true } });
 });
 
 test('lane captureOpen is pure and matches the queue reply', async () => {
@@ -150,8 +163,8 @@ test.each([
     ['menuRead', ['generalSettings', '{}']],
     ['menuRead', ['calendar', '{}']],
     ['menuRead', ['syncBadge', '{}']],
-    ['menuRead', ['focusControls', '{}']],
-    ['menuRead', ['board', '{}']],
+    ['menuRead', ['dataSettings', '{}']],
+    ['menuRead', ['calendarItem', '{}']],
     ['appLockOptions', ['{}']],
     ['generalPreferenceOptions', ['{}']],
     ['languageSaved', []],

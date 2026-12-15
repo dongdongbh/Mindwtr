@@ -33859,7 +33859,9 @@ private final class Engine: @unchecked Sendable {
               runtime.exception == nil, reply.isString, let json = reply.toString(),
               let envelope = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return .failure(.init("reply")) }
         guard envelope["ok"] as? Bool == true, let value = envelope["value"] else {
-            return .failure(.init(envelope["error"] as? String == "LANE_REFUSED" ? "refused" : "failed"))
+            guard envelope["error"] as? String == "LANE_REFUSED" else { return .failure(.init("failed")) }
+            let menu = request.method == "menuRead" ? ((try? NativeJSON.jsonObject(with: Data(request.argumentsJSON.utf8)) as? [Any])?.first as? String) : nil
+            return .failure(.init("refused:" + (menu.map { "menuRead." + $0 } ?? request.method)))
         }
         guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else { return .failure(.init("reply")) }
         return .success(String(decoding: data, as: UTF8.self))
