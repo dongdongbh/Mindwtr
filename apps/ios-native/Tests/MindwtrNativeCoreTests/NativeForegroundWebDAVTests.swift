@@ -855,7 +855,8 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         gate.release.signal()
         _ = try await queued.value
         _ = await failing.value
-        XCTAssertTrue(try await host.call("inboxView", argumentsJSON: json([page])).contains(title), "The write made during the sync is saved")
+        let inboxAfter = try await host.call("inboxView", argumentsJSON: json([page]))
+        XCTAssertTrue(inboxAfter.contains(title), "The write made during the sync is saved")
         XCTAssertEqual(try markers("v1.4.1/ios-write-stops-sync").count, 1)
         let lane = try XCTUnwrap(try markers("v1.4.1/ios-read-during-sync").first?["context"] as? [String: String])
         XCTAssertEqual(lane["outcome"], "served")
