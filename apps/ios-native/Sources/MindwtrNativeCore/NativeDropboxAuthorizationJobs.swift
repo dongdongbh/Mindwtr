@@ -56,6 +56,7 @@ final class NativeDropboxAuthorizationJobs: @unchecked Sendable {
     private var used = false
     private var job: Job?
     private var task: Task<Void, Never>?
+    private var wake: (@Sendable () -> Void)?
 
     private final class Job {
         let id: String
@@ -72,6 +73,10 @@ final class NativeDropboxAuthorizationJobs: @unchecked Sendable {
         self.registry = registry; self.binding = binding; self.expectedRequestID = expectedRequestID
         cancellation.setCancellationHandler { [weak self] in self?.retire() }
         registry.register(cancellation, id: registryID)
+    }
+
+    func setWake(_ callback: (@Sendable () -> Void)?) {
+        condition.lock(); wake = accepting ? callback : nil; condition.unlock()
     }
 
     func control(_ json: String) throws -> String {
@@ -134,7 +139,10 @@ final class NativeDropboxAuthorizationJobs: @unchecked Sendable {
         String(decoding: try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]), as: UTF8.self)
     }
     private func finish(_ current: Job, answer: String) {
-        condition.lock(); current.answer = answer; task = nil; condition.broadcast(); condition.unlock()
+        condition.lock(); current.answer = answer; task = nil
+        let callback = accepting && !registry.isClosing ? wake : nil
+        condition.broadcast(); condition.unlock()
+        callback?()
     }
     func next() -> String? {
         let ownerCurrent = binding.isCurrent()
@@ -154,6 +162,7 @@ final class NativeDropboxAuthorizationJobs: @unchecked Sendable {
         condition.lock()
         guard accepting else { condition.unlock(); return }
         accepting = false
+        wake = nil
         if let current = job, current.answer != nil {
             current.answer = try? Self.json(["id": current.id, "error": "Dropbox authorization is unavailable"])
         }

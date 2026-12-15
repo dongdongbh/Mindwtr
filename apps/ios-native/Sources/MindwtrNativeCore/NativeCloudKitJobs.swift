@@ -14,6 +14,7 @@ final class NativeCloudKitJobs: @unchecked Sendable {
     private var accepting = true
     private var cancellationFinished = false
     private var job: Job?
+    private var wake: (@Sendable () -> Void)?
 
     private final class Job {
         let id: String
@@ -27,6 +28,10 @@ final class NativeCloudKitJobs: @unchecked Sendable {
         self.registry = registry; self.perform = perform; self.cancel = cancel
         cancellation.setCancellationHandler { [weak self] in self?.retire() }
         registry.register(cancellation, id: registryID)
+    }
+
+    func setWake(_ callback: (@Sendable () -> Void)?) {
+        condition.lock(); wake = accepting ? callback : nil; condition.unlock()
     }
 
     func submit(_ json: String) throws -> String {
@@ -69,7 +74,10 @@ final class NativeCloudKitJobs: @unchecked Sendable {
     }
 
     private func finish(_ current: Job, answer: String) {
-        condition.lock(); current.answer = answer; condition.broadcast(); condition.unlock()
+        condition.lock(); current.answer = answer
+        let callback = wake
+        condition.broadcast(); condition.unlock()
+        callback?()
     }
 
     func next() -> String? {
@@ -102,6 +110,7 @@ final class NativeCloudKitJobs: @unchecked Sendable {
     func closeAndDrain() {
         cancellation.cancel()
         condition.lock()
+        wake = nil
         while !cancellationFinished || (job != nil && job?.answer == nil) { condition.wait() }
         condition.unlock()
         registry.remove(registryID)

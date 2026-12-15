@@ -700,22 +700,9 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
   const mobileSyncActivityListeners = new Set<MobileSyncActivityListener>();
   const mobileSyncDrainListeners = new Set<() => void>();
   const webdavSyncRateLimitController = createWebdavSyncRateLimitController();
-const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
-  'init',
-  'flush',
-  'setup',
-  'webdav_probe',
-  'cloudkit_setup',
-  'fast-check',
-  'read-check',
-  'read-local',
-  'read-remote',
-]);
-
   let activeMobileSyncAbortController: AbortController | null = null;
 
   let activeMobileSyncAbortReason: 'lifecycle' | 'deadline' | 'unanswered' | null = null;
-  let activeMobileSyncPastLocalWriteCheckpoint = false;
 
   const setMobileSyncActivityState = (next: MobileSyncActivityState) => {
     if (mobileSyncActivityState === next) return;
@@ -1033,7 +1020,6 @@ const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
       this.requestFollowUpAfter = requestFollowUpAfter;
       activeMobileSyncAbortController = this.requestAbortController;
       activeMobileSyncAbortReason = null;
-      activeMobileSyncPastLocalWriteCheckpoint = false;
     }
 
     async run(): Promise<MobileSyncResult> {
@@ -1472,9 +1458,6 @@ const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
       return {
         setStep: (step) => {
           this.lastStep = step;
-          if (!LOCAL_WRITE_ABORT_ALLOWED_STEPS.has(step)) {
-            activeMobileSyncPastLocalWriteCheckpoint = true;
-          }
           if (activeFollowUpContext) activeFollowUpContext.step = step;
           const nowMs = Date.now();
           const sinceLastStepMs = lastStepStartedAtMs > 0 ? nowMs - lastStepStartedAtMs : 0;
@@ -2554,7 +2537,6 @@ const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
       if (activeMobileSyncAbortController === this.requestAbortController) {
         activeMobileSyncAbortController = null;
         activeMobileSyncAbortReason = null;
-        activeMobileSyncPastLocalWriteCheckpoint = false;
       }
       try {
         this.networkSubscription?.remove?.();
@@ -2700,16 +2682,11 @@ const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
   }
 
 
-  function abortMobileSync(reason: 'lifecycle' | 'deadline' | 'unanswered' | 'local-write' = 'lifecycle'): boolean {
+  function abortMobileSync(reason: 'lifecycle' | 'deadline' | 'unanswered' = 'lifecycle'): boolean {
     if (!activeMobileSyncAbortController) return false;
-    if (reason === 'local-write'
-      && (activeMobileSyncPastLocalWriteCheckpoint || activeMobileSyncAbortController.signal.aborted)) {
-      return false;
-    }
 
-    const effectiveReason = reason === 'local-write' ? 'lifecycle' : reason;
-    if (activeMobileSyncAbortReason !== 'deadline') activeMobileSyncAbortReason = effectiveReason;
-    if (effectiveReason === 'unanswered') activeMobileSyncAbortController.abort(new Error(MOBILE_SYNC_UNANSWERED_ERROR));
+    if (activeMobileSyncAbortReason !== 'deadline') activeMobileSyncAbortReason = reason;
+    if (reason === 'unanswered') activeMobileSyncAbortController.abort(new Error(MOBILE_SYNC_UNANSWERED_ERROR));
     else activeMobileSyncAbortController.abort();
     return true;
   }
@@ -2727,7 +2704,6 @@ const LOCAL_WRITE_ABORT_ALLOWED_STEPS = new Set([
       webdavSyncRateLimitController.reset();
       activeMobileSyncAbortController = null;
       activeMobileSyncAbortReason = null;
-      activeMobileSyncPastLocalWriteCheckpoint = false;
       fatalCleanupError = null;
       followUpReceipts.clear();
       followUpIdleLogged = false;

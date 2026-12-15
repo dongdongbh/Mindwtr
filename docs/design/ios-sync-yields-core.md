@@ -2,7 +2,7 @@
 
 **Goal:** Let native iOS sync run in the background without blocking screen reads or user edits.
 
-**Status:** Design note only. Not implemented yet. This follows the `#1682` read lane and write-stop fix.
+**Status:** Implemented. Supersedes the `#1682` read lane and write-stop layer.
 
 **Planned diagnostic slug:** `v1.4.1/ios-sync-yields-core` (add the matching ledger entry to `docs/release-notes/diagnostics-ledger.md` in the implementation commit).
 

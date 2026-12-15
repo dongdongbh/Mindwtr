@@ -947,39 +947,6 @@ describe('mobile sync service behind fake ports', () => {
     expect(performSyncCycle).toHaveBeenCalledTimes(1);
   });
 
-  it('allows a local-write abort only before merge or remote write, while lifecycle abort still works after', async () => {
-    const firstFake = createFakeHost({ values: WEBDAV_VALUES });
-    const firstService = createMobileSyncService({ ...firstFake.host, allowQueuedFollowUp: false });
-    const firstCycle = vi.mocked(firstFake.host.core!.performSyncCycle!);
-    let firstRan = false;
-    firstCycle.mockImplementationOnce(async (io) => {
-      firstRan = true;
-      io.onStep?.('read-remote');
-      expect(firstService.abortMobileSync('local-write')).toBe(true);
-      expect(firstService.abortMobileSync('local-write')).toBe(false);
-      throw new Error('aborted');
-    });
-    expect(await firstService.performMobileSync()).toEqual({ success: true });
-    expect(firstRan).toBe(true);
-
-    const secondFake = createFakeHost({ values: WEBDAV_VALUES });
-    const secondService = createMobileSyncService({ ...secondFake.host, allowQueuedFollowUp: false });
-    const secondCycle = vi.mocked(secondFake.host.core!.performSyncCycle!);
-    let secondRan = false;
-    secondCycle.mockImplementationOnce(async (io) => {
-      secondRan = true;
-      io.onStep?.('read-remote');
-      io.onStep?.('merge');
-      expect(secondService.abortMobileSync('local-write')).toBe(false);
-      io.onStep?.('write-remote');
-      expect(secondService.abortMobileSync('local-write')).toBe(false);
-      expect(secondService.abortMobileSync('lifecycle')).toBe(true);
-      throw new Error('aborted');
-    });
-    expect(await secondService.performMobileSync()).toEqual({ success: true });
-    expect(secondRan).toBe(true);
-  });
-
   it('fails a manual sync on a plaintext location waiting for the encryption choice with that reason, not a missing passphrase', async () => {
     const fake = createFakeHost({ values: WEBDAV_VALUES, secrets: { [WEBDAV_PASSWORD_KEY]: 'secret' } });
     const scope = await readSyncLocationScope({ getItem: async (key: string) => fake.values.get(key) ?? null });

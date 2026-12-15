@@ -2031,6 +2031,12 @@ public final class CoreHost: @unchecked Sendable {
         localAttachmentRequests.register(token, id: id)
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
+        if Engine.yieldingSyncCommands.contains(command) {
+            return try await performYieldingSync(cancellation: token) { engine, finish in
+                engine.beginYieldingForegroundSync(command: command, requestJSON: requestJSON,
+                    cancellation: token, finish: finish)
+            }
+        }
         return try await withTaskCancellationHandler(operation: {
             try await perform { try $0.foregroundSync(command: command, requestJSON: requestJSON, cancellation: token) }
         }, onCancel: { token.cancel() })
@@ -2321,6 +2327,12 @@ public final class CoreHost: @unchecked Sendable {
         localAttachmentRequests.register(token, id: id)
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
+        if Engine.yieldingSyncCommands.contains(command) {
+            return try await performYieldingSync(cancellation: token) { engine, finish in
+                engine.beginYieldingDirectorySync(command: command, requestJSON: requestJSON,
+                    pickedBookmark: pickedBookmark, cancellation: token, finish: finish)
+            }
+        }
         return try await withTaskCancellationHandler(operation: {
             try await perform { try $0.foregroundDirectorySyncSettings(command: command, requestJSON: requestJSON,
                 pickedBookmark: pickedBookmark, cancellation: token) }
@@ -2635,25 +2647,8 @@ public final class CoreHost: @unchecked Sendable {
         case .calendarAccess?: throw CoreHostRejection(message: "INVALID_INPUT: Calendar access requires its explicit facade")
         case .calendarPush?, nil: break
         }
-        if NativeReadLane.methods.contains(method) { return try await laneCall(method, argumentsJSON: argumentsJSON) }
-        if HostMethod.registry[method]?.journaled == true, !NativeReadLane.writesThatKeepSyncRunning.contains(method) { engine.readLane.requestStop() }
-        return try await perform(holdsReadOrder: HostMethod.registry[method]?.journaled == true) { try $0.call(method, argumentsJSON: argumentsJSON) }
-    }
-
-    private func laneCall(_ method: String, argumentsJSON: String) async throws -> String {
-        let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: false)
-        return try await withCheckedThrowingContinuation { continuation in
-            let request = NativeReadLane.Request(method: method, argumentsJSON: argumentsJSON, sequence: sequence, continuation: continuation)
-            readLane.offer(request)
-            Task {
-                do {
-                    let value: String? = try await perform(holdsReadOrder: false) { engine in
-                        request.claim(.queue) ? try engine.call(method, argumentsJSON: argumentsJSON) : nil
-                    }
-                    if let value { request.finish(.success(value), as: .queue) }
-                } catch { request.finish(.failure(error), as: .queue) }
-            }
-        }
+        let isWrite = HostMethod.registry[method]?.journaled == true
+        return try await perform(interleavedWrite: isWrite) { try $0.call(method, argumentsJSON: argumentsJSON) }
     }
 
 
@@ -3212,26 +3207,26 @@ public final class CoreHost: @unchecked Sendable {
     public func checkpointEditorDraft(_ snapshot: EditorDraftSnapshot) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.checkpointEditorDraft(snapshot) }
+        return try await perform(interleavedWrite: true) { try $0.checkpointEditorDraft(snapshot) }
     }
 
     public func discardEditorDraft(expectedSession: String) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.discardEditorDraft(expectedSession: expectedSession) }
+        return try await perform(interleavedWrite: true) { try $0.discardEditorDraft(expectedSession: expectedSession) }
     }
 
     public func discardCorruptEditorDraft() async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.discardCorruptEditorDraft() }
+        return try await perform(interleavedWrite: true) { try $0.discardCorruptEditorDraft() }
     }
 
     public func saveEditorDraft(_ method: String, argumentsJSON: String,
                                 expectedSession: String, expectedGeneration: Int) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.saveEditorDraft(method, argumentsJSON: argumentsJSON,
+        return try await perform(interleavedWrite: true) { try $0.saveEditorDraft(method, argumentsJSON: argumentsJSON,
                                                    expectedSession: expectedSession,
                                                    expectedGeneration: expectedGeneration) }
     }
@@ -3719,19 +3714,48 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, holdsReadOrder: Bool = false,
+    private func performYieldingSync(cancellation: NativeAttachmentCancellation,
+                                     _ start: @escaping @Sendable (Engine, @escaping (Result<String, Error>) -> Void) -> Void) async throws -> String {
+        return try await withTaskCancellationHandler(operation: {
+            guard await reminderEffects.reserveOrdinary(cancellation: cancellation) else { throw CancellationError() }
+            return try await withCheckedThrowingContinuation { continuation in
+                queue.async { [engine, reminderEffects] in
+                    let finish: (Result<String, Error>) -> Void = { result in
+                        reminderEffects.finishOrdinary()
+                        if !engine.hasAppleRemindersAccess {
+                            engine.reminderPostOperation()
+                            engine.searchPostOperation()
+                        }
+                        continuation.resume(with: result)
+                    }
+                    do {
+                        if cancellation.isCancelled { throw CancellationError() }
+                        try engine.requireNoAppleRemindersAccess()
+                    } catch {
+                        finish(.failure(error))
+                        return
+                    }
+                    start(engine, finish)
+                }
+            }
+        }, onCancel: { cancellation.cancel() })
+    }
+
+    private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, interleavedWrite: Bool? = nil,
         _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
-        let readLane = engine.readLane, sequence = readLane.sequence(holdsOrder: holdsReadOrder)
-        defer { readLane.started(sequence) }
         let cancellation = reminderOwned ? nil : NativeAttachmentCancellation(), request = UUID()
         if let cancellation { localAttachmentRequests.register(cancellation, id: request) }
         defer { if cancellation != nil { localAttachmentRequests.remove(request) } }
         if Task.isCancelled { cancellation?.cancel() }
         return try await withTaskCancellationHandler {
             if let cancellation, !(await reminderEffects.reserveOrdinary(cancellation: cancellation)) { throw CancellationError() }
+            let enqueuedAt = Date()
             return try await withCheckedThrowingContinuation { continuation in
                 queue.async { [engine, reminderEffects] in
-                    readLane.started(sequence)
+                    if let interleavedWrite, let turn = engine.activeSyncTurn {
+                        let waitMs = max(0, Int((Date().timeIntervalSince(enqueuedAt) * 1_000).rounded()))
+                        turn.recordInterleaved(isWrite: interleavedWrite, waitMs: waitMs)
+                    }
                     let result: Result<T, Error>
                     do {
                         if cancellation?.isCancelled == true { throw CancellationError() }
@@ -3779,8 +3803,49 @@ private enum TerminalResult: Codable {
 
 
 private final class Engine: @unchecked Sendable {
+    static let yieldingSyncCommands: Set<String> = ["syncStored", "syncResume", "syncLeave", "syncChange", "syncPush", "syncPull", "syncNow"]
+    private static let syncSliceBudget: TimeInterval = 0.010
+
+    final class ActiveSyncTurn {
+        let id = UUID()
+        let ticket: String
+        let command: String
+        let runtime: JSContext
+        let generation: UInt64
+        let cancellation: NativeAttachmentCancellation
+        let directoryFileSync: Bool
+        var cancelRequested = false
+        var scopeLive = true
+        var httpJobIDs: Set<String> = []
+        var attachmentJobIDs: Set<String> = []
+        var reads = 0
+        var writes = 0
+        var maxWaitMs = 0
+        var onCancel: (() throws -> Void)?
+        var onSuccess: ((JSContext, JSValue) throws -> Void)?
+        var onTeardown: (() -> Void)?
+        var onError: ((Error, Bool) -> Error)?
+        var finish: ((Result<String, Error>) -> Void)?
+
+        init(ticket: String, command: String, runtime: JSContext, generation: UInt64,
+             cancellation: NativeAttachmentCancellation, directoryFileSync: Bool,
+             finish: @escaping (Result<String, Error>) -> Void) {
+            self.ticket = ticket
+            self.command = command
+            self.runtime = runtime
+            self.generation = generation
+            self.cancellation = cancellation
+            self.directoryFileSync = directoryFileSync
+            self.finish = finish
+        }
+
+        func recordInterleaved(isWrite: Bool, waitMs: Int) {
+            if isWrite { writes += 1 } else { reads += 1 }
+            if waitMs > maxWaitMs { maxWaitMs = waitMs }
+        }
+    }
+
     let syncProgress = NativeSyncProgressRelay()
-    let readLane = NativeReadLane()
     private static let cleanupMethod = "attachmentCleanupRetireOwned"
     private static let cleanupFailure = HostFailure("Attachment cleanup could not be confirmed; retry the retained request")
     private struct CleanupRequest {
@@ -4710,6 +4775,12 @@ private final class Engine: @unchecked Sendable {
     private var aiSummaryCheckpointDraft: AISummaryCheckpointDraft?
     #endif
     private var invoking = false
+    private(set) var activeSyncTurn: ActiveSyncTurn?
+    private var inSyncSlice = false
+    private let syncPumpLock = NSLock()
+    private var syncPumpQueued = false
+    private var syncPumpWorkItem: DispatchWorkItem?
+    private var syncPumpDeadline: Date = .distantFuture
     private var foregroundCleanupCancellation: NativeAttachmentCancellation?
     private var foregroundCleanupActive = false
     #if DEBUG
@@ -8121,7 +8192,7 @@ private final class Engine: @unchecked Sendable {
         } else { _ = try requireAIConfigurationSession(turn.session.id) }
         guard captureAITurn == nil, aiTextConfigurationTurn == nil, aiReadmittedSettingTurn == nil, pending == nil,
               retainedOrdinaryTurn == nil, providerCopy == nil, ordinaryMutationDepth == 0, !cleanupOwed,
-              !foregroundCleanupActive, foregroundCleanupCancellation == nil,
+              activeSyncTurn == nil, !foregroundCleanupActive, foregroundCleanupCancellation == nil,
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
               !attachmentDraftEvidence else { throw HostFailure("NOT_READY: AI text configuration owner is unavailable") }
         if checkCancellation { try turn.cancellation.check() }
@@ -10313,7 +10384,7 @@ private final class Engine: @unchecked Sendable {
                   return values.allSatisfy { $0.utf16.count <= 200 }
               }) else { throw HostFailure("INVALID_INPUT: Capture copilot question is malformed") }
         try requireCalendarAdmission()
-        guard captureAITurn == nil, try editorDrafts.read() == nil else { throw HostFailure("NOT_READY: Capture copilot is unavailable") }
+        guard captureAITurn == nil, activeSyncTurn == nil, try editorDrafts.read() == nil else { throw HostFailure("NOT_READY: Capture copilot is unavailable") }
         let metadata = try readAIProviderDeviceState(cancellation: cancellation)
         let storage = try requireDeviceStorageAdmission()
         guard let runtime = context, let connection = database, let library = calendarPushDatabaseBinding,
@@ -10328,7 +10399,7 @@ private final class Engine: @unchecked Sendable {
                   self.pending == nil, self.retainedOrdinaryTurn == nil, self.projectFileAddTurn == nil,
                   self.projectDownloadTurn == nil, self.taskDownloadTurn == nil, self.projectAvailabilityTurn == nil,
                   self.encryptionUnlockTurn == nil, self.providerCopy == nil, self.ordinaryMutationDepth == 0,
-                  !self.cleanupOwed, !self.foregroundCleanupActive, self.foregroundCleanupCancellation == nil,
+                  !self.cleanupOwed, self.activeSyncTurn == nil, !self.foregroundCleanupActive, self.foregroundCleanupCancellation == nil,
                   try Self.bindingIdentity(self.databaseURL) == library, try self.captureLinesDataVersion() == epoch,
                   try self.editorDrafts.read() == nil,
                   try self.mixedSaveFileBinding(self.journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil,
@@ -11027,7 +11098,7 @@ private final class Engine: @unchecked Sendable {
     func downloadTaskAttachmentV5(requestJSON: String, cancellation: NativeAttachmentCancellation) throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
         return try attachmentDraftOperation {
-            guard taskDownloadTurn == nil, providerCopy == nil else { throw Self.taskDownloadFailure }
+            guard activeSyncTurn == nil, taskDownloadTurn == nil, providerCopy == nil else { throw Self.taskDownloadFailure }
             let request = try NativeAttachmentDraftCoordinator.availabilityDownloadRequest(requestJSON)
             let retryCoordinator = try attachmentDraftCoordinatorV3(cancellation: cancellation)
             if let reply = try retryCoordinator.replayAvailabilityV5(request, cancellation: cancellation) { return reply }
@@ -14192,6 +14263,9 @@ private final class Engine: @unchecked Sendable {
     }
 
     private func backupAdmission() throws {
+        guard activeSyncTurn == nil else {
+            throw CoreHostRejection(message: "NOT_READY: Sync is busy (invoking)")
+        }
         try requireNoAttachmentDraft()
         _ = try call("menuRead", argumentsJSON: "[\"dataSettings\",\"{}\"]")
         guard try editorDrafts.read() == nil else {
@@ -30517,7 +30591,7 @@ private final class Engine: @unchecked Sendable {
     func foregroundFileSync(directoryURL: URL, cancellation: NativeAttachmentCancellation) throws -> String {
         dispatchPrecondition(condition: .onQueue(queue))
         try denyCleanupOwner()
-        guard started, !closed, lockFD >= 0, !recoveryActivationPending, !invoking,
+        guard started, !closed, lockFD >= 0, !recoveryActivationPending, !invoking, activeSyncTurn == nil,
               !fileSyncCloseFailed, fileSyncTurn == nil,
               foregroundCleanupCancellation == nil, !foregroundCleanupActive,
               pending == nil, projectFileAddTurn == nil, projectDownloadTurn == nil, retainedOrdinaryTurn == nil,
@@ -30748,7 +30822,7 @@ private final class Engine: @unchecked Sendable {
     private static let changeSyncDeferred = CoreHostRejection(message: "NOT_READY: The automatic sync waits for the current operation")
 
     private func changeSyncEngineIdle() throws -> Bool {
-        try started && !closed && lockFD >= 0 && context != nil && !recoveryActivationPending && !invoking
+        try started && !closed && lockFD >= 0 && context != nil && !recoveryActivationPending && !invoking && activeSyncTurn == nil
             && !fileSyncCloseFailed && !cleanupOwed && foregroundCleanupCancellation == nil && !foregroundCleanupActive
             && pending == nil && ordinaryMutationDepth == 0 && retainedOrdinaryTurn == nil && providerCopy == nil
             && projectFileAddTurn == nil && projectDownloadTurn == nil && taskDownloadTurn == nil
@@ -30899,7 +30973,7 @@ private final class Engine: @unchecked Sendable {
     }
 
     private func foregroundSyncBusyReason() throws -> String? {
-        if invoking { return "invoking" }
+        if activeSyncTurn != nil || invoking { return "invoking" }
         if foregroundCleanupCancellation != nil || foregroundCleanupActive { return "cleanup" }
         if pending != nil { return "pending" }
         if projectFileAddTurn != nil || projectDownloadTurn != nil { return "project-file" }
@@ -30959,6 +31033,557 @@ private final class Engine: @unchecked Sendable {
         guard let callback = JSValue(object: control, in: turn.runtime), let undefined = JSValue(undefinedIn: turn.runtime) else { throw Self.foregroundSyncFailure }
         return try invoke("iosForegroundSync", arguments: [command, requestJSON, cleanup, undefined, callback], localCancellation: cancellation,
             cancelledReply: cancelledReply)
+    }
+
+    private final class YieldingDirectorySyncState {
+        var live = true
+        var pickedConsumed = false
+        var completedCycles = 0
+        var hadProbe = false
+        var baseline: [Data?]?
+        var turnID: UUID?
+    }
+
+    private final class YieldingForegroundScope {
+        var live = true
+    }
+
+    func beginYieldingDirectorySync(command: String, requestJSON: String, pickedBookmark: Data?,
+                                    cancellation: NativeAttachmentCancellation,
+                                    finish: @escaping (Result<String, Error>) -> Void) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        let state = YieldingDirectorySyncState()
+        let installCancelHandler: () -> Void = { [weak self] in
+            cancellation.setCancellationHandler { [weak self] in
+                guard let turnID = state.turnID else { return }
+                self?.queue.async { self?.cancelActiveSyncTurn(id: turnID) }
+            }
+        }
+        let closeCycle: () throws -> Void = { [weak self] in
+            guard let self, let turn = self.fileSyncTurn else { return }
+            do { try turn.jobs.closeAndDrain() }
+            catch {
+                self.fileSyncCloseFailed = true
+                cancellation.cancel()
+                throw Self.foregroundSyncFailure
+            }
+            if state.live { installCancelHandler() } else { cancellation.setCancellationHandler(nil) }
+            self.fileSyncTurn = nil
+        }
+        let mapError: (Error) -> Error = { [weak self] error in
+            guard let self else { return Self.foregroundSyncFailure }
+            do { try closeCycle() } catch { self.fileSyncCloseFailed = true }
+            if error is CancellationError, !self.fileSyncCloseFailed, NativeSyncTurnCancellation.commands.contains(command) {
+                return CancellationError()
+            }
+            if !self.fileSyncCloseFailed, error is CoreHostRejection { return error }
+            return Self.foregroundSyncFailure
+        }
+        do {
+            try denyCleanupOwner()
+            guard ["openSyncSettings", "syncSettings", "closeSyncSettings", "selectSyncBackend", "pickSyncFolder", "syncNow",
+                   "continueSyncWithoutFiles"].contains(command) || Self.storedFileDirectoryCommands.contains(command),
+                  requestJSON.utf8.count <= 128 * 1024, try NativeJSON.hasUniqueObjectKeys(requestJSON),
+                  let input = try NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
+                  Self.validMissingFilesAnswer(command, input, pickedBookmark: pickedBookmark, directory: true),
+                  started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
+            if let reason = try foregroundSyncBusyReason() {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
+            }
+            if fileSyncTurn != nil {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (file-sync)")
+            }
+            guard !fileSyncCloseFailed, let runtime = context,
+                  let host = runtime.objectForKeyedSubscript("MindwtrHost") else { throw Self.foregroundSyncFailure }
+            try turnAdmission.admitInvoke("iosDirectorySyncSettings")
+            try requireRetainedOrdinaryTurn(requirePreparation: true)
+            try requireProjectFileAddTurn()
+            try requireProjectDownloadTurn()
+            try requireTaskDownloadTurn(before: taskDownloadTurn?.preparing == true)
+            try requireProjectAvailabilityTurn()
+            try requireEncryptionUnlockTurn()
+            try cancellation.check()
+            let storage = try requireDeviceStorageAdmission(), generation = attachmentGeneration
+            let names = ["@mindwtr_sync_backend", "@mindwtr_sync_path", "@mindwtr_sync_path_bookmark"]
+            let originalDatabase = databaseURL
+            func current() throws {
+                guard state.live, self.invoking, self.context === runtime, self.attachmentGeneration == generation,
+                      self.deviceStorage === storage, self.started, !self.closed, self.lockFD >= 0,
+                      Data(self.databaseURL.absoluteString.utf8) == Data(originalDatabase.absoluteString.utf8) else { throw Self.foregroundSyncFailure }
+            }
+            func snapshot() throws -> [Data?] { try storage.multiGet(names).map { $0.1.map { Data($0.utf8) } } }
+            let control: @convention(block) (JSValue) -> String = { [weak self, weak runtime] value in
+                guard let self, let runtime, value.context === runtime, value.isString, let text = value.toString(),
+                      text.utf8.count <= 2 * 1024 * 1024 else { return "!MindwtrNativeError:Directory File Sync is unavailable" }
+                do {
+                    try current()
+                    guard try NativeJSON.hasUniqueObjectKeys(text),
+                          let request = try NativeJSON.jsonObject(with: Data(text.utf8)) as? [String: Any] else { throw Self.foregroundSyncFailure }
+                    if request["phase"] as? String == "begin" {
+                        try cancellation.check()
+                        guard command == "pickSyncFolder" || command == "syncNow" || command == "continueSyncWithoutFiles"
+                                || Self.storedFileDirectoryCommands.contains(command)
+                                || command == "selectSyncBackend" && input["option"] as? String == "file" else { throw Self.foregroundSyncFailure }
+                        guard Set(request.keys) == Set(["phase", "picked", "probe", "path", "bookmark"]),
+                              Self.isBoolean(request["picked"]), let picked = request["picked"] as? Bool,
+                              Self.isBoolean(request["probe"]), let probe = request["probe"] as? Bool,
+                              self.fileSyncTurn == nil, !self.fileSyncCloseFailed else { throw Self.foregroundSyncFailure }
+                        var saved = try storage.multiGet(names).map(\.1)
+                        var moved = false
+                        if !picked, !probe, saved[0] == "file", let path = saved[1], !path.isEmpty, let encoded = saved[2],
+                           let decoded = Data(base64Encoded: encoded), !decoded.isEmpty,
+                           let resolution = Self.resolveSavedSyncDirectoryBookmark(bookmark: decoded, saved: path) {
+                            if resolution.moved {
+                                try storage.set("@mindwtr_sync_path", resolution.path)
+                                moved = true
+                            }
+                            if let refreshed = resolution.refreshedBookmark {
+                                try storage.set("@mindwtr_sync_path_bookmark", refreshed.base64EncodedString())
+                            }
+                            saved = try storage.multiGet(names).map(\.1)
+                        }
+                        let bytes: Data, expected: String?
+                        if picked {
+                            guard command == "pickSyncFolder" || command == "continueSyncWithoutFiles", probe, !state.pickedConsumed,
+                                  request["path"] is NSNull, request["bookmark"] is NSNull, let pickedBookmark else { throw Self.foregroundSyncFailure }
+                            bytes = pickedBookmark; expected = nil; state.pickedConsumed = true
+                        } else {
+                            guard probe || saved[0] == "file", let path = saved[1], !path.isEmpty,
+                                  let encoded = saved[2], !encoded.isEmpty, encoded.utf8.count <= 1024 * 1024,
+                                  let decoded = Data(base64Encoded: encoded), !decoded.isEmpty,
+                                  Data(decoded.base64EncodedString().utf8) == Data(encoded.utf8) else { throw Self.foregroundSyncFailure }
+                            if !(request["path"] is NSNull) {
+                                guard let pathInput = request["path"] as? String, Data(pathInput.utf8) == Data(path.utf8),
+                                      let bookmarkInput = request["bookmark"] as? String, Data(bookmarkInput.utf8) == Data(encoded.utf8) else { throw Self.foregroundSyncFailure }
+                            } else { guard request["bookmark"] is NSNull else { throw Self.foregroundSyncFailure } }
+                            bytes = decoded; expected = path
+                        }
+                        let jobs = try NativeFileSyncJobs(bookmark: bytes)
+                        #if DEBUG
+                        self.faults?.configureFileSyncJobs?(jobs)
+                        #endif
+                        jobs.setWake { [weak self] in self?.wakeSyncPump() }
+                        state.baseline = try snapshot()
+                        self.fileSyncTurn = FileSyncTurn(runtime: runtime, generation: generation, databaseURL: originalDatabase, cancellation: cancellation, jobs: jobs)
+                        cancellation.setCancellationHandler { [weak self] in
+                            jobs.abort()
+                            if let turnID = state.turnID { self?.queue.async { self?.cancelActiveSyncTurn(id: turnID) } }
+                        }
+                        state.hadProbe = state.hadProbe || probe
+                        var reply: [String: Any] = ["turn": jobs.token, "bookmark": bytes.base64EncodedString(), "expectedPath": expected.map { $0 as Any } ?? NSNull()]
+                        if moved { reply["moved"] = true }
+                        return try Self.ownedJSON(reply)
+                    }
+                    guard request["phase"] as? String == "finish", Set(request.keys) == Set(["phase", "turn", "admit"]),
+                          Self.isBoolean(request["admit"]), let admit = request["admit"] as? Bool,
+                          let turn = self.fileSyncTurn, request["turn"] as? String == turn.jobs.token else { throw Self.foregroundSyncFailure }
+                    try closeCycle()
+                    guard let baseline = state.baseline, try snapshot() == baseline else { throw Self.foregroundSyncFailure }
+                    if admit { try cancellation.check(); state.completedCycles += 1 }
+                    return try Self.ownedJSON(["closed": true])
+                } catch { return "!MindwtrNativeError:Directory File Sync is unavailable" }
+            }
+            guard let callback = JSValue(object: control, in: runtime) else { throw Self.foregroundSyncFailure }
+            runtime.exception = nil
+            invoking = true
+            inSyncSlice = true
+            #if DEBUG
+            invocationSerial &+= 1
+            #endif
+            let ticket = host.invokeMethod("iosDirectorySyncSettings", withArguments: [command, requestJSON, callback])
+            let startError: Error?
+            do {
+                try checkException()
+                startError = nil
+            } catch {
+                startError = error
+            }
+            inSyncSlice = false
+            invoking = false
+            if let startError { throw startError }
+            guard let ticket, ticket.isString, let id = ticket.toString(), Int(id).map({ $0 > 0 }) == true else {
+                throw HostFailure("Malformed core request ticket")
+            }
+            let turn = ActiveSyncTurn(ticket: id, command: command, runtime: runtime, generation: generation,
+                cancellation: cancellation, directoryFileSync: true, finish: finish)
+            state.turnID = turn.id
+            turn.onCancel = { [weak self] in
+                guard let self, let jobs = self.fileSyncTurn?.jobs else { return }
+                do { try jobs.closeAndDrain() }
+                catch {
+                    self.fileSyncCloseFailed = true
+                    self.releaseRuntime()
+                    throw Self.foregroundSyncFailure
+                }
+                self.fileSyncTurn = nil
+            }
+            turn.onSuccess = { [weak self] (_: JSContext, _: JSValue) in
+                guard let self else { throw Self.foregroundSyncFailure }
+                try closeCycle()
+                try cancellation.check()
+                guard self.context === runtime, self.attachmentGeneration == generation, self.started, !self.closed else {
+                    throw Self.foregroundSyncFailure
+                }
+                try self.denyCleanupOwner()
+                if state.completedCycles >= (state.hadProbe ? 2 : 1) {
+                    _ = try self.invoke("iosDirectoryFileSyncDiagnostic", arguments: [])
+                }
+            }
+            turn.onTeardown = { [weak self] in
+                state.live = false
+                do { try closeCycle() } catch { self?.fileSyncCloseFailed = true }
+            }
+            turn.onError = { (error: Error, _: Bool) in mapError(error) }
+            activeSyncTurn = turn
+            installCancelHandler()
+            if cancellation.isCancelled { cancelActiveSyncTurn(id: turn.id) }
+            pumpActiveSyncTurn()
+        } catch {
+            state.live = false
+            cancellation.setCancellationHandler(nil)
+            finish(.failure(mapError(error)))
+        }
+    }
+
+    func beginYieldingForegroundSync(command: String, requestJSON: String,
+                                     cancellation: NativeAttachmentCancellation,
+                                     finish: @escaping (Result<String, Error>) -> Void) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        if ["syncChange", "syncPush", "syncStored", "syncResume"].contains(command) {
+            do {
+                try denyCleanupOwner()
+                if (try? changeSyncEngineIdle()) != true { throw Self.changeSyncDeferred }
+            } catch {
+                finish(.failure(error))
+                return
+            }
+        }
+        var cancelSettled = false
+        let scope = YieldingForegroundScope()
+        var cloudKit: NativeCloudKitJobs?
+        var dropbox: DropboxTurn?
+        var installedOwners = false
+        let teardownOwners: () -> Void = { [weak self] in
+            guard let self, installedOwners else { return }
+            installedOwners = false
+            dropbox?.jobs.closeAndDrain()
+            if self.dropboxTurn === dropbox { self.dropboxTurn = nil }
+            cloudKit?.closeAndDrain()
+            self.cloudKitJobs = nil
+            scope.live = false
+            self.foregroundCleanupCancellation = nil
+            self.foregroundCleanupActive = false
+            self.emitCleanupAcknowledgement()
+        }
+        let mapError: (Error, Bool) -> Error = { [weak self] error, settled in
+            guard let self else { return Self.foregroundSyncFailure }
+            if NativeSyncTurnCancellation.isClean(error, command: command, cleanupOwed: self.cleanupOwed, settled: settled) {
+                return CancellationError()
+            }
+            if !self.cleanupOwed, error is CoreHostRejection { return error }
+            return self.cleanupOwed ? Self.cleanupFailure : Self.foregroundSyncFailure
+        }
+        do {
+            try denyCleanupOwner()
+            guard Self.yieldingSyncCommands.contains(command),
+                  requestJSON.utf8.count <= 128 * 1024,
+                  let requestObject = try? NativeJSON.jsonObject(with: Data(requestJSON.utf8)) as? [String: Any],
+                  Self.validMissingFilesAnswer(command, requestObject, pickedBookmark: nil, directory: false),
+                  started, !closed, lockFD >= 0, !recoveryActivationPending else { throw Self.foregroundSyncFailure }
+            if let reason = try foregroundSyncBusyReason() {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (\(reason))")
+            }
+            guard let runtime = context,
+                  let host = runtime.objectForKeyedSubscript("MindwtrHost") else { throw Self.foregroundSyncFailure }
+            if Self.storedFileDirectoryCommands.contains(command) {
+                guard try Self.projectObject(requestJSON, maximum: 1024).isEmpty else { throw Self.foregroundSyncFailure }
+                let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend"])
+                if stored.first?.1 == "file" {
+                    beginYieldingDirectorySync(command: command, requestJSON: requestJSON,
+                        pickedBookmark: nil, cancellation: cancellation, finish: finish)
+                    return
+                }
+            }
+            if cancellation.isCancelled { cancelSettled = true; throw CancellationError() }
+            try turnAdmission.admitInvoke("iosForegroundSync")
+            try requireRetainedOrdinaryTurn(requirePreparation: true)
+            try requireProjectFileAddTurn()
+            try requireProjectDownloadTurn()
+            try requireTaskDownloadTurn(before: taskDownloadTurn?.preparing == true)
+            try requireProjectAvailabilityTurn()
+            try requireEncryptionUnlockTurn()
+            let generation = attachmentGeneration
+            cloudKit = try makeCloudKitJobs()
+            cloudKit?.setWake { [weak self] in self?.wakeSyncPump() }
+            foregroundCleanupCancellation = cancellation
+            cloudKitJobs = cloudKit
+            installedOwners = true
+            dropbox = try beginDropboxForeground(command: command, requestJSON: requestJSON, runtime: runtime, cancellation: cancellation)
+            dropbox?.jobs.setWake { [weak self] in self?.wakeSyncPump() }
+            let cleanup: @convention(block) (JSValue) -> String = { [weak self, weak runtime] value in
+                guard let self, let runtime, scope.live, self.invoking,
+                      self.foregroundCleanupCancellation === cancellation, !self.foregroundCleanupActive, !self.cleanupOwed,
+                      self.context === runtime, self.attachmentGeneration == generation, value.context === runtime,
+                      value.isString, let request = value.toString() else {
+                    return "!MindwtrNativeError:" + Self.cleanupFailure.message
+                }
+                self.foregroundCleanupActive = true
+                defer { self.foregroundCleanupActive = false }
+                do {
+                    try cancellation.check()
+                    if self.cleanupTurn == nil && self.pending == nil,
+                       (try self.mixedSaveFileBinding(self.editorDrafts.url, maximumBytes: 3_000_000) != nil
+                        || self.mixedSaveFileBinding(NativeAttachmentDraftStore(databaseURL: self.databaseURL).url,
+                            maximumBytes: Self.ownedSaveMaximumBytes) != nil) {
+                        return try Self.cleanupReply(Self.cleanupRequest(request), outcome: "retained")
+                    }
+                    return try self.retireAttachmentCleanup(request, cancellation: cancellation)
+                } catch { return "!MindwtrNativeError:" + Self.cleanupFailure.message }
+            }
+            guard let callback = JSValue(object: cleanup, in: runtime) else { throw Self.foregroundSyncFailure }
+            let invokeArguments: [Any]
+            if let dropboxTurn = dropbox {
+                let control: @convention(block) (JSValue) -> String = { [weak self, weak dropboxTurn] value in
+                    guard let self, let dropboxTurn else { return "!MindwtrNativeError:Dropbox capability is unavailable" }
+                    do {
+                        _ = try self.requireDropboxTurn(dropboxTurn)
+                        guard value.context === dropboxTurn.runtime, value.isString, let input = value.toString() else { throw Self.foregroundSyncFailure }
+                        return try dropboxTurn.jobs.control(input)
+                    } catch { return "!MindwtrNativeError:Dropbox capability is unavailable" }
+                }
+                guard let dropboxCallback = JSValue(object: control, in: dropboxTurn.runtime),
+                      let undefined = JSValue(undefinedIn: dropboxTurn.runtime) else { throw Self.foregroundSyncFailure }
+                invokeArguments = [command, requestJSON, callback, undefined, dropboxCallback]
+            } else {
+                invokeArguments = [command, requestJSON, callback]
+            }
+            runtime.exception = nil
+            invoking = true
+            inSyncSlice = true
+            #if DEBUG
+            invocationSerial &+= 1
+            #endif
+            let ticket = host.invokeMethod("iosForegroundSync", withArguments: invokeArguments)
+            let startError: Error?
+            do {
+                try checkException()
+                startError = nil
+            } catch {
+                startError = error
+            }
+            inSyncSlice = false
+            invoking = false
+            if let startError { throw startError }
+            guard let ticket, ticket.isString, let id = ticket.toString(), Int(id).map({ $0 > 0 }) == true else {
+                throw HostFailure("Malformed core request ticket")
+            }
+            let turn = ActiveSyncTurn(ticket: id, command: command, runtime: runtime, generation: generation,
+                cancellation: cancellation, directoryFileSync: false, finish: finish)
+            turn.onSuccess = { [weak self] (_: JSContext, _: JSValue) in
+                guard let self else { throw Self.foregroundSyncFailure }
+                try self.denyCleanupOwner()
+            }
+            turn.onTeardown = teardownOwners
+            turn.onError = mapError
+            activeSyncTurn = turn
+            let turnID = turn.id
+            cancellation.setCancellationHandler { [weak self] in
+                self?.queue.async { self?.cancelActiveSyncTurn(id: turnID) }
+            }
+            if cancellation.isCancelled { cancelActiveSyncTurn(id: turnID) }
+            pumpActiveSyncTurn()
+        } catch {
+            teardownOwners()
+            cancellation.setCancellationHandler(nil)
+            finish(.failure(mapError(error, cancelSettled)))
+        }
+    }
+
+    private func wakeSyncPump() {
+        syncPumpLock.lock()
+        guard !syncPumpQueued else { syncPumpLock.unlock(); return }
+        syncPumpQueued = true
+        syncPumpLock.unlock()
+        queue.async { [weak self] in self?.pumpActiveSyncTurn() }
+    }
+
+    private func scheduleSyncPump(immediate: Bool = false) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard let turn = activeSyncTurn, started, !closed, !localRequests.isClosing, context === turn.runtime else { return }
+        if immediate {
+            syncPumpWorkItem?.cancel()
+            syncPumpWorkItem = nil
+            syncPumpDeadline = .distantFuture
+            wakeSyncPump()
+            return
+        }
+        guard !invoking else { return }
+        invoking = true
+        let delay = turn.runtime.objectForKeyedSubscript("__nextTimerDelay")?.call(withArguments: [])?.toDouble() ?? -1
+        turn.runtime.exception = nil
+        invoking = false
+        guard delay.isFinite, delay >= 0 else { return }
+        let clampedSeconds = min(delay, 60_000) / 1_000
+        let target = Date().addingTimeInterval(clampedSeconds)
+        if syncPumpWorkItem != nil && target >= syncPumpDeadline { return }
+        syncPumpWorkItem?.cancel()
+        syncPumpDeadline = target
+        let turnID = turn.id
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.activeSyncTurn?.id == turnID else { return }
+            self.syncPumpWorkItem = nil
+            self.syncPumpDeadline = .distantFuture
+            self.pumpActiveSyncTurn()
+        }
+        syncPumpWorkItem = item
+        queue.asyncAfter(deadline: .now() + clampedSeconds, execute: item)
+    }
+
+    private func cancelActiveSyncTurn(id: UUID) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested else { return }
+        turn.cancelRequested = true
+        do {
+            try turn.onCancel?()
+        } catch {
+            finishSyncTurn(turn, result: .failure(error), outcomeOverride: "cancelled")
+            return
+        }
+        if started, !closed, context === turn.runtime,
+           let host = turn.runtime.objectForKeyedSubscript("MindwtrHost") {
+            invoking = true
+            inSyncSlice = true
+            _ = host.invokeMethod("abortSyncTurn", withArguments: [turn.ticket])
+            turn.runtime.exception = nil
+            inSyncSlice = false
+            invoking = false
+        }
+        for jobID in turn.httpJobIDs { httpJobs?.abort(jobID) }
+        for jobID in turn.attachmentJobIDs { attachmentJobs?.abort(jobID) }
+        dropboxTurn?.jobs.closeAndDrain()
+        cloudKitJobs?.closeAndDrain()
+        scheduleSyncPump(immediate: true)
+    }
+
+    private func pumpActiveSyncTurn() {
+        dispatchPrecondition(condition: .onQueue(queue))
+        syncPumpLock.lock()
+        syncPumpQueued = false
+        syncPumpLock.unlock()
+        guard let turn = activeSyncTurn else { return }
+        guard started, !closed, context === turn.runtime, attachmentGeneration == turn.generation,
+              let host = turn.runtime.objectForKeyedSubscript("MindwtrHost") else {
+            finishSyncTurn(turn, result: .failure(CancellationError()), outcomeOverride: "cancelled")
+            return
+        }
+        if turn.cancellation.isCancelled && !turn.cancelRequested {
+            cancelActiveSyncTurn(id: turn.id)
+            guard activeSyncTurn?.id == turn.id else { return }
+        }
+        let sliceStart = Date()
+        var reply: JSValue?
+        var lastRan: Int32 = 0
+        var jsError: Error?
+        invoking = true
+        inSyncSlice = true
+        do {
+            while true {
+                if turn.cancellation.isCancelled && !turn.cancelRequested {
+                    inSyncSlice = false
+                    invoking = false
+                    cancelActiveSyncTurn(id: turn.id)
+                    guard activeSyncTurn?.id == turn.id else { return }
+                    invoking = true
+                    inSyncSlice = true
+                }
+                reply = host.invokeMethod("poll", withArguments: [turn.ticket])
+                try checkException()
+                if let reply, !reply.isNull, !reply.isUndefined { break }
+                lastRan = turn.runtime.objectForKeyedSubscript("__pumpOne")?.call(withArguments: [])?.toInt32() ?? 0
+                try checkException()
+                #if DEBUG
+                attachmentHooks?.pump?()
+                #endif
+                reply = host.invokeMethod("poll", withArguments: [turn.ticket])
+                try checkException()
+                if let reply, !reply.isNull, !reply.isUndefined { break }
+                if lastRan <= 0 || Date().timeIntervalSince(sliceStart) >= Self.syncSliceBudget { break }
+            }
+        } catch {
+            jsError = error
+        }
+        inSyncSlice = false
+        invoking = false
+        if let db = database, !db.autocommit {
+            _ = try? db.execute("ROLLBACK")
+            finishSyncTurn(turn, result: .failure(Self.foregroundSyncFailure))
+            return
+        }
+        if let jsError {
+            finishSyncTurn(turn, result: .failure(turn.onError?(jsError, false) ?? jsError))
+            return
+        }
+        if let reply, !reply.isNull, !reply.isUndefined {
+            do {
+                guard reply.isString, let json = reply.toString(),
+                      let envelope = try NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
+                      let ok = envelope["ok"] as? Bool else { throw HostFailure("Malformed core response") }
+                if turn.cancelRequested {
+                    let mapped = turn.onError?(CancellationError(), ok) ?? CancellationError()
+                    finishSyncTurn(turn, result: .failure(mapped), outcomeOverride: "cancelled")
+                    return
+                }
+                if !ok {
+                    let failure = HostFailure(envelope["error"] as? String ?? "Core command failed")
+                    let mapped = turn.onError?(failure, false) ?? failure
+                    finishSyncTurn(turn, result: .failure(mapped))
+                    return
+                }
+                guard let value = envelope["value"] else { throw HostFailure("Core response has no value") }
+                let result = String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]), as: UTF8.self)
+                try turn.onSuccess?(turn.runtime, host)
+                finishSyncTurn(turn, result: .success(result))
+            } catch {
+                let mapped = turn.onError?(error, false) ?? error
+                finishSyncTurn(turn, result: .failure(mapped))
+            }
+            return
+        }
+        if lastRan > 0 {
+            wakeSyncPump()
+        } else {
+            scheduleSyncPump(immediate: false)
+        }
+    }
+
+    private func finishSyncTurn(_ turn: ActiveSyncTurn, result: Result<String, Error>, outcomeOverride: String? = nil) {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard activeSyncTurn?.id == turn.id else { return }
+        activeSyncTurn = nil
+        syncPumpWorkItem?.cancel()
+        syncPumpWorkItem = nil
+        syncPumpDeadline = .distantFuture
+        turn.cancellation.setCancellationHandler(nil)
+        turn.scopeLive = false
+        turn.onTeardown?()
+        turn.onTeardown = nil
+        turn.onCancel = nil
+        turn.onSuccess = nil
+        turn.onError = nil
+        if started, !closed, context === turn.runtime, attachmentGeneration == turn.generation,
+           !cleanupOwed, !fileSyncCloseFailed,
+           let host = turn.runtime.objectForKeyedSubscript("MindwtrHost") {
+            let outcome = outcomeOverride ?? (turn.cancelRequested ? "cancelled" : (turn.reads + turn.writes > 0 ? "yielded" : "uncontested"))
+            invoking = true
+            _ = host.invokeMethod("nativeSyncYieldSettled",
+                withArguments: [turn.command, outcome, String(turn.reads), String(turn.writes), String(turn.maxWaitMs)])
+            turn.runtime.exception = nil
+            invoking = false
+        }
+        let completion = turn.finish
+        turn.finish = nil
+        scheduleAttachmentIdle(immediate: true)
+        completion?(result)
     }
 
     private static func validMissingFilesAnswer(_ command: String, _ input: [String: Any], pickedBookmark: Data?, directory: Bool) -> Bool {
@@ -33639,7 +34264,28 @@ private final class Engine: @unchecked Sendable {
 
     private func settleSelectedTicket(_ id: String, terminalConsumed: Bool, turn: TaskDownloadTurn?,
                                           runtime: JSContext, host: JSValue) {
-
+        if activeSyncTurn != nil {
+            turn?.preparing = false
+            runtime.exception = nil
+            if !terminalConsumed {
+                _ = host.invokeMethod("abort", withArguments: [id])
+                runtime.exception = nil
+            }
+            calendarJobs?.drain()
+            if !terminalConsumed {
+                while true {
+                    _ = runtime.objectForKeyedSubscript("__pumpTimers")?.call(withArguments: [])
+                    runtime.exception = nil
+                    let reply = host.invokeMethod("poll", withArguments: [id])
+                    runtime.exception = nil
+                    if let reply, !reply.isNull, !reply.isUndefined { break }
+                    let delay = runtime.objectForKeyedSubscript("__nextTimerDelay")?.call(withArguments: [])?.toDouble() ?? 1
+                    runtime.exception = nil
+                    Thread.sleep(forTimeInterval: delay.isFinite && delay > 0 ? min(delay, 10) / 1_000 : 0.001)
+                }
+            }
+            return
+        }
 
         turn?.preparing = false
         runtime.exception = nil
@@ -33685,12 +34331,11 @@ private final class Engine: @unchecked Sendable {
         #if DEBUG
         invocationSerial &+= 1
         #endif
-        defer { invoking = false; scheduleAttachmentIdle(immediate: true) }
-        let servesReads = ["iosForegroundSync", "iosDirectorySyncSettings"].contains(method)
-            && NativeReadLane.syncCommands.contains(arguments.first as? String ?? "") && !drainCalendarTest
-            && encryptionUnlockTurn == nil && projectDownloadTurn == nil && taskDownloadTurn == nil && projectAvailabilityTurn == nil
-        if servesReads { readLane.begin() }
-        defer { if servesReads { settleReadLane(context, host) } }
+        defer {
+            invoking = false
+            if activeSyncTurn != nil { scheduleSyncPump(immediate: true) }
+            else { scheduleAttachmentIdle(immediate: true) }
+        }
         let selectedTurn = taskDownloadTurn
         let selectedDownload = projectDownloadTurn
         let selectedProject = projectAvailabilityTurn
@@ -33732,7 +34377,7 @@ private final class Engine: @unchecked Sendable {
         var cancelled = false
         var fileSyncInvocationDisposed = false
         defer {
-            if cancelled && !fileSyncInvocationDisposed && !drainCalendarTest && selectedTurn == nil && selectedProject == nil && selectedEncryption == nil && selectedDownload == nil && selectedCaptureAI == nil && selectedAIConfiguration == nil {
+            if cancelled && activeSyncTurn == nil && !fileSyncInvocationDisposed && !drainCalendarTest && selectedTurn == nil && selectedProject == nil && selectedEncryption == nil && selectedDownload == nil && selectedCaptureAI == nil && selectedAIConfiguration == nil {
                 dropboxTurn?.jobs.closeAndDrain()
                 attachmentJobs?.cancelAndDrain()
                 httpJobs?.cancelAndDrain()
@@ -33743,34 +34388,40 @@ private final class Engine: @unchecked Sendable {
                 context.exception = nil
             }
         }
+        var reply: JSValue? = host.invokeMethod("poll", withArguments: [id])
+        try checkException()
         while true {
-            var reply: JSValue?
-            if !cancelled, localCancellation?.isCancelled == true {
-
-
-                reply = host.invokeMethod("poll", withArguments: [id])
-                try checkException()
-                if reply == nil || reply!.isNull || reply!.isUndefined {
-                    cancelled = true
-                    if let jobs = fileSyncTurn?.jobs {
-                        do { try jobs.closeAndDrain() }
-                        catch {
-                            fileSyncCloseFailed = true
-                            fileSyncInvocationDisposed = true
-                            releaseRuntime()
-                            throw Self.foregroundSyncFailure
-                        }
-                    }
-                    _ = host.invokeMethod("cancel", withArguments: [id])
+            if reply == nil || reply!.isNull || reply!.isUndefined {
+                if !cancelled, localCancellation?.isCancelled == true {
+                    reply = host.invokeMethod("poll", withArguments: [id])
                     try checkException()
-                    selectedTurn?.cloudKitJobs?.closeAndDrain()
-                    dropboxTurn?.jobs.closeAndDrain()
-                    if !drainCalendarTest {
-                        attachmentJobs?.cancelAndDrain()
-                        httpJobs?.cancelAndDrain()
-                        if selectedAIConfiguration?.usesSecretJobs != false { secretJobs?.drain() }
-                        calendarJobs?.drain()
-                        if selectedTurn != nil || selectedEncryption != nil || selectedDownload != nil { cryptoJobs?.drain() }
+                    if reply == nil || reply!.isNull || reply!.isUndefined {
+                        cancelled = true
+                        if activeSyncTurn != nil {
+                            _ = host.invokeMethod("abort", withArguments: [id])
+                            try checkException()
+                        } else {
+                            if let jobs = fileSyncTurn?.jobs {
+                                do { try jobs.closeAndDrain() }
+                                catch {
+                                    fileSyncCloseFailed = true
+                                    fileSyncInvocationDisposed = true
+                                    releaseRuntime()
+                                    throw Self.foregroundSyncFailure
+                                }
+                            }
+                            _ = host.invokeMethod("cancel", withArguments: [id])
+                            try checkException()
+                            selectedTurn?.cloudKitJobs?.closeAndDrain()
+                            dropboxTurn?.jobs.closeAndDrain()
+                            if !drainCalendarTest {
+                                attachmentJobs?.cancelAndDrain()
+                                httpJobs?.cancelAndDrain()
+                                if selectedAIConfiguration?.usesSecretJobs != false { secretJobs?.drain() }
+                                calendarJobs?.drain()
+                                if selectedTurn != nil || selectedEncryption != nil || selectedDownload != nil { cryptoJobs?.drain() }
+                            }
+                        }
                     }
                 }
             }
@@ -33783,11 +34434,9 @@ private final class Engine: @unchecked Sendable {
                 reply = host.invokeMethod("poll", withArguments: [id])
                 try checkException()
             }
-            if let reply, !reply.isNull, !reply.isUndefined {
-
-
+            if let settled = reply, !settled.isNull, !settled.isUndefined {
                 terminalConsumed = true
-                guard reply.isString, let json = reply.toString(),
+                guard settled.isString, let json = settled.toString(),
                       let envelope = try NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
                       let ok = envelope["ok"] as? Bool else { throw HostFailure("Malformed core response") }
                 if cancelled {
@@ -33797,8 +34446,8 @@ private final class Engine: @unchecked Sendable {
                 if !ok { throw HostFailure(envelope["error"] as? String ?? "Core command failed") }
                 guard let value = envelope["value"] else { throw HostFailure("Core response has no value") }
                 try requireRetainedOrdinaryTurn(requirePreparation: true)
-        try requireProjectFileAddTurn()
-        try requireProjectDownloadTurn()
+                try requireProjectFileAddTurn()
+                try requireProjectDownloadTurn()
                 try requireTaskDownloadTurn(before: taskDownloadTurn?.preparing == true)
                 try requireProjectAvailabilityTurn()
                 try requireEncryptionUnlockTurn()
@@ -33809,72 +34458,24 @@ private final class Engine: @unchecked Sendable {
                 selectedSucceeded = true
                 return result
             }
+            reply = nil
             try requireRetainedOrdinaryTurn(requirePreparation: true)
-        try requireProjectFileAddTurn()
-        try requireProjectDownloadTurn()
+            try requireProjectFileAddTurn()
+            try requireProjectDownloadTurn()
             try requireTaskDownloadTurn(before: taskDownloadTurn?.preparing == true)
             try requireProjectAvailabilityTurn()
             try requireEncryptionUnlockTurn()
-            if servesReads, !cancelled {
-                if readLane.takeStop() {
-                    _ = host.invokeMethod("abortSyncForLocalWrite", withArguments: [])
-                    context.exception = nil
-                }
-                serveLaneReads(context, host)
-            }
             let delay = context.objectForKeyedSubscript("__nextTimerDelay")?.call(withArguments: [])?.toDouble() ?? 1
             try checkException()
             Thread.sleep(forTimeInterval: delay.isFinite && delay > 0 ? min(delay, 10) / 1_000 : 0.001)
         }
     }
 
-    private func serveLaneReads(_ runtime: JSContext, _ host: JSValue) {
-        let deadline = Date().addingTimeInterval(NativeReadLane.budget)
-        while Date() < deadline, let request = readLane.next() {
-            let value: String
-            switch laneReadValue(request, runtime, host) {
-            case .success(let served): value = served
-            case .failure(let refusal): readLane.handBack(request, reason: refusal.reason); continue
-            }
-            readLane.noteServed()
-            request.finish(.success(value), as: .lane)
-        }
-    }
-
-    private func laneReadValue(_ request: NativeReadLane.Request, _ runtime: JSContext, _ host: JSValue) -> Result<String, NativeReadLane.Refusal> {
-        guard started, !closed, !recoveryActivationPending, context === runtime, runtime.exception == nil, let database else { return .failure(.init("state")) }
-        guard database.autocommit else { return .failure(.init("transaction")) }
-        guard (runtime.objectForKeyedSubscript("__ioOpen")?.call(withArguments: [])?.toInt32() ?? 0) > 0 else { return .failure(.init("not-waiting")) }
-        do {
-            try turnAdmission.admitCall(request.method, pomodoroOwned: false, reminderCompletionOwned: false)
-            try denyCleanupOwner()
-        } catch { return .failure(.init("admission")) }
-        do { _ = try arguments(request.method, request.argumentsJSON) } catch { return .failure(.init("arguments")) }
-        do { _ = try database.execute("PRAGMA query_only = 1") } catch { return .failure(.init("query-only")) }
-        defer {
-            runtime.exception = nil
-            _ = try? database.execute("PRAGMA query_only = 0")
-        }
-        guard let reply = host.invokeMethod("laneRead", withArguments: [request.method, request.argumentsJSON]),
-              runtime.exception == nil, reply.isString, let json = reply.toString(),
-              let envelope = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return .failure(.init("reply")) }
-        guard envelope["ok"] as? Bool == true, let value = envelope["value"] else {
-            guard envelope["error"] as? String == "LANE_REFUSED" else { return .failure(.init("failed")) }
-            let menu = request.method == "menuRead" ? ((try? NativeJSON.jsonObject(with: Data(request.argumentsJSON.utf8)) as? [Any])?.first as? String) : nil
-            return .failure(.init("refused:" + (menu.map { "menuRead." + $0 } ?? request.method)))
-        }
-        guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]) else { return .failure(.init("reply")) }
-        return .success(String(decoding: data, as: UTF8.self))
-    }
-
-    private func settleReadLane(_ runtime: JSContext, _ host: JSValue) {
-        let counts = readLane.end()
-        guard counts.served + counts.fallback > 0, context === runtime, runtime.exception == nil else { return }
-        _ = host.invokeMethod("nativeReadLaneSettled", withArguments: [counts.served, counts.fallback, counts.reason])
-        runtime.exception = nil
-    }
-
     private func scheduleAttachmentIdle(immediate: Bool = false) {
+        if activeSyncTurn != nil {
+            scheduleSyncPump(immediate: immediate)
+            return
+        }
         guard started, !closed, !localRequests.isClosing, !invoking, !recoveryActivationPending, pending == nil,
               !cleanupOwed, reminderEffectsTurn == nil, pomodoroAlarmTurn == nil, taskDownloadTurn == nil, projectAvailabilityTurn == nil, projectDownloadTurn == nil, encryptionUnlockTurn == nil,
               attachmentJobs != nil || httpJobs != nil || secretJobs != nil || cryptoJobs != nil || calendarJobs != nil, let context else { return }
@@ -33894,7 +34495,7 @@ private final class Engine: @unchecked Sendable {
         dispatchPrecondition(condition: .onQueue(queue))
         guard generation == attachmentGeneration else { return }
         attachmentIdlePump = nil
-        guard started, !closed, !localRequests.isClosing, !invoking, !recoveryActivationPending, pending == nil, !cleanupOwed, reminderEffectsTurn == nil, pomodoroAlarmTurn == nil, taskDownloadTurn == nil, projectAvailabilityTurn == nil, projectDownloadTurn == nil, encryptionUnlockTurn == nil, let context else { return }
+        guard activeSyncTurn == nil, started, !closed, !localRequests.isClosing, !invoking, !recoveryActivationPending, pending == nil, !cleanupOwed, reminderEffectsTurn == nil, pomodoroAlarmTurn == nil, taskDownloadTurn == nil, projectAvailabilityTurn == nil, projectDownloadTurn == nil, encryptionUnlockTurn == nil, let context else { return }
         _ = context.objectForKeyedSubscript("__pumpTimers")?.call(withArguments: [])
 
         if context.exception != nil { context.exception = nil }
@@ -34611,7 +35212,9 @@ private final class Engine: @unchecked Sendable {
                 }
                 try self.requireHTTPAdmission(json)
                 guard let jobs = self.httpJobs else { throw HostFailure("HTTP bridge is unavailable") }
-                return try jobs.submit(json)
+                let id = try jobs.submit(json)
+                if self.inSyncSlice { self.activeSyncTurn?.httpJobIDs.insert(id) }
+                return id
             } ?? "!MindwtrNativeError:HTTP bridge is unavailable"
         }
         let netAbort: @convention(block) (JSValue) -> Void = { [weak self] request in
@@ -34932,14 +35535,21 @@ private final class Engine: @unchecked Sendable {
                     try self.requireRawAttachmentRead(json)
                     let uri = (try NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any])?["uri"] as? String
                     let proof = uri.flatMap { self.taskDownloadTurn?.cloudKitBridge?.selectedStageProof(for: $0) }
-                    return try jobs.submit(json,
+                    let id = try jobs.submit(json,
                         maximumReadBytes: self.taskDownloadTurn == nil && self.projectAvailabilityTurn == nil && self.projectDownloadTurn == nil ? nil : 8_388_608,
                         cloudKitStageProof: proof)
+                    if self.inSyncSlice { self.activeSyncTurn?.attachmentJobIDs.insert(id) }
+                    return id
                 } ?? "!MindwtrNativeError:Attachment file operation is unavailable"
             }
             let installerCall: @convention(block) (JSValue) -> String = { [weak self] request in
                 guard let self, request.isString, let json = request.toString() else { return "!MindwtrNativeError:Attachment installer request is invalid" }
-                return self.guarded { try self.requireRawAttachmentRead(json, installer: true); return try jobs.submit(json, installer: true) } ?? "!MindwtrNativeError:Attachment file operation is unavailable"
+                return self.guarded {
+                    try self.requireRawAttachmentRead(json, installer: true)
+                    let id = try jobs.submit(json, installer: true)
+                    if self.inSyncSlice { self.activeSyncTurn?.attachmentJobIDs.insert(id) }
+                    return id
+                } ?? "!MindwtrNativeError:Attachment file operation is unavailable"
             }
             let abort: @convention(block) (JSValue) -> Void = { request in
                 guard request.isString, let id = request.toString() else { return }; jobs.abort(id)
@@ -34997,7 +35607,7 @@ private final class Engine: @unchecked Sendable {
         guard started, !closed, context != nil, database != nil, lockFD >= 0,
               !localRequests.isClosing, !fileSyncCloseFailed, !reminderSourceStale,
               !aiTextConfigurationRetired, aiReadmittedSettingRetired.isEmpty else { throw CoreHostRetirementError.unavailable }
-        guard !recoveryActivationPending, !unresolvedAppLockRecovery, pending == nil,
+        guard !recoveryActivationPending, !unresolvedAppLockRecovery, pending == nil, activeSyncTurn == nil,
               cleanupTurn == nil, !foregroundCleanupActive, foregroundCleanupCancellation == nil,
               retainedOrdinaryTurn == nil, ordinaryMutationDepth == 0,
               projectFileAddTurn == nil, projectDownloadTurn == nil, projectDownloadAcknowledgedTurn == nil,
@@ -35056,6 +35666,11 @@ private final class Engine: @unchecked Sendable {
     }
 
     private func releaseRuntime() {
+        if let turn = activeSyncTurn {
+            finishSyncTurn(turn, result: .failure(CancellationError()), outcomeOverride: "cancelled")
+        }
+        syncPumpWorkItem?.cancel(); syncPumpWorkItem = nil
+        syncPumpDeadline = .distantFuture
         dropboxTurn?.jobs.closeAndDrain(); dropboxTurn = nil
         gmailJobs?.close(); gmailJobs = nil
         gmailReceipts?.close(); gmailReceipts = nil

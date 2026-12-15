@@ -159,9 +159,6 @@
     };
 
 
-    global.__ioOpen = function () { return ioOpen; };
-
-
     global.__nextTimerDelay = function () {
         var soonest = -1;
         var now = global.__nowMs();

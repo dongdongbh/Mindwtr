@@ -21,7 +21,7 @@ private final class ForegroundDAVProtocol: URLProtocol {
         if store == nil { Self.unexpected += 1 }
         Self.lock.unlock()
         guard let store else { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return }
-        store.waitIfHeld()
+        store.waitIfHeld(method: request.httpMethod ?? "GET", path: request.url?.path ?? "", range: request.value(forHTTPHeaderField: "Range"))
         let response = store.respond(request, body: upload())
         let http = HTTPURLResponse(url: request.url!, statusCode: response.status, httpVersion: "HTTP/1.1", headerFields: response.headers)!
         client?.urlProtocol(self, didReceive: http, cacheStoragePolicy: .notAllowed)
@@ -59,14 +59,32 @@ private final class ForegroundDAVStore: @unchecked Sendable {
     private var declaredLengths: [String: Int] = [:]
     private var omitCollectionHrefSlash = false
     private var held: (reached: DispatchSemaphore, release: DispatchSemaphore)?
+    private var heldMatch: (method: String, path: String, withoutRange: Bool, reached: DispatchSemaphore, release: DispatchSemaphore)?
     init(expectedAuthorization: String) { self.expectedAuthorization = expectedAuthorization }
     func holdNextRequest() -> (reached: DispatchSemaphore, release: DispatchSemaphore) {
         let gate = (reached: DispatchSemaphore(value: 0), release: DispatchSemaphore(value: 0))
         lock.lock(); held = gate; lock.unlock()
         return gate
     }
-    func waitIfHeld() {
-        lock.lock(); let gate = held; held = nil; lock.unlock()
+    func holdNext(method: String, path: String = "/sync/data.json", withoutRange: Bool = true) -> (reached: DispatchSemaphore, release: DispatchSemaphore) {
+        let gate = (reached: DispatchSemaphore(value: 0), release: DispatchSemaphore(value: 0))
+        lock.lock(); heldMatch = (method: method, path: path, withoutRange: withoutRange, reached: gate.reached, release: gate.release); lock.unlock()
+        return gate
+    }
+    func holdNextPut(path: String = "/sync/data.json") -> (reached: DispatchSemaphore, release: DispatchSemaphore) {
+        holdNext(method: "PUT", path: path, withoutRange: false)
+    }
+    func waitIfHeld(method: String, path: String, range: String?) {
+        lock.lock()
+        let gate: (reached: DispatchSemaphore, release: DispatchSemaphore)?
+        if let match = heldMatch, method == match.method, path == match.path, (!match.withoutRange || range == nil) {
+            heldMatch = nil
+            gate = (reached: match.reached, release: match.release)
+        } else {
+            gate = held
+            held = nil
+        }
+        lock.unlock()
         guard let gate else { return }
         gate.reached.signal()
         _ = gate.release.wait(timeout: .now() + 30)
@@ -805,7 +823,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         await host.close()
     }
 
-    func testStalledStoredSyncServesScreenReadsAndALocalWriteStopsItCleanly() async throws {
+    func testStalledStoredSyncYieldsCoreForAllScreenReadsAndLocalWrites() async throws {
         try await seed()
         let setup = core()
         try await openAndTest(setup); try await save(setup); await setup.close()
@@ -813,53 +831,142 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         _ = try await host.start()
         let capture = try object(await host.call("captureOpen"))
         let gate = remote.holdNextRequest()
-        let operation = Task { try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        let syncFinished = ForegroundFlag()
+        let operation = Task {
+            let reply = try await host.foregroundSync(command: "syncStored", requestJSON: "{}")
+            syncFinished.set()
+            return reply
+        }
         XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The stored cycle must reach the network")
         let page = try json(["offset": 0, "limit": 50])
-        for (method, arguments) in [("menuRead", try json(["more", "{}"])), ("inboxView", try json([page])),
-                                    ("areaFilter", "[]"), ("captureOpen", "[]")] {
+        for (method, arguments) in [("menuRead", try json(["more", "{}"])),
+                                    ("menuRead", try json(["dataSettings", "{}"])),
+                                    ("inboxView", try json([page])),
+                                    ("areaFilter", "[]"),
+                                    ("captureOpen", "[]")] {
             let started = Date()
             _ = try await host.call(method, argumentsJSON: arguments)
             XCTAssertLessThan(Date().timeIntervalSince(started), 0.2, "\(method) must not wait for the stalled sync")
         }
+        _ = try await host.calendarPush(.start)
+        XCTAssertFalse(syncFinished.isSet, "Interleaved calendar push startup must not cancel the stalled sync's HTTP request")
         let missingProject = try json(["projectId": UUID().uuidString.lowercased(), "offset": 0, "limit": 50, "showCompleted": false, "completedCollapsed": true])
-        let failing = Task { try? await host.call("menuRead", argumentsJSON: json(["projectDetailView", missingProject])) }
+        _ = try? await host.call("menuRead", argumentsJSON: json(["projectDetailView", missingProject]))
         let afterFailure = Date()
         _ = try await host.call("menuRead", argumentsJSON: json(["more", "{}"]))
-        XCTAssertLessThan(Date().timeIntervalSince(afterFailure), 0.2, "A failed lane read leaves the lane and the sync running")
-        let queuedFinished = ForegroundFlag()
-        let dataSettings = try json(["dataSettings", "{}"])
-        let queued = Task {
-            let value = try await host.call("menuRead", argumentsJSON: dataSettings)
-            queuedFinished.set()
-            return value
-        }
-        try await Task.sleep(nanoseconds: 300_000_000)
-        XCTAssertFalse(queuedFinished.isSet, "A read outside the lane still waits for the sync")
+        XCTAssertLessThan(Date().timeIntervalSince(afterFailure), 0.2, "A failed read leaves the yielding sync running")
         let title = "Written while the sync waited"
         let request = try json(["text": title, "options": try XCTUnwrap(capture["options"]),
                                 "captureId": UUID().uuidString.lowercased(), "openAfterSave": false])
         let started = Date()
         _ = try await host.call("captureSubmit", argumentsJSON: try json([request]))
-        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "A local write stops the stalled sync instead of waiting for the server")
-        let synced = try object(await operation.value)
-        XCTAssertEqual(synced["ok"] as? Bool, true, "The stopped sync settles cleanly, so no restart is required")
-        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5, "A local write saves immediately while sync awaits network IO")
+        XCTAssertFalse(syncFinished.isSet, "A local write does not abort the stalled sync")
         gate.release.signal()
-        _ = try await queued.value
-        _ = await failing.value
+        let synced = try object(await operation.value)
+        XCTAssertEqual(synced["ok"] as? Bool, true, "The yielding sync settles cleanly")
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
+        XCTAssertEqual((synced["value"] as? [String: Any])?["skipped"] as? Bool, true)
         let inboxAfter = try await host.call("inboxView", argumentsJSON: json([page]))
         XCTAssertTrue(inboxAfter.contains(title), "The write made during the sync is saved")
-        XCTAssertEqual(try markers("v1.4.1/ios-write-stops-sync").count, 1)
-        let lane = try XCTUnwrap(try markers("v1.4.1/ios-read-during-sync").first?["context"] as? [String: String])
-        XCTAssertEqual(lane["outcome"], "served")
-        XCTAssertGreaterThanOrEqual(Int(lane["served"] ?? "") ?? 0, 5)
+        let yieldLogs = try markers("v1.4.1/ios-sync-yields-core")
+        let first = try XCTUnwrap(yieldLogs.first?["context"] as? [String: String])
+        XCTAssertEqual(first["command"], "syncStored")
+        XCTAssertEqual(first["outcome"], "yielded")
+        XCTAssertGreaterThanOrEqual(Int(first["reads"] ?? "") ?? 0, 5)
+        XCTAssertGreaterThanOrEqual(Int(first["writes"] ?? "") ?? 0, 1)
         XCTAssertFalse(try String(contentsOf: logURL, encoding: .utf8).contains(title), "No task text reaches the log")
         let pulled = try await command(host, "syncPull")
         XCTAssertEqual(pulled["success"] as? Bool, true)
         let remoteData = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
         XCTAssertTrue(remoteData.contains(title), "The next sync uploads the write")
         await host.close()
+    }
+
+    func testLocalWriteDuringRemotePutSavesImmediatelyWithoutAbortingPutAndFollowUpUploadsIt() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core()
+        _ = try await host.start()
+        try await Self.captureTask(host, "Task before PUT")
+        let putGate = remote.holdNextPut()
+        let putFinished = ForegroundFlag()
+        let first = Task {
+            let reply = try await host.foregroundSync(command: "syncChange", requestJSON: "{}")
+            putFinished.set()
+            return reply
+        }
+        XCTAssertEqual(putGate.reached.wait(timeout: .now() + 30), .success, "The sync must reach PUT /sync/data.json")
+        let started = Date()
+        try await Self.captureTask(host, "Written during PUT")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5, "A local write saves immediately while remote PUT is in flight")
+        XCTAssertFalse(putFinished.isSet, "A local write during PUT does not abort the PUT")
+        putGate.release.signal()
+        let firstReply = try object(await first.value)
+        XCTAssertEqual(firstReply["ok"] as? Bool, true)
+        XCTAssertEqual((firstReply["value"] as? [String: Any])?["success"] as? Bool, true)
+        let afterFirstPut = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
+        XCTAssertTrue(afterFirstPut.contains("Task before PUT"))
+        let schedule = try await host.syncChangeSchedule()
+        let delayMs = try XCTUnwrap(schedule.delayMs, "The write made during PUT schedules a follow-up change sync")
+        try await Task.sleep(nanoseconds: UInt64(max(0, delayMs) + 100) * 1_000_000)
+        let secondReply = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
+        XCTAssertEqual(secondReply["ok"] as? Bool, true)
+        XCTAssertEqual(try json(try XCTUnwrap(secondReply["value"] as? [String: Any])), try json(["success": true, "skipped": false]))
+        let afterSecondPut = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
+        XCTAssertTrue(afterSecondPut.contains("Task before PUT"))
+        XCTAssertTrue(afterSecondPut.contains("Written during PUT"), "The follow-up sync uploads the write made during PUT")
+        let settled = try await host.syncChangeSchedule()
+        XCTAssertNil(settled.delayMs)
+        await host.close()
+    }
+
+    func testCancellingYieldingSyncDoesNotFailConcurrentCallAndLogsCancelled() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core()
+        _ = try await host.start()
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success)
+        let dataSettings = try json(["dataSettings", "{}"])
+        let readTask = Task { try await host.call("menuRead", argumentsJSON: dataSettings) }
+        operation.cancel()
+        let readValue = try object(await readTask.value)
+        XCTAssertNotNil(readValue["diagnostics"], "Cancelling sync must not fail an interleaved core call")
+        gate.release.signal()
+        do {
+            _ = try await operation.value
+            XCTFail("A cancelled yielding sync must throw CancellationError")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "Expected CancellationError, got \(error)")
+        }
+        let cancelledLogs = try markers("v1.4.1/ios-sync-yields-core").compactMap { $0["context"] as? [String: String] }
+        XCTAssertTrue(cancelledLogs.contains { $0["command"] == "syncStored" && $0["outcome"] == "cancelled" })
+        let pulled = try await command(host, "syncPull")
+        XCTAssertEqual(pulled["success"] as? Bool, true)
+        await host.close()
+    }
+
+    func testClosingHostWhileSyncIsYieldingSettlesContinuationCleanly() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core()
+        _ = try await host.start()
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success)
+        await host.close()
+        gate.release.signal()
+        do {
+            _ = try await operation.value
+            XCTFail("Closing host while sync is yielding must cancel the sync continuation")
+        } catch {
+            XCTAssertTrue(error is CancellationError, "Expected CancellationError on close, got \(error)")
+        }
     }
 
     private static func captureTask(_ host: CoreHost, _ title: String) async throws {
@@ -877,7 +984,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         return Set(rows.compactMap { $0["title"] as? String })
     }
 
-    func testLocalChangeSyncStopsForATapMidMergeThenTheNextSyncKeepsAllThreeChanges() async throws {
+    func testLocalChangeSyncYieldsToATapMidReadAndTheNextSyncKeepsAllThreeChanges() async throws {
         try await seed()
         let setup = core()
         try await openAndTest(setup); try await save(setup); await setup.close()
@@ -890,18 +997,20 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             "status": "inbox", "tags": [], "contexts": [], "createdAt": at, "updatedAt": at, "rev": 1, "revBy": "remote-fixture"]]
         remote.seed("/sync/data.json", bytes: Data(try json(document).utf8))
 
-        let gate = remote.holdNextRequest()
+        let gate = remote.holdNext(method: "GET")
         let sync = Task { try await host.foregroundSync(command: "syncChange", requestJSON: "{}") }
         XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The change sync must reach the network")
         let started = Date()
         try await Self.captureTask(host, "Tap during the merge")
-        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "A tap during a change sync stops the sync and saves at once")
-        let stopped = try object(await sync.value)
-        XCTAssertEqual(stopped["ok"] as? Bool, true, "The stopped sync settles cleanly")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 0.5, "A tap during a change sync saves immediately without waiting")
         gate.release.signal()
+        let first = try object(await sync.value)
+        XCTAssertEqual(first["ok"] as? Bool, true, "The yielding sync settles cleanly via stale-snapshot requeue")
+        XCTAssertEqual((first["value"] as? [String: Any])?["success"] as? Bool, true)
+        XCTAssertEqual((first["value"] as? [String: Any])?["skipped"] as? Bool, true)
         XCTAssertTrue(try liveTaskTitles().isSuperset(of: ["Local change before the sync", "Tap during the merge"]))
         let schedule = try await host.syncChangeSchedule()
-        let delayMs = try XCTUnwrap(schedule.delayMs, "The stopped sync is owed and scheduled again")
+        let delayMs = try XCTUnwrap(schedule.delayMs, "The requeued change sync is scheduled again")
         try await Task.sleep(nanoseconds: UInt64(max(0, delayMs) + 100) * 1_000_000)
         let rerun = try object(await host.foregroundSync(command: "syncChange", requestJSON: "{}"))
         XCTAssertEqual(rerun["ok"] as? Bool, true)
@@ -910,7 +1019,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             "The next sync merges the remote change and keeps both local writes")
         let uploaded = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
         XCTAssertTrue(uploaded.contains("Local change before the sync"))
-        XCTAssertTrue(uploaded.contains("Tap during the merge"), "The next sync uploads the tap that stopped the first one")
+        XCTAssertTrue(uploaded.contains("Tap during the merge"), "The next sync uploads the tap made during the first sync")
         let settled = try await host.syncChangeSchedule()
         XCTAssertNil(settled.delayMs, "The completed rerun clears the owed change sync")
         await host.close()

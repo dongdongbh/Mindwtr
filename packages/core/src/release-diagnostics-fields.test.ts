@@ -125,6 +125,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'axis', 'collapsedCount',
 
     'publishMode', 'canPublishTrustedLocal',
+    'command', 'outcome', 'reads', 'maxWaitMs',
     'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
     'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
     'localOnlySections', 'remoteOnlySections', 'differingSections',
@@ -513,6 +514,18 @@ describe('release diagnostics field names', () => {
             backend: 'webdav',
             outcome: 'unchanged',
             hashed: 'false',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves the iOS sync yields core receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/ios-sync-yields-core',
+            command: 'syncStored',
+            outcome: 'yielded',
+            reads: '5',
+            writes: '1',
+            maxWaitMs: '12',
         };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });

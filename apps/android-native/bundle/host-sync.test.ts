@@ -59,7 +59,7 @@ const host = (stored: Record<string, string> = {}, refuseSchedule = false, getDa
         localData: () => ({
             getData: getData ?? (async () => { throw new Error('no local data in this test'); }),
             saveData: async () => undefined,
-            readTokenOf: () => undefined,
+            readTokenOf: () => ({ epoch: 0, generation: 0 }),
             prepareSaveRows: function* () {                          },
         }),
         networkState: () => { calls.push('networkState'); return { isConnected: true, isInternetReachable: true }; },
@@ -1001,80 +1001,51 @@ describe('event-owned iOS stored/resume pacing', () => {
         }, 30_000);
     }
 
-    for (const reason of ['startup', 'resume'] as const) {
-        it(`ends an automatic ${reason} sync at once and without an error when a local write asks it to stop, and owes a sync even when the write changed nothing that syncs`, async () => {
-            resetForTests();
-            const requests = silentServer();
-            const fixture = configured();
-            fixture.bindings.serverAnswerWindowMs = 60_000;
-            const sync = createNativeSync(fixture.bindings);
-            if (reason === 'resume') spyOn(Date, 'now').mockReturnValue(10_000_000);
-            const statusBefore = core.useTaskStore.getState().settings.lastSyncStatus;
-            const running = sync.performStoredAutomaticSync(reason);
-            while (requests.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
-            const startedAt = performance.now();
-            expect(sync.abortForLocalWrite()).toBe(true);
-            expect(await running).toEqual({ success: true, skipped: false });
-            expect(performance.now() - startedAt).toBeLessThan(2_000);
-            expect(sync.abortForLocalWrite()).toBe(false);
-            expect(core.useTaskStore.getState().settings.lastSyncStatus).toBe(statusBefore);
-            const sent = requests.length;
-            await new Promise((resolve) => setTimeout(resolve, 300));
-            expect(requests.length).toBe(sent);
-            expect(fixture.lines).not.toContain('Native iOS automatic sync stopped because the server did not answer');
-            expect(sync.syncChangeObservation()).toEqual({ pending: true });
-            const owed = sync.syncChangeSchedule(true);
-            expect(owed.delayMs).toEqual(expect.any(Number));
-            let answered = 0;
-            globalThis.fetch = (async () => {
-                answered += 1;
-                return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
-            }) as typeof fetch;
-            if (reason === 'resume') spyOn(Date, 'now').mockReturnValue(10_000_000 + (owed.delayMs ?? 0) + 1);
-            else await new Promise((resolve) => setTimeout(resolve, (owed.delayMs ?? 0) + 1));
-            expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
-            expect(answered).toBeGreaterThan(0);
-            expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-            expect(sync.syncChangeObservation()).toEqual({ pending: false });
-        }, 30_000);
-    }
-
-    it('does not stop a sync the user started, nor owe one when no automatic sync was running', async () => {
+    it('aborts an active iOS sync via lifecycle when the turn is cancelled', async () => {
         resetForTests();
-        let release!: () => void;
-        const held = new Promise<void>((resolve) => { release = resolve; });
-        let sent = 0;
-        globalThis.fetch = (async () => {
-            sent += 1;
-            await held;
-            return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
-        }) as typeof fetch;
+        const requests = silentServer();
         const fixture = configured();
-        expect(fixture.sync.abortForLocalWrite()).toBe(false);
-        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-        const pulling = fixture.sync.performStoredManualSync();
-        while (sent === 0) await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(fixture.sync.abortForLocalWrite()).toBe(false);
-        release();
-        expect(await pulling).toMatchObject({ success: true });
-        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        fixture.bindings.serverAnswerWindowMs = 60_000;
+        const sync = createNativeSync(fixture.bindings);
+        expect(sync.abortForTurnCancel()).toBe(false);
+        const running = sync.performStoredAutomaticSync('startup');
+        while (requests.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+        const startedAt = performance.now();
+        expect(sync.abortForTurnCancel()).toBe(true);
+        expect(await running).toEqual({ success: true, skipped: false });
+        expect(performance.now() - startedAt).toBeLessThan(2_000);
+        expect(fixture.lines).not.toContain('Native iOS automatic sync stopped because the server did not answer');
     }, 30_000);
 
-    it('stops an automatic sync for a local write only before merge and remote write', async () => {
+    it('requeues an iOS automatic sync cleanly when a local edit lands mid-read and uploads both on the follow-up change sync', async () => {
         resetForTests();
+        let now = 10_000_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
         const at = '2026-10-07T00:00:00.000Z';
-        const local: AppData = {
-            tasks: [{ id: 'local-checkpoint-1', title: 'Local task to upload', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+        let local: AppData = {
+            tasks: [{ id: 'local-before-1', title: 'Local task before sync', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at, rev: 1, revBy: 'local' }],
             projects: [], sections: [], areas: [], settings: {},
         };
         const remote: AppData = {
-            tasks: [{ id: 'remote-checkpoint-1', title: 'Remote task to merge', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+            tasks: [{ id: 'remote-1', title: 'Remote task', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at, rev: 1, revBy: 'remote' }],
             projects: [], sections: [], areas: [], settings: {},
         };
-        let releasePut!: () => void;
-        const putHeld = new Promise<void>((resolve) => { releasePut = resolve; });
-        let putReached = false;
-        let putSignal: AbortSignal | null | undefined;
+        let generation = 0;
+        core.setStorageAdapter({
+            getData: async () => structuredClone(local),
+            saveData: async (next) => { generation += 1; local = structuredClone(next); },
+        });
+        core.useTaskStore.setState({
+            tasks: [], _allTasks: [], projects: [], _allProjects: [],
+            sections: [], _allSections: [], areas: [], _allAreas: [],
+            people: [], _allPeople: [], settings: {}, lastDataChangeAt: 0,
+        } as never);
+        await core.useTaskStore.getState().fetchData();
+        let releaseGet!: () => void;
+        const getHeld = new Promise<void>((resolve) => { releaseGet = resolve; });
+        let getReached = false;
+        let holdFirstGet = true;
+        let localReads = 0;
         let uploadedBody = '';
         globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = String(input);
@@ -1084,107 +1055,44 @@ describe('event-owned iOS stored/resume pacing', () => {
                 return new Response('', { status: 204 });
             }
             if (method === 'PUT') {
-                putReached = true;
-                putSignal = init?.signal;
                 uploadedBody = String(init?.body ?? '');
-                await putHeld;
                 return new Response('', { status: 204, headers: { ETag: '"uploaded-1"' } });
+            }
+            const hasRange = init?.headers !== undefined && new Headers(init.headers).has('Range');
+            if (method === 'GET' && localReads > 0 && !hasRange && holdFirstGet) {
+                holdFirstGet = false;
+                getReached = true;
+                await getHeld;
             }
             return new Response(JSON.stringify(remote), { status: 200, headers: { ETag: '"remote-1"' } });
         }) as typeof fetch;
-        let releaseSave!: () => void;
-        const saveHeld = new Promise<void>((resolve) => { releaseSave = resolve; });
-        let saveReached = false;
         const fixture = configured(async () => structuredClone(local));
         const originalLocalData = fixture.bindings.localData;
         fixture.bindings.localData = () => ({
             ...originalLocalData(),
-            saveData: async () => {
-                if (!saveReached) {
-                    saveReached = true;
-                    await saveHeld;
-                }
-            },
+            getData: async () => { localReads += 1; return structuredClone(local); },
+            saveData: async (next) => { generation += 1; local = structuredClone(next); },
+            readTokenOf: () => ({ epoch: 0, generation }),
         });
         const sync = createNativeSync(fixture.bindings);
-        const running = sync.performStoredAutomaticSync('startup');
-        while (!saveReached) await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(sync.abortForLocalWrite()).toBe(false);
-        releaseSave();
-        while (!putReached) await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(sync.abortForLocalWrite()).toBe(false);
-        expect(putSignal?.aborted).toBe(false);
-        releasePut();
-        expect(await running).toEqual({ success: true, skipped: false });
-        expect(uploadedBody).toContain('Local task to upload');
-        expect(uploadedBody).toContain('Remote task to merge');
-        expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-    }, 30_000);
-
-    it('runs the next automatic sync to completion after 3 local-write stops in a row so sync cannot starve', async () => {
-        resetForTests();
-        let now = 10_000_000;
-        spyOn(Date, 'now').mockImplementation(() => now);
-        let releaseGet: (() => void) | null = null;
-        let activeGetSignal: AbortSignal | null | undefined;
-        let getCount = 0;
-        let holdNextGet = true;
-        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-            const url = String(input);
-            const method = init?.method ?? 'GET';
-            if (!url.endsWith('/data.json')) {
-                if (method === 'GET' || method === 'HEAD') return new Response('', { status: 404 });
-                return new Response('', { status: 204 });
-            }
-            if (method === 'GET' || method === 'HEAD') {
-                getCount += 1;
-                activeGetSignal = init?.signal;
-                if (holdNextGet) {
-                    await new Promise<void>((resolve, reject) => {
-                        releaseGet = resolve;
-                        const onAbort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
-                        if (init?.signal?.aborted) onAbort();
-                        else init?.signal?.addEventListener('abort', onAbort, { once: true });
-                    });
-                }
-            }
-            return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
-        }) as typeof fetch;
-        const fixture = configured();
-        fixture.bindings.serverAnswerWindowMs = 60_000;
-        const sync = createNativeSync(fixture.bindings);
-
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-            const beforeCount = getCount;
-            const running = sync.performStoredAutomaticSync(attempt === 0 ? 'startup' : 'change');
-            while (getCount === beforeCount) await new Promise((resolve) => setTimeout(resolve, 5));
-            expect(sync.abortForLocalWrite()).toBe(true);
-            expect(sync.abortForLocalWrite()).toBe(false);
-            expect(await running).toEqual({ success: true, skipped: false });
-            expect(sync.syncChangeObservation()).toEqual({ pending: true });
-            const owed = sync.syncChangeSchedule(true);
-            expect(owed.delayMs).toEqual(expect.any(Number));
-            now += Math.max((owed.delayMs ?? 0) + 1, 60_000);
-        }
-
-        const fourthBefore = getCount;
-        const fourth = sync.performStoredAutomaticSync('change');
-        while (getCount === fourthBefore) await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(sync.abortForLocalWrite()).toBe(false);
-        expect(activeGetSignal?.aborted).toBe(false);
-        holdNextGet = false;
-        releaseGet!();
-        expect(await fourth).toEqual({ success: true, skipped: false });
+        const first = sync.performStoredAutomaticSync('startup');
+        while (!getReached) await new Promise((resolve) => setTimeout(resolve, 5));
+        now += 100;
+        await core.useTaskStore.getState().addTask('Local task during read');
+        await core.flushPendingSave();
+        releaseGet();
+        expect(await first).toEqual({ success: true, skipped: true });
+        expect(uploadedBody).toBe('');
+        expect(sync.syncChangeObservation()).toEqual({ pending: true });
+        const owed = sync.syncChangeSchedule(true);
+        expect(owed.delayMs).toEqual(expect.any(Number));
+        now += (owed.delayMs ?? 0) + 100;
+        expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+        expect(uploadedBody).toContain('Local task before sync');
+        expect(uploadedBody).toContain('Local task during read');
+        expect(uploadedBody).toContain('Remote task');
         expect(sync.syncChangeObservation()).toEqual({ pending: false });
         expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-
-        now += 10 * 60_000;
-        holdNextGet = true;
-        const fifthBefore = getCount;
-        const fifth = sync.performStoredAutomaticSync('resume');
-        while (getCount === fifthBefore) await new Promise((resolve) => setTimeout(resolve, 5));
-        expect(sync.abortForLocalWrite()).toBe(true);
-        expect(await fifth).toEqual({ success: true, skipped: false });
     }, 30_000);
 
     it('keeps a slow automatic sync running once the server has answered', async () => {
@@ -1699,7 +1607,7 @@ it.each(['android', 'ios'] as const)('binds a complete CloudKit port only to an 
     expect(fixture.sync.settingsHost.platform.cloudKitAvailable).toBe(false);
 });
 
-it.each(['android', 'ios'] as const)('binds sliceYield on %s only when the host is Android, with the token ports', async (platform) => {
+it.each(['android', 'ios'] as const)('binds sliceYield on %s with the token ports', async (platform) => {
     if (platform === 'ios') iosFiles();
     globals.__mindwtrHostPlatform = platform;
     const create = core.createMobileSyncService;
@@ -1710,18 +1618,16 @@ it.each(['android', 'ios'] as const)('binds sliceYield on %s only when the host 
     });
     host({}, false, undefined, async () => false);
     expect(serviceHost).toBeDefined();
-    expect(typeof serviceHost!.sliceYield).toBe(platform === 'android' ? 'function' : 'undefined');
+    expect(typeof serviceHost!.sliceYield).toBe('function');
     expect(typeof serviceHost!.localData.readTokenOf).toBe('function');
     expect(typeof serviceHost!.localData.prepareSave).toBe('function');
-    if (platform === 'android') {
 
-        let resumed = false;
-        const slice = serviceHost!.sliceYield!().then(() => { resumed = true; });
-        await Promise.resolve();
-        expect(resumed).toBe(false);
-        await slice;
-        expect(resumed).toBe(true);
-    }
+    let resumed = false;
+    const slice = serviceHost!.sliceYield!().then(() => { resumed = true; });
+    await Promise.resolve();
+    expect(resumed).toBe(false);
+    await slice;
+    expect(resumed).toBe(true);
 });
 
 
