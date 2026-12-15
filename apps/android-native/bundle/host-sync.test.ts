@@ -2558,3 +2558,42 @@ describe('switching Settings › Sync away from every stored state an RN 1.3.9 u
         expect(JSON.stringify([...kv])).toBe(before);
     });
 });
+
+it('writes a warning when a stored iOS sync command throws, so a failed resume sync shows in the Diagnostics log', async () => {
+    const source = readFileSync(join(import.meta.dir, 'host-entry.ts'), 'utf8');
+    const capabilityStart = source.indexOf('let iosDropboxControl:');
+    const capabilityEnd = source.indexOf('const ensureIosManualSync', capabilityStart);
+    const methodStart = source.indexOf('    iosForegroundSync(name:');
+    const methodEnd = source.indexOf('    gettingStartedOutcome(json: string): string {', methodStart);
+    expect([capabilityStart, capabilityEnd, methodStart, methodEnd].every((value) => value >= 0)).toBe(true);
+    const warnings: { message: string; context: Record<string, unknown> }[] = [];
+    const appended: string[] = [];
+    const sandbox = createContext({ TextEncoder, AbortController, JSON, Error, Object, Array, Date,
+        readNativeIosDropboxConfiguration: () => null, __mindwtrHostPlatform: 'ios', __mindwtrSyncSecrets: {},
+        submit: (work: (signal: AbortSignal) => Promise<unknown>) => work(new AbortController().signal),
+        localAttachments: {}, nativeSync: null, bootAdapter: {}, iosForegroundFailure: null,
+        iosCleanupCallback: null, iosTaskAttachmentPreparation: false, iosProjectFilePreparation: false,
+        isSandboxMode: () => false, isWorkspaceTransitionActive: () => false, native: () => ({ kvMultiGet: () => '' }),
+        iosCloudKitAvailable: () => false, requireSaved: () => undefined, getPersistenceStatus: () => ({}),
+        keyValue: { get: async (name: string) => (name === SYNC_BACKEND_KEY ? 'webdav' : null) }, SYNC_BACKEND_KEY, CLOUD_PROVIDER_KEY,
+        isNativeIosSelfHostedProvider: () => false, contract: {},
+        iosManualSync: {
+            settingsHost: { encryption: { mode: 'saved-webdav-or-local' } },
+            performStoredAutomaticSync: async () => { throw new TypeError('Network request failed: request timed out'); },
+        },
+        ensureIosManualSync: () => undefined,
+        diagnosticsLog: { append: async (entry: { message: string }) => { appended.push(entry.message); } },
+        logWarn: (message: string, options: { context: Record<string, unknown> }) => { warnings.push({ message, context: options.context }); },
+        NativeAttachmentCleanupUnconfirmedError, MENU_COMMANDS: {},
+    });
+    const program = source.slice(capabilityStart, capabilityEnd) + '\n' + 'globalThis.entry = {' + source.slice(methodStart, methodEnd) + '};';
+    runInContext((await transform(program, { loader: 'ts', target: 'es2022' })).code, sandbox);
+
+    await expect(sandbox.entry.iosForegroundSync('syncResume', '{}', () => '{}')).rejects.toThrow('request timed out');
+
+    expect(appended).toEqual([]);
+    expect(warnings).toEqual([{
+        message: 'Native iOS stored Sync command failed',
+        context: { releaseCheck: 'v1.4.1/ios-stored-sync-failed', operation: 'syncResume', errorName: 'TypeError', error: 'Network request failed' },
+    }]);
+});

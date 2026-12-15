@@ -9581,9 +9581,19 @@ globalThis.MindwtrHost = {
                 }
                 let storedResult: { success: boolean; skipped: boolean; toast?: { title: string; message: string; tone: string } } | null = null;
                 if (IOS_STORED_SYNC_COMMANDS.includes(name)) {
-                    const manual = name === 'syncPull' ? await iosManualSync!.performStoredManualSync() : null;
+                    const reportThrown = (error: unknown): never => {
+                        try {
+                            logWarn('Native iOS stored Sync command failed', { scope: 'native-ios', force: true, context: {
+                                releaseCheck: 'v1.4.1/ios-stored-sync-failed', operation: name,
+                                errorName: error instanceof Error ? error.name : typeof error,
+                                error: (error instanceof Error ? error.message : String(error)).split(':')[0].slice(0, 80),
+                            } });
+                        } catch { }
+                        throw error;
+                    };
+                    const manual = name === 'syncPull' ? await iosManualSync!.performStoredManualSync().catch(reportThrown) : null;
                     const answer = manual ?? await iosManualSync!.performStoredAutomaticSync(name === 'syncStored' ? 'startup'
-                        : name === 'syncLeave' ? 'leave' : name === 'syncChange' ? 'change' : name === 'syncPush' ? 'push' : 'resume');
+                        : name === 'syncLeave' ? 'leave' : name === 'syncChange' ? 'change' : name === 'syncPush' ? 'push' : 'resume').catch(reportThrown);
                     await flushPendingSave();
                     requireSaved();
                     const after = getPersistenceStatus();
