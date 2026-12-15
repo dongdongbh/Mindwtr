@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const harness = vi.hoisted(() => ({
     days: 0, loading: false, error: null as string | null, editLockCount: 0, editingTaskId: null as string | null,
+    editorPane: null as { taskId: string; inboxSession: boolean } | null,
     run: vi.fn(async (_options: { syncConfigured: boolean }) => ({ success: true })),
     syncBackend: vi.fn(async (): Promise<string> => 'off'),
 }));
@@ -14,7 +15,9 @@ vi.mock('@mindwtr/core', async (importOriginal) => ({
         { getState: () => ({ isLoading: harness.loading, error: harness.error, editLockCount: harness.editLockCount, runArchiveRetention: harness.run }) },
     ),
 }));
-vi.mock('../store/ui-store', () => ({ useUiStore: { getState: () => ({ editingTaskId: harness.editingTaskId }) } }));
+vi.mock('../store/ui-store', () => ({
+    useUiStore: { getState: () => ({ editingTaskId: harness.editingTaskId, editorPane: harness.editorPane }) },
+}));
 vi.mock('../lib/app-log', () => ({ logError: vi.fn(async () => undefined) }));
 
 vi.mock('../lib/sync-service', () => ({
@@ -37,7 +40,7 @@ describe('useArchiveRetentionRunner', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         harness.days = 0; harness.loading = false; harness.error = null;
-        harness.editLockCount = 0; harness.editingTaskId = null; harness.run.mockClear();
+        harness.editLockCount = 0; harness.editingTaskId = null; harness.editorPane = null; harness.run.mockClear();
         harness.syncBackend.mockReset(); harness.syncBackend.mockResolvedValue('off');
         Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
     });
@@ -55,6 +58,16 @@ describe('useArchiveRetentionRunner', () => {
         await act(async () => { vi.advanceTimersByTime(30 * 60 * 1000); window.dispatchEvent(new Event('focus')); });
         expect(harness.run).not.toHaveBeenCalled();
         rerender({ hydrated: true, disabled: false });
+        await settle();
+        expect(harness.run).toHaveBeenCalledTimes(1);
+        unmount();
+    });
+
+    it('runs while the task editor pane is open beside the list', async () => {
+        harness.days = 30;
+        harness.editingTaskId = 'pane-task';
+        harness.editorPane = { taskId: 'pane-task', inboxSession: false };
+        const { unmount } = renderHook(() => useArchiveRetentionRunner(true, false));
         await settle();
         expect(harness.run).toHaveBeenCalledTimes(1);
         unmount();

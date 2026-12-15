@@ -80,6 +80,7 @@ import {
     toDateInputValue,
 } from './projects-utils';
 import { toDateTimeLocalValue } from '../../Task/task-item-helpers';
+import { isRowTaskEditorOpen } from '../../Task/task-editor-pane-context';
 import type { ConfirmationRequestOptions } from '../../../hooks/useConfirmDialog';
 import { projectsPanelShortcutLabel } from '../../../contexts/keybinding-context';
 
@@ -535,6 +536,7 @@ export function ProjectWorkspace({
     const [completedTasksCollapsed, setCompletedTasksCollapsed] = useState(true);
     const [projectTaskToolbarCompact, setProjectTaskToolbarCompact] = useState(false);
     const editingTaskId = useUiStore((state) => state.editingTaskId);
+    const rowTaskEditorOpen = useUiStore(isRowTaskEditorOpen);
     const isFocusMode = useIsFocusMode();
     const projectScrollRef = useRef<HTMLDivElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -780,7 +782,7 @@ export function ProjectWorkspace({
     const handleColumnsPointerDown = useMiddleMousePan(columnsScrollRef);
 
     const canDragSections = !isArchivedProject && projectSections.length > 1 && !showSectionPrompt && !movingSection
-        && !editingTaskId && !isCreatingProject && !Object.values(sectionNotesOpen).some(Boolean);
+        && !rowTaskEditorOpen && !isCreatingProject && !Object.values(sectionNotesOpen).some(Boolean);
 
     const handleReorderSection = useCallback((sectionId: string, overSectionId: string) => {
         const current = getMutableSelectedProject();

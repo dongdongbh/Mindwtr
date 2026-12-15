@@ -221,7 +221,7 @@ const columnTaskIds = (container: HTMLElement, columnIndex: number) => {
 describe('ProjectWorkspace sections-as-columns (#1019)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        useUiStore.setState({ editingTaskId: null, projectLayouts: {} });
+        useUiStore.setState({ editingTaskId: null, editorPane: null, projectLayouts: {} });
         window.localStorage.clear();
     });
 
@@ -493,6 +493,12 @@ describe('ProjectWorkspace sections-as-columns (#1019)', () => {
         expect(store.reorderSections).not.toHaveBeenCalled();
     });
 
+    it('keeps section dragging while the task editor pane is open beside the list', () => {
+        useUiStore.setState({ editingTaskId: 'task-1', editorPane: { taskId: 'task-1', inboxSession: false } });
+        const { getByRole } = renderWorkspace();
+        expect(getByRole('button', { name: 'Reorder sections: Shipping' })).toBeInTheDocument();
+    });
+
     it('disables section dragging while a section title draft is open', () => {
         const { getByRole, queryByRole, taskDragEndRef, store } = renderWorkspace();
         fireEvent.click(getByRole('button', { name: 'More options: Planning' }));
@@ -568,7 +574,7 @@ describe('ProjectWorkspace sections-as-columns (#1019)', () => {
 describe('ProjectWorkspace reference sections', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        useUiStore.setState({ editingTaskId: null, projectLayouts: {} });
+        useUiStore.setState({ editingTaskId: null, editorPane: null, projectLayouts: {} });
         window.localStorage.clear();
     });
 
@@ -648,7 +654,7 @@ describe('ProjectWorkspace reference sections', () => {
 describe('ProjectWorkspace section notes display', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        useUiStore.setState({ editingTaskId: null, projectLayouts: {} });
+        useUiStore.setState({ editingTaskId: null, editorPane: null, projectLayouts: {} });
         window.localStorage.clear();
     });
 

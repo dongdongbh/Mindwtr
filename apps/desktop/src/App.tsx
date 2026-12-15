@@ -60,6 +60,7 @@ import { useLanguage } from './contexts/language-context';
 import { KeybindingProvider } from './contexts/keybinding-context';
 import { QuickAddModal } from './components/QuickAddModal';
 import { runAfterTaskEditExit } from './components/Task/task-edit-session';
+import { isRowTaskEditorOpen } from './components/Task/task-editor-pane-context';
 import { CloseBehaviorModal } from './components/CloseBehaviorModal';
 import { PersistenceFailureBanner } from './components/PersistenceFailureBanner';
 import { startDesktopNotifications, stopDesktopNotifications } from './lib/notification-service';
@@ -960,7 +961,7 @@ function App() {
             isRuntimeActive: () => isDesktopSyncRuntimeActive(isActiveRef.current),
             shouldPauseWindowSync: () => (
                 useTaskStore.getState().editLockCount > 0
-                || useUiStore.getState().editingTaskId !== null
+                || isRowTaskEditorOpen(useUiStore.getState())
             ),
             hasPendingLocalChanges: () => SyncService.hasPendingLocalChangesForAutoSync(),
             getPendingRemoteWriteRetryAt: () => useTaskStore.getState().settings.pendingRemoteWriteRetryAt,

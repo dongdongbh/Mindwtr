@@ -3,6 +3,7 @@ import { isArchiveRetentionDays, useTaskStore } from '@mindwtr/core';
 import { logError } from '../lib/app-log';
 import { SyncService } from '../lib/sync-service';
 import { useUiStore } from '../store/ui-store';
+import { isRowTaskEditorOpen } from '../components/Task/task-editor-pane-context';
 
 export function useArchiveRetentionRunner(hydrated: boolean, disabled: boolean) {
     const days = useTaskStore((state) => {
@@ -15,7 +16,7 @@ export function useArchiveRetentionRunner(hydrated: boolean, disabled: boolean) 
         const run = () => {
             const state = useTaskStore.getState();
             if (running || document.visibilityState === 'hidden' || state.isLoading || state.error
-                || state.editLockCount > 0 || useUiStore.getState().editingTaskId !== null) return;
+                || state.editLockCount > 0 || isRowTaskEditorOpen(useUiStore.getState())) return;
             running = true;
 
 

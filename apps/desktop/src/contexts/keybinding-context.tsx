@@ -25,6 +25,7 @@ import { foldAllSections, foldSection, focusViewFilter, type FoldAction } from '
 import { navigateToTaskView } from '../lib/created-task-follow';
 import type { NavigationDirection, NavigationInput } from '../lib/navigation-history';
 import type { ReorderDirection } from '../lib/keyboard-reorder';
+import { isRowTaskEditorOpen } from '../components/Task/task-editor-pane-context';
 
 export type KeybindingStyle = 'vim' | 'emacs' | 'standard';
 
@@ -290,9 +291,9 @@ function hasSidebarNavFocus(): boolean {
 }
 
 function editorBlocksListKeys(target: EventTarget | null): boolean {
-    const editingTaskId = useUiStore.getState().editingTaskId;
-    if (!editingTaskId) return false;
-    if (useUiStore.getState().editorPane?.taskId !== editingTaskId) return true;
+    const ui = useUiStore.getState();
+    if (!ui.editingTaskId) return false;
+    if (isRowTaskEditorOpen(ui)) return true;
     return target instanceof Element && Boolean(target.closest('[data-task-editor-pane]'));
 }
 
@@ -1008,7 +1009,7 @@ export function KeybindingProvider({
         };
 
         const isHistoryNavigationBlocked = (target: EventTarget | null) => (
-            Boolean(useUiStore.getState().editingTaskId)
+            isRowTaskEditorOpen(useUiStore.getState())
             || isEditableTarget(target)
             || isEditableTarget(document.activeElement)
             || hasModalDialogOpen()

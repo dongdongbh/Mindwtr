@@ -705,6 +705,23 @@ describe('KeybindingProvider (vim)', () => {
         expect(onNavigate).toHaveBeenCalledWith('trash');
     });
 
+    it('goes back with Alt+Left while the task editor pane is open beside the list', () => {
+        useUiStore.setState({ editingTaskId: 'task-123', editorPane: { taskId: 'task-123', inboxSession: false } });
+        const onNavigateHistory = vi.fn();
+        render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()} onNavigateHistory={onNavigateHistory}>
+                    <DummyList />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+
+        fireEvent.keyDown(document.body, { key: 'ArrowLeft', altKey: true });
+
+        expect(onNavigateHistory).toHaveBeenCalledWith(-1, 'keyboard');
+        useUiStore.setState({ editingTaskId: null, editorPane: null });
+    });
+
     it('dispatches global edit cancel on Escape while editing', () => {
         const cancelListener = vi.fn();
         window.addEventListener('mindwtr:cancel-task-edit', cancelListener);
