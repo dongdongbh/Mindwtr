@@ -51,7 +51,21 @@ const CONFLICT_LABEL_KEYS: Partial<Record<TaskEditorFieldId, string>> = {
     dueDate: 'taskEdit.dueDateLabel',
     reviewAt: 'taskEdit.reviewDateLabel',
     description: 'taskEdit.descriptionLabel',
+    textDirection: 'taskEdit.textDirectionLabel',
 };
+
+const TASK_FIELD_LABEL_KEYS: Partial<Record<keyof Task, string>> = {
+    title: 'taskEdit.titleLabel',
+    isFocusedToday: 'agenda.todaysFocus',
+    timeSpentMinutes: 'taskEdit.timeSpentLabel',
+    reminderPolicy: 'taskEdit.remindersLabel',
+    suppressMindwtrReminders: 'taskEdit.remindersLabel',
+    repeatReminderMinutes: 'taskEdit.repeatReminderLabel',
+    viewSectionIds: 'viewSections.somedaySection',
+    completedAt: 'task.completedAtPromptTitle',
+};
+
+const MINUTE_FIELDS = new Set<keyof Task>(['timeSpentMinutes', 'repeatReminderMinutes']);
 
 const DISPLAY_FIELDS: Partial<Record<TaskEditorFieldId, TaskEditorDisplayField>> = {
     status: 'status',
@@ -87,14 +101,20 @@ type ConflictContext = {
 
 const describeConflict = (conflict: TaskDraftConflict, { base, projects, sections, areas, t }: ConflictContext) => {
     const fieldId = CONFLICT_FIELD_IDS[conflict.field];
-    const label = conflict.field === 'title'
-        ? t('taskEdit.titleLabel')
-        : t((fieldId && CONFLICT_LABEL_KEYS[fieldId]) || 'taskEdit.editTask');
+    const label = t(TASK_FIELD_LABEL_KEYS[conflict.field] || (fieldId && CONFLICT_LABEL_KEYS[fieldId]) || 'taskEdit.editTask');
     const displayField = fieldId ? DISPLAY_FIELDS[fieldId] : undefined;
     if (displayField) {
         const theirsDraft = createTaskDraft({ ...base, [conflict.field]: conflict.theirs } as Task);
         return { label, theirs: getTaskEditorDisplayValues({ draft: theirsDraft, projects, sections, areas, t })[displayField].text };
     }
+    if (MINUTE_FIELDS.has(conflict.field) && typeof conflict.theirs === 'number' && conflict.theirs > 0) {
+        return { label, theirs: t('taskEdit.repeatReminderMinutesShort').replace('{count}', String(conflict.theirs)) };
+    }
+    if (conflict.field === 'reminderPolicy' || conflict.field === 'suppressMindwtrReminders') {
+        const skipped = conflict.theirs === 'skip' || conflict.theirs === true;
+        return { label, theirs: t(skipped ? 'taskEdit.suppressMindwtrRemindersViewValue' : 'taskEdit.remindersSummaryOn') };
+    }
+    if (conflict.field === 'isFocusedToday' && conflict.theirs === true) return { label, theirs: label };
     const text = typeof conflict.theirs === 'string' ? conflict.theirs.trim() : '';
     if (!text) return { label, theirs: t('common.notSet') };
     return { label, theirs: text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text };
