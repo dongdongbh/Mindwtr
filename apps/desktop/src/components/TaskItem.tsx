@@ -272,6 +272,7 @@ export const TaskItem = memo(function TaskItem({
         showDescriptionPreview,
         setShowDescriptionPreview,
         resetEditState: resetLocalEditState,
+        adoptSavedTask,
         rebaseOnto: rebaseDraftOnto,
         resolveConflict: resolveDraftConflict,
     } = useTaskItemEditState({
@@ -912,9 +913,10 @@ export const TaskItem = memo(function TaskItem({
 
     const [submitInFlight, setSubmitInFlight] = useState(false);
     const submittedUpdatesRef = useRef<Partial<Task> | null>(null);
-    const recordSubmittedUpdates = useCallback((updates: Partial<Task>) => {
-        submittedUpdatesRef.current = updates;
+    const recordSubmittedUpdates = useCallback((stored: Partial<Task>) => {
+        submittedUpdatesRef.current = stored;
     }, []);
+    const adoptSavedDraft = useCallback((saved: Task) => adoptSavedTask(saved, editAttachments), [adoptSavedTask, editAttachments]);
     const handleSubmit = useTaskItemSubmit({
         baselineTask: editBaselineTask,
         draft,
@@ -935,6 +937,7 @@ export const TaskItem = memo(function TaskItem({
         settlePersistedAttachmentSave,
         onSubmitInFlightChange: setSubmitInFlight,
         onSubmitWrite: recordSubmittedUpdates,
+        onDraftSaved: adoptSavedDraft,
     });
 
     useEffect(() => {

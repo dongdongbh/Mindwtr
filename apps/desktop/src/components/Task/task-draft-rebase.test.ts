@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     createTaskDraft,
+    planAppDataTaskUpdate,
     saveTaskDraftOntoLatest,
     setTaskDraftField,
     taskDraftToChangedUpdatePatch,
@@ -25,12 +26,23 @@ const outside = (changes: Partial<Task>): Task => ({ ...opened, ...changes, upda
 
 const saveOnto = async (base: Task, draft: ReturnType<typeof createTaskDraft>, latest: Task, attachments?: Attachment[]) => {
     const patch = taskDraftToChangedUpdatePatch(draft, base, attachments ? { attachments } : {}) ?? {};
-    let written: Partial<Task> = {};
+    let stored = latest;
     await saveTaskDraftOntoLatest(latest.id, base, patch, {
         read: () => latest,
-        write: (_id, updates) => { written = updates; return { success: true }; },
+        write: (_id, updates) => {
+            const planned = planAppDataTaskUpdate({
+                data: { tasks: [latest], projects: [], sections: [], areas: [], settings: {} },
+                taskId: latest.id,
+                updates,
+                nowIso: '2026-12-03T00:00:00.000Z',
+                deviceId: 'device-1',
+            });
+            if (!planned.ok) return { success: false, error: planned.error };
+            stored = planned.updatedTask;
+            return { success: true };
+        },
     });
-    return { ...latest, ...written };
+    return stored;
 };
 
 describe('rebaseTaskDraft', () => {

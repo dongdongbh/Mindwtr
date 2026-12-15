@@ -33,19 +33,31 @@ type UseTaskItemSubmitParams = {
     cancelAttachmentSaveBeforeStoreUpdate: () => void;
     settlePersistedAttachmentSave: (attachments: Attachment[]) => void;
     onSubmitInFlightChange?: (inFlight: boolean) => void;
-    onSubmitWrite?: (updates: Partial<Task>) => void;
+    onSubmitWrite?: (stored: Partial<Task>) => void;
+    onDraftSaved?: (saved: Task) => void;
 };
 
 
-const saveDraftOnLatest = async (id: string, base: Task, patch: Partial<Task>, beforeWrite?: (updates: Partial<Task>) => void) => {
+const storedValuesOf = (task: Task, updates: Partial<Task>): Partial<Task> => Object.fromEntries(
+    Object.keys(updates).map((field) => [field, task[field as keyof Task]]),
+) as Partial<Task>;
+
+const saveDraftOnLatest = async (
+    id: string,
+    base: Task,
+    patch: Partial<Task>,
+    beforeWrite?: () => void,
+    afterWrite?: (stored: Partial<Task>) => void,
+) => {
     let saved: Task | undefined;
     const result = await saveTaskDraftOntoLatest(id, base, patch, {
         write: async (taskId, updates): Promise<StoreActionResult> => {
-            beforeWrite?.(updates);
+            beforeWrite?.();
             const written = Object.keys(updates).length > 0
                 ? await useTaskStore.getState().updateTask(taskId, updates)
                 : { success: true, id: taskId };
             saved = useTaskStore.getState()._tasksById.get(taskId);
+            if (saved) afterWrite?.(storedValuesOf(saved, updates));
             return written;
         },
     });
@@ -80,6 +92,7 @@ export function useTaskItemSubmit({
     settlePersistedAttachmentSave,
     onSubmitInFlightChange,
     onSubmitWrite,
+    onDraftSaved,
 }: UseTaskItemSubmitParams) {
     const trackInboxCompletion = useInboxCompletion();
 
@@ -134,11 +147,10 @@ export function useTaskItemSubmit({
                 }
                 let outcome: Awaited<ReturnType<typeof saveDraftOnLatest>>;
                 try {
-                    outcome = await saveDraftOnLatest(task.id, base, patch, (updates) => {
+                    outcome = await saveDraftOnLatest(task.id, base, patch, () => {
                         if (!isCurrent()) throw new Error('attachments.webUploadChanged');
                         retainWebAttachmentsBeforeStore?.(preparedAttachments ?? []);
-                        onSubmitWrite?.(updates);
-                    });
+                    }, onSubmitWrite);
                 } catch (error) {
                     if (!isCurrent()) return;
                     const message = webAttachmentUploadMessage(error, t);
@@ -168,11 +180,13 @@ export function useTaskItemSubmit({
                 }
                 const changedDuringSave = latestRef.current.draft !== latest.draft
                     || latestRef.current.editAttachments !== latest.editAttachments;
-                if (!options?.keepEditing && !changedDuringSave) {
+                if (!changedDuringSave && !options?.keepEditing) {
                     setIsEditing(false);
                     if (editingTaskId === task.id) {
                         setEditingTaskId(null);
                     }
+                } else if (!changedDuringSave && saved) {
+                    onDraftSaved?.(saved);
                 }
                 return result;
             };
@@ -212,5 +226,6 @@ export function useTaskItemSubmit({
         trackInboxCompletion,
         onSubmitInFlightChange,
         onSubmitWrite,
+        onDraftSaved,
     ]);
 }

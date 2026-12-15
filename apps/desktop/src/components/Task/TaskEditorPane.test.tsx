@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { useTaskStore, type StoreActionResult, type Task } from '@mindwtr/core';
+import { planAppDataTaskUpdate, useTaskStore, type StoreActionResult, type Task } from '@mindwtr/core';
 
 import { TaskItem } from '../TaskItem';
 import { LanguageProvider } from '../../contexts/language-context';
@@ -130,6 +130,38 @@ describe('TaskEditorPane', () => {
         fireEvent.click(within(notice).getByRole('button', { name: 'Use new value: Title' }));
         await waitFor(() => expect(within(editor).getByRole('combobox', { name: 'Title' })).toHaveValue('Their title'));
         expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled();
+    });
+
+    it('saving a recurrence change does not report it as changed outside the editor', async () => {
+        updateTask.mockImplementation(async (id: string, updates: Partial<Task>): Promise<StoreActionResult> => {
+            const state = useTaskStore.getState();
+            const planned = planAppDataTaskUpdate({
+                data: { tasks: state._allTasks, projects: [], sections: [], areas: [], settings: {} },
+                taskId: id,
+                updates,
+                nowIso: '2026-12-03T00:00:00.000Z',
+                deviceId: 'device-1',
+            });
+            if (!planned.ok) return { success: false, error: planned.error };
+            useTaskStore.setState((current) => ({
+                _allTasks: current._allTasks.map((candidate) => candidate.id === id ? planned.updatedTask : candidate),
+            }));
+            return { success: true, id };
+        });
+        act(() => {
+            useTaskStore.setState({ _allTasks: [{ ...task, recurrence: { rule: 'daily', strategy: 'strict' } }] });
+        });
+        const { editor } = openPane();
+        fireEvent.click(within(editor).getByRole('button', { name: /^Recurrence/ }));
+        const popover = within(document.querySelector<HTMLElement>('[data-task-editor-popover="recurrence"]')!);
+        fireEvent.click(popover.getByRole('button', { name: /daily/i }));
+        fireEvent.change(popover.getByRole('combobox', { name: 'Recurrence' }), { target: { value: 'weekly' } });
+        fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(updateTask).toHaveBeenCalled());
+        await waitFor(() => expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled());
+        expect(within(editor).queryByTestId('task-editor-conflicts')).toBeNull();
+        expect(useTaskStore.getState()._allTasks[0].recurrence).toMatchObject({ rule: 'weekly' });
     });
 
     it('closes when the task is deleted elsewhere', async () => {
