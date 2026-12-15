@@ -122,6 +122,7 @@ export type NativeSyncBindings = {
 
 const IOS_SERVER_ANSWER_WINDOW_MS = 20_000;
 const IOS_REMOTE_WRITE_RETRY_MARGIN_MS = 1_000;
+const IOS_MAX_CONSECUTIVE_LOCAL_WRITE_STOPS = 3;
 const NATIVE_DROPBOX_SEEN_KEY = 'mindwtr-native-dropbox-seen';
 
 
@@ -653,10 +654,11 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
 
     let iosAutomaticController: AutoSyncController | null = null;
     let iosAutomaticBackend: 'webdav' | 'cloud' | 'cloudkit' | 'file' = 'webdav';
-    type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null };
+    type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null; stoppedForLocalWrite: boolean };
     let iosAutomaticFrame: AutomaticFrame | null = null;
     let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
     let iosSyncOwedToLocalWrite = false;
+    let iosConsecutiveLocalWriteStops = 0;
     const hasPendingLocalChange = () => iosSyncOwedToLocalWrite || useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
     let iosChangeSeenAt = iosUploadedChangeAt;
     let iosChangeDueAt: number | null = null;
@@ -716,6 +718,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             const answer = await bindings.performFileSync(syncPathOverride, options);
             if (answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
                 iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                iosConsecutiveLocalWriteStops = 0;
                 if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
             }
             return answer;
@@ -743,8 +746,10 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             }
             succeeded = answer.success;
             requeued = answer.skipped === 'requeued';
-            if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
+            if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged')
+                && !options.activationProbe && !iosAutomaticFrame?.stoppedForLocalWrite) {
                 iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                iosConsecutiveLocalWriteStops = 0;
                 if (hasPendingLocalChange()) try {
                     await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.3.9/sync-uploaded-mark', outcome: 'kept-pending' } });
@@ -840,7 +845,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         iosSyncOwedToLocalWrite = false;
         const retryDueAt = reason === 'change' ? iosRemoteWriteRetryDueAt() : null;
         const remoteWriteRetry = retryDueAt !== null && retryDueAt <= Date.now();
-        const frame: AutomaticFrame = { result: null };
+        const frame: AutomaticFrame = { result: null, stoppedForLocalWrite: false };
         iosAutomaticFrame = frame;
         try {
             const backend = bindings.performFileSync && (await keyValue.get(SYNC_BACKEND_KEY))?.trim() === 'file'
@@ -1144,7 +1149,11 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         performStoredAutomaticSync,
         performStoredManualSync,
         abortForLocalWrite: () => {
-            if (!iosAutomaticFrame || !service.abortMobileSync('lifecycle')) return false;
+            if (!iosAutomaticFrame || iosAutomaticFrame.stoppedForLocalWrite) return false;
+            if (iosConsecutiveLocalWriteStops >= IOS_MAX_CONSECUTIVE_LOCAL_WRITE_STOPS) return false;
+            if (!service.abortMobileSync('local-write')) return false;
+            iosAutomaticFrame.stoppedForLocalWrite = true;
+            iosConsecutiveLocalWriteStops += 1;
             iosSyncOwedToLocalWrite = true;
             return true;
         },

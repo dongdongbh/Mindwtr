@@ -1060,6 +1060,133 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
     }, 30_000);
 
+    it('stops an automatic sync for a local write only before merge and remote write', async () => {
+        resetForTests();
+        const at = '2026-10-07T00:00:00.000Z';
+        const local: AppData = {
+            tasks: [{ id: 'local-checkpoint-1', title: 'Local task to upload', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+            projects: [], sections: [], areas: [], settings: {},
+        };
+        const remote: AppData = {
+            tasks: [{ id: 'remote-checkpoint-1', title: 'Remote task to merge', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+            projects: [], sections: [], areas: [], settings: {},
+        };
+        let releasePut!: () => void;
+        const putHeld = new Promise<void>((resolve) => { releasePut = resolve; });
+        let putReached = false;
+        let putSignal: AbortSignal | null | undefined;
+        let uploadedBody = '';
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = String(input);
+            const method = init?.method ?? 'GET';
+            if (!url.endsWith('/data.json')) {
+                if (method === 'GET' || method === 'HEAD') return new Response('', { status: 404 });
+                return new Response('', { status: 204 });
+            }
+            if (method === 'PUT') {
+                putReached = true;
+                putSignal = init?.signal;
+                uploadedBody = String(init?.body ?? '');
+                await putHeld;
+                return new Response('', { status: 204, headers: { ETag: '"uploaded-1"' } });
+            }
+            return new Response(JSON.stringify(remote), { status: 200, headers: { ETag: '"remote-1"' } });
+        }) as typeof fetch;
+        let releaseSave!: () => void;
+        const saveHeld = new Promise<void>((resolve) => { releaseSave = resolve; });
+        let saveReached = false;
+        const fixture = configured(async () => structuredClone(local));
+        const originalLocalData = fixture.bindings.localData;
+        fixture.bindings.localData = () => ({
+            ...originalLocalData(),
+            saveData: async () => {
+                if (!saveReached) {
+                    saveReached = true;
+                    await saveHeld;
+                }
+            },
+        });
+        const sync = createNativeSync(fixture.bindings);
+        const running = sync.performStoredAutomaticSync('startup');
+        while (!saveReached) await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(sync.abortForLocalWrite()).toBe(false);
+        releaseSave();
+        while (!putReached) await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(sync.abortForLocalWrite()).toBe(false);
+        expect(putSignal?.aborted).toBe(false);
+        releasePut();
+        expect(await running).toEqual({ success: true, skipped: false });
+        expect(uploadedBody).toContain('Local task to upload');
+        expect(uploadedBody).toContain('Remote task to merge');
+        expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+    }, 30_000);
+
+    it('runs the next automatic sync to completion after 3 local-write stops in a row so sync cannot starve', async () => {
+        resetForTests();
+        let now = 10_000_000;
+        spyOn(Date, 'now').mockImplementation(() => now);
+        let releaseGet: (() => void) | null = null;
+        let activeGetSignal: AbortSignal | null | undefined;
+        let getCount = 0;
+        let holdNextGet = true;
+        globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const url = String(input);
+            const method = init?.method ?? 'GET';
+            if (!url.endsWith('/data.json')) {
+                if (method === 'GET' || method === 'HEAD') return new Response('', { status: 404 });
+                return new Response('', { status: 204 });
+            }
+            if (method === 'GET' || method === 'HEAD') {
+                getCount += 1;
+                activeGetSignal = init?.signal;
+                if (holdNextGet) {
+                    await new Promise<void>((resolve, reject) => {
+                        releaseGet = resolve;
+                        const onAbort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+                        if (init?.signal?.aborted) onAbort();
+                        else init?.signal?.addEventListener('abort', onAbort, { once: true });
+                    });
+                }
+            }
+            return new Response(JSON.stringify(data()), { status: 200, headers: { ETag: '"fixture-data"' } });
+        }) as typeof fetch;
+        const fixture = configured();
+        fixture.bindings.serverAnswerWindowMs = 60_000;
+        const sync = createNativeSync(fixture.bindings);
+
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+            const beforeCount = getCount;
+            const running = sync.performStoredAutomaticSync(attempt === 0 ? 'startup' : 'change');
+            while (getCount === beforeCount) await new Promise((resolve) => setTimeout(resolve, 5));
+            expect(sync.abortForLocalWrite()).toBe(true);
+            expect(sync.abortForLocalWrite()).toBe(false);
+            expect(await running).toEqual({ success: true, skipped: false });
+            expect(sync.syncChangeObservation()).toEqual({ pending: true });
+            const owed = sync.syncChangeSchedule(true);
+            expect(owed.delayMs).toEqual(expect.any(Number));
+            now += Math.max((owed.delayMs ?? 0) + 1, 60_000);
+        }
+
+        const fourthBefore = getCount;
+        const fourth = sync.performStoredAutomaticSync('change');
+        while (getCount === fourthBefore) await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(sync.abortForLocalWrite()).toBe(false);
+        expect(activeGetSignal?.aborted).toBe(false);
+        holdNextGet = false;
+        releaseGet!();
+        expect(await fourth).toEqual({ success: true, skipped: false });
+        expect(sync.syncChangeObservation()).toEqual({ pending: false });
+        expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+
+        now += 10 * 60_000;
+        holdNextGet = true;
+        const fifthBefore = getCount;
+        const fifth = sync.performStoredAutomaticSync('resume');
+        while (getCount === fifthBefore) await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(sync.abortForLocalWrite()).toBe(true);
+        expect(await fifth).toEqual({ success: true, skipped: false });
+    }, 30_000);
+
     it('keeps a slow automatic sync running once the server has answered', async () => {
         resetForTests();
         let answered = 0;
