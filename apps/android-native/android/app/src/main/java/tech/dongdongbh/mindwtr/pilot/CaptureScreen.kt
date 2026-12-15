@@ -765,7 +765,7 @@ private fun InboxViewModel.LinesConfirm(model: InboxViewModel, confirm: JSONObje
     val c = LocalTheme.current.colors
     PickerCard(confirm.getString("title"), this::cancelCaptureLines) {
         Text(confirm.getString("message"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 
             val canCreate = writable && !busy && (failedAction == null || failedAction == capture?.pending)
             DialogAction(confirm.getString("cancelLabel"), c.secondaryText, !locked, this@LinesConfirm::cancelCaptureLines)

@@ -219,7 +219,7 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
         modal.confirm?.let { confirm ->
             PickerCard(confirm.getString("title"), { if (!locked) cancelLines() }) {
                 Text(confirm.getString("message"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DialogAction(confirm.getString("cancelLabel"), c.secondaryText, !locked) { cancelLines() }
                     DialogAction(confirm.getString("oneTaskLabel"), c.tint, canSave && modal.pending == null) { createOneTask() }
                     DialogAction(confirm.getString("confirmLabel"), c.tint, canSave) { createLines() }
