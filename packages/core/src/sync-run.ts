@@ -1155,9 +1155,22 @@ class SharedSyncRunMachine {
     }
 
     private rememberRemoteForCompare(data: AppData | null): void {
-        this.state.remoteDataForCompare = data ? purgeExpiredTombstones(data, this.nowIso()).data : null;
-        if (data && this.backend === 'cloudkit') this.logCloudKitBoardOrder(data);
-        if (data) this.logWaitingSince(data);
+        if (!data) {
+            this.state.remoteDataForCompare = null;
+            return;
+        }
+        const purged = purgeExpiredTombstones(data, this.nowIso());
+        const removedAny = purged.removedTaskTombstones > 0
+            || purged.removedProjectTombstones > 0
+            || purged.removedSectionTombstones > 0
+            || purged.removedAreaTombstones > 0
+            || purged.removedPersonTombstones > 0
+            || purged.removedAttachmentTombstones > 0
+            || purged.removedSavedFilterTombstones > 0
+            || purged.removedPendingRemoteDeletes > 0;
+        this.state.remoteDataForCompare = removedAny ? purged.data : data;
+        if (this.backend === 'cloudkit') this.logCloudKitBoardOrder(data);
+        this.logWaitingSince(data);
     }
 
     private logWaitingSince(data: AppData): void {
@@ -1305,17 +1318,26 @@ class SharedSyncRunMachine {
             assertNoPendingAttachmentUploads(data);
         }
         const previousRemoteData = state.remoteDataForCompare;
-        const remoteDocument = keepRemoteAIProviderForm(toRemoteSyncDocument(data), previousRemoteData);
+        const sanitized = toRemoteSyncDocument(data);
+        const remoteDocument = keepRemoteAIProviderForm(sanitized, previousRemoteData);
+        const outgoingForStable = remoteDocument === sanitized ? data : remoteDocument;
         const remoteNeedsTombstoneCompaction = state.remoteDataForCompare
             ? hasUncompactedPurgedTombstones(state.remoteDataForCompare)
             : false;
+        let outgoingMatchesPrevious = false;
         if (!this.options.activationProbe
             && previousRemoteData
             && !remoteNeedsTombstoneCompaction
             && !state.remoteLegacyAttachmentsChanged
-            && this.requireIo().requiresRemoteRepair?.() !== true
-
-            && (await this.stableDocument(previousRemoteData)).json === (await this.stableDocument(remoteDocument)).json) {
+            && this.requireIo().requiresRemoteRepair?.() !== true) {
+            const previousEntry = await this.stableDocument(previousRemoteData);
+            const outgoingEntry = await this.stableDocument(outgoingForStable);
+            if (remoteDocument === sanitized && !this.stableDocuments.has(remoteDocument)) {
+                this.stableDocuments.set(remoteDocument, outgoingEntry);
+            }
+            outgoingMatchesPrevious = previousEntry.json === outgoingEntry.json;
+        }
+        if (outgoingMatchesPrevious) {
             if (this.backend !== 'cloudkit') {
                 this.notifier.tracePayload?.('remote-write-skipped-unchanged', remoteDocument, { backend: this.backend });
             }
@@ -1519,11 +1541,26 @@ class SharedSyncRunMachine {
         if (hasUncompactedPurgedTombstones(remoteData)) return null;
 
 
-        const localFingerprint = await this.localDocumentFingerprint(localData);
-        const remoteFingerprint = await this.documentFingerprint(remoteData);
-        if (localFingerprint !== remoteFingerprint
-            && await this.documentFingerprint(keepRemoteAIProviderForm(localData, remoteData)) !== remoteFingerprint) return null;
+        const localEntry = await this.stableDocument(localData);
+        const remoteEntry = await this.stableDocument(remoteData);
+        let matched = localEntry.json === remoteEntry.json;
+        if (!matched) {
+            const aiAdjustedLocal = keepRemoteAIProviderForm(localData, remoteData);
+            if (aiAdjustedLocal !== localData) {
+                matched = (await this.stableDocument(aiAdjustedLocal)).json === remoteEntry.json;
+            }
+        }
+        if (!matched) {
+            this.notifier.logInfo('Sync read check compared stable JSON directly', {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: this.backend,
+                outcome: 'changed',
+                hashed: 'false',
+            });
+            return null;
+        }
 
+        const hadLocalFingerprint = this.state.localDocumentFingerprint?.data === localData;
         const fastStateSaved = await this.recordFastSyncState(localData, { allowRemoteFingerprintRead: false });
         if (fastStateSaved && this.backend === 'webdav') {
             this.notifier.logInfo('Sync read check saved the WebDAV fast-check state', {
@@ -1532,7 +1569,20 @@ class SharedSyncRunMachine {
             });
         }
         await this.persistUnchangedSyncStatus();
-        this.publishIdleCycleSnapshot(localData, localFingerprint);
+        if (this.canPublishIdleCycleSnapshot()) {
+            const scope = this.state.fastSyncScope;
+            const hasFastState = fastStateSaved || (scope !== null && await this.readFastSyncState(scope) !== null);
+            if (hasFastState) {
+                this.publishIdleCycleSnapshot(localData, await this.localDocumentFingerprint(localData));
+            }
+        }
+        const hashed = !hadLocalFingerprint && this.state.localDocumentFingerprint?.data === localData;
+        this.notifier.logInfo('Sync read check compared stable JSON directly', {
+            releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+            backend: this.backend,
+            outcome: 'unchanged',
+            hashed: hashed ? 'true' : 'false',
+        });
         this.state.readCheckRemoteData = undefined;
         this.notifier.logInfo('Sync read check found no changes', { backend: this.backend });
         this.logUnchangedCycleSkips('read');
@@ -1636,12 +1686,18 @@ class SharedSyncRunMachine {
     }
 
 
-    private publishIdleCycleSnapshot(data: AppData, fingerprint: string): void {
+    private canPublishIdleCycleSnapshot(): boolean {
         const scope = this.state.fastSyncScope;
-        if (!this.policy.carryIdleCycleSnapshot) return;
-        if (!scope || this.options.activationProbe) return;
-        if (!this.state.localSnapshotMatchesDisk || this.state.wroteLocal) return;
-        if (this.store.getLastDataChangeAt() !== this.state.localSnapshotChangeAt) return;
+        if (!this.policy.carryIdleCycleSnapshot) return false;
+        if (!scope || this.options.activationProbe) return false;
+        if (!this.state.localSnapshotMatchesDisk || this.state.wroteLocal) return false;
+        if (this.store.getLastDataChangeAt() !== this.state.localSnapshotChangeAt) return false;
+        return true;
+    }
+
+    private publishIdleCycleSnapshot(data: AppData, fingerprint: string): void {
+        if (!this.canPublishIdleCycleSnapshot()) return;
+        const scope = this.state.fastSyncScope!;
         idleCycleSnapshot = {
             scope,
             changeAt: this.state.localSnapshotChangeAt,

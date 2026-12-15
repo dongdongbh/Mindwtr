@@ -325,6 +325,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'writer',
     'rule', 'monthCount',
     'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved',
+    'hashed',
 ];
 
 describe('release diagnostics field names', () => {
@@ -502,6 +503,16 @@ describe('release diagnostics field names', () => {
             reason: 'nvidia-kms-ready',
             modeset: 'true',
             nvidiaMajor: '620',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves the read-check direct stable JSON comparison receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+            backend: 'webdav',
+            outcome: 'unchanged',
+            hashed: 'false',
         };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });

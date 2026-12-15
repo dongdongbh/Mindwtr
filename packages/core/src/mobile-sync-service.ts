@@ -532,12 +532,21 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
 
   const redactSyncStatus = <T extends Partial<Pick<AppData['settings'], 'lastSyncError' | 'lastSyncHistory'>>>(settings: T): T => {
     if (cycleSecrets.size === 0) return settings;
-    const next = { ...settings };
-    if (typeof next.lastSyncError === 'string') next.lastSyncError = redactFailure(next.lastSyncError);
-    if (Array.isArray(next.lastSyncHistory)) {
-      next.lastSyncHistory = next.lastSyncHistory.map((entry) => (typeof entry?.error === 'string' ? { ...entry, error: redactFailure(entry.error) } : entry));
-    }
-    return next;
+    const lastSyncError = typeof settings.lastSyncError === 'string'
+      ? redactFailure(settings.lastSyncError)
+      : settings.lastSyncError;
+    let historyChanged = false;
+    const lastSyncHistory = Array.isArray(settings.lastSyncHistory)
+      ? settings.lastSyncHistory.map((entry) => {
+        if (typeof entry?.error !== 'string') return entry;
+        const redactedError = redactFailure(entry.error);
+        if (redactedError === entry.error) return entry;
+        historyChanged = true;
+        return { ...entry, error: redactedError };
+      })
+      : settings.lastSyncHistory;
+    if (lastSyncError === settings.lastSyncError && !historyChanged) return settings;
+    return { ...settings, lastSyncError, lastSyncHistory };
   };
   const redactSyncData = (data: AppData): AppData => {
     const settings = data?.settings ? redactSyncStatus(data.settings) : data?.settings;

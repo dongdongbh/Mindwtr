@@ -6315,3 +6315,157 @@ describe('WebDAV read check keeps the read ETag for the fast check', () => {
         expect(transport.webdavHead).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('read check compares stable JSON directly and reuses builds', () => {
+    const DAV_URL = 'https://dav.example.com/mindwtr/data.json';
+
+    const countSections = async <T>(work: () => Promise<T>): Promise<{ result: T; counts: Record<string, number> }> => {
+        const counts: Record<string, number> = {};
+        const target = globalThis as { __mindwtrTraceSection?: (name: string) => void };
+        const previous = target.__mindwtrTraceSection;
+        target.__mindwtrTraceSection = (name: string) => {
+            if (name) counts[name] = (counts[name] ?? 0) + 1;
+        };
+        try {
+            const result = await work();
+            return { result, counts };
+        } finally {
+            target.__mindwtrTraceSection = previous;
+        }
+    };
+
+    const makeWebdavHarness = (
+        etag: string | null,
+        local = createData([createTask('t-1', 'Task')]),
+        remote = createData([createTask('t-1', 'Task')]),
+        policy: Partial<SyncRunPolicy> = {},
+    ) => {
+        const server = { doc: cloneAppData(toRemoteSyncDocument(remote)), etag };
+        const transport = {
+            webdavGet: vi.fn(async () => ({ data: cloneAppData(server.doc), exists: true, strongEtag: server.etag })),
+            webdavHead: vi.fn(async () => ({
+                exists: true,
+                fingerprint: server.etag ? `webdav:v1:etag=${server.etag}` : 'webdav:v1:mtime=Mon, 01 Jun 2026 00:00:00 GMT:len=42',
+            })),
+            webdavPut: vi.fn(async (data: AppData) => {
+                server.doc = cloneAppData(data);
+                server.etag = '"doc-put"';
+                return { etag: server.etag };
+            }),
+        } as unknown as SyncTransport;
+        const io = createSyncBackendIO({ backend: 'webdav', cloudProvider: 'selfhosted', webdav: { url: DAV_URL }, dropboxRev: null }, transport);
+        return {
+            ...createHarness({
+                local,
+                remote: null,
+                backend: 'webdav',
+                fastSyncScope: 'webdav-scope',
+                io,
+                policy: { enableReadCheckSkip: true, ...policy },
+            }),
+            server,
+            transport,
+        };
+    };
+
+    it('a mismatching read check skips hashing completely and reuses stable JSON in write and fast-state save', async () => {
+        const local = createData([createTask('t-1', 'Task'), createTask('t-2', 'Local change')]);
+        const remote = createData([createTask('t-1', 'Task')]);
+        const { run, harness } = makeWebdavHarness('"doc-v1"', local, remote);
+
+        const { result, counts } = await countSections(() => run({ manual: true }));
+
+        expect(result.skipped).toBeUndefined();
+        expect(counts['sync:fingerprint'] ?? 0).toBe(1);
+        expect(counts['sync:stableJson'] ?? 0).toBe(3);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check compared stable JSON directly',
+            extra: {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: 'webdav',
+                outcome: 'changed',
+                hashed: 'false',
+            },
+        });
+    });
+
+    it('a matching cold read check with a strong ETag hashes only once when saving fast-check state', async () => {
+        const { run, harness } = makeWebdavHarness('"doc-v1"');
+
+        const { result, counts } = await countSections(() => run({ manual: true }));
+
+        expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(counts['sync:fingerprint'] ?? 0).toBe(1);
+        expect(counts['sync:stableJson'] ?? 0).toBe(2);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check compared stable JSON directly',
+            extra: {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: 'webdav',
+                outcome: 'unchanged',
+                hashed: 'true',
+            },
+        });
+    });
+
+    it('a matching warm manual read check with a carried idle snapshot hashes zero times', async () => {
+        const { run, harness } = makeWebdavHarness('"doc-v1"', undefined, undefined, { carryIdleCycleSnapshot: true });
+
+        expect(await run({ manual: true })).toMatchObject({ success: true, skipped: 'unchanged' });
+        harness.infos.length = 0;
+
+        const { result, counts } = await countSections(() => run({ manual: true }));
+
+        expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(counts['sync:fingerprint'] ?? 0).toBe(0);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check compared stable JSON directly',
+            extra: {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: 'webdav',
+                outcome: 'unchanged',
+                hashed: 'false',
+            },
+        });
+    });
+
+    it('a matching read check with no strong ETag and no saved fast state hashes zero times', async () => {
+        const { run, harness } = makeWebdavHarness(null, undefined, undefined, { carryIdleCycleSnapshot: true });
+
+        const { result, counts } = await countSections(() => run({ manual: true }));
+
+        expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(counts['sync:fingerprint'] ?? 0).toBe(0);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check compared stable JSON directly',
+            extra: {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: 'webdav',
+                outcome: 'unchanged',
+                hashed: 'false',
+            },
+        });
+    });
+
+    it('still skips unchanged when only AI provider form differs between local and remote', async () => {
+        const local = createData([createTask('t-1', 'Task')]);
+        local.settings.ai = { enabled: true, provider: 'openai-compatible', baseUrl: 'http://localhost:11434/v1', model: 'llama3.2' };
+        const remote = createData([createTask('t-1', 'Task')]);
+        remote.settings.ai = { enabled: true, model: 'llama3.2' };
+        const { run, harness } = makeWebdavHarness('"doc-v1"', local, remote);
+
+        const { result, counts } = await countSections(() => run({ manual: true }));
+
+        expect(result).toMatchObject({ success: true, skipped: 'unchanged' });
+        expect(counts['sync:fingerprint'] ?? 0).toBe(1);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync read check compared stable JSON directly',
+            extra: {
+                releaseCheck: 'v1.4.1/sync-read-check-json-compare',
+                backend: 'webdav',
+                outcome: 'unchanged',
+                hashed: 'true',
+            },
+        });
+    });
+});
