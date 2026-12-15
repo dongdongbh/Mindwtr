@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -52,5 +53,14 @@ class FocusRowEmphasisTest {
         assertEquals(eink.colors.taskItemBg, eink.focusRowBg)
         assertEquals(2.dp, eink.focusRowBorderWidth)
         assertEquals(Color.Black, eink.colors.tint)
+    }
+
+    @Test fun starredRowsDropEmphasisInTodaysFocusSectionAndKeepItInOtherFocusSections() {
+        assertFalse(focusRowEmphasized("focus", isFocusedToday = true))
+        assertFalse(focusRowEmphasized("focus", isFocusedToday = false))
+        for (section in listOf("schedule", "reviewDue", "next", "upcoming")) {
+            assertTrue(section, focusRowEmphasized(section, isFocusedToday = true))
+            assertFalse(section, focusRowEmphasized(section, isFocusedToday = false))
+        }
     }
 }

@@ -1138,7 +1138,7 @@ private struct FocusSurface: View {
                                     let groupID = laterToday ? "focus:schedule:later-today" : rowGroup?.text("id")
                                     let collapsed = groupID.map { (model.collapsedFocusGroups[key] ?? []).contains($0) } ?? false
                                     if !collapsed {
-                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: NativeFocusRowEmphasis.highlights(row: row),
+                                        FocusTaskRow(model: model, row: row, palette: palette, showDetails: model.focusShowDetails, focusHighlight: NativeFocusRowEmphasis.highlights(row: row, sectionKey: key),
                                                      reviewMenuLabel: key == "reviewDue" ? model.focusReviewMenus[row.text("id")]?.objects("options").first?.text("label") ?? "" : "",
                                                      openReviewMenu: { focusReviewMenuTaskID = row.text("id") }).equatable()
                                             .padding(.leading, section.objects("groups").isEmpty ? 0 : 25)

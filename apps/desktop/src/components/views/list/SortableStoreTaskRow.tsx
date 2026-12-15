@@ -6,9 +6,8 @@ import { StoreTaskItem, type StoreTaskItemProps } from './StoreTaskItem';
 
 export function SortableStoreTaskRow({
     dragAriaLabel,
-    focusRow = false,
     ...storeTaskItemProps
-}: StoreTaskItemProps & { dragAriaLabel: string; focusRow?: boolean }) {
+}: StoreTaskItemProps & { dragAriaLabel: string }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
         id: storeTaskItemProps.taskId,
     });
@@ -19,7 +18,7 @@ export function SortableStoreTaskRow({
     };
 
     return (
-        <div ref={setNodeRef} style={style} data-focus-row={focusRow || undefined} className="rounded-lg">
+        <div ref={setNodeRef} style={style}>
             <StoreTaskItem
                 {...storeTaskItemProps}
                 dragHandle={(

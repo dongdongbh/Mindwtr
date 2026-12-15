@@ -20,10 +20,18 @@ final class NativeFocusRowEmphasisTests: XCTestCase {
         XCTAssertEqual(NativeFocusRowEmphasis.tintOpacity(preset: "catppuccin-macchiato", dark: true, increasedContrast: false), 0.06)
     }
 
-    func testAStarredRowIsHighlightedInEveryFocusSectionAndOtherRowsStayPlain() {
-        XCTAssertTrue(NativeFocusRowEmphasis.highlights(row: ["id": "a", "isFocusedToday": true]))
-        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: ["id": "b", "isFocusedToday": false]))
-        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: ["id": "c"]))
+    func testStarredRowsDropTheHighlightInTodaysFocusAndKeepItInOtherFocusSections() {
+        let starred: [String: Any] = ["id": "a", "isFocusedToday": true]
+        let plain: [String: Any] = ["id": "b", "isFocusedToday": false]
+        let unmarked: [String: Any] = ["id": "c"]
+
+        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: starred, sectionKey: "focus"))
+        XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: plain, sectionKey: "focus"))
+        for sectionKey in ["schedule", "reviewDue", "next", "upcoming"] {
+            XCTAssertTrue(NativeFocusRowEmphasis.highlights(row: starred, sectionKey: sectionKey), sectionKey)
+            XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: plain, sectionKey: sectionKey), sectionKey)
+            XCTAssertFalse(NativeFocusRowEmphasis.highlights(row: unmarked, sectionKey: sectionKey), sectionKey)
+        }
     }
 
     func testEinkAndIncreasedContrastDrawNoTintAndATwoPointBorder() {

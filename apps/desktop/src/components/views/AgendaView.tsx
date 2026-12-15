@@ -1261,24 +1261,22 @@ export function AgendaView() {
             onDragEnd={handleFocusDragEnd}
         >
             <SortableContext items={liveSections.focusedTasks.map((task) => task.id)} strategy={verticalListSortingStrategy}>
-                <div className="space-y-2">
+                <div className="divide-y divide-border/30">
                     {focusedTasks.map(task => (recentlyCompletedById.has(task.id) ? (
-                        <div key={task.id} data-focus-row className="rounded-lg">
-                            <StoreTaskItem
-                                taskId={task.id}
-                                buildFocusToggle={buildFocusToggle}
-                                showProjectBadgeInActions={false}
-                                relativeScheduleDates
-                                compactMetaEnabled={showListDetails}
-                                recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                                dragHandle={<span aria-hidden="true" className="block h-6 w-6" />}
-                            />
-                        </div>
+                        <StoreTaskItem
+                            key={task.id}
+                            taskId={task.id}
+                            buildFocusToggle={buildFocusToggle}
+                            showProjectBadgeInActions={false}
+                            relativeScheduleDates
+                            compactMetaEnabled={showListDetails}
+                            recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                            dragHandle={<span aria-hidden="true" className="block h-6 w-6" />}
+                        />
                     ) : (
                         <SortableStoreTaskRow
                             key={task.id}
                             taskId={task.id}
-                            focusRow
                             dragAriaLabel={focusDragAriaLabel}
                             onToggleSelectId={toggleMultiSelect}
                             buildFocusToggle={buildFocusToggle}
@@ -1299,22 +1297,21 @@ export function AgendaView() {
             </DragOverlay>
         </DndContext>
     ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border/30">
             {focusedTasks.map(task => (
-                <div key={task.id} data-focus-row className="rounded-lg">
-                    <StoreTaskItem
-                        taskId={task.id}
-                        selectionMode={selectionMode}
-                        isMultiSelected={multiSelectedIds.has(task.id)}
-                        onToggleSelectId={toggleMultiSelect}
-                        buildFocusToggle={buildFocusToggle}
-                        showProjectBadgeInActions={false}
-                        relativeScheduleDates
-                        compactMetaEnabled={showListDetails}
-                        enableDoubleClickEdit
-                        recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
-                    />
-                </div>
+                <StoreTaskItem
+                    key={task.id}
+                    taskId={task.id}
+                    selectionMode={selectionMode}
+                    isMultiSelected={multiSelectedIds.has(task.id)}
+                    onToggleSelectId={toggleMultiSelect}
+                    buildFocusToggle={buildFocusToggle}
+                    showProjectBadgeInActions={false}
+                    relativeScheduleDates
+                    compactMetaEnabled={showListDetails}
+                    enableDoubleClickEdit
+                    recentlyCompletedFrom={recentlyCompletedById.get(task.id)}
+                />
             ))}
         </div>
     );

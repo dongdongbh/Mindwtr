@@ -2187,6 +2187,7 @@ assert.match(activity, /Screen\.Focus -> FocusList\(model, Modifier\.fillMaxSize
 assert.match(rowUi, /fun TaskRowItem\(\s*model: InboxViewModel, task: TaskRow, status: RowStatus = RowStatus\.Hidden, star: RowStar = RowStar\.Hidden,/);
 
 assert.match(focusUi, /item\(key = "\$\{section\.key\}:\$\{group\}:\$\{task\.id\}"\) \{\s*Box\(Modifier\.padding\(bottom = 8\.dp\)\) \{ GroupedRow\(grouped\) \{\s*TaskRowItem\(model, task,/);
+assert.match(focusUi, /focusHighlight = focusRowEmphasized\(section\.key, task\.isFocusedToday\)/, 'rows inside Today\'s Focus drop the starred tint while other Focus sections keep it (#1689)');
 
 assert.match(focusUi, /if \(section\.total == 0\) continue/);
 assert.match(focusUi, /if \(reviewCount > 0\) \{/);

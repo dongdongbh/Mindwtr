@@ -48,6 +48,9 @@ import kotlinx.coroutines.delay
 import org.json.JSONObject
 
 
+internal fun focusRowEmphasized(sectionKey: String, isFocusedToday: Boolean): Boolean =
+    sectionKey != "focus" && isFocusedToday
+
 data class FocusSection(val key: String, val title: String, val total: Int, val rows: List<TaskRow>,
                         val rowTotal: Int = total, val groups: List<JSONObject> = emptyList(),
                         val countLabel: String = total.toString(), val hiddenByAreaLabel: String? = null, val keepsOpen: Boolean = false)
@@ -215,7 +218,7 @@ fun FocusList(model: InboxViewModel, modifier: Modifier) {
                         item(key = "${section.key}:${group}:${task.id}") {
                             Box(Modifier.padding(bottom = 8.dp)) { GroupedRow(grouped) {
                                 TaskRowItem(model, task, status = if (section.key == "reviewDue") RowStatus.Icon else RowStatus.Hidden,
-                                    star = RowStar.Shown, starBlocked = task.focusBlockedLabel, focusHighlight = true,
+                                    star = RowStar.Shown, starBlocked = task.focusBlockedLabel, focusHighlight = focusRowEmphasized(section.key, task.isFocusedToday),
                                     details = focusView.showDetails, actions = focusRowActions(rowMenus, task, section.key == "reviewDue") { rowMenu = it })
                             } }
                         }

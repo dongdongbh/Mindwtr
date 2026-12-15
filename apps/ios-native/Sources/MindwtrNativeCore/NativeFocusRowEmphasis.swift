@@ -1,8 +1,8 @@
 import Foundation
 
 public enum NativeFocusRowEmphasis {
-    public static func highlights(row: [String: Any]) -> Bool {
-        row["isFocusedToday"] as? Bool ?? false
+    public static func highlights(row: [String: Any], sectionKey: String) -> Bool {
+        sectionKey != "focus" && (row["isFocusedToday"] as? Bool ?? false)
     }
 
     public static func tintOpacity(preset: String, dark: Bool, increasedContrast: Bool) -> Double {

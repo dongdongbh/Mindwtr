@@ -230,20 +230,28 @@ describe('AgendaView', () => {
         expect(getByText('Checklist item')).toBeInTheDocument();
     });
 
-    it('marks every starred Focus row so it reads as one highlighted group, and leaves other rows plain (#1302)', () => {
+    it('drops the starred tint inside Todays Focus while keeping each row star and the tint in other Focus sections (#1689)', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(nowIso));
         setAgendaTasks([
             makeAgendaTask('star-1', 'First starred', { isFocusedToday: true }),
             makeAgendaTask('star-2', 'Second starred', { isFocusedToday: true }),
+            makeAgendaTask('starred-later', 'Starred for later', { isFocusedToday: true, startTime: '2026-03-03' }),
             makeAgendaTask('plain-next', 'Plain next action'),
         ]);
-        const { getByTestId, getByText } = renderAgenda();
+        const { getByRole, getByTestId, getByText } = renderAgenda();
 
-        const marked = [...getByTestId('todays-focus-section').querySelectorAll('[data-focus-row]')];
-        expect(marked.map((row) => row.textContent)).toEqual([
-            expect.stringContaining('First starred'),
-            expect.stringContaining('Second starred'),
-        ]);
+        const focusSection = getByTestId('todays-focus-section');
+        expect(focusSection.querySelectorAll('[data-focus-row]')).toHaveLength(0);
+        expect(focusSection.querySelectorAll('[data-task-id]')).toHaveLength(2);
+        expect(getByText('First starred').closest('[data-focus-row]')).toBeNull();
+        expect(getByText('Second starred').closest('[data-focus-row]')).toBeNull();
+        expect(getByText('First starred').closest('[data-task-id]')?.querySelector('button[aria-label="Remove from focus"]')).not.toBeNull();
+        expect(getByText('Starred for later').closest('[data-focus-row]')).not.toBeNull();
         expect(getByText('Plain next action').closest('[data-focus-row]')).toBeNull();
+
+        fireEvent.click(getByRole('button', { name: 'Select' }));
+        expect(getByTestId('todays-focus-section').querySelectorAll('[data-focus-row]')).toHaveLength(0);
     });
 
     it('keeps tasks completed in Focus in their sections, checked and dimmed, until Focus is left (#1302)', async () => {
