@@ -447,6 +447,7 @@ class CoreHost(
         bridge.setProperty("secretCall", guarded { args -> io.secret(args[0] as String) })
 
         bridge.setProperty("cryptoCall", guarded { args -> io.crypto(args[0] as String) })
+        bridge.setProperty("hashStableSyncJson", guarded { args -> StableSyncJsonHash.hash(args[0] as String) })
         bridge.setProperty("ioNext", guarded { _ -> io.next() })
         bridge.setProperty("ioBody", guarded { _ -> io.body() })
 

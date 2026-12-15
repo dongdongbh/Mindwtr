@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
     areSyncPayloadsEqual,
     assertNoPendingAttachmentUploads,
@@ -7,12 +7,16 @@ import {
     computeStableValueFingerprint,
     computeSyncPayloadFingerprint,
     findPendingAttachmentUploads,
+    fingerprintStableSyncJson,
+    fingerprintStableSyncJsonPass,
     hasPendingSyncSideEffects,
     normalizeCloudUrl,
     normalizeWebdavUrl,
     sanitizeAppDataForRemote,
     toStableSyncJson,
 } from './sync-helpers';
+import { setLogger, type LogPayload } from './logger';
+import { runToEnd } from './cooperative';
 import { GTD_SYNCED_FIELD_KEYS, type GtdSyncedFieldKey } from './settings-options';
 import { mergeSettingsForSync } from './sync-merge-settings';
 import { toRemoteSyncDocument } from './sync-document';
@@ -1255,5 +1259,72 @@ describe('device-local AI endpoint fields', () => {
             openAIExtraBodyParams: { x: 1 },
             speechToText: { enabled: true, baseUrl: 'https://other-host.example/v1' },
         }));
+    });
+});
+
+describe('native stable sync JSON hash bridge and JS fallback', () => {
+    const GOLDEN_HASH_CASES: ReadonlyArray<readonly [string, string, string]> = [
+        ['empty', '', '811c9dc59e3779b9'],
+        ['single-a', 'a', 'e40c292cf89b99aa'],
+        ['empty-obj', '{}', '5465b825fabc98ff'],
+        ['empty-doc', '{"areas":[],"people":[],"projects":[],"sections":[],"settings":{},"tasks":[]}', 'f5d77c4565f9d4de'],
+        ['bmp-non-ascii', 'é中文日本語한국어—€', '9e07bc9e49d3b772'],
+        ['emoji-surrogates', '😀🚀👩🏽‍💻', 'e3df9da7779ab91f'],
+        ['controls-and-seps', '\u0000\u0001\u001f\n\r\t"\\\u2028\u2029', '45480068df76f337'],
+        ['high-bmp', '\ufffe\uffff', '3e7c963a7fdc6648'],
+        ['lone-surrogates', '\ud800\udfff', 'f7241ea0e172ad08'],
+        ['long-unicode', 'abcé😀'.repeat(20000), '3f36db0512638c96'],
+    ];
+
+    it('produces the exact golden stable-v2 fingerprints in JS', () => {
+        for (const [_name, input, digest] of GOLDEN_HASH_CASES) {
+            expect(fingerprintStableSyncJson(input)).toBe(`stable-v2:${input.length}:${digest}`);
+            expect(runToEnd(fingerprintStableSyncJsonPass(input))).toBe(`stable-v2:${input.length}:${digest}`);
+        }
+    });
+
+    it('uses the native hash bridge when present, keeps the stable-v2 prefix, and logs once', () => {
+        const target = globalThis as { __mindwtrHashStableSyncJson?: (value: string) => unknown };
+        const previous = target.__mindwtrHashStableSyncJson;
+        const logs: LogPayload[] = [];
+        setLogger((payload) => logs.push(payload));
+        const nativeHash = vi.fn((value: string) => (
+            GOLDEN_HASH_CASES.find(([, input]) => input === value)?.[2] ?? '0123456789abcdef'
+        ));
+        target.__mindwtrHashStableSyncJson = nativeHash;
+        try {
+            for (const [_name, input, digest] of GOLDEN_HASH_CASES) {
+                expect(fingerprintStableSyncJson(input)).toBe(`stable-v2:${input.length}:${digest}`);
+            }
+            expect(nativeHash).toHaveBeenCalledTimes(GOLDEN_HASH_CASES.length);
+            const receipts = logs.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/native-sync-hash');
+            expect(receipts).toHaveLength(1);
+            expect(receipts[0]).toMatchObject({
+                level: 'info',
+                message: 'Native sync document hash ran',
+                scope: 'sync',
+                force: true,
+                context: { releaseCheck: 'v1.4.1/native-sync-hash', outcome: 'native' },
+            });
+        } finally {
+            target.__mindwtrHashStableSyncJson = previous;
+            setLogger(null);
+        }
+    });
+
+    it('falls back to JS when the native hash returns an invalid digest', () => {
+        const target = globalThis as { __mindwtrHashStableSyncJson?: (value: string) => unknown };
+        const previous = target.__mindwtrHashStableSyncJson;
+        target.__mindwtrHashStableSyncJson = () => 'not-valid-hex';
+        try {
+            expect(fingerprintStableSyncJson('é中文😀')).toBe(
+                `stable-v2:${'é中文😀'.length}:${(() => {
+                    target.__mindwtrHashStableSyncJson = undefined;
+                    return fingerprintStableSyncJson('é中文😀').split(':')[2];
+                })()}`,
+            );
+        } finally {
+            target.__mindwtrHashStableSyncJson = previous;
+        }
     });
 });

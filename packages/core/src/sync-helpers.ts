@@ -1,3 +1,4 @@
+import { logInfo } from './logger';
 import { toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SettingsSyncGroup } from './types';
 import { normalizeProjectRepeatFields } from './project-sync-schema';
@@ -430,7 +431,33 @@ export function* toStableSyncJsonPass(value: unknown): CooperativePass<string> {
     return JSON.stringify(normalized);
 }
 
+const NATIVE_STABLE_SYNC_HASH_HEX = /^[0-9a-f]{16}$/;
+let loggedNativeStableSyncHash = false;
+
+const runNativeStableSyncJsonHash = (value: string): string | null => {
+    const nativeHash = (globalThis as {
+        __mindwtrHashStableSyncJson?: unknown;
+    }).__mindwtrHashStableSyncJson;
+    if (typeof nativeHash !== 'function') return null;
+    const digest = (nativeHash as (input: string) => unknown)(value);
+    if (typeof digest !== 'string' || !NATIVE_STABLE_SYNC_HASH_HEX.test(digest)) return null;
+    if (!loggedNativeStableSyncHash) {
+        loggedNativeStableSyncHash = true;
+        logInfo('Native sync document hash ran', {
+            scope: 'sync',
+            force: true,
+            context: {
+                releaseCheck: 'v1.4.1/native-sync-hash',
+                outcome: 'native',
+            },
+        });
+    }
+    return digest;
+};
+
 function* hashStableSyncJsonPass(value: string): CooperativePass<string> {
+    const nativeDigest = runNativeStableSyncJsonHash(value);
+    if (nativeDigest !== null) return nativeDigest;
     let left = 0x811c9dc5;
     let right = 0x9e3779b9;
     for (let index = 0; index < value.length; index += 1) {

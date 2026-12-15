@@ -34473,10 +34473,21 @@ private final class Engine: @unchecked Sendable {
             guard let self, value.isString, let json = value.toString() else { return }
             self.syncProgress.deliver(json)
         }
+        let hashStableSyncJson: @convention(block) (JSValue) -> String = { [weak self, weak context] value in
+            guard let self, let context, self.context === context, value.context === context else {
+                return "!MindwtrNativeError:Stable sync hash is unavailable"
+            }
+            return self.guarded {
+                guard let digest = StableSyncJsonHash.hashJSValue(value, in: context) else {
+                    throw HostFailure("Stable sync hash requires a string")
+                }
+                return digest
+            } ?? "!MindwtrNativeError:Stable sync hash is unavailable"
+        }
         let bridge = JSValue(newObjectIn: context)!
         for (name, block) in ["sqlRun": run as Any, "sqlAll": all as Any, "sqlExec": exec as Any,
                               "nowMs": now as Any, "randomBytes": random as Any, "rnStateCommit": rnState as Any, "log": log as Any, "logFile": logFile as Any,
-                              "syncProgress": syncProgressBlock as Any] {
+                              "syncProgress": syncProgressBlock as Any, "hashStableSyncJson": hashStableSyncJson as Any] {
             bridge.setObject(block, forKeyedSubscript: name as NSString)
         }
         let netFetch: @convention(block) (JSValue) -> String = { [weak self] request in

@@ -1090,6 +1090,12 @@
         };
     }
 
+    if (global.__mindwtrNative && typeof global.__mindwtrNative.hashStableSyncJson === 'function') {
+        global.__mindwtrHashStableSyncJson = function (value) {
+            return hostCall(native().hashStableSyncJson(String(value)));
+        };
+    }
+
     if (global.__mindwtrNative && typeof global.__mindwtrNative.cryptoCall === 'function') {
         global.__mindwtrCryptoCall = function (request) {
             return new Promise(function (resolve, reject) {
