@@ -50,11 +50,16 @@ type DropboxDownloadResult = { data: AppData | null; rev: string | null };
 type AttachmentSyncResult = Promise<AppData | boolean | null | undefined>;
 
 
+export type WebdavSyncGetOptions = {
+    ifNoneMatch?: string;
+};
+
 export type WebdavSyncDocumentRead = WebDavDocumentVersion & { state?: 'data'; data: AppData | null };
 
 
 export type WebdavSyncReadResult =
     | WebdavSyncDocumentRead
+    | (WebDavDocumentVersion & { state: 'not-modified' })
     | (WebDavDocumentVersion & { state: 'encrypted-no-key'; salt: Uint8Array; params: SyncCryptoKdfParams })
     | (WebDavDocumentVersion & { state: 'remote-plaintext' });
 
@@ -69,7 +74,7 @@ export type FileSyncReadResult = {
 export type SyncTransport = {
     acquireWebdavRemoteMutationFence?(): Promise<SyncRemoteMutationFenceLease>;
     acquireDropboxRemoteMutationFence?(token: string): Promise<SyncRemoteMutationFenceLease>;
-    webdavGet(): Promise<WebdavSyncReadResult>;
+    webdavGet(options?: WebdavSyncGetOptions): Promise<WebdavSyncReadResult>;
 
     webdavPut(
         sanitized: AppData,
@@ -144,8 +149,16 @@ export function createSyncBackendIO(
     });
 
 
-    const readWebdavDocument = async (): Promise<WebdavSyncDocumentRead> => {
-        const remote = await transport.webdavGet();
+    const readWebdavDocument = async (
+        ifNoneMatch?: string,
+    ): Promise<WebdavSyncDocumentRead | { state: 'not-modified'; exists: true; strongEtag: string }> => {
+        const remote = ifNoneMatch ? await transport.webdavGet({ ifNoneMatch }) : await transport.webdavGet();
+        if (remote.state === 'not-modified') {
+            if (ifNoneMatch && normalizeStrongWebdavEtag(remote.strongEtag) === ifNoneMatch) {
+                return { state: 'not-modified', exists: true, strongEtag: ifNoneMatch };
+            }
+            return readWebdavDocument();
+        }
         const material = posture?.material ?? null;
         const version: SyncEncryptionRemoteVersionKind = normalizeStrongWebdavEtag(remote.strongEtag)
             ? 'strong'
@@ -236,6 +249,73 @@ export function createSyncBackendIO(
         }
     };
 
+    const applyWebdavReadResult = (remote: WebdavSyncDocumentRead): void => {
+        webdavDocumentVersion = { exists: remote.exists, strongEtag: remote.strongEtag };
+        const readEtag = remote.exists ? normalizeStrongWebdavEtag(remote.strongEtag) : null;
+        webdavDocumentSnapshot = traceSection('sync:readSnapshot', () => snapshotWebdavRead(remote));
+        if (
+            ctx.syncEncryptionOff
+            && !ctx.allowLegacyWebdavPlaintext
+            && remote.exists
+            && !remote.strongEtag
+        ) {
+            ctx.allowLegacyWebdavPlaintext = true;
+        }
+        webdavReadFingerprint = readEtag
+            ? `${WEBDAV_ETAG_FINGERPRINT_PREFIX}${readEtag}`
+            : null;
+    };
+
+    const readRemoteUnconditional = async (): Promise<AppData | null | undefined> => {
+        if (ctx.backend === 'cloudkit') {
+            return transport.cloudKitRead();
+        }
+        if (ctx.backend === 'webdav') {
+            if (!ctx.webdav?.url) {
+                throw new Error('WebDAV URL not configured');
+            }
+            ctx.syncUrl = normalizeWebdavUrl(ctx.webdav.url);
+            webdavReadFingerprint = null;
+            try {
+                const remote = await readWebdavDocument();
+                if (remote.state === 'not-modified') {
+                    throw new Error('WebDAV GET returned unexpected 304 Not Modified');
+                }
+                applyWebdavReadResult(remote);
+                return remote.data;
+            } catch (error) {
+                webdavDocumentVersion = getWebdavDocumentVersionFromError(error);
+                webdavDocumentSnapshot = null;
+                throw error;
+            }
+        }
+        if (ctx.backend === 'cloud') {
+            if (ctx.cloudProvider === 'selfhosted') {
+                if (!ctx.cloud?.url) {
+                    throw new Error('Self-hosted URL not configured');
+                }
+                ctx.syncUrl = normalizeCloudUrl(ctx.cloud.url);
+                return transport.cloudGet();
+            }
+            if (!ctx.dropboxAppKey) {
+                throw new Error('Dropbox app key is not configured');
+            }
+            ctx.syncUrl = 'dropbox:///Apps/Mindwtr/data.json';
+            const remote = await runDropboxWithAuthRetry((token) => transport.dropboxDownload(token));
+            ctx.dropboxRev = remote.rev;
+            return remote.data;
+        }
+        const remote = await transport.fileRead();
+        if (remote && isFileSyncReadResult(remote)) {
+            fileRemoteFingerprint = remote.fingerprint;
+            fileRemoteNeedsRepair = remote.needsRepair === true;
+            return remote.data;
+        }
+        fileRemoteFingerprint = null;
+        fileRemoteNeedsRepair = false;
+        return remote;
+    };
+
     return {
         acquireRemoteMutationFence: async () => {
             if (ctx.backend === 'webdav' && ctx.webdav?.url) {
@@ -284,68 +364,42 @@ export function createSyncBackendIO(
 
             return false;
         },
-        readRemote: async () => {
-            if (ctx.backend === 'cloudkit') {
-                return transport.cloudKitRead();
+        readRemote: () => readRemoteUnconditional(),
+        readRemoteIfModified: async (fingerprint) => {
+            if (ctx.backend !== 'webdav') {
+                return { modified: true, data: await readRemoteUnconditional() };
             }
-            if (ctx.backend === 'webdav') {
-                if (!ctx.webdav?.url) {
-                    throw new Error('WebDAV URL not configured');
+            const strongEtag = strongEtagFromWebdavFingerprint(fingerprint);
+            const canConditional = Boolean(
+                strongEtag
+                && ctx.webdav?.url
+                && webdavReadFingerprint === fingerprint
+                && webdavDocumentVersion?.exists === true
+                && normalizeStrongWebdavEtag(webdavDocumentVersion.strongEtag) === strongEtag
+            );
+            if (!canConditional || !strongEtag) {
+                return { modified: true, data: await readRemoteUnconditional() };
+            }
+            ctx.syncUrl = normalizeWebdavUrl(ctx.webdav!.url);
+            const previousVersion = webdavDocumentVersion;
+            const previousSnapshot = webdavDocumentSnapshot;
+            const previousFingerprint = webdavReadFingerprint;
+            try {
+                const remote = await readWebdavDocument(strongEtag);
+                if (remote.state === 'not-modified') {
+                    webdavDocumentVersion = previousVersion;
+                    webdavDocumentSnapshot = previousSnapshot;
+                    webdavReadFingerprint = previousFingerprint;
+                    return { modified: false };
                 }
-                ctx.syncUrl = normalizeWebdavUrl(ctx.webdav.url);
+                applyWebdavReadResult(remote);
+                return { modified: true, data: remote.data };
+            } catch (error) {
+                webdavDocumentVersion = getWebdavDocumentVersionFromError(error);
+                webdavDocumentSnapshot = null;
                 webdavReadFingerprint = null;
-                try {
-                    const remote = await readWebdavDocument();
-                    webdavDocumentVersion = { exists: remote.exists, strongEtag: remote.strongEtag };
-                    const readEtag = remote.exists ? normalizeStrongWebdavEtag(remote.strongEtag) : null;
-                    webdavDocumentSnapshot = traceSection('sync:readSnapshot', () => snapshotWebdavRead(remote));
-
-
-                    if (
-                        ctx.syncEncryptionOff
-                        && !ctx.allowLegacyWebdavPlaintext
-                        && remote.exists
-                        && !remote.strongEtag
-                    ) {
-                        ctx.allowLegacyWebdavPlaintext = true;
-                    }
-                    webdavReadFingerprint = readEtag
-                        ? `${WEBDAV_ETAG_FINGERPRINT_PREFIX}${readEtag}`
-                        : null;
-                    return remote.data;
-                } catch (error) {
-
-
-                    webdavDocumentVersion = getWebdavDocumentVersionFromError(error);
-                    webdavDocumentSnapshot = null;
-                    throw error;
-                }
+                throw error;
             }
-            if (ctx.backend === 'cloud') {
-                if (ctx.cloudProvider === 'selfhosted') {
-                    if (!ctx.cloud?.url) {
-                        throw new Error('Self-hosted URL not configured');
-                    }
-                    ctx.syncUrl = normalizeCloudUrl(ctx.cloud.url);
-                    return transport.cloudGet();
-                }
-                if (!ctx.dropboxAppKey) {
-                    throw new Error('Dropbox app key is not configured');
-                }
-                ctx.syncUrl = 'dropbox:///Apps/Mindwtr/data.json';
-                const remote = await runDropboxWithAuthRetry((token) => transport.dropboxDownload(token));
-                ctx.dropboxRev = remote.rev;
-                return remote.data;
-            }
-            const remote = await transport.fileRead();
-            if (remote && isFileSyncReadResult(remote)) {
-                fileRemoteFingerprint = remote.fingerprint;
-                fileRemoteNeedsRepair = remote.needsRepair === true;
-                return remote.data;
-            }
-            fileRemoteFingerprint = null;
-            fileRemoteNeedsRepair = false;
-            return remote;
         },
         writeRemote: async (sanitized, assertRemoteMutationFenceHeld) => {
             if (ctx.backend === 'cloudkit') {
@@ -377,6 +431,9 @@ export function createSyncBackendIO(
 
                         await assertRemoteMutationFenceHeld?.();
                         const confirmed = await readWebdavDocument();
+                        if (confirmed.state === 'not-modified') {
+                            throw new Error('WebDAV GET returned unexpected 304 Not Modified');
+                        }
                         if (snapshotWebdavRead(confirmed) !== webdavDocumentSnapshot) {
                             throw new SyncRemoteWriteConflict();
                         }

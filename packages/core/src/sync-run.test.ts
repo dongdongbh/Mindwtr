@@ -6469,3 +6469,130 @@ describe('read check compares stable JSON directly and reuses builds', () => {
         });
     });
 });
+
+describe('conditional GET for the second WebDAV download after acquiring the fence', () => {
+    const DAV_URL = 'https://dav.example.com/mindwtr/data.json';
+
+    const makeFencedWebdav = (
+        local: AppData,
+        remote: AppData,
+        options: { etag?: string | null; changeRemoteOnFence?: () => void } = {},
+    ) => {
+        const server = { doc: cloneAppData(toRemoteSyncDocument(remote)), etag: options.etag === undefined ? '"doc-v1"' : options.etag };
+        const getIfNoneMatchArgs: (string | undefined)[] = [];
+        const putExpectedEtags: (string | null)[] = [];
+        const lease: SyncRemoteMutationFenceLease = {
+            ownerId: 'device-a',
+            leaseId: 'lease-1',
+            purpose: 'ordinary-sync',
+            assertHeld: vi.fn(async () => undefined),
+            release: vi.fn(async () => undefined),
+        };
+        const transport = {
+            acquireWebdavRemoteMutationFence: vi.fn(async () => {
+                options.changeRemoteOnFence?.();
+                return lease;
+            }),
+            webdavGet: vi.fn(async (getOptions?: { ifNoneMatch?: string }) => {
+                getIfNoneMatchArgs.push(getOptions?.ifNoneMatch);
+                if (getOptions?.ifNoneMatch && server.etag && !server.etag.startsWith('W/') && getOptions.ifNoneMatch === server.etag) {
+                    return { state: 'not-modified' as const, exists: true, strongEtag: server.etag };
+                }
+                return { state: 'data' as const, data: cloneAppData(server.doc), exists: true, strongEtag: server.etag };
+            }),
+            webdavHead: vi.fn(async () => ({
+                exists: true,
+                fingerprint: server.etag ? `webdav:v1:etag=${server.etag}` : null,
+            })),
+            webdavPut: vi.fn(async (data: AppData, expectedEtag: string | null) => {
+                putExpectedEtags.push(expectedEtag);
+                server.doc = cloneAppData(data);
+                server.etag = '"doc-v2"';
+                return { etag: server.etag };
+            }),
+        } as unknown as SyncTransport;
+        const io = createSyncBackendIO(
+            { backend: 'webdav', cloudProvider: 'selfhosted', webdav: { url: DAV_URL }, dropboxRev: null },
+            transport,
+        );
+        return {
+            ...createHarness({
+                local,
+                remote: null,
+                backend: 'webdav',
+                fastSyncScope: 'webdav-scope',
+                io,
+                policy: { enableReadCheckSkip: true },
+            }),
+            server,
+            transport,
+            getIfNoneMatchArgs,
+            putExpectedEtags,
+        };
+    };
+
+    it('sends If-None-Match on the second download, reuses the read-check document on 304, and preserves If-Match on PUT', async () => {
+        const local = createData([createTask('t-1', 'Task'), createTask('t-2', 'Local edit')]);
+        const remote = createData([createTask('t-1', 'Task')]);
+        const { run, harness, getIfNoneMatchArgs, putExpectedEtags, server } = makeFencedWebdav(local, remote);
+
+        const result = await run({ manual: true });
+
+        expect(result.skipped).toBeUndefined();
+        expect(getIfNoneMatchArgs).toEqual([undefined, '"doc-v1"']);
+        expect(putExpectedEtags).toEqual(['"doc-v1"']);
+        expect(server.doc.tasks.map((task) => task.id).sort()).toEqual(['t-1', 't-2']);
+        expect(harness.infos).toContainEqual({
+            message: 'Sync second WebDAV read validated with conditional GET',
+            extra: {
+                releaseCheck: 'v1.4.1/webdav-conditional-second-get',
+                backend: 'webdav',
+                outcome: 'not-modified',
+            },
+        });
+    });
+
+    it('merges the fresh document when remote changed between read check and fence acquisition', async () => {
+        const local = createData([createTask('t-1', 'Task'), createTask('t-2', 'Local edit')]);
+        const remote = createData([createTask('t-1', 'Task')]);
+        let ref!: ReturnType<typeof makeFencedWebdav>;
+        ref = makeFencedWebdav(local, remote, {
+            changeRemoteOnFence: () => {
+                ref.server.doc = cloneAppData(toRemoteSyncDocument(createData([
+                    createTask('t-1', 'Task'),
+                    createTask('t-3', 'Concurrent remote task'),
+                ])));
+                ref.server.etag = '"doc-concurrent"';
+            },
+        });
+
+        const result = await ref.run({ manual: true });
+
+        expect(result.skipped).toBeUndefined();
+        expect(ref.getIfNoneMatchArgs).toEqual([undefined, '"doc-v1"']);
+        expect(ref.putExpectedEtags).toEqual(['"doc-concurrent"']);
+        expect(ref.server.doc.tasks.map((task) => task.id).sort()).toEqual(['t-1', 't-2', 't-3']);
+        expect(ref.harness.infos).toContainEqual({
+            message: 'Sync second WebDAV read validated with conditional GET',
+            extra: {
+                releaseCheck: 'v1.4.1/webdav-conditional-second-get',
+                backend: 'webdav',
+                outcome: 'modified',
+            },
+        });
+    });
+
+    it('does not send If-None-Match when the first read returned no strong ETag', async () => {
+        const local = createData([createTask('t-1', 'Task'), createTask('t-2', 'Local edit')]);
+        const remote = createData([createTask('t-1', 'Task')]);
+        const { run, harness, getIfNoneMatchArgs } = makeFencedWebdav(local, remote, { etag: 'W/"weak"' });
+
+        const result = await run({ manual: true });
+
+        expect(result.skipped).toBeUndefined();
+        expect(getIfNoneMatchArgs).toEqual([undefined, undefined]);
+        expect(harness.infos.map((info) => info.message)).not.toContain(
+            'Sync second WebDAV read validated with conditional GET',
+        );
+    });
+});

@@ -467,3 +467,80 @@ describe('sync-document download cap', () => {
         })).rejects.toThrow(/download limit/);
     });
 });
+
+describe('webdavGetSyncDocument conditional If-None-Match reads', () => {
+    it('returns not-modified on HTTP 304 when If-None-Match matches a plaintext document', async () => {
+        const seenHeaders: Record<string, string | null>[] = [];
+        const fetcher: typeof fetch = (async (_input, init) => {
+            const headers = new Headers(init?.headers);
+            seenHeaders.push({ ifNoneMatch: headers.get('If-None-Match') });
+            if (headers.get('If-None-Match') === '"v1"') {
+                return new Response(null, { status: 304, headers: { ETag: '"v1"' } });
+            }
+            return new Response(JSON.stringify({ tasks: [] }), { status: 200, headers: { ETag: '"v1"' } });
+        }) as typeof fetch;
+
+        const result = await webdavGetSyncDocument<{ tasks: unknown[] }>(URL_, { fetcher, ifNoneMatch: '"v1"' });
+
+        expect(result).toEqual({ state: 'not-modified', exists: true, strongEtag: '"v1"' });
+        expect(seenHeaders).toEqual([{ ifNoneMatch: '"v1"' }]);
+    });
+
+    it('returns not-modified on HTTP 304 when If-None-Match matches an encrypted document', async () => {
+        const material = await deriveSyncKeyMaterial('pw', new Uint8Array(16).fill(4), FAST_KDF);
+        const requestedUrls: string[] = [];
+        const fetcher: typeof fetch = (async (input, init) => {
+            requestedUrls.push(String(input));
+            const headers = new Headers(init?.headers);
+            expect(headers.get('If-None-Match')).toBe('"enc-v1"');
+            return new Response(null, { status: 304, headers: { ETag: '"enc-v1"' } });
+        }) as typeof fetch;
+
+        const result = await webdavGetSyncDocument<{ tasks: unknown[] }>(URL_, {
+            fetcher,
+            material,
+            ifNoneMatch: '"enc-v1"',
+        });
+
+        expect(result).toEqual({ state: 'not-modified', exists: true, strongEtag: '"enc-v1"' });
+        expect(requestedUrls).toEqual([`${URL_}.enc`]);
+    });
+
+    it('falls back to an unconditional GET if a 304 response carries a mismatched ETag', async () => {
+        const seenIfNoneMatch: (string | null)[] = [];
+        const fetcher: typeof fetch = (async (_input, init) => {
+            const header = new Headers(init?.headers).get('If-None-Match');
+            seenIfNoneMatch.push(header);
+            if (header === '"v1"') {
+                return new Response(null, { status: 304, headers: { ETag: '"v2"' } });
+            }
+            return new Response(JSON.stringify({ tasks: [{ id: 'fresh' }] }), {
+                status: 200,
+                headers: { ETag: '"v2"' },
+            });
+        }) as typeof fetch;
+
+        const result = await webdavGetSyncDocument<{ tasks: { id: string }[] }>(URL_, { fetcher, ifNoneMatch: '"v1"' });
+
+        expect(result).toEqual({
+            state: 'data',
+            data: { tasks: [{ id: 'fresh' }] },
+            exists: true,
+            strongEtag: '"v2"',
+        });
+        expect(seenIfNoneMatch).toEqual(['"v1"', null]);
+    });
+
+    it('does not send If-None-Match when given a weak ETag', async () => {
+        const seenIfNoneMatch: (string | null)[] = [];
+        const fetcher: typeof fetch = (async (_input, init) => {
+            seenIfNoneMatch.push(new Headers(init?.headers).get('If-None-Match'));
+            return new Response(JSON.stringify({ tasks: [] }), { status: 200, headers: { ETag: 'W/"weak"' } });
+        }) as typeof fetch;
+
+        const result = await webdavGetSyncDocument<{ tasks: unknown[] }>(URL_, { fetcher, ifNoneMatch: 'W/"weak"' });
+
+        expect(result).toEqual({ state: 'data', data: { tasks: [] }, exists: true, strongEtag: null });
+        expect(seenIfNoneMatch).toEqual([null]);
+    });
+});

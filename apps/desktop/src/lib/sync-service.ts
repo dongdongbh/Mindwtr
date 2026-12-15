@@ -2648,7 +2648,7 @@ export class SyncService {
                     { ownerId: 'mindwtr-desktop', purpose: 'ordinary-sync' },
                 );
             },
-            webdavGet: async () => {
+            webdavGet: async (options) => {
 
 
                 const normalizedUrl = ctx.syncUrl!;
@@ -2680,6 +2680,7 @@ export class SyncService {
                         signal: context.requestAbortController.signal,
                         material: encryptionMaterial ?? undefined,
                         cryptoPrims: desktopSyncCryptoPrimitives,
+                        ifNoneMatch: options?.ifNoneMatch,
                     }),
                     WEBDAV_READ_RETRY_OPTIONS,
                 ));

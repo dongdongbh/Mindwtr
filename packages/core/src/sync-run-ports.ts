@@ -105,6 +105,11 @@ export interface SyncBackendIO {
     readRemote(): Promise<AppData | null | undefined>;
 
 
+    readRemoteIfModified?(
+        fingerprint: string,
+    ): Promise<{ modified: false } | { modified: true; data: AppData | null | undefined }>;
+
+
     writeRemote(
         sanitized: AppData,
         assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>,

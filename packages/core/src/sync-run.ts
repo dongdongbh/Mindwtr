@@ -131,6 +131,11 @@ type SharedSyncRunState = {
 
     remoteLegacyAttachmentsChanged: boolean;
     readCheckRemoteData: AppData | undefined;
+    conditionalRemoteCandidate: {
+        data: AppData;
+        fingerprint: string;
+        legacyAttachmentsChanged: boolean;
+    } | null;
 
 
     localOnlyUploadFingerprint: string | null;
@@ -654,6 +659,7 @@ class SharedSyncRunMachine {
         remoteDataForCompare: null,
         remoteLegacyAttachmentsChanged: false,
         readCheckRemoteData: undefined,
+        conditionalRemoteCandidate: null,
         localOnlyUploadFingerprint: null,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
@@ -824,6 +830,19 @@ class SharedSyncRunMachine {
                 new Error(`${from.ownerId} (${from.purpose}, lease ${from.leaseId}) stopped renewing with ${Math.ceil(from.remainingMs / 1000)}s left`),
             );
         }
+        const cachedFingerprint = this.io?.getCachedRemoteFingerprint?.() ?? null;
+        this.state.conditionalRemoteCandidate = (
+            this.backend === 'webdav'
+            && this.state.readCheckRemoteData !== undefined
+            && this.state.readCheckRemoteData !== null
+            && cachedFingerprint !== null
+        )
+            ? {
+                data: this.state.readCheckRemoteData,
+                fingerprint: cachedFingerprint,
+                legacyAttachmentsChanged: this.state.remoteLegacyAttachmentsChanged,
+            }
+            : null;
         this.remoteMutationFence = lease;
         this.state.readCheckRemoteData = undefined;
         this.state.remoteDataForCompare = null;
@@ -1213,8 +1232,34 @@ class SharedSyncRunMachine {
             return null;
         }
         await this.ensureNetwork();
+        const candidate = requireMutationFence ? this.state.conditionalRemoteCandidate : null;
+        this.state.conditionalRemoteCandidate = null;
         try {
-            const raw = await this.requireIo().readRemote();
+            let raw: AppData | null | undefined;
+            if (candidate && this.requireIo().readRemoteIfModified) {
+                const conditional = await this.requireIo().readRemoteIfModified!(candidate.fingerprint);
+                if (!conditional.modified) {
+                    this.state.remoteLegacyAttachmentsChanged = candidate.legacyAttachmentsChanged;
+                    if (this.backend === 'webdav') {
+                        this.state.webdavRemoteCorrupted = false;
+                    }
+                    this.rememberRemoteForCompare(candidate.data);
+                    this.notifier.logInfo('Sync second WebDAV read validated with conditional GET', {
+                        releaseCheck: 'v1.4.1/webdav-conditional-second-get',
+                        backend: this.backend,
+                        outcome: 'not-modified',
+                    });
+                    return candidate.data;
+                }
+                this.notifier.logInfo('Sync second WebDAV read validated with conditional GET', {
+                    releaseCheck: 'v1.4.1/webdav-conditional-second-get',
+                    backend: this.backend,
+                    outcome: 'modified',
+                });
+                raw = conditional.data;
+            } else {
+                raw = await this.requireIo().readRemote();
+            }
 
 
             const parsed = raw == null ? null : traceSection('sync:parseRemote', () => parseSyncDocument(raw, 'remote'));

@@ -605,21 +605,50 @@ const fetchWebdavPutAndConsumeError = async (
 );
 
 
+type WebDavConditionalBytesResult = WebDavVersionedBytes & {
+    text?: string;
+    notModified?: boolean;
+};
+
 async function webdavGetVersionedBytesOrNull(
     url: string,
     options: WebDavOptions,
     preferText = false,
-): Promise<WebDavVersionedBytes & { text?: string }> {
+    ifNoneMatch?: string | null,
+): Promise<WebDavConditionalBytesResult> {
     assertWebdavUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
-    return await fetchWithTimeoutAndConsume(
+    const normalizedIfNoneMatch = ifNoneMatch ? normalizeStrongWebdavEtag(ifNoneMatch) : null;
+    const requestOptions = normalizedIfNoneMatch
+        ? {
+            ...options,
+            headers: {
+                ...Object.fromEntries(
+                    Object.entries(options.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'if-none-match'),
+                ),
+                'If-None-Match': normalizedIfNoneMatch,
+            },
+        }
+        : options;
+    let mismatched304 = false;
+    const result = await fetchWithTimeoutAndConsume(
         url,
-        buildReadRequestInit(options, 'GET'),
+        buildReadRequestInit(requestOptions, 'GET'),
         options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         fetcher,
         WEBDAV_TIMEOUT_ERROR,
-        async (res, signal) => {
+        async (res, signal): Promise<WebDavConditionalBytesResult> => {
             if (res.status === 404) return { bytes: null, exists: false, strongEtag: null };
+            if (res.status === 304 && normalizedIfNoneMatch) {
+                const responseEtagHeader = res.headers.get('etag');
+                const responseStrongEtag = responseEtagHeader ? normalizeStrongWebdavEtag(responseEtagHeader) : null;
+                await discardResponseBody(res, signal);
+                if (!responseEtagHeader || responseStrongEtag === normalizedIfNoneMatch) {
+                    return { bytes: null, exists: true, strongEtag: normalizedIfNoneMatch, notModified: true };
+                }
+                mismatched304 = true;
+                return { bytes: null, exists: true, strongEtag: null };
+            }
             if (!res.ok) {
                 const text = await readResponseText(res, MAX_ERROR_BODY_BYTES, signal).catch(() => '');
                 const error = new Error(`WebDAV GET failed (${res.status}): ${text || res.statusText}`);
@@ -638,6 +667,10 @@ async function webdavGetVersionedBytesOrNull(
             };
         },
     );
+    if (mismatched304) {
+        return webdavGetVersionedBytesOrNull(url, options, preferText);
+    }
+    return result;
 }
 
 const withWebdavDocumentWriteCondition = (
@@ -710,11 +743,15 @@ export type WebDavSyncDataOptions = WebDavOptions & {
     expectedEtag?: string | null;
 
 
+    ifNoneMatch?: string | null;
+
+
     legacyUnconditionalPlaintext?: boolean;
 };
 
 export type WebDavSyncDataResult<T> = WebDavDocumentVersion & (
     | { state: 'data'; data: T | null }
+    | { state: 'not-modified' }
 
 
     | { state: 'encrypted-no-key'; salt: Uint8Array; params: import('./sync-crypto').SyncCryptoKdfParams }
@@ -732,9 +769,12 @@ export async function webdavGetSyncDocument<T>(
     url: string,
     options: WebDavSyncDataOptions = {},
 ): Promise<WebDavSyncDataResult<T>> {
-    const { material, cryptoPrims, expectedEtag: _expectedEtag, ...webdavOptions } = options;
+    const { material, cryptoPrims, expectedEtag: _expectedEtag, ifNoneMatch, ...webdavOptions } = options;
     if (material) {
-        const remote = await webdavGetVersionedBytesOrNull(syncEncryptedArtifactName(url), webdavOptions);
+        const remote = await webdavGetVersionedBytesOrNull(syncEncryptedArtifactName(url), webdavOptions, false, ifNoneMatch);
+        if (remote.notModified) {
+            return { state: 'not-modified', exists: true, strongEtag: remote.strongEtag };
+        }
         if (!remote.bytes) {
 
 
@@ -769,7 +809,10 @@ export async function webdavGetSyncDocument<T>(
         }
     }
 
-    const remote = await webdavGetVersionedBytesOrNull(url, webdavOptions, true);
+    const remote = await webdavGetVersionedBytesOrNull(url, webdavOptions, true, ifNoneMatch);
+    if (remote.notModified) {
+        return { state: 'not-modified', exists: true, strongEtag: remote.strongEtag };
+    }
     if (remote.bytes || remote.text !== undefined) {
         const inspected = remote.bytes ? inspectSyncArtifact(remote.bytes) : { kind: 'plaintext' as const };
         if (inspected.kind === 'encrypted') {

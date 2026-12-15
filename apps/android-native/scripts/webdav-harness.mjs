@@ -34,6 +34,9 @@ export const serveWebdav = ({ port, username, password, open = false }) => new P
                 case 'GET':
                 case 'HEAD':
                     if (!file || file.dir) return answer(404);
+                    if (ifNoneMatch && file.etag && !file.etag.startsWith('W/') && ifNoneMatch.split(',').some((tag) => tag.trim() === file.etag)) {
+                        return answer(304, { ETag: file.etag });
+                    }
                     return answer(200, { ETag: file.etag, 'Content-Type': 'application/octet-stream', 'Content-Length': String(file.body.length) }, file.body);
                 case 'PUT': {
                     if (state.holdWrites && path.endsWith('/data.json')) {

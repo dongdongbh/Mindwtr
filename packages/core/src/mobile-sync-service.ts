@@ -2132,7 +2132,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
           }),
           { ownerId: 'mindwtr-mobile', purpose: 'ordinary-sync' },
         ),
-        webdavGet: async () => {
+        webdavGet: async (options) => {
           const webdavConfig = this.webdavConfig!;
           const requestOptions = {
             ...getMobileWebDavRequestOptions(webdavConfig.allowInsecureHttp),
@@ -2152,6 +2152,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
                 ...requestOptions,
                 material: this.encryptionMaterial ?? undefined,
                 cryptoPrims: host.crypto,
+                ifNoneMatch: options?.ifNoneMatch,
               }),
               this.webdavRetryOptions(true)
             );
