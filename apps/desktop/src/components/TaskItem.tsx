@@ -603,14 +603,16 @@ export const TaskItem = memo(function TaskItem({
     const startEditingAt = useCallback((field: TaskQuickEditField | null) => {
         if (effectiveReadOnly || isEditing) return;
         if (paneRoutesEditor) {
-            if (useUiStore.getState().editorPane?.taskId === task.id) {
-                document.querySelector<HTMLElement>('[data-task-editor-pane] input, [data-task-editor-pane] textarea')?.focus();
+            const ui = useUiStore.getState();
+            if (ui.editorPane?.taskId === task.id) {
+                if (field) ui.setEditorPane({ ...ui.editorPane, field });
+                else document.querySelector<HTMLElement>('[data-task-editor-pane] input, [data-task-editor-pane] textarea')?.focus();
                 return;
             }
             runAfterTaskEditExit(() => {
                 if (!taskRootRef.current?.isConnected) return;
                 setTaskExpanded(task.id, false);
-                useUiStore.getState().setEditorPane({ taskId: task.id, inboxSession });
+                useUiStore.getState().setEditorPane({ taskId: task.id, inboxSession, field });
             });
             return;
         }
@@ -856,10 +858,25 @@ export const TaskItem = memo(function TaskItem({
             return;
         }
         resetEditState();
-        setAutoFocusTitle(true);
+        const ui = useUiStore.getState();
+        const field = ui.editorPane?.field ?? null;
+        if (field && ui.editorPane) ui.setEditorPane({ ...ui.editorPane, field: null });
+        setRevealedQuickEditField(field);
+        setAutoFocusTitle(field === null);
         setIsEditing(true);
         setEditingTaskId(task.id);
     }, []);
+
+    const paneFieldRequest = useUiStore((state) => (inEditorPane ? state.editorPane?.field ?? null : null));
+    const [paneRevealCount, setPaneRevealCount] = useState(0);
+    useEffect(() => {
+        if (!paneFieldRequest || !isEditing) return;
+        setRevealedQuickEditField(paneFieldRequest);
+        setAutoFocusTitle(false);
+        setPaneRevealCount((count) => count + 1);
+        const ui = useUiStore.getState();
+        if (ui.editorPane) ui.setEditorPane({ ...ui.editorPane, field: null });
+    }, [isEditing, paneFieldRequest]);
 
     const paneWasEditingRef = useRef(false);
     useEffect(() => {
@@ -1600,6 +1617,7 @@ export const TaskItem = memo(function TaskItem({
     }, [handleEditorCancel, isEditing, task.id]);
     const renderEditor = () => (
         <TaskItemEditor
+            key={paneRevealCount}
             isModalEditor={isModalEditor}
             isPaneEditor={inEditorPane}
             saveDisabled={draftConflicts.length > 0 || (inEditorPane && !hasPendingEdits())}

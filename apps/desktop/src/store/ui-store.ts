@@ -10,6 +10,7 @@ import {
     type OptInSidebarViewId,
 } from '../lib/sidebar-views';
 import { getWorkspaceCache } from '../lib/workspace-cache';
+import type { TaskQuickEditField } from '../components/Task/TaskQuickActionMenu';
 
 type ToastPauseReason = 'pointer' | 'focus';
 
@@ -245,6 +246,8 @@ export type ProjectNextActionPromptState = {
     sectionTitle?: string;
 };
 
+export type TaskEditorPaneState = { taskId: string; inboxSession: boolean; field?: TaskQuickEditField | null };
+
 interface UiState {
     projectNextActionPrompt: ProjectNextActionPromptState | null;
     setProjectNextActionPrompt: (value: ProjectNextActionPromptState | null) => void;
@@ -276,8 +279,8 @@ interface UiState {
     setListOptions: (partial: Partial<UiState['listOptions']>) => void;
     editingTaskId: string | null;
     setEditingTaskId: (value: string | null) => void;
-    editorPane: { taskId: string; inboxSession: boolean } | null;
-    setEditorPane: (value: { taskId: string; inboxSession: boolean } | null) => void;
+    editorPane: TaskEditorPaneState | null;
+    setEditorPane: (value: TaskEditorPaneState | null) => void;
     expandedTaskIds: Record<string, true>;
     collapseAllTaskDetails: () => void;
     setTaskExpanded: (taskId: string, expanded: boolean) => void;

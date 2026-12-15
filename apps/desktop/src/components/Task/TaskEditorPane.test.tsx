@@ -216,6 +216,29 @@ describe('TaskEditorPane', () => {
         expect(updateTask).not.toHaveBeenCalled();
     });
 
+    it('opens the pane at the field picked from the task menu', async () => {
+        const view = render(<Screen />);
+        fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
+        fireEvent.click(view.getByRole('menuitem', { name: 'Tags…' }));
+
+        const editor = await waitFor(() => {
+            const opened = pane(view.container);
+            expect(opened).not.toBeNull();
+            return opened!;
+        });
+        await waitFor(() => expect(document.activeElement).toBe(within(editor).getByRole('textbox', { name: 'Tags' })));
+    });
+
+    it('reveals a field picked from the task menu in the open pane and keeps the draft', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
+        fireEvent.click(view.getByRole('menuitem', { name: 'Tags…' }));
+
+        await waitFor(() => expect(document.activeElement).toBe(within(pane(view.container)!).getByRole('textbox', { name: 'Tags' })));
+        expect(within(pane(view.container)!).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
