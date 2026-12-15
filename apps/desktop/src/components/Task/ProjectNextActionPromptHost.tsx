@@ -11,6 +11,7 @@ import { dispatchNavigateEvent } from '../../lib/navigation-events';
 import { reportError } from '../../lib/report-error';
 import { useUiStore, type ProjectNextActionPromptState } from '../../store/ui-store';
 import { ProjectNextActionPrompt } from './ProjectNextActionPrompt';
+import { runAfterTaskEditExit } from './task-edit-session';
 
 type TaskStoreState = ReturnType<typeof useTaskStore.getState>;
 
@@ -156,16 +157,17 @@ export function ProjectNextActionPromptHost() {
                         scope: 'project-next-action',
                         extra: { releaseCheck: 'v1.3.1/next-action-save-edit', stage: 'persisted' },
                     })).catch(() => undefined);
-                    useTaskStore.getState().setHighlightTask(result.id);
-                    const ui = useUiStore.getState();
-                    ui.setProjectView({ selectedProjectId: props.projectId || prompt.projectId });
-                    ui.setTaskExpanded(result.id, false);
-                    ui.setEditingTaskId(result.id);
+                    const createdId = result.id;
+                    runAfterTaskEditExit(() => {
+                        useTaskStore.getState().setHighlightTask(createdId);
+                        const ui = useUiStore.getState();
+                        ui.setProjectView({ selectedProjectId: props.projectId || prompt.projectId });
+                        ui.setTaskExpanded(createdId, false);
+                        ui.setEditingTaskId(createdId);
+                        dispatchNavigateEvent('projects');
+                    });
                 }
                 closePrompt(prompt);
-                if (openEditor) {
-                    dispatchNavigateEvent('projects');
-                }
             })
             .catch((error) => {
                 reportError('Failed to add project next action', error);
