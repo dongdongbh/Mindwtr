@@ -17,7 +17,7 @@ struct NativeReminderObservation: Sendable, Equatable {
              reactNativeAlarm: ownedID == nil && isReactNativeAlarm(request))
     }
 
-    private static func isReactNativeAlarm(_ request: UNNotificationRequest) -> Bool {
+    static func isReactNativeAlarm(_ request: UNNotificationRequest) -> Bool {
         let identifier = request.identifier
         return !identifier.isEmpty && identifier.utf8.count <= 20 && identifier.utf8.allSatisfy { (48...57).contains($0) }
             && request.content.userInfo["alarmId"] as? String == identifier

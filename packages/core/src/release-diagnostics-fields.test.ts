@@ -125,7 +125,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'axis', 'collapsedCount',
 
     'publishMode', 'canPublishTrustedLocal',
-    'command', 'outcome', 'reads', 'maxWaitMs',
+    'command', 'outcome', 'reads', 'maxWaitMs', 'count',
     'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
     'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
     'localOnlySections', 'remoteOnlySections', 'differingSections',
@@ -526,6 +526,15 @@ describe('release diagnostics field names', () => {
             reads: '5',
             writes: '1',
             maxWaitMs: '12',
+        };
+        expect(sanitizeLogContext(receipt)).toEqual(receipt);
+    });
+
+    it('preserves the iOS delivered 1.3.x reminder cleanup receipt', () => {
+        const receipt = {
+            releaseCheck: 'v1.4.1/ios-rn-delivered-reminder-cleanup',
+            outcome: 'retired',
+            count: '2',
         };
         expect(sanitizeLogContext(receipt)).toEqual(receipt);
     });

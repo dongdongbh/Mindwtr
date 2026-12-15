@@ -197,7 +197,7 @@ const fixture = () => {
         MindwtrHost: undefined as unknown as { boot(a: string, b: string): string; poll(id: string): string | null;
             iosReminderBegin(id: string): string; iosReminderCurrent(id: string): string; iosReminderEnd(id: string): string;
             iosReminderPrepare(id: string, grant: boolean, pending: string, delivered: string): string;
-            iosReminderAcknowledged(id: string, mode: string, scheduled: number, cancelled: number, collapsed?: number, rearmed?: number): string;
+            iosReminderAcknowledged(id: string, mode: string, scheduled: number, cancelled: number, collapsed?: number, rearmed?: number, retiredDelivered?: number): string;
             iosReminderObserve(): string; iosReminderObservation(): string; iosReminderDisposeObservation(): string;
             language(stored: string, system: string): string },
         fixture: undefined as unknown as { seed(): void; advance(): void; startAdvance(): void; dateOnly(): void; save(): void; flush(): Promise<void>; bookkeeping(): void },
@@ -257,6 +257,23 @@ describe('actual iOS effects planning bridge with native-owned storage/effects',
         expect(lines.find((entry) => entry.message === 'Native iOS reminders from the previous app retired')?.context)
             .toEqual({ releaseCheck: 'v1.4.0/ios-rn-reminder-cleanup', outcome: 'retired', count: '2', scheduled: '1' });
         expect(f.log()).not.toContain('PRIVATE'); expect(f.log()).not.toContain('task:one'); expect(f.log()).not.toContain('task:gone');
+    });
+    it('logs retired delivered React Native reminders only with a bounded count even after the alarm map is native', async () => {
+        const f = fixture(); await f.boot(); await f.begin();
+        for (const retiredDelivered of [-1, 1.5, 4097]) {
+            expect(await f.poll(f.state.MindwtrHost.iosReminderAcknowledged(token, 'active', 0, 0, 0, 0, retiredDelivered)))
+                .toEqual({ ok: false, error: unavailable });
+        }
+        expect(f.log()).toBe('');
+        expect(await f.poll(f.state.MindwtrHost.iosReminderAcknowledged(token, 'active', 0, 0, 0, 0, 0)))
+            .toEqual({ ok: true, value: null });
+        expect(f.log()).not.toContain('v1.4.1/ios-rn-delivered-reminder-cleanup');
+        expect(await f.poll(f.state.MindwtrHost.iosReminderAcknowledged(token, 'active', 0, 0, 0, 0, 2)))
+            .toEqual({ ok: true, value: null });
+        const lines = f.log().trim().split('\n').map((line) => JSON.parse(line));
+        expect(lines.find((entry) => entry.message === 'Native iOS delivered reminders from the previous app retired')?.context)
+            .toEqual({ releaseCheck: 'v1.4.1/ios-rn-delivered-reminder-cleanup', outcome: 'retired', count: '2' });
+        expect(f.log()).not.toContain('PRIVATE'); expect(f.log()).not.toContain('task:one');
     });
     it.each(['due', 'start'] as const)('records the %s advance marker only after native scheduling acknowledgment, without task content', async (kind) => {
         const f = fixture(); await f.boot(); if (kind === 'start') f.state.fixture.startAdvance(); else f.state.fixture.advance(); await f.begin();

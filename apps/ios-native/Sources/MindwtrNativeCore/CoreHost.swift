@@ -3366,7 +3366,14 @@ public final class CoreHost: @unchecked Sendable {
             pending = try await port.pending(namespace: namespace); try await current()
             guard !pending.contains(where: \.reactNativeAlarm) else { throw NativeReminderEffects.unavailable }
         }
-        let delivered = try await port.delivered(namespace: namespace); try await current()
+        var delivered = try await port.delivered(namespace: namespace); try await current()
+        let deliveredReactNativeAlarms = delivered.filter(\.reactNativeAlarm).map(\.identifier)
+        if !deliveredReactNativeAlarms.isEmpty {
+            try await port.removeDelivered(deliveredReactNativeAlarms); try await current()
+            delivered = try await port.delivered(namespace: namespace); try await current()
+            guard !delivered.contains(where: \.reactNativeAlarm) else { throw NativeReminderEffects.unavailable }
+        }
+        let retiredDeliveredRN = deliveredReactNativeAlarms.count
         let plan = try await perform(reminderOwned: true) {
             try $0.prepareReminderReconciliation(owner, permission: permission, pending: pending, delivered: delivered)
         }
@@ -3452,7 +3459,9 @@ public final class CoreHost: @unchecked Sendable {
         }
         try await beforeEffect()
         let confirmedCollapsed = collapsed
-        return try await perform(reminderOwned: true) { try $0.commitReminderReconciliation(owner, collapsed: confirmedCollapsed) }
+        return try await perform(reminderOwned: true) {
+            try $0.commitReminderReconciliation(owner, collapsed: confirmedCollapsed, retiredDeliveredRN: retiredDeliveredRN)
+        }
     }
 
     public func reconcilePomodoroAlarms() async throws -> String {
@@ -6877,14 +6886,14 @@ private final class Engine: @unchecked Sendable {
         try turn.storage.compareAndSetReminderMaps(expected: before, next: next)
         turn.expected = next; turn.mutation = nil
     }
-    func commitReminderReconciliation(_ id: UUID, collapsed: Int) throws -> String {
+    func commitReminderReconciliation(_ id: UUID, collapsed: Int, retiredDeliveredRN: Int = 0) throws -> String {
         try checkReminderReconciliation(id)
         guard let turn = reminderEffectsTurn, let plan = turn.plan, turn.final.count == 2,
-              (0...4096).contains(collapsed) else { throw NativeReminderEffects.unavailable }
+              (0...4096).contains(collapsed), (0...4096).contains(retiredDeliveredRN) else { throw NativeReminderEffects.unavailable }
         try writeReminderMaps(turn, next: turn.final)
         try checkReminderReconciliation(id)
         let rearmed = plan.schedule.filter { $0.armedSnoozeDeadline != nil }.count
-        _ = try? reminderInvoke("iosReminderAcknowledged", [turn.session, plan.mode, plan.schedule.count, plan.cancel.count, collapsed, rearmed], cancellation: turn.cancellation)
+        _ = try? reminderInvoke("iosReminderAcknowledged", [turn.session, plan.mode, plan.schedule.count, plan.cancel.count, collapsed, rearmed, retiredDeliveredRN], cancellation: turn.cancellation)
         try checkReminderReconciliation(id)
         return try Self.ownedJSON(["mode": plan.mode, "scheduled": plan.schedule.count, "cancelled": plan.cancel.count,
             "topUpAtMs": turn.topUpAtMs.map { $0 as Any } ?? NSNull()])

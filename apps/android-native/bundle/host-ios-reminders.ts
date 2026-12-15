@@ -244,12 +244,13 @@ export function createIosReminderMethods(deps: Dependencies) {
             rnRetired = retired;
             return { storedAlarms, storedState, plan: result.value };
         },
-        async acknowledge(token: string, mode: string, scheduled: number, cancelled: number, collapsed = 0, rearmed = 0) {
+        async acknowledge(token: string, mode: string, scheduled: number, cancelled: number, collapsed = 0, rearmed = 0, retiredDelivered = 0) {
             current(token);
             if (!['active', 'inactive', 'revoked'].includes(mode) || !Number.isInteger(scheduled) || scheduled < 0 || scheduled > 64
                 || !Number.isInteger(cancelled) || cancelled < 0 || cancelled > 4096
                 || !Number.isInteger(collapsed) || collapsed < 0 || collapsed > 4096
-                || !Number.isInteger(rearmed) || rearmed < 0 || rearmed > scheduled || rearmed > 64) throw unavailable();
+                || !Number.isInteger(rearmed) || rearmed < 0 || rearmed > scheduled || rearmed > 64
+                || !Number.isInteger(retiredDelivered) || retiredDelivered < 0 || retiredDelivered > 4096) throw unavailable();
             const admitted = zoned; zoned = 0;
             try { await deps.acknowledged(mode, scheduled, cancelled, collapsed, rearmed, admitted); } catch {                                                       }
             const advanceConfirmed = advanceScheduled && scheduled > 0; advanceScheduled = false;
@@ -259,6 +260,8 @@ export function createIosReminderMethods(deps: Dependencies) {
             try {
                 if (retiredConfirmed > 0) logInfo('Native iOS reminders from the previous app retired', { scope: 'notifications', force: true,
                     context: { releaseCheck: 'v1.4.0/ios-rn-reminder-cleanup', outcome: 'retired', count: retiredConfirmed, scheduled } });
+                if (retiredDelivered > 0) logInfo('Native iOS delivered reminders from the previous app retired', { scope: 'notifications', force: true,
+                    context: { releaseCheck: 'v1.4.1/ios-rn-delivered-reminder-cleanup', outcome: 'retired', count: retiredDelivered } });
                 if (dateOnlyConfirmed) logInfo('Date-only reminder scheduled', { scope: 'notifications', force: true,
                     context: { releaseCheck: 'v1.3.9/date-only-reminders', outcome: 'scheduled' } });
                 if (advanceConfirmed) logInfo('Advance reminder scheduled', { scope: 'notifications', force: true,

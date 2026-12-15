@@ -86,6 +86,10 @@ public struct NativeReminderResponse: Codable, Equatable, Sendable {
         return request.content.sound == nil ? [.banner, .list] : [.banner, .list, .sound]
     }
 
+    public static func isLegacyReactNativeAlarm(_ request: UNNotificationRequest) -> Bool {
+        NativeReminderObservation.isReactNativeAlarm(request)
+    }
+
     public static func capture(_ request: UNNotificationRequest, deliveredAt: Date, receivedAt: Date,
                                actionIdentifier: String, namespace: String) -> NativeReminderResponse? {
         guard NativeReminderRequest.ownedID(identifier: request.identifier,

@@ -460,7 +460,7 @@ const feedbackDiagnosticsBuffer = createFeedbackDiagnosticsBuffer();
 const REPEATED_RECEIPTS = new Set([
     'v1.3.5/ios-device-storage', 'v1.3.5/ios-secure-storage', 'v1.3.5/ios-http-transport', 'v1.3.5/ios-sync-crypto',
     'v1.3.5/ios-pomodoro-panel', 'v1.3.5/ios-pomodoro-alarm-effects', 'v1.3.5/ios-reminder-apply', 'v1.3.5/ios-reminder-lifecycle',
-    'v1.3.7/task-reminder-policy',
+    'v1.3.7/task-reminder-policy', 'v1.3.7/ios-reminder-time-zone',
     'v1.3.9/ios-widget-family-read', 'v1.3.9/ios-widget-family-publication', 'v1.3.5/ios-search-publication',
 ]);
 const REPEATED_RECEIPT_INTERVAL_MS = 60_000;
@@ -8264,10 +8264,10 @@ globalThis.MindwtrHost = {
             requireReminderSignal(signal); return result;
         });
     },
-    iosReminderAcknowledged(token: string, mode: string, scheduled: number, cancelled: number, collapsed = 0, rearmed = 0): string {
+    iosReminderAcknowledged(token: string, mode: string, scheduled: number, cancelled: number, collapsed = 0, rearmed = 0, retiredDelivered = 0): string {
         return submit(async (signal) => {
             requireReminderSignal(signal);
-            return iosReminderEffects.acknowledge(token, mode, scheduled, cancelled, collapsed, rearmed);
+            return iosReminderEffects.acknowledge(token, mode, scheduled, cancelled, collapsed, rearmed, retiredDelivered);
         });
     },
 

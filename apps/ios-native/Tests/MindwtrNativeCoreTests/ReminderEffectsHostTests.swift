@@ -410,16 +410,24 @@ final class ReminderEffectsHostTests: XCTestCase {
         let rnAlarms = rnIdentifiers.map { reactNativeObservation($0) }
         let foreign = observation("foreign-pomodoro"), digits = observation("123456")
         let shown = reactNativeObservation("1765299999999999")
-        await port.setPending(rnAlarms + [foreign, digits]); await port.setDelivered([shown])
+        let foreignDelivered = observation("foreign-delivered")
+        await port.setPending(rnAlarms + [foreign, digits]); await port.setDelivered([shown, foreignDelivered])
         let value = host(); _ = try await value.start()
         let result = try object(try await value.reconcileReminders())
         XCTAssertEqual(result["scheduled"] as? Int, 2)
         let mutations = await port.mutations
         XCTAssertEqual(mutations.first?.operation, "pending-remove"); XCTAssertEqual(mutations.first?.identifiers, rnIdentifiers)
+        XCTAssertEqual(mutations.dropFirst().first?.operation, "delivered-remove")
+        XCTAssertEqual(mutations.dropFirst().first?.identifiers, ["1765299999999999"])
         let pending = try await port.pending(namespace: namespace)
         XCTAssertEqual(pending.count, 4); XCTAssertTrue(pending.contains(foreign)); XCTAssertTrue(pending.contains(digits))
         XCTAssertFalse(pending.contains { rnIdentifiers.contains($0.identifier) })
-        let delivered = try await port.delivered(namespace: namespace); XCTAssertEqual(delivered, [shown])
+        let delivered = try await port.delivered(namespace: namespace); XCTAssertEqual(delivered, [foreignDelivered])
+        let legacyContent = UNMutableNotificationContent(); legacyContent.userInfo = ["alarmId": "1765299999999999"]
+        XCTAssertTrue(NativeReminderResponse.isLegacyReactNativeAlarm(
+            UNNotificationRequest(identifier: "1765299999999999", content: legacyContent, trigger: nil)))
+        XCTAssertFalse(NativeReminderResponse.isLegacyReactNativeAlarm(
+            UNNotificationRequest(identifier: "foreign-delivered", content: UNMutableNotificationContent(), trigger: nil)))
         let final = try object(try XCTUnwrap(maps()[0]))
         XCTAssertEqual(Set(final.keys), Set(["task:task-0", "task:task-1"]))
         XCTAssertTrue(final.values.allSatisfy { (($0 as? [String: Any])?["signature"] as? String)?.hasPrefix("native:") == true })

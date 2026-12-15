@@ -974,7 +974,15 @@ final class NativeNotificationDelegate: NSObject, UIApplicationDelegate, UNUserN
         }
         guard let captured = NativeReminderResponse.capture(response.notification.request,
             deliveredAt: response.notification.date, receivedAt: Date(),
-            actionIdentifier: response.actionIdentifier, namespace: namespace) else { completionHandler(); return }
+            actionIdentifier: response.actionIdentifier, namespace: namespace) else {
+            if NativeReminderResponse.isLegacyReactNativeAlarm(response.notification.request) {
+                let identifier = response.notification.request.identifier
+                center.removeDeliveredNotifications(withIdentifiers: [identifier])
+                center.removePendingNotificationRequests(withIdentifiers: [identifier])
+            }
+            completionHandler()
+            return
+        }
         Self.submit(captured, original: personalCallbacks(), completion: NativeReminderCallbackCompletion(completionHandler))
     }
     private static func submit(_ captured: NativeReminderResponse, original: PersonalCallbacks?, completion: NativeReminderCallbackCompletion) {
