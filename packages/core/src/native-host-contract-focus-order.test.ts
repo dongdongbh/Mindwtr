@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FOCUS_CONTROL_STATE } from './focus-controls';
 import { createFocusOrderMethods, type NativeFocusOrderRequest } from './native-host-contract-focus-order';
 import { taskRevisionOf } from './native-request-receipts';
+import { syncFocusSort } from './focus-controls.replay';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import type { AppData, Project, Task } from './types';
 
@@ -205,9 +206,10 @@ describe('prepared Focus order', () => {
 
     it('honors sort/filter gates and refuses a list over 100 without truncation', async () => {
         const host = await open();
-        const sortedControls = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'due' as const };
-        expect(host.methods.getFocusOrderOptions({ controls: sortedControls }))
+        syncFocusSort('due');
+        expect(host.methods.getFocusOrderOptions({ controls: DEFAULT_FOCUS_CONTROL_STATE }))
             .toMatchObject({ ok: true, value: { canReorder: false, rows: [] } });
+        syncFocusSort('default');
         const filtered = { ...DEFAULT_FOCUS_CONTROL_STATE,
             filters: { ...DEFAULT_FOCUS_CONTROL_STATE.filters, tokens: ['@work'] } };
         expect(host.methods.getFocusOrderOptions({ controls: filtered }))

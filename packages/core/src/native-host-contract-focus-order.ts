@@ -1,4 +1,4 @@
-import { buildFocusControlsModel, getFocusReorderPositionLabel, getFocusReorderSecondaryLabel,
+import { buildFocusControlsModel, withSyncedFocusSort, getFocusReorderPositionLabel, getFocusReorderSecondaryLabel,
     moveFocusReorderTask } from './focus-controls';
 import { readNativeFocusControls, type NativeFocusReorderRow } from './native-host-contract-focus-controls';
 import { NATIVE_HOST_MAX_WINDOW, type NativeHostResult } from './native-host-contract';
@@ -106,7 +106,7 @@ export function createFocusOrderMethods(deps: {
 }) {
     const current = (controls: NativeFocusOrderRequest['controls']) => {
         const state = useTaskStore.getState();
-        const model = buildFocusControlsModel({ state: controls, tasks: state.tasks,
+        const model = buildFocusControlsModel({ state: withSyncedFocusSort(controls, state.settings), tasks: state.tasks,
             projects: state.projects, areas: state.areas, sections: state.sections,
             settings: state.settings, now: new Date(), t: deps.t(),
             formatDate: (value) => deps.formatDate(value, 'P', value) });

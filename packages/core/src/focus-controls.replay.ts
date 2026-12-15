@@ -62,6 +62,9 @@ type Translate = (key: string) => string;
 const writeLog: unknown[] = [];
 
 export const focusControlsWrites = (): unknown[] => writeLog;
+export const syncFocusSort = (sortBy: SortField): void => useTaskStore.setState((state) => ({
+    settings: { ...state.settings, gtd: { ...(state.settings.gtd ?? {}), focusSortBy: sortBy } },
+}));
 let knownIds = new Set<string>();
 const normalize = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (_key, entry) => (
     entry === undefined ? '<undefined>' : entry

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyFocusSavedFilter, DEFAULT_FOCUS_CONTROL_STATE } from './focus-controls';
 import { createFocusSavedFilterMethods } from './native-host-contract-focus-saved-filter';
+import { syncFocusSort } from './focus-controls.replay';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { focusSavedFilterToken } from './store-settings';
 import type { FocusSavedFilterOperation, FocusSavedFilterRequest, PreparedFocusSavedFilter } from './store-types';
@@ -155,6 +156,7 @@ describe('prepared Focus saved filter', () => {
             const host = await open();
             if (grouping) useTaskStore.setState((state) => ({ settings: { ...state.settings,
                 gtd: { ...state.settings.gtd, focusGroupBy: 'project' } } }));
+            syncFocusSort(grouping ? 'default' : 'due');
             const controls = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: grouping ? 'default' as const : 'due' as const };
             const request = host.request({ type: 'save' }, controls, 'Perspective');
             const prepared = host.prepared(request);

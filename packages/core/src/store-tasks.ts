@@ -28,7 +28,7 @@ import { settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup'
 import type { StorageAdapter, TaskQueryOptions } from './storage';
 import { taskMatchesQuery } from './task-query';
 import type { PreparedAreaAuthority, PreparedBoardMove, PreparedCalendarCreate, PreparedCalendarTask, PreparedChecklistEffect, PreparedChecklistWriteOptions, PreparedFocusOrder, PreparedInboxEffect, PreparedTaskEdit, PreparedTaskEditResult, PreparedTaskFocus, PreparedTaskPromotion, PreparedTaskToSection, StoreActionResult, TaskFocusWitnessRow, TaskStore } from './store-types';
-import { buildFocusControlsModel, canReorderFocusTasks, mergeFocusReorderIds } from './focus-controls';
+import { buildFocusControlsModel, canReorderFocusTasks, mergeFocusReorderIds, withSyncedFocusSort } from './focus-controls';
 import {
     applyTaskProjectReactivationTransition,
     applyTaskUpdates,
@@ -354,7 +354,7 @@ export const focusOrderEffect = (scope: PreparedFocusOrder['scope'], ids: readon
 };
 
 const currentFocusOrder = (state: TaskStore, controls: PreparedFocusOrder['request']['controls']) => {
-    const model = buildFocusControlsModel({ state: controls, tasks: state.tasks,
+    const model = buildFocusControlsModel({ state: withSyncedFocusSort(controls, state.settings), tasks: state.tasks,
         projects: state.projects, areas: state.areas, sections: state.sections,
         settings: state.settings, now: new Date(), t: (key) => key });
     return { canReorder: model.canReorder, legacyCanReorder: canReorderFocusTasks({

@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_FOCUS_CONTROL_STATE, type FocusControlState } from './focus-controls';
-import { focusControlsWrites, loadFocusControlsFixture, seedFocusControlsStore } from './focus-controls.replay';
+import { focusControlsWrites, loadFocusControlsFixture, seedFocusControlsStore, syncFocusSort } from './focus-controls.replay';
 import { loadTranslations } from './i18n/i18n-loader';
 import { createNativeHostContract } from './native-host-contract';
 import { flushPendingSave, resetForTests, useTaskStore } from './store';
@@ -65,6 +65,7 @@ describe('native checked Focus grouping', () => {
         const state = useTaskStore.getState();
         const before = structuredClone({ tasks: state._allTasks, projects: state._allProjects, sections: state._allSections,
             areas: state._allAreas, people: state._allPeople, savedFilters: state.settings.savedFilters });
+        syncFocusSort('due');
         const controls = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'due' as const, savedFilterId: 'sf-phone' };
         const input = request(host, 'context', controls);
         expect(value(await host.setFocusGroupChecked(input))).toEqual({ groupBy: 'context', controls: { ...controls, savedFilterId: null } });

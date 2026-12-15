@@ -90,6 +90,7 @@ import {
 import {
     applyFocusControlEdit,
     buildFocusControlsModel,
+    withSyncedFocusSort,
     buildFocusNextItems,
     buildFocusScheduleItems,
     DEFAULT_FOCUS_CONTROL_STATE,
@@ -1425,8 +1426,9 @@ export function createNativeHostContract(options: {
 
     const readFocusControls = (input: { controls?: unknown; controlEdit?: unknown }, now: Date): { controls: FocusControlState | null } | null => {
         if (input.controls === undefined && input.controlEdit === undefined) return { controls: null };
-        const controls = readNativeFocusControls(input.controls);
-        if (!controls) return null;
+        const read = readNativeFocusControls(input.controls);
+        if (!read) return null;
+        const controls = withSyncedFocusSort(read, useTaskStore.getState().settings);
         if (input.controlEdit === undefined) return { controls };
         const edit = readNativeFocusControlEdit(input.controlEdit);
         if (!edit) return null;

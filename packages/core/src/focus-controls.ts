@@ -619,6 +619,11 @@ export type FocusControlsModel = {
 };
 
 
+export const withSyncedFocusSort = <T extends { sortBy?: SortField }>(controls: T, settings: AppSettings | undefined): T & { sortBy: SortField } => (
+    { ...controls, sortBy: normalizeFocusSortBy(settings?.gtd?.focusSortBy) }
+);
+
+
 export function buildFocusControlsModel(input: {
     state: FocusControlState;
 

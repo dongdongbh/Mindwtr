@@ -5,6 +5,7 @@ import {
     focusControlsWrites,
     loadFocusControlsFixture,
     seedFocusControlsStore,
+    syncFocusSort,
 } from './focus-controls.replay';
 import { loadTranslations } from './i18n/i18n-loader';
 import { EMPTY_LIST_FILTER_STATE } from './list-filter-state';
@@ -166,6 +167,7 @@ describe('native host contract: Focus controls', () => {
             withFilters({ tokens: ['@nowhere'], priorities: ['urgent'] }),
         ];
         for (const state of states) {
+            syncFocusSort(state.sortBy);
             const model = direct(state);
             const view = value(host.getFocus({ limit: 100, controls: state }));
             expect(view.controls.state).toEqual(model.filter.state);
@@ -322,6 +324,28 @@ describe('native host contract: Focus controls', () => {
         expect(host.validateFocusSortWrite({ ...request, sortBy: 'completed' })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
+    it('shows a Focus sort changed on another device while the phone holds its own controls (#1302)', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        const options = value(host.getFocusSortOptions({ controls: {} }));
+        const written = value(await host.setFocusSortChecked({ requestId: generateUUID(), controls: options.controls, sortBy: 'due', expected: options.expected }));
+        syncFocusSort('start');
+        const read = value(host.getFocus({ limit: 1, controls: written.controls }));
+        expect(read.controls.state.sortBy).toBe('start');
+        expect(read.controls.view.sort.options.find((option) => option.selected)?.value).toBe('start');
+    });
+
+    it('applies a saved filter sort only while the filter is on, then returns to the synced sort (#1302)', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        syncFocusSort('start');
+        const filtered = value(host.getFocus({ limit: 1, controls: withFilters({}, { savedFilterId: 'sf-work' }) }));
+        const filterSort = useTaskStore.getState().settings.savedFilters?.find((filter) => filter.id === 'sf-work')?.sortBy ?? 'start';
+        expect(filtered.controls.view.sort.options.find((option) => option.selected)?.value).toBe(filterSort);
+        const detached = value(host.getFocus({ limit: 1, controls: { ...filtered.controls.state, savedFilterId: null } }));
+        expect(detached.controls.view.sort.options.find((option) => option.selected)?.value).toBe('start');
+    });
+
     it('keeps a read without controls flat after a stored grouping: each task once, sections and paging unchanged', async () => {
         freezeClock();
         const host = await openHost('base');
@@ -440,7 +464,8 @@ describe('native host contract: Focus controls', () => {
             expect(host.getFocusControlsList({ ...input, ...extra } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
         }
         expect(host.getFocusControlsList({ ...input, list: 'savedFilters' })).toMatchObject({ ok: true });
-        const changed = value(host.getFocus({ limit: 1, controls: view.controls.state, controlEdit: { type: 'sort', sortBy: 'due' } }));
+        syncFocusSort('due');
+        const changed = value(host.getFocus({ limit: 1, controls: view.controls.state }));
         expect(changed.revision).not.toBe(view.revision);
         expect(host.getFocusControlsList({ ...input, controls: changed.controls.state, query: '@office' }))
             .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
@@ -512,7 +537,9 @@ describe('native host contract: Focus controls', () => {
         const { f3: _f3, ...twoRevisions } = taskRevisions;
         expect(await host.reorderFocus({ ...input(), ids: ['f2', 'f1'], taskRevisions: twoRevisions })).toMatchObject(invalid);
         expect(await host.reorderFocus({ requestId: generateUUID(), controls: withFilters({ tokens: ['@office'] }), ids: ['f2', 'f1', 'f3'], taskRevisions })).toMatchObject(invalid);
-        expect(await host.reorderFocus({ requestId: generateUUID(), controls: { sortBy: 'due' }, ids: ['f2', 'f1', 'f3'], taskRevisions })).toMatchObject(invalid);
+        syncFocusSort('due');
+        expect(await host.reorderFocus({ requestId: generateUUID(), controls: {}, ids: ['f2', 'f1', 'f3'], taskRevisions })).toMatchObject(invalid);
+        syncFocusSort('default');
         expect(await host.reorderFocus({ ...input(), ids: ['f2', 'f1', 'f3'], taskRevisions, requestId: 'not-a-uuid' })).toMatchObject(invalid);
 
         expect(await host.reorderFocus({ ...input(), ids: ['f3', 'f1', 'f2'] } as never)).toMatchObject(invalid);
@@ -607,6 +634,7 @@ describe('native host contract: Focus controls', () => {
             let id = '';
             await retry('base', (host, requestId) => {
                 id = requestId.toLowerCase();
+                syncFocusSort('due');
                 return host.saveFocusFilter({ requestId, controls, name: '  Calls ' });
             }, (saved) => {
                 expect(saved.settings.savedFilters?.find((filter) => filter.id === id)).toMatchObject({ name: 'Calls', view: 'focus', criteria: { contexts: ['@phone'] }, sortBy: 'due' });
