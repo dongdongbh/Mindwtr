@@ -2130,6 +2130,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var syncRunning: Bool { syncChangeTask != nil || foregroundSyncOwner != nil || foregroundSyncTask != nil }
     @ObservationIgnored private var aboutUpdateAvailableSeen = false
     @ObservationIgnored private var settingsUpdateStateOwed = false
+    @ObservationIgnored private var preferencesReadOwed = false
     #if DEBUG || NATIVE_DEVICE_TEST
     @ObservationIgnored private var visibleBusyAfterReadyNoted = false
     private(set) var visibleBusyAfterReadyCount = 0
@@ -11856,7 +11857,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func finishChangeSync(_ owner: CoreHost, token: UUID, synced: Bool, deferred: Bool, requeue: ForegroundSyncReason? = nil) {
         syncChangeTask = nil
         guard host === owner, completedStartupToken == token else { return }
-        if (synced || settingsUpdateStateOwed && selectedSurface == .settings) && UIApplication.shared.applicationState == .active { refreshRequested = true }
+        if (synced || preferencesReadOwed || settingsUpdateStateOwed && selectedSurface == .settings) && UIApplication.shared.applicationState == .active { refreshRequested = true }
         admitForegroundSync()
         admitRequestedArchiveRetention()
         admitBackgroundSync()
@@ -12492,7 +12493,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try? await Task.sleep(nanoseconds: 1_000_000_000)
         }
         do {
-            if !(keepsPreferences && preferencesReadHost === host) { try await readPreferences() }
+            if syncRunning && preferencesReadHost === host {
+                preferencesReadOwed = true
+            } else if !(keepsPreferences && preferencesReadHost === host) {
+                preferencesReadOwed = false
+                try await readPreferences()
+            }
             guard !appLock.concealed else { return }
             try await readSelectedSurface()
             await settleUnlockSurfaceRead(outcome: "read")
@@ -18113,6 +18119,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch {
             if host === currentHost {
                 preferencesReadHost = nil
+                preferencesReadOwed = false
                 appLock.readFailed()
                 appLockError = self.userMessage(error)
             }
@@ -50243,6 +50250,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             #endif
         }
         busy = false
+        if !syncRunning && preferencesReadOwed && UIApplication.shared.applicationState == .active { refreshRequested = true }
         if taskPresented, taskViewReadOwedSession == taskRecoverySession, !retryNeeded { readOwedTaskView() }
         if reviewProjectTaskEditor != nil { Task { await resumeReviewProjectTaskEditor() } }
         if processInboxEditorReturn?.pending == true, !taskPresented, !retryNeeded, processInboxReadError == nil {
