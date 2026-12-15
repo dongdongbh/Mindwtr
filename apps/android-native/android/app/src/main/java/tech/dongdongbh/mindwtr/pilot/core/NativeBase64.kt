@@ -1,6 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
-import java.util.Base64
+import kotlin.io.encoding.Base64
 
 object NativeBase64 {
     private val validChar = BooleanArray(128).apply {
@@ -11,7 +11,7 @@ object NativeBase64 {
         this['/'.code] = true
     }
 
-    fun encode(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
+    fun encode(bytes: ByteArray): String = Base64.Default.encode(bytes)
 
     fun decode(text: String): ByteArray {
         if (text.length % 4 != 0) throw IllegalArgumentException("unreadable body")
@@ -26,6 +26,6 @@ object NativeBase64 {
             val code = text[index].code
             if (code >= 128 || !validChar[code]) throw IllegalArgumentException("unreadable body")
         }
-        return Base64.getDecoder().decode(text)
+        return Base64.Default.decode(text)
     }
 }
