@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
@@ -1120,12 +1121,12 @@ private fun RecurrenceField(model: InboxViewModel, editor: TaskEditor, locked: B
         }
         Text(t(unit), style = rnText(13, 600), color = c.secondaryText)
     }
-    if (rule == "weekly") Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (rule == "weekly") Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (day in details.getJSONArray("weekdays").objects()) {
             val on = day.getBoolean("selected")
             val short = day.getString("label")
             val long = day.getString("longLabel")
-            Box(Modifier.size(44.dp).clip(CircleShape).background(if (on) c.tint else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, CircleShape)
+            Box(Modifier.weight(1f, fill = false).widthIn(max = 44.dp).aspectRatio(1f).clip(CircleShape).background(if (on) c.tint else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, CircleShape)
                 .semantics { contentDescription = long }
                 .toggleable(value = on, enabled = !locked, role = Role.Checkbox) { edit(JSONObject().put("kind", "weekday").put("day", day.getString("day"))) },
                 contentAlignment = Alignment.Center) {

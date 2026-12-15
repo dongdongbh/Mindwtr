@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { chipOn, connect, evidenced, fail, check, hasText, inEditor, inList, Stopped, tagged, withDescription } from './device.mjs';
+import { box, chipOn, connect, evidenced, fail, check, hasText, inEditor, inList, Stopped, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -47,14 +47,27 @@ const shot = (name) => {
     execFileSync('sh', ['-c', `${adbBin} -s ${serial} exec-out screencap -p > '${file}'`]);
     console.log(`screenshot: ${file}`);
 };
-const reach = async (find, description) => {
+const seek = async (find) => {
     let nodes = await screen();
     for (let step = 0; step < 10 && !find(nodes); step += 1) {
         nodes = await device.swipe(nodes, 'down');
     }
-    return [nodes, find(nodes) ?? fail(`no ${description} on screen`)];
+    return [nodes, find(nodes)];
+};
+const reach = async (find, description) => {
+    const [nodes, found] = await seek(find);
+    return [nodes, found ?? fail(`no ${description} on screen`)];
 };
 const month = (name) => (nodes) => withDescription(nodes, name);
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const weekdayCircles = (nodes) => WEEKDAYS.map((day) => {
+    const node = withDescription(nodes, day);
+    if (!node) return `${day} missing`;
+    const [x1, y1, x2, y2] = box(node);
+    return Math.abs((x2 - x1) - (y2 - y1)) <= 2 ? null : `${day} clipped to ${node.bounds}`;
+}).filter(Boolean);
+const fontScale = process.env.FONT_SCALE;
+const originalFontScale = fontScale ? sh('settings get system font_scale').trim() : null;
 
 try {
     console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')}`);
@@ -62,22 +75,30 @@ try {
     const before = front();
     if (!before.includes(`${PKG}/`) && !before.includes(`${home}/`)) throw new Stopped(`another app is in front: ${before.trim()}`);
     execFileSync(adbBin, ['-s', serial, 'install', '-r', apk], { stdio: 'inherit' });
+    if (fontScale) sh(`settings put system font_scale ${fontScale}`);
+    console.log(`font scale: ${sh('settings get system font_scale').trim()}`);
     device.launch(ACTIVITY);
     requireAppFront();
     await waitFor('the app', (nodes) => nodes.length > 0, 60_000);
     await device.capture(`${title} /due:2036-03-03`);
     let nodes = await device.reveal(title, 400);
     nodes = await tapExpecting(inList(nodes, title) ?? fail(`row ${title} is not in the Inbox`), inEditor, 'the editor');
-    if (!tagged(nodes, 'editor-row-recurrence')) {
-        await tap(await device.revealNode((current) => withDescription(current, en['taskEdit.scheduling']), 'the Scheduling header'));
-        await sleep(600);
-    }
+    const repeatRow = (current) => tagged(current, 'editor-row-recurrence');
     let row;
-    [nodes, row] = await reach((current) => tagged(current, 'editor-row-recurrence'), 'Repeat row');
+    [nodes, row] = await seek(repeatRow);
+    if (!row) {
+        const schedulingTitle = (current) => current.find((node) => node.text?.toLowerCase() === en['taskEdit.scheduling'].toLowerCase());
+        await tap(await device.revealNode(schedulingTitle, 'the Scheduling title'));
+        await sleep(600);
+        [nodes, row] = await reach(repeatRow, 'Repeat row');
+    }
     const weekly = `${en['taskEdit.recurrenceLabel']}: ${en['recurrence.weekly']}`;
     nodes = await tapExpecting(row, (current) => Boolean(withDescription(current, weekly)), 'the Repeat sheet');
     nodes = await tapExpecting(withDescription(nodes, weekly) ?? fail('no Weekly chip'), (current) => chipOn(current, weekly), 'Weekly on');
     check(!withDescription(nodes, 'July'), 'the month chips stay hidden until the limit is turned on');
+    shot(`weekday-row-${fontScale ?? 'default'}`);
+    const clipped = weekdayCircles(nodes);
+    check(clipped.length === 0, `all seven weekday circles fit the sheet${clipped.length ? `: ${clipped.join(', ')}` : ''}`);
     let toggle;
     [nodes, toggle] = await reach((current) => withDescription(current, en['recurrence.onlyInMonths']), 'Only in these months chip');
     nodes = await tapExpecting(toggle, (current) => chipOn(current, 'March'), 'the month chips with March on');
@@ -88,12 +109,12 @@ try {
     nodes = await tapExpecting(withDescription(nodes, 'March'), (current) => !chipOn(current, 'March'), 'March off');
     nodes = await tapExpecting(withDescription(nodes, 'July'), (current) => hasText(current, en['recurrence.lastMonthHint']), 'the last month hint');
     check(chipOn(nodes, 'July'), 'tapping the last chosen month keeps July and explains why');
-    shot('month-limit-sheet');
+    shot(`month-limit-sheet-${fontScale ?? 'default'}`);
     const done = (current) => tagged(current, 'editor-sheet-done') ?? current.find((node) => node.text === en['common.done']);
     nodes = await tapExpecting(done(nodes) ?? fail('no Done in the sheet'), (current) => !withDescription(current, weekly), 'the sheet to close');
     nodes = await waitFor(`the Repeat row "${label}"`, (current) => tagged(current, 'editor-row-recurrence')?.['content-desc']?.includes(label), 10_000);
     check(true, `the Repeat row reads "${label}"`);
-    shot('month-limit-row');
+    shot(`month-limit-row-${fontScale ?? 'default'}`);
     nodes = await waitFor('Save', (current) => withDescription(current, en['common.save']) || current.find((node) => node.text === en['common.save']), 10_000);
     const save = withDescription(nodes, en['common.save']) ?? nodes.find((node) => node.text === en['common.save']);
     await tapExpecting(save, (current) => !inEditor(current), 'the editor to save and close');
@@ -105,4 +126,6 @@ try {
     evidenced(error);
     console.error(error instanceof Stopped ? `STOPPED: ${error.message}` : `FAIL: ${error.message}`);
     process.exitCode = error instanceof Stopped ? 3 : 1;
+} finally {
+    if (originalFontScale) sh(originalFontScale === 'null' ? 'settings delete system font_scale' : `settings put system font_scale ${originalFontScale}`);
 }
