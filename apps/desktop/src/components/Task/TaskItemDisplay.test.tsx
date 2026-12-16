@@ -2168,31 +2168,27 @@ describe('TaskItemDisplay', () => {
         });
     });
 
-    it('keeps Someday task age neutral while preserving staleness colors on active lists', () => {
+    it('keeps task age grey at every age on Inbox, Next and Someday, like the phones (#1302)', () => {
         const dayMs = 24 * 60 * 60 * 1000;
-        for (const ageDays of [2, 10, 20, 40]) {
-            const createdAt = new Date(Date.now() - (ageDays * dayMs)).toISOString();
-            const label = getTaskAgeLabel(createdAt)!;
-            const view = render(clockRow({ ...baseTask, status: 'someday', createdAt }, true));
-            const badge = view.getByText(label).closest('.metadata-badge');
-            expect(badge).toHaveClass('metadata-badge--info', 'text-muted-foreground');
-            expect(badge).not.toHaveClass(
-                'metadata-badge--age',
-                'metadata-badge--age-fresh',
-                'metadata-badge--age-aging',
-                'metadata-badge--age-stale',
-                'metadata-badge--age-very-stale',
-            );
-            view.unmount();
+        for (const status of ['inbox', 'next', 'someday'] as const) {
+            for (const ageDays of [2, 10, 20, 40]) {
+                const createdAt = new Date(Date.now() - (ageDays * dayMs)).toISOString();
+                const label = getTaskAgeLabel(createdAt)!;
+                const view = render(clockRow({ ...baseTask, status, createdAt }, true));
+                const badge = view.getByText(label).closest('.metadata-badge');
+                expect(badge).toHaveClass('metadata-badge--info', 'text-muted-foreground');
+                expect(badge).not.toHaveClass(
+                    'metadata-badge--age',
+                    'metadata-badge--age-fresh',
+                    'metadata-badge--age-aging',
+                    'metadata-badge--age-stale',
+                    'metadata-badge--age-very-stale',
+                );
+                view.unmount();
+            }
         }
 
         const activeAgeLabel = getTaskAgeLabel(baseTask.createdAt)!;
-        for (const status of ['inbox', 'next'] as const) {
-            const view = render(clockRow({ ...baseTask, status }, true));
-            const badge = view.getByText(activeAgeLabel).closest('.metadata-badge');
-            expect(badge).toHaveClass('metadata-badge--age', 'metadata-badge--age-stale');
-            view.unmount();
-        }
         const waiting = render(clockRow({ ...baseTask, status: 'waiting' }, true));
         expect(waiting.queryByText(activeAgeLabel)).not.toBeInTheDocument();
         expect(waiting.getByText(/^Waiting since /)).toBeInTheDocument();

@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, X, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskStaleness, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -704,16 +704,11 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             {!expanded && renderChecklistMetadataBadge()}
             {(expanded || showCompactMeta) && !isReference && showAgeBadge && (
                 <MetadataBadge
-                    variant={task.status === 'someday' ? 'info' : 'age'}
+                    variant="info"
                     icon={Clock}
                     label={ageLabel!}
                     title={capturedExactLabel}
-                    className={task.status === 'someday' ? 'text-muted-foreground' : cn(
-                        getTaskStaleness(task.createdAt) === 'fresh' && 'metadata-badge--age-fresh',
-                        getTaskStaleness(task.createdAt) === 'aging' && 'metadata-badge--age-aging',
-                        getTaskStaleness(task.createdAt) === 'stale' && 'metadata-badge--age-stale',
-                        getTaskStaleness(task.createdAt) === 'very-stale' && 'metadata-badge--age-very-stale'
-                    )}
+                    className="text-muted-foreground"
                 />
             )}
             {(expanded || showCompactMeta) && !isReference && timeEstimatesEnabled && task.timeEstimate && (

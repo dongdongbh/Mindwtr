@@ -101,3 +101,4 @@ Changes collected since the latest stable release.
 - Desktop: press `s` then `e` to send the selected tasks to Reference, in every keybinding style. It matches `g` then `e`, which opens Reference, and it has Undo like the other status keys. (#1302)
 - Desktop: reloading the window during Process Inbox no longer loses what you typed. When you open Process Inbox again, the same item comes back at the same step with your answers. Finishing or skipping the item, or closing Process Inbox, clears them. (#1302)
 - Desktop: Quick Add shows a Project section menu under Destination when the chosen project has sections, so a new task goes straight into the right section. Opened from a section's +, that section is already picked. (#1302)
+- Desktop: the task age label ("3w") stays grey on Inbox and Next Actions rows, as it already did on Someday and as it does on the phones. Before, it turned amber and then red as a task got older. Overdue due dates stay red. (#1302)

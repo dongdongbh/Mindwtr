@@ -870,26 +870,6 @@
     color: hsl(var(--badge-info-fg));
   }
 
-  .metadata-badge--age-fresh {
-    background-color: hsl(var(--success) / 0.05);
-    color: hsl(var(--success));
-  }
-
-  .metadata-badge--age-aging {
-    background-color: hsl(var(--warning) / 0.05);
-    color: hsl(var(--warning));
-  }
-
-  .metadata-badge--age-stale {
-    background-color: hsl(var(--destructive) / 0.08);
-    color: hsl(var(--destructive));
-  }
-
-  .metadata-badge--age-very-stale {
-    background-color: hsl(var(--destructive) / 0.08);
-    color: hsl(var(--destructive));
-  }
-
   .project-workspace [data-project-task-toolbar] { box-shadow: none; }
   .project-workspace [data-view-filter-input] { min-height: 2.75rem; font-size: 0.875rem; }
   .project-workspace--list .project-section-title { font-size: 1.125rem; }
