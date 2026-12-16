@@ -714,7 +714,8 @@ struct TaskViewSheet: View {
                    model.taskTitleDraft, model.taskNoteDraft, model.currentLanguage]) {
             await model.refreshTaskEditorDraftDirection()
         }
-        .task(id: [model.taskEditor.text("id"), noteWriting ? "" : model.taskNoteDraft, model.taskViewRefreshKey, String(busy)]) {
+        .task(id: [model.taskEditor.text("id"), noteWriting ? "" : model.taskNoteDraft, model.taskViewRefreshKey, String(busy),
+                   String(model.taskViewRefreshHeld)]) {
             guard !busy else { return }
             try? await Task.sleep(nanoseconds: 200_000_000)
             guard !Task.isCancelled else { return }

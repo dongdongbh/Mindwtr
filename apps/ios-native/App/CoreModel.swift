@@ -43745,6 +43745,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var taskAwaitsLinkedPreview: Bool { entityLinkPreview?.session == taskRecoverySession && taskView.isEmpty }
+    var taskViewRefreshHeld: Bool { navigationReplayTicket?.destination == "task" || entityLinkPreview != nil }
 
     var taskViewRefreshKey: String {
         var draft = taskDraft
@@ -43754,7 +43755,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func refreshTaskViewRows() async {
         guard ready, taskPresented, !taskEditor.isEmpty, !taskEditor.flag("readOnly"), !taskView.isEmpty, taskChecklistLoaded,
-              !busy, !retryNeeded, taskChecklistWriteKind == nil, !taskChecklistReadPending else { return }
+              !busy, !retryNeeded, taskChecklistWriteKind == nil, !taskChecklistReadPending, !taskViewRefreshHeld else { return }
         let id = viewedTaskID, session = taskChecklistSession
         let draft = taskDraft, checklist = taskChecklist, attachments = taskAttachments
         let loaded = taskView.objects("rows").first { $0.text("type") == "checklist" }?.objects("items").count ?? 0
