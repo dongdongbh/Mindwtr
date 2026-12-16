@@ -119,6 +119,7 @@ describe('allowlist entries that share an account', () => {
                 MINDWTR_CLOUD_AUTH_TOKENS: `${PHONE}@${ACCOUNT},${PHONE}`,
             },
             encoding: 'utf8',
+            timeout: 15_000,
         });
         const output = `${result.stdout}${result.stderr}`;
         expect(result.status).toBe(1);
