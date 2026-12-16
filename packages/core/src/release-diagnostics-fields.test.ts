@@ -329,7 +329,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved',
     'hashed',
     'errorName',
-    'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed',
+    'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed', 'queuedMs',
 ];
 
 describe('release diagnostics field names', () => {

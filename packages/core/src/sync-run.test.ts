@@ -2476,16 +2476,20 @@ describe('runSharedSyncCycle', () => {
         ['http://[fd00::1]:8787/v1/data', '/v1/data'],
         ['https://rpi.local.example.org:8787', undefined],
         ['/v1/data', '/v1/data'],
+        ['https:/h.example.org/x', '/x'],
+        ['https:\\\\h.example.org\\x', '\\x'],
+        ['  HTTPS:///h.example.org/x?token=synthetic', '/x'],
         [undefined, undefined],
     ])('keeps only the path of %s for a sync log, in every JS runtime', (url, expected) => {
         expect(syncUrlPathForLog(url)).toBe(expected);
     });
 
-    it('writes the host-free sync path readable into the diagnostics line', () => {
-        const entry = buildDiagnosticsErrorEntry(new Error('boom'), { scope: 'sync', url: syncUrlPathForLog('https://rpi.local.example.org:8787/v1/data') });
-        expect(entry.context?.url).toBe('/v1/data');
-        expect(JSON.stringify(entry)).not.toContain('example.org');
-    });
+    it.each(['https://rpi.local.example.org:8787/v1/data', 'https:/rpi.local.example.org:8787/v1/data'])(
+        'writes the host-free sync path of %s readable into the diagnostics line', (url) => {
+            const entry = buildDiagnosticsErrorEntry(new Error('boom'), { scope: 'sync', url: syncUrlPathForLog(url) });
+            expect(entry.context?.url).toBe('/v1/data');
+            expect(JSON.stringify(entry)).not.toContain('example.org');
+        });
 
     it('marks the retry backoff locally and reports the error when the remote write fails', async () => {
         const { harness, hooks, notifier, run } = createHarness({

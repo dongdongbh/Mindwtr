@@ -5,7 +5,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     static let maximumBytes = 8 * 1024 * 1024
     private static let methods: Set<String> = ["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "PROPFIND", "MKCOL", "MOVE", "COPY"]
     private static let framing: Set<String> = ["host", "content-length", "transfer-encoding", "connection", "proxy-connection", "upgrade", "te", "trailer"]
-    private static let runningLimit = 2
+    private static let runningLimit = 4
     private static let jobLimit = 16
     private static let unansweredReportInterval: TimeInterval = 60
     private static let pathMonitor: NWPathMonitor = {
@@ -52,7 +52,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         var responseTooLarge = false
         var cancelled = false
         var finished = false
-        var resumedAt: TimeInterval = 0
+        var submittedAt: TimeInterval = 0
+        var resumedAt: TimeInterval?
         var metrics: URLSessionTaskMetrics?
         init(id: String, registryID: UUID, token: NativeAttachmentCancellation, method: String,
              redirect: String, origin: URL, authorization: String?, userAgent: String?, task: URLSessionDataTask) {
@@ -186,8 +187,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
                       userAgent: request.value(forHTTPHeaderField: "User-Agent"), task: task)
         jobs[id] = job
         taskIDs[task.taskIdentifier] = id
-        job.resumedAt = ProcessInfo.processInfo.systemUptime
-        if !startNow { waiting.append(id) }
+        job.submittedAt = ProcessInfo.processInfo.systemUptime
+        if startNow { job.resumedAt = job.submittedAt } else { waiting.append(id) }
         let firstLocalHTTP = url.scheme?.lowercased() == "http" && !localHTTPLogged
         if firstLocalHTTP { localHTTPLogged = true }
         let reporter = report
@@ -200,12 +201,12 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
 
     func abort(_ id: String) {
         condition.lock(); let job = jobs[id]; job?.cancelled = true; job?.responseTooLarge = false
-        let queued = waiting.contains(id) ? job.flatMap { unansweredSummary($0, outcome: "cancelled", queued: true) } : nil
-        let dequeued = dequeue([id]), callback = dequeued.isEmpty ? nil : wake, reporter = report
+        let queued = waiting.contains(id) ? job.map { unansweredSummary($0, outcome: "cancelled", queued: true) } : nil
+        let dequeued = dequeue([id]), callback = dequeued.isEmpty ? nil : wake
         condition.unlock()
         settleDequeued(dequeued); callback?()
         if dequeued.isEmpty { job?.task.cancel() }
-        if let queued { reporter?("unanswered", queued) }
+        if let queued { emitUnanswered(queued) }
     }
 
     private func dequeue(_ ids: [String]) -> [Job] {
@@ -308,6 +309,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
                 job.error = "Response exceeds the \(responseLimit) byte download limit"; job.responseTooLarge = true
             }
             if job.error == nil { disposition = .allow }
+        } else if let job = job(dataTask), !job.cancelled, job.error == nil {
+            job.error = "Network request failed"
         }
         condition.unlock(); completionHandler(disposition)
     }
@@ -345,27 +348,43 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         }
         if job.error != nil { job.data = Data() }
         job.finished = true; taskIDs.removeValue(forKey: task.taskIdentifier); ready.append(job.id)
-        let callback = wake, reporter = report
+        let callback = wake
         condition.broadcast(); condition.unlock()
         registry.remove(job.registryID); callback?()
-        if let unanswered, let reporter { Self.deliver(unanswered, host: job.origin.host, to: reporter) }
+        if let unanswered { deliverUnanswered(unanswered, host: job.origin.host) }
     }
 
-    private static func deliver(_ summary: [String: String], host: String?, to reporter: @escaping (String, [String: String]) -> Void) {
+    private func deliverUnanswered(_ summary: [String: String], host: String?) {
         guard summary["phase"] == "none", let host = host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !host.isEmpty else {
-            reporter("unanswered", summary)
+            emitUnanswered(summary)
             return
         }
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [weak self] in
             var resolved = summary
-            if let address = lookupAddress(host) {
-                let kind = addressClass(address)
+            if let address = Self.lookupAddress(host) {
+                let kind = Self.addressClass(address)
                 resolved["phase"] = "connect"; resolved["family"] = kind.family; resolved["privateAddress"] = kind.privateAddress
             } else {
                 resolved["phase"] = "dns"
             }
-            reporter("unanswered", resolved)
+            self?.emitUnanswered(resolved)
         }
+    }
+
+    private func emitUnanswered(_ summary: [String: String]) {
+        condition.lock()
+        let now = ProcessInfo.processInfo.systemUptime, kind = (summary["phase"] ?? "") + "/" + (summary["outcome"] ?? "")
+        var admitted: [String: String]?
+        if let last = lastUnansweredReports[kind], now - last < Self.unansweredReportInterval {
+            suppressedUnanswered[kind, default: 0] += 1
+        } else {
+            lastUnansweredReports[kind] = now
+            admitted = summary
+            admitted?["suppressed"] = String(suppressedUnanswered.removeValue(forKey: kind) ?? 0)
+        }
+        let reporter = report
+        condition.unlock()
+        if let admitted { reporter?("unanswered", admitted) }
     }
 
     private static func lookupAddress(_ host: String) -> String? {
@@ -393,20 +412,18 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         }
     }
 
-    private func unansweredSummary(_ job: Job, outcome: String, queued: Bool = false) -> [String: String]? {
+    private func unansweredSummary(_ job: Job, outcome: String, queued: Bool = false) -> [String: String] {
         let now = ProcessInfo.processInfo.systemUptime
         var summary = Self.pathSummary(queued ? nil : job.metrics?.transactionMetrics.last, path: Self.pathMonitor.currentPath)
         if queued { summary["phase"] = "queued" }
-        let kind = (summary["phase"] ?? "") + "/" + outcome
-        if let last = lastUnansweredReports[kind], now - last < Self.unansweredReportInterval {
-            suppressedUnanswered[kind, default: 0] += 1
-            return nil
-        }
-        lastUnansweredReports[kind] = now
-        summary["elapsedMs"] = String(min(9_999_999, max(0, Int(((now - job.resumedAt) * 1000).rounded()))))
+        summary["elapsedMs"] = Self.milliseconds(now - job.submittedAt)
+        summary["queuedMs"] = Self.milliseconds((job.resumedAt ?? now) - job.submittedAt)
         summary["outcome"] = outcome
-        summary["suppressed"] = String(suppressedUnanswered.removeValue(forKey: kind) ?? 0)
         return summary
+    }
+
+    private static func milliseconds(_ interval: TimeInterval) -> String {
+        String(min(9_999_999, max(0, Int((interval * 1000).rounded()))))
     }
 
     private static func pathSummary(_ transaction: URLSessionTaskTransactionMetrics?, path: NWPath) -> [String: String] {

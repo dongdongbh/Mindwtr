@@ -6567,7 +6567,7 @@ const poll = async (state, id) => {
 
 {
     const unanswered = { phase: 'connect', interface: 'cellular', pathStatus: 'satisfied', expensive: 'true', constrained: 'false',
-        reused: 'false', family: 'ipv4', privateAddress: 'true', elapsedMs: '20013', outcome: 'cancelled', suppressed: '3' };
+        reused: 'false', family: 'ipv4', privateAddress: 'true', elapsedMs: '20013', queuedMs: '4980', outcome: 'cancelled', suppressed: '3' };
     const configureHTTP = (state) => {
         state.__mindwtrNative.netFetch = () => { throw new Error('Unexpected startup network'); };
         state.__mindwtrNative.netAbort = () => {};

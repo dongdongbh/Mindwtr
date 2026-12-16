@@ -30,6 +30,17 @@ private final class SilentListener {
     deinit { Darwin.close(descriptor) }
 }
 
+private final class OutOfRangeStatusProtocol: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: 600, httpVersion: "HTTP/1.1", headerFields: ["Content-Length": "0"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() { }
+}
+
 private final class HTTPReports: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [(event: String, fields: [String: String])] = []
@@ -39,7 +50,7 @@ private final class HTTPReports: @unchecked Sendable {
 
 final class NativeHTTPJobsPathTests: XCTestCase {
     private static let unansweredFields: Set<String> = ["phase", "interface", "pathStatus", "expensive", "constrained", "reused",
-                                                         "family", "privateAddress", "elapsedMs", "outcome", "suppressed"]
+                                                         "family", "privateAddress", "elapsedMs", "queuedMs", "outcome", "suppressed"]
 
     private func request(_ url: String) throws -> String {
         String(decoding: try JSONSerialization.data(withJSONObject: ["url": url, "method": "GET", "redirect": "follow", "headers": [] as [Any]]), as: UTF8.self)
@@ -134,14 +145,14 @@ final class NativeHTTPJobsPathTests: XCTestCase {
         XCTAssertEqual(reports.all.filter { $0.event == "unanswered" }.count, 1)
     }
 
-    func testAThirdRequestWaitsForASlotAndCanBeCancelledWhileWaiting() async throws {
-        let listener = try SilentListener(), reports = HTTPReports()
+    func testAFifthRequestWaitsForASlotAndCanBeCancelledWhileWaiting() async throws {
+        let stalled = try SilentListener(), listener = try SilentListener(), reports = HTTPReports()
         let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
         defer { jobs.shutdown() }
         jobs.setReport { reports.add($0, $1) }
-        let url = "http://127.0.0.1:\(listener.port)/v1/data"
-        _ = try jobs.submit(request(url)); _ = try jobs.submit(request(url))
-        let waiting = try jobs.submit(request(url))
+        for _ in 0..<4 { _ = try jobs.submit(request("https://127.0.0.1:\(stalled.port)/v1/data")) }
+        let waiting = try jobs.submit(request("http://127.0.0.1:\(listener.port)/v1/data"))
+        try await Task.sleep(nanoseconds: 200_000_000)
         jobs.abort(waiting)
         let answered = try await answer(jobs)
         XCTAssertEqual(answered["id"] as? String, waiting)
@@ -149,10 +160,64 @@ final class NativeHTTPJobsPathTests: XCTestCase {
         let queued = try await reported(reports)[0]
         XCTAssertEqual(queued["phase"], "queued")
         XCTAssertEqual(queued["outcome"], "cancelled")
-        _ = try jobs.submit(request(url))
-        XCTAssertEqual(jobs.counters.jobs, 3)
+        XCTAssertGreaterThanOrEqual(Int(queued["queuedMs"] ?? "") ?? -1, 150)
+        XCTAssertEqual(queued["queuedMs"], queued["elapsedMs"])
+        _ = try jobs.submit(request("http://127.0.0.1:\(listener.port)/v1/data"))
+        XCTAssertEqual(jobs.counters.jobs, 5)
         jobs.cancelAndDrain()
         XCTAssertEqual(jobs.counters.running, 0)
+    }
+
+    func testWithTwoStalledRequestsAThirdStartsAtOnce() async throws {
+        let stalled = try SilentListener(), listener = try SilentListener(), reports = HTTPReports()
+        let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
+        defer { jobs.shutdown() }
+        jobs.setReport { reports.add($0, $1) }
+        for _ in 0..<2 { _ = try jobs.submit(request("https://127.0.0.1:\(stalled.port)/v1/data")) }
+        let third = try jobs.submit(request("http://127.0.0.1:\(listener.port)/v1/data"))
+        try await Task.sleep(nanoseconds: 200_000_000)
+        jobs.abort(third)
+        let fields = try await reported(reports)[0]
+        XCTAssertEqual(fields["phase"], "sent")
+        XCTAssertEqual(fields["queuedMs"], "0")
+    }
+
+    func testAQueuedRequestReportsItsWaitInsideItsElapsedTime() async throws {
+        let stalled = try SilentListener(), listener = try SilentListener(), reports = HTTPReports()
+        let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
+        defer { jobs.shutdown() }
+        jobs.setReport { reports.add($0, $1) }
+        let holders = try (0..<4).map { _ in try jobs.submit(request("https://127.0.0.1:\(stalled.port)/v1/data")) }
+        let fifth = try jobs.submit(request("http://127.0.0.1:\(listener.port)/v1/data"))
+        try await Task.sleep(nanoseconds: 200_000_000)
+        jobs.abort(holders[0])
+        let freed = try await answer(jobs)
+        XCTAssertEqual(freed["id"] as? String, holders[0])
+        try await Task.sleep(nanoseconds: 200_000_000)
+        jobs.abort(fifth)
+        var sent: [String: String]?
+        for _ in 0..<500 {
+            sent = reports.all.first { $0.event == "unanswered" && $0.fields["phase"] == "sent" }?.fields
+            if sent != nil { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let fields = try XCTUnwrap(sent)
+        let queuedMs = Int(fields["queuedMs"] ?? "") ?? -1, elapsedMs = Int(fields["elapsedMs"] ?? "") ?? -1
+        XCTAssertGreaterThanOrEqual(queuedMs, 150)
+        XCTAssertGreaterThanOrEqual(elapsedMs, queuedMs + 150)
+    }
+
+    func testAResponseRefusedOnArrivalIsNotReportedAsUnanswered() async throws {
+        let reports = HTTPReports(), configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [OutOfRangeStatusProtocol.self]
+        let jobs = NativeHTTPJobs(voiceRegistry: NativeAttachmentLocalRequests(), configuration: configuration)
+        defer { jobs.shutdown() }
+        jobs.setReport { reports.add($0, $1) }
+        _ = try jobs.submit(request("https://refused-\(UUID().uuidString.lowercased()).invalid/v1/data"))
+        let answered = try await answer(jobs)
+        XCTAssertEqual(answered["error"] as? String, "Network request failed")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(reports.all.filter { $0.event == "unanswered" }.count, 0)
     }
 
     func testAddressClassKeepsOnlyTheFamilyAndWhetherItIsPrivate() {

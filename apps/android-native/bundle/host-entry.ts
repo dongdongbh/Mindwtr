@@ -467,6 +467,7 @@ const NATIVE_HTTP_UNANSWERED_FIELDS: Record<string, readonly string[] | 'count'>
     family: ['ipv4', 'ipv6', 'none'],
     privateAddress: ['true', 'false', 'unknown'],
     elapsedMs: 'count',
+    queuedMs: 'count',
     outcome: ['cancelled', 'timeout', 'offline', 'failed'],
     suppressed: 'count',
 };

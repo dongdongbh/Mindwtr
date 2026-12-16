@@ -425,16 +425,16 @@ final class NativeHTTPHostTests: XCTestCase {
         XCTAssertEqual(jobs.counters.jobs, 0)
     }
 
-    func testThirdConcurrentFetchWaitsForASlotAndAllThreeDeliver() async throws {
+    func testFifthConcurrentFetchWaitsForASlotAndAllFiveDeliver() async throws {
         let faults = faults { $0.reply(Data([6]), headers: ["Content-Length":"1"]) }
         let host = try host("""
-        const url=\(try literal(base)), responses=await Promise.all([fetch(url), fetch(url), fetch(url)]);
+        const url=\(try literal(base)), responses=await Promise.all([fetch(url), fetch(url), fetch(url), fetch(url), fetch(url)]);
         const bytes=await Promise.all(responses.map(r=>r.arrayBuffer()));
         const next=await fetch(url); return {lengths:bytes.map(b=>b.byteLength),next:(await next.arrayBuffer()).byteLength};
         """, faults: faults)
         try await start(host); let result = try await probe(host)
-        XCTAssertEqual(result["lengths"] as? [Int], [1,1,1])
-        XCTAssertEqual(result["next"] as? Int, 1); XCTAssertEqual(state.count, 4); try await drained()
+        XCTAssertEqual(result["lengths"] as? [Int], [1,1,1,1,1])
+        XCTAssertEqual(result["next"] as? Int, 1); XCTAssertEqual(state.count, 6); try await drained()
     }
 
     func testAnAbortedUnansweredFetchWritesThePathLineWithoutTheHost() async throws {
