@@ -42565,7 +42565,7 @@ extension FoundationUITests {
 
     func testUIBatchChecklistHandleDragAutoScrollsAtEdge() {
         continueAfterFailure = false
-        let count = 14
+        let count = 24
         let rows: [[String: Any]] = (0..<count).map { ["id": "ui-batch-edge-\($0)", "title": "Row \($0)", "isCompleted": false] }
         let (app, _) = seededApp(seedDocument(tasks: [seedTask("ui-batch-edge", "UI batch checklist edge", ["checklist": rows])]))
         app.launch(); defer { app.terminate() }
