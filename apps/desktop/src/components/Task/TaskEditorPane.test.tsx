@@ -375,6 +375,31 @@ describe('TaskEditorPane', () => {
         expect(updateTask).not.toHaveBeenCalled();
     });
 
+    it('after Stay on a deleted recurring task, Save refuses to mark it done and creates no new task', async () => {
+        act(() => {
+            useTaskStore.setState({ _allTasks: [{ ...task, recurrence: { rule: 'daily', strategy: 'strict' } }] });
+        });
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Stay' }));
+        await waitFor(() => expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull());
+
+        fireEvent.click(within(editor).getByRole('button', { name: /^Status/ }));
+        const popover = within(document.querySelector<HTMLElement>('[data-task-editor-popover="status"]')!);
+        fireEvent.click(popover.getByRole('button', { name: 'Done' }));
+        fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+        await act(async () => { await Promise.resolve(); });
+
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(useTaskStore.getState()._allTasks).toHaveLength(1);
+        expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ status: 'next', title: 'Plan trip' });
+        expect(useUiStore.getState().toasts.map((toast) => toast.message)).toContain(
+            'This task was deleted. Restore it from Trash before you mark it done.',
+        );
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });

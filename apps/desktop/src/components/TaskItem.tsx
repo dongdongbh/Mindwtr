@@ -966,6 +966,8 @@ export const TaskItem = memo(function TaskItem({
         onDraftSaved: adoptSavedDraft,
         submitBlockedMessage: taskPurged
             ? tFallback(t, 'taskEdit.purgedWhileEditing', 'This task was deleted permanently. Your changes cannot be saved.')
+            : task.deletedAt && draft.status === 'done' && task.status !== 'done'
+                ? tFallback(t, 'taskEdit.deletedCannotComplete', 'This task was deleted. Restore it from Trash before you mark it done.')
             : draftConflicts.length > 0
                 ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
                 : null,

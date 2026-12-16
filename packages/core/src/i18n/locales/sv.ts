@@ -694,6 +694,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.completedWhileEditing': 'Uppgiften markerades som klar. Vill du spara dina ändringar i den?',
         'taskEdit.deletedWhileEditing': 'Uppgiften togs bort. Spara behåller dina ändringar på den i Papperskorg.',
         'taskEdit.purgedWhileEditing': 'Uppgiften togs bort permanent. Dina ändringar kan inte sparas.',
+        'taskEdit.deletedCannotComplete': 'Uppgiften togs bort. Återställ den från Papperskorg innan du markerar den som klar.',
         'taskEdit.startDateLabel': 'Startdatum',
         'taskEdit.dueDateLabel': 'Förfallodatum',
         'taskEdit.reviewDateLabel': 'Genomgångsdatum',

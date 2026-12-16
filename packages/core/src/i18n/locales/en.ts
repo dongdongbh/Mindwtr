@@ -706,6 +706,7 @@ export const en: Record<string, string> = {
         'taskEdit.completedWhileEditing': 'This task was marked done. Save your changes to it?',
         'taskEdit.deletedWhileEditing': 'This task was deleted. Save keeps your changes on it in Trash.',
         'taskEdit.purgedWhileEditing': 'This task was deleted permanently. Your changes cannot be saved.',
+        'taskEdit.deletedCannotComplete': 'This task was deleted. Restore it from Trash before you mark it done.',
         'taskEdit.startDateLabel': 'Start Date',
         'taskEdit.dueDateLabel': 'Due Date',
         'taskEdit.reviewDateLabel': 'Review Date',

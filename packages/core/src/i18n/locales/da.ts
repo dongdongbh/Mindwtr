@@ -687,6 +687,7 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.completedWhileEditing': 'Opgaven blev markeret som udført. Vil du gemme dine ændringer i den?',
     'taskEdit.deletedWhileEditing': 'Opgaven blev slettet. Gem beholder dine ændringer på den i Papirkurv.',
     'taskEdit.purgedWhileEditing': 'Opgaven blev slettet permanent. Dine ændringer kan ikke gemmes.',
+    'taskEdit.deletedCannotComplete': 'Opgaven blev slettet. Gendan den fra Papirkurv, før du markerer den som udført.',
     'taskEdit.startDateLabel': 'Startdato',
     'taskEdit.dueDateLabel': 'Forfaldsdato',
     'taskEdit.reviewDateLabel': 'Gennemgangsdato',

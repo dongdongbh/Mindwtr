@@ -688,6 +688,7 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.completedWhileEditing': 'Tugas ini ditandai selesai. Simpan perubahan Anda padanya?',
     'taskEdit.deletedWhileEditing': 'Tugas ini dihapus. Simpan mempertahankan perubahan Anda pada tugas ini di Sampah.',
     'taskEdit.purgedWhileEditing': 'Tugas ini dihapus permanen. Perubahan Anda tidak dapat disimpan.',
+    'taskEdit.deletedCannotComplete': 'Tugas ini dihapus. Pulihkan dari Sampah sebelum menandainya selesai.',
     'taskEdit.startDateLabel': 'Tanggal Mulai',
     'taskEdit.dueDateLabel': 'Tenggat',
     'taskEdit.reviewDateLabel': 'Tanggal Tinjauan',

@@ -734,6 +734,7 @@ export const zhHant: Record<string, string> = {
         'taskEdit.completedWhileEditing': '此任務已被標記為完成。要儲存你對它的更改嗎？',
         'taskEdit.deletedWhileEditing': '此任務已被刪除。儲存會把你的更改保留在垃圾桶中的這個任務上。',
         'taskEdit.purgedWhileEditing': '此任務已被永久刪除。你的更改無法儲存。',
+        'taskEdit.deletedCannotComplete': '此任務已被刪除。請先從垃圾桶還原，再將它標記為完成。',
         'taskEdit.startDateLabel': '開始日期',
         'taskEdit.dueDateLabel': '截止日期',
         'taskEdit.reviewDateLabel': '回顧日期',

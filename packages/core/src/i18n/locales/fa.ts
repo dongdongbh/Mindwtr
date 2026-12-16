@@ -697,6 +697,7 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.completedWhileEditing': 'این کار انجام\u200cشده علامت خورد. تغییرات آن را ذخیره می\u200cکنید؟',
         'taskEdit.deletedWhileEditing': 'این کار حذف شد. ذخیره، تغییرات شما را روی آن در زباله\u200cدان نگه می\u200cدارد.',
         'taskEdit.purgedWhileEditing': 'این کار برای همیشه حذف شد. تغییرات شما ذخیره نمی\u200cشود.',
+        'taskEdit.deletedCannotComplete': 'این کار حذف شد. پیش از علامت زدن به\u200cعنوان انجام\u200cشده، آن را از زباله\u200cدان بازگردانید.',
         'taskEdit.startDateLabel': 'تاریخ شروع',
         'taskEdit.dueDateLabel': 'تاریخ سررسید',
         'taskEdit.reviewDateLabel': 'تاریخ مرور',

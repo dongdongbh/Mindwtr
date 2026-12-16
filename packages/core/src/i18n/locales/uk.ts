@@ -688,6 +688,7 @@ export const ukOverrides: Record<string, string> = {
     'taskEdit.completedWhileEditing': 'Це завдання позначено виконаним. Зберегти ваші зміни в ньому?',
     'taskEdit.deletedWhileEditing': 'Це завдання видалено. Збереження залишить ваші зміни в ньому в Кошику.',
     'taskEdit.purgedWhileEditing': 'Це завдання видалено назавжди. Ваші зміни не можна зберегти.',
+    'taskEdit.deletedCannotComplete': 'Це завдання видалено. Відновіть його з Кошика, перш ніж позначити виконаним.',
     "taskEdit.startDateLabel": "Дата початку",
     "taskEdit.dueDateLabel": "Термін виконання",
     "taskEdit.reviewDateLabel": "Дата огляду",

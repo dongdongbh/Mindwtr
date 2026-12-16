@@ -673,6 +673,7 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.completedWhileEditing': 'Esta tarea se marcó como hecha. ¿Guardar tus cambios en ella?',
 'taskEdit.deletedWhileEditing': 'Esta tarea se eliminó. Guardar conserva tus cambios en ella en la Papelera.',
 'taskEdit.purgedWhileEditing': 'Esta tarea se eliminó de forma permanente. Tus cambios no se pueden guardar.',
+'taskEdit.deletedCannotComplete': 'Esta tarea se eliminó. Restáurala desde la Papelera antes de marcarla como hecha.',
 'taskEdit.startDateLabel': "Fecha de inicio",
 'taskEdit.dueDateLabel': "Fecha de vencimiento",
 'taskEdit.reviewDateLabel': "Fecha de revisión",

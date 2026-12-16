@@ -734,6 +734,7 @@ export const zhHans: Record<string, string> = {
         'taskEdit.completedWhileEditing': '此任务已被标记为完成。要保存你对它的更改吗？',
         'taskEdit.deletedWhileEditing': '此任务已被删除。保存会把你的更改保留在垃圾桶中的这个任务上。',
         'taskEdit.purgedWhileEditing': '此任务已被永久删除。你的更改无法保存。',
+        'taskEdit.deletedCannotComplete': '此任务已被删除。请先从垃圾桶恢复，再将它标记为完成。',
         'taskEdit.startDateLabel': '开始日期',
         'taskEdit.dueDateLabel': '截止日期',
         'taskEdit.reviewDateLabel': '回顾日期',
