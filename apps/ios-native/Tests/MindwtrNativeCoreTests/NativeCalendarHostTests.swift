@@ -249,14 +249,21 @@ final class NativeCalendarHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
     }
 
+    private func workerEntryBeforeTerminalPoll(entered: XCTestExpectation, release: DispatchSemaphore) -> NativeAttachmentHostHooks {
+        let workerEntered = DispatchSemaphore(value: 0), hooks = NativeAttachmentHostHooks()
+        state.reader.beforeRead = { operation in
+            if operation == "permissions" { entered.fulfill(); workerEntered.signal(); _ = release.wait(timeout: .now() + 25) }
+        }
+        hooks.pump = { if workerEntered.wait(timeout: .now() + 25) == .success { workerEntered.signal() } }
+        return hooks
+    }
+
     func testFlaggedTestSuccessWarningAndFailureSettleAcceptedWorkerAndExactTicket() async throws {
         for outcome in ["success", "warning", "failure"] {
             state = CalendarHostState()
             let entered = expectation(description: "\(outcome) Test worker entered"), release = DispatchSemaphore(value: 0)
             defer { release.signal() }
-            state.reader.beforeRead = { operation in
-                if operation == "permissions" { entered.fulfill(); _ = release.wait(timeout: .now() + 25) }
-            }
+            let hooks = workerEntryBeforeTerminalPoll(entered: entered, release: release)
             let terminal = outcome == "failure" ? "throw new Error('Calendar probe failure');"
                 : "return {toasts:[{title:'Test',message:'Fixture',tone:'\(outcome)',durationMs:null}]};"
             let setup = """
@@ -269,11 +276,12 @@ final class NativeCalendarHostTests: XCTestCase {
             if(JSON.parse(requestJSON).op==='permissions')return {ticket:globalThis.__calendarTicket,cancelled:__calendarCancelled,resumes:__calendarResumes};
             globalThis.__calendarTicket=id;
             void __mindwtrCalendarCall({op:'permissions'}).catch(()=>{});
+            await new Promise(resolve=>setTimeout(resolve,0));
             \(terminal)
             """, setup: setup)
-            try await start(value); let state = self.state!
+            try await start(value); try await value.configureAttachmentHost(hooks); let state = self.state!
             let pending = Task { defer { state.markSettled() }; return try await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}") }
-            await fulfillment(of: [entered], timeout: 3)
+            await fulfillment(of: [entered], timeout: 30)
             try await Task.sleep(nanoseconds: 50_000_000)
             XCTAssertFalse(state.hasSettled, "Every flagged terminal outcome drains its accepted worker")
             XCTAssertEqual(state.counters?.running, 1); XCTAssertFalse(canAcquireLibraryLock())
@@ -293,9 +301,7 @@ final class NativeCalendarHostTests: XCTestCase {
     func testFlaggedTestPostSubmitPollExceptionDrainsExactTicketAndPreservesError() async throws {
         let entered = expectation(description: "Post-submit exception worker entered"), release = DispatchSemaphore(value: 0)
         defer { release.signal() }
-        state.reader.beforeRead = { operation in
-            if operation == "permissions" { entered.fulfill(); _ = release.wait(timeout: .now() + 25) }
-        }
+        let hooks = workerEntryBeforeTerminalPoll(entered: entered, release: release)
         let setup = """
         globalThis.__calendarCancelled=[];
         const previousCancel=MindwtrHost.cancel;
@@ -307,6 +313,7 @@ final class NativeCalendarHostTests: XCTestCase {
         if(op==='calendars')return await __mindwtrCalendarCall({op:'permissions'});
         globalThis.__calendarTicket=id;
         void __mindwtrCalendarCall({op:'permissions'}).catch(()=>{});
+        await new Promise(resolve=>setTimeout(resolve,0));
         const previousPoll=MindwtrHost.poll;
         Object.defineProperty(MindwtrHost,'poll',{configurable:true,get(){
           Object.defineProperty(MindwtrHost,'poll',{configurable:true,writable:true,value:previousPoll});
@@ -314,9 +321,9 @@ final class NativeCalendarHostTests: XCTestCase {
         }});
         return {toasts:[{title:'Test',message:'Late',tone:'success',durationMs:null}]};
         """, setup: setup)
-        try await start(value); let state = self.state!
+        try await start(value); try await value.configureAttachmentHost(hooks); let state = self.state!
         let pending = Task { defer { state.markSettled() }; return try await value.calendarRead(requestJSON: "{\"op\":\"testSettings\"}") }
-        await fulfillment(of: [entered], timeout: 3)
+        await fulfillment(of: [entered], timeout: 30)
         try await Task.sleep(nanoseconds: 50_000_000)
         XCTAssertFalse(state.hasSettled); XCTAssertEqual(state.counters?.running, 1); XCTAssertFalse(canAcquireLibraryLock())
         release.signal()
