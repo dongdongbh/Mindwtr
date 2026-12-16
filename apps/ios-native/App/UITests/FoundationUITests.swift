@@ -7880,7 +7880,9 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(app.buttons["task-checklist-toggle-\(index)"].value as? String, index < 2 ? "Done" : "Active")
         }
         editorTap("task-checklist-reset")
-        boardEnabled(app.buttons["task-editor-save"])
+        expectation(for: NSPredicate(format: "value == %@", "Active"), evaluatedWith: app.buttons["task-checklist-toggle-0"])
+        waitForExpectations(timeout: 10)
+        XCTAssertFalse(app.buttons["task-editor-save"].exists)
         boardTap(app, "task-view-close")
         XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         boardEnabled(app.buttons["Reference checklist"])
