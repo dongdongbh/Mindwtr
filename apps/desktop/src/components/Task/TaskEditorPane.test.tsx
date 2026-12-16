@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { StrictMode, useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { planAppDataTaskUpdate, useTaskStore, type StoreActionResult, type Task } from '@mindwtr/core';
@@ -275,6 +275,14 @@ describe('TaskEditorPane', () => {
             return opened!;
         });
         await waitFor(() => expect(document.activeElement).toBe(within(editor).getByRole('textbox', { name: 'Tags' })));
+    });
+
+    it('opens the pane at the checklist with the cursor in a new item, also under StrictMode (#1692)', async () => {
+        const view = render(<StrictMode><Screen /></StrictMode>);
+        fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
+        fireEvent.click(view.getByRole('menuitem', { name: 'Checklist…' }));
+
+        await waitFor(() => expect(document.activeElement).toBe(within(pane(view.container)!).getByPlaceholderText('Item name')));
     });
 
     it('reveals a field picked from the task menu in the open pane and keeps the draft', async () => {

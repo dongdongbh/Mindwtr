@@ -315,6 +315,12 @@ export function TaskItemEditor({
             return;
         }
         const field = form?.querySelector<HTMLElement>(`[data-editor-field="${initialRevealField}"]`);
+        const revealAction = field?.querySelector<HTMLElement>('[data-editor-reveal-action]');
+        if (revealAction) {
+            revealAction.scrollIntoView?.({ block: 'center' });
+            revealAction.click();
+            return;
+        }
         const target = field?.querySelector<HTMLElement>('textarea, input:not([type="hidden"]), [role="button"][tabindex], [role="combobox"]')
             ?? field?.querySelector<HTMLElement>('button');
         target?.focus();

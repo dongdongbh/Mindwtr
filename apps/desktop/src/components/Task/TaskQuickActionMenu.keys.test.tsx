@@ -39,6 +39,8 @@ const labels: Record<string, string> = {
     'taskEdit.recurrenceLabel': 'Recurrence',
     'taskEdit.remindersLabel': 'Reminders',
     'taskEdit.descriptionLabel': 'Description',
+    'taskEdit.checklist': 'Checklist',
+    'taskEdit.tab.list': 'List',
     'task.createProjectFromTask': 'Create project from task',
     'task.completedAtPromptTitle': 'Completion time',
 };
@@ -151,6 +153,7 @@ describe('task menu letters (#1660, #1683)', () => {
             'Recurrence…': 'y',
             'Reminders…': 'b',
             'Description…': 'h',
+            'Checklist…': 'q',
             'Create project from task': 'j',
             'Completion time…': 'l',
             'Cancel task': 't',
@@ -177,6 +180,7 @@ describe('task menu letters (#1660, #1683)', () => {
             'Recurrence…': 'y',
             'Reminders…': 'b',
             'Description…': 'h',
+            'Checklist…': 'q',
             'Create project from task': 'j',
             'Completion time…': 'l',
         });
@@ -201,6 +205,7 @@ describe('task menu letters (#1660, #1683)', () => {
             ['Recurrence…', 'recurrence'],
             ['Reminders…', 'reminders'],
             ['Description…', 'description'],
+            ['Checklist…', 'checklist'],
         ] as const) {
             fireEvent.click(screen.getByRole('menuitem', { name }));
             expect(actions.onEditField).toHaveBeenLastCalledWith(field);
@@ -236,12 +241,13 @@ describe('task menu letters (#1660, #1683)', () => {
         expect(screen.queryByRole('menuitem', { name: 'Reminders…' })).toBeNull();
         expect(screen.getByRole('menuitem', { name: 'Tags…' })).toBeInTheDocument();
         expect(screen.getByRole('menuitem', { name: 'Description…' })).toBeInTheDocument();
+        expect(screen.getByRole('menuitem', { name: 'List…' })).toHaveAttribute('data-hotkey', 'q');
     });
 
     it('keeps only Completion time on a read-only done task', () => {
         renderMenu({ task: { ...task, status: 'done', completedAt: now }, readOnly: true, ...editorActions() });
 
-        for (const name of ['Tags…', 'Time Estimate…', 'Recurrence…', 'Description…', 'Create project from task']) {
+        for (const name of ['Tags…', 'Time Estimate…', 'Recurrence…', 'Description…', 'Checklist…', 'Create project from task']) {
             expect(screen.queryByRole('menuitem', { name })).toBeNull();
         }
         expect(screen.getByRole('menuitem', { name: 'Completion time…' })).toBeInTheDocument();
@@ -250,7 +256,7 @@ describe('task menu letters (#1660, #1683)', () => {
     it('leaves the new items out when the host has no editor, as in Calendar', () => {
         renderMenu();
 
-        for (const name of ['Tags…', 'Description…', 'Create project from task', 'Completion time…']) {
+        for (const name of ['Tags…', 'Description…', 'Checklist…', 'Create project from task', 'Completion time…']) {
             expect(screen.queryByRole('menuitem', { name })).toBeNull();
         }
     });

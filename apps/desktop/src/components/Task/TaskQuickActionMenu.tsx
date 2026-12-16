@@ -10,7 +10,7 @@ import {
     type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Bell, Calendar, CalendarCheck, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
+import { Bell, Calendar, CalendarCheck, CalendarClock, Check, ChevronRight, Copy, CopyPlus, FileText, Flag, Folder, FolderPlus, Hash, ListChecks, ListPlus, Pencil, Repeat, SkipForward, Tag, Timer, Trash2, XCircle } from 'lucide-react';
 import {
     buildTaskMovePatch,
     formatTaskTokenInput,
@@ -109,7 +109,7 @@ export interface TaskQuickActionMenuProps {
     }>;
 }
 
-export type TaskQuickEditField = 'tags' | 'timeEstimate' | 'recurrence' | 'reminders' | 'description';
+export type TaskQuickEditField = 'tags' | 'timeEstimate' | 'recurrence' | 'reminders' | 'description' | 'checklist';
 
 const EXTRA_ACTION_ICONS: Record<string, ReactNode> = {
     'skip-recurring-occurrence': <SkipForward className="h-4 w-4" />,
@@ -412,6 +412,9 @@ export function TaskQuickActionMenu({
     const createProjectFromTaskLabel = tFallback(t, 'task.createProjectFromTask', 'Create project from task');
     const completionTimeLabel = `${tFallback(t, 'task.completedAtPromptTitle', 'Completion time')}…`;
     const isReferenceTask = task.status === 'reference';
+    const checklistLabel = isReferenceTask
+        ? `${tFallback(t, 'taskEdit.tab.list', 'List')}…`
+        : `${tFallback(t, 'taskEdit.checklist', 'Checklist')}…`;
     const editFieldItems: Array<{ field: TaskQuickEditField; label: string; icon: ReactNode; hotkey: string }> = !readOnly && onEditField
         ? [
             { field: 'tags' as const, label: tagsLabel, icon: <Hash className="h-4 w-4" />, hotkey: 'g' },
@@ -425,6 +428,7 @@ export function TaskQuickActionMenu({
                 ? [{ field: 'reminders' as const, label: remindersLabel, icon: <Bell className="h-4 w-4" />, hotkey: 'b' }]
                 : []),
             { field: 'description' as const, label: descriptionLabel, icon: <FileText className="h-4 w-4" />, hotkey: 'h' },
+            { field: 'checklist' as const, label: checklistLabel, icon: <ListPlus className="h-4 w-4" />, hotkey: 'q' },
         ]
         : [];
     const canPromoteToProject = !readOnly && Boolean(onPromoteToProject);

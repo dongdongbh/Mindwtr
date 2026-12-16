@@ -90,6 +90,25 @@ describe('task menu items that open the editor at a field (#1683)', () => {
         expect(view.getByRole('combobox', { name: 'Start/due reminders' })).toBeInTheDocument();
     });
 
+    it('Checklist… on a task with no checklist opens the editor with the cursor in a new item (#1692)', async () => {
+        const view = openMenuItem(baseTask, 'Checklist…');
+
+        await waitFor(() => expect(document.activeElement).toBe(view.getByPlaceholderText('Item name')));
+    });
+
+    it('Checklist… on a task with a checklist puts the cursor in a new item at the end (#1692)', async () => {
+        const view = openMenuItem({
+            ...baseTask,
+            checklist: [{ id: 'item-1', title: 'Passport', isCompleted: false }],
+        }, 'Checklist…');
+
+        await waitFor(() => {
+            const inputs = view.getAllByPlaceholderText('Item name');
+            expect(inputs).toHaveLength(2);
+            expect(document.activeElement).toBe(inputs[1]);
+        });
+    });
+
     it('Create project from task makes a project from the task', async () => {
         const view = openMenuItem(baseTask, 'Create project from task');
         const dialog = within(await view.findByRole('dialog', { name: 'Create project from task' }));

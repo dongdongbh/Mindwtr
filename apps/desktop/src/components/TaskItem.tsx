@@ -855,6 +855,7 @@ export const TaskItem = memo(function TaskItem({
         }
     }, [editingTaskId, effectiveReadOnly, inEditorPane, inboxSession, isEditing, paneRoutesEditor, setTaskExpanded, task.id]);
 
+    const [paneOpeningField] = useState(() => (inEditorPane ? useUiStore.getState().editorPane?.field ?? null : null));
     useEffect(() => {
         if (!inEditorPane) return;
         if (effectiveReadOnly || !tryClaimTaskEditSession(task.id, editSessionOwnerRef.current)) {
@@ -863,8 +864,8 @@ export const TaskItem = memo(function TaskItem({
         }
         resetEditState();
         const ui = useUiStore.getState();
-        const field = ui.editorPane?.field ?? null;
-        if (field && ui.editorPane) ui.setEditorPane({ ...ui.editorPane, field: null });
+        const field = paneOpeningField;
+        if (ui.editorPane?.field) ui.setEditorPane({ ...ui.editorPane, field: null });
         setRevealedQuickEditField(field);
         setAutoFocusTitle(field === null);
         setIsEditing(true);
