@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,7 +48,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 
 @Immutable
@@ -323,11 +326,22 @@ internal val ICON_MASK = rgb("#000000")
 fun wallpaperColorsApply(reply: ThemeChoice.Reply?, sdk: Int): Boolean =
     reply?.material == true && PRESETS[reply.preset] == null && sdk >= Build.VERSION_CODES.S
 
+private fun Color.labDistance(other: Color): Float {
+    val a = convert(ColorSpaces.CieLab)
+    val b = other.convert(ColorSpaces.CieLab)
+    return sqrt((a.red - b.red).pow(2) + (a.green - b.green).pow(2) + (a.blue - b.blue).pow(2))
+}
+
+private fun Color.awayFrom(accent: Color, alternate: String): Color = if (labDistance(accent) < 25f) rgb(alternate) else this
+
 private fun wallpaperPalette(scheme: ColorScheme, dark: Boolean): ThemeColors {
     val fixed = if (dark) M3_DARK else M3_LIGHT
+    val accent = scheme.primary
     return ThemeColors(scheme.surface, scheme.surfaceContainer, scheme.surfaceContainerHigh, scheme.onSurface, scheme.onSurfaceVariant,
-        scheme.onSurfaceVariant, scheme.outline, scheme.primary, scheme.onPrimary, scheme.onSurfaceVariant, scheme.primary,
-        scheme.surfaceVariant, fixed.danger, fixed.success, fixed.warning, scheme.surfaceVariant)
+        scheme.onSurfaceVariant, scheme.outline, accent, scheme.onPrimary, scheme.onSurfaceVariant, accent, scheme.surfaceVariant,
+        fixed.danger.awayFrom(accent, if (dark) "#FF7461" else "#93000A"),
+        (if (dark) fixed.success else rgb("#0B6E36")).awayFrom(accent, if (dark) "#4ADE80" else "#067906"),
+        fixed.warning.awayFrom(accent, if (dark) "#FF9F43" else "#A04100"), scheme.surfaceVariant)
 }
 
 fun mindwtrTheme(reply: ThemeChoice.Reply?, systemDark: Boolean, wallpaper: ((dark: Boolean) -> ColorScheme)? = null): MindwtrTheme {

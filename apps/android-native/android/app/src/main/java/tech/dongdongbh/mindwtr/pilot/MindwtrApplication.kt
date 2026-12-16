@@ -10,6 +10,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import java.util.concurrent.TimeUnit
 import tech.dongdongbh.mindwtr.androidwidget.CaptureSyncHeadlessService
+import tech.dongdongbh.mindwtr.androidwidget.WidgetRenderer
 
 
 class MindwtrApplication : Application() {
@@ -36,7 +37,7 @@ class MindwtrApplication : Application() {
         val tones = wallpaperTones()
         if (tones == wallpaperTones) return
         wallpaperTones = tones
-        CoreWork.enqueue(this, CoreJob.WIDGET_REFRESH)
+        Thread({ runCatching { WidgetRenderer.refreshAll(this) } }, "mindwtr-wallpaper-widgets").start()
     }
 
     private fun wallpaperTones(): List<Int> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

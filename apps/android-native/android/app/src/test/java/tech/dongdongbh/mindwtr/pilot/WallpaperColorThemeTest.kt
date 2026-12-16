@@ -3,12 +3,15 @@ package tech.dongdongbh.mindwtr.pilot
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 
 class WallpaperColorThemeTest {
@@ -71,15 +74,44 @@ class WallpaperColorThemeTest {
         }
     }
 
-    @Test fun semanticColorsStayFixedUnderWallpaperColors() {
+    private fun labDistance(a: Color, b: Color): Float {
+        val x = a.convert(ColorSpaces.CieLab)
+        val y = b.convert(ColorSpaces.CieLab)
+        return sqrt((x.red - y.red).pow(2) + (x.green - y.green).pow(2) + (x.blue - y.blue).pow(2))
+    }
+
+    private fun accentScheme(dark: Boolean, primary: Long, row: Long) =
+        if (dark) darkColorScheme(primary = Color(primary), surfaceContainerHigh = Color(row))
+        else lightColorScheme(primary = Color(primary), surfaceContainerHigh = Color(row))
+
+    @Test fun semanticColorsKeepTheirTonesWhenTheWallpaperAccentIsFarFromThem() {
         for ((reply, dark) in listOf(material3Light to false, material3Dark to true)) {
+            val blue = accentScheme(dark, if (dark) 0xFFAFC9EB else 0xFF3E6188, if (dark) 0xFF282A2F else 0xFFE5E8F0)
             val fixed = mindwtrTheme(reply, dark)
-            val dynamic = mindwtrTheme(reply, dark, wallpaper = wallpaper)
+            val dynamic = mindwtrTheme(reply, dark, wallpaper = { blue })
             assertEquals(fixed.colors.danger, dynamic.colors.danger)
-            assertEquals(fixed.colors.success, dynamic.colors.success)
+            assertEquals(if (dark) fixed.colors.success else Color(0xFF0B6E36), dynamic.colors.success)
             assertEquals(fixed.colors.warning, dynamic.colors.warning)
             assertEquals(fixed.context, dynamic.context)
             assertEquals(fixed.tag, dynamic.tag)
+        }
+    }
+
+    @Test fun semanticColorsMoveAwayFromAWallpaperAccentOfTheSameHue() {
+        val accents = listOf(
+            Triple(true, 0xFFFFB4AA, 0xFF322826), Triple(true, 0xFFF6B6BF, 0xFF30282B), Triple(true, 0xFFA7D293, 0xFF272B25),
+            Triple(true, 0xFFF2BC8F, 0xFF32291F), Triple(true, 0xFFE1C387, 0xFF2F2A1F),
+            Triple(false, 0xFF904A42, 0xFFF7E4E2), Triple(false, 0xFF426834, 0xFFE7E9DF), Triple(false, 0xFF855426, 0xFFF8E5D8),
+            Triple(false, 0xFF765B1A, 0xFFF2E7D6),
+        )
+        for ((dark, primary, row) in accents) {
+            val theme = mindwtrTheme(if (dark) material3Dark else material3Light, dark, wallpaper = { accentScheme(dark, primary, row) })
+            val c = theme.colors
+            for ((name, semantic) in listOf("danger" to c.danger, "success" to c.success, "warning" to c.warning)) {
+                val label = "$name on ${primary.toString(16)}"
+                assertTrue(label, labDistance(semantic, c.tint) >= 20f)
+                assertTrue(label, contrast(semantic, c.taskItemBg) >= 4.5f)
+            }
         }
     }
 
