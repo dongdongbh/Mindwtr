@@ -71,6 +71,7 @@ export type ProjectLayout = 'list' | 'columns';
 export const PROJECT_LAYOUTS_STORAGE_KEY = 'mindwtr:project-layouts:v1';
 export const OPEN_PROJECT_NOTES_STORAGE_KEY = 'mindwtr:open-project-notes:v1';
 export const MAX_OPEN_PROJECT_NOTES = 200;
+export const HIDE_DONE_CHECKLIST_ITEMS_STORAGE_KEY = 'mindwtr:view:checklist:hide-done:v1';
 
 const DEFAULT_LIST_OPTIONS: ListOptions = {
     showDetails: false,
@@ -248,6 +249,25 @@ export type ProjectNextActionPromptState = {
 
 export type TaskEditorPaneState = { taskId: string; inboxSession: boolean; field?: TaskQuickEditField | null };
 
+function readStoredHideDoneChecklistItems(): boolean {
+    try {
+        return getPersistentStorage()?.getItem(HIDE_DONE_CHECKLIST_ITEMS_STORAGE_KEY) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function saveStoredHideDoneChecklistItems(hidden: boolean) {
+    const storage = getPersistentStorage();
+    if (!storage) return;
+    try {
+        if (hidden) storage.setItem(HIDE_DONE_CHECKLIST_ITEMS_STORAGE_KEY, '1');
+        else storage.removeItem(HIDE_DONE_CHECKLIST_ITEMS_STORAGE_KEY);
+    } catch {
+
+    }
+}
+
 interface UiState {
     projectNextActionPrompt: ProjectNextActionPromptState | null;
     setProjectNextActionPrompt: (value: ProjectNextActionPromptState | null) => void;
@@ -299,6 +319,8 @@ interface UiState {
     setProjectLayout: (projectId: string, layout: ProjectLayout) => void;
     openProjectNotes: string[];
     setProjectNotesOpen: (projectId: string, open: boolean) => void;
+    hideDoneChecklistItems: boolean;
+    setHideDoneChecklistItems: (hidden: boolean) => void;
     hiddenSidebarViews: HideableSidebarViewId[];
     setSidebarViewHidden: (viewId: HideableSidebarViewId, hidden: boolean) => void;
     shownOptInSidebarViews: OptInSidebarViewId[];
@@ -429,6 +451,11 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
             saveStoredOpenProjectNotes(openProjectNotes);
             return { openProjectNotes };
         }),
+    hideDoneChecklistItems: readStoredHideDoneChecklistItems(),
+    setHideDoneChecklistItems: (hidden) => {
+        saveStoredHideDoneChecklistItems(hidden);
+        set({ hideDoneChecklistItems: hidden });
+    },
     hiddenSidebarViews: readStoredSidebarViews(HIDDEN_SIDEBAR_VIEWS_STORAGE_KEY, sanitizeHiddenSidebarViews),
     setSidebarViewHidden: (viewId, hidden) =>
         set((state) => {

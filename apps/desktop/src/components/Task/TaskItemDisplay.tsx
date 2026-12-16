@@ -18,6 +18,7 @@ import { FocusStarIcon } from '../FocusStarIcon';
 import { ToolbarSelect } from '../views/list/ToolbarSelect';
 import { useTaskDisplayClock } from '../../hooks/useTaskDisplayClock';
 import { copyTaskReference } from '../../lib/task-clipboard';
+import { useUiStore } from '../../store/ui-store';
 
 interface TaskItemDisplayActions {
     onToggleSelect?: (options?: RangeSelectionOptions) => void;
@@ -187,6 +188,24 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         }
     }, [isViewOpen, task.id]);
     const checklistItems = task.checklist || [];
+    const hideDoneChecklistItems = useUiStore((state) => state.hideDoneChecklistItems);
+    const setHideDoneChecklistItems = useUiStore((state) => state.setHideDoneChecklistItems);
+    const doneChecklistItemCount = checklistItems.filter((item) => item.isCompleted).length;
+    const shownChecklistEntries = checklistItems
+        .map((item, index) => ({ item, index }))
+        .filter(({ item }) => !(hideDoneChecklistItems && item.isCompleted));
+    const hideDoneButtonRef = useRef<HTMLButtonElement | null>(null);
+    const focusHideDoneButtonWhenItemHidesRef = useRef(false);
+    useEffect(() => {
+        if (!focusHideDoneButtonWhenItemHidesRef.current) return;
+        focusHideDoneButtonWhenItemHidesRef.current = false;
+        if (document.activeElement === document.body) hideDoneButtonRef.current?.focus();
+    }, [doneChecklistItemCount]);
+    const toggleChecklistItem = (isCompleted: boolean, index: number) => {
+        if (readOnly) return;
+        focusHideDoneButtonWhenItemHidesRef.current = hideDoneChecklistItems && !isCompleted;
+        onToggleChecklistItem?.(index);
+    };
     const canAddChecklistItem = !readOnly && Boolean(onAddChecklistItem);
     const canDeleteChecklistItem = !readOnly && Boolean(onDeleteChecklistItem);
     const showChecklistSection = checklistItems.length > 0 || (keepChecklistVisibleAfterClear && canAddChecklistItem);
@@ -1239,7 +1258,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                     onClick={(e) => e.stopPropagation()}
                                     onDoubleClick={(e) => e.stopPropagation()}
                                 >
-                                    {checklistItems.map((item, index) => (
+                                    {shownChecklistEntries.map(({ item, index }) => (
                                         <div
                                             key={item.id || index}
                                             className={cn(
@@ -1248,8 +1267,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             )}
                                             onClick={(event) => {
                                                 event.stopPropagation();
-                                                if (readOnly) return;
-                                                onToggleChecklistItem?.(index);
+                                                toggleChecklistItem(item.isCompleted, index);
                                             }}
                                         >
                                             <button
@@ -1257,8 +1275,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                 className="shrink-0 flex h-4 items-center justify-center"
                                                 onClick={(event) => {
                                                     event.stopPropagation();
-                                                    if (readOnly) return;
-                                                    onToggleChecklistItem?.(index);
+                                                    toggleChecklistItem(item.isCompleted, index);
                                                 }}
                                                 aria-pressed={item.isCompleted}
                                                 aria-label={item.title}
@@ -1297,6 +1314,20 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                             )}
                                         </div>
                                     ))}
+                                    {doneChecklistItemCount > 0 && (
+                                        <button
+                                            ref={hideDoneButtonRef}
+                                            type="button"
+                                            onPointerDown={(event) => event.stopPropagation()}
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                setHideDoneChecklistItems(!hideDoneChecklistItems);
+                                            }}
+                                            className="rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                                        >
+                                            {t(hideDoneChecklistItems ? 'checklist.showDone' : 'checklist.hideDone').replace('{{count}}', String(doneChecklistItemCount))}
+                                        </button>
+                                    )}
                                     {canAddChecklistItem && (
                                         <div
                                             className="flex items-center gap-2 rounded px-1.5 py-1"

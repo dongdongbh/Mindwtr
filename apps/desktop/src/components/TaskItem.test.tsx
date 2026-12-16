@@ -3515,4 +3515,51 @@ describe('TaskItem', () => {
             expect(latest?.checklist?.map((item) => item.title)).toEqual(['Apples', 'Coffee']);
         });
     });
+    it('ticks and deletes the right checklist items while done items are hidden above them (#1690)', async () => {
+        const task: Task = {
+            ...mockTask,
+            id: 'hide-done-checklist-task',
+            title: 'Packing',
+            status: 'next',
+            checklist: [
+                { id: 'h-1', title: 'Passport', isCompleted: true },
+                { id: 'h-2', title: 'Charger', isCompleted: false },
+                { id: 'h-3', title: 'Socks', isCompleted: false },
+                { id: 'h-4', title: 'Shoes', isCompleted: false },
+            ],
+        };
+        act(() => {
+            useTaskStore.setState({
+                tasks: [task],
+                _allTasks: [task],
+                _tasksById: new Map([[task.id, task]]),
+            });
+            useUiStore.setState({ expandedTaskIds: { [task.id]: true } });
+        });
+        const latestTask = () => useTaskStore.getState()._allTasks.find((item) => item.id === task.id)!;
+
+        const view = render(<LanguageProvider><TaskItem task={task} /></LanguageProvider>);
+        fireEvent.click(view.getByRole('button', { name: 'Hide done (1)' }));
+
+        expect(view.queryByRole('button', { name: 'Passport' })).toBeNull();
+        expect(view.getByText('1/4')).toBeInTheDocument();
+        expect(window.localStorage.getItem('mindwtr:view:checklist:hide-done:v1')).toBe('1');
+
+        fireEvent.click(view.getByRole('button', { name: 'Socks' }));
+        await waitFor(() => {
+            expect(latestTask().checklist?.map((item) => item.isCompleted)).toEqual([true, false, true, false]);
+        });
+
+        view.rerender(<LanguageProvider><TaskItem task={latestTask()} /></LanguageProvider>);
+        expect(view.getByRole('button', { name: 'Show done (2)' })).toBeInTheDocument();
+        fireEvent.click(view.getByRole('button', { name: 'Delete: Shoes' }));
+        await waitFor(() => {
+            expect(latestTask().checklist?.map((item) => item.title)).toEqual(['Passport', 'Charger', 'Socks']);
+        });
+
+        view.rerender(<LanguageProvider><TaskItem task={latestTask()} /></LanguageProvider>);
+        fireEvent.click(view.getByRole('button', { name: 'Show done (2)' }));
+        expect(view.getByRole('button', { name: 'Passport' })).toBeInTheDocument();
+        expect(window.localStorage.getItem('mindwtr:view:checklist:hide-done:v1')).toBeNull();
+    });
 });
