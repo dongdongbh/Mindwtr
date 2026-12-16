@@ -780,7 +780,8 @@ export const TaskItem = memo(function TaskItem({
         toggle: toggleDescriptionPreview,
         editSource: editDescriptionFromPreview,
     }), [showDescriptionPreview, toggleDescriptionPreview, editDescriptionFromPreview]);
-    const canCompleteFromEditor = isTaskActionable(task);
+    const canCompleteFromEditor = isTaskActionable(task) && !task.deletedAt;
+    const canConvertFromEditor = !effectiveReadOnly && !task.deletedAt;
     const requestEditorBackdatedComplete = useCallback(() => setCompletedAtPrompt('editor-complete'), []);
     const editorActions = useMemo(() => ({
         openCustomRecurrence,
@@ -1703,8 +1704,8 @@ export const TaskItem = memo(function TaskItem({
                 };
             })() : undefined}
             onDeleteTask={task.status === 'inbox' ? handleDeleteTask : undefined}
-            onPromoteToProject={!effectiveReadOnly ? handlePromoteTaskToProject : undefined}
-            onConvertToSection={!effectiveReadOnly && Boolean(draft.projectId) ? handleConvertTaskToSection : undefined}
+            onPromoteToProject={canConvertFromEditor ? handlePromoteTaskToProject : undefined}
+            onConvertToSection={canConvertFromEditor && Boolean(draft.projectId) ? handleConvertTaskToSection : undefined}
             onCancel={handleEditorCancel}
             isImportingFiles={isImportingFiles}
             onSubmit={submitEditor}

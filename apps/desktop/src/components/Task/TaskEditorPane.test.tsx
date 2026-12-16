@@ -342,6 +342,20 @@ describe('TaskEditorPane', () => {
         expect(useUiStore.getState().editingTaskId).toBe('pane-task');
     });
 
+    it('after Stay on a task deleted elsewhere, the pane offers no Done or convert actions', async () => {
+        const { view, editor } = openPane();
+        expect(within(editor).getByRole('button', { name: 'Done' })).toBeInTheDocument();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Stay' }));
+        await waitFor(() => expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull());
+
+        expect(within(editor).queryByRole('button', { name: 'Done' })).toBeNull();
+        expect(within(editor).queryByRole('button', { name: 'Create project from task' })).toBeNull();
+        expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled();
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
