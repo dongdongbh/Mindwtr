@@ -780,6 +780,7 @@ export const TaskItem = memo(function TaskItem({
         toggle: toggleDescriptionPreview,
         editSource: editDescriptionFromPreview,
     }), [showDescriptionPreview, toggleDescriptionPreview, editDescriptionFromPreview]);
+    const taskPurged = Boolean(task.purgedAt);
     const canCompleteFromEditor = isTaskActionable(task) && !task.deletedAt;
     const canConvertFromEditor = !effectiveReadOnly && !task.deletedAt;
     const requestEditorBackdatedComplete = useCallback(() => setCompletedAtPrompt('editor-complete'), []);
@@ -963,9 +964,11 @@ export const TaskItem = memo(function TaskItem({
         onSubmitInFlightChange: setSubmitInFlight,
         onSubmitWrite: recordSubmittedUpdates,
         onDraftSaved: adoptSavedDraft,
-        unresolvedConflictMessage: draftConflicts.length > 0
-            ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
-            : null,
+        submitBlockedMessage: taskPurged
+            ? tFallback(t, 'taskEdit.purgedWhileEditing', 'This task was deleted permanently. Your changes cannot be saved.')
+            : draftConflicts.length > 0
+                ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
+                : null,
     });
 
     useEffect(() => {
@@ -1401,7 +1404,8 @@ export const TaskItem = memo(function TaskItem({
     useEffect(() => {
         if (inEditorPane && isEditing && closeEditorPaneWhenClean && !hasPendingEdits()) handleDiscardChanges();
     }, [closeEditorPaneWhenClean, handleDiscardChanges, hasPendingEdits, inEditorPane, isEditing]);
-    const paneTaskLeftEditableState = inEditorPane && isEditing && !submitInFlight && (effectiveReadOnly || Boolean(task.deletedAt));
+    const paneTaskLeftEditableState = inEditorPane && isEditing && !submitInFlight
+        && (effectiveReadOnly || Boolean(task.deletedAt) || taskPurged);
     useEffect(() => {
         if (paneTaskLeftEditableState) requestEditorExit(() => {});
     }, [paneTaskLeftEditableState]);
@@ -1633,7 +1637,7 @@ export const TaskItem = memo(function TaskItem({
             key={paneRevealCount}
             isModalEditor={isModalEditor}
             isPaneEditor={inEditorPane}
-            saveDisabled={draftConflicts.length > 0 || (inEditorPane && !hasPendingEdits())}
+            saveDisabled={taskPurged || draftConflicts.length > 0 || (inEditorPane && !hasPendingEdits())}
             saveDisabledReason={draftConflicts.length > 0
                 ? tFallback(t, 'taskEdit.conflictHint', 'Choose a value for each field, then save.')
                 : null}
@@ -1954,7 +1958,9 @@ export const TaskItem = memo(function TaskItem({
                     <DialogBody className="px-6 pt-6 pb-4">
                         <h2 className="text-lg font-semibold">{tFallback(t, 'taskEdit.unsavedChanges', 'Unsaved changes')}</h2>
                         <p className="mt-2 text-sm text-muted-foreground">
-                            {task.deletedAt
+                            {taskPurged
+                                ? tFallback(t, 'taskEdit.purgedWhileEditing', 'This task was deleted permanently. Your changes cannot be saved.')
+                                : task.deletedAt
                                 ? tFallback(t, 'taskEdit.deletedWhileEditing', 'This task was deleted. Save keeps your changes on it in Trash.')
                                 : inEditorPane && task.status === 'done'
                                     ? tFallback(t, 'taskEdit.completedWhileEditing', 'This task was marked done. Save your changes to it?')
@@ -1968,9 +1974,11 @@ export const TaskItem = memo(function TaskItem({
                         <Button variant="destructive-ghost" onClick={() => finishEditorExit('discarded')} disabled={isSavingExit}>
                             {tFallback(t, 'common.discard', 'Discard')}
                         </Button>
-                        <Button onClick={() => void saveAndExitEditor()} loading={isSavingExit} disabled={draftConflicts.length > 0}>
-                            {t('common.save')}
-                        </Button>
+                        {!taskPurged && (
+                            <Button onClick={() => void saveAndExitEditor()} loading={isSavingExit} disabled={draftConflicts.length > 0}>
+                                {t('common.save')}
+                            </Button>
+                        )}
                     </DialogFooter>
                 </Dialog>
             )}

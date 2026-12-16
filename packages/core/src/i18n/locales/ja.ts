@@ -709,6 +709,7 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.saveOrDiscardChanges': '閉じる前に変更を保存しますか？',
         'taskEdit.completedWhileEditing': 'このタスクは完了になりました。変更を保存しますか？',
         'taskEdit.deletedWhileEditing': 'このタスクは削除されました。保存すると、ゴミ箱のこのタスクに変更が残ります。',
+        'taskEdit.purgedWhileEditing': 'このタスクは完全に削除されました。変更は保存できません。',
         'taskEdit.startDateLabel': '開始日',
         'taskEdit.dueDateLabel': '期限',
         'taskEdit.reviewDateLabel': 'レビュー日',

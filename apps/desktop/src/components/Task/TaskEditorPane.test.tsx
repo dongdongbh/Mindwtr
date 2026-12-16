@@ -356,6 +356,25 @@ describe('TaskEditorPane', () => {
         expect(within(editor).getByRole('button', { name: 'Save' })).toBeEnabled();
     });
 
+    it('a task purged elsewhere offers only Discard and Stay for a dirty draft', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z', purgedAt: '2026-12-02T00:00:00.000Z' });
+
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        expect(prompt).toHaveTextContent('deleted permanently');
+        expect(within(prompt).queryByRole('button', { name: 'Save' })).toBeNull();
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Stay' }));
+        await waitFor(() => expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull());
+        expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled();
+        expect(updateTask).not.toHaveBeenCalled();
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Close' }));
+        fireEvent.click(within(await view.findByRole('dialog', { name: 'Unsaved changes' })).getByRole('button', { name: 'Discard' }));
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(updateTask).not.toHaveBeenCalled();
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });

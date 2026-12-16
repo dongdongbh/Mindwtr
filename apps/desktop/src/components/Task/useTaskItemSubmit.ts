@@ -35,7 +35,7 @@ type UseTaskItemSubmitParams = {
     onSubmitInFlightChange?: (inFlight: boolean) => void;
     onSubmitWrite?: (stored: Partial<Task>) => void;
     onDraftSaved?: (saved: Task) => void;
-    unresolvedConflictMessage?: string | null;
+    submitBlockedMessage?: string | null;
 };
 
 
@@ -94,7 +94,7 @@ export function useTaskItemSubmit({
     onSubmitInFlightChange,
     onSubmitWrite,
     onDraftSaved,
-    unresolvedConflictMessage,
+    submitBlockedMessage,
 }: UseTaskItemSubmitParams) {
     const trackInboxCompletion = useInboxCompletion();
 
@@ -105,9 +105,9 @@ export function useTaskItemSubmit({
     return useCallback((event?: React.FormEvent, options?: TaskItemSubmitOptions) => {
         event?.preventDefault();
         if (inFlightRef.current) return inFlightRef.current;
-        if (unresolvedConflictMessage) {
-            showToast(unresolvedConflictMessage, 'error');
-            return Promise.resolve({ success: false, error: unresolvedConflictMessage });
+        if (submitBlockedMessage) {
+            showToast(submitBlockedMessage, 'error');
+            return Promise.resolve({ success: false, error: submitBlockedMessage });
         }
         if (isImportingFiles) return Promise.resolve(undefined);
         const generation = getAttachmentDraftGeneration?.();
@@ -233,6 +233,6 @@ export function useTaskItemSubmit({
         onSubmitInFlightChange,
         onSubmitWrite,
         onDraftSaved,
-        unresolvedConflictMessage,
+        submitBlockedMessage,
     ]);
 }

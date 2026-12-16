@@ -693,6 +693,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.saveOrDiscardChanges': 'Vill du spara ändringarna innan du lämnar?',
         'taskEdit.completedWhileEditing': 'Uppgiften markerades som klar. Vill du spara dina ändringar i den?',
         'taskEdit.deletedWhileEditing': 'Uppgiften togs bort. Spara behåller dina ändringar på den i Papperskorg.',
+        'taskEdit.purgedWhileEditing': 'Uppgiften togs bort permanent. Dina ändringar kan inte sparas.',
         'taskEdit.startDateLabel': 'Startdatum',
         'taskEdit.dueDateLabel': 'Förfallodatum',
         'taskEdit.reviewDateLabel': 'Genomgångsdatum',
