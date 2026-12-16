@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleIconName</key>
+    <string>Mindwtr</string>
     <key>NSCalendarsUsageDescription</key>
     <string>Mindwtr uses your calendars to show upcoming events during planning and review.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>

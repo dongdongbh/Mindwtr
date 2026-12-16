@@ -1,0 +1,23 @@
+{
+  "fill" : "none",
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name-specializations" : [
+            { "value" : "light.png" },
+            { "appearance" : "dark", "value" : "dark.png" },
+            { "appearance" : "tinted", "value" : "tinted.png" }
+          ],
+          "name" : "Mindwtr"
+        }
+      ],
+      "name" : "Mindwtr",
+      "shadow" : { "kind" : "none", "opacity" : 0.5 },
+      "specular" : false,
+      "translucency" : { "enabled" : false, "value" : 0.5 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

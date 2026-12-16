@@ -18,3 +18,14 @@ files a report names — `apps/desktop/public/logo.png` is a separate asset from
 (`FocusLight.png`, `FocusDark.png`, 300x304). The Store package declares the
 widget only when this folder exists. They are rendered mockups; replace them
 with real captures from a Windows 11 Widgets Board when one is available.
+
+**`macos/`** holds the macOS 26+ app icon. `Mindwtr.icon` is an Icon Composer
+document; `Assets.car` is its compiled form, which the bundle lists so release
+runners without Xcode 26 still ship it. `dark.png` and `tinted.png` are copies
+of the iPhone `icon-dark.png` and `icon-tinted.png`; `light.png` is the iPhone
+`icon.png` with its white corners filled by the background gradient, because
+macOS masks to a different corner shape. After changing anything in
+`Mindwtr.icon`, run `scripts/build-macos-app-icon.sh` on a Mac with Xcode 26 or
+later from the repo root and commit `Assets.car` with
+`Assets.car.sources.sha256`; `scripts/ci/macos-app-icons.test.js` fails until
+you do.
