@@ -512,6 +512,7 @@ export const trOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Alan',
         'taskEdit.noAreaOption': 'Alan Yok',
         'taskEdit.moreOptions': 'Daha fazla seçenek',
+        'taskEdit.moreFields': 'Daha fazla alan ({{count}})',
         'taskEdit.hideOptions': 'Seçenekleri gizle',
         'taskEdit.startDateLabel': 'Başlangıç ​​Tarihi',
         'taskEdit.dueDateLabel': 'Son tarih',

@@ -688,6 +688,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Område',
         'taskEdit.noAreaOption': 'Inget område',
         'taskEdit.moreOptions': 'Fler alternativ',
+        'taskEdit.moreFields': 'Fler fält ({{count}})',
         'taskEdit.hideOptions': 'Dölj alternativ',
         'taskEdit.discardChanges': 'Kasta osparade ändringar?',
         'taskEdit.discardChangesDesc': 'Dina ändringar går förlorade om du lämnar nu.',

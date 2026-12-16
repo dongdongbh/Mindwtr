@@ -28,14 +28,14 @@ class EditorActionSaveTest {
         JSONObject().put("checklistBase", JSONArray()))
 
     @Test fun aSaveWithoutARecurrenceEditCarriesNoRecurrenceBaseline() {
-        val save = editorActionSave(TaskEditor.open(model, "task").edit(mapOf("title" to "Renamed")))
+        val save = editorActionSave(TaskEditor.open(model, moreOpen = false).edit(mapOf("title" to "Renamed")))
         assertEquals(setOf("base", "patch", "scheduleBase"), save.keys().asSequence().toSet())
         assertTrue(save.getJSONObject("scheduleBase").has("dueDate"))
     }
 
     @Test fun aRecurrenceEditCarriesTheBaselineCoreChecksAgainst() {
-        val save = editorActionSave(TaskEditor.open(model, "task").edit(mapOf("recurrence" to "daily")))
+        val save = editorActionSave(TaskEditor.open(model, moreOpen = false).edit(mapOf("recurrence" to "daily")))
         assertTrue(save.has("recurrenceBase"))
-        assertFalse(editorActionSave(TaskEditor.open(model, "task")).has("recurrenceBase"))
+        assertFalse(editorActionSave(TaskEditor.open(model, moreOpen = false)).has("recurrenceBase"))
     }
 }

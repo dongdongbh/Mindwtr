@@ -603,6 +603,7 @@ export const viOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Khu vực',
         'taskEdit.noAreaOption': 'Không có khu vực',
         'taskEdit.moreOptions': 'Thêm tùy chọn',
+        'taskEdit.moreFields': 'Thêm trường ({{count}})',
         'taskEdit.hideOptions': 'Ẩn tùy chọn',
         'taskEdit.discardChanges': 'Bỏ các thay đổi chưa lưu?',
         'taskEdit.discardChangesDesc': 'Các thay đổi của bạn sẽ bị mất nếu bạn rời đi ngay bây giờ.',

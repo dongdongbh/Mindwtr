@@ -24,6 +24,7 @@ export const ukOverrides: Record<string, string> = {
     'task.copyMenu': 'Скопіювати…',
     'task.copyDetails': "Копіювати деталі завдання",
     "taskEdit.startAdvanceReminderLabel": "До початку",
+    'taskEdit.moreFields': 'Інші поля ({{count}})',
     "taskEdit.advanceReminderLabel": "Завчасне нагадування",
     "taskEdit.advanceReminderMinutes": "За {count} хв",
     "taskEdit.advanceReminderHour": "За 1 годину",

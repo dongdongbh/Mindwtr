@@ -28,7 +28,7 @@ class TaskEditorChecklistAddTest {
         JSONObject().put("checklistBase", JSONArray()))
 
     @Test fun typedItemTextIsUnsavedAndSurvivesARestore() {
-        val opened = TaskEditor.open(model, "view")
+        val opened = TaskEditor.open(model, moreOpen = false)
         assertFalse(opened.dirty)
         val typed = opened.copy(checklistAdd = "Buy milk")
 
@@ -40,7 +40,7 @@ class TaskEditorChecklistAddTest {
     }
 
     @Test fun saveQueuesTheTypedItemAsCoreAppendAndEmptiesTheField() {
-        val typed = TaskEditor.open(model, "view").copy(checklistAdd = "  Buy milk ")
+        val typed = TaskEditor.open(model, moreOpen = false).copy(checklistAdd = "  Buy milk ")
         val queued = typed.checklistAddQueued()
         assertEquals("", queued.checklistAdd)
         assertEquals(1, queued.pending.size)
@@ -48,13 +48,13 @@ class TaskEditorChecklistAddTest {
         assertEquals("append", edit.getString("kind"))
         assertEquals("Buy milk", edit.getString("title"))
 
-        val blank = TaskEditor.open(model, "view").copy(checklistAdd = " ")
+        val blank = TaskEditor.open(model, moreOpen = false).copy(checklistAdd = " ")
         assertSame(blank, blank.checklistAddQueued())
     }
 
 
     @Test fun aRefusedAppendPutsTheTypedTextBack() {
-        val queued = TaskEditor.open(model, "view").copy(checklistAdd = "Buy milk").checklistAddQueued()
+        val queued = TaskEditor.open(model, moreOpen = false).copy(checklistAdd = "Buy milk").checklistAddQueued()
         val refused = queued.refused(queued.pending.first())
         assertEquals("Buy milk", refused.checklistAdd)
         assertTrue(refused.pending.isEmpty())
@@ -62,7 +62,7 @@ class TaskEditorChecklistAddTest {
 
         assertEquals("Eggs", queued.copy(checklistAdd = "Eggs").refused(queued.pending.first()).checklistAdd)
 
-        val other = TaskEditor.open(model, "view").queued(JSONObject().put("type", "pickTime").toString(), null)
+        val other = TaskEditor.open(model, moreOpen = false).queued(JSONObject().put("type", "pickTime").toString(), null)
         assertEquals("", other.refused(other.pending.first()).checklistAdd)
     }
 }

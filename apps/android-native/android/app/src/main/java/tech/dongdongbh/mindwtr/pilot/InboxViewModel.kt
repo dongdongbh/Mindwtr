@@ -291,6 +291,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var conflict by mutableStateOf(false); private set
 
     var taskView by mutableStateOf<JSONObject?>(null); private set
+
+    var taskViewNote by mutableStateOf<String?>(null); private set
     private var taskViewDepth = VIEW_WINDOW
 
     var checklistFocus by mutableStateOf<String?>(null); private set
@@ -790,7 +792,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
 
     private fun addRows(runtime: CoreHost, id: String, model: JSONObject) {
-        model.put("displayValues", runtime.editTaskDraft(id, model.getJSONObject("draft").toString(), "").optJSONObject("displayValues"))
+        val hydrated = runtime.editTaskDraft(id, model.getJSONObject("draft").toString(), "")
+        model.put("displayValues", hydrated.optJSONObject("displayValues"))
+        hydrated.getJSONObject("layout").optJSONArray("mainFields")?.let { model.getJSONObject("layout").put("mainFields", it) }
     }
 
     private fun readEditor(runtime: CoreHost, id: String): EditorModel {
@@ -804,13 +808,20 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
 
     fun openEditor(id: String, routeTab: String? = null) {
-        val mode = prefs.getString(TASK_OPEN_MODE_KEY, null)
-        val automatic = routeTab ?: if (menu.screen == null && screen == Screen.Inbox && search == null) "task" else "view"
+        val moreOpen = routeTab == "task" || (routeTab == null && menu.screen == null && screen == Screen.Inbox && search == null)
+            || prefs.getString(TASK_MORE_FIELDS_KEY, null) == "true"
         perform { runtime ->
             val opened = readEditor(runtime, id)
-            val tab = if (opened.readOnly) "view" else if (routeTab == "task") "task" else if (mode == "preview") "view" else if (mode == "edit") "task" else automatic
-            ui { suggestions = emptyMap(); taskView = null; taskViewDepth = VIEW_WINDOW; keepEditor(TaskEditor.open(opened, tab)) }
+            ui { suggestions = emptyMap(); taskView = null; taskViewDepth = VIEW_WINDOW; checklistAddFocus = false; keepEditor(TaskEditor.open(opened, moreOpen)) }
         }
+    }
+
+
+    fun toggleMoreFields() {
+        val current = editor ?: return
+        val open = !current.moreOpen
+        keepEditor(current.withMoreFields(open))
+        prefs.edit().putString(TASK_MORE_FIELDS_KEY, open.toString()).apply()
     }
 
 
@@ -915,13 +926,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun checklistFocused() { checklistFocus = null }
 
 
-    fun revealChecklist() {
-        val current = editor ?: return
-        editorTab("task")
-        val items = JSONArray(current.checklistNow)
-        val blank = (0 until items.length()).map(items::getJSONObject).firstOrNull { it.optString("title").isBlank() }
-        if (blank != null) checklistFocus = blank.getString("id") else editChecklist(JSONObject().put("kind", "add"))
-    }
+    var checklistAddFocus by mutableStateOf(false); private set
+
+    fun revealChecklist() { if (editor != null) checklistAddFocus = true }
+
+    fun checklistAddFocused() { checklistAddFocus = false }
 
 
     fun typeChecklistAdd(text: String) { editor?.takeIf { it.previewCompletionSeq == null && it.checklistAdd != text }?.let { keepEditor(it.copy(checklistAdd = text)) } }
@@ -936,9 +945,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun editorTab(tab: String) { editor?.let { keepEditor(it.copy(tab = tab)) } }
-
-
     fun readTaskView(more: Boolean = false) {
         val current = editor ?: return
         if (more) taskViewDepth += VIEW_WINDOW
@@ -948,7 +954,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
         if (!current.readOnly && current.attachments != null) input.put("attachments", JSONArray(current.attachmentsNow))
         background(listOf(Part.TaskView), { runtime -> readView(runtime, input, depth) }) { view, mine ->
-            if (fresh(mine, Part.TaskView) && editor?.id == current.id) taskView = view
+            if (fresh(mine, Part.TaskView) && editor?.id == current.id) { taskView = view; taskViewNote = current.text("description") }
         }
     }
 

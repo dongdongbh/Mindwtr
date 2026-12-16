@@ -503,6 +503,7 @@ export const ruOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Область',
         'taskEdit.noAreaOption': 'Нет области',
         'taskEdit.moreOptions': 'Больше возможностей',
+        'taskEdit.moreFields': 'Другие поля ({{count}})',
         'taskEdit.hideOptions': 'Скрыть параметры',
         'taskEdit.startDateLabel': 'Дата начала',
         'taskEdit.dueDateLabel': 'Срок',

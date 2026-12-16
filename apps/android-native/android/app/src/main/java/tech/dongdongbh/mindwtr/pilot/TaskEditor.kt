@@ -64,11 +64,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
@@ -217,6 +215,7 @@ class EditorModel(val source: String) {
             it.getJSONArray("fields").texts(), it.getInt("filledCount"), it.getBoolean("open"), it.optJSONObject("help"))
     }
     val showSomedaySection = layout.getBoolean("showSomedaySection")
+    val mainFields: List<String>? = layout.optJSONArray("mainFields")?.texts()
     val dailyInterval = layout.getJSONObject("recurrence").getInt("dailyInterval")
     val monthlyPattern: String = layout.getJSONObject("recurrence").getString("monthlyPattern")
     private val options = reply.getJSONObject("options")
@@ -339,7 +338,8 @@ data class TaskEditor(
     val pending: List<PendingEdit> = emptyList(),
     val nextSeq: Long = 1,
     val checklist: String? = null,
-    val tab: String = "task",
+    val main: Set<String>? = model.mainFields?.toSet(),
+    val moreOpen: Boolean = false,
 
 
     val attachments: String? = null,
@@ -444,8 +444,12 @@ data class TaskEditor(
         val combined = (reply.draft.keys + current.keys).associateWith { field ->
             if ((current[field] ?: "null") != (sent[field] ?: "null")) current[field] ?: "null" else reply.draft[field] ?: "null"
         }
-        return withEdits(combined.filter { (field, literal) -> literal != (edited[field] ?: loaded(field)) }).copy(view = reply)
+        return withEdits(combined.filter { (field, literal) -> literal != (edited[field] ?: loaded(field)) }).copy(view = reply).absorbed(moreOpen)
     }
+
+    private fun absorbed(keepSplit: Boolean) = if (keepSplit) this else copy(main = main?.plus(view.mainFields.orEmpty()))
+
+    fun withMoreFields(open: Boolean) = copy(moreOpen = open).absorbed(open)
 
 
     fun resolve(field: String, text: String, draftValue: String) =
@@ -464,7 +468,7 @@ data class TaskEditor(
 
 
         return TaskEditor(fresh, edited.filterKeys(kept), inputs.filterKeys(kept), resolved.filterKeys(kept), waitingFor = waitingFor, view = view,
-            checklist = list, tab = tab, attachments = attachments, attachmentsFrom = attachmentsFrom, checklistFrom = checklistFrom.takeIf { list != null },
+            checklist = list, main = main, moreOpen = moreOpen, attachments = attachments, attachmentsFrom = attachmentsFrom, checklistFrom = checklistFrom.takeIf { list != null },
             checklistAdd = checklistAdd)
     }
 
@@ -472,14 +476,15 @@ data class TaskEditor(
     fun state(): JSONObject = JSONObject().put("id", id).put("edited", JSONObject(edited)).put("bases", JSONObject(edited.keys.associateWith { base(it) }))
         .put("inputs", JSONObject(inputs)).put("resolved", JSONObject(resolved)).put("waitingFor", waitingFor ?: JSONObject.NULL)
         .put("edits", JSONArray().apply { pending.forEach { put(JSONObject().put("seq", it.seq).put("edit", it.edit).put("field", it.field ?: JSONObject.NULL)) } })
-        .put("nextSeq", nextSeq).put("checklist", checklist ?: JSONObject.NULL).put("tab", tab)
+        .put("nextSeq", nextSeq).put("checklist", checklist ?: JSONObject.NULL)
+        .put("main", main?.let { JSONArray(it.toList()) } ?: JSONObject.NULL).put("moreOpen", moreOpen)
         .put("attachments", attachments ?: JSONObject.NULL).put("attachmentsFrom", attachmentsFrom ?: JSONObject.NULL)
         .put("checklistFrom", checklistFrom ?: JSONObject.NULL)
         .put("checklistAdd", checklistAdd)
         .put("previewCompletionSeq", previewCompletionSeq ?: JSONObject.NULL)
 
     companion object {
-        fun open(model: EditorModel, tab: String) = TaskEditor(model, emptyMap(), tab = tab)
+        fun open(model: EditorModel, moreOpen: Boolean) = TaskEditor(model, emptyMap(), moreOpen = moreOpen)
 
 
         fun restore(model: EditorModel, saved: JSONObject): TaskEditor {
@@ -491,7 +496,8 @@ data class TaskEditor(
             return TaskEditor(model, map("edited"), map("inputs"), map("resolved"), map("bases"),
                 if (saved.isNull("waitingFor")) null else saved.getString("waitingFor"),
                 pending = edits, nextSeq = saved.optLong("nextSeq", (edits.maxOfOrNull { it.seq } ?: 0) + 1),
-                checklist = if (saved.isNull("checklist")) null else saved.optString("checklist").ifEmpty { null }, tab = saved.optString("tab", "task"),
+                checklist = if (saved.isNull("checklist")) null else saved.optString("checklist").ifEmpty { null }, main = if (saved.has("main")) saved.optJSONArray("main")?.texts()?.toSet() else model.mainFields?.toSet(),
+                moreOpen = if (saved.has("moreOpen")) saved.getBoolean("moreOpen") else saved.optString("tab", "task") == "task",
                 attachments = saved.optString("attachments").takeIf { saved.has("attachments") && !saved.isNull("attachments") },
                 attachmentsFrom = saved.optString("attachmentsFrom").takeIf { saved.has("attachmentsFrom") && !saved.isNull("attachmentsFrom") },
 
@@ -529,9 +535,7 @@ private val STATUS_ICONS = mapOf("inbox" to Lucide.Inbox, "next" to Lucide.Arrow
 private val ENERGY_ICONS = mapOf("low" to Lucide.BatteryLow, "medium" to Lucide.BatteryMedium, "high" to Lucide.BatteryFull)
 
 
-internal fun editorPage(tab: String) = if (tab == "view") 1 else 0
 
-internal fun editorPageTab(page: Int) = if (page == 1) "view" else "task"
 
 
 internal fun pickerAfterMonthlyCustom(returnPicker: String?): String? = returnPicker
@@ -559,7 +563,6 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     val checklistFormScroll = rememberScrollState()
     var checklistFormBounds by remember { mutableStateOf(Rect.Zero) }
     var checklistDragging by remember { mutableStateOf(false) }
-    var formFocused by remember { mutableStateOf(false) }
 
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
     var pickTime by rememberSaveable { mutableStateOf<String?>(null) }
@@ -593,6 +596,9 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 
     LaunchedEffect(editor.id, busy, failed) { if (!busy && !failed) TYPED_FIELDS.forEach { suggest(it, editor.input(it)) } }
 
+    val viewKey = listOf(editor.text("description"), editor.text("status"), editor.text("projectId"), editor.checklistNow, editor.attachments.orEmpty())
+    LaunchedEffect(editor.id, viewKey, busy, failedAction) { if (!editor.readOnly && !busy && failedAction == null) { delay(200); readTaskView() } }
+
     val aiDraft = editor.fullDraft().toString()
     LaunchedEffect(editor.session, aiDraft, ai.destinationRevision, busy) { if (!busy) { delay(150); ai.readEditor() } }
 
@@ -616,7 +622,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 
             val saveEnabled = if (editor.readOnly) true else writable && !busy &&
                 (failedAction == null || failedAction == saveDraftAction(editor)) && (editor.previewCompletionSeq == null || failedAction != null)
-            Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
+            if (editor.readOnly || editor.dirty || editsPending || failedAction == saveDraftAction(editor)) Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp)
                 .clickable(enabled = saveEnabled, role = Role.Button) { if (editor.readOnly) closeEditor() else saveEditor() },
                 contentAlignment = Alignment.CenterEnd) {
                 Text(t(if (editor.readOnly) "common.close" else "common.save"), style = rnText(18, 700), color = c.tint,
@@ -632,66 +638,66 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             }
         }
 
-        if (!editor.readOnly) EditorTabs(model, editor)
-        val viewPage = @Composable { page: Modifier -> TaskViewTab(model, editor, locked, { picker = "status" }, follow, page) }
-        val formPage = @Composable { page: Modifier -> Column(page.imePadding().onSizeChanged { formViewport = it.height }
+        if (editor.readOnly) TaskViewTab(model, editor, locked, { picker = "status" }, follow, Modifier.weight(1f))
+        else Column(Modifier.weight(1f).imePadding().onSizeChanged { formViewport = it.height }
             .onGloballyPositioned { checklistFormBounds = it.boundsInWindow() }
-            .verticalScroll(checklistFormScroll, enabled = !checklistDragging).onFocusChanged { formFocused = it.hasFocus }.padding(20.dp)) {
+            .verticalScroll(checklistFormScroll, enabled = !checklistDragging).padding(20.dp).testTag("task-screen")) {
             CompositionLocalProvider(LocalFormViewport provides formViewport,
                 LocalChecklistFormScroll provides ChecklistFormScroll(checklistFormScroll, checklistFormBounds) { checklistDragging = it }) {
-                if (editor.readOnly) Text(t("projects.archivedReadOnlyHint"), style = rnText(14, 400), color = c.secondaryText,
-                    modifier = Modifier.padding(bottom = 16.dp))
-                FormGroup {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FieldHeading(Lucide.Type, t("taskEdit.titleLabel"), Modifier.weight(1f), bottom = 0)
-
-                        if (!editor.readOnly && editor.text("status") != "archived") {
-                            val focused = editor.flag("focusedToday")
-                            val star = editor.view.focusStar
-                            val blocked = star.optString("blockedText").takeIf { it.isNotEmpty() && it != "null" }
-                            val starEnabled = !locked && (focused || star.getBoolean("canToggle"))
-                            val actionLabel = t(if (focused) "agenda.removeFromFocus" else "agenda.addToFocus")
-                            val starLabel = blocked ?: if (star.getBoolean("queued")) {
-                                if (focused) "$actionLabel. ${t("agenda.focusWhenAvailable")}" else t("agenda.focusWhenAvailable")
-                            } else actionLabel
-                            Box(Modifier.padding(end = 12.dp).size(28.dp).clip(RoundedCornerShape(7.dp)).background(c.filterBg).rnBorder(1.dp, c.border, RoundedCornerShape(7.dp))
-                                .clickable(enabled = starEnabled, role = Role.Button) { editFields(mapOf("focusedToday" to !focused)) }
-                                .semantics { contentDescription = starLabel; selected = focused; if (!starEnabled) disabled() }
-                                .testTag("task-edit-focus-star"), contentAlignment = Alignment.Center) {
-                                FocusStar(focused, !starEnabled, 18, Modifier)
-                            }
-                        }
-                        val helpLabel = t("taskEdit.editorLayoutHelpLabel")
-                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(c.filterBg).rnBorder(1.dp, c.border, RoundedCornerShape(7.dp))
-                            .clickable(role = Role.Button) { help = true }.semantics { contentDescription = helpLabel }, contentAlignment = Alignment.Center) {
-                            Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.weight(1f)) {
+                        EditorInput(editor.text("title"), { editText("title", it.replace(Regex("[\r\n]+"), " ")) }, null, !locked,
+                            description = t("taskEdit.titleLabel"), tag = "task-editor-title", plain = true)
+                    }
+                    if (editor.text("status") != "archived") {
+                        val focused = editor.flag("focusedToday")
+                        val star = editor.view.focusStar
+                        val blocked = star.optString("blockedText").takeIf { it.isNotEmpty() && it != "null" }
+                        val starEnabled = !locked && (focused || star.getBoolean("canToggle"))
+                        val actionLabel = t(if (focused) "agenda.removeFromFocus" else "agenda.addToFocus")
+                        val starLabel = blocked ?: if (star.getBoolean("queued")) {
+                            if (focused) "$actionLabel. ${t("agenda.focusWhenAvailable")}" else t("agenda.focusWhenAvailable")
+                        } else actionLabel
+                        Box(Modifier.padding(start = 8.dp).size(44.dp).clip(RoundedCornerShape(7.dp))
+                            .clickable(enabled = starEnabled, role = Role.Button) { editFields(mapOf("focusedToday" to !focused)) }
+                            .semantics { contentDescription = starLabel; selected = focused; if (!starEnabled) disabled() }
+                            .testTag("task-edit-focus-star"), contentAlignment = Alignment.Center) {
+                            FocusStar(focused, !starEnabled, 18, Modifier)
                         }
                     }
-
-                    EditorInput(editor.text("title"), { editText("title", it.replace(Regex("[\r\n]+"), " ")) }, null, !locked)
+                    val helpLabel = t("taskEdit.editorLayoutHelpLabel")
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(7.dp))
+                        .clickable(role = Role.Button) { help = true }.semantics { contentDescription = helpLabel }, contentAlignment = Alignment.Center) {
+                        Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+                    }
                 }
 
                 EditorAIRows(model, locked)
 
                 val destination = editor.view.sections.flatMap { it.fields }.firstOrNull { it == "project" || it == "area" }
-                val field = @Composable { id: String -> EditorField(model, editor, id, locked, { pickerReturn = null; picker = it }, { pickDate = it }, { pickTime = it },
-                    { descriptionExpanded = true }, follow) }
-                val sectionContent = @Composable { fields: List<String> ->
-                    val visible = fields.filter { id ->
+                val shown = { fields: List<String> ->
+                    fields.filter { id ->
                         when (id) {
                             "project", "area" -> id == destination
                             "section" -> editor.text("projectId").isNotEmpty()
                             else -> true
                         }
                     }
-                    for ((isRows, group) in rowGroups(visible) { it in ROW_FIELDS }) {
+                }
+                val completeLabel = taskView?.takeIf { it.getString("id") == editor.id }?.menuObjects("rows")
+                    ?.firstOrNull { it.getString("type") == "status" }?.menuText("completeLabel")
+                val field = @Composable { id: String -> EditorField(model, editor, id, locked, { pickerReturn = null; picker = it }, { pickDate = it }, { pickTime = it },
+                    { descriptionExpanded = true }, follow) }
+                val sectionContent = @Composable { fields: List<String> ->
+                    for ((isRows, group) in rowGroups(shown(fields)) { it in ROW_FIELDS }) {
                         if (isRows) {
                             val shape = RoundedCornerShape(10.dp)
                             Column(Modifier.widthIn(max = ROW_MAX_WIDTH_DP.dp).fillMaxWidth().padding(bottom = 12.dp)
                                 .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)) {
                                 group.forEachIndexed { index, id ->
                                     if (index > 0) HorizontalDivider(Modifier.padding(start = 12.dp), thickness = Dp.Hairline, color = c.border)
-                                    EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id) { open ->
+                                    EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id,
+                                        trailing = completeLabel?.takeIf { id == "status" }?.let { label -> { MarkDoneButton(model, editor, locked, label) } }) { open ->
                                         rowMenu = if (open) id else if (rowMenu == id) null else rowMenu
                                     }
                                 }
@@ -701,39 +707,20 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         }
                     }
                 }
-                val hasBasicSection = editor.view.sections.any { it.titleKey == null }
-                for (section in editor.view.sections) {
-                    if (section.titleKey == null) {
-                        sectionContent(section.fields)
-                        if (editor.view.showSomedaySection) SomedaySections(model, editor, locked)
-                    } else {
-                        CollapsibleSection(editor.id, section, reveal = checklistFocus != null && "checklist" in section.fields) { sectionContent(section.fields) }
-                    }
+                val all = editor.view.sections.flatMap { it.fields }
+                val main = editor.main ?: all.toSet()
+                sectionContent(all.filter { it in main })
+                if (editor.view.showSomedaySection) SomedaySections(model, editor, locked)
+                val folded = editor.view.sections.map { it to shown(it.fields).filter { id -> id !in main } }.filter { it.second.isNotEmpty() }
+                val foldedCount = folded.sumOf { it.second.size }
+                if (foldedCount > 0) MoreFieldsRow(foldedCount, editor.moreOpen, model::toggleMoreFields)
+                if (editor.moreOpen) for ((section, fields) in folded) {
+                    if (section.titleKey != null) MoreFieldsHeading(editor.id, section)
+                    sectionContent(fields)
                 }
-                if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
                 CapturedLine(editor.view.captured)
                 Spacer(Modifier.heightIn(min = 100.dp))
             }
-        } }
-        if (editor.readOnly) viewPage(Modifier.weight(1f))
-        else {
-            val pages = rememberPagerState(editorPage(editor.tab)) { 2 }
-            val dragged by pages.interactionSource.collectIsDraggedAsState()
-            var paging by remember { mutableStateOf(false) }
-            LaunchedEffect(dragged) { if (dragged) paging = false }
-            LaunchedEffect(editor.tab) {
-                if (dragged) return@LaunchedEffect
-                paging = true
-                pages.animateScrollToPage(editorPage(editor.tab))
-                paging = false
-            }
-            LaunchedEffect(pages) {
-                snapshotFlow { pages.currentPage.takeUnless { paging } }.collect { page ->
-                    page?.let(::editorPageTab)?.takeIf { it != model.editor?.tab }?.let { editorTab(it) }
-                }
-            }
-            HorizontalPager(pages, Modifier.weight(1f).testTag("task-editor-pages"), userScrollEnabled = !formFocused && !checklistDragging,
-                beyondViewportPageCount = 0) { page -> if (page == 1) viewPage(Modifier.fillMaxSize()) else formPage(Modifier.fillMaxSize()) }
         }
     }
 
@@ -902,27 +889,21 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
             EditorInput(editor.text("location"), { editText("location", it) }, t("taskEdit.locationPlaceholder"), !locked, description = t("taskEdit.locationLabel"))
         }
         "description" -> FormGroup {
-            var previewing by rememberSaveable(editor.id) { mutableStateOf(false) }
-            if (editor.text("description").isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.offset(x = 10.dp).size(66.dp, 38.dp)) {
-                        val previewLabel = t(if (previewing) "markdown.edit" else "markdown.preview")
-                        Box(Modifier.align(Alignment.CenterStart).size(38.dp).clickable(role = Role.Button) { previewing = !previewing }
-                            .semantics { contentDescription = previewLabel }, contentAlignment = Alignment.Center) {
-                            Icon(if (previewing) Lucide.Pencil else Lucide.Eye, null, tint = c.tint, modifier = Modifier.size(18.dp))
-                        }
-                        val expandLabel = t("markdown.expand")
-                        Box(Modifier.align(Alignment.CenterEnd).size(40.dp).clickable(enabled = !editor.readOnly, role = Role.Button, onClick = expandDescription).semantics { contentDescription = expandLabel }, contentAlignment = Alignment.Center) {
-                            Icon(Ionicons.ExpandOutline, null, tint = c.tint, modifier = Modifier.size(20.dp))
-                        }
+            var writing by rememberSaveable(editor.id) { mutableStateOf(false) }
+            if (!writing) DescriptionAtRest(model, editor, locked, follow) { writing = true }
+            else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    val expandLabel = t("markdown.expand")
+                    Box(Modifier.offset(x = 10.dp).size(44.dp).clickable(role = Role.Button, onClick = expandDescription).semantics { contentDescription = expandLabel },
+                        contentAlignment = Alignment.Center) {
+                        Icon(Ionicons.ExpandOutline, null, tint = c.tint, modifier = Modifier.size(20.dp))
                     }
                 }
-            }
-            if (previewing && editor.text("description").isNotEmpty()) DescriptionPreview(model, editor, follow, Modifier.fillMaxWidth())
-            else NotePasteScope(model, editor.id) { paste ->
-                EditorInput(editor.text("description"), { editText("description", it) }, t("taskEdit.descriptionPlaceholder"), !locked,
-                    singleLine = false, minHeight = 44, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id),
-                    paste = paste, tag = "task-editor-note")
+                NotePasteScope(model, editor.id) { paste ->
+                    EditorInput(editor.text("description"), { editText("description", it) }, t("taskEdit.descriptionPlaceholder"), !locked,
+                        singleLine = false, minHeight = 44, description = t("taskEdit.descriptionLabel"), assist = rememberMarkdownAssist(model, pairs = true, editor.id),
+                        paste = paste, tag = "task-editor-note", autoFocus = true, blurred = { writing = false })
+                }
             }
         }
         "dueDate", "startTime", "reviewAt" -> FormGroup {
@@ -951,7 +932,7 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
             RecurrenceField(model, editor, locked, pickDate, openPicker)
         }
 
-        "checklist" -> ChecklistField(model, editor, locked)
+        "checklist" -> TaskChecklist(model, editor, locked, follow)
 
         "attachments" -> FormGroup {
             FieldHeading(Lucide.Paperclip, t("attachments.title"))
@@ -1239,33 +1220,21 @@ private fun SomedaySections(model: InboxViewModel, editor: TaskEditor, locked: B
 
 
 @Composable
-private fun CollapsibleSection(editorId: String, section: EditorSection, reveal: Boolean, content: @Composable ColumnScope.() -> Unit) {
+private fun MoreFieldsHeading(editorId: String, section: EditorSection) {
     val c = LocalTheme.current.colors
-    var open by rememberSaveable(editorId, section.id) { mutableStateOf(section.open) }
-    LaunchedEffect(reveal) { if (reveal) open = true }
     var helpOpen by rememberSaveable(editorId, section.id, "help") { mutableStateOf(false) }
     val title = t(section.titleKey!!)
-    Column(Modifier.padding(top = 4.dp).rnBorderTop(c.border)) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = t(if (open) "markdown.collapse" else "markdown.expand")) { open = !open }
-            .semantics { contentDescription = title; heading() }.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-            Text(title.uppercase(), style = rnText(12, 700, letterSpacing = 0.6f), color = c.text, modifier = Modifier.padding(start = 8.dp).weight(1f, fill = false))
-            section.help?.let { help ->
-
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { helpOpen = !helpOpen }
-                    .semantics { contentDescription = help.getString("label"); stateDescription = t(if (helpOpen) "markdown.collapse" else "markdown.expand") }
-                    .testTag("contextual-help-${section.id}"), contentAlignment = Alignment.Center) {
-                    Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (section.filledCount > 0) Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.filterBg).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                Text("${section.filledCount}", style = rnText(12, 600), color = c.secondaryText)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 40.dp).semantics { heading() }, verticalAlignment = Alignment.CenterVertically) {
+        Text(title.uppercase(), style = rnText(12, 700, letterSpacing = 0.6f), color = c.secondaryText, modifier = Modifier.weight(1f, fill = false))
+        section.help?.let { help ->
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { helpOpen = !helpOpen }
+                .semantics { contentDescription = help.getString("label"); stateDescription = t(if (helpOpen) "markdown.collapse" else "markdown.expand") }
+                .testTag("contextual-help-${section.id}"), contentAlignment = Alignment.Center) {
+                Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
             }
         }
-        section.help?.let { if (helpOpen) ContextualHelpBody(editorId, section.id, it) }
-        if (open) Column(Modifier.padding(bottom = 16.dp)) { content() }
     }
+    section.help?.let { if (helpOpen) ContextualHelpBody(editorId, section.id, it) }
 }
 
 
@@ -1287,6 +1256,20 @@ private fun ContextualHelpBody(editorId: String, sectionId: String, help: JSONOb
 
 
 private val HelpExternalLink = lucide("ExternalLink", "M15 3h6v6", "M10 14 21 3", "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6")
+
+@Composable
+private fun MoreFieldsRow(count: Int, open: Boolean, toggle: () -> Unit) {
+    val c = LocalTheme.current.colors
+    val label = t("taskEdit.moreFields").replace("{{count}}", count.toString())
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp).heightIn(min = 48.dp).rnBorderTop(c.border)
+        .clickable(role = Role.Button, onClickLabel = t(if (open) "markdown.collapse" else "markdown.expand"), onClick = toggle)
+        .semantics { stateDescription = t(if (open) "markdown.collapse" else "markdown.expand") }.testTag("task-more-fields"),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = rnText(15, 600), color = c.tint, modifier = Modifier.weight(1f))
+        Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+    }
+}
+
 
 @Composable
 internal fun FormGroup(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxWidth().padding(bottom = 16.dp), content = content)
@@ -1311,13 +1294,29 @@ internal fun focusRevealBottom(fieldHeight: Int, viewport: Int): Float = minOf(f
 @Composable
 private fun DescriptionPreview(model: InboxViewModel, editor: TaskEditor, follow: (JSONObject) -> Unit, modifier: Modifier) = with(model) {
     val c = LocalTheme.current.colors
-    val draftKey = draftJson(editor.fullDraft()) + editor.checklistNow + editor.attachments.orEmpty()
-    LaunchedEffect(editor.id, draftKey, busy, failedAction) { if (!busy && failedAction == null) readTaskView() }
     val view = taskView?.takeIf { it.getString("id") == editor.id }
     val shape = RoundedCornerShape(10.dp)
     Box(modifier.heightIn(min = 44.dp).clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape).padding(12.dp).testTag("task-description-preview")) {
         val blocks = view?.menuObjects("rows")?.firstOrNull { it.getString("type") == "description" }?.menuObjects("blocks").orEmpty()
         view?.let { MarkdownBlocks(blocks, it.getJSONObject("markdownLabels"), follow, noteImages(it)) }
+    }
+}
+
+
+@Composable
+private fun DescriptionAtRest(model: InboxViewModel, editor: TaskEditor, locked: Boolean, follow: (JSONObject) -> Unit, write: () -> Unit) = with(model) {
+    val c = LocalTheme.current.colors
+    val note = editor.text("description")
+    val view = taskView?.takeIf { it.getString("id") == editor.id && taskViewNote == note }
+    val blocks = view?.menuObjects("rows")?.firstOrNull { it.getString("type") == "description" }?.menuObjects("blocks")
+    val label = t("taskEdit.descriptionLabel")
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(enabled = !locked, onClickLabel = t("markdown.edit"), role = Role.Button, onClick = write)
+        .semantics { contentDescription = label }.testTag("task-description-preview"), contentAlignment = Alignment.CenterStart) {
+        when {
+            note.isBlank() -> Text(t("taskEdit.descriptionPlaceholder"), style = rnText(16, 400), color = c.secondaryText)
+            view != null && blocks != null -> MarkdownBlocks(blocks, view.getJSONObject("markdownLabels"), follow, noteImages(view))
+            else -> Text(note, style = rnText(14, 400, 20), color = c.text)
+        }
     }
 }
 
@@ -1405,10 +1404,13 @@ private fun TokenInput(value: String, onChange: (String) -> Unit, placeholder: S
 @Composable
 private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: String?, enabled: Boolean, singleLine: Boolean = false,
                         minHeight: Int = 0, description: String? = null, tag: String? = null, commit: (() -> Unit)? = null, number: Boolean = false,
-                        assist: MarkdownAssist? = null, paste: NotePaste? = null) {
+                        assist: MarkdownAssist? = null, paste: NotePaste? = null, plain: Boolean = false, autoFocus: Boolean = false,
+                        blurred: (() -> Unit)? = null) {
     val c = LocalTheme.current.colors
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(10.dp)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(autoFocus) { if (autoFocus) focus.requestFocus() }
 
 
     val reveal = remember { BringIntoViewRequester() }
@@ -1430,17 +1432,21 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
         field = typed
         if (typed.text != value) onChange(typed.text)
         assist?.changed(before, typed, { field }, rewrite)
-    }, enabled = enabled, singleLine = singleLine, textStyle = rnText(16, 400).copy(color = if (enabled) c.text else c.secondaryText),
+    }, enabled = enabled, singleLine = singleLine,
+        textStyle = (if (plain) rnText(18, 700, 24) else rnText(16, 400)).copy(color = if (enabled) c.text else c.secondaryText),
         onTextLayout = { assist?.textLayout?.invoke(it) },
         cursorBrush = SolidColor(c.tint),
         keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Unspecified,
             imeAction = if (commit != null) ImeAction.Done else ImeAction.Unspecified),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        modifier = Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }.onFocusChanged { if (focused && !it.isFocused) commit?.invoke(); focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape)
+        modifier = Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }.focusRequester(focus)
+            .onFocusChanged { if (focused && !it.isFocused) { commit?.invoke(); blurred?.invoke() }; focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp)
+            .then(if (plain) Modifier else Modifier.clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape))
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         decorationBox = { inner ->
-            Box(Modifier.padding(12.dp).then(assist?.textBox ?: Modifier)) {
+            Box(Modifier.padding(if (plain) 0.dp else 12.dp).then(if (plain) Modifier.heightIn(min = 44.dp) else Modifier).then(assist?.textBox ?: Modifier),
+                contentAlignment = if (plain) Alignment.CenterStart else Alignment.TopStart) {
                 if (value.isEmpty() && placeholder != null) Text(placeholder, style = rnText(16, 400), color = c.secondaryText)
                 inner()
             }
@@ -1770,7 +1776,8 @@ private fun InboxViewModel.editorRowValue(editor: TaskEditor, id: String): RowVa
 }
 
 @Composable
-private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit, menuOpen: Boolean, onMenuOpen: (Boolean) -> Unit) = with(model) {
+private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit, menuOpen: Boolean,
+                      trailing: (@Composable () -> Unit)? = null, onMenuOpen: (Boolean) -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val label = editorRowLabel(id)
@@ -1848,7 +1855,14 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
     when {
         open == RowOpen.MENU -> Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth()) {
-                rowSurface(Modifier.fillMaxWidth())
+                if (trailing == null) rowSurface(Modifier.fillMaxWidth())
+                else if (stacked) Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    rowSurface(Modifier.fillMaxWidth())
+                    Box(Modifier.padding(horizontal = 12.dp)) { trailing() }
+                } else Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    rowSurface(Modifier.weight(1f))
+                    trailing()
+                }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }, containerColor = c.cardBg) {
                     when (id) {
                         "status" -> {

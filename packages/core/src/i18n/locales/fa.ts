@@ -691,6 +691,7 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'حوزه',
         'taskEdit.noAreaOption': 'بدون حوزه',
         'taskEdit.moreOptions': 'گزینه‌های بیشتر',
+        'taskEdit.moreFields': 'فیلدهای بیشتر ({{count}})',
         'taskEdit.hideOptions': 'پنهان کردن گزینه‌ها',
         'taskEdit.discardChanges': 'تغییرات ذخیره‌نشده نادیده گرفته شود؟',
         'taskEdit.discardChangesDesc': 'اگر اکنون خارج شوید، تغییرات شما از بین می‌روند.',

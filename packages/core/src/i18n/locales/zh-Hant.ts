@@ -728,6 +728,7 @@ export const zhHant: Record<string, string> = {
         'taskEdit.areaLabel': '領域',
         'taskEdit.noAreaOption': '無領域',
         'taskEdit.moreOptions': '更多選項',
+        'taskEdit.moreFields': '更多欄位 ({{count}})',
         'taskEdit.hideOptions': '收起選項',
         'taskEdit.discardChanges': '放棄未儲存的更改？',
         'taskEdit.discardChangesDesc': '如果現在離開，你的更改將會丟失。',

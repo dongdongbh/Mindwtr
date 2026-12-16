@@ -3505,6 +3505,7 @@ export function createNativeHostContract(options: {
             edit?: NativeTaskDraftEdit;
             checklist?: ChecklistItem[];
             displayValues?: boolean;
+            mainFields?: boolean;
         }): NativeHostResult<NativeTaskEditorModel> {
             const ready = readiness();
             if (!ready.ok) return ready;
@@ -3526,7 +3527,7 @@ export function createNativeHostContract(options: {
                 defaultScheduleTime: normalizeClockTimeInput(state.settings.gtd?.defaultScheduleTime) || '',
             });
             if (!edited) return fail('INVALID_INPUT', 'edit is not a valid editor edit');
-            return { ok: true, value: taskEditorModel(task, edited, now, checklist, input.displayValues === true) };
+            return { ok: true, value: taskEditorModel(task, edited, now, checklist, input.displayValues === true, input.mainFields === true) };
         },
 
 

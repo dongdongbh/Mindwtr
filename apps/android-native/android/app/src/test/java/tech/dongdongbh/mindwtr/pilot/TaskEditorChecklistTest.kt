@@ -30,7 +30,7 @@ class TaskEditorChecklistTest {
     private val synced = """[{"id":"c1","title":"One","isCompleted":true},{"id":"c2","title":"Two","isCompleted":false}]"""
 
     @Test fun aRestoredDraftSavesAgainstTheChecklistItStartedFrom() {
-        val edited = TaskEditor.open(model(opened), "task").withChecklist(renamed)
+        val edited = TaskEditor.open(model(opened), moreOpen = false).withChecklist(renamed)
         val restored = TaskEditor.restore(model(synced), JSONObject(edited.state().toString()))
 
         val half = JSONObject(restored.checklistSave)
@@ -40,7 +40,7 @@ class TaskEditorChecklistTest {
 
     @Test fun aChecklistTickJoinsTheDraftSoCloseAsksAndSaveWritesIt() {
         val ticked = """[{"id":"c1","title":"One","isCompleted":true}]"""
-        val opened = TaskEditor.open(model(this.opened), "task")
+        val opened = TaskEditor.open(model(this.opened), moreOpen = false)
         val tick = opened.withChecklist(ticked)
         assertEquals(false, opened.dirty)
         assertEquals(true, tick.dirty)
@@ -49,13 +49,13 @@ class TaskEditorChecklistTest {
     }
 
     @Test fun aReloadKeepsTheChecklistItStartedFrom() {
-        val edited = TaskEditor.open(model(opened), "task").withChecklist(renamed)
+        val edited = TaskEditor.open(model(opened), moreOpen = false).withChecklist(renamed)
         val reloaded = edited.reloaded(model(synced), keepChecklist = true)
 
         assertEquals(JSONArray(opened).toString(), JSONObject(reloaded.checklistSave).getJSONArray("base").toString())
     }
     @Test fun aiStepsWithoutAStatusChangeQueueAnEmptyEditBesidePendingChecklistEdits() {
-        val editor = TaskEditor.open(model(opened), "task")
+        val editor = TaskEditor.open(model(opened), moreOpen = false)
             .queued(JSONObject().put("checklist", JSONObject().put("kind", "move").put("from", 0).put("to", 0)).toString(), null)
         val withSteps = editor.withChecklist(renamed).queued("", null)
         assertEquals(listOf("move", ""), withSteps.pending.map { checklistEditOf(it.edit)?.getString("kind") ?: it.edit })
@@ -64,7 +64,7 @@ class TaskEditorChecklistTest {
 
     @Test fun lateInputAndImeSubmitCannotCrossAPendingPositionChange() {
         val threeRows = """[{"id":"a","title":"A","isCompleted":false},{"id":"b","title":"B","isCompleted":false},{"id":"c","title":"C","isCompleted":false}]"""
-        val editor = TaskEditor.open(model(threeRows), "task")
+        val editor = TaskEditor.open(model(threeRows), moreOpen = false)
         val beforeMove = editor.queued(JSONObject().put("checklist", JSONObject().put("kind", "rename").put("index", 1).put("text", "Already typed")).toString(), "checklist:row-1")
         val moving = beforeMove.queued(JSONObject().put("checklist", JSONObject().put("kind", "move").put("from", 0).put("to", 2)).toString(), null)
         val lateRename = moving.queued(JSONObject().put("checklist", JSONObject().put("kind", "rename").put("index", 1).put("text", "B edited")).toString(), "checklist:row-2")
@@ -77,7 +77,7 @@ class TaskEditorChecklistTest {
     }
 
     @Test fun everyRowShiftingEditBlocksStalePositionsWhileRapidTypingRemainsResponsive() {
-        val editor = TaskEditor.open(model(opened), "task")
+        val editor = TaskEditor.open(model(opened), moreOpen = false)
         val rename = JSONObject().put("checklist", JSONObject().put("kind", "rename").put("index", 0).put("text", "Typing")).toString()
         val typing = editor.queued(rename, "checklist:row-1").queued(rename, "checklist:row-1")
         assertEquals(2, typing.pending.size)

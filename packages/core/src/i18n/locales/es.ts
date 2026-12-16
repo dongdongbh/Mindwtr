@@ -667,6 +667,7 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.areaLabel': "Área",
 'taskEdit.noAreaOption': "Sin área",
 'taskEdit.moreOptions': "Más opciones",
+'taskEdit.moreFields': 'Más campos ({{count}})',
 'taskEdit.hideOptions': "Ocultar opciones",
 'taskEdit.discardChanges': "¿Descartar los cambios sin guardar?",
 'taskEdit.discardChangesDesc': "Tus cambios se perderán si sales ahora.",

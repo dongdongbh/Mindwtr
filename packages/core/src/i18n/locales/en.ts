@@ -700,6 +700,7 @@ export const en: Record<string, string> = {
         'taskEdit.areaLabel': 'Area',
         'taskEdit.noAreaOption': 'No Area',
         'taskEdit.moreOptions': 'More options',
+        'taskEdit.moreFields': 'More fields ({{count}})',
         'taskEdit.hideOptions': 'Hide options',
         'taskEdit.discardChanges': 'Discard unsaved changes?',
         'taskEdit.discardChangesDesc': 'Your changes will be lost if you leave now.',

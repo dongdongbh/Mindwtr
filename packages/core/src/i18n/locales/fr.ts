@@ -573,6 +573,7 @@ export const frOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Domaine',
         'taskEdit.noAreaOption': 'Aucun domaine',
         'taskEdit.moreOptions': 'Plus d’options',
+        'taskEdit.moreFields': 'Plus de champs ({{count}})',
         'taskEdit.hideOptions': 'Masquer les options',
         'taskEdit.discardChanges': 'Annuler les changements',
         'taskEdit.discardChangesDesc': 'Vos changements seront perdus si vous quittez maintenant.',

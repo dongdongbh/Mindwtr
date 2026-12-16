@@ -671,6 +671,7 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.areaLabel': 'Terület',
     'taskEdit.noAreaOption': 'Nincs terület',
     'taskEdit.moreOptions': 'További lehetőségek',
+    'taskEdit.moreFields': 'További mezők ({{count}})',
     'taskEdit.hideOptions': 'Lehetőségek elrejtése',
     'taskEdit.discardChanges': 'Elveti a nem mentett módosításokat?',
     'taskEdit.discardChangesDesc': 'A módosításai elvesznek, ha most kilép.',

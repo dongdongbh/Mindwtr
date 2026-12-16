@@ -25,7 +25,7 @@ class EditorNavigationTest {
             .put("timeSpent", JSONObject().put("enabled", false))),
         JSONObject().put("checklistBase", JSONArray()))
 
-    private val opened = TaskEditor.open(model(readOnly = false), "task")
+    private val opened = TaskEditor.open(model(readOnly = false), moreOpen = false)
 
     @Test fun anEditorWithNothingInItClosesOnNavigation() {
         assertTrue(opened.closesOnNavigation(editsPending = false, covered = false))
@@ -42,7 +42,7 @@ class EditorNavigationTest {
     }
 
     @Test fun aReadOnlyEditorAlwaysClosesOnNavigation() {
-        val readOnly = TaskEditor.open(model(readOnly = true), "view")
+        val readOnly = TaskEditor.open(model(readOnly = true), moreOpen = false)
         assertTrue(readOnly.closesOnNavigation(editsPending = false, covered = true))
         assertTrue(readOnly.copy(waitingFor = "Sam").closesOnNavigation(editsPending = true, covered = false))
     }

@@ -728,6 +728,7 @@ export const zhHans: Record<string, string> = {
         'taskEdit.areaLabel': '领域',
         'taskEdit.noAreaOption': '无领域',
         'taskEdit.moreOptions': '更多选项',
+        'taskEdit.moreFields': '更多字段 ({{count}})',
         'taskEdit.hideOptions': '收起选项',
         'taskEdit.discardChanges': '放弃未保存的更改？',
         'taskEdit.discardChangesDesc': '如果现在离开，你的更改将会丢失。',

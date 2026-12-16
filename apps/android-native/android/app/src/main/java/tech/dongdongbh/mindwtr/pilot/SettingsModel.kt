@@ -35,7 +35,6 @@ val SETTINGS_KINDS = setOf("generalSetting", "gtdSetting", "manageEditor", "mana
 const val LANGUAGE_KEY = "mindwtr-language"
 const val THEME_KEY = "@mindwtr_theme"
 const val MANAGE_SECTIONS_KEY = "mindwtr:settings:manage:openSections"
-const val TASK_OPEN_MODE_KEY = "mindwtr:view:taskOpenMode:v1"
 
 const val UPDATE_AVAILABLE_KEY = "mindwtr-update-available"
 
@@ -218,7 +217,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         screen == "manage" -> "manageSettings" to JSONObject().put("openSections", prefs.getString(MANAGE_SECTIONS_KEY, null) ?: JSONObject.NULL)
         screen == "data" -> "dataSettings" to JSONObject().put("archiveRetentionGuide", true)
         screen == "notifications" -> "notificationsSettings" to JSONObject()
-        else -> "gtdSettings" to JSONObject().put("taskOpenMode", prefs.getString(TASK_OPEN_MODE_KEY, null) ?: JSONObject.NULL)
+        else -> "gtdSettings" to JSONObject()
     }
 
 

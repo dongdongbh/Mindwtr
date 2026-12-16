@@ -1162,13 +1162,13 @@ assert.match(editorUi, /if \(field\.text != value\) field = TextFieldValue\(valu
 
 
 assert.match(editorUi, /LaunchedEffect\(focused, viewport\) \{\s+if \(focused && viewport > 0\) reveal\.bringIntoView\(Rect\(0f, 0f, size\.width\.toFloat\(\), focusRevealBottom\(size\.height, viewport\)\)\)/);
-assert.match(editorUi, /modifier = Modifier\.bringIntoViewRequester\(reveal\)\.onSizeChanged \{ size = it \}\.onFocusChanged \{ if \(focused && !it\.isFocused\) commit\?\.invoke\(\); focused = it\.isFocused \}/);
+assert.match(editorUi, /modifier = Modifier\.bringIntoViewRequester\(reveal\)\.onSizeChanged \{ size = it \}\.focusRequester\(focus\)\s+\.onFocusChanged \{ if \(focused && !it\.isFocused\) \{ commit\?\.invoke\(\); blurred\?\.invoke\(\) \}; focused = it\.isFocused \}/);
 assert.match(editorUi, /val checklistFormScroll = rememberScrollState\(\)/);
-assert.match(editorUi, /\.imePadding\(\)\.onSizeChanged \{ formViewport = it\.height \}\s+\.onGloballyPositioned \{ checklistFormBounds = it\.boundsInWindow\(\) \}\s+\.verticalScroll\(checklistFormScroll, enabled = !checklistDragging\)\.onFocusChanged \{ formFocused = it\.hasFocus \}/);
+assert.match(editorUi, /\.imePadding\(\)\.onSizeChanged \{ formViewport = it\.height \}\s+\.onGloballyPositioned \{ checklistFormBounds = it\.boundsInWindow\(\) \}\s+\.verticalScroll\(checklistFormScroll, enabled = !checklistDragging\)\.padding\(20\.dp\)\.testTag\("task-screen"\)/);
 
 
 assert.match(editorUi, /keyboardOptions = KeyboardOptions\(keyboardType = if \(number\) KeyboardType\.Number else KeyboardType\.Unspecified,\s+imeAction = if \(commit != null\) ImeAction\.Done else ImeAction\.Unspecified\),\s+keyboardActions = KeyboardActions\(onDone = \{ focusManager\.clearFocus\(\) \}\)/);
-assert.match(editorUi, /\.onFocusChanged \{ if \(focused && !it\.isFocused\) commit\?\.invoke\(\); focused = it\.isFocused \}/);
+assert.match(editorUi, /\.onFocusChanged \{ if \(focused && !it\.isFocused\) \{ commit\?\.invoke\(\); blurred\?\.invoke\(\) \}; focused = it\.isFocused \}/);
 assert.match(editorUi, /!locked, singleLine = true, description = label, tag = "editor-\$id",\s+commit = \{ committedTokens\(editor\.input\(id\), suggestions\[id\]\)\?\.let \{ editInput\(id, it\) \} \}\)/);
 
 
@@ -2029,7 +2029,7 @@ assert.match(model, /background\(listOf\(Part\.Editor\), \{ runtime -> EditorSug
 
 assert.match(editorUi, /val kept = \{ field: String -> \(fresh\.draft\[field\] \?: "null"\) == base\(field\) \}/);
 
-assert.match(editorUi, /for \(section in editor\.view\.sections\) \{/);
+assert.match(editorUi, /if \(editor\.moreOpen\) for \(\(section, fields\) in folded\) \{/);
 
 assert.match(coreHost, /fun editTaskDraft\(id: String, draftJson: String, editJson: String, checklistJson: String = ""\): JSONObject =\s*callAsync\("editDraft"[\s\S]{0,300}?put\("checklist", JSONArray\(checklistJson\)\)/);
 
@@ -2074,7 +2074,8 @@ assert.match(editorUi, /JSONObject\(\)\.put\("type", "pickDate"\)\.put\("field",
 assert.match(editorUi, /ClockPickerDialog\(hour, minute, \{ pickTime = null \}\) \{ time -> editDraft\(JSONObject\(\)\.put\("type", "pickTime"\)\.put\("field", target\)\.put\("time", time\)\) \}/);
 assert.doesNotMatch(code(editorUi), /relativeStartOffset" to null\)(?!\))/, 'the relative start cascade is core\'s');
 assert.equal(code(editorUi).match(/"relativeStartOffset"/g).length, 1, 'only the Absolute chip names the relative start');
-assert.match(editorUi, /sectionContent\(section\.fields\)/);
+assert.match(editorUi, /sectionContent\(all\.filter \{ it in main \}\)/);
+assert.match(editorUi, /sectionContent\(fields\)/);
 assert.doesNotMatch(code(editorUi), /\.(sort\w*|sorted\w*|groupBy|reversed|shuffled|distinct\w*)\b/);
 
 
@@ -2262,7 +2263,6 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'TaskEditor.kt: t(section.titleKey!!)': [1, sectionKeys],
         'TaskEditor.kt: t(unit)': [1, kotlinLiterals],
         'TaskRowView.kt: t("status.$status")': [1, statusKeys],
-        'TaskView.kt: t(key)': [1, kotlinLiterals],
     };
 
     const NOT_LABELS = new Set(['trash.fill', 'tray.fill', 'sandbox.db']);
@@ -3496,7 +3496,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(settingsModel, /runtime\.language\(prefs\.getString\(LANGUAGE_KEY, null\)\.orEmpty\(\), PhoneLocale\.tag\(\)\)\s+loadLabels\(runtime\)/);
     assert.match(model, /val runtime = ProcessCoreHost\.get\(getApplication\(\), prefs\.getString\(LANGUAGE_KEY, null\), sandboxRequest\)\s+if \(!Workspace\.settled\([^\n]*\{\s+Log\.w\([^\n]*\)\s+Workspace\.restart\(getApplication\(\)\)\s+\}\) return@Thread\s+applyDeviceChoices\(runtime, prefs\)/, 'the device\'s own language and theme apply at boot, before any screen');
     for (const [kotlin, file, core] of [['LANGUAGE_KEY', 'i18n/i18n-constants.ts', 'LANGUAGE_STORAGE_KEY'], ['THEME_KEY', 'general-settings-model.ts', 'MOBILE_THEME_STORAGE_KEY'],
-        ['MANAGE_SECTIONS_KEY', 'manage-settings-model.ts', 'MANAGE_OPEN_SECTIONS_STORAGE_KEY'], ['TASK_OPEN_MODE_KEY', 'gtd-settings-model.ts', 'MOBILE_TASK_OPEN_MODE_STORAGE_KEY']]) {
+        ['MANAGE_SECTIONS_KEY', 'manage-settings-model.ts', 'MANAGE_OPEN_SECTIONS_STORAGE_KEY']]) {
         const value = new RegExp(`export const ${core} = '([^']+)'`).exec(coreFile(file))[1];
         assert.match(settingsModel, new RegExp(`const val ${kotlin} = "${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`), `${kotlin} is core's ${core}`);
     }
@@ -3531,20 +3531,19 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     assert.match(model, /if \(!current\.readOnly\) input\.put\("draft", JSONObject\(draftJson\(current\.fullDraft\(\)\)\)\)\.put\("checklist", JSONArray\(current\.checklistNow\)\)/);
-    assert.match(model, /background\(listOf\(Part\.TaskView\), \{ runtime -> readView\(runtime, input, depth\) \}\) \{ view, mine ->\s+if \(fresh\(mine, Part\.TaskView\) && editor\?\.id == current\.id\) taskView = view/);
+    assert.match(model, /background\(listOf\(Part\.TaskView\), \{ runtime -> readView\(runtime, input, depth\) \}\) \{ view, mine ->\s+if \(fresh\(mine, Part\.TaskView\) && editor\?\.id == current\.id\) \{ taskView = view; taskViewNote = current\.text\("description"\) \}/);
     assert.match(model, /\.put\("offset", items\.length\(\)\)\.put\("limit", VIEW_WINDOW\)\s*\.put\("revision", first\.getString\("revision"\)\)/);
 
 
-    assert.match(model, /val automatic = routeTab \?: if \(menu\.screen == null && screen == Screen\.Inbox && search == null\) "task" else "view"/);
-    assert.match(model, /val tab = if \(opened\.readOnly\) "view" else if \(routeTab == "task"\) "task" else if \(mode == "preview"\) "view" else if \(mode == "edit"\) "task" else automatic/);
+    assert.match(model, /val moreOpen = routeTab == "task" \|\| \(routeTab == null && menu\.screen == null && screen == Screen\.Inbox && search == null\)\s+\|\| prefs\.getString\(TASK_MORE_FIELDS_KEY, null\) == "true"/, 'More fields starts open from the Inbox screen or a Form route, else as this device left it (#1562)');
+    assert.doesNotMatch(model, /TASK_OPEN_MODE_KEY|taskOpenMode/, 'the removed open-mode setting is never read (#1562)');
 
     assert.match(model, /menu\.whenIdle \{ openEditor\(taskId, "task"\) \}/);
     assert.match(source('BoardModel.kt'), /shell\.openEditor\(open\.getString\("taskId"\), "task"\)/);
     assert.match(menuModel, /shell\.openEditor\(id, "task"\)/);
-    assert.match(editorUi, /val viewPage = @Composable \{ page: Modifier -> TaskViewTab\(model, editor, locked, \{ picker = "status" \}, follow, page\) \}/);
-    assert.match(editorUi, /if \(editor\.readOnly\) viewPage\(Modifier\.weight\(1f\)\)\s+else \{\s+val pages = rememberPagerState\(editorPage\(editor\.tab\)\) \{ 2 \}/);
-    assert.match(editorUi, /HorizontalPager\(pages, Modifier\.weight\(1f\)\.testTag\("task-editor-pages"\), userScrollEnabled = !formFocused && !checklistDragging,/, 'the form and View pages swipe as RN\'s paged ScrollView, never while typing or dragging a checklist row');
-    assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\.put\("tab", tab\)/, 'the open tab and the checklist ride the draft file');
+    assert.match(editorUi, /if \(editor\.readOnly\) TaskViewTab\(model, editor, locked, \{ picker = "status" \}, follow, Modifier\.weight\(1f\)\)/, 'read-only tasks keep the Preview renderer (#1562)');
+    assert.doesNotMatch(editorUi + taskViewUi, /HorizontalPager|EditorTabs|task-editor-pages/, 'one task screen: no Preview and Edit tabs (#1562)');
+    assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 
     const checklistKinds = [...(/export type TaskChecklistEdit =([\s\S]*?);\n\n/.exec(coreFile('task-checklist-model.ts'))?.[1] ?? '').matchAll(/kind: '(\w+)'/g)].map(([, kind]) => kind);
     assert(checklistKinds.includes('toggle') && checklistKinds.includes('append'), 'core\'s checklist edit kinds were read');
@@ -10485,7 +10484,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
     assert.match(editor, /\.clickable\(role = Role\.Button\) \{ helpOpen = !helpOpen \}\s+\.semantics \{ contentDescription = help\.getString\("label"\); stateDescription = /);
 
-    assert.match(editor, /FieldHeading\(Lucide\.Type, t\("taskEdit\.titleLabel"\)[\s\S]{0,1500}testTag\("task-edit-focus-star"\)[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)[\s\S]{0,300}val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
+    assert.match(editor, /tag = "task-editor-title", plain = true\)[\s\S]{0,1500}testTag\("task-edit-focus-star"\)[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)[\s\S]{0,300}val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
     assert.doesNotMatch(editor, /FocusStar\(focused, !starEnabled, 22/);
 
     assert.match(source('TaskRowView.kt'), /Box\(Modifier\.padding\(start = 8\.dp\)\.size\(44\.dp\)\.then\(tap\), contentAlignment = Alignment\.Center\) \{\s+Icon\(Lucide\.CircleDot, null, tint = colors\.text, modifier = Modifier\.size\(20\.dp\)\)/, 'every row\'s status control is the colored 20 dp icon in a 44 dp target, as iOS draws it (#1302)');
@@ -10605,13 +10604,13 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(editorUi, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 60\.dp\)\.background\(c\.cardBg\)\.rnBorderBottom\(c\.border\)\.padding\(start = 16\.dp, end = 16\.dp, top = 12\.dp, bottom = 12\.dp\)/);
 
 
-    assert.match(editorUi, /val previewLabel = t\(if \(previewing\) "markdown\.edit" else "markdown\.preview"\)/);
-    assert.match(editorUi, /Icon\(if \(previewing\) Lucide\.Pencil else Lucide\.Eye, null, tint = c\.tint, modifier = Modifier\.size\(18\.dp\)\)/);
+    assert.doesNotMatch(editorUi, /previewing/, 'the description shows formatted text at rest, so the form has no eye button (#1562)');
+    assert.match(editorUi, /if \(!writing\) DescriptionAtRest\(model, editor, locked, follow\) \{ writing = true \}/);
+    assert.match(editorUi, /autoFocus = true, blurred = \{ writing = false \}/);
     assert.match(editorUi, /val expandLabel = t\("markdown\.expand"\)[\s\S]{0,300}Icon\(Ionicons\.ExpandOutline, null, tint = c\.tint, modifier = Modifier\.size\(20\.dp\)\)/);
     assert.match(editorUi, /testTag\("task-description-fullscreen"\)/);
 
 
-    assert.match(editorUi, /Box\(Modifier\.offset\(x = 10\.dp\)\.size\(66\.dp, 38\.dp\)\) \{/);
     assert.match(editorUi, /val pickerOpen = picker != null \|\| pickDate != null \|\| pickTime != null \|\| descriptionExpanded/);
 }
 
@@ -10653,9 +10652,10 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
 
 {
-    const header = /private fun CollapsibleSection\([\s\S]*?\n\}\n/.exec(editorUi)?.[0] ?? '';
-    assert.match(header, /Text\(title\.uppercase\(\)[^\n]*\n\s+section\.help\?\.let \{ help ->[\s\S]*?Icon\(Lucide\.CircleHelp, null, tint = c\.secondaryText, modifier = Modifier\.size\(16\.dp\)\)[\s\S]*?Spacer\(Modifier\.weight\(1f\)\)\s+if \(section\.filledCount > 0\)/);
-    assert.match(header, /section\.help\?\.let \{ if \(helpOpen\) ContextualHelpBody\(editorId, section\.id, it\) \}\s+if \(open\) Column/);
+    const header = /private fun MoreFieldsHeading\([\s\S]*?\n\}\n/.exec(editorUi)?.[0] ?? '';
+    assert.match(header, /Text\(title\.uppercase\(\)[^\n]*\n\s+section\.help\?\.let \{ help ->[\s\S]*?Icon\(Lucide\.CircleHelp, null, tint = c\.secondaryText, modifier = Modifier\.size\(16\.dp\)\)/);
+    assert.match(header, /section\.help\?\.let \{ if \(helpOpen\) ContextualHelpBody\(editorId, section\.id, it\) \}/);
+    assert.doesNotMatch(editorUi, /CollapsibleSection/, 'More fields shows its sections as plain headings, never a third tap deep (#1562)');
     assert.doesNotMatch(editorUi, /help\.getString\("dismiss"\)/);
 }
 
@@ -10670,8 +10670,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(toolbarKt, /if \(!gate\.lands\(current\(\), typed\)\) return@background/, 'a typing-help rewrite lands only on the open editor and the edit it was computed for');
     assert.match(toolbarKt, /DisposableEffect\(assist\) \{ onDispose \{ assist\.close\(\) \} \}/, 'a closed editor drops late typing-help results');
     assert.match(toolbarKt, /if \(searching\) return run \{ searchAgain = true \}/, 'one [[ search in flight; the newest text runs next');
-    assert.match(editorUi, /LaunchedEffect\(editor\.tab\) \{\s+if \(dragged\) return@LaunchedEffect\s+paging = true\s+pages\.animateScrollToPage\(editorPage\(editor\.tab\)\)/, 'every tab tap animates to its page, so two quick taps end snapped on the second');
-    assert.match(editorUi, /description = t\("taskEdit\.descriptionLabel"\), assist = rememberMarkdownAssist\(model, pairs = true, editor\.id\),\s+paste = paste, tag = "task-editor-note"\)/);
+    assert.match(editorUi, /description = t\("taskEdit\.descriptionLabel"\), assist = rememberMarkdownAssist\(model, pairs = true, editor\.id\),\s+paste = paste, tag = "task-editor-note", autoFocus = true, blurred = \{ writing = false \}\)/);
     assert.match(source('ProjectDetails.kt'), /val assist = rememberMarkdownAssist\(model, pairs = false, null\)/, 'inline project notes only continue lists, as RN\'s do');
     assert.match(hostEntry, /markdownTextChange: \(input\) => contract\.applyMarkdownTextChange\(input\),\s+markdownReferences: \(input\) => readMarkdownReferences\(input, /);
     assert.match(toolbarKt, /if \(shown == null \|\| !draft\.focused \|\| !WindowInsets\.isImeVisible\) return/);
@@ -11039,13 +11038,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(rnTabs, /width: indicatorWidth,[\s\S]{0,300}?outputRange: \[0, indicatorWidth\]/, 'RN slides the indicator by one half of the track');
     assert.doesNotMatch(rnTabs, /containerWidth \/ 2/, 'RN no longer sizes the indicator from the pager width');
     assert.match(rnTabs, /modeTabs: \{[^}]*paddingHorizontal: 16,/);
-    const tabs = code(source('TaskView.kt').slice(source('TaskView.kt').indexOf('fun EditorTabs('), source('TaskView.kt').indexOf('fun TaskViewTab(')));
-    assert.match(tabs, /BoxWithConstraints\(Modifier\.padding\(horizontal = 16\.dp, vertical = 10\.dp\)\.fillMaxWidth\(\)\.clip\(shape\)\.background\(c\.filterBg\)\.rnBorder\(1\.dp, c\.border, shape\)\) \{\s+val indicatorWidth = maxWidth \/ 2/,
-        'the editor tab indicator is half the track inside its border, like RN\'s measured track');
-    assert.doesNotMatch(tabs, /unbounded = true/, 'the indicator fits inside the track');
-    assert.match(tabs, /offset\(x = indicatorOffset\)\.width\(indicatorWidth\)\.clip\(shape\)\.background\(c\.tint\)/, 'one sliding indicator, clipped by the track');
-    assert.doesNotMatch(tabs, /background\(if \(open\) c\.tint/, 'tabs do not paint their own half of the track');
-    console.log('Bulk organize centers on the window, its quick dates share the row, and the editor tab indicator covers one half of the track like RN');
+    console.log('Bulk organize centers on the window and its quick dates share the row');
 }
 {
     const rnSettingStyles = readFileSync(resolve(app, '../mobile/components/settings/settings.styles.ts'), 'utf8');

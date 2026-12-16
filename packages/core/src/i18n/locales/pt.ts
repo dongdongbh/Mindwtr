@@ -498,6 +498,7 @@ export const ptOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Área',
         'taskEdit.noAreaOption': 'Nenhuma área',
         'taskEdit.moreOptions': 'Mais opções',
+        'taskEdit.moreFields': 'Mais campos ({{count}})',
         'taskEdit.hideOptions': 'Ocultar opções',
         'taskEdit.startDateLabel': 'Data de início',
         'taskEdit.dueDateLabel': 'Data de vencimento',

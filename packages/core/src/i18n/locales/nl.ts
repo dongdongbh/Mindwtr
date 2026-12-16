@@ -2,6 +2,7 @@
 export const nlOverrides: Record<string, string> = {
     'keybindings.goForward': 'Vooruit',
     'taskEdit.remindersLabel': 'Herinneringen',
+    'taskEdit.moreFields': 'Meer velden ({{count}})',
     'keybindings.list.foldSection': 'Sectie van de geselecteerde taak in- of uitklappen',
     'keybindings.list.foldAll': 'Alle secties uit- of inklappen',
     'keybindings.openSavedSearch': 'Opgeslagen zoekopdracht 1-9 openen',

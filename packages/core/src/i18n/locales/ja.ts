@@ -704,6 +704,7 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'エリア',
         'taskEdit.noAreaOption': 'エリアなし',
         'taskEdit.moreOptions': 'その他の項目',
+        'taskEdit.moreFields': 'その他の項目 ({{count}})',
         'taskEdit.hideOptions': 'その他の項目を隠す',
         'taskEdit.discardChanges': '編集内容を破棄しますか？',
         'taskEdit.discardChangesDesc': 'ここで閉じると、変更した内容は失われます。',

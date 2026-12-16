@@ -681,6 +681,7 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.areaLabel': 'Område',
     'taskEdit.noAreaOption': 'Intet område',
     'taskEdit.moreOptions': 'Flere muligheder',
+    'taskEdit.moreFields': 'Flere felter ({{count}})',
     'taskEdit.hideOptions': 'Skjul muligheder',
     'taskEdit.discardChanges': 'Vil du kassere ikke-gemte ændringer?',
     'taskEdit.discardChangesDesc': 'Dine ændringer vil gå tabt, hvis du forlader nu.',

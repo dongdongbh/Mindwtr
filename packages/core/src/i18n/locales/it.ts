@@ -768,6 +768,7 @@ export const itOverrides: Record<string, string> = {
         'taskEdit.noSectionOption': 'Nessuna sezione',
         "taskEdit.noAreaOption": "Nessun ambito",
         'taskEdit.moreOptions': 'Altre opzioni',
+        'taskEdit.moreFields': 'Altri campi ({{count}})',
         'taskEdit.hideOptions': 'Nascondi opzioni',
         'taskEdit.discardChanges': 'Annullare le modifiche non salvate?',
         'taskEdit.discardChangesDesc': 'Le modifiche andranno perse se esci adesso.',

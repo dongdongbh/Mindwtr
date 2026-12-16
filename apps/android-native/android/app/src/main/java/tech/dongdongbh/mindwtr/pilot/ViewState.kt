@@ -19,6 +19,8 @@ const val PROJECTS_VIEW_KEY = "mindwtr:view:projects:v1"
 
 const val CHECKLIST_HIDE_DONE_KEY = "mindwtr:view:checklist:hide-done:v1"
 
+const val TASK_MORE_FIELDS_KEY = "mindwtr:view:taskMoreFields:v1"
+
 val FOCUS_SECTION_KEYS = listOf("focus", "schedule", "next", "upcoming", "reviewDue", "reviewProjects")
 
 

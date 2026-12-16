@@ -1204,16 +1204,6 @@ private fun GtdTaskEditor(model: InboxViewModel, editor: JSONObject) = with(mode
     Description(editor.getString("description"))
     Description(editor.getString("helper"))
     Card {
-        val open = editor.getJSONObject("openMode")
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text(open.getString("label"), style = rnText(16, 500, 21), color = c.text)
-                Text(open.getString("description"), style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp))
-            }
-            Segmented(model, open.menuObjects("options"), { it.getString("label") }, radio = true, write = { gtd(it) })
-        }
-    }
-    Card(top = 12) {
         val presets = editor.getJSONObject("presets")
         Text(presets.getString("label").uppercase(), style = rnText(12, 600, letterSpacing = 0.6f), color = c.secondaryText,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp))

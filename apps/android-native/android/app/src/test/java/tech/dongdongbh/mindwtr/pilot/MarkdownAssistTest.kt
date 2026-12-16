@@ -80,12 +80,4 @@ class MarkdownAssistTest {
         assertEquals(500f to 800f, typedLine(1100f, 1150f, textHeight = 1400, boxHeight = 800))
         assertEquals(0f to 350f, typedLine(300f, 350f, textHeight = 1400, boxHeight = 800))
     }
-
-    @Test
-    fun theEditorPagesFollowItsTabs() {
-        assertEquals(0, editorPage("task"))
-        assertEquals(1, editorPage("view"))
-        assertEquals("task", editorPageTab(0))
-        assertEquals("view", editorPageTab(1))
-    }
 }

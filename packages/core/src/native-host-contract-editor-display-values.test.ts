@@ -70,6 +70,14 @@ describe('native task editor reads keep their exact iOS key sets', () => {
         expect(model.layout.mainFields).toEqual(expect.arrayContaining(['status', 'project', 'dueDate', 'priority']));
     });
 
+    it('lets a draft edit report the main fields of the edited draft so a value set outside More fields joins the screen and a cleared one stays (#1562)', () => {
+        const model = value(host.getTaskEditorModel({ id: 't1' }));
+        const edited = value(host.editTaskDraft({ id: 't1', draft: model.draft, edit: { type: 'fields', patch: { energyLevel: 'high', priority: '' } }, mainFields: true })) as Record<string, any>;
+        expect(shape(edited)).toEqual({ ...FROZEN_SHAPE, layout: [...FROZEN_SHAPE.layout, 'mainFields'].sort() });
+        expect(edited.layout.mainFields).toContain('energyLevel');
+        expect(edited.layout.mainFields).toContain('priority');
+    });
+
     it('adds only displayValues when a caller opts in', () => {
         const model = value(host.getTaskEditorModel({ id: 't1', displayValues: true })) as Record<string, any>;
         expect(shape(model)).toEqual({ ...FROZEN_SHAPE, top: [...FROZEN_SHAPE.top, 'displayValues'].sort() });

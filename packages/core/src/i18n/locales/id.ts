@@ -682,6 +682,7 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.areaLabel': 'Area',
     'taskEdit.noAreaOption': 'Tanpa Area',
     'taskEdit.moreOptions': 'Opsi lainnya',
+    'taskEdit.moreFields': 'Kolom lainnya ({{count}})',
     'taskEdit.hideOptions': 'Sembunyikan opsi',
     'taskEdit.discardChanges': 'Buang perubahan yang belum disimpan?',
     'taskEdit.discardChangesDesc': 'Perubahan Anda akan hilang jika Anda keluar sekarang.',

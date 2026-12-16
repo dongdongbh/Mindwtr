@@ -594,6 +594,7 @@ export const csOverrides: Record<string, string> = {
         'taskEdit.areaLabel': 'Oblast',
         'taskEdit.noAreaOption': 'Bez oblasti',
         'taskEdit.moreOptions': 'Více možností',
+        'taskEdit.moreFields': 'Další pole ({{count}})',
         'taskEdit.hideOptions': 'Skrýt možnosti',
         'taskEdit.discardChanges': 'Zahodit neuložené změny?',
         'taskEdit.discardChangesDesc': 'Pokud nyní odejdete, změny budou ztraceny.',
