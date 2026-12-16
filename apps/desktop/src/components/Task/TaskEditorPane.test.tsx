@@ -214,6 +214,20 @@ describe('TaskEditorPane', () => {
         expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ title: 'Plan the trip', status: 'done' });
     });
 
+    it('after Stay on a task marked done elsewhere, Save in the pane saves and closes it', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        writeOutside({ status: 'done', completedAt: '2026-12-02T00:00:00.000Z' });
+        const prompt = await view.findByRole('dialog', { name: 'Unsaved changes' });
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Stay' }));
+        await waitFor(() => expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull());
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'Plan the trip' }));
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+    });
+
     it('closes without asking when a clean draft task is marked done elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ status: 'done', completedAt: '2026-12-02T00:00:00.000Z' });
@@ -280,6 +294,28 @@ describe('TaskEditorPane', () => {
 
         await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'Plan the trip' }));
         await waitFor(() => expect(pane(view.container)).toBeNull());
+    });
+
+    it('keeps an attachment added in the pane listed after Save', async () => {
+        act(() => {
+            useTaskStore.setState({ _allTasks: [{ ...task, attachments: [{
+                id: 'link-a', kind: 'link', title: 'Itinerary', uri: 'https://example.com/a',
+                createdAt: task.createdAt, updatedAt: task.createdAt,
+            }] }] });
+        });
+        const { view, editor } = openPane();
+        fireEvent.click(within(editor).getByRole('button', { name: 'Add link' }));
+        const prompt = await view.findByRole('dialog', { name: 'Add link' });
+        fireEvent.change(within(prompt).getByRole('textbox'), { target: { value: 'https://example.com/b' } });
+        fireEvent.click(within(prompt).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(view.queryByRole('dialog', { name: 'Add link' })).toBeNull());
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(updateTask).toHaveBeenCalled());
+        await waitFor(() => expect(within(editor).getByRole('button', { name: 'Save' })).toBeDisabled());
+        expect(useTaskStore.getState()._allTasks[0].attachments?.filter((attachment) => !attachment.deletedAt)).toHaveLength(2);
+        expect(within(editor).getByText('Itinerary')).toBeInTheDocument();
+        expect(within(editor).getByText(/example\.com\/b/)).toBeInTheDocument();
     });
 
     it('closes when the task is deleted elsewhere', async () => {

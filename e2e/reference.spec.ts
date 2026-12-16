@@ -78,6 +78,7 @@ test('Reference searches title and notes with all terms and optionally includes 
 });
 
 test('Reference editing preserves retained metadata and exposes a secondary conversion to action', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 900, height: 700 });
     await seedReferences(page);
     await seedTheme(page, 'dark');
     await page.goto('/?view=reference');
@@ -87,7 +88,6 @@ test('Reference editing preserves retained metadata and exposes a secondary conv
     await expect(editor.getByRole('button', { name: /^Scheduling/ })).toHaveCount(0);
     await expect(editor.getByText('@retained', { exact: true })).toBeVisible();
     await editor.getByRole('combobox', { name: 'Title', exact: true }).fill('Updated reference notes');
-    await page.setViewportSize({ width: 900, height: 700 });
     await page.screenshot({ path: testInfo.outputPath('reference-editor-dark.png') });
     await editor.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(async () => (await readTask(page, 'active-reference')).title).toBe('Updated reference notes');

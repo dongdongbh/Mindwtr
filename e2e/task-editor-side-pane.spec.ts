@@ -15,6 +15,9 @@ const seed = async (page: Page, settings: Record<string, unknown> = { keybinding
 
 const pane = (page: Page) => page.locator('[data-task-editor-pane]');
 const title = (page: Page) => page.getByRole('combobox', { name: 'Title', exact: true });
+const readTask = (page: Page, id: string) => page.evaluate((taskId) => (
+    JSON.parse(localStorage.getItem('mindwtr-data') || '{}').tasks?.find((task: { id: string }) => task.id === taskId)
+), id);
 const paneWidth = (page: Page) => pane(page).evaluate((element) => Math.round(element.getBoundingClientRect().width));
 
 test('a wide window edits the task in a pane beside the list', async ({ page }) => {
@@ -83,6 +86,52 @@ test('closing a pane with unsaved changes asks first', async ({ page }) => {
     await expect(prompt).toBeVisible();
     await prompt.getByRole('button', { name: 'Stay', exact: true }).click();
     await expect(title(page)).toHaveValue('Book flights soon');
+});
+
+for (const how of ['row button', 'x key'] as const) {
+    test(`completing the open task from the list (${how}) keeps unsaved edits and asks to save them`, async ({ page }) => {
+        await page.setViewportSize({ width: 1600, height: 800 });
+        await seed(page);
+        await page.goto('/?view=next');
+        await page.getByText('Book flights', { exact: true }).dblclick();
+        await title(page).fill('Book flights soon');
+        const row = page.locator('[data-task-id="first"]');
+        if (how === 'row button') {
+            await row.hover();
+            await row.getByRole('button', { name: 'Mark Done', exact: true }).click();
+        } else {
+            await row.locator('[data-task-view-toggle]').focus();
+            await page.keyboard.press('x');
+        }
+
+        const prompt = page.getByRole('dialog', { name: 'Unsaved changes' });
+        await expect(prompt).toContainText('This task was marked done');
+        await expect(title(page)).toHaveValue('Book flights soon');
+        await prompt.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(pane(page)).toHaveCount(0);
+        await expect.poll(() => readTask(page, 'first')).toMatchObject({ title: 'Book flights soon', status: 'done' });
+    });
+}
+
+test('deleting the open task from the list keeps unsaved edits, and Save keeps them on the task in Trash', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await seed(page);
+    await page.goto('/?view=next');
+    await page.getByText('Book flights', { exact: true }).dblclick();
+    await title(page).fill('Book flights soon');
+    await page.locator('[data-task-id="first"] [data-task-view-toggle]').focus();
+    await page.keyboard.press('d');
+    await page.keyboard.press('d');
+
+    const prompt = page.getByRole('dialog', { name: 'Unsaved changes' });
+    await expect(prompt).toContainText('This task was deleted');
+    await expect(title(page)).toHaveValue('Book flights soon');
+    await prompt.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane(page)).toHaveCount(0);
+    await expect.poll(async () => {
+        const stored = await readTask(page, 'first');
+        return { title: stored?.title, deleted: Boolean(stored?.deletedAt) };
+    }).toEqual({ title: 'Book flights soon', deleted: true });
 });
 
 test('the pane width changes from the keyboard and is remembered', async ({ page }) => {
