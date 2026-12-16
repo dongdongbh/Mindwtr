@@ -414,3 +414,20 @@ describe('a file the sync server refused', () => {
         }
     });
 });
+
+describe('the open labels on project, context and tag rows follow the app language (#1562)', () => {
+    it('reads them from the locale', async () => {
+        const german = await loadTranslations('de');
+        const rows = buildTaskViewModel({
+            task: { status: 'next', projectId: 'p1', contexts: ['@home'], tags: ['#launch'], checklist: [] },
+            projects: [{ id: 'p1', title: 'Launch' } as Project], sections: [], areas: [], attachments: [],
+            prioritiesEnabled: false, timeEstimatesEnabled: false, showStatusField: false, readOnly: false,
+            t: (key) => german[key] || key, formatDate: (value) => value, formatDueDate: (value) => value, formatTimeEstimateLabel: (value) => value,
+        });
+        const project = rows.find((row) => row.type === 'field' && row.field === 'project');
+        const tokens = rows.flatMap((row) => (row.type === 'tokens' ? row.items.map((item) => item.accessibilityLabel) : []));
+        expect(project?.type === 'field' && project.project?.accessibilityLabel).toBe('Projekt Launch öffnen');
+        expect(tokens).toEqual([german['task.aria.openContext'].replace('{{name}}', '@home'), german['task.aria.openTag'].replace('{{name}}', '#launch')]);
+        expect(tokens[0]).not.toBe('Open context @home');
+    });
+});
