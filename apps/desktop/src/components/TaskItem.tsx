@@ -1174,10 +1174,9 @@ export const TaskItem = memo(function TaskItem({
     const closeQuickEditSession = useCallback(() => {
 
 
-        if (isEditing) {
-            resetEditState();
-            setIsEditing(false);
-        }
+        if (!isEditing) return;
+        resetEditState();
+        setIsEditing(false);
         if (editingTaskId === task.id) {
             setEditingTaskId(null);
         }
@@ -1897,7 +1896,9 @@ export const TaskItem = memo(function TaskItem({
                         onBeforeDelete: closeQuickEditSession,
                         onStatusChange: handleStatusChange,
                         onEditField: startEditingAt,
-                        onPromoteToProject: effectiveReadOnly ? undefined : handlePromoteTaskToProject,
+                        onPromoteToProject: effectiveReadOnly
+                            ? undefined
+                            : () => runAfterTaskEditExit(() => void handlePromoteTaskToProject()),
                         onSetCompletedAt: canEditCompletedAtFromMenu
                             ? requestEditCompletedAt
                             : canBackdateCompleteFromMenu

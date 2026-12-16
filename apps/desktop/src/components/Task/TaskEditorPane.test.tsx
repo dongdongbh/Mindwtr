@@ -318,6 +318,17 @@ describe('TaskEditorPane', () => {
         expect(within(editor).getByText(/example\.com\/b/)).toBeInTheDocument();
     });
 
+    it.each(['Delete', 'Create project from task'])('keeps the dirty draft and asks when the row menu runs %s', async (item) => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
+        fireEvent.click(view.getByRole('menuitem', { name: item }));
+
+        expect(await view.findByRole('dialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+        expect(within(pane(view.container)!).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        expect(useUiStore.getState().editingTaskId).toBe('pane-task');
+    });
+
     it('closes when the task is deleted elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ deletedAt: '2026-12-02T00:00:00.000Z' });
