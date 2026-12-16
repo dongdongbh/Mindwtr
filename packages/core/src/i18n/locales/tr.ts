@@ -88,6 +88,7 @@ export const trOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Yeni sıralama kaydedilemedi. Tekrar deneyin.",
     "timeline.reorderInstructions": "Satırı seçmek için Boşluk, grubu içinde taşımak için Yukarı veya Aşağı, bırakmak için Boşluk ya da iptal etmek için Escape tuşuna basın.",
     "task.addToChecklist": "Kontrol listesine ekle…",
+    "task.addChecklistItem": "Kontrol listesi öğesi ekle…",
     "task.addedToChecklist": "Kontrol listesine eklendi",
     'task.doneTagOutcomeUnknown': "Etiket değişikliği doğrulanamadı. Kaydedilen verileri yeniden yüklemek için Mindwtr uygulamasını yeniden başlatın.",
     "task.copyTaskLink": "Mindwtr bağlantısını kopyala",

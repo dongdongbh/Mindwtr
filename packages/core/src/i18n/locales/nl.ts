@@ -130,6 +130,7 @@ export const nlOverrides: Record<string, string> = {
     "timeline.reorderInstructions": "Druk op Spatie om een rij op te pakken, Omhoog of Omlaag om deze binnen de groep te verplaatsen, Spatie om neer te zetten of Escape om te annuleren.",
     'settings.aiEffortMinimalSaved': 'Opgeslagen: Minimaal',
     "task.addToChecklist": "Toevoegen aan checklist…",
+    "task.addChecklistItem": "Checklistitem toevoegen…",
     "task.addedToChecklist": "Toegevoegd aan checklist",
     'task.doneTagOutcomeUnknown': "De tagwijziging kon niet worden bevestigd. Start Mindwtr opnieuw om de opgeslagen gegevens opnieuw te laden.",
     "task.copyTaskLink": "Mindwtr-link kopiëren",

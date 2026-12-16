@@ -110,6 +110,7 @@ export const jaOverrides: Record<string, string> = {
     "timeline.reorderFailed": "新しい順序を保存できませんでした。もう一度お試しください。",
     "timeline.reorderInstructions": "スペースで行を選択し、上下キーでグループ内を移動し、スペースで配置するか Escape でキャンセルします。",
     "task.addToChecklist": "チェックリストに追加…",
+    "task.addChecklistItem": "チェックリスト項目を追加…",
     "task.addedToChecklist": "チェックリストに追加しました",
     "task.expandChecklist": "チェックリストの項目をプロジェクトのタスクにする",
     "task.keepChecklistDescription": "元のタスクとチェックリストをプロジェクト内に残します。",

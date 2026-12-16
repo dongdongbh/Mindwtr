@@ -158,6 +158,15 @@ describe('native host contract: task View tab', () => {
         expect(JSON.stringify(description)).toContain('"type":"deletedReference","text":"Gone","entityType":"task"');
     });
 
+    it('offers + Add Item on a task with no checklist unless the checklist field is hidden (#1692)', async () => {
+        const host = await openHost();
+        const checklistRow = () => value(host.getTaskView({ id: 't-empty' })).rows.find((row) => row.type === 'checklist');
+        expect(checklistRow()).toMatchObject({ type: 'checklist', items: [], total: 0, add: { label: 'Add Item' } });
+        useTaskStore.setState({ settings: { gtd: { taskEditor: { hidden: ['checklist'] } } } } as never);
+        expect(checklistRow()).toBeUndefined();
+        expect(value(host.getTaskView({ id: 't-done' })).rows.find((row) => row.type === 'checklist')).toMatchObject({ add: expect.anything() });
+    });
+
     it('shows the host\'s unsaved draft and checklist, as React Native\'s editor does', async () => {
         freezeClock();
         const host = await openHost();

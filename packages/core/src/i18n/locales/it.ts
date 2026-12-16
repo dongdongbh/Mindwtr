@@ -151,6 +151,7 @@ export const itOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Impossibile salvare il nuovo ordine. Riprova.",
     "timeline.reorderInstructions": "Premi Spazio per selezionare una riga, Su o Giù per spostarla nel gruppo, Spazio per rilasciarla o Esc per annullare.",
     "task.addToChecklist": "Aggiungi alla checklist…",
+    "task.addChecklistItem": "Aggiungi elemento alla checklist…",
     "task.addedToChecklist": "Aggiunto alla checklist",
     "task.expandChecklist": "Trasforma gli elementi della checklist in attività del progetto",
     "task.keepChecklistDescription": "Mantieni l’attività originale e la sua checklist all’interno del progetto.",

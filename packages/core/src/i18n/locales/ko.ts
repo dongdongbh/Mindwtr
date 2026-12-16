@@ -66,6 +66,7 @@ export const koOverrides: Record<string, string> = {
     "timeline.reorderFailed": "새 순서를 저장할 수 없습니다. 다시 시도하세요.",
     "timeline.reorderInstructions": "스페이스로 행을 선택하고 위아래 키로 그룹 안에서 이동한 다음 스페이스로 놓거나 이스케이프로 취소하세요.",
     "task.addToChecklist": "체크리스트에 추가…",
+    "task.addChecklistItem": "체크리스트 항목 추가…",
     "task.addedToChecklist": "체크리스트에 추가됨",
     "task.expandChecklist": "체크리스트 항목을 프로젝트 할 일로 전환",
     "task.keepChecklistDescription": "원래 할 일과 체크리스트를 프로젝트 안에 유지합니다.",

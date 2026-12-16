@@ -105,6 +105,7 @@ export const zhHans: Record<string, string> = {
     "timeline.reorderFailed": "无法保存新顺序，请重试。",
     "timeline.reorderInstructions": "按空格键选中行，用上下箭头在组内移动，再按空格键放下，或按 Escape 取消。",
     "task.addToChecklist": "添加到清单…",
+    "task.addChecklistItem": "添加清单项目…",
     "task.addedToChecklist": "已添加到清单",
     "task.expandChecklist": "将清单项转换为项目任务",
     "task.keepChecklistDescription": "将原任务及其清单保留在项目中。",

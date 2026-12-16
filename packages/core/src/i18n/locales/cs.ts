@@ -72,6 +72,7 @@ export const csOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Nové pořadí nelze uložit. Zkuste to znovu.",
     "timeline.reorderInstructions": "Stiskněte mezerník pro výběr řádku, šipku nahoru nebo dolů pro přesun ve skupině, mezerník pro umístění nebo Escape pro zrušení.",
     "task.addToChecklist": "Přidat do kontrolního seznamu…",
+    "task.addChecklistItem": "Přidat položku kontrolního seznamu…",
     "task.addedToChecklist": "Přidáno do kontrolního seznamu",
     'task.doneTagOutcomeUnknown': "Změnu štítků se nepodařilo potvrdit. Restartujte Mindwtr a znovu načtěte uložená data.",
     "task.copyTaskLink": "Kopírovat odkaz Mindwtr",

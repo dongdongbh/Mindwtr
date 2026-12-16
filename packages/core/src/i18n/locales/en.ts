@@ -80,6 +80,7 @@ export const en: Record<string, string> = {
     "settings.gmailCaptureCancelled": "Gmail connection cancelled.",
 
     "task.addToChecklist": "Add to checklist…",
+    "task.addChecklistItem": "Add checklist item…",
 
     "task.addedToChecklist": "Added to checklist",
 

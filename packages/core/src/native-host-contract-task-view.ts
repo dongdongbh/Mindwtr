@@ -250,7 +250,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             const attachments = (readOnly ? attachmentsBase : attachmentsInput ?? attachmentsBase)
                 .filter((attachment) => !attachment.deletedAt);
             const flags = resolveFeatureFlags(state.settings);
-            const { showStatusField } = getTaskEditorFieldLayout({
+            const { showStatusField, sections: editorSections } = getTaskEditorFieldLayout({
                 task,
                 draft,
                 checklist,
@@ -277,6 +277,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
                 prioritiesEnabled: flags.priorities,
                 timeEstimatesEnabled: flags.timeEstimates,
                 showStatusField,
+                showChecklistField: Object.values(editorSections).some((fields) => fields.includes('checklist')),
                 readOnly,
                 t,
                 formatDate: (value) => formatTaskEditorDate(value, format, notSet),

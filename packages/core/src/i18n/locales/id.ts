@@ -80,6 +80,7 @@ export const idOverrides: Record<string, string> = {
     "settings.gmailCaptureCancelled": "Koneksi Gmail dibatalkan.",
 
     "task.addToChecklist": "Tambahkan ke daftar periksa…",
+    "task.addChecklistItem": "Tambahkan item daftar periksa…",
     "task.addedToChecklist": "Ditambahkan ke daftar periksa",
     "task.expandChecklist": "Ubah item daftar periksa menjadi tugas proyek",
     "task.keepChecklistDescription": "Simpan tugas asli beserta daftar periksanya di dalam proyek.",

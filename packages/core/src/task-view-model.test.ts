@@ -327,6 +327,28 @@ describe('a Reference list ticks like a checklist (#1416)', () => {
     });
 });
 
+describe('the View tab offers + Add Item on a task with no checklist (#1692)', () => {
+    const checklistRow = (task: Partial<Task>, options: { readOnly?: boolean; showChecklistField?: boolean } = {}) => buildTaskViewModel({
+        task, projects: [], sections: [], areas: [], attachments: [],
+        prioritiesEnabled: false, timeEstimatesEnabled: false, showStatusField: false, readOnly: options.readOnly ?? false,
+        showChecklistField: options.showChecklistField ?? true,
+        t: (key) => key, formatDate: (value) => value, formatDueDate: (value) => value, formatTimeEstimateLabel: (value) => value,
+    }).find((row) => row.type === 'checklist');
+
+    it('shows an empty checklist with the add field on an editable task', () => {
+        expect(checklistRow({ status: 'next' })).toMatchObject({ type: 'checklist', label: 'taskEdit.checklist', items: [], add: { label: 'taskEdit.addItem' } });
+        expect(checklistRow({ status: 'reference' })).toMatchObject({ label: 'taskEdit.tab.list', items: [] });
+    });
+
+    it('stays hidden when the checklist field is off, the task is read-only, finished or deleted', () => {
+        expect(checklistRow({ status: 'next' }, { showChecklistField: false })).toBeUndefined();
+        expect(checklistRow({ status: 'next' }, { readOnly: true })).toBeUndefined();
+        expect(checklistRow({ status: 'done' })).toBeUndefined();
+        expect(checklistRow({ status: 'archived' })).toBeUndefined();
+        expect(checklistRow({ status: 'next', deletedAt: '2026-12-01T00:00:00.000Z' })).toBeUndefined();
+    });
+});
+
 describe('effective reminders in the task View tab', () => {
     it.each([['inherit', 'skip', true], ['inherit', 'send', false], ['send', 'skip', false], ['skip', 'send', true]] as const)(
         'shows suppression for policy %s and default %s: %s', (reminderPolicy, taskReminderDefault, skipped) => {

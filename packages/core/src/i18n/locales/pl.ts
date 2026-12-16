@@ -83,6 +83,7 @@ export const plOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Nie udało się zapisać nowej kolejności. Spróbuj ponownie.",
     "timeline.reorderInstructions": "Naciśnij Spację, aby wybrać wiersz, strzałkę w górę lub w dół, aby przesunąć go w grupie, Spację, aby upuścić, lub Escape, aby anulować.",
     "task.addToChecklist": "Dodaj do listy kontrolnej…",
+    "task.addChecklistItem": "Dodaj element listy kontrolnej…",
     "task.addedToChecklist": "Dodano do listy kontrolnej",
     'task.doneTagOutcomeUnknown': "Nie udało się potwierdzić zmiany tagów. Uruchom ponownie Mindwtr, aby ponownie wczytać zapisane dane.",
     "task.copyTaskLink": "Kopiuj link Mindwtr",

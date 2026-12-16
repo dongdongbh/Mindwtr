@@ -61,6 +61,7 @@ export type TaskViewModelInput = {
     timeEstimatesEnabled: boolean;
 
     showStatusField: boolean;
+    showChecklistField?: boolean;
 
     readOnly: boolean;
     settings?: Pick<NotificationSettings, 'taskReminderDefault' | 'notificationsEnabled'>;
@@ -160,7 +161,9 @@ export function buildTaskViewModel(input: TaskViewModelInput): TaskViewRow[] {
         field('recurrence', t('taskEdit.recurrenceLabel'), recurrenceValue);
     }
     if (description) rows.push({ type: 'description', label: t('taskEdit.descriptionLabel'), markdown: description });
-    if (checklist.length) {
+    const offersEmptyChecklist = Boolean(input.showChecklistField) && !readOnly && !task.deletedAt
+        && task.status !== 'done' && task.status !== 'archived';
+    if (checklist.length || offersEmptyChecklist) {
         const tappable = !readOnly;
         rows.push({
             type: 'checklist',
