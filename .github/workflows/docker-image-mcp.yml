@@ -169,7 +169,9 @@ jobs:
           file: docker/mcp/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ needs.prepare.outputs.image }}
+          tags: |
+            ${{ needs.prepare.outputs.image }}
+            ${{ github.event_name == 'push' && format('ghcr.io/{0}:latest', env.IMAGE_NAME) || '' }}
           build-args: |
             MCP_VERSION=${{ needs.prepare.outputs.version }}
             SOURCE_REVISION=${{ needs.prepare.outputs.revision }}
