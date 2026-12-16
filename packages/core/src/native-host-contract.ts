@@ -1746,7 +1746,7 @@ export function createNativeHostContract(options: {
         && useTaskStore.getState()._allProjects.find((project) => project.id === task.projectId)?.status === 'archived';
 
 
-    const taskEditorModel = (task: Task, draft: TaskDraft, now: Date, checklist?: ChecklistItem[], displayValues = false): NativeTaskEditorModel => {
+    const taskEditorModel = (task: Task, draft: TaskDraft, now: Date, checklist?: ChecklistItem[], displayValues = false, mainFields = false): NativeTaskEditorModel => {
         const state = useTaskStore.getState();
         const derived = state.getDerivedState();
         const { allContexts, allTags } = derived;
@@ -1800,6 +1800,7 @@ export function createNativeHostContract(options: {
                 now,
                 formatDate: createDateFormatter(dateFormatting()),
                 language,
+                mainFields,
             }),
             ...(displayValues ? { displayValues: getTaskEditorDisplayValues({
                 draft, projects: state.projects, sections: state.sections, areas: state.areas, t: translate,
@@ -3242,14 +3243,14 @@ export function createNativeHostContract(options: {
             });
         },
 
-        getTaskEditorModel(input: { id: string; displayValues?: boolean }): NativeHostResult<NativeTaskEditorModel> {
+        getTaskEditorModel(input: { id: string; displayValues?: boolean; mainFields?: boolean }): NativeHostResult<NativeTaskEditorModel> {
             const ready = readiness();
             if (!ready.ok) return ready;
             if (!input || typeof input.id !== 'string' || !input.id.trim()) return fail('INVALID_INPUT', 'Task ID is required');
             const state = useTaskStore.getState();
             const task = state._tasksById.get(input.id);
             if (!task || task.deletedAt) return fail('TASK_NOT_FOUND', 'Task not found');
-            return { ok: true, value: taskEditorModel(task, createTaskDraft(task), new Date(), undefined, input.displayValues === true) };
+            return { ok: true, value: taskEditorModel(task, createTaskDraft(task), new Date(), undefined, input.displayValues === true, input.mainFields === true) };
         },
 
 

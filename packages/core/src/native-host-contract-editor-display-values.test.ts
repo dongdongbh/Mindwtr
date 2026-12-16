@@ -62,6 +62,14 @@ describe('native task editor reads keep their exact iOS key sets', () => {
         expect(shape(value(host.editTaskDraft({ id: 't1', draft: model.draft })) as never)).toEqual(FROZEN_SHAPE);
     });
 
+    it('adds only layout.mainFields when a caller opts in to the single task screen split (#1562)', () => {
+        const model = value(host.getTaskEditorModel({ id: 't1', mainFields: true })) as Record<string, any>;
+        expect(shape(model)).toEqual({ ...FROZEN_SHAPE, layout: [...FROZEN_SHAPE.layout, 'mainFields'].sort() });
+        expect(model.layout.mainFields).toEqual(['description', 'status', 'project', 'area', 'section', 'dueDate', 'priority', 'checklist']
+            .filter((field) => model.layout.sections.some((section: { fields: string[] }) => section.fields.includes(field))));
+        expect(model.layout.mainFields).toEqual(expect.arrayContaining(['status', 'project', 'dueDate', 'priority']));
+    });
+
     it('adds only displayValues when a caller opts in', () => {
         const model = value(host.getTaskEditorModel({ id: 't1', displayValues: true })) as Record<string, any>;
         expect(shape(model)).toEqual({ ...FROZEN_SHAPE, top: [...FROZEN_SHAPE.top, 'displayValues'].sort() });

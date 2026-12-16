@@ -38,6 +38,16 @@ class TaskEditorChecklistTest {
         assertEquals(JSONArray(renamed).toString(), half.getJSONArray("value").toString())
     }
 
+    @Test fun aChecklistTickJoinsTheDraftSoCloseAsksAndSaveWritesIt() {
+        val ticked = """[{"id":"c1","title":"One","isCompleted":true}]"""
+        val opened = TaskEditor.open(model(this.opened), "task")
+        val tick = opened.withChecklist(ticked)
+        assertEquals(false, opened.dirty)
+        assertEquals(true, tick.dirty)
+        assertEquals(JSONArray(ticked).toString(), JSONObject(tick.checklistSave).getJSONArray("value").toString())
+        assertEquals(false, tick.withChecklist(this.opened).dirty)
+    }
+
     @Test fun aReloadKeepsTheChecklistItStartedFrom() {
         val edited = TaskEditor.open(model(opened), "task").withChecklist(renamed)
         val reloaded = edited.reloaded(model(synced), keepChecklist = true)

@@ -17,6 +17,7 @@ import {
     countTaskEditorFilledFields,
     getTaskEditorDailyInterval,
     getTaskEditorFieldLayout,
+    getTaskEditorMainFields,
     getTaskEditorMonthlyAnchorSource,
     getTaskEditorMonthlyPattern,
     getTaskEditorProjectSections,
@@ -604,6 +605,73 @@ describe('task editor filled-field count', () => {
         const scheduling = model.layout.sections.find((section) => section.id === 'scheduling');
         expect(scheduling?.fields).toContain('dueDate');
         expect(scheduling).toMatchObject({ filledCount: 1, open: true });
+    });
+});
+
+describe('single task screen: filled fields first, empty fields folded (#1562)', () => {
+    const now = new Date('2026-09-27T12:00:00.000Z');
+    const formatDate = createDateFormatter({ language: 'en', dateFormat: 'system', timeFormat: 'system', systemLocale: 'en-US' });
+    const base: Task = { id: 'm', title: 'Buy milk', status: 'inbox', tags: [], contexts: [], createdAt: CREATED, updatedAt: CREATED };
+    const modelOf = (patch: Partial<Task> = {}, settings: AppSettings = {}, mainFields = true) => {
+        const task = { ...base, ...patch };
+        return buildTaskEditorModel({ task, draft: createTaskDraft(task), settings, projects: [], sections: [], areas: [],
+            tasks: [task], people: [], contexts: [], tags: [], t: (key: string) => key, now, formatDate, mainFields });
+    };
+    const main = (patch: Partial<Task> = {}, settings: AppSettings = {}) => modelOf(patch, settings).layout.mainFields;
+    const shown = (patch: Partial<Task> = {}, settings: AppSettings = {}) =>
+        modelOf(patch, settings).layout.sections.flatMap((section) => section.fields);
+
+    it('adds nothing to the read unless the caller asks, so exact-key readers keep their keys', () => {
+        expect(Object.keys(modelOf({}, {}, false).layout).sort()).toEqual(['recurrence', 'sections', 'showSomedaySection', 'showStatusField']);
+        expect(Object.keys(modelOf().layout)).toContain('mainFields');
+    });
+
+    it('a title-only task shows only Status, the notes line and the add-item line', () => {
+        expect(main()).toEqual(['description', 'status', 'checklist']);
+    });
+
+    it('a typical task shows its filled fields in the layout order, and every other visible field folds', () => {
+        const patch: Partial<Task> = { description: 'Ask about the tap.', contexts: ['@home', '@phone'], dueDate: '2026-09-28',
+            checklist: [{ id: 'a', title: 'Find the invoice', isCompleted: false }] };
+        expect(main(patch)).toEqual(['description', 'status', 'dueDate', 'contexts', 'checklist']);
+        expect(shown(patch).filter((field) => !main(patch)!.includes(field)))
+            .toEqual(expect.arrayContaining(['project', 'startTime', 'reviewAt', 'recurrence', 'tags', 'attachments', 'priority']));
+    });
+
+    it('keeps the user order across sections, as the form shows it', () => {
+        const settings: AppSettings = { gtd: { taskEditor: { sections: { tags: 'basic', dueDate: 'scheduling' } } } };
+        const patch: Partial<Task> = { tags: ['#work'], dueDate: '2026-09-28' };
+        expect(main(patch, settings)).toEqual(shown(patch, settings).filter((field) => ['description', 'status', 'tags', 'dueDate', 'checklist'].includes(field)));
+        expect(main(patch, settings)!.indexOf('tags')).toBeLessThan(main(patch, settings)!.indexOf('dueDate'));
+    });
+
+    it('counts a project or an area as one filled destination', () => {
+        expect(main({ areaId: 'a1' })).toEqual(expect.arrayContaining(['project', 'area']));
+        expect(main({ projectId: 'p1' })).toEqual(expect.arrayContaining(['project', 'area']));
+        expect(main()).not.toContain('project');
+    });
+
+    it('never shows a field the user hid or a feature turned off, unless it holds a value the user hid', () => {
+        expect(main({}, { gtd: { taskEditor: { hidden: ['checklist'] } } })).not.toContain('checklist');
+        expect(main({}, { gtd: { taskEditor: { hidden: ['description'] } } })).not.toContain('description');
+        const hiddenDue = { gtd: { taskEditor: { hidden: ['dueDate' as TaskEditorFieldId] } } };
+        expect(main({ dueDate: '2026-09-28' }, hiddenDue)).toContain('dueDate');
+        const off = { features: { priorities: false, timeEstimates: false } };
+        expect(main({ priority: 'high', timeEstimate: '30min' }, off)).not.toEqual(expect.arrayContaining(['priority']));
+        expect(main({ priority: 'high', timeEstimate: '30min' }, off)).not.toContain('timeEstimate');
+        expect(shown({ priority: 'high' }, off)).not.toContain('priority');
+    });
+
+    it('a Reference task keeps its action fields out even when they hold a value', () => {
+        expect(main({ status: 'reference', dueDate: '2026-09-28', priority: 'high' })).toEqual(['description', 'status', 'checklist']);
+    });
+
+    it('the pure split matches the model', () => {
+        const task: Task = { ...base, contexts: ['@home'] };
+        const draft = createTaskDraft(task);
+        expect(getTaskEditorMainFields({ task, draft, checklist: undefined, taskEditor: undefined, hasProjectSections: false,
+            prioritiesEnabled: true, timeEstimatesEnabled: true, contextInputDraft: draft.contexts, descriptionDraft: draft.description,
+            tagInputDraft: draft.tags, visibleAttachmentsLength: 0 })).toEqual(main({ contexts: ['@home'] }));
     });
 });
 
