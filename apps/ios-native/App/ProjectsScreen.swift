@@ -1129,6 +1129,12 @@ struct ProjectDetailScreen: View {
                 ProjectDatesMetadata(model: model, palette: palette, metadata: metadata) {
                     resignProjectNotesInput()
                 }
+                if !model.projectDetail.flag("readOnly") {
+                    ProjectColorMetadata(model: model, palette: palette) {
+                        resignProjectNotesInput()
+                        Task { await model.openProjectArea() }
+                    }
+                }
             }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -3472,20 +3478,30 @@ private struct ProjectAreaMetadata: View {
                     .accessibilityIdentifier("project-area-open")
                 }
             }
-            if !model.projectDetail.flag("readOnly") {
-                Button(action: onOpen) {
-                    Label(model.label("projects.color"), systemImage: "paintpalette")
-                        .rnFont(14).foregroundStyle(palette.tint).frame(minHeight: 44)
-                }
-                .buttonStyle(.plain).disabled(!model.projectAreaOpenEnabled)
-                .accessibilityIdentifier("project-color-open")
-            }
             Text(metadata.text("areaLabel"))
                 .rnFont(14).foregroundStyle(palette.text)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("project-detail-meta-area")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct ProjectColorMetadata: View {
+    let model: CoreModel
+    let palette: AppPalette
+    let onOpen: () -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            Label(model.label("projects.color"), systemImage: "paintpalette")
+                .rnFont(14).foregroundStyle(palette.tint).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!model.projectAreaOpenEnabled)
+        .padding(.horizontal, 12)
+        .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityIdentifier("project-color-open")
     }
 }
 

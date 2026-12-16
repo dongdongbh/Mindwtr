@@ -5952,6 +5952,26 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testProjectColorIsTheLastDetailsField() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task123-target"); boardTap(app, "project-details-toggle")
+        let scroll = app.scrollViews["project-detail-scroll"]
+        let color = app.buttons["project-color-open"]
+        revealPagedElement(app, color, in: scroll, outerEdge: true)
+        let review = app.buttons["project-review-date-open"]
+        XCTAssertTrue(review.exists)
+        XCTAssertGreaterThan(color.frame.minY, review.frame.maxY)
+        XCTAssertGreaterThan(color.frame.minY, app.buttons["project-area-open"].frame.maxY)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Project color is the last details field"
+        shot.lifetime = .keepAlways; add(shot)
+        color.tap()
+        boardEnabled(app.buttons["project-area-close"])
+    }
+
     private func seedAttachment(_ id: String, _ kind: String, _ title: String, _ uri: String) -> [String: Any] {
         ["id": id, "kind": kind, "title": title, "uri": uri, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
     }
@@ -17911,6 +17931,7 @@ final class FoundationUITests: XCTestCase {
     private func openProjectDateCalendar(_ app: XCUIApplication) -> XCUIElementQuery {
         let picker = app.datePickers["project-date-picker"]
         boardEnabled(picker)
+        revealPagedElement(app, picker, in: pageScroll(app))
         picker.tap()
         let days = projectDateCalendarDays(app)
         XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 10), "The compact date opens RN's month calendar")
