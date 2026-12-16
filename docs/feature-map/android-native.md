@@ -188,11 +188,12 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Task editor menu
 
-- Reach: Editor › ⋯ menu. It has Copy Mindwtr link, Copy task ID, Share, Duplicate, Delete, Cancel task, and Create project (promote to project).
+- Reach: Editor › ⋯ menu. It has Checklist…, Copy Mindwtr link, Copy task ID, Share, Duplicate, Delete, Cancel task, and Create project (promote to project).
 - Selectors: `editor-menu`, `editor-more`, `promote-dialog`, `promote-title`, `promote-confirm`, `promote-expand`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/EditorMenu.kt`
 - Checks: `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EditorMenuTest.kt`
 - Notes: Duplicate opens the copy, not the original. Delete and Cancel task each show a toast with Undo.
+- Checklist… (#1692) is the quick way to add checklist items, also to a task with none: it switches to the Form tab, opens the editor section that holds the checklist, adds an empty item at the end and focuses it with the keyboard up (an empty item already there gets the focus instead). Next on the keyboard starts the next item. A Reference task shows it as List…. It is hidden for read-only tasks and when Settings › GTD › Task editor layout hides the checklist. Code: `EditorMenu.kt` (`EditorMenuAction.Checklist`), `revealChecklist` in `InboxViewModel.kt`, `CollapsibleSection` in `TaskEditor.kt`. Check: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EditorMenuTest.kt`.
 
 ## Next action prompt
 

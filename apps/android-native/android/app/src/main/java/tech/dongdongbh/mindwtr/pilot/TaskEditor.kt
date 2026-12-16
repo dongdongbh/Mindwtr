@@ -707,7 +707,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         sectionContent(section.fields)
                         if (editor.view.showSomedaySection) SomedaySections(model, editor, locked)
                     } else {
-                        CollapsibleSection(editor.id, section) { sectionContent(section.fields) }
+                        CollapsibleSection(editor.id, section, reveal = checklistFocus != null && "checklist" in section.fields) { sectionContent(section.fields) }
                     }
                 }
                 if (editor.view.showSomedaySection && !hasBasicSection) SomedaySections(model, editor, locked)
@@ -1239,9 +1239,10 @@ private fun SomedaySections(model: InboxViewModel, editor: TaskEditor, locked: B
 
 
 @Composable
-private fun CollapsibleSection(editorId: String, section: EditorSection, content: @Composable ColumnScope.() -> Unit) {
+private fun CollapsibleSection(editorId: String, section: EditorSection, reveal: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val c = LocalTheme.current.colors
     var open by rememberSaveable(editorId, section.id) { mutableStateOf(section.open) }
+    LaunchedEffect(reveal) { if (reveal) open = true }
     var helpOpen by rememberSaveable(editorId, section.id, "help") { mutableStateOf(false) }
     val title = t(section.titleKey!!)
     Column(Modifier.padding(top = 4.dp).rnBorderTop(c.border)) {

@@ -23,6 +23,13 @@ class EditorMenuTest {
         assertEquals(listOf(CopyLink, CopyId), editorMenuActions(readOnly = true, reference = true, hasProject = true, canSkip = true, canCancel = true))
     }
 
+    @Test fun checklistLeadsTheMenuWhenTheEditorShowsTheChecklistField() {
+        assertEquals(listOf(Checklist, CopyLink, CopyId, Share, Duplicate, Promote, Cancel, Delete),
+            editorMenuActions(readOnly = false, reference = false, hasProject = false, canSkip = false, canCancel = true, checklist = true))
+        assertEquals(listOf(CopyLink, CopyId),
+            editorMenuActions(readOnly = true, reference = false, hasProject = false, canSkip = false, canCancel = true, checklist = true))
+    }
+
     @Test fun onlyCancelAndDeleteAreDangerRows() {
         assertTrue(EditorMenuAction.entries.filter { it.danger } == listOf(Cancel, Delete))
     }

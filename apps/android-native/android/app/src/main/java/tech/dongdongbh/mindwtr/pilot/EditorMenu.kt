@@ -59,12 +59,13 @@ val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
-    CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
+    Checklist, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
 }
 
 
-internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject: Boolean, canSkip: Boolean, canCancel: Boolean): List<EditorMenuAction> =
-    listOf(EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
+internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject: Boolean, canSkip: Boolean, canCancel: Boolean,
+                               checklist: Boolean = false): List<EditorMenuAction> =
+    listOfNotNull(EditorMenuAction.Checklist.takeIf { checklist && !readOnly }, EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
         EditorMenuAction.Share, EditorMenuAction.Duplicate, EditorMenuAction.Promote,
         EditorMenuAction.ConvertToAction.takeIf { reference }, EditorMenuAction.ConvertToSection.takeIf { hasProject },
         EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel }, EditorMenuAction.Delete,
@@ -89,6 +90,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         open = false
         val editor = shell.editor ?: return
         when (action) {
+            EditorMenuAction.Checklist -> shell.revealChecklist()
             EditorMenuAction.CopyLink -> shell.copyTaskReference(context, editor.id, link = true)
             EditorMenuAction.CopyId -> shell.copyTaskReference(context, editor.id, link = false)
             EditorMenuAction.Share -> share(context, editor)
@@ -110,6 +112,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
 
     internal fun label(action: EditorMenuAction, editor: TaskEditor): String = when (action) {
+        EditorMenuAction.Checklist -> "${t(if (editor.text("status") == "reference") "taskEdit.tab.list" else "taskEdit.checklist")}…"
         EditorMenuAction.CopyLink -> t("task.copyTaskLink")
         EditorMenuAction.CopyId -> t("task.copyTaskId")
         EditorMenuAction.Share -> t("common.share")
@@ -293,7 +296,7 @@ private fun EditorMenuCard(model: InboxViewModel, editor: TaskEditor) = with(mod
     val c = LocalTheme.current.colors
     val context = LocalContext.current
     val actions = editorMenuActions(editor.readOnly, editor.text("status") == "reference", editor.text("projectId").isNotEmpty(),
-        editor.model.canSkipOccurrence, editor.model.canCancel)
+        editor.model.canSkipOccurrence, editor.model.canCancel, editor.view.sections.any { "checklist" in it.fields })
     val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
     MenuOverlay({ editorMenu.open = false }) {
         val shape = RoundedCornerShape(12.dp)

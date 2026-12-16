@@ -915,6 +915,15 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun checklistFocused() { checklistFocus = null }
 
 
+    fun revealChecklist() {
+        val current = editor ?: return
+        editorTab("task")
+        val items = JSONArray(current.checklistNow)
+        val blank = (0 until items.length()).map(items::getJSONObject).firstOrNull { it.optString("title").isBlank() }
+        if (blank != null) checklistFocus = blank.getString("id") else editChecklist(JSONObject().put("kind", "add"))
+    }
+
+
     fun typeChecklistAdd(text: String) { editor?.takeIf { it.previewCompletionSeq == null && it.checklistAdd != text }?.let { keepEditor(it.copy(checklistAdd = text)) } }
 
 
