@@ -2560,7 +2560,7 @@ assert.doesNotMatch(themeCall, /requireSaved/);
 assert.match(model, /fun JSONObject\.taskRow\(\) = getJSONObject\("meta"\)\.let \{ meta ->/);
 assert.match(model, /meta\.getJSONArray\("parts"\)\.let \{ parts -> List\(parts\.length\(\)\) \{ parts\.getJSONObject\(it\)\.metaPart\(\) \} \}/);
 assert.match(rowUi, /val parts = if \(details\) meta\.parts else meta\.parts\.filter \{ !it\.detail \}/, 'detail parts show only where RN\'s list shows them');
-assert.match(rowUi, /if \(part\.kind == "checklist"\) ChecklistBadge\(part\) \{ toggleRowChecklist\(task\.id\) \}\s+else Box\(Modifier\.clearAndSetSemantics \{ \}\) \{ MetaPartView\(part, if \(part\.kind == "completed"\) editCompleted else null, meta\.relativeScheduleDates\) \}/, 'the checklist badge opens the row\'s list as RN\'s badge does; other parts stay silent');
+assert.match(rowUi, /if \(part\.kind == "checklist"\) ChecklistBadge\(part, rowChecklistOpen\[task\.id\] == true\) \{ toggleRowChecklist\(task\.id\) \}\s+else Box\(Modifier\.clearAndSetSemantics \{ \}\) \{ MetaPartView\(part, if \(part\.kind == "completed"\) editCompleted else null, meta\.relativeScheduleDates\) \}/, 'the checklist badge opens the row\'s list as RN\'s badge does; other parts stay silent');
 assert.match(rowUi, /if \(rowChecklistOpen\[task\.id\] == true\) \{\s+LaunchedEffect\(task\.taskRevision\) \{ readRowChecklist\(task\.id\) \}\s+RowChecklistItems\(model, task\.id, selecting\)/);
 assert.match(rowUi, /if \(!selecting && tappable\) \{\s+val draft = rowChecklistDrafts\[taskId\]/, 'selection mode hides the row\'s Add item, as RN does');
 assert.match(rowUi, /val tappable = rowChecklistTappable\(read\)/);

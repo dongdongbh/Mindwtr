@@ -3,6 +3,8 @@ package tech.dongdongbh.mindwtr.pilot
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -320,21 +323,27 @@ internal fun ChecklistDoneToggle(model: InboxViewModel, done: Int, size: Int, ta
     if (done == 0) return
     val label = t(if (model.checklistHideDone) "checklist.showDone" else "checklist.hideDone").replace("{{count}}", done.toString())
     Text(label, style = rnText(size, 600), color = LocalTheme.current.colors.secondaryText,
-        modifier = Modifier.clickable(role = Role.Button, onClick = model::toggleChecklistHideDone).testTag(tag).padding(vertical = 6.dp))
+        modifier = Modifier.clickable(role = Role.Button, onClick = model::toggleChecklistHideDone).testTag(tag)
+            .heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically))
 }
 
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChecklistAddInput(model: InboxViewModel, add: JSONObject, enabled: Boolean) {
     val c = LocalTheme.current.colors
     val text = model.editor?.checklistAdd.orEmpty()
+    val reveal = remember { BringIntoViewRequester() }
+    var adding by remember { mutableStateOf(false) }
+    LaunchedEffect(adding, add) { if (adding) reveal.bringIntoView() }
     val placeholder = add.getString("placeholder")
     val label = add.getString("label")
     BasicTextField(text, model::typeChecklistAdd, enabled = enabled, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text), cursorBrush = SolidColor(c.tint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { model.submitChecklistAdd() }),
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label }.testTag("view-checklist-add").padding(start = 26.dp, top = 6.dp, bottom = 6.dp),
-        decorationBox = { inner -> Box { if (text.isEmpty()) Text(placeholder, style = rnText(14, 400), color = c.secondaryText); inner() } })
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal).onFocusChanged { adding = it.isFocused }
+            .semantics { contentDescription = label }.testTag("view-checklist-add").heightIn(min = 48.dp).padding(start = 26.dp),
+        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (text.isEmpty()) Text(placeholder, style = rnText(14, 400), color = c.secondaryText); inner() } })
 }
 
 

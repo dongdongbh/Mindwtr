@@ -8,8 +8,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.testTag
@@ -20,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -227,7 +229,7 @@ fun TaskRowItem(
                         FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                             for (part in parts) {
-                                if (part.kind == "checklist") ChecklistBadge(part) { toggleRowChecklist(task.id) }
+                                if (part.kind == "checklist") ChecklistBadge(part, rowChecklistOpen[task.id] == true) { toggleRowChecklist(task.id) }
                                 else Box(Modifier.clearAndSetSemantics { }) { MetaPartView(part, if (part.kind == "completed") editCompleted else null, meta.relativeScheduleDates) }
                             }
                         }
@@ -297,15 +299,17 @@ private fun MetaPartView(part: MetaPart, onClick: (() -> Unit)? = null, relative
 }
 
 @Composable
-private fun ChecklistBadge(part: MetaPart, toggle: () -> Unit) {
+private fun ChecklistBadge(part: MetaPart, open: Boolean, toggle: () -> Unit) {
     val label = t("checklist.progress")
-    Box(Modifier.clearAndSetSemantics { contentDescription = label; role = Role.Button; testTag = "row-checklist-toggle"; onClick { toggle(); true } }
-        .clickable(role = Role.Button, onClick = toggle)) {
+    Row(Modifier.clearAndSetSemantics { contentDescription = label; role = Role.Button; testTag = "row-checklist-toggle"; onClick { toggle(); true } }
+        .clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         MetaIcon(Lucide.ListChecks, "${part.done}/${part.of}", 13)
+        Icon(if (open) Lucide.ChevronUp else Lucide.ChevronDown, null, tint = LocalTheme.current.colors.secondaryText, modifier = Modifier.padding(start = 4.dp).size(10.dp))
     }
 }
 
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: Boolean) = with(model) {
     val c = LocalTheme.current.colors
@@ -315,31 +319,35 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
     val items = visibleChecklist(all, checklistHideDone) { it.completed }
     val tappable = rowChecklistTappable(read)
     val labels = read.optJSONObject("markdownLabels") ?: JSONObject()
-    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (item in items) {
-            val text = buildAnnotatedString {
-                append(if (item.completed) "\u2713 " else "\u25CB ")
-                append(inline(item.inline, labels, c.tint, c.secondaryText, c.cardBg) { })
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clearAndSetSemantics {
+                    contentDescription = item.title; role = Role.Checkbox; toggleableState = ToggleableState(item.completed); testTag = "row-checklist-item"
+                    if (tappable) onClick { tickRowChecklistItem(taskId, item); true } else disabled()
+                }
+                .clickable(enabled = tappable) { tickRowChecklistItem(taskId, item) }, verticalAlignment = Alignment.Top) {
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    Icon(if (item.completed) SettingsLucide.CheckSquare else SettingsLucide.Square, null,
+                        tint = if (item.completed) c.tint else c.secondaryText, modifier = Modifier.size(18.dp))
+                }
+                Text(inline(item.inline, labels, c.tint, c.secondaryText, c.cardBg) { }, style = rnText(14, 400), color = c.text,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically).padding(start = 8.dp))
             }
-            Text(text, style = rnText(11, 400).copy(textDecoration = if (item.completed) TextDecoration.LineThrough else null),
-                color = c.secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().fade(if (item.completed) 0.6f else 1f)
-                    .clearAndSetSemantics {
-                        contentDescription = item.title; role = Role.Checkbox; toggleableState = ToggleableState(item.completed); testTag = "row-checklist-item"
-                        if (tappable) onClick { tickRowChecklistItem(taskId, item); true } else disabled()
-                    }
-                    .clickable(enabled = tappable) { tickRowChecklistItem(taskId, item) }
-                    .padding(vertical = 2.dp))
         }
         ChecklistDoneToggle(model, all.count { it.completed }, 11, "row-checklist-hide-done")
         if (!selecting && tappable) {
             val draft = rowChecklistDrafts[taskId].orEmpty()
             val addLabel = read.getString("addLabel")
-            BasicTextField(draft, { typeRowChecklistDraft(taskId, it) }, singleLine = true, textStyle = rnText(11, 400).copy(color = c.text),
+            val reveal = remember { BringIntoViewRequester() }
+            var adding by remember { mutableStateOf(false) }
+            LaunchedEffect(adding, all.size) { if (adding) reveal.bringIntoView() }
+            BasicTextField(draft, { typeRowChecklistDraft(taskId, it) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
                 cursorBrush = SolidColor(c.tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!submitRowChecklistDraft(taskId)) defaultKeyboardAction(ImeAction.Done) }),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).semantics { contentDescription = addLabel }.testTag("row-checklist-add").padding(vertical = 4.dp),
-                decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (draft.isEmpty()) Text("+ $addLabel", style = rnText(11, 400), color = c.secondaryText); inner() } })
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).bringIntoViewRequester(reveal).onFocusChanged { adding = it.isFocused }
+                    .semantics { contentDescription = addLabel }.testTag("row-checklist-add"),
+                decorationBox = { inner -> Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { if (draft.isEmpty()) Text("+ $addLabel", style = rnText(14, 400), color = c.secondaryText); inner() } })
         }
     }
 }

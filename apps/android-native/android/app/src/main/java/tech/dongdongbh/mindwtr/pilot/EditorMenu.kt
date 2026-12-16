@@ -112,7 +112,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
 
     internal fun label(action: EditorMenuAction, editor: TaskEditor): String = when (action) {
-        EditorMenuAction.Checklist -> "${t(if (editor.text("status") == "reference") "taskEdit.tab.list" else "taskEdit.checklist")}…"
+        EditorMenuAction.Checklist -> t("task.addChecklistItem")
         EditorMenuAction.CopyLink -> t("task.copyTaskLink")
         EditorMenuAction.CopyId -> t("task.copyTaskId")
         EditorMenuAction.Share -> t("common.share")

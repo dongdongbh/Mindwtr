@@ -30,7 +30,7 @@ const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
-const names = { project: `76${run}1`, next: `76${run}2`, reference: `76${run}3`, added: `76${run}4` };
+const names = { project: `76${run}1`, next: `76${run}2`, reference: `76${run}3`, added: `76${run}4`, empty: `76${run}5` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { adbRaw, sh, home, front, requireAppFront, screen, waitFor, tap, tapExpecting } = device;
@@ -72,6 +72,7 @@ const core = (mode, db) => JSON.parse(execFileSync('bun', ['-e', `
         for (const [title, fields] of [
             [names.next, { status: 'next', projectId: project.id, checklist: [item('a' + names.next, 'Bread'), item('b' + names.next, 'Milk')] }],
             [names.reference, { status: 'reference', taskMode: 'list', checklist: [item('a' + names.reference, 'Passport'), item('b' + names.reference, 'Tickets')] }],
+            [names.empty, { status: 'next', projectId: project.id }],
         ]) {
             const result = await store().addTask(title, fields);
             if (!result.success) throw new Error('addTask failed: ' + result.error);
@@ -80,7 +81,7 @@ const core = (mode, db) => JSON.parse(execFileSync('bun', ['-e', `
         out = { project: project.id };
     } else if (process.env.CHECK_MODE === 'remove') {
         const done = (result) => { if (!result.success) throw new Error('remove failed: ' + result.error); };
-        const tasks = live(store()._allTasks).filter((task) => task.title === names.next || task.title === names.reference).map((task) => task.id);
+        const tasks = live(store()._allTasks).filter((task) => [names.next, names.reference, names.empty].includes(task.title)).map((task) => task.id);
         if (tasks.length > 0) { done(await store().batchDeleteTasks(tasks)); done(await store().purgeTasks(tasks)); }
         const projects = live(store()._allProjects).filter((project) => project.title === names.project).map((project) => project.id);
         for (const id of projects) { done(await store().deleteProject(id)); done(await store().purgeProject(id)); }
@@ -93,7 +94,7 @@ const core = (mode, db) => JSON.parse(execFileSync('bun', ['-e', `
                 checklist: (task.checklist ?? []).map((entry) => [entry.title, entry.isCompleted === true]) } : null;
         };
         const more = (await host.getMoreMenu()).value;
-        out = { next: row(names.next), reference: row(names.reference), quickAccess: more.quickAccessView,
+        out = { next: row(names.next), reference: row(names.reference), empty: row(names.empty), quickAccess: more.quickAccessView,
             tiles: Object.fromEntries([...more.primary, ...more.utilities].map((entry) => [entry.id, entry.label])) };
     }
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
@@ -121,6 +122,7 @@ const below = (nodes, title, tag) => {
 };
 const items = (nodes) => nodes.filter((node) => (node['resource-id'] ?? '').endsWith('row-checklist-item'));
 const itemNode = (nodes, title) => items(nodes).find((node) => node['content-desc'] === title);
+const save = (current) => current.find((node) => node.text === en['common.save'] && node.clickable !== 'false') ?? current.find((node) => node.text === en['common.save']);
 const originalNight = /Night mode: (\w+)/.exec(sh('cmd uimode night'))?.[1] ?? 'auto';
 
 let injected = false;
@@ -197,6 +199,10 @@ try {
     check(Boolean(itemNode(nodes, 'Bread')) && Boolean(itemNode(nodes, 'Milk')) && itemNode(nodes, 'Bread').checked === 'false',
         '(a) the badge opens the row\'s list: Bread and Milk, unticked, with RN\'s + Add Item');
     shoot('row-checklist-light');
+    const dp = Number(/(\d+)\s*$/.exec(sh('wm density'))?.[1] ?? 160) / 160;
+    const tall = (node) => box(node)[3] - box(node)[1] >= Math.floor(48 * dp);
+    check(tall(itemNode(nodes, 'Bread')) && tall(itemNode(nodes, 'Milk')) && tall(below(nodes, names.next, 'row-checklist-add')),
+        '(a) each row item and + Add Item is at least 48 dp tall, as on iPhone (#1692)');
 
     const before = seen.next.rev;
     await tap(itemNode(nodes, 'Bread'));
@@ -215,8 +221,45 @@ try {
     seen = await readUntil('added', (current) => current.next?.checklist.length === 3);
     check(JSON.stringify(seen.next.checklist[2]) === JSON.stringify([names.added, false]) && seen.next.rev === before + 2,
         `(c) + Add Item appends ${names.added} to the stored checklist in one write`);
+    nodes = await waitFor('the cleared add field', (current) => below(current, names.next, 'row-checklist-add')?.text !== names.added, 10_000);
+    const field = below(nodes, names.next, 'row-checklist-add');
+    check(field?.focused === 'true' && /mInputShown=true/.test(sh('dumpsys input_method')),
+        '(c) after Enter the add field clears and keeps the cursor with the keyboard up for the next item (#1692)');
+    const imeTop = Number(/type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]* visible=true/.exec(sh('dumpsys window'))?.[1] ?? NaN);
+    check(Number.isFinite(imeTop), `(c) the keyboard is on screen (top ${imeTop})`);
+    nodes = await waitFor('the add field above the keyboard', (current) => {
+        const shown = below(current, names.next, 'row-checklist-add');
+        return Boolean(shown) && box(shown)[3] <= imeTop;
+    }, 10_000);
+    check(true, `(c) the add field stays above the keyboard after Enter (keyboard top ${imeTop}) (#1692)`);
+    shoot('row-checklist-after-add');
     sh('input keyevent KEYCODE_BACK');
     await sleep(600);
+
+    const previewAdd = (current) => tagged(current, 'view-checklist-add');
+    await device.revealNode((current) => titleNode(current, names.empty), `the row ${names.empty}`);
+    nodes = await tapExpecting(titleNode(await screen(), names.empty), (current) => Boolean(previewAdd(current)), `${names.empty}'s Preview with + Add Item`);
+    check(true, `(e) ${names.empty} has no checklist, and its Preview offers + Add Item (#1692)`);
+    await tap(previewAdd(nodes));
+    for (const title of ['Passport', 'Charger']) {
+        requireAppFront();
+        sh(`input text '${title}'`);
+        await waitFor(`the typed ${title}`, (current) => previewAdd(current)?.text === title, 10_000);
+        sh('input keyevent KEYCODE_ENTER');
+        nodes = await waitFor(`${title} added in the Preview`, (current) => current.some((node) => node['content-desc'] === title && node.checkable === 'true') && previewAdd(current)?.text !== title, 10_000);
+    }
+    const previewTop = Number(/type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]* visible=true/.exec(sh('dumpsys window'))?.[1] ?? NaN);
+    check(previewAdd(nodes)?.focused === 'true' && /mInputShown=true/.test(sh('dumpsys input_method')) && Number.isFinite(previewTop),
+        '(e) after Enter the Preview add field keeps the cursor with the keyboard up (#1692)');
+    nodes = await waitFor('the Preview add field above the keyboard', (current) => Boolean(previewAdd(current)) && box(previewAdd(current))[3] <= previewTop, 10_000);
+    check(true, `(e) the Preview add field stays above the keyboard after Enter (keyboard top ${previewTop}) (#1692)`);
+    shoot('preview-checklist-after-add');
+    sh('input keyevent KEYCODE_BACK');
+    await sleep(600);
+    await tapExpecting(save(await screen()) ?? fail('no Save'), (current) => !previewAdd(current), 'the Preview to save and close');
+    seen = await readUntil('preview added', (current) => current.empty?.checklist.length === 2);
+    check(JSON.stringify(seen.empty?.checklist) === JSON.stringify([['Passport', false], ['Charger', false]]),
+        `(e) Save stores the two items typed in the Preview (stored ${JSON.stringify(seen.empty)})`);
 
     sh('cmd uimode night yes');
     await sleep(3000);
@@ -240,7 +283,6 @@ try {
     await tap(viewItem(nodes, 'Tickets'));
     await waitFor('Tickets ticked in the view', (current) => viewItem(current, 'Tickets')?.checked === 'true', 10_000);
     shoot('reference-view-ticked');
-    const save = (current) => current.find((node) => node.text === en['common.save'] && node.clickable !== 'false') ?? current.find((node) => node.text === en['common.save']);
     await tapExpecting(save(await screen()) ?? fail('no Save'), (current) => !viewItem(current, 'Passport'), 'the editor to save and close');
     seen = await readUntil('reference ticked', (current) => current.reference?.checklist.every(([, done]) => done));
     check(seen.reference.status === 'reference' && seen.reference.completedAt === null && !seen.reference.focused
