@@ -2893,6 +2893,7 @@ assert.deepEqual([.../val ATTACHMENT_COMMANDS = setOf\(([^)]*)\)/.exec(coreHost)
         const details = code(source('ProjectDetails.kt'));
         assert.match(details, /private fun edit\(projectId: String\?, kind: String, [^{]*fields: JSONObject\.\(\) -> Unit = \{\}\): String\? \{[\s\S]*?journalAhead\("projectEdit", json\)[\s\S]*?writes\.add\(FailedAction\("projectEdit", requestId, json\)\)/, 'an edit is journaled before it is queued');
         assert.doesNotMatch(details, /menuRead\("[^"]*Prepare"|commitPrepared/, 'Kotlin never prepares or commits an edit itself');
+        assert.match(details, /private fun NotesPeek\(view: JSONObject, open: \(\) -> Unit\) \{[\s\S]{0,1400}?\.clickable\(role = Role\.Button, onClickLabel = expand, onClick = open\)[\s\S]{0,400}?MarkdownBlocks\(notesPeekBlocks\([^)]*\)\), view\.getJSONObject\("markdownLabels"\), \{ open\(\) \}\)/, 'a tap anywhere on the notes preview, links included, opens the notes, as on iOS (#1302)');
         assert.match(coreHost, /fun journalAhead\(name: String, json: String\) \{\s*require\(name == "projectEdit"\)[\s\S]{0,160}?\.append\("menuCommand", listOf\(name, json\)\)/);
         const journalKt = readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/WriteJournal.kt'), 'utf8');
         for (const fn of ['pending', 'append', 'settle']) assert.match(journalKt, new RegExp(`@Synchronized fun ${fn}\\(`), `the journal's ${fn} is synchronized`);

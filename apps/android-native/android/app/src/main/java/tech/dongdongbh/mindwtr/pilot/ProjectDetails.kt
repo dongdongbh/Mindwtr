@@ -110,6 +110,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
@@ -141,6 +148,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     var raw by mutableStateOf<JSONObject?>(null); private set
     var notesExpanded by mutableStateOf(false)
     var notesPreview by mutableStateOf(false)
+    var notesOpenedOnTop by mutableStateOf(false)
     var notesFullscreen by mutableStateOf(false)
 
     var notesDraft by mutableStateOf<String?>(null)
@@ -1044,8 +1052,11 @@ fun LazyListScope.projectDetailsItems(model: InboxViewModel, projectId: String, 
     val metadata = detail?.metadata?.takeIf { detail.projectId == projectId } ?: return
 
     detail.gettingStarted?.let { actions -> item(key = "getting-started") { GettingStartedActions(model, actions) } }
-    for (key in projectDetailsKeys(model.projectDetails.open, metadata.menuText("sequentialScopeLabel") != null)) item(key = key) {
+    val details = model.projectDetails
+    val notesOnTop = !details.reorderMode && projectNotesOnTop(details.storedNotes(), details.notesExpanded, details.notesOpenedOnTop)
+    for (key in projectDetailsKeys(details.open, notesOnTop, metadata.menuText("sequentialScopeLabel") != null)) item(key = key) {
         when (key) {
+            "notes-top" -> ProjectNotes(model, projectId, detail.readOnly, onTop = true)
             "details" -> DetailsToggle(model, detail, metadata)
             "details-calendar-reference" -> ProjectCalendarReference(model, projectId, detail.readOnly)
             "details-status" -> DetailsStatus(model, detail, metadata)
@@ -1061,7 +1072,14 @@ fun LazyListScope.projectDetailsItems(model: InboxViewModel, projectId: String, 
 }
 
 
-internal fun projectDetailsKeys(open: Boolean, scope: Boolean): List<String> = buildList {
+internal fun notesPeekBlocks(blocks: List<JSONObject>) = blocks.filter { it.getString("type") != "blank" }.take(3)
+
+
+internal fun projectNotesOnTop(stored: String, expanded: Boolean, openedOnTop: Boolean) = if (expanded) openedOnTop else stored.isNotBlank()
+
+
+internal fun projectDetailsKeys(open: Boolean, notesOnTop: Boolean, scope: Boolean): List<String> = buildList {
+    if (notesOnTop) add("notes-top")
     add("details")
     if (!open) return@buildList
     add("details-calendar-reference")
@@ -1069,7 +1087,7 @@ internal fun projectDetailsKeys(open: Boolean, scope: Boolean): List<String> = b
     if (scope) add("details-scope")
     add("details-sections")
     add("details-area")
-    add("details-notes")
+    if (!notesOnTop) add("details-notes")
     add("details-attachments")
     add("details-dates")
     add("details-color")
@@ -1377,11 +1395,19 @@ private fun CalendarButton(label: String, enabled: Boolean, color: Color, tag: S
 }
 
 @Composable
-private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boolean) = with(model.projectDetails) {
+private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boolean, onTop: Boolean = false) = with(model.projectDetails) {
     val c = LocalTheme.current.colors
     val context = LocalContext.current
     val preview = notesPreview || archived
-    LaunchedEffect(projectId, model.project, notesExpanded, preview, notesDraft, model.busy) { if (notesExpanded && preview && !model.busy) readNotes() }
+    val peek = onTop && !notesExpanded
+    val stored = storedNotes()
+    LaunchedEffect(projectId, model.project, notesExpanded, preview, notesDraft, model.busy, peek, stored) {
+        if (!model.busy && (notesExpanded && preview || peek)) readNotes()
+    }
+    val toggle = {
+        if (notesExpanded) notesPreview = false else notesOpenedOnTop = onTop
+        notesExpanded = !notesExpanded
+    }
     val link = { target: JSONObject ->
         when (target.getString("kind")) {
             "external" -> openExternalLink(context, target.getString("href")) { outcome -> model.anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
@@ -1394,7 +1420,7 @@ private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boo
     DetailsBlock(vertical = 8, tag = "project-details-notes") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("${if (notesExpanded) "▾" else "▸"} ${t("project.notes")}", style = rnText(14, 600), color = c.text,
-                modifier = Modifier.weight(1f).clickable(role = Role.Button) { if (notesExpanded) notesPreview = false; notesExpanded = !notesExpanded }
+                modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = toggle)
                     .testTag("project-notes-toggle").padding(vertical = 8.dp))
             if (notesExpanded) {
 
@@ -1406,7 +1432,10 @@ private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boo
                 }
             }
         }
-        if (!notesExpanded) return@DetailsBlock
+        if (!notesExpanded) {
+            if (peek) notesView?.takeIf { it.getString("projectId") == projectId }?.let { NotesPeek(it, toggle) }
+            return@DetailsBlock
+        }
         val shape = RoundedCornerShape(10.dp)
         if (preview) Box(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(c.filterBg).rnBorder(1.dp, c.border, shape).padding(12.dp)
             .testTag("project-notes-preview")) {
@@ -1414,6 +1443,32 @@ private fun ProjectNotes(model: InboxViewModel, projectId: String, archived: Boo
         } else NotesField(model, Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 100.dp), RoundedCornerShape(8.dp), 14, 10) { !notesPreview }
     }
     if (notesFullscreen && !archived) NotesFullscreen(model, model.projects?.title(projectId).orEmpty(), link)
+}
+
+
+@Composable
+private fun NotesPeek(view: JSONObject, open: () -> Unit) {
+    val c = LocalTheme.current.colors
+    val density = LocalDensity.current
+    val line = 18.sp
+    val limit = with(density) { (line * 3).toDp() } + 12.dp
+    var overflow by remember { mutableStateOf(false) }
+    val expand = t("markdown.expand")
+    Box(Modifier.padding(bottom = 8.dp).fillMaxWidth().heightIn(max = limit).clipToBounds()
+        .drawWithContent {
+            drawContent()
+            if (overflow) {
+                val fade = line.toPx()
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, c.cardBg), startY = size.height - fade, endY = size.height),
+                    topLeft = Offset(0f, size.height - fade), size = Size(size.width, fade))
+            }
+        }
+        .clickable(role = Role.Button, onClickLabel = expand, onClick = open).testTag("project-notes-peek")) {
+        Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+            .onSizeChanged { overflow = it.height > with(density) { limit.roundToPx() } }) {
+            MarkdownBlocks(notesPeekBlocks(view.menuObjects("blocks")), view.getJSONObject("markdownLabels"), { open() })
+        }
+    }
 }
 
 
