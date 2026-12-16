@@ -1430,9 +1430,11 @@ struct TaskViewSheet: View {
                 label(item.text("label"))
                 if model.taskReferenceSection == "checklist" { referenceError }
                 let entries = item.objects("items")
-                ForEach(entries.indices, id: \.self) { index in
-                    checklistEntry(entries[index], bullets: item.flag("bullets"), tappable: item.flag("tappable"))
+                ForEach(NativeChecklistHideDone.visible(entries, hideDone: model.checklistHideDone).map(TaskViewChecklistEntry.init)) { entry in
+                    checklistEntry(entry.value, bullets: item.flag("bullets"), tappable: item.flag("tappable"))
                 }
+                ChecklistDoneToggle(model: model, palette: palette, done: NativeChecklistHideDone.doneCount(model.taskChecklist),
+                                    size: 12, identifier: "task-view-checklist-hide-done")
                 if entries.count < item.number("total") {
                     PickerRowButton {
                         endEditingBeforeAction()
@@ -1812,6 +1814,32 @@ struct TaskViewSheet: View {
             .accessibilityIdentifier("task-view-checklist-toggle-\(index)")
     }
 
+}
+
+private struct TaskViewChecklistEntry: Identifiable {
+    let value: CoreObject
+    var id: Int { value.number("index") }
+}
+
+struct ChecklistDoneToggle: View {
+    let model: CoreModel
+    let palette: AppPalette
+    let done: Int
+    let size: Double
+    let identifier: String
+
+    var body: some View {
+        if done > 0 {
+            Button { model.toggleChecklistHideDone() } label: {
+                Text(model.label(model.checklistHideDone ? "checklist.showDone" : "checklist.hideDone")
+                    .replacingOccurrences(of: "{{count}}", with: String(done)))
+                    .rnFont(size, .semibold).foregroundStyle(palette.secondary)
+                    .frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(identifier)
+        }
+    }
 }
 
 private struct TaskAttachmentPickerClaim: Identifiable {

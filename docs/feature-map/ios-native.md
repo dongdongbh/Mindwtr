@@ -162,6 +162,14 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 
 - Preview completion: Mark Done sits beside the status in the Status card when both fit. It wraps below the status when space is limited. The action flushes pending checklist input, changes the same draft to Done, then invokes its normal owned Save. The handler requires the same host/task/session and an accepted draft edit. Repeat taps and competing Save/Close are blocked while it runs. Failed writes keep the draft and existing Retry/Save; uncertain retries replay the retained request and close only after acknowledgement. Reference, terminal, Trash, projected and archived-project/read-only previews have no action. Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/PreviewCompletionHostTests.swift` and the two `testPreviewMarkDone...` UI cases.
 
+## Checklist hide done
+
+- Reach: Tap a task title › Preview › Hide done (N) under the checklist. On a task list row (not the Inbox), tap the checklist badge (n/m) to show the items, then Hide done (N) under them. Show done (N) brings the done items back.
+- Selectors: `task-view-checklist-hide-done`, `task-inline-checklist-hide-done-` (+ task id), `task-view-checklist-toggle-` (+ item index), `task-inline-checklist-toggle-` (+ task id, item id)
+- Code: `apps/ios-native/App/TaskViewSheet.swift`, `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/CoreModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeChecklistHideDone.swift`
+- Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeChecklistHideDoneTests.swift`, `apps/ios-native/App/UITests/FoundationUITests.swift` (testTask1690HideDoneChecklistTicksTheRightItemAndStaysAfterRestart)
+- Notes: One choice for every checklist on this device (#1690), kept after a restart (view pref `mindwtr:view:checklist:hide-done:v1`, never synced). The button shows only when an item is done; N counts the done items in the whole checklist, and the n/m badge still counts every item. A tick changes the item by its full-list index (Preview) or its id (row), never by its visible position. With every item done and hidden, only Show done (N) stays. The Edit tab's checklist always shows every item.
+
 ## Markdown editor
 
 - Reach: Task editor › Edit › Description, or Project Details › Notes › Edit. Tap the text. The format toolbar sits above the keyboard. Drag the task editor down to hide the keyboard, as in RN.

@@ -7600,6 +7600,62 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(task)
     }
 
+    func testTask1690HideDoneChecklistTicksTheRightItemAndStaysAfterRestart() {
+        let app = uiApp()
+        let checklist: [[String: Any]] = [("hide-a", "Packed socks", true), ("hide-b", "Book taxi", false),
+                                          ("hide-c", "Print tickets", true), ("hide-d", "Water plants", false)].map {
+            ["id": $0.0, "title": $0.1, "isCompleted": $0.2]
+        }
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("hide-done-checklist", "Hide done fixture", ["checklist": checklist])]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch()
+        task147Mode(app, "preview"); task147LeaveSettings(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        let task = app.buttons["Hide done fixture"]
+        boardEnabled(task)
+        task.tap()
+        let scroll = app.scrollViews["task-editor-scroll"]
+        let toggle = app.buttons["task-view-checklist-hide-done"]
+        func row(_ index: Int) -> XCUIElement { app.buttons["task-view-checklist-toggle-\(index)"] }
+        func labelIs(_ text: String) {
+            let shown = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", text), object: toggle)
+            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 10), .completed, text)
+        }
+        revealPagedElement(app, toggle, in: scroll)
+        labelIs("Hide done (2)")
+        boardTap(app, "task-view-checklist-hide-done")
+        labelIs("Show done (2)")
+        XCTAssertTrue(row(0).waitForNonExistence(timeout: 10))
+        XCTAssertFalse(row(2).exists)
+        boardEnabled(row(1)); boardEnabled(row(3))
+        let hidden = XCTAttachment(screenshot: app.screenshot()); hidden.name = "1690 done items hidden"; hidden.lifetime = .keepAlways; add(hidden)
+        boardTap(app, row(3).identifier)
+        XCTAssertTrue(row(3).waitForNonExistence(timeout: 10), "The ticked item is done, so it hides")
+        labelIs("Show done (3)")
+        boardEnabled(row(1))
+        XCTAssertNotEqual(row(1).value as? String, "Done", "Ticking the second visible item must not tick the first visible item")
+        boardTap(app, "task-editor-save")
+        boardEnabled(task)
+        app.terminate(); app.launch()
+        boardEnabled(task, timeout: 30)
+        task.tap()
+        revealPagedElement(app, toggle, in: scroll)
+        labelIs("Show done (3)")
+        XCTAssertFalse(row(0).exists); XCTAssertFalse(row(2).exists); XCTAssertFalse(row(3).exists)
+        boardEnabled(row(1))
+        let kept = XCTAttachment(screenshot: app.screenshot()); kept.name = "1690 hidden after restart"; kept.lifetime = .keepAlways; add(kept)
+        boardTap(app, "task-view-checklist-hide-done")
+        labelIs("Hide done (3)")
+        for (index, done) in [(0, true), (1, false), (2, true), (3, true)] {
+            boardEnabled(row(index))
+            XCTAssertEqual(row(index).value as? String == "Done", done, "item \(index)")
+        }
+        let shown = XCTAttachment(screenshot: app.screenshot()); shown.name = "1690 done items shown"; shown.lifetime = .keepAlways; add(shown)
+        boardTap(app, "task-view-close")
+        XCTAssertFalse(app.buttons["task-editor-discard"].exists)
+        boardEnabled(task)
+    }
+
     func testReferenceChecklistTogglesResetsAndPersists() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()

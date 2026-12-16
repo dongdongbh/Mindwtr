@@ -3363,7 +3363,7 @@ struct TaskCard: View {
 
     private var inlineChecklistContent: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(checklistSection.objects("items").map { InlineChecklistEntry(value: $0) }) { item in
+            ForEach(NativeChecklistHideDone.visible(checklistSection.objects("items"), hideDone: model.checklistHideDone).map { InlineChecklistEntry(value: $0) }) { item in
                 let entry = item.value
                 Button {
                     beforeAction?(); checklistInputFocused = false
@@ -3384,6 +3384,11 @@ struct TaskCard: View {
                 .accessibilityValue(model.label(entry.flag("completed") ? "common.done" : "status.active"))
                 .accessibilityAddTraits(entry.flag("completed") ? .isSelected : [])
                 .accessibilityIdentifier("task-inline-checklist-toggle-" + row.text("id") + "-" + entry.text("id"))
+            }
+            if !checklistSection.objects("items").isEmpty {
+                ChecklistDoneToggle(model: model, palette: palette,
+                                    done: meta.objects("parts").first { $0.text("kind") == "checklist" }?.number("completed") ?? 0,
+                                    size: 11, identifier: "task-inline-checklist-hide-done-" + row.text("id"))
             }
             if checklistReadTask != nil {
                 Text(model.label("common.loading")).rnFont(14).foregroundStyle(palette.secondary)

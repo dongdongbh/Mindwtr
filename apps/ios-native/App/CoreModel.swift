@@ -3888,6 +3888,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var devicePreferencePrefix = ""
     private var initialTaskOpenMode: String?
     private var taskOpenModePreference: String { devicePreferencePrefix + "mindwtr:view:taskOpenMode:v1" }
+    private var checklistHideDonePreference: String { devicePreferencePrefix + NativeChecklistHideDone.preferenceKey }
+    private(set) var checklistHideDone = false
+    func toggleChecklistHideDone() {
+        checklistHideDone.toggle()
+        preferenceDefaults.set(checklistHideDone, forKey: checklistHideDonePreference)
+    }
     private var rawTaskOpenMode: Any {
         let raw: String?
         if let stored = preferenceDefaults.object(forKey: taskOpenModePreference) { raw = stored as? String }
@@ -7908,6 +7914,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             preferenceDefaults.set(initialManageOpenSections, forKey: manageOpenSectionsPreference)
         }
         pomodoroCollapsed = (preferenceDefaults.object(forKey: pomodoroCollapsePreference) as? Bool) ?? initialPomodoroCollapsed
+        checklistHideDone = preferenceDefaults.bool(forKey: checklistHideDonePreference)
         focusShowDetails = (preferenceDefaults.object(forKey: focusShowDetailsPreference) as? Bool)
             ?? initialFocusShowDetails
         var expanded = initialFocusExpandedSections
