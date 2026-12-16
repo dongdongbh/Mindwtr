@@ -54,9 +54,7 @@ import {
     getGtdSettingsDeviceWrites,
     GTD_AUTO_ARCHIVE_DAY_OPTIONS,
     GTD_DEFAULT_AREA_ACTIVE_OPTION,
-    GTD_TASK_OPEN_MODES,
     isGtdSettingStored,
-    readGtdTaskOpenMode,
     type GtdSettingsEdit,
     type GtdSettingsModel,
 } from './gtd-settings-model';
@@ -163,7 +161,8 @@ export type NativeSettingsMenu = {
 
 export type NativeGeneralSettings = GeneralSettingsModel & { version: typeof NATIVE_HOST_CONTRACT_VERSION; revision: string };
 
-export type NativeGtdSettings = GtdSettingsModel & { version: typeof NATIVE_HOST_CONTRACT_VERSION; revision: string };
+export type NativeGtdSettings = Omit<GtdSettingsModel, 'taskEditor'> & { taskEditor: Omit<GtdSettingsModel['taskEditor'], 'openMode'>;
+    version: typeof NATIVE_HOST_CONTRACT_VERSION; revision: string };
 
 export type NativeDataSettings = DataSettingsModel & { version: typeof NATIVE_HOST_CONTRACT_VERSION; revision: string };
 
@@ -302,7 +301,6 @@ function readGtdEdit(value: unknown, liveAreaIds: Set<string>): GtdSettingsEdit 
             case 'pomodoroDurations': return only('focusMinutes', 'breakMinutes') && isText(value.focusMinutes, 20) && isText(value.breakMinutes, 20);
             case 'captureMethod': return only('value') && (v === 'text' || v === 'audio');
             case 'defaultArea': return only('value') && (v === '' || v === GTD_DEFAULT_AREA_ACTIVE_OPTION || liveAreaIds.has(v as string));
-            case 'taskOpenMode': return only('value') && GTD_TASK_OPEN_MODES.includes(v as never);
             case 'taskEditorPreset': return only('value') && (v === 'simple' || v === 'standard' || v === 'full');
             case 'taskEditorFieldVisible': return only('field', 'value') && isTaskEditorField(value.field) && typeof v === 'boolean';
 
@@ -769,24 +767,25 @@ export function createSettingsMethods(deps: SettingsDeps) {
         },
 
 
-        getGtdSettings(input: { taskOpenMode?: string | null; captureIntent?: { enabled: boolean | null } } = {}): NativeHostResult<NativeGtdSettings> {
+        getGtdSettings(input: { captureIntent?: { enabled: boolean | null } } = {}): NativeHostResult<NativeGtdSettings> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
-            if (!isObjectRecord(input) || (input.taskOpenMode !== undefined && input.taskOpenMode !== null && !isText(input.taskOpenMode, 100))
+            if (!isObjectRecord(input) || Object.keys(input).some((key) => key !== 'captureIntent')
                 || (input.captureIntent !== undefined && (!isObjectRecord(input.captureIntent)
                     || Object.keys(input.captureIntent).some((key) => key !== 'enabled')
                     || (typeof input.captureIntent.enabled !== 'boolean' && input.captureIntent.enabled !== null)))) {
-                return fail('INVALID_INPUT', 'taskOpenMode must be the stored text or null, and captureIntent { enabled } a boolean or null');
+                return fail('INVALID_INPUT', 'GTD settings take only captureIntent { enabled } as a boolean or null');
             }
             const state = useTaskStore.getState();
             const model = buildGtdSettingsModel({
                 settings: state.settings,
                 areas: state.areas,
-                taskOpenMode: readGtdTaskOpenMode(input.taskOpenMode),
+                taskOpenMode: 'automatic',
                 ...(input.captureIntent ? { captureIntent: { enabled: input.captureIntent.enabled } } : {}),
                 t: deps.t(),
             });
-            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...model } };
+            const { openMode: _openMode, ...taskEditor } = model.taskEditor;
+            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...model, taskEditor } };
         },
 
 

@@ -46,7 +46,7 @@ describe('GTD › Capture: the automation capture card', () => {
         const host = await openScreenHost({ data: {}, record: {}, log: [] });
         expect(value(host.getGtdSettings({})).capture.captureIntent).toBeNull();
         expect(value(host.getGtdSettings({ captureIntent: { enabled: true } })).capture.captureIntent).toMatchObject({ value: true, token: WORDS.token });
-        expect(value(host.getGtdSettings({ taskOpenMode: null, captureIntent: { enabled: null } })).capture.captureIntent).toMatchObject({ disabled: true });
+        expect(value(host.getGtdSettings({ captureIntent: { enabled: null } })).capture.captureIntent).toMatchObject({ disabled: true });
         for (const captureIntent of [{ enabled: 'yes' }, { enabled: true, token: 'ab'.repeat(32) }, null, true]) {
             expect(host.getGtdSettings({ captureIntent } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
         }

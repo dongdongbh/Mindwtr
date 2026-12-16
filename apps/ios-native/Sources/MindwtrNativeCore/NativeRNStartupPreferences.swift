@@ -18,7 +18,6 @@ public struct NativeRNStartupPreferences {
         public var reviewImported: String { reviewPrefix + "rnImported" }
         public var language: String { devicePrefix + "mindwtr-language" }
         public var theme: String { devicePrefix + "@mindwtr_theme" }
-        public var taskOpenMode: String { devicePrefix + "mindwtr:view:taskOpenMode:v1" }
         public var inboxFolds: String { devicePrefix + "mindwtr:view:group-collapse:inbox:v1" }
         public var projectFolds: String { devicePrefix + "mindwtr:view:group-collapse:all:v1" }
         public var inboxProcessingMode: String { devicePrefix + "mindwtr:view:inboxProcessingMode:v1" }
@@ -42,7 +41,6 @@ public struct NativeRNStartupPreferences {
     public let names: Names
     public let language: String
     public let theme: String
-    public let taskOpenMode: String?
     public let addAnother: Bool
     public let projectShowCompleted: Bool
     public let pomodoroCollapsed: Bool
@@ -85,7 +83,6 @@ public struct NativeRNStartupPreferences {
         }
         language = try string("mindwtr-language", names.language) ?? ""
         theme = try string("@mindwtr_theme", names.theme) ?? ""
-        taskOpenMode = try string("mindwtr:view:taskOpenMode:v1", names.taskOpenMode)
         addAnother = try boolean("mindwtr:quickCapture:addAnother", names.addAnother)
         projectShowCompleted = try boolean("mindwtr:view:project-detail:show-completed:v1", names.projectShowCompleted)
         pomodoroCollapsed = try boolean("@mindwtr_pomodoro_collapsed", names.pomodoroCollapsed)

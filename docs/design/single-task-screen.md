@@ -2,7 +2,7 @@
 
 **Goal:** Open a task on one screen that both shows and edits it, without the Preview and Edit tabs, on native iOS and native Android ([#1562](https://github.com/dongdongbh/Mindwtr/issues/1562), Discussion #1302 item B2.4).
 
-**Status:** Phase 1 (core field split) is built. Phase 2 on Android is built: one screen, More fields, and the "Open tasks in" setting removed in the same commit. Phase 2 on iOS is still to do; the core contract change that removes the setting's reads (`openMode`, `taskOpenTab`) lands with it, because iOS checks those keys exactly. dd approved on 2026-12-15: build it now, ship it last in its own release candidate, and remove the "Open tasks in" setting.
+**Status:** Phase 1 (core field split) is built. Phase 2 is built on Android and on iOS: one screen, More fields, and the "Open tasks in" setting removed in the same commit. The core contract change that removes the setting's reads (`openMode`, `taskOpenTab`) landed with the iOS commit, because iOS checks those keys exactly. dd approved on 2026-12-15: build it now, ship it last in its own release candidate, and remove the "Open tasks in" setting.
 
 Words used here:
 

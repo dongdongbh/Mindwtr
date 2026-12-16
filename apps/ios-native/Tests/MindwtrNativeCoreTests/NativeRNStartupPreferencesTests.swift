@@ -62,7 +62,6 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertEqual(result.names.manageOpenSections, "mindwtr:settings:manage:openSections")
         XCTAssertEqual(result.names.language, "mindwtr-language")
         XCTAssertEqual(result.language, "de"); XCTAssertEqual(result.theme, "dark")
-        XCTAssertEqual(result.taskOpenMode, "view")
         XCTAssertTrue(result.addAnother); XCTAssertTrue(result.projectShowCompleted)
         XCTAssertTrue(result.pomodoroCollapsed); XCTAssertTrue(result.focusShowDetails)
         XCTAssertEqual(result.focusExpandedSections, ["next": false, "reviewDue": true])
@@ -169,7 +168,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         for name in [names.addAnother, names.projectShowCompleted, names.pomodoroCollapsed, names.focusShowDetails] {
             defaults.set(false, forKey: name)
         }
-        for name in [names.language, names.theme, names.taskOpenMode, names.manageOpenSections] { defaults.set("", forKey: name) }
+        for name in [names.language, names.theme, names.manageOpenSections] { defaults.set("", forKey: name) }
         defaults.set([String: Bool](), forKey: names.focusExpandedSections)
         defaults.set([String: String](), forKey: names.referenceView)
         defaults.set([String: String](), forKey: try XCTUnwrap(names.historyViews["done"]))
@@ -177,7 +176,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         let result = try load()
         XCTAssertFalse(result.addAnother); XCTAssertFalse(result.projectShowCompleted)
         XCTAssertFalse(result.pomodoroCollapsed); XCTAssertFalse(result.focusShowDetails)
-        XCTAssertEqual(result.language, ""); XCTAssertEqual(result.theme, ""); XCTAssertEqual(result.taskOpenMode, "")
+        XCTAssertEqual(result.language, ""); XCTAssertEqual(result.theme, "")
         XCTAssertEqual(result.focusExpandedSections, [:]); XCTAssertEqual(result.referenceCollapsedGroups, [:])
         XCTAssertNil(result.referenceGroupBy); XCTAssertNil(result.manageOpenSectionsFallback)
         XCTAssertTrue(try XCTUnwrap(result.historyViews["done"]).isEmpty)
@@ -188,7 +187,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         let names = try load().names
         for name in [names.addAnother, names.projectShowCompleted, names.pomodoroCollapsed, names.focusShowDetails,
                      names.focusExpandedSections, names.referenceView] { defaults.set("malformed", forKey: name) }
-        for name in [names.language, names.theme, names.taskOpenMode, names.inboxFolds, names.manageOpenSections] {
+        for name in [names.language, names.theme, names.inboxFolds, names.manageOpenSections] {
             defaults.set(7, forKey: name)
         }
         defaults.set("malformed", forKey: try XCTUnwrap(names.historyViews["archive"]))
@@ -196,7 +195,7 @@ final class NativeRNStartupPreferencesTests: XCTestCase {
         XCTAssertFalse(result.addAnother); XCTAssertFalse(result.projectShowCompleted)
         XCTAssertFalse(result.pomodoroCollapsed); XCTAssertFalse(result.focusShowDetails)
         XCTAssertEqual(result.language, ""); XCTAssertEqual(result.theme, "")
-        XCTAssertNil(result.taskOpenMode); XCTAssertNil(result.inboxCollapsedGroupsRaw)
+        XCTAssertNil(result.inboxCollapsedGroupsRaw)
         XCTAssertNil(result.manageOpenSectionsFallback); XCTAssertNil(result.referenceGroupBy)
         XCTAssertEqual(result.focusExpandedSections, [:]); XCTAssertEqual(result.referenceCollapsedGroups, [:])
         XCTAssertTrue(try XCTUnwrap(result.historyViews["archive"]).isEmpty)

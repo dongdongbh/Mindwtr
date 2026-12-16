@@ -2489,14 +2489,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     private var taskAIOwner: TaskAIOwner?
-    private(set) var taskInitialTab = "view" {
-        didSet { if taskInitialTab != "task" { retireTaskAI() } }
-    }
-    private var taskOpeningIntent: CoreObject?
+    private(set) var taskMoreFieldsOpen = false
+    private(set) var taskMainFields: Set<String>?
     private(set) var taskView: CoreObject = [:] { didSet { navigationReplayPublicationChanged("task") } }
+    private(set) var taskViewNote: String?
     private(set) var taskError: String?
     private(set) var taskEditor: CoreObject = [:] {
-        didSet { taskAIValuesChanged(oldValue, taskEditor); checkpointTaskDraftAfterCoreEdit() }
+        didSet { taskAIValuesChanged(oldValue, taskEditor); absorbTaskMainFields(); checkpointTaskDraftAfterCoreEdit() }
     }
     private(set) var taskEditorSectionHelp: CoreObject = [:]
     private(set) var taskDestination: CoreObject = [:]
@@ -3888,20 +3887,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var storedLanguage = ""
     private var storedTheme = ""
     private var devicePreferencePrefix = ""
-    private var initialTaskOpenMode: String?
-    private var taskOpenModePreference: String { devicePreferencePrefix + "mindwtr:view:taskOpenMode:v1" }
+    private var taskMoreFieldsPreference: String { devicePreferencePrefix + "mindwtr:view:taskMoreFields:v1" }
     private var checklistHideDonePreference: String { devicePreferencePrefix + NativeChecklistHideDone.preferenceKey }
     private(set) var checklistHideDone = false
     func toggleChecklistHideDone() {
         checklistHideDone.toggle()
         preferenceDefaults.set(checklistHideDone, forKey: checklistHideDonePreference)
     }
-    private var rawTaskOpenMode: Any {
-        let raw: String?
-        if let stored = preferenceDefaults.object(forKey: taskOpenModePreference) { raw = stored as? String }
-        else { raw = initialTaskOpenMode }
-        guard let raw, raw.utf16.count <= 200 else { return NSNull() }
-        return raw
+    func toggleTaskMoreFields() {
+        taskMoreFieldsOpen.toggle()
+        preferenceDefaults.set(taskMoreFieldsOpen, forKey: taskMoreFieldsPreference)
+        absorbTaskMainFields()
+        if taskRecoverySnapshot != nil { checkpointTaskDraft() }
+    }
+    private func absorbTaskMainFields() {
+        guard let filled = taskEditor.object("layout")["mainFields"] as? [String] else { return }
+        if let main = taskMainFields { if !taskMoreFieldsOpen { taskMainFields = main.union(filled) } }
+        else { taskMainFields = Set(filled) }
     }
     private var initialAddAnother = false
 
@@ -5059,7 +5061,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let tokenCanonical = taskTokenCanonical.filter { taskRecoveryTouched.contains($0.key) }
         let tokenResolved = taskTokenResolvedInputs.filter { taskRecoveryTouched.contains($0.key) }
         var payload: CoreObject = [
-            "version": 1, "taskID": viewedTaskID, "tab": taskInitialTab,
+            "version": 1, "taskID": viewedTaskID, "tab": taskMoreFieldsOpen ? "task" : "view",
+            "mainFields": taskMainFields.map { $0.sorted() as Any } ?? NSNull(),
             "touchedBase": touchedBase, "edited": edited,
             "raw": ["title": taskRecoveryTouched.contains("title") ? taskTitleDraft : "",
                     "note": taskRecoveryTouched.contains("description") ? taskNoteDraft : "",
@@ -5817,7 +5820,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         let wasBusy = busy, wasWorking = taskAttachmentWorking
         taskAttachmentWorking = true
-        prepareTaskPresentation(selection.taskID, initialTab: "task")
+        prepareTaskPresentation(selection.taskID, moreFields: true)
         let freshSession = taskRecoverySession
         busy = false
         await readTaskView()
@@ -6142,10 +6145,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let section = position["checklistIndex"] != nil ? "checklist"
             : ["project", "contexts", "tags"].contains(position.text("field")) ? position.text("field") : "description"
         taskReferenceSection = section
-        guard !taskDirty else {
-            taskReferenceError = label("taskEdit.saveOrDiscardFirst")
-            return
-        }
+        let dirty = taskDirty
         let id = viewedTaskID, session = taskRecoverySession, caller = selectedSurface
         let view: CoreObject = ["id": id, "draft": taskDraft, "checklist": taskChecklist, "attachments": taskAttachments]
         guard let identity = try? json(view) else { return }
@@ -6155,7 +6155,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { taskReferenceOpening = false; finishOperation() }
         func sourceCurrent() -> Bool {
             taskPresented && viewedTaskID == id && taskRecoverySession == session && selectedSurface == caller
-                && taskView.text("revision") == revision && !appLock.concealed && !retryNeeded && !taskDirty
+                && taskView.text("revision") == revision && !appLock.concealed && !retryNeeded && taskDirty == dirty
                 && !taskSavePending && !taskPersonCreateOwed && !taskPersonCreateNeedsReview
                 && !taskLinkSubmitting && taskLinkSheet.isEmpty && taskDestinationKind.isEmpty
                 && taskChecklistWriteKind == nil && !taskChecklistReadPending && !taskScheduleUpdating
@@ -6170,33 +6170,88 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard sourceCurrent(), target.count == 2, ["task", "project", "context", "tag"].contains(target.text("kind")),
                   !target.text("id").isEmpty else { throw CocoaError(.coderReadCorrupt) }
             if target.text("kind") == "task" && target.text("id") == id { return }
-
+            if dirty {
+                taskReferenceLeave = TaskReferenceLeave(target: target, section: section, id: id, session: session, caller: caller)
+                return
+            }
             busy = false
             await discardCleanTaskSnapshotAndClose(refreshCaller: false)
             guard !taskPresented, taskRecoverySession == session, selectedSurface == caller,
                   !appLock.concealed, !retryNeeded, !busy else { return }
-            if target.text("kind") == "task" {
-                prepareTaskPresentation(target.text("id"))
-                await readTaskView()
-                if taskError == nil && taskPresented && viewedTaskID == target.text("id") {
-                    NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=task source=\(section)")
-                }
-            } else if target.text("kind") == "project" {
-                await presentProject(["id": target.text("id")], caller: caller == .project ? projectCaller : caller)
-                if projectCurrent && projectHeader.text("id") == target.text("id") {
-                    NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=project source=\(section)")
-                }
-            } else {
-                contextsIntents.append(["kind": "focus", "value": target.text("id")])
-                contextsLoadedDepth = pageSize
-                await openContexts()
-                if selectedSurface == .contexts && contextsCurrent {
-                    NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=contexts source=\(section)")
-                }
-            }
+            await followTaskReference(target, section: section, caller: caller)
         } catch {
             if taskPresented && viewedTaskID == id && taskRecoverySession == session {
                 taskReferenceError = label("attachments.openLinkFailed")
+            }
+        }
+    }
+
+    private func taskViewFieldOpen(_ field: String, token: String?) -> (label: String, position: CoreObject)? {
+        guard taskView.text("id") == viewedTaskID, !taskEditor.flag("readOnly") else { return nil }
+        let rows = taskView.objects("rows")
+        if field == "project" {
+            let project = rows.first { $0.text("type") == "field" && $0.text("field") == "project" }?.object("project") ?? [:]
+            return project.text("id").isEmpty ? nil : (project.text("accessibilityLabel"), ["field": "project"])
+        }
+        guard let token, let items = rows.first(where: { $0.text("type") == "tokens" && $0.text("field") == field })?.objects("items"),
+              let index = items.firstIndex(where: { $0.text("value") == token }) else { return nil }
+        return (items[index].text("accessibilityLabel"), ["field": field, "tokenIndex": index])
+    }
+
+    func taskViewFieldOpenLabel(_ field: String, token: String? = nil) -> String? {
+        taskViewFieldOpen(field, token: token)?.label
+    }
+
+    func openTaskViewField(_ field: String, token: String? = nil) async {
+        guard let open = taskViewFieldOpen(field, token: token) else { return }
+        await openTaskViewReference(sourceID: viewedTaskID, revision: taskView.text("revision"), position: open.position)
+    }
+
+    struct TaskReferenceLeave {
+        let target: CoreObject, section: String, id: String, session: String, caller: Surface
+    }
+    private(set) var taskReferenceLeave: TaskReferenceLeave?
+
+    func resolveTaskReferenceLeave(save: Bool?) {
+        guard let leave = taskReferenceLeave else { return }
+        taskReferenceLeave = nil
+        guard let save else { return }
+        Task { await leaveTaskForReference(leave, save: save) }
+    }
+
+    private func leaveTaskForReference(_ leave: TaskReferenceLeave, save: Bool) async {
+        guard taskPresented, viewedTaskID == leave.id, taskRecoverySession == leave.session,
+              selectedSurface == leave.caller else { return }
+        if save { await saveTask() }
+        else {
+            guard !taskPreviewCompleting, !busy, !retryNeeded, !taskReferenceOpening, !taskAttachmentOpening,
+                  !taskPersonCreateOwed, !taskSavePending, taskChecklistWriteKind == nil,
+                  !taskChecklistReadPending, !taskScheduleUpdating else { return }
+            retireTaskAI()
+            await discardTaskRecoveryDraft(close: true)
+        }
+        guard !taskPresented, selectedSurface == leave.caller, !appLock.concealed, !retryNeeded, !busy else { return }
+        await followTaskReference(leave.target, section: leave.section, caller: leave.caller)
+    }
+
+    private func followTaskReference(_ target: CoreObject, section: String, caller: Surface) async {
+        if target.text("kind") == "task" {
+            prepareTaskPresentation(target.text("id"))
+            await readTaskView()
+            if taskError == nil && taskPresented && viewedTaskID == target.text("id") {
+                NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=task source=\(section)")
+            }
+        } else if target.text("kind") == "project" {
+            await presentProject(["id": target.text("id")], caller: caller == .project ? projectCaller : caller)
+            if projectCurrent && projectHeader.text("id") == target.text("id") {
+                NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=project source=\(section)")
+            }
+        } else {
+            contextsIntents.append(["kind": "focus", "value": target.text("id")])
+            contextsLoadedDepth = pageSize
+            await openContexts()
+            if selectedSurface == .contexts && contextsCurrent {
+                NSLog("Native iOS Task preview reference opened releaseCheck=v1.3.4/ios-task-preview-links destination=contexts source=\(section)")
             }
         }
     }
@@ -6572,12 +6627,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
     }
-    func setTaskInitialTab(_ tab: String) {
-        guard ["task", "view"].contains(tab) else { return }
-        taskOpeningIntent = nil
-        taskInitialTab = tab
-        if taskRecoverySnapshot != nil { checkpointTaskDraft() }
-    }
     private func taskAIRawChanged(_ before: String, _ after: String) {
         if Data(before.utf8) != Data(after.utf8) { taskAIInputChanged() }
     }
@@ -6617,7 +6666,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func dismissTaskAIAnswer() { retireTaskAI() }
 
     private var taskAIEditorAvailable: Bool {
-        ready && workspaceAdmissionsOpen && taskPresented && taskInitialTab == "task" && !taskEditor.isEmpty
+        ready && workspaceAdmissionsOpen && taskPresented && !taskEditor.isEmpty
             && !taskEditor.flag("readOnly") && !appLockConcealed && !settingsSyncRestartRequired && !retryNeeded
             && !taskSavePending && !taskRecoverySaving && !taskPersonCreateOwed && !taskPersonCreateNeedsReview
             && !taskReferenceOpening && !taskAttachmentOpening && !taskAttachmentWorking && !taskFileImporterPresented
@@ -6765,7 +6814,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.taskAIBusyOwner = claim; self.busy = true
                 guard current() else { throw CancellationError() }
                 let draft = try self.decode(owner.draftJSON)
-                var request: CoreObject = ["id": owner.taskID, "draft": draft, "checklist": self.taskChecklist, "displayValues": true]
+                var request: CoreObject = ["id": owner.taskID, "draft": draft, "checklist": self.taskChecklist, "displayValues": true, "mainFields": true]
                 var checklist = self.taskChecklist, field = self.taskChecklistField
                 if operation == "clarify" { request["edit"] = apply }
                 else {
@@ -6782,7 +6831,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                           !projected.object("draft").isEmpty else { throw CancellationError() }
                     checklist = list; field = projected.object("field")
                     editor = try await self.query("editDraft", [try self.json([
-                        "id": owner.taskID, "draft": projected.object("draft"), "checklist": list, "displayValues": true])], beforeDispatch: current)
+                        "id": owner.taskID, "draft": projected.object("draft"), "checklist": list, "displayValues": true, "mainFields": true])], beforeDispatch: current)
                     guard current(), !editor.object("draft").isEmpty, !editor.object("fields").isEmpty else { throw CancellationError() }
                 }
                 let next = editor.object("draft")
@@ -6857,7 +6906,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return draft
     }
     private func taskEditRequest(_ edit: CoreObject? = nil) -> CoreObject {
-        var request: CoreObject = ["id": viewedTaskID, "draft": taskDraft, "displayValues": true]
+        var request: CoreObject = ["id": viewedTaskID, "draft": taskDraft, "displayValues": true, "mainFields": true]
         if taskChecklistLoaded { request["checklist"] = taskChecklist }
         if let edit { request["edit"] = edit }
         return request
@@ -7880,7 +7929,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         manageOpenSectionsPreference = names.manageOpenSections
         storedLanguage = preferences.language
         storedTheme = preferences.theme
-        initialTaskOpenMode = preferences.taskOpenMode
         initialAddAnother = preferences.addAnother
         initialProjectShowCompleted = preferences.projectShowCompleted
         initialPomodoroCollapsed = preferences.pomodoroCollapsed
@@ -8866,7 +8914,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
             && !mindSweepPresented && mindSweepRequest == nil && mindSweepDraft.isEmpty
             && !morePresented && !areaPickerPresented && bulkConfirm.isEmpty
-            && (!taskPresented || allowingEntityPreview) && taskOpeningIntent == nil
+            && (!taskPresented || allowingEntityPreview)
             && (taskEditor.isEmpty || allowingEntityPreview) && !taskSavePending
             && !taskRecoveryAvailable && !taskRecoveryGateVisible && !taskRecoveryStartupCorrupt
             && !taskRecoveryHydrating && !taskRecoverySaving && taskRecoveryCheckpointTask == nil
@@ -9438,7 +9486,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let originalTask = entityLinkTask, !originalTask.isCancelled, entityLinkCurrent(scope.owner),
               let preview = entityLinkPreview, preview.owner == scope.owner.id,
               preview.delivery == scope.owner.delivery.token, preview.session == session,
-              taskPresented, viewedTaskID == id, taskRecoverySession == session, taskInitialTab == "view",
+              taskPresented, viewedTaskID == id, taskRecoverySession == session,
               taskView.isEmpty, taskEditor.isEmpty || taskEditor.text("id") == id,
               !taskDirty, taskRecoveryGeneration == 0, taskRecoverySnapshot == nil, taskRecoveryTouched.isEmpty,
               !taskRecoveryChecklistTouched, !taskRecoveryAttachmentsOwned, !taskHasActiveAttachmentOwner,
@@ -9555,7 +9603,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func navigationReplayTaskPreview(_ owner: NavigationReplayOwner) -> Bool {
         owner.destination == "task" && taskPresented && viewedTaskID == owner.target
-            && taskRecoverySession == owner.session && taskInitialTab == "view" && taskOpeningIntent == nil
+            && taskRecoverySession == owner.session
             && (taskEditor.isEmpty || taskEditor.text("id") == owner.target) && !taskDirty
             && taskRecoveryGeneration == 0 && taskRecoverySnapshot == nil && taskRecoveryTouched.isEmpty
             && !taskRecoveryChecklistTouched && !taskRecoveryAttachmentsOwned && !taskHasActiveAttachmentOwner
@@ -9819,7 +9867,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if !reuseTaskSheet { await selectSurface(.focus) }
             guard navigationReplayCurrent(owner), !busy,
                   reuseTaskSheet || notificationResponseContextClean else { throw NavigationReplayFailure.held }
-            prepareTaskPresentation(target, initialTab: "view"); taskOpeningIntent = nil; owner.session = taskRecoverySession
+            prepareTaskPresentation(target); owner.session = taskRecoverySession
             await readTaskView(more: false, ownedGuard: { self.navigationReplayCurrent(owner) && self.navigationReplayTaskPreview(owner) },
                                entityLinkOwner: nil, navigationReplayOwner: owner)
         case "project":
@@ -9943,7 +9991,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func taskSheetLocalCover(_ covered: Bool) { taskSheetLocallyCovered = covered }
 
     private var taskSheetClosableForNavigation: Bool {
-        taskPresented && !taskSheetLocallyCovered && taskOpeningIntent == nil && !taskDirty
+        taskPresented && !taskSheetLocallyCovered && !taskDirty
             && processInboxEditorReturn == nil && !taskPreviewCompleting && !taskPersonCreateOwed
             && taskRecoveryGeneration == 0 && taskRecoverySnapshot == nil && taskRecoveryTouched.isEmpty
             && !taskRecoveryChecklistTouched && !taskRecoveryAttachmentsOwned && !taskHasActiveAttachmentOwner
@@ -9983,7 +10031,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func withdrawEntityLinkPreview(_ id: UUID? = nil) {
         guard let preview = entityLinkPreview, id == nil || preview.owner == id else { return }
         entityLinkPreview = nil
-        guard taskPresented, taskRecoverySession == preview.session, taskInitialTab == "view",
+        guard taskPresented, taskRecoverySession == preview.session,
               taskView.isEmpty, !taskDirty, taskRecoveryGeneration == 0,
               taskRecoverySnapshot == nil, taskRecoveryTouched.isEmpty,
               !taskRecoveryChecklistTouched, !taskRecoveryAttachmentsOwned,
@@ -10084,8 +10132,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                           self.selectedSurface == .focus, !self.busy else {
                         return
                     }
-                    self.prepareTaskPresentation(route.text("taskId"), initialTab: "view")
-                    self.taskOpeningIntent = nil
+                    self.prepareTaskPresentation(route.text("taskId"))
                     let session = self.taskRecoverySession
                     self.entityLinkPreview = (owner.id, owner.delivery.token, session)
                     await self.readTaskView(more: false, ownedGuard: {
@@ -10123,7 +10170,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let acknowledged: Bool
                 switch type {
                 case "task": acknowledged = self.selectedSurface == .focus && self.taskPresented
-                    && self.viewedTaskID == route.text("taskId") && self.taskInitialTab == "view"
+                    && self.viewedTaskID == route.text("taskId")
                     && self.taskView.text("id") == route.text("taskId") && self.taskError == nil
                 case "project": acknowledged = self.selectedSurface == .project && self.projectCurrent
                     && self.projectHeader.text("id") == route.text("projectId") && self.projectError == nil
@@ -10376,8 +10423,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         releaseNotificationResponseBusy(owner.id, settling: false)
         switch type {
         case "task":
-            prepareTaskPresentation(route.text("taskId"), initialTab: "view")
-            taskOpeningIntent = nil
+            prepareTaskPresentation(route.text("taskId"))
             await readTaskView()
         case "project": await presentProject(["id": route.text("projectId")], caller: .projects)
         case "contexts":
@@ -10394,7 +10440,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard notificationResponseCurrent(owner), notificationResponseForeground else { return false }
         switch type {
-        case "task": return taskPresented && viewedTaskID == route.text("taskId") && taskInitialTab == "view"
+        case "task": return taskPresented && viewedTaskID == route.text("taskId")
         case "project": return selectedSurface == .project && projectHeader.text("id") == route.text("projectId")
         case "contexts": return selectedSurface == .contexts && contextsCurrent && contextsIntents.isEmpty
         case "review": return selectedSurface == .review && !reviewGuidePresented
@@ -15638,7 +15684,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if editing {
             gtdTaskEditorPresetError = nil
             do {
-                let presets = try await query("gtdTaskEditorPresetOptions", [try json(["rawMode": rawTaskOpenMode])])
+                let presets = try await query("gtdTaskEditorPresetOptions", ["{}"])
                 let presetExpected = presets.object("expected")
                 guard fields.allSatisfy({ field in
                     let witness = expected.object(field)
@@ -15647,7 +15693,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }) else { throw CocoaError(.coderReadCorrupt) }
                 content["presets"] = presets.object("taskEditor").object("presets")
                 content["reset"] = presets.object("taskEditor").object("reset")
-                content["openMode"] = presets.object("taskEditor").object("openMode")
                 expected["taskEditorPreset"] = presetExpected
                 expected["taskEditorReset"] = presetExpected
             } catch {
@@ -15698,25 +15743,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         gtdWorkflowExpected = expected
         gtdWorkflowReadError = nil
         gtdWorkflowAwaitingRefresh = false
-    }
-
-    func chooseTaskOpenMode(_ edit: CoreObject) async {
-        guard gtdWorkflowEnabled, settingsGtdTaskEditorPresented,
-              let option = gtdTaskEditor.object("openMode").objects("options").first(where: {
-                  taskDraftValuesEqual($0.object("edit"), edit)
-              }), !option.flag("selected") else { return }
-        busy = true
-        defer { finishOperation() }
-        do {
-            let options = try await query("gtdTaskEditorPresetOptions", [try json(["rawMode": option.text("value")])])
-            let mode = options.object("taskEditor").object("openMode")
-            guard mode.objects("options").first(where: { $0.flag("selected") })?.text("value") == option.text("value") else {
-                throw CocoaError(.coderReadCorrupt)
-            }
-            preferenceDefaults.set(option.text("value"), forKey: taskOpenModePreference)
-            gtdTaskEditor["openMode"] = mode
-            gtdTaskEditorPresetError = nil
-        } catch { gtdTaskEditorPresetError = self.userMessage(error) }
     }
 
     func toggleGtdTaskEditorGroup(_ id: String) {
@@ -26153,7 +26179,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
 
 
-        prepareTaskPresentation(open.text("taskId"), initialTab: "task")
+        prepareTaskPresentation(open.text("taskId"), moreFields: true)
         return true
     }
 
@@ -39002,7 +39028,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
             && !mindSweepPresented && mindSweepRequest == nil && mindSweepDraft.isEmpty
             && !morePresented && !areaPickerPresented && bulkConfirm.isEmpty
-            && !taskPresented && taskOpeningIntent == nil && taskEditor.isEmpty && !taskSavePending
+            && !taskPresented && taskEditor.isEmpty && !taskSavePending
             && !taskRecoveryAvailable && !taskRecoveryGateVisible && !taskRecoveryStartupCorrupt
             && !taskRecoveryHydrating && !taskRecoverySaving && taskRecoveryCheckpointTask == nil
             && taskRecoveryCheckpointError == nil && taskAttachmentCheckpointFailed == nil
@@ -40689,17 +40715,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }) else { return }
         }
         if acknowledgedReviewTask { reviewProjectTaskEditor = nil }
-        prepareTaskPresentation(id, initialTab: acknowledgedReviewTask ? "task" : "view", automaticTab: selectedSurface == .inbox || acknowledgedReviewTask ? "task" : "view")
+        prepareTaskPresentation(id, moreFields: selectedSurface == .inbox || acknowledgedReviewTask ? true : nil)
         await readTaskView()
     }
 
-    private func prepareTaskPresentation(_ id: String, initialTab: String = "view", automaticTab: String = "view") {
+    private func prepareTaskPresentation(_ id: String, moreFields: Bool? = nil) {
         cancelTaskPromotion()
         taskReferenceCopyNotice = nil
         retireTaskAI()
-        taskOpeningIntent = taskRecoveryHydrating ? nil : [
-            "rawMode": rawTaskOpenMode, "automaticTab": automaticTab,
-            "explicitEdit": initialTab == "task"]
         taskPersonCreateReadRetry = nil
         taskPersonCreateReadError = nil
         taskRecoverySession = UUID().uuidString.lowercased()
@@ -40715,7 +40738,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         resetTaskSchedule()
         resetTaskChecklistState()
         viewedTaskID = id
-        taskInitialTab = initialTab
+        taskMoreFieldsOpen = moreFields ?? (preferenceDefaults.object(forKey: taskMoreFieldsPreference) as? Bool ?? false)
+        taskMainFields = nil
+        taskViewNote = nil
         taskView = [:]
         taskEditor = [:]
         taskEditorSectionHelp = [:]
@@ -40739,6 +40764,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskTimeSpentInput = ""
         taskTimeSpentResolvedInput = ""
         taskReferenceError = nil
+        taskReferenceLeave = nil
         taskError = nil
         taskPresented = true
     }
@@ -41069,7 +41095,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     "id": snapshot.taskID, "draft": freshEditor.object("draft"),
                     "checklist": restoredChecklist,
                     "edit": ["type": "fields", "patch": restoredEdits],
-                    "displayValues": true])])
+                    "displayValues": true, "mainFields": true])])
                 try requireOwnedRestore()
             }
             var checklistRestore: CoreObject = ["id": snapshot.taskID, "draft": restoredEditor.object("draft"),
@@ -41080,7 +41106,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard let checklist = checklistResult["checklist"] as? [CoreObject],
                   !checklistResult.object("field").isEmpty else { throw CocoaError(.coderReadCorrupt) }
             let finalEditor = try await query("editDraft", [try json([
-                "id": snapshot.taskID, "draft": checklistResult.object("draft"), "checklist": checklist, "displayValues": true])])
+                "id": snapshot.taskID, "draft": checklistResult.object("draft"), "checklist": checklist, "displayValues": true, "mainFields": true])])
             try requireOwnedRestore()
             var restoredQueue: [TaskScheduleEdit] = []
             for item in queue {
@@ -41097,7 +41123,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             try requireOwnedRestore()
             taskRecoveryHydrating = true
-            prepareTaskPresentation(snapshot.taskID, initialTab: payload.text("tab"))
+            prepareTaskPresentation(snapshot.taskID, moreFields: payload.text("tab") == "task")
+            taskMainFields = (payload["mainFields"] as? [String]).map(Set.init)
             taskRecoverySession = snapshot.sessionID
             taskRecoveryGeneration = snapshot.generation
             taskRecoveryCheckpointedGeneration = snapshot.generation
@@ -41223,7 +41250,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskPreviewCompletionOwner = nil
         taskEditor = [:]
         taskEditorSectionHelp = [:]
-        taskOpeningIntent = nil
         resetTaskDestination()
         resetTaskTokens()
         resetTaskSchedule()
@@ -41284,7 +41310,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !result.object("draft").isEmpty, result["checklist"] is [CoreObject],
               !result.object("field").isEmpty else { throw CocoaError(.coderReadCorrupt) }
         let editor = try await query("editDraft", [try json([
-            "id": id, "draft": result.object("draft"), "checklist": result.objects("checklist"), "displayValues": true])])
+            "id": id, "draft": result.object("draft"), "checklist": result.objects("checklist"), "displayValues": true, "mainFields": true])])
         guard taskPresented, viewedTaskID == id, taskChecklistSession == session else { throw CancellationError() }
         taskEditor = editor
         taskChecklist = result.objects("checklist")
@@ -41425,14 +41451,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } else if taskRecoverySnapshot != nil {
             let owned = taskHasActiveAttachmentOwner
             let currentHost = host, taskID = viewedTaskID, caller = selectedSurface
-            let oldSession = taskRecoverySession, tab = taskInitialTab
+            let oldSession = taskRecoverySession, moreFields = taskMoreFieldsOpen
             await discardTaskRecoveryDraft()
             guard taskRecoverySnapshot == nil, taskRecoveryCheckpointError == nil else { return }
             if owned {
                 guard host === currentHost, taskPresented, viewedTaskID == taskID,
                       taskRecoverySession == oldSession, selectedSurface == caller, !appLock.concealed,
                       !Task.isCancelled, taskAttachmentState == .none || taskAttachmentState == .discardedCleanup else { return }
-                prepareTaskPresentation(taskID, initialTab: tab)
+                prepareTaskPresentation(taskID, moreFields: moreFields)
                 let freshSession = taskRecoverySession
                 await readTaskView()
                 guard host === currentHost, taskPresented, viewedTaskID == taskID,
@@ -42016,7 +42042,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if selectedSurface == .project { await closeProject() }
         else { do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) } }
         guard !taskPresented, !busy, !retryNeeded else { return }
-        prepareTaskPresentation(target.id, initialTab: "task")
+        prepareTaskPresentation(target.id, moreFields: true)
         await readTaskView()
     }
 
@@ -42157,7 +42183,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskError = nil
         dismissTask(refreshCaller: false, resumeProcessing: false)
         do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
-        prepareTaskPresentation(copiedID, initialTab: "task")
+        prepareTaskPresentation(copiedID, moreFields: true)
         if processInboxEditorReturn != nil {
             processInboxEditorReturn?.editorTaskID = copiedID
             processInboxEditorReturn?.editorSession = taskRecoverySession
@@ -43718,6 +43744,48 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    var taskViewRefreshKey: String {
+        var draft = taskDraft
+        draft["description"] = nil
+        return (try? json([draft, taskChecklist, taskAttachments] as [Any])) ?? ""
+    }
+
+    func refreshTaskViewRows() async {
+        guard ready, taskPresented, !taskEditor.isEmpty, !taskEditor.flag("readOnly"), !taskView.isEmpty, taskChecklistLoaded,
+              !busy, !retryNeeded, taskChecklistWriteKind == nil, !taskChecklistReadPending else { return }
+        let id = viewedTaskID, session = taskChecklistSession
+        let draft = taskDraft, checklist = taskChecklist, attachments = taskAttachments
+        let loaded = taskView.objects("rows").first { $0.text("type") == "checklist" }?.objects("items").count ?? 0
+        func current() -> Bool {
+            taskPresented && viewedTaskID == id && taskChecklistSession == session
+                && (try? json(draft)) == (try? json(taskDraft)) && taskDraftValuesEqual(checklist, taskChecklist)
+                && taskDraftValuesEqual(attachments, taskAttachments)
+        }
+        let base: CoreObject = ["id": id, "draft": draft, "checklist": checklist, "attachments": attachments]
+        do {
+            var next = try await query("taskView", [try json(base.merging(["offset": 0, "limit": pageSize]) { $1 })])
+            guard current(), next.text("id") == id else { return }
+            var rows = next.objects("rows")
+            if let index = rows.firstIndex(where: { $0.text("type") == "checklist" }) {
+                var entries = rows[index].objects("items")
+                let total = rows[index].number("total"), target = min(max(pageSize, loaded), total)
+                while entries.count < target {
+                    let limit = min(pageSize, target - entries.count)
+                    let window = try await query("taskView", [try json(base.merging([
+                        "offset": entries.count, "limit": limit, "revision": next.text("revision")]) { $1 })])
+                    guard current(), window.text("revision") == next.text("revision") else { return }
+                    let page = window.objects("rows").first { $0.text("type") == "checklist" }?.objects("items") ?? []
+                    guard page.count == limit else { return }
+                    entries += page
+                }
+                rows[index]["items"] = entries
+                next["rows"] = rows
+            }
+            taskView = next
+            taskViewNote = draft.text("description")
+        } catch {}
+    }
+
     func readTaskView(more: Bool = false, ownedGuard: (() -> Bool)? = nil) async {
         await readTaskView(more: more, ownedGuard: ownedGuard, entityLinkOwner: nil)
     }
@@ -43730,7 +43798,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if let owner = entityLinkOwner {
             guard entityLinkCurrent(owner), let preview = entityLinkPreview,
                   preview.owner == owner.id, preview.delivery == owner.delivery.token,
-                  preview.session == taskRecoverySession, taskInitialTab == "view" else { return }
+                  preview.session == taskRecoverySession else { return }
         }
         if let owner = replayOwner {
             guard entityLinkOwner == nil, navigationReplayCurrent(owner), navigationReplayTaskPreview(owner) else { return }
@@ -43763,23 +43831,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     guard ownedGuard?() != false else { return }
                     if !editor.flag("readOnly") {
                         let hydrated = try await query("editDraft", [try json([
-                            "id": id, "draft": editor.object("draft"), "displayValues": true])])
+                            "id": id, "draft": editor.object("draft"), "displayValues": true, "mainFields": true])])
                         guard ownedGuard?() != false else { return }
                         editor = hydrated
                     }
                     await readTaskEditorSectionHelp(editor)
                     guard ownedGuard?() != false, taskPresented, viewedTaskID == id, taskChecklistSession == session else { return }
-                    if var intent = taskOpeningIntent {
-                        intent["readOnly"] = editor.flag("readOnly")
-                        let opening = try await query("taskOpenTab", [try json(intent)])
-                        guard ownedGuard?() != false, taskPresented, viewedTaskID == id, taskChecklistSession == session else { return }
-
-                        if taskOpeningIntent != nil {
-                            taskInitialTab = opening.text("tab")
-                            taskOpeningIntent = nil
-                            NSLog("Native iOS Task opening mode resolved releaseCheck=v1.3.4/ios-task-opening-mode tab=\(opening.text("tab"))")
-                        }
-                    }
                     taskEditor = editor
                     taskOriginalDraft = editor.object("draft")
                     taskOriginalSchedule = editor.object("scheduleBase")
@@ -43893,6 +43950,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     continue
                 }
                 taskView = next
+                taskViewNote = draft.text("description")
                 refreshTaskAIOptions()
                 #if DEBUG && targetEnvironment(simulator)
                 if ownedGuard != nil, entityLinkTestHeldOnce {
@@ -44846,7 +44904,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   view.text("taskId") == taskID, view.text("step") == step else { throw CancellationError() }
             processInboxView = view
             syncProcessInboxInputs()
-            prepareTaskPresentation(taskID, initialTab: "task")
+            prepareTaskPresentation(taskID, moreFields: true)
             let owner = ProcessInboxEditorReturn(host: originalHost, startup: startup, caller: caller,
                 session: session, taskID: taskID, step: step, mode: view.text("mode"),
                 editorTaskID: taskID, editorSession: taskRecoverySession)
@@ -48469,7 +48527,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskRecoveryGateVisible = true
             return
         }
-        prepareTaskPresentation(handoff.taskID, initialTab: "task")
+        prepareTaskPresentation(handoff.taskID, moreFields: true)
         let session = taskRecoverySession
         Task { [weak self] in
             guard let self else { return }
@@ -50410,7 +50468,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             referenceProjectNextActionEditID = nil
 
 
-            prepareTaskPresentation(id, initialTab: "task")
+            prepareTaskPresentation(id, moreFields: true)
             Task { await readTaskView() }
         }
         resumeNeededTaskReads()

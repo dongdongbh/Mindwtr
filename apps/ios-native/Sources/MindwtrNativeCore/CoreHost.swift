@@ -14924,7 +14924,7 @@ private final class Engine: @unchecked Sendable {
             if Self.somedayMovePublicMethods.contains(method), pending == nil {
                 throw CoreHostRejection(message: error.localizedDescription)
             }
-            if ["gtdArchiveOptions", "gtdTaskEditorFieldOptions", "taskOpenTab", "archiveRetentionOptions", "archiveRetentionReview", "captureCopilotEdit", "captureCopilotSubmit"].contains(method), pending == nil {
+            if ["gtdArchiveOptions", "gtdTaskEditorFieldOptions", "archiveRetentionOptions", "archiveRetentionReview", "captureCopilotEdit", "captureCopilotSubmit"].contains(method), pending == nil {
                 throw CoreHostRejection(message: error.localizedDescription)
             }
             if ["mindSweepAdd", "weeklyReviewProjectTaskWrite", "inboxCommit", "inboxSkip", "inboxUndo", "checklistSave", "checklistReset", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome", "projectSectionOrderOptions", "projectSectionOrder", "projectSectionOrderRetryOutcome", "projectMoveWrite", "projectMoveRetryOutcome", "notificationSetting", "deviceCalendarSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "focusGroupOptions", "focusGroupWrite", "focusGroupRetryOutcome", "focusSortOptions", "focusSortWrite", "focusSortRetryOutcome", "taskListSortOptions", "taskListSortWrite", "taskListSortRetryOutcome", "somedaySectionCreateOptions", "somedaySectionCreateWrite", "somedaySectionCreateRetryOutcome", "somedaySectionRenameOptions", "somedaySectionRenameWrite", "somedaySectionRenameRetryOutcome", "somedayProjectSectionMoveWrite", "somedayProjectSectionMoveRetryOutcome", "somedaySectionDeleteOptions", "somedaySectionDeleteWrite", "somedaySectionDeleteRetryOutcome", "somedaySectionTaskOptions", "somedaySectionTaskPrepare", "somedaySectionTaskCommit", "somedaySectionTaskRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "focusOrderOptions", "focusOrderWrite", "focusOrderRetryOutcome", "focusSavedFilterOptions", "savedSearchOptions", "focusSavedFilterWrite", "savedSearchWrite", "focusSavedFilterRetryOutcome", "savedSearchRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsEditOptions", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectDateWrite", "projectDateRetryOutcome", "projectAreaOptions", "projectAreaWrite", "projectAreaRetryOutcome", "projectCalendarReferenceOptions", "projectCalendarReferenceWrite", "projectCalendarReferenceRetryOutcome"].contains(method), pending == nil { throw CoreHostRejection(message: error.localizedDescription) }
@@ -15163,7 +15163,7 @@ private final class Engine: @unchecked Sendable {
                     if ["taskAttachmentList", "taskAttachmentOpen", "taskAttachmentLinks", "taskAttachmentRemove"].contains(method) {
                         throw HostFailure("Attachment draft command failed")
                     }
-                    guard ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "taskOpenTab"].contains(method), failure.message.hasPrefix("INVALID_INPUT:") else { throw failure }
+                    guard ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"].contains(method), failure.message.hasPrefix("INVALID_INPUT:") else { throw failure }
                     throw CoreHostRejection(message: failure.message)
                 }
             }
@@ -15175,14 +15175,6 @@ private final class Engine: @unchecked Sendable {
                       share["title"] is String || share["title"] is NSNull,
                       let message = share["message"] as? String, !message.isEmpty else {
                     throw HostFailure("Malformed Task Share response")
-                }
-            }
-            if method == "taskOpenTab" {
-                guard value.utf8.count <= 128,
-                      let result = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
-                      Set(result.keys) == Set(["tab"]),
-                      ["task", "view"].contains(result["tab"] as? String ?? "") else {
-                    throw HostFailure("Malformed Task open tab")
                 }
             }
             if method == "appLockOptions" {
@@ -15253,25 +15245,8 @@ private final class Engine: @unchecked Sendable {
                       let options = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
                       Set(options.keys) == Set(["taskEditor", "expected"]),
                       let editor = options["taskEditor"] as? [String: Any],
-                      Set(editor.keys) == Set(["title", "description", "presets", "reset", "openMode"]),
+                      Set(editor.keys) == Set(["title", "description", "presets", "reset"]),
                       editor["title"] is String, editor["description"] is String,
-                      let openMode = editor["openMode"] as? [String: Any],
-                      Set(openMode.keys) == Set(["label", "description", "options"]),
-                      let openLabel = openMode["label"] as? String, !openLabel.isEmpty, openLabel.utf16.count <= 500,
-                      let openDescription = openMode["description"] as? String, openDescription.utf16.count <= 1_000,
-                      let modeOptions = openMode["options"] as? [[String: Any]], modeOptions.count == 3,
-                      modeOptions.compactMap({ $0["value"] as? String }) == ["automatic", "preview", "edit"],
-                      modeOptions.filter({ $0["selected"] as? Bool == true }).count == 1,
-                      modeOptions.allSatisfy({ option in
-                          guard Set(option.keys) == Set(["value", "label", "selected", "edit"]),
-                                let mode = option["value"] as? String,
-                                let label = option["label"] as? String, !label.isEmpty, label.utf16.count <= 500,
-                                Self.isBoolean(option["selected"]),
-                                let edit = option["edit"] as? [String: Any],
-                                Set(edit.keys) == Set(["type", "value"]),
-                                edit["type"] as? String == "taskOpenMode", edit["value"] as? String == mode else { return false }
-                          return true
-                      }),
                       let reset = editor["reset"] as? [String: Any],
                       Set(reset.keys) == Set(["label", "edit"]),
                       let resetLabel = reset["label"] as? String, !resetLabel.isEmpty, resetLabel.utf16.count <= 500,
@@ -27517,9 +27492,6 @@ private final class Engine: @unchecked Sendable {
         if Self.historyTaskWritePrefix(method) == "rowTaskDates", json.utf8.count > 12_610_000 {
             throw HostFailure("INVALID_INPUT: Row dates request is too large")
         }
-        if method == "taskOpenTab", json.utf8.count > 4_096 {
-            throw HostFailure("INVALID_INPUT: Task open tab request is too large")
-        }
         if ["archivedTaskRestoreWrite", "archivedTaskRestoreRetryOutcome", "taskCancellationUndo", "taskCompletion", "taskCompletionUndo", "taskCompletionRetryOutcome", "taskCompletionUndoRetryOutcome", "inboxUndo", "inboxUndoRetryOutcome", "taskDelete", "taskDeleteReceiptOutcome", "taskDeleteUndo", "taskDeleteUndoReceiptOutcome", "trashTaskRestoreWrite", "trashTaskRestoreRetryOutcome", "trashProjectRestoreWrite", "trashProjectRestoreRetryOutcome", "projectDeleteWrite", "projectDeleteRetryOutcome", "projectDeleteReceiptOutcome", "projectDeleteUndo", "projectDeleteUndoRetryOutcome", "projectDuplicateWrite", "projectDuplicateRetryOutcome"].contains(method), json.utf8.count > 4_096 {
             throw HostFailure("INVALID_INPUT: Task mutation request too large")
         }
@@ -28097,7 +28069,7 @@ private final class Engine: @unchecked Sendable {
                 throw HostFailure("INVALID_INPUT: Notification open requires a bounded route payload")
             }
         }
-        if ["inboxView", "captureOpenContext", "captureAutocomplete", "captureAudioAdmit", "captureView", "captureEdit", "capturePicker", "captureSubmit", "setAreaFilter", "taskView", "taskOpenTab", "taskViewReferenceTarget", "editDraft", "destinationPicker", "search", "mindSweepGuide", "mindSweepAdd",
+        if ["inboxView", "captureOpenContext", "captureAutocomplete", "captureAudioAdmit", "captureView", "captureEdit", "capturePicker", "captureSubmit", "setAreaFilter", "taskView", "taskViewReferenceTarget", "editDraft", "destinationPicker", "search", "mindSweepGuide", "mindSweepAdd",
             "calendarComposerOpen", "calendarComposerEdit", "calendarComposerSave", "calendarEventTaskCreate", "projectCreate", "projectCreateRetryOutcome", "projectSectionOptions", "projectSectionCreate", "projectSectionCreateRetryOutcome", "projectSectionRenameOptions", "projectSectionRename", "projectSectionRenameRetryOutcome", "projectSectionDeleteOptions", "projectSectionDelete", "projectSectionDeleteRetryOutcome",
             "notificationSetting", "appLockOptions", "appLock", "appLockRetryOutcome", "gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome", "generalPreferenceOptions", "manageTaxonomyOptions", "managePersonEditOptions", "generalPreference", "manageTaxonomy", "managePersonEdit", "generalPreferenceRetryOutcome", "manageTaxonomyRetryOutcome", "managePersonEditRetryOutcome", "managePersonDeleteOptions", "managePersonDelete", "managePersonDeleteRetryOutcome", "managePersonCreateResolve", "managePersonCreate", "managePersonCreateRetryOutcome", "areaCreateResolve", "areaCreate", "manageAreaCreate", "areaCreateRetryOutcome", "areaColor", "areaColorRetryOutcome", "areaRename", "areaRenameRetryOutcome", "manageAreaEdit", "manageAreaEditRetryOutcome", "areaOrder", "areaOrderRetryOutcome", "areaDelete", "areaDeleteRetryOutcome", "manageAreaDelete", "manageAreaDeleteRetryOutcome", "projectFocusOptions", "projectFocusWrite", "projectFocusRetryOutcome", "taskFocusOptions", "taskFocusWrite", "taskFocusRetryOutcome", "projectRenameOptions", "projectRenameWrite", "projectRenameRetryOutcome", "projectFlowOptions", "projectFlowModeOptions", "projectSectionFlowOptions", "projectFlowWrite", "projectFlowRetryOutcome", "projectTaskSortOptions", "projectTaskSortWrite", "projectTaskSortRetryOutcome", "projectTaskOrderWrite", "projectTaskOrderRetryOutcome", "projectNotesEditOptions", "projectNotesReferenceTarget", "projectNotesDraftDirection", "projectNotesWrite", "projectNotesWriteRetryOutcome", "projectTagsWrite", "projectTagsWriteRetryOutcome", "projectAttachmentEditOptions", "projectAttachmentWrite", "projectFileRemoveWrite", "projectAttachmentWriteRetryOutcome", "projectFileRemoveWriteRetryOutcome", "projectStatusOptions", "projectStatusWrite", "projectStatusRetryOutcome", "projectDateOptions", "projectCalendarReferenceOptions", "projectDateWrite", "projectCalendarReferenceWrite", "projectDateRetryOutcome", "projectCalendarReferenceRetryOutcome", "projectAreaWrite", "projectAreaRetryOutcome"].contains(method) {
             guard let json = args.first as? String,
@@ -28767,16 +28739,6 @@ private final class Engine: @unchecked Sendable {
                 }
             }
         }
-        if method == "taskOpenTab" {
-            guard let encoded = args.first as? String, encoded.utf8.count <= 2_048,
-                  let input = try NativeJSON.jsonObject(with: Data(encoded.utf8)) as? [String: Any],
-                  Set(input.keys) == Set(["rawMode", "automaticTab", "explicitEdit", "readOnly"]),
-                  input["rawMode"] is NSNull || (input["rawMode"] as? String).map({ $0.utf16.count <= 200 }) == true,
-                  ["task", "view"].contains(input["automaticTab"] as? String ?? ""),
-                  Self.isBoolean(input["explicitEdit"]), Self.isBoolean(input["readOnly"]) else {
-                throw HostFailure("INVALID_INPUT: Task open tab requires a bounded mode and explicit opening context")
-            }
-        }
         if ["gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureAreaOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions", "gtdWorkflowDraft", "gtdWorkflow", "gtdWorkflowRetryOutcome"].contains(method) {
             guard let encoded = args.first as? String, encoded.utf8.count <= 8_192,
                   try NativeJSON.hasUniqueObjectKeys(encoded),
@@ -28790,12 +28752,7 @@ private final class Engine: @unchecked Sendable {
                       let limit = input["limit"] as? Int, (1...100).contains(limit),
                       input["revision"] == nil || (input["revision"] as? String).map({ !$0.isEmpty && $0.utf16.count <= 100 }) == true,
                       offset == 0 || input["revision"] is String else { throw HostFailure("INVALID_INPUT: Invalid Capture default area page") }
-            } else if method == "gtdTaskEditorPresetOptions" {
-                guard input.isEmpty || (Set(input.keys) == Set(["rawMode"])
-                    && (input["rawMode"] is NSNull || (input["rawMode"] as? String).map({ $0.utf16.count <= 200 }) == true)) else {
-                    throw HostFailure("INVALID_INPUT: Task Editor options require an optional bounded local mode")
-                }
-            } else if ["gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorFieldOptions"].contains(method) {
+            } else if ["gtdWorkflowOptions", "gtdPomodoroOptions", "gtdReviewOptions", "gtdInboxOptions", "gtdCaptureParseOptions", "gtdCaptureAudioOptions", "gtdTaskEditorOpenOptions", "gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"].contains(method) {
                 guard input.isEmpty else { throw HostFailure("INVALID_INPUT: GTD workflow options take an empty object") }
             } else if method == "gtdWorkflowDraft" {
                 if input["type"] as? String == "pomodoroDurations" {

@@ -21,14 +21,13 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "capture-save")
         boardEnabled(app.buttons["Preview completion original"])
         app.buttons["Preview completion original"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title)
         replaceProjectNotesText(title, with: "Preview completion edited")
-        boardTap(app, "task-mode-view")
         let complete = app.buttons["task-preview-mark-done"]
         boardEnabled(complete)
-        let status = app.staticTexts["task-preview-status-value"]
+        let status = editorRow(app, "status")
         XCTAssertTrue(status.exists)
         let statusFrame = status.frame
         let completionFrame = complete.frame
@@ -394,7 +393,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "navigation-replay-hold-render")
         boardTap(app, "navigation-replay-task"); navigationReplayState(app, "mode=captured|")
         boardTap(app, "navigation-replay-request"); task454Preview(app, title: "Task454 first preview")
-        let originalTitleLabel = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.label
+        let originalTitleLabel = (app.textFields["task-editor-title"].value as? String ?? "")
         navigationReplayState(app, "mode=render-held|")
         boardTap(app, "navigation-replay-task-wrong-ticket"); navigationReplayState(app, "mode=wrong-delivered|", task: true)
         let state = app.staticTexts["navigation-replay-task-state"]
@@ -402,11 +401,11 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(state.label.contains("wrongWaiterACK=false|"), state.label)
         XCTAssertTrue(state.label.contains("wrongRendered=false|"), state.label)
         boardTap(app, "navigation-replay-task-second"); navigationReplayState(app, "captures=2", task: true)
-        XCTAssertEqual(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.label, originalTitleLabel)
+        XCTAssertEqual((app.textFields["task-editor-title"].value as? String ?? ""), originalTitleLabel)
         boardTap(app, "navigation-replay-task-release-render")
         navigationReplayState(app, "phase=complete|settled=1|outcome=completed", task: true)
         boardTap(app, "navigation-replay-task-probe"); navigationReplayState(app, "mode=probe-captured|", task: true)
-        XCTAssertEqual(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.label, originalTitleLabel)
+        XCTAssertEqual((app.textFields["task-editor-title"].value as? String ?? ""), originalTitleLabel)
         boardTap(app, "task-view-close")
         boardTap(app, "navigation-replay-request"); task454Preview(app, title: "Task454 second preview")
         navigationReplayState(app, "phase=complete|settled=2|outcome=completed", task: true)
@@ -421,11 +420,11 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "navigation-replay-task"); navigationReplayState(app, "captures=1")
         boardTap(app, "navigation-replay-same-task"); navigationReplayState(app, "captures=2")
         boardTap(app, "navigation-replay-request"); task454Preview(app, title: "Task454 first preview")
-        let originalTitleLabel = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.label
+        let originalTitleLabel = (app.textFields["task-editor-title"].value as? String ?? "")
         navigationReplayState(app, "mode=render-held|phase=rendering|settled=0", task: true)
         boardTap(app, "navigation-replay-task-release-render-next")
         navigationReplayState(app, "mode=render-held|phase=rendering|settled=1", task: true)
-        XCTAssertEqual(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.label, originalTitleLabel)
+        XCTAssertEqual((app.textFields["task-editor-title"].value as? String ?? ""), originalTitleLabel)
         boardTap(app, "navigation-replay-task-release-render")
         navigationReplayState(app, "phase=complete|settled=2|outcome=completed", task: true)
         boardTap(app, "task-view-close")
@@ -488,7 +487,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "navigation-replay-task"); navigationReplayState(app, "mode=captured|")
         boardTap(app, "navigation-replay-request"); task454Preview(app, title: "Task454 first preview")
         navigationReplayState(app, "mode=render-held|", task: true)
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         replaceProjectNotesText(title, with: "Synthetic unsaved replay edit")
         boardTap(app, "navigation-replay-task-release-render")
@@ -537,7 +536,7 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "navigation-replay-request")
             navigationReplayState(app, "phase=held|settled=0|outcome=none")
             boardTap(app, "navigation-replay-probe"); navigationReplayState(app, "mode=probe-captured|")
-            XCTAssertFalse(app.staticTexts["task-view-task-title"].exists)
+            XCTAssertFalse(app.textFields["task-editor-title"].exists)
         }
         boardTap(app, "navigation-replay-consent-on"); navigationReplayState(app, "mode=consent-on|")
         boardTap(app, "navigation-replay-hold-render")
@@ -710,7 +709,7 @@ final class FoundationUITests: XCTestCase {
         navigationCaptureState(app, "accepted=1|confirmed=1|stored=1|exact=true|ordered=true")
         navigationCaptureState(app, "dispatches=0|reads=0|tails=0|beforeHost=1")
         navigationCaptureState(app, "pending=false|buffered=0|failed=false")
-        XCTAssertFalse(app.staticTexts["task-view-task-title"].exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
     }
 
     func testNavigationCaptureRealColdURLIsRetainedBeforeFirstHostWithoutReplay() throws {
@@ -722,7 +721,7 @@ final class FoundationUITests: XCTestCase {
         navigationCaptureState(app, "ready=true|accepted=1|confirmed=1|stored=1|exact=true|ordered=true")
         navigationCaptureState(app, "dispatches=0|reads=0|tails=0|beforeHost=1|coldURL=true")
         navigationCaptureState(app, "pending=false|buffered=0|failed=false")
-        XCTAssertFalse(app.staticTexts["task-view-task-title"].exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
     }
 
     private func reminderHandoverApp(_ suffix: String) throws -> XCUIApplication {
@@ -1553,15 +1552,14 @@ final class FoundationUITests: XCTestCase {
     func testNativeSearchRouteUsesExistingQueueAndForcesView() throws {
         let app = try task456App("ROUTE", delivery: "more")
         app.launch(); defer { app.terminate() }
-        task147Mode(app, "edit"); task147LeaveSettings(app)
         task456Enable(app); task456CloseGeneral(app)
         boardTap(app, "tab-menu")
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
         boardTap(app, "menu-dismiss")
         task454Preview(app, title: "Task454 second preview")
         boardTap(app, "task-view-close")
         boardTap(app, "task-title-task454-b")
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
     }
 
     func testNativeSearchDirtyEditorPreservesDraftUntilDiscard() throws {
@@ -1569,14 +1567,12 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         task456Enable(app); task456CloseGeneral(app)
         boardTap(app, "tab-focus"); boardTap(app, "task-title-task454-a")
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title, timeout: 30)
         replaceProjectNotesText(title, with: "Task456 retained local draft")
         XCTAssertEqual(title.value as? String, "Task456 retained local draft")
-        boardTap(app, "task-mode-view")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Task454 second preview")).firstMatch.waitForExistence(timeout: 2))
-        boardTap(app, "task-mode-edit")
+        XCTAssertFalse(app.textFields.matching(NSPredicate(format: "value CONTAINS %@", "Task454 second preview")).firstMatch.waitForExistence(timeout: 2))
         XCTAssertEqual(title.value as? String, "Task456 retained local draft")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         task454Preview(app, title: "Task454 second preview")
@@ -1587,7 +1583,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         task456Enable(app); task456CloseGeneral(app)
         boardTap(app, "tab-menu"); boardTap(app, "menu-dismiss")
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
@@ -1609,11 +1605,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func task454Preview(_ app: XCUIApplication, title expected: String) {
-        let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 40))
-        XCTAssertTrue(title.label.contains(expected))
-        XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
-        XCTAssertFalse(app.textFields["task-editor-title"].exists)
+        let title = app.textFields["task-editor-title"]
+        boardEnabled(title, timeout: 40)
+        XCTAssertTrue((title.value as? String ?? "").contains(expected))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
@@ -1629,20 +1623,16 @@ final class FoundationUITests: XCTestCase {
 
     func testNativeEntityLinkColdTaskUsesViewAndPreservesSavedEditPreference() throws {
         let app = try task454App("TASK")
-        app.launch(); task147Mode(app, "edit"); task147LeaveSettings(app); app.terminate()
         try task454Open(app, "mindwtr-native-dev://open?task=task454-a"); defer { app.terminate() }
         task454Preview(app, title: "Task454 first preview")
         boardTap(app, "task-view-close")
         XCTAssertTrue(app.buttons["tab-focus"].isSelected)
         boardTap(app, "task-title-task454-a")
-        let edit = app.buttons["task-mode-edit"]
-        expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: edit)
-        waitForExpectations(timeout: 30)
-        XCTAssertTrue(app.textFields["task-editor-title"].exists)
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         boardTap(app, "task-view-close")
         XCUIDevice.shared.press(.home); app.activate()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
     }
 
     func testNativeEntityLinkColdProjectOpensProjectsDetail() throws {
@@ -1844,8 +1834,7 @@ final class FoundationUITests: XCTestCase {
         }
         let row = app.buttons["Task1619 browse home"]
         boardEnabled(row, timeout: 30); row.tap()
-        boardTap(app, "task-mode-edit")
-        if !app.textFields["task-editor-contexts"].exists { boardTap(app, "task-editor-section-organization") }
+        showTaskForm(app)
         let browse = app.buttons["task-editor-contexts-browse"]
         reveal(browse); browse.tap()
         let home = app.buttons["task-editor-contexts-browse-option-@task1619home"]
@@ -1880,8 +1869,7 @@ final class FoundationUITests: XCTestCase {
         let row = app.buttons["Link tags edited"]
         boardEnabled(row, timeout: 30)
         row.tap()
-        boardTap(app, "task-mode-edit")
-        if !app.textFields["task-editor-tags"].exists { boardTap(app, "task-editor-section-organization") }
+        showTaskForm(app)
         let tags = app.textFields["task-editor-tags"]
         XCTAssertTrue(tags.waitForExistence(timeout: 15))
         let value = tags.value as? String ?? ""
@@ -1894,7 +1882,7 @@ final class FoundationUITests: XCTestCase {
         try task454Open(app, "mindwtr-native-dev://open?task=" + identifier); defer { app.terminate() }
         boardEnabled(app.buttons["tab-inbox"], timeout: 40)
         XCTAssertTrue(app.buttons["tab-inbox"].isSelected)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         boardTap(app, "tab-focus")
         XCUIDevice.shared.press(.home); app.activate()
@@ -1916,13 +1904,13 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardTap(app, "tab-menu")
         XCTAssertTrue(app.buttons["menu-dismiss"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
         boardTap(app, "menu-dismiss")
         task454Preview(app, title: "Task454 second preview")
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-dismiss")
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
     }
 
     func testNativeEntityLinkImmediateEchoIsConsumedOnce() throws {
@@ -1934,7 +1922,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close")
         XCUIDevice.shared.press(.home); app.activate()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
     }
 
     func testNativeEntityLinkLaterIdenticalDeliveryOpensAgain() throws {
@@ -1944,7 +1932,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["tab-menu"], timeout: 40)
             boardTap(app, "tab-menu")
 
-            XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+            XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
             boardTap(app, "menu-dismiss")
             task454Preview(app, title: "Task454 first preview")
             boardTap(app, "task-view-close")
@@ -1956,19 +1944,17 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-focus"], timeout: 40)
         boardTap(app, "tab-focus"); boardTap(app, "task-title-task454-a")
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title, timeout: 30)
         replaceProjectNotesText(title, with: "Task454 retained local draft")
         XCTAssertEqual(title.value as? String, "Task454 retained local draft")
-        boardTap(app, "task-mode-view")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Task454 second preview")).firstMatch.waitForExistence(timeout: 2))
-        boardTap(app, "task-mode-edit")
+        XCTAssertFalse(app.textFields.matching(NSPredicate(format: "value CONTAINS %@", "Task454 second preview")).firstMatch.waitForExistence(timeout: 2))
         XCTAssertEqual(title.value as? String, "Task454 retained local draft")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         task454Preview(app, title: "Task454 second preview")
         boardTap(app, "task-view-close")
-        boardTap(app, "task-title-task454-a"); boardTap(app, "task-mode-edit")
+        boardTap(app, "task-title-task454-a"); showTaskForm(app)
         XCTAssertEqual(title.value as? String, "Task454 first preview")
         boardTap(app, "task-view-close")
     }
@@ -1978,7 +1964,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-focus"], timeout: 40)
         boardTap(app, "tab-focus"); boardTap(app, "task-title-task454-a")
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title, timeout: 30)
         XCTAssertEqual(title.value as? String, "Task454 first preview")
@@ -1986,7 +1972,7 @@ final class FoundationUITests: XCTestCase {
         task454Preview(app, title: "Task454 second preview")
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
     }
 
     func testNativeEntityLinkReadFailureWaitsForFreshForegroundWake() throws {
@@ -1994,7 +1980,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments.append("--native-entity-read-failure")
         try task454Open(app, "mindwtr-native-dev://open?task=task454-a"); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
-        let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
+        let title = app.textFields["task-editor-title"]
 
         XCTAssertFalse(title.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -2016,7 +2002,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(state.value as? String, "held;replaced;published-second")
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
     }
 
     func testNativeEntityLinkBackgroundDuringTaskReadRetainsDeliveryUntilForeground() throws {
@@ -2026,7 +2012,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(state.waitForExistence(timeout: 40))
         expectation(for: NSPredicate(format: "value == %@", "held"), evaluatedWith: state)
         waitForExpectations(timeout: 20)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
         XCUIDevice.shared.press(.home)
         app.activate()
         task454Preview(app, title: "Task454 first preview")
@@ -2034,7 +2020,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "task-view-close")
         XCUIDevice.shared.press(.home); app.activate()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.textFields["task-editor-title"].waitForExistence(timeout: 2))
     }
 
     private func task452Seed() -> String {
@@ -2075,9 +2061,9 @@ final class FoundationUITests: XCTestCase {
             let app = uiApp()
             app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
             app.launch(); defer { app.terminate() }
-            let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
+            let title = app.textFields["task-editor-title"]
             XCTAssertTrue(title.waitForExistence(timeout: 40), suffix)
-            XCTAssertTrue(title.label.contains("Task452 response preview"), suffix)
+            XCTAssertTrue((title.value as? String ?? "").contains("Task452 response preview"), suffix)
             XCTAssertFalse(app.buttons["persistence-retry"].exists, suffix)
             boardTap(app, "task-view-close")
             boardEnabled(app.buttons["tab-inbox"], timeout: 30)
@@ -2094,12 +2080,12 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardTap(app, "tab-menu")
-        let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
+        let title = app.textFields["task-editor-title"]
         XCTAssertTrue(app.buttons["menu-dismiss"].waitForExistence(timeout: 10))
         XCTAssertFalse(title.waitForExistence(timeout: 3))
         boardTap(app, "menu-dismiss")
         XCTAssertTrue(title.waitForExistence(timeout: 15))
-        XCTAssertTrue(title.label.contains("Task452 response preview"))
+        XCTAssertTrue((title.value as? String ?? "").contains("Task452 response preview"))
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["tab-menu"], timeout: 15)
         boardTap(app, "tab-menu"); boardTap(app, "menu-dismiss")
@@ -2130,21 +2116,16 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
-        let title = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
+        let title = app.textFields["task-editor-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 40))
-        XCTAssertTrue(title.label.contains("Task452 response preview"))
-        XCTAssertTrue(app.buttons["task-mode-edit"].exists)
-        XCTAssertFalse(app.textFields["task-editor-title"].exists)
+        XCTAssertTrue((title.value as? String ?? "").contains("Task452 response preview"))
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         XCTAssertFalse(title.exists)
         boardTap(app, "task-title-task452-preview")
-        let edit = app.buttons["task-mode-edit"]
-        expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: edit)
-        waitForExpectations(timeout: 30)
-        XCTAssertTrue(app.textFields["task-editor-title"].exists)
+        boardEnabled(title, timeout: 30)
         boardTap(app, "task-view-close")
     }
 
@@ -2155,7 +2136,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["review-start"], timeout: 40)
-        XCTAssertFalse(app.staticTexts.matching(identifier: "task-view-task-title").firstMatch.exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
         XCTAssertFalse(app.buttons["review-guide-close"].exists)
     }
 
@@ -3059,8 +3040,8 @@ final class FoundationUITests: XCTestCase {
             let identity = results.firstMatch.identifier
             XCTAssertFalse(String(identity.dropFirst("search-task-".count)).isEmpty)
             results.firstMatch.tap()
-            let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-            XCTAssertTrue(viewTitle.waitForExistence(timeout: 15)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
+            let viewTitle = app.textFields["task-editor-title"]
+            XCTAssertTrue(viewTitle.waitForExistence(timeout: 15)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title))
             boardTap(app, "task-view-close"); boardTap(app, "search-close")
             return identity
         }
@@ -3625,7 +3606,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Task337 cold editable")
         boardTap(app, "capture-save")
         let row = app.buttons["Task337 cold editable"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" saved")
@@ -3649,7 +3630,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText(original)
         boardTap(app, "capture-save")
         boardEnabled(app.buttons[original], timeout: 30); app.buttons[original].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" retained draft")
@@ -3727,7 +3708,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Task344 resume editable")
         boardTap(app, "capture-save")
         let row = app.buttons["Task344 resume editable"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" saved")
@@ -3752,7 +3733,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText(original)
         boardTap(app, "capture-save")
         boardEnabled(app.buttons[original], timeout: 30); app.buttons[original].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" retained draft")
@@ -4168,22 +4149,20 @@ final class FoundationUITests: XCTestCase {
 
     private func task364OpenEditor(_ app: XCUIApplication) {
         boardEnabled(app.buttons["Task364 Remote file"], timeout: 30)
-        app.buttons["Task364 Remote file"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Task364 Remote file"].tap(); showTaskForm(app)
         boardEnabled(task364Title(app), timeout: 30)
     }
 
     private func task364Details(_ app: XCUIApplication) {
-        let details = app.buttons["task-editor-section-details"]
-        task364RevealTitle(app)
-        revealPagedElement(app, details, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-        if details.value as? String == "Expand" { details.tap() }
+        showTaskForm(app)
+        openChecklistEditor(app)
     }
 
     private func task364EditDraft(_ app: XCUIApplication, title: String, notes: String, checklist: String) {
         task364RevealTitle(app)
         replaceProjectNotesText(task364Title(app), with: title)
         task364Details(app)
-        let note = app.textViews["task-editor-note"], item = app.textFields["task-checklist-input-0"]
+        let note = taskNoteInput(app), item = app.textFields["task-checklist-input-0"]
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
         replaceProjectNotesText(note, with: notes)
         revealPagedElement(app, item, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
@@ -4225,7 +4204,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(task364Title(app).value as? String, title)
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
         task364Details(app)
-        let note = app.textViews["task-editor-note"], item = app.textFields["task-checklist-input-0"]
+        let note = taskNoteInput(app), item = app.textFields["task-checklist-input-0"]
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
         XCTAssertEqual(note.value as? String, notes)
         revealPagedElement(app, item, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
@@ -4264,9 +4243,9 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons[title], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
-        app.buttons[title].tap(); boardTap(app, "task-mode-edit")
+        app.buttons[title].tap(); showTaskForm(app)
         task364Details(app)
-        let note = app.textViews["task-editor-note"], item = app.textFields["task-checklist-input-0"]
+        let note = taskNoteInput(app), item = app.textFields["task-checklist-input-0"]
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
         XCTAssertEqual(note.value as? String, notes)
         revealPagedElement(app, item, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
@@ -4340,31 +4319,21 @@ final class FoundationUITests: XCTestCase {
         task364ColdResume(app, library: library, title: title, notes: notes, checklist: checklist)
     }
 
-    private func task147Mode(_ app: XCUIApplication, _ value: String) {
-        task144Open(app)
-        let option = app.buttons["gtd-taskOpenMode-" + value]
-        let scroll = app.scrollViews["gtd-taskEditor-scroll"]
-        for _ in 0..<8 where !option.exists { scroll.swipeDown() }
-        revealPagedElement(app, option, in: scroll); boardEnabled(option); option.tap()
-        expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
-        waitForExpectations(timeout: 30)
-    }
-
-    private func task147LeaveSettings(_ app: XCUIApplication) {
-        boardTap(app, "gtd-taskEditor-back"); boardTap(app, "gtd-back"); boardTap(app, "settings-back")
-    }
-
-    private func task147Open(_ app: XCUIApplication, inbox: Bool, tab: String) {
+    private func task147Open(_ app: XCUIApplication, inbox: Bool) {
         boardTap(app, inbox ? "tab-inbox" : "tab-focus")
         let row = app.buttons[inbox ? "task-title-task147-inbox" : "task-title-task147-focus"]
         boardEnabled(row, timeout: 30)
         revealPagedElement(app, row, in: app.descendants(matching: .any)[inbox ? "inbox-scroll" : "focus-scroll"].firstMatch, requireHittable: false)
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let mode = app.buttons["task-mode-" + tab]
-        expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: mode)
-        waitForExpectations(timeout: 30)
-        if tab == "edit" { XCTAssertTrue(app.textFields["task-editor-title"].exists) }
-        else { XCTAssertFalse(app.textFields["task-editor-title"].exists) }
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        if inbox { expectMoreFields(app, "Collapse") }
+    }
+
+    private func expectMoreFields(_ app: XCUIApplication, _ value: String) {
+        let more = app.buttons["task-more-fields"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: more)
+        waitForExpectations(timeout: 10)
     }
 
     private func task147Seed() -> String {
@@ -4377,25 +4346,19 @@ final class FoundationUITests: XCTestCase {
     private func task147Normal(largest: Bool = false) {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
-        app.launch(); task147Open(app, inbox: true, tab: "edit")
-        boardTap(app, "task-mode-view"); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
+        app.launch(); task147Open(app, inbox: true)
         if !largest {
             let link = app.links.matching(NSPredicate(format: "label == %@", "Task147 linked")).firstMatch
             revealPagedElement(app, link, in: app.scrollViews["task-editor-scroll"]); boardEnabled(link)
             link.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
-            expectation(for: NSPredicate(format: "label == 'Task147 focus'"), evaluatedWith: app.staticTexts["Task147 focus"])
-            waitForExpectations(timeout: 30)
-            expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: app.buttons["task-mode-view"])
+            expectation(for: NSPredicate(format: "value == %@", "Task147 focus"), evaluatedWith: app.textFields["task-editor-title"])
             waitForExpectations(timeout: 30)
         }
         boardTap(app, "task-view-close")
-        task147Open(app, inbox: false, tab: "view"); boardTap(app, "task-view-close")
-        task147Mode(app, "preview")
-        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN task opening mode"; shot.lifetime = .keepAlways; add(shot)
-        task147LeaveSettings(app); task147Open(app, inbox: true, tab: "view"); boardTap(app, "task-view-close")
-        task147Mode(app, "edit"); task147LeaveSettings(app)
-        task147Open(app, inbox: false, tab: "edit"); boardTap(app, "task-view-close")
-        app.terminate(); app.launch(); task147Open(app, inbox: false, tab: "edit"); boardTap(app, "task-view-close")
+        task147Open(app, inbox: false); boardTap(app, "task-view-close")
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN task opening"; shot.lifetime = .keepAlways; add(shot)
+        task147Open(app, inbox: true); boardTap(app, "task-view-close")
+        app.terminate(); app.launch(); task147Open(app, inbox: false); boardTap(app, "task-view-close")
         if !largest {
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
             let group = app.buttons["projects-section-archived"]
@@ -4406,11 +4369,10 @@ final class FoundationUITests: XCTestCase {
             let archived = app.buttons["task-title-task147-archived"]
             revealPagedElement(app, archived, in: app.scrollViews["project-detail-scroll"]); boardEnabled(archived); archived.tap()
             boardEnabled(app.buttons["task-view-close"], timeout: 30)
-            XCTAssertFalse(app.buttons["task-mode-edit"].exists); XCTAssertFalse(app.textFields["task-editor-title"].exists)
+            XCTAssertFalse(app.buttons["task-more-fields"].exists); XCTAssertFalse(app.textFields["task-editor-title"].exists)
             boardTap(app, "task-view-close"); boardTap(app, "project-back")
         }
-        task147Mode(app, "preview"); task147Mode(app, "edit"); task147Mode(app, "automatic"); task147Mode(app, "automatic")
-        app.terminate(); app.launch(); task147Open(app, inbox: true, tab: "edit"); boardTap(app, "task-view-close"); app.terminate()
+        app.terminate(); app.launch(); task147Open(app, inbox: true); boardTap(app, "task-view-close"); app.terminate()
     }
 
     func testTaskOpeningModeNormal() { task147Normal() }
@@ -4419,20 +4381,20 @@ final class FoundationUITests: XCTestCase {
     func testTaskOpeningModeRecoveredManualTab() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
-        app.launch(); task147Open(app, inbox: true, tab: "edit")
+        app.launch(); task147Open(app, inbox: true)
         let title = app.textFields["task-editor-title"]
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 20)
-        boardTap(app, "task-mode-view"); boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-for-later")
-        task147Mode(app, "edit"); app.terminate(); app.launch()
-        boardEnabled(app.buttons["task-mode-view"], timeout: 30)
-        XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
-        XCTAssertTrue(app.staticTexts["Task147 inbox draft"].exists)
-        boardTap(app, "task-mode-edit")
+        revealPagedElement(app, app.buttons["task-more-fields"], in: app.scrollViews["task-editor-scroll"], requireHittable: false)
+        boardTap(app, "task-more-fields"); expectMoreFields(app, "Expand")
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-for-later")
+        app.terminate(); app.launch()
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        expectMoreFields(app, "Expand")
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task147 inbox draft")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
-        app.terminate(); app.launch(); task147Open(app, inbox: true, tab: "edit")
+        app.terminate(); app.launch(); task147Open(app, inbox: true)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task147 inbox")
         boardTap(app, "task-view-close"); app.terminate()
     }
@@ -4440,11 +4402,11 @@ final class FoundationUITests: XCTestCase {
     func testTaskOpeningModeExplicitEditOverridesPreview() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
-        app.launch(); task147Mode(app, "preview"); task147LeaveSettings(app)
-        task147Open(app, inbox: true, tab: "view")
+        app.launch(); task147Open(app, inbox: true)
+        revealPagedElement(app, app.buttons["task-more-fields"], in: app.scrollViews["task-editor-scroll"])
+        boardTap(app, "task-more-fields"); expectMoreFields(app, "Expand")
         taskMoreTap(app, "task-duplicate")
-        expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: app.buttons["task-mode-edit"])
-        waitForExpectations(timeout: 30)
+        expectMoreFields(app, "Collapse")
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task147 inbox")
         boardTap(app, "task-view-close"); app.terminate()
     }
@@ -4608,17 +4570,13 @@ final class FoundationUITests: XCTestCase {
     private func beginTaskPromotion(_ app: XCUIApplication, editNotes: Bool) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("id:task139-task\n")
-        boardTap(app, "search-task-task139-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task139-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" project")
         XCTAssertEqual(title.value as? String, "Task139 saved task project")
         if editNotes {
             let scroll = app.scrollViews["task-editor-scroll"]
-            let note = app.textViews["task-editor-note"]
-            if !note.exists {
-                let details = app.buttons["task-editor-section-details"]
-                revealPagedElement(app, details, in: scroll); details.tap()
-            }
+            let note = taskNoteInput(app)
             revealPagedElement(app, note, in: scroll)
             note.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.9)).tap(); note.typeText(" unsaved")
             XCTAssertTrue((note.value as? String ?? "").contains("unsaved"))
@@ -4640,7 +4598,7 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("id:task139-task\n")
-        boardTap(app, "search-task-task139-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task139-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         taskMoreTap(app, "task-promote")
@@ -4677,7 +4635,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["project-detail-title"].label, "Task139 saved task project")
         let task = app.buttons["task-title-task139-task"]
         revealPagedElement(app, task, in: app.scrollViews["project-detail-scroll"])
-        boardEnabled(task); task.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(task); task.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"])
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task139 saved task")
         boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
@@ -4715,7 +4673,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         boardTap(app, "search-open"); let query = app.textFields["search-input"]; boardEnabled(query)
         query.tap(); query.typeText("id:task139-task\n")
-        boardTap(app, "search-task-task139-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task139-task"); showTaskForm(app)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task139 saved task")
         boardTap(app, "task-view-close"); boardEnabled(app.textFields["search-input"]); app.terminate()
     }
@@ -4796,7 +4754,7 @@ final class FoundationUITests: XCTestCase {
     private func beginTaskSkip(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task138 scheduled")
-        boardTap(app, "search-task-task138-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task138-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task138 scheduled task draft")
@@ -4811,7 +4769,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.textFields["search-input"], timeout: 30)
         let child = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND identifier != %@", "search-task-", "search-task-task138-task")).firstMatch
         boardEnabled(child, timeout: 30); XCTAssertTrue(child.label.contains("Task138 scheduled task draft"))
-        let childID = child.identifier; child.tap(); boardTap(app, "task-mode-edit")
+        let childID = child.identifier; child.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"])
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task138 scheduled task draft")
         editorRowValue(app, "status", equals: "Next")
@@ -4848,7 +4806,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(138, recurring: true))]
         app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task138 scheduled")
-        boardTap(app, "search-task-task138-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task138-task"); showTaskForm(app)
         editorRowPick(app, "status", "reference")
         boardEnabled(app.buttons["task-reference-convert-to-action"])
         taskMoreTap(app, "task-skip-occurrence")
@@ -4877,7 +4835,7 @@ final class FoundationUITests: XCTestCase {
     private func beginTaskDelete(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task135 scheduled")
-        boardTap(app, "search-task-task135-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task135-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" unsaved")
         XCTAssertEqual(title.value as? String, "Task135 scheduled task unsaved")
@@ -4891,7 +4849,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(undo.frame.width, 43.99); XCTAssertGreaterThanOrEqual(undo.frame.height, 43.99)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Delete Undo"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "task-delete-undo")
-        boardTap(app, "search-task-task135-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task135-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task135 scheduled task")
         editorRowValue(app, "status", equals: "Next")
@@ -4963,7 +4921,7 @@ final class FoundationUITests: XCTestCase {
     private func beginTaskCancellation(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task133 scheduled")
-        boardTap(app, "search-task-task133-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task133-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task133 scheduled task draft")
@@ -4978,7 +4936,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.buttons["task-cancel-undo"].frame.height, 44)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task cancellation Undo"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "task-cancel-undo")
-        boardTap(app, "search-task-task133-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task133-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task133 scheduled task draft")
         editorRowValue(app, "status", equals: "Next")
@@ -5032,9 +4990,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["search-open"], timeout: 30)
         boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task132 scheduled")
-        boardTap(app, "search-task-task132-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task132-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task132 scheduled task draft")
         taskMoreTap(app, "task-duplicate")
     }
@@ -5042,9 +5000,10 @@ final class FoundationUITests: XCTestCase {
     private func taskDuplicateFlow(seed: String) {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); startTaskDuplicate(app)
-        boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
-        let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        XCTAssertEqual(title.value as? String, "Task132 scheduled task")
+        let title = app.textFields["task-editor-title"]
+        expectation(for: NSPredicate(format: "value == %@", "Task132 scheduled task"), evaluatedWith: title)
+        waitForExpectations(timeout: 30)
+        showTaskForm(app)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task Duplicate"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "task-view-close")
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
@@ -5074,7 +5033,7 @@ final class FoundationUITests: XCTestCase {
         let app = taskDuplicateFailureApp(failures: 1)
         app.launch(); startTaskDuplicate(app); boardEnabled(app.buttons["task-view-retry"], timeout: 30); app.terminate()
         clearFailCommit(app)
-        app.launch(); boardEnabled(app.buttons["task-mode-edit"], timeout: 30); boardTap(app, "task-mode-edit")
+        app.launch(); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task132 scheduled task")
         boardTap(app, "task-view-close")
@@ -5100,7 +5059,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "search-task-task131-task")
         openTaskShareSheet(app)
         app.buttons.matching(NSPredicate(format: "identifier == %@", "header.closeButton")).firstMatch.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" draft")
         XCTAssertEqual(title.value as? String, "Task131 scheduled task draft")
@@ -5357,7 +5316,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["saved-search-back"])
             XCTAssertEqual(app.staticTexts["saved-search-title"].label, title)
         }
-        boardTap(app, "task-title-task128-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "task-title-task128-task"); showTaskForm(app)
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Discarded Task128")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         boardTap(app, "saved-search-back"); boardEnabled(app.buttons["search-save-open"])
@@ -5445,7 +5404,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(app.staticTexts["saved-search-query"].label, "Task127")
         }
         open()
-        boardTap(app, "task-title-task127-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "task-title-task127-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         replaceProjectNotesText(title, with: "Task127 discarded edit")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
@@ -5517,14 +5476,6 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskPreviewMetadataNavigationLargestText() {
         taskPreviewMetadataNavigation()
-    }
-
-    func testTaskPreviewMetadataReturnDoesNotCycle() {
-        taskPreviewMetadataNavigation(roundTrip: true)
-    }
-
-    func testTaskPreviewMetadataInverseReturnDoesNotCycle() {
-        taskPreviewMetadataNavigation(roundTrip: true, contextsFirst: true)
     }
 
     func testProjectAddTaskButtonSavesNextActionInProject() {
@@ -5642,7 +5593,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         XCTAssertEqual(title.label, "Task1600 Project")
         let row = app.scrollViews["project-detail-scroll"].buttons[task]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         editorRowValue(app, "status", equals: "Next")
         boardTap(app, "task-view-close")
@@ -5653,22 +5604,26 @@ final class FoundationUITests: XCTestCase {
     private func taskPreviewMetadataSeed() -> String {
         seedDocument(tasks: [seedTask("task126-task", "Task126 source task", status: "next",
                                       ["projectId": "task126-source", "contexts": ["@a"], "tags": ["#b"]])],
-                     projects: [seedProject("task126-source", "Task126 Source")])
+                     projects: [seedProject("task126-source", "Task126 Source", status: "archived")])
     }
 
-    private func taskPreviewMetadataNavigation(roundTrip: Bool = false, contextsFirst: Bool = false) {
+    private func taskPreviewMetadataNavigation() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskPreviewMetadataSeed())]
         func project() {
             app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-            boardTap(app, "project-open-task126-source")
+            let group = app.buttons["projects-section-archived"]
+            revealPagedElement(app, group, in: app.scrollViews["projects-scroll"])
+            if group.value as? String == "Expand" { group.tap() }
+            let open = app.buttons["project-open-task126-source"]
+            revealPagedElement(app, open, in: app.scrollViews["projects-scroll"]); boardEnabled(open); open.tap()
         }
         func source() {
             let row = app.buttons["task-title-task126-task"]
             revealPagedElement(app, row, in: app.scrollViews["project-detail-scroll"])
             boardEnabled(row); row.tap(); boardEnabled(app.buttons["task-view-close"])
-            if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
+            XCTAssertTrue(app.staticTexts["task-view-readonly-hint"].waitForExistence(timeout: 15))
         }
         func follow(_ id: String) {
             let button = app.buttons[id]
@@ -5688,11 +5643,6 @@ final class FoundationUITests: XCTestCase {
             }
         }
         project()
-        if contextsFirst {
-            boardTap(app, "project-back")
-            boardTap(app, "tab-menu"); boardTap(app, "menu-contexts")
-            boardTap(app, "task-project-task126-task-task126-source")
-        }
         source(); follow("task-view-project-open")
         boardEnabled(app.buttons["project-back"])
         XCTAssertTrue(app.staticTexts["Task126 Source"].exists)
@@ -5700,19 +5650,6 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["contexts-back"])
         expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["contexts-chip-@a"])
         waitForExpectations(timeout: 15)
-        if roundTrip {
-            let task = app.buttons["task-title-task126-task"]
-            revealPagedElement(app, task, in: app.scrollViews.containing(.button, identifier: "task-title-task126-task").firstMatch)
-            boardEnabled(task); task.tap(); boardEnabled(app.buttons["task-view-close"])
-            if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
-            follow("task-view-project-open")
-            boardEnabled(app.buttons["project-back"]); boardTap(app, "project-back")
-            if contextsFirst {
-                boardEnabled(app.buttons["contexts-back"]); boardTap(app, "contexts-back")
-            }
-            boardEnabled(app.buttons["project-open-task126-source"])
-            app.terminate(); return
-        }
         boardTap(app, "contexts-back"); boardEnabled(app.buttons["project-back"])
         source(); follow("task-view-tags-0")
         boardEnabled(app.buttons["contexts-back"])
@@ -5721,19 +5658,82 @@ final class FoundationUITests: XCTestCase {
         let selection = XCTAttachment(screenshot: app.screenshot())
         selection.name = "Task tag opens selected Contexts filter"; selection.lifetime = .keepAlways; add(selection)
         boardTap(app, "contexts-back"); boardEnabled(app.buttons["project-back"])
-        app.terminate(); project(); source()
-        boardTap(app, "task-mode-edit")
-        let title = app.textFields["task-editor-title"]
-        replaceProjectNotesText(title, with: "Task126 unsaved title")
-        boardTap(app, "task-mode-view"); follow("task-view-contexts-0")
-        let error = app.staticTexts["task-reference-error"]
-        revealPagedElement(app, error, in: app.scrollViews["task-editor-scroll"])
-        XCTAssertTrue(error.exists)
-        boardTap(app, "task-mode-edit")
-        revealPagedElement(app, title, in: app.scrollViews["task-editor-scroll"])
-        XCTAssertEqual(title.value as? String, "Task126 unsaved title")
-        boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
-        boardEnabled(app.buttons["project-back"]); app.terminate()
+        app.terminate()
+    }
+
+    func testTaskScreenLongPressOpensProjectAndContext() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task1562-open", "Task1562 open source", status: "next", ["projectId": "task1562-project", "contexts": ["@a"]])],
+            projects: [seedProject("task1562-project", "Task1562 Project")]))]
+        app.launch(); defer { app.terminate() }
+        func source() {
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects"); boardTap(app, "project-open-task1562-project")
+            let row = app.buttons["task-title-task1562-open"]
+            revealPagedElement(app, row, in: app.scrollViews["project-detail-scroll"])
+            boardEnabled(row); row.tap(); boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        }
+        func longPressOpen(_ id: String, _ item: String) {
+            let control = app.buttons[id]
+            revealPagedElement(app, control, in: app.scrollViews["task-editor-scroll"])
+            boardEnabled(control); control.press(forDuration: 1.0)
+            boardTap(app, item)
+        }
+        source()
+        longPressOpen("task-editor-destination", "task-field-open-project")
+        boardEnabled(app.buttons["project-back"])
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
+        boardTap(app, "project-back")
+        source()
+        longPressOpen("task-contexts-quick-@a", "task-field-open-contexts")
+        boardEnabled(app.buttons["contexts-back"])
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["contexts-chip-@a"])
+        waitForExpectations(timeout: 15)
+    }
+
+    func testTaskPreviewMetadataReturnDoesNotCycle() {
+        taskScreenLongPressRoundTrip(contextsFirst: false)
+    }
+
+    func testTaskPreviewMetadataInverseReturnDoesNotCycle() {
+        taskScreenLongPressRoundTrip(contextsFirst: true)
+    }
+
+    private func taskScreenLongPressRoundTrip(contextsFirst: Bool) {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            tasks: [seedTask("task126-task", "Task126 source task", status: "next", ["projectId": "task126-source", "contexts": ["@a"]])],
+            projects: [seedProject("task126-source", "Task126 Source")]))]
+        app.launch(); defer { app.terminate() }
+        func longPressOpen(_ id: String, _ item: String) {
+            let control = app.buttons[id]
+            revealPagedElement(app, control, in: app.scrollViews["task-editor-scroll"])
+            boardEnabled(control); control.press(forDuration: 1.0)
+            boardTap(app, item)
+        }
+        func openTask() {
+            let task = app.buttons["task-title-task126-task"]
+            revealPagedElement(app, task, in: app.scrollViews.containing(.button, identifier: "task-title-task126-task").firstMatch)
+            boardEnabled(task); task.tap(); boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects"); boardTap(app, "project-open-task126-source")
+        if contextsFirst {
+            boardTap(app, "project-back")
+            boardTap(app, "tab-menu"); boardTap(app, "menu-contexts")
+            boardTap(app, "task-project-task126-task-task126-source")
+        }
+        openTask(); longPressOpen("task-contexts-quick-@a", "task-field-open-contexts")
+        boardEnabled(app.buttons["contexts-back"])
+        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["contexts-chip-@a"])
+        waitForExpectations(timeout: 15)
+        openTask(); longPressOpen("task-editor-destination", "task-field-open-project")
+        boardEnabled(app.buttons["project-back"]); boardTap(app, "project-back")
+        if contextsFirst {
+            boardEnabled(app.buttons["contexts-back"]); boardTap(app, "contexts-back")
+        }
+        boardEnabled(app.buttons["project-open-task126-source"])
     }
 
     func testTaskChecklistInternalReferencesAndToggle() {
@@ -5767,7 +5767,6 @@ final class FoundationUITests: XCTestCase {
             let row = app.buttons["task-title-task125-task"]
             revealPagedElement(app, row, in: app.scrollViews["project-detail-scroll"])
             boardEnabled(row); row.tap(); boardEnabled(app.buttons["task-view-close"])
-            if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
         }
         func follow(_ title: String) {
             let link = app.links.matching(NSPredicate(format: "label == %@", title)).firstMatch
@@ -5788,8 +5787,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["task-view-close"].exists)
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].value as? String, linkedRowValue, "A link tap inside a checklist row must not tick the row")
         follow("Task125 linked task")
-        let destination = app.staticTexts["Task125 destination task"]
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task125 destination task"), evaluatedWith: destination)
+        let destination = app.textFields["task-editor-title"]
+        expectation(for: NSPredicate(format: "value == %@", "Task125 destination task"), evaluatedWith: destination)
         waitForExpectations(timeout: 20)
         boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
         source(); follow("Task125 linked project")
@@ -5803,20 +5802,18 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value != %@", originalValue ?? ""), evaluatedWith: toggle)
         waitForExpectations(timeout: 10)
         follow("Task125 linked task")
-        let error = app.staticTexts["task-reference-error"]
-        revealPagedElement(app, error, in: app.scrollViews["task-editor-scroll"])
-        XCTAssertTrue(error.exists)
-        XCTAssertNotEqual(toggle.value as? String, originalValue)
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Checklist link refuses an unsaved toggle"; shot.lifetime = .keepAlways; add(shot)
+        shot.name = "Checklist link on an unsaved toggle asks Save, Discard or Cancel"; shot.lifetime = .keepAlways; add(shot)
+        boardTap(app, "task-reference-leave-cancel")
+        XCTAssertNotEqual(toggle.value as? String, originalValue)
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         source(); follow("Task125 linked task")
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task125 destination task"), evaluatedWith: destination)
+        expectation(for: NSPredicate(format: "value == %@", "Task125 destination task"), evaluatedWith: destination)
         waitForExpectations(timeout: 20)
         boardTap(app, "task-view-close"); app.terminate()
     }
 
-    func testTaskPreviewInternalReferencesAndDraftRefusal() {
+    func testTaskPreviewInternalReferencesAndChangedDraftPrompt() {
         taskPreviewInternalReferences()
     }
 
@@ -5845,7 +5842,6 @@ final class FoundationUITests: XCTestCase {
             let row = app.buttons["task-title-task124-task"]
             revealPagedElement(app, row, in: app.scrollViews["project-detail-scroll"])
             boardEnabled(row); row.tap(); boardEnabled(app.buttons["task-view-close"])
-            if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
         }
         func follow(_ title: String) {
             let link = app.links.matching(NSPredicate(format: "label == %@", title)).firstMatch
@@ -5856,29 +5852,40 @@ final class FoundationUITests: XCTestCase {
         follow("Task124 self")
         XCTAssertTrue(app.buttons["task-view-close"].exists)
         follow("Task124 linked task")
-        let destination = app.staticTexts["Task124 destination task"]
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task124 destination task"), evaluatedWith: destination)
+        let destination = app.textFields["task-editor-title"]
+        expectation(for: NSPredicate(format: "value == %@", "Task124 destination task"), evaluatedWith: destination)
         waitForExpectations(timeout: 20)
         boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
         source(); follow("Task124 linked project")
         XCTAssertTrue(app.staticTexts["Task124 Target"].waitForExistence(timeout: 15))
         boardTap(app, "project-back"); boardEnabled(app.buttons["project-open-task124-source"])
         app.terminate(); project(); source()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         replaceProjectNotesText(title, with: "Task124 unsaved title")
-        boardTap(app, "task-mode-view"); follow("Task124 linked task")
-        XCTAssertTrue(app.staticTexts["task-reference-error"].waitForExistence(timeout: 10))
-        boardTap(app, "task-mode-edit")
+        follow("Task124 linked task")
+        let prompt = XCTAttachment(screenshot: app.screenshot())
+        prompt.name = "Task link on a changed draft asks Save, Discard or Cancel"; prompt.lifetime = .keepAlways; add(prompt)
+        boardTap(app, "task-reference-leave-cancel")
+        XCTAssertFalse(app.staticTexts["task-reference-error"].exists)
+        showTaskForm(app)
         revealPagedElement(app, title, in: app.scrollViews["task-editor-scroll"])
         XCTAssertEqual(title.value as? String, "Task124 unsaved title")
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Task preview link retains unsaved edits"; shot.lifetime = .keepAlways; add(shot)
-        boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
-        source(); follow("Task124 linked task")
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "Task124 destination task"), evaluatedWith: destination)
+        follow("Task124 linked task")
+        boardTap(app, "task-reference-leave-discard")
+        expectation(for: NSPredicate(format: "value == %@", "Task124 destination task"), evaluatedWith: destination)
         waitForExpectations(timeout: 20)
-        boardTap(app, "task-view-close"); app.terminate()
+        boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Task124 unsaved title")).firstMatch.exists)
+        source(); showTaskForm(app)
+        replaceProjectNotesText(title, with: "Task124 saved title")
+        follow("Task124 linked task")
+        boardTap(app, "task-reference-leave-save")
+        expectation(for: NSPredicate(format: "value == %@", "Task124 destination task"), evaluatedWith: destination)
+        waitForExpectations(timeout: 20)
+        boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Task124 saved title")).firstMatch.waitForExistence(timeout: 10))
+        app.terminate()
     }
 
     func testProjectNotesInternalReferencesAndColdRead() {
@@ -5933,7 +5940,7 @@ final class FoundationUITests: XCTestCase {
         projects(); notes()
         follow("Task123 heading task")
         boardEnabled(app.buttons["task-view-close"])
-        XCTAssertTrue(app.staticTexts["Task123 target task"].exists)
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task123 target task")
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["project-back"])
         follow("Task123 self")
@@ -6619,12 +6626,12 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, task, in: app.scrollViews["project-detail-scroll"])
             boardEnabled(task); task.tap()
             boardEnabled(app.buttons["task-view-close"], timeout: 30)
-            XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+            XCTAssertFalse(app.buttons["task-more-fields"].exists)
             XCTAssertFalse(app.textFields["task-editor-title"].exists)
         } else {
             boardTap(app, "tab-inbox")
             let task = app.buttons["task-title-task284-audio"]
-            boardEnabled(task, timeout: 30); task.tap(); boardTap(app, "task-mode-edit")
+            boardEnabled(task, timeout: 30); task.tap(); showTaskForm(app)
         }
         return app
     }
@@ -6633,11 +6640,7 @@ final class FoundationUITests: XCTestCase {
         let attachment = readonly ? "75be01f4-c435-44f5-9cc4-bc1ace6a830c"
             : corrupt ? "117e2469-ffab-44f4-ae47-e782bb734c3d" : "11b005fb-a1b6-4df1-a1f0-5d62f4600bb4"
         let scroll = app.scrollViews["task-editor-scroll"]
-        if !readonly {
-            let details = app.buttons["task-editor-section-details"]
-            revealPagedElement(app, details, in: scroll, outerEdge: true)
-            if details.value as? String == "Expand" { details.tap() }
-        }
+        if !readonly { showTaskForm(app) }
         let open = app.buttons[(readonly ? "task-view-attachment-open-" : "task-attachment-open-") + attachment]
         revealPagedElement(app, open, in: scroll, outerEdge: true)
         boardEnabled(open); open.tap()
@@ -6767,7 +6770,7 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Archived readonly Task audio has working playback controls"; shot.lifetime = .keepAlways; add(shot)
         task284ClosePlayer(app)
-        XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+        XCTAssertFalse(app.buttons["task-more-fields"].exists)
         XCTAssertFalse(app.textFields["task-editor-title"].exists)
         boardTap(app, "task-view-close"); boardTap(app, "project-back")
         app.terminate()
@@ -6786,7 +6789,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task120Seed())]
         app.launch()
         boardEnabled(app.buttons["Task120 Links"], timeout: 30)
-        app.buttons["Task120 Links"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Task120 Links"].tap(); showTaskForm(app)
         return app
     }
 
@@ -6797,7 +6800,7 @@ final class FoundationUITests: XCTestCase {
         shot.name = "Task URL opened in Safari"; shot.lifetime = .keepAlways; add(shot)
         if returnToApp {
             app.activate()
-            boardEnabled(app.buttons["task-editor-save"], timeout: 20)
+            boardEnabled(app.buttons["task-view-close"], timeout: 20)
         }
     }
 
@@ -6821,15 +6824,9 @@ final class FoundationUITests: XCTestCase {
         task120DismissAlert(app, containing: "Could not open")
         let file = app.buttons["task-attachment-open-task120-file"]
         revealTask119(app, file); XCTAssertTrue(file.exists)
-        boardTap(app, "task-mode-view")
-        let desktop = app.buttons["task-view-attachment-open-task120-desktop"]
+        let desktop = app.buttons["task-attachment-open-task120-desktop"]
         revealTask119(app, desktop); desktop.tap()
         task120DismissAlert(app, containing: "another device")
-        let preview = app.buttons["task-view-attachment-open-task120-web"]
-        revealTask119(app, preview); preview.tap()
-        task120Browser(app, returnToApp: true)
-        let viewFile = app.buttons["task-view-attachment-open-task120-file"]
-        revealTask119(app, viewFile); XCTAssertTrue(viewFile.exists)
         boardTap(app, "task-view-close")
         XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         app.terminate()
@@ -6870,12 +6867,10 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Attachment picker draft")
         boardTap(app, "capture-save")
         let row = app.buttons["Attachment picker draft"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Attachment picker preserved")
         let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { boardTap(app, "task-editor-section-details") }
+        showTaskForm(app)
         let add = app.buttons["task-attachment-add-file"]
         revealPagedElement(app, add, in: scroll, outerEdge: true)
         boardEnabled(add); XCTAssertEqual(add.label, "Add file")
@@ -6908,12 +6903,10 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Photo picker draft")
         boardTap(app, "capture-save")
         let row = app.buttons["Photo picker draft"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Photo picker preserved")
         let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { boardTap(app, "task-editor-section-details") }
+        showTaskForm(app)
         let rows = app.otherElements.matching(NSPredicate(format: "identifier BEGINSWITH %@", "task-attachment-row-"))
         XCTAssertEqual(rows.count, 0)
         let add = app.buttons["task-attachment-add-photo"]
@@ -6952,12 +6945,10 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Attachment discard original")
         boardTap(app, "capture-save")
         let row = app.buttons["Attachment discard original"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Attachment discard unsaved")
         let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { boardTap(app, "task-editor-section-details") }
+        showTaskForm(app)
         let add = app.buttons["task-attachment-add-file"]
         revealPagedElement(app, add, in: scroll, outerEdge: true)
         boardEnabled(add); add.tap()
@@ -6989,7 +6980,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(gate.exists)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         XCTAssertFalse(app.buttons["Attachment discard unsaved"].exists)
-        row.tap(); boardTap(app, "task-mode-edit")
+        row.tap(); showTaskForm(app)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Attachment discard original")
         boardTap(app, "task-view-close")
         XCTAssertFalse(app.buttons["task-editor-discard"].exists)
@@ -7008,11 +6999,9 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture); capture.tap(); capture.typeText("Owned checkpoint")
         boardTap(app, "capture-save")
         boardEnabled(app.buttons["Owned checkpoint"], timeout: 30)
-        app.buttons["Owned checkpoint"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Owned checkpoint"].tap(); showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { boardTap(app, "task-editor-section-details") }
+        showTaskForm(app)
         let add = app.buttons["task-attachment-add-file"]
         revealPagedElement(app, add, in: scroll, outerEdge: true)
         boardEnabled(add); XCTAssertEqual(add.label, "Add file"); add.tap()
@@ -7083,7 +7072,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task119Seed())]
         app.launch()
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
-        app.buttons["Task119 Links"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Task119 Links"].tap(); showTaskForm(app)
         return app
     }
 
@@ -7109,6 +7098,7 @@ final class FoundationUITests: XCTestCase {
     func testTaskAttachmentLinksCombinedSaveAndRestart() {
         let app = openTask119()
         replaceProjectNotesText(app.textFields["task-editor-title"], with: "Task119 Saved")
+        openChecklistEditor(app)
         let checklist = app.textFields["task-checklist-input-0"]
         revealTask119(app, checklist)
         replaceProjectNotesText(checklist, with: "Task119 checklist")
@@ -7131,7 +7121,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["Task119 Saved"], timeout: 30)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["Task119 Saved"], timeout: 30)
-        app.buttons["Task119 Saved"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Task119 Saved"].tap(); showTaskForm(app)
         revealTask119(app, app.buttons["task-attachment-add-link"])
         XCTAssertTrue(task119LinkTitle(app, "Guide").exists)
         XCTAssertTrue(task119LinkTitle(app, "Second").exists)
@@ -7166,7 +7156,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["Task119 Links"], timeout: 30)
-        app.buttons["Task119 Links"].tap(); boardTap(app, "task-mode-edit")
+        app.buttons["Task119 Links"].tap(); showTaskForm(app)
         revealTask119(app, app.buttons["task-attachment-add-link"])
         XCTAssertTrue(task119LinkTitle(app, "Edited guide").exists)
         XCTAssertFalse(app.buttons["task-attachment-remove-task119-remove"].exists)
@@ -7212,12 +7202,12 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         boardEnabled(app.buttons["Task118 Direction"], timeout: 30)
         app.buttons["Task118 Direction"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         let title = app.textFields["task-editor-title"]
         let note = app.textViews["task-editor-note"]
         func reveal(_ field: XCUIElement) {
-
+            if field === note, !note.exists { _ = taskNoteInput(app) }
             for _ in 0..<25 {
                 let viewport = scroll.frame.intersection(app.frame)
                 let bottom = app.keyboards.firstMatch.exists ? app.keyboards.firstMatch.frame.minY : viewport.maxY
@@ -7265,7 +7255,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons[expectedTitle], timeout: 30)
         app.terminate(); app.launch()
         boardEnabled(app.buttons[expectedTitle], timeout: 30)
-        app.buttons[expectedTitle].tap(); boardTap(app, "task-mode-edit")
+        app.buttons[expectedTitle].tap(); showTaskForm(app)
         XCTAssertEqual(title.value as? String, expectedTitle)
         if save {
             capture("Saved Latin title with Arabic Notes after restart")
@@ -7304,7 +7294,7 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         boardEnabled(app.buttons["Task117 Person"], timeout: 30)
         app.buttons["Task117 Person"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
@@ -7379,7 +7369,7 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         boardEnabled(app.buttons["Task116 Recovery"], timeout: 30)
         app.buttons["Task116 Recovery"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
@@ -7431,7 +7421,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["Task116 External"], timeout: 30)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         app.buttons["Task116 External"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Task116 External")
         boardTap(app, "task-view-close")
         XCTAssertFalse(app.buttons["task-editor-discard"].exists)
@@ -7452,7 +7442,7 @@ final class FoundationUITests: XCTestCase {
             throw XCTSkip("Requires isolated Task116 Recovery inbox fixture")
         }
         app.buttons["Task116 Recovery"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
@@ -7480,7 +7470,7 @@ final class FoundationUITests: XCTestCase {
             throw XCTSkip("Requires isolated Task116 Recovery inbox fixture")
         }
         app.buttons["Task116 Recovery"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
@@ -7512,17 +7502,11 @@ final class FoundationUITests: XCTestCase {
             throw XCTSkip("Requires isolated Task116 Compound inbox fixture")
         }
         app.buttons["Task116 Compound"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         func field(_ identifier: String, section: String? = nil) -> XCUIElement {
-            if let section {
-                let header = app.buttons["task-editor-section-" + section]
-                boardEnabled(header)
-                if header.value as? String == "Expand" {
-                    revealPagedElement(app, header, in: scroll, outerEdge: true)
-                    header.tap()
-                }
-            }
+            if section != nil { showTaskForm(app) }
+            if identifier.hasPrefix("task-checklist-") { openChecklistEditor(app) }
             let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
             boardEnabled(element)
             revealPagedElement(app, element, in: scroll, outerEdge: true)
@@ -7546,7 +7530,7 @@ final class FoundationUITests: XCTestCase {
         let minutes = field("task-editor-timeSpent-input", section: "organization")
         minutes.tap(); minutes.typeText("41")
         XCTAssertEqual(minutes.value as? String, "41")
-        if app.keyboards.firstMatch.exists { boardTap(app, "task-mode-edit") }
+        taskEndEditing(app)
         let checklist = field("task-checklist-input-0", section: "details")
         checklist.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
         if !app.keyboards.firstMatch.waitForExistence(timeout: 3) { checklist.tap() }
@@ -7557,7 +7541,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(context.value as? String, "ctxraw")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 15)
         app.terminate(); app.launch()
-        boardEnabled(app.buttons["task-mode-edit"], timeout: 30)
+        showTaskForm(app)
         XCTAssertEqual(field("task-editor-title").value as? String, "Task116 Compound draft")
         XCTAssertEqual(field("task-editor-contexts", section: "organization").value as? String, "ctxraw")
         XCTAssertEqual(field("task-editor-timeEstimate-input", section: "organization").value as? String, "2h3")
@@ -7582,14 +7566,8 @@ final class FoundationUITests: XCTestCase {
             throw XCTSkip("Requires isolated Task116 Resolver inbox fixture")
         }
         app.buttons["Task116 Resolver"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let header = app.buttons["task-editor-section-organization"]
-        boardEnabled(header)
-        if header.value as? String == "Expand" {
-            revealPagedElement(app, header, in: scroll, outerEdge: true)
-            header.tap()
-        }
         let context = app.textFields["task-editor-contexts"]
         boardEnabled(context)
         revealPagedElement(app, context, in: scroll, outerEdge: true)
@@ -7647,7 +7625,6 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library]
         print("Paged checklist isolated library: " + library)
         app.launch()
-        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         let task = app.buttons["Paged checklist fixture"]
         guard task.waitForExistence(timeout: 5) else {
@@ -7697,7 +7674,6 @@ final class FoundationUITests: XCTestCase {
         let library = seedLibrary(app, seedDocument(tasks: [seedTask("hide-done-checklist", "Hide done fixture", ["checklist": checklist])]))
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
-        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         let task = app.buttons["Hide done fixture"]
         boardEnabled(task)
@@ -7752,7 +7728,6 @@ final class FoundationUITests: XCTestCase {
         ]))
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
-        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         func input(_ index: Int) -> XCUIElement { app.textFields["task-checklist-input-\(index)"] }
         func expectFocus(_ field: XCUIElement, _ message: String) {
@@ -7765,16 +7740,20 @@ final class FoundationUITests: XCTestCase {
         let empty = app.buttons["Pack for the trip"]
         boardEnabled(empty)
         empty.tap()
+        let append = app.textFields["task-view-checklist-append"]
         taskMoreTap(app, "task-checklist-reveal")
-        expectFocus(input(0), "Checklist… on a task with no checklist focuses a new first item")
-        input(0).typeText("Passport\n")
-        expectFocus(input(1), "Return starts the next item")
-        input(1).typeText("Charger")
+        expectFocus(append, "Checklist… on a task with no checklist focuses + Add Item")
+        append.typeText("Passport\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-0"])
+        expectFocus(append, "Return keeps + Add Item focused for the next item")
+        append.typeText("Charger\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-1"])
         let added = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); added.name = "1692 checklist from the menu"; added.lifetime = .keepAlways; add(added)
         boardTap(app, "task-editor-save")
         boardEnabled(empty)
         empty.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
+        openChecklistEditor(app)
         boardEnabled(input(1))
         XCTAssertEqual(input(0).value as? String, "Passport")
         XCTAssertEqual(input(1).value as? String, "Charger")
@@ -7784,8 +7763,8 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(full)
         full.tap()
         taskMoreTap(app, "task-checklist-reveal")
-        expectFocus(input(1), "Checklist… on a task with a checklist focuses a new item after the last one")
-        XCTAssertEqual(input(0).value as? String, "Milk")
+        expectFocus(append, "Checklist… on a task with a checklist focuses + Add Item after the last one")
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].label, "Milk")
         let appended = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
     }
 
@@ -7794,7 +7773,6 @@ final class FoundationUITests: XCTestCase {
         let library = seedLibrary(app, seedDocument(tasks: [seedTask("preview-add-empty", "Pack for the trip")]))
         app.launchArguments = ["--native-ui-test-library", library]
         app.launch()
-        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         let row = app.buttons["Pack for the trip"]
         boardEnabled(row)
@@ -7839,22 +7817,23 @@ final class FoundationUITests: XCTestCase {
 
         boardEnabled(app.buttons["Reference checklist"])
         app.buttons["Reference checklist"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         func editorTap(_ id: String) {
             revealPagedElement(app, app.buttons[id], in: scroll)
             boardTap(app, id)
         }
         func showChecklist() {
-            if !app.buttons["task-checklist-add"].exists { editorTap("task-editor-section-details") }
+            openChecklistEditor(app)
             revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll)
         }
-        showChecklist()
-        editorTap("task-checklist-add")
-        boardEnabled(app.textFields["task-checklist-input-0"])
-        app.typeText("Reference first\n")
-        boardEnabled(app.textFields["task-checklist-input-1"])
-        app.typeText("Reference second")
+        let append = app.textFields["task-view-checklist-append"]
+        revealPagedElement(app, append, in: scroll)
+        boardEnabled(append); append.tap()
+        append.typeText("Reference first\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-0"])
+        append.typeText("Reference second\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-1"])
         boardTap(app, "task-editor-save")
         boardEnabled(app.buttons["inbox-process-primary"])
         boardTap(app, "inbox-process-primary")
@@ -7864,7 +7843,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["process-inbox-close"])
         boardTap(app, "process-inbox-close")
         openReference()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         boardEnabled(app.buttons["task-checklist-toggle-0"])
         boardEnabled(app.buttons["task-checklist-toggle-1"])
@@ -7872,12 +7851,12 @@ final class FoundationUITests: XCTestCase {
         editorTap("task-checklist-toggle-0")
         boardEnabled(app.buttons["task-editor-save"])
         XCTAssertEqual(app.buttons["task-checklist-toggle-0"].value as? String, "Done")
-        boardTap(app, "task-mode-view")
+        editorTap("task-checklist-done")
         boardEnabled(app.buttons["task-view-checklist-toggle-0"])
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].value as? String, "Done")
         editorTap("task-view-checklist-toggle-1")
         boardEnabled(app.textFields["task-view-checklist-append"])
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         editorTap("task-checklist-add")
         boardEnabled(app.textFields["task-checklist-input-2"])
@@ -7891,7 +7870,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].value as? String, "Done")
         boardEnabled(app.buttons["task-view-checklist-toggle-1"])
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-1"].value as? String, "Done")
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         for (index, expected) in ["Reference first", "Reference second", "Reference third"].enumerated() {
             let field = app.textFields["task-checklist-input-\(index)"]
@@ -7908,7 +7887,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         openReference()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         for index in 0..<3 {
             revealPagedElement(app, app.buttons["task-checklist-toggle-\(index)"], in: scroll)
@@ -7931,7 +7910,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "capture-save")
         boardEnabled(app.buttons["Checklist original"])
         app.buttons["Checklist original"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         func editorTap(_ id: String) {
             revealPagedElement(app, app.buttons[id], in: scroll)
@@ -7960,38 +7939,30 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(input(index).value as? String, title)
         }
         func showChecklist() {
-            if !app.buttons["task-checklist-add"].exists {
-                let details = app.buttons["task-editor-section-details"]
-                revealPagedElement(app, details, in: scroll)
-                let tapFrame = details.frame
-                boardTap(app, "task-editor-section-details")
-                XCTAssertTrue(app.buttons["task-checklist-add"].waitForExistence(timeout: 5),
-                              "One Details tap opens the section: tapFrame=\(tapFrame) app=\(app.frame) value=\(String(describing: details.value))")
-            }
+            openChecklistEditor(app)
             revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll)
         }
+        let append = app.textFields["task-view-checklist-append"]
+        revealPagedElement(app, append, in: scroll)
+        append.tap(); append.typeText("First action\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-0"])
         showChecklist()
+        XCTAssertEqual(input(0).value as? String, "First action")
         editorTap("task-checklist-add")
-        assertFocusedRowVisible(0)
-        setItem(0, "First action")
-        input(0).typeText("\n")
         boardEnabled(input(1))
         assertFocusedRowVisible(1)
-
-        input(1).typeText("Second action")
-        XCTAssertEqual(input(1).value as? String, "Second action")
+        setItem(1, "Second action")
         editorTap("task-checklist-toggle-0")
         editorTap("task-checklist-reorder")
         editorTap("task-checklist-down-0")
         editorTap("task-checklist-reorder")
         XCTAssertEqual(input(0).value as? String, "Second action")
         XCTAssertEqual(input(1).value as? String, "First action")
-        boardTap(app, "task-mode-view")
-        let append = app.textFields["task-view-checklist-append"]
+        editorTap("task-checklist-done")
         revealPagedElement(app, append, in: scroll)
         append.tap(); append.typeText("Third action\n")
         boardEnabled(app.buttons["task-view-checklist-toggle-2"])
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         func revealTitle() {
 
@@ -8009,7 +7980,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["Checklist saved"], timeout: 30)
         app.buttons["Checklist saved"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         XCTAssertEqual(input(0).value as? String, "Second action")
         XCTAssertEqual(input(1).value as? String, "First action")
@@ -8032,7 +8003,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["Checklist saved"], timeout: 30)
         app.buttons["Checklist saved"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         XCTAssertEqual(input(2).value as? String, "Third action")
         XCTAssertFalse(input(3).exists)
@@ -8053,7 +8024,7 @@ final class FoundationUITests: XCTestCase {
         let doneRow = app.collectionViews["done-scroll"].buttons["Checklist saved"]
         boardEnabled(doneRow)
         doneRow.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
 
         editorTap("task-checklist-reset")
@@ -8077,7 +8048,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "capture-save")
         boardEnabled(app.buttons["Reset crash saved"])
         app.buttons["Reset crash saved"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         func input(_ index: Int) -> XCUIElement { app.textFields["task-checklist-input-\(index)"] }
@@ -8086,7 +8057,7 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, id)
         }
         func showChecklist() {
-            if !app.buttons["task-checklist-add"].exists { editorTap("task-editor-section-details") }
+            openChecklistEditor(app)
             revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll)
         }
         func revealTitle() {
@@ -8097,15 +8068,13 @@ final class FoundationUITests: XCTestCase {
             }
             revealPagedElement(app, title, in: scroll)
         }
+        addFirstChecklistItem(app, "First action")
         showChecklist()
-        editorTap("task-checklist-add")
-        revealPagedElement(app, input(0), in: scroll)
-        app.typeText("First action")
         editorTap("task-checklist-toggle-0")
         boardTap(app, "task-editor-save")
         boardEnabled(app.buttons["Reset crash saved"])
         app.buttons["Reset crash saved"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         XCTAssertEqual(app.buttons["task-checklist-toggle-0"].value as? String, "Done")
         revealTitle()
@@ -8132,7 +8101,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch()
         boardEnabled(app.buttons["Reset crash saved"], timeout: 30)
         app.buttons["Reset crash saved"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         showChecklist()
         XCTAssertEqual(input(0).value as? String, "First action")
         XCTAssertFalse(input(1).exists)
@@ -8483,8 +8452,8 @@ final class FoundationUITests: XCTestCase {
         let id = String(results.firstMatch.identifier.dropFirst("search-task-".count))
         XCTAssertNotNil(UUID(uuidString: id))
         results.firstMatch.tap()
-        let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
+        let viewTitle = app.textFields["task-editor-title"]
+        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title))
         boardTap(app, "task-view-close")
         boardTap(app, "search-complete-" + id)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["search-complete-" + id])
@@ -8580,8 +8549,8 @@ final class FoundationUITests: XCTestCase {
             let id = String(result.identifier.dropFirst("search-task-".count))
             XCTAssertNotNil(UUID(uuidString: id)); taskIDs.append(id)
             result.tap()
-            let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-            XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
+            let viewTitle = app.textFields["task-editor-title"]
+            XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title))
             boardTap(app, "task-view-close")
             boardTap(app, "search-complete-" + id)
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.buttons["search-complete-" + id])
@@ -8619,8 +8588,7 @@ final class FoundationUITests: XCTestCase {
         let scroll = app.scrollViews["board-scroll"]
         revealPagedElement(app, original, in: scroll)
         original.tap()
-        boardEnabled(app.buttons["task-mode-view"])
-        XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close")
         revealPagedElement(app, original, in: scroll)
 
@@ -8640,8 +8608,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(cards.count, 1)
         original.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).press(forDuration: 0.05,
             thenDragTo: original.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-        boardEnabled(app.buttons["task-mode-edit"])
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected, "RN Duplicate opens the copy in Edit")
         let input = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(input)
         XCTAssertTrue((input.value as? String ?? "").contains(title))
@@ -8656,8 +8622,7 @@ final class FoundationUITests: XCTestCase {
         let copyID = copy.identifier
         XCTAssertNotEqual(copyID, originalID)
         copy.tap()
-        boardEnabled(app.buttons["task-mode-view"])
-        XCTAssertTrue(app.buttons["task-mode-view"].isSelected, "An ordinary tap still opens View")
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close")
         revealPagedElement(app, copy, in: scroll)
         copy.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0.05,
@@ -8815,7 +8780,7 @@ final class FoundationUITests: XCTestCase {
         let scrolledRight = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in header.frame.minX > scrolled + 40 }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [scrolledRight], timeout: 10), .completed, "A rightward pan on a card scrolls the Board back")
         boardAssertSnapped(app, "after a rightward pan")
-        XCTAssertFalse(app.buttons["task-mode-edit"].exists, "The pan does not duplicate the card")
+        XCTAssertFalse(app.textFields["task-editor-title"].exists, "The pan does not duplicate the card")
         XCTAssertFalse(app.buttons["task-view-close"].exists)
         XCTAssertEqual(boardCounts(app), counts)
 
@@ -8873,7 +8838,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [placed], timeout: 20), .completed, step)
         XCTAssertEqual(boardCounts(app), counts, step + ": no other column changes")
         XCTAssertFalse(app.buttons["task-view-close"].exists)
-        XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+        XCTAssertFalse(app.textFields["task-editor-title"].exists)
     }
 
     func testBoardIPadLongPressDragAutoScrollsToAnOffScreenColumnAndBack() throws {
@@ -8933,9 +8898,8 @@ final class FoundationUITests: XCTestCase {
         let cards = boardCrossBody(app, "waiting").buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "board-task-"))
         boardTap(app, original.identifier)
         taskMoreTap(app, "task-duplicate")
-        boardEnabled(app.buttons["task-mode-edit"])
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected, "Duplicate opens the copy in Edit")
-        boardTap(app, "task-editor-save")
+        boardEnabled(app.textFields["task-editor-title"])
+        boardTap(app, "task-view-close")
         boardEnabled(app.buttons["board-filter-open"])
         XCTAssertEqual(boardCounts(app), ["1", "1", "2", "1", "1"])
         XCTAssertEqual(cards.count, 2)
@@ -9360,7 +9324,7 @@ final class FoundationUITests: XCTestCase {
         task735AssertOrder(app, task735IDs)
         print("Task735 cancelled drop settled; no ordering submission expected")
         boardTap(app, "board-task-" + task735IDs[0])
-        boardEnabled(app.buttons["task-mode-view"]); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close"); task735AssertOrder(app, task735IDs)
         print("Task735 passive same-position drop begins; submission may be a no-op")
         try task735Drag(app, source: task735IDs[1], target: task735IDs[0], below: true)
@@ -9373,7 +9337,7 @@ final class FoundationUITests: XCTestCase {
         let app = try task735App("GESTURES"); defer { app.terminate() }
         let first = app.buttons["board-task-" + task735IDs[0]], scroll = app.scrollViews["board-scroll"]
         boardTap(app, first.identifier)
-        boardEnabled(app.buttons["task-mode-view"]); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close"); task735AssertOrder(app, task735IDs)
 
         let frame = try task735VisibleFrame(app, first), viewport = app.frame.intersection(scroll.frame)
@@ -9398,7 +9362,7 @@ final class FoundationUITests: XCTestCase {
         let duplicateStart = try task735Coordinate(app, CGPoint(x: original.minX + original.width * 0.2, y: original.midY))
         let duplicateEnd = try task735Coordinate(app, CGPoint(x: original.minX + original.width * 0.8, y: original.midY))
         duplicateStart.press(forDuration: 0.05, thenDragTo: duplicateEnd)
-        boardEnabled(app.buttons["task-mode-edit"]); XCTAssertTrue(app.buttons["task-mode-edit"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close")
         boardEnabled(app.buttons["board-filter-open"])
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "board-task-"))
@@ -9411,7 +9375,7 @@ final class FoundationUITests: XCTestCase {
         let copy = app.buttons["board-task-" + copyID]
         let identity = XCTAttachment(string: copyID); identity.name = "Task735 swipe duplicate ID"; identity.lifetime = .keepAlways; add(identity)
         revealPagedElement(app, copy, in: scroll); boardTap(app, copy.identifier)
-        boardEnabled(app.buttons["task-mode-view"]); XCTAssertTrue(app.buttons["task-mode-view"].isSelected)
+        boardEnabled(app.textFields["task-editor-title"])
         boardTap(app, "task-view-close"); revealPagedElement(app, copy, in: scroll)
         let copied = try task735VisibleFrame(app, copy)
         let trashStart = try task735Coordinate(app, CGPoint(x: copied.minX + copied.width * 0.8, y: copied.midY))
@@ -9803,7 +9767,7 @@ final class FoundationUITests: XCTestCase {
         revealPagedElement(app, task, in: app.scrollViews["board-scroll"], more: "board-more-next")
         let taskID = String(task.identifier.dropFirst("board-task-".count))
         task.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         XCTAssertTrue(titleInput.waitForExistence(timeout: 5))
         replaceProjectNotesText(titleInput, with: (titleInput.value as? String ?? "") + " discard")
@@ -10052,6 +10016,62 @@ final class FoundationUITests: XCTestCase {
             waitForExpectations(timeout: 10)
         }
         element.tap()
+    }
+
+    private func showTaskForm(_ app: XCUIApplication) {
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        let more = app.buttons["task-more-fields"]
+        guard more.waitForExistence(timeout: 2), more.value as? String == "Expand" else { return }
+        revealPagedElement(app, more, in: app.scrollViews["task-editor-scroll"])
+        boardTap(app, "task-more-fields")
+        expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: more)
+        waitForExpectations(timeout: 10)
+    }
+
+    private func taskEndEditing(_ app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        if app.buttons["task-editor-save"].exists {
+            boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-editing")
+        } else {
+            let more = app.buttons["task-more-fields"]
+            revealPagedElement(app, more, in: app.scrollViews["task-editor-scroll"], requireHittable: false)
+            boardTap(app, "task-more-fields")
+            if more.value as? String == "Expand" { boardTap(app, "task-more-fields") }
+        }
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+    }
+
+    private func taskNoteInput(_ app: XCUIApplication) -> XCUIElement {
+        let input = app.textViews["task-editor-note"]
+        if input.exists { return input }
+        let preview = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        revealPagedElement(app, preview, in: app.scrollViews["task-editor-scroll"], requireHittable: false)
+        preview.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        return input
+    }
+
+    private func expectTaskNotePreview(_ app: XCUIApplication, _ text: String) {
+        let preview = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: preview)
+        waitForExpectations(timeout: 10)
+    }
+
+    private func openChecklistEditor(_ app: XCUIApplication) {
+        let edit = app.buttons["task-checklist-edit"]
+        guard !app.buttons["task-checklist-done"].exists, edit.waitForExistence(timeout: 3) else { return }
+        revealPagedElement(app, edit, in: app.scrollViews["task-editor-scroll"])
+        boardTap(app, "task-checklist-edit")
+        XCTAssertTrue(app.buttons["task-checklist-done"].waitForExistence(timeout: 10))
+    }
+
+    private func addFirstChecklistItem(_ app: XCUIApplication, _ title: String) {
+        let append = app.textFields["task-view-checklist-append"]
+        revealPagedElement(app, append, in: app.scrollViews["task-editor-scroll"])
+        boardEnabled(append); append.tap(); append.typeText(title + "\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-0"])
     }
 
     private func boardOpen(_ app: XCUIApplication) {
@@ -10365,8 +10385,8 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(scheduled)
         XCTAssertTrue(scheduled.isHittable, "Acknowledged scheduling must scroll to its task")
         scheduled.tap(); boardTap(app, "calendar-action-edit")
-        let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
+        let viewTitle = app.textFields["task-editor-title"]
+        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title))
         boardTap(app, "task-view-close")
         app.terminate(); app.launch(); openCalendar()
         XCTAssertTrue(app.buttons["calendar-mode-day"].isSelected)
@@ -10374,8 +10394,8 @@ final class FoundationUITests: XCTestCase {
         let search = app.textFields["search-input"]
         boardEnabled(search); search.tap(); search.typeText(title)
         boardTap(app, "search-task-" + taskID)
-        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Start Date", "10:00")).firstMatch.exists)
+        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title)); showTaskForm(app)
+        XCTAssertTrue((editorRow(app, "startTime").value as? String ?? "").contains("10:00"))
         boardTap(app, "task-view-close")
 
         boardTap(app, "search-complete-" + taskID)
@@ -10547,10 +10567,10 @@ final class FoundationUITests: XCTestCase {
         let identity = XCTAttachment(string: taskID)
         identity.name = "Calendar composer created task ID"; identity.lifetime = .keepAlways; add(identity)
         created.tap(); boardTap(app, "calendar-action-edit")
-        let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
-        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
-        XCTAssertTrue(app.buttons["task-view-project-open"].label.contains(project))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Start Date", "2:00 PM")).firstMatch.exists)
+        let viewTitle = app.textFields["task-editor-title"]
+        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title)); showTaskForm(app)
+        XCTAssertTrue((app.buttons["task-editor-destination"].value as? String ?? "").contains(project))
+        XCTAssertTrue((editorRow(app, "startTime").value as? String ?? "").contains("2:00 PM"))
         boardTap(app, "task-view-close")
         app.terminate(); app.launch(); openCalendar()
         XCTAssertTrue(app.buttons["calendar-mode-day"].isSelected)
@@ -10558,10 +10578,10 @@ final class FoundationUITests: XCTestCase {
         let search = app.textFields["search-input"]
         boardEnabled(search); search.tap(); search.typeText(title)
         boardTap(app, "search-task-" + taskID)
-        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue(viewTitle.label.hasSuffix(title))
-        XCTAssertTrue(app.buttons["task-view-project-open"].label.contains(project))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Start Date", "2:00 PM")).firstMatch.exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Due Date")).firstMatch.exists)
+        XCTAssertTrue(viewTitle.waitForExistence(timeout: 10)); XCTAssertTrue((viewTitle.value as? String ?? "").hasSuffix(title)); showTaskForm(app)
+        XCTAssertTrue((app.buttons["task-editor-destination"].value as? String ?? "").contains(project))
+        XCTAssertTrue((editorRow(app, "startTime").value as? String ?? "").contains("2:00 PM"))
+        XCTAssertTrue(editorRow(app, "dueDate").exists)
         boardTap(app, "task-view-close")
 
         boardTap(app, "search-complete-" + taskID)
@@ -10686,11 +10706,11 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-action-delete"].exists)
         XCTAssertTrue(app.buttons["calendar-action-unschedule"].exists)
         tap("calendar-action-edit")
-        let viewTitle = app.staticTexts.matching(identifier: "task-view-task-title").firstMatch
+        let viewTitle = app.textFields["task-editor-title"]
         XCTAssertTrue(viewTitle.waitForExistence(timeout: 10))
-        let originalViewTitle = viewTitle.label
+        let originalViewTitle = viewTitle.value as? String ?? ""
         XCTAssertTrue(originalViewTitle.hasSuffix(title))
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceTextView(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -10699,7 +10719,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(selectedDate.label, selectedLabel)
         calendarTask(title + " changed").tap()
         tap("calendar-action-edit")
-        tap("task-mode-edit")
+        showTaskForm(app)
         replaceTextView(titleInput, with: title + " changed discard")
         tap("task-view-close")
         tap("task-editor-discard")
@@ -10833,7 +10853,7 @@ final class FoundationUITests: XCTestCase {
         calendarTask(title + " changed").tap()
         tap("calendar-action-edit")
         XCTAssertTrue(viewTitle.waitForExistence(timeout: 10))
-        XCTAssertEqual(viewTitle.label, originalViewTitle.replacingOccurrences(of: title, with: title + " changed"))
+        XCTAssertEqual(viewTitle.value as? String, originalViewTitle.replacingOccurrences(of: title, with: title + " changed"))
         tap("task-view-close")
         tap("calendar-mode-week")
         enabled(app.buttons["calendar-today"])
@@ -11145,7 +11165,7 @@ final class FoundationUITests: XCTestCase {
         let contextTask = contextRows.firstMatch
         reveal(contextTask)
         contextTask.tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         replaceProjectNotesText(title, with: (title.value as? String ?? "") + " changed")
@@ -11384,7 +11404,7 @@ final class FoundationUITests: XCTestCase {
         tap("review-expand-cycle")
         tap("review-expand-cycle")
         revealTask(title).tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -11679,8 +11699,8 @@ final class FoundationUITests: XCTestCase {
             if link.exists { link.tap() } else { preview.tap() }
         }
         link("Open linked task", sourceID: "b2468ac9-a2e9-46f4-978b-71d00b19b88d")
-        boardEnabled(app.buttons["task-mode-edit"])
-        XCTAssertTrue(app.staticTexts["Linked preview reference"].exists)
+        boardEnabled(app.textFields["task-editor-title"])
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Linked preview reference")
         boardTap(app, "task-view-close")
         link("Open linked Project", sourceID: "c65e201b-6868-411a-80aa-5cc6a8f8ec63")
         boardEnabled(app.buttons["project-details-toggle"])
@@ -11712,8 +11732,8 @@ final class FoundationUITests: XCTestCase {
                 let link = app.links.matching(NSPredicate(format: "label == %@", label)).firstMatch
                 XCTAssertTrue(link.exists); link.tap()
                 if source == taskSource {
-                    boardEnabled(app.buttons["task-mode-edit"])
-                    XCTAssertTrue(app.staticTexts["Linked preview reference"].exists)
+                    boardEnabled(app.textFields["task-editor-title"])
+                    XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Linked preview reference")
                     boardTap(app, "task-view-close")
                 } else {
                     boardEnabled(app.buttons["project-details-toggle"])
@@ -11796,12 +11816,12 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hourglass"].exists, "The decorative age icon must not be an accessibility action")
             for text in [description, age] {
                 visibleDetails(); text.tap()
-                boardEnabled(app.buttons["task-mode-edit"]); boardTap(app, "task-view-close")
+                boardEnabled(app.textFields["task-editor-title"]); boardTap(app, "task-view-close")
             }
         }
         let title = app.buttons.matching(identifier: "task-title-" + taskID).firstMatch
         revealPagedElement(app, title, in: app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch)
-        title.tap(); boardEnabled(app.buttons["task-mode-edit"]); boardTap(app, "task-view-close")
+        title.tap(); boardEnabled(app.textFields["task-editor-title"]); boardTap(app, "task-view-close")
         visibleDetails()
         let filters = app.buttons["focus-filters-open"]
         revealPagedElement(app, filters, in: app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch)
@@ -11882,7 +11902,7 @@ final class FoundationUITests: XCTestCase {
         tap("focus-controls-close")
         enabled(app.buttons[title])
         app.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -12111,7 +12131,7 @@ final class FoundationUITests: XCTestCase {
         selected("contexts-chip-" + first)
         enabled(list.buttons[title])
         list.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -12215,7 +12235,7 @@ final class FoundationUITests: XCTestCase {
         let done = app.collectionViews["done-scroll"]
         enabled(done.buttons[title])
         done.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -12302,7 +12322,7 @@ final class FoundationUITests: XCTestCase {
         enabled(app.buttons[title])
         let id = String(app.buttons[title].identifier.dropFirst("task-title-".count))
         app.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -12337,7 +12357,7 @@ final class FoundationUITests: XCTestCase {
         tap("reference-filters-close")
         enabled(app.buttons[title + " changed"])
         app.buttons[title + " changed"].tap()
-        XCTAssertTrue(app.buttons["task-mode-edit"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["task-editor-title"].waitForExistence(timeout: 10))
         tap("task-view-close")
     }
 
@@ -12377,7 +12397,7 @@ final class FoundationUITests: XCTestCase {
         tap("someday-filters-close")
         enabled(app.buttons[title])
         app.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-save")
@@ -16388,11 +16408,9 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-chip-drag-probe"]
         boardEnabled(row, timeout: 40); row.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let organization = app.buttons["task-editor-section-organization"]
-        revealPagedElement(app, organization, in: scroll, outerEdge: true)
-        if organization.value as? String == "Expand" { organization.tap() }
+        showTaskForm(app)
         let keptEstimate = editorRow(app, "timeEstimate"), keptStatus = editorRow(app, "status")
         revealPagedElement(app, keptEstimate, in: scroll, outerEdge: true)
         boardEnabled(keptEstimate)
@@ -17146,8 +17164,7 @@ final class FoundationUITests: XCTestCase {
         enabled(chip)
         XCTAssertTrue(chip.isSelected)
         app.buttons[title].tap()
-        enabled(app.buttons["task-mode-edit"])
-        app.buttons["task-mode-edit"].tap()
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         app.buttons["task-editor-save"].tap()
@@ -20213,7 +20230,7 @@ final class FoundationUITests: XCTestCase {
         let alpha = app.buttons["task-title-d55f6859-cf8e-4643-a1ad-eff6db59262e"]
         let zulu = app.buttons["task-title-acc031d9-9cac-4296-8420-840bcd17a562"]
         boardEnabled(alpha); XCTAssertFalse(zulu.exists)
-        alpha.tap(); boardEnabled(app.buttons["task-mode-edit"]); boardTap(app, "task-view-close")
+        alpha.tap(); boardEnabled(app.textFields["task-editor-title"]); boardTap(app, "task-view-close")
         boardEnabled(app.buttons["project-filter-button"])
         tap("project-task-view-options-button"); tap("project-view-sort-option"); tap("project-sort-close")
         XCTAssertFalse(zulu.exists)
@@ -21356,7 +21373,7 @@ final class FoundationUITests: XCTestCase {
         func openEditor(_ id: String) {
             let title = app.buttons["task-title-" + id].firstMatch
             revealPagedElement(app, title, in: focusScroll); boardEnabled(title); title.tap()
-            boardTap(app, "task-mode-edit")
+            showTaskForm(app)
             XCTAssertTrue(editorStar.waitForExistence(timeout: 30))
         }
         func expectLabel(_ element: XCUIElement, _ label: String) {
@@ -22307,8 +22324,7 @@ final class FoundationUITests: XCTestCase {
         let detail = app.scrollViews["project-detail-scroll"]
         enabled(detail.buttons[title])
         detail.buttons[title].tap()
-        enabled(app.buttons["task-mode-edit"])
-        app.buttons["task-mode-edit"].tap()
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         app.buttons["task-editor-save"].tap()
@@ -22375,8 +22391,7 @@ final class FoundationUITests: XCTestCase {
         query.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: " nonexistent".count))
         enabled(result)
         result.tap()
-        enabled(app.buttons["task-mode-edit"])
-        app.buttons["task-mode-edit"].tap()
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         app.buttons["task-editor-save"].tap()
@@ -22446,10 +22461,10 @@ final class FoundationUITests: XCTestCase {
             let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
             enabled(result)
             result.tap()
-            tap("task-mode-edit")
+            showTaskForm(app)
         }
         func showScheduling() {
-            if !editorRow(app, "startTime").exists { tap("task-editor-section-scheduling") }
+            showTaskForm(app)
             reveal(editorRow(app, "startTime"))
         }
         enabled(app.buttons["capture-open"], timeout: 30)
@@ -22490,7 +22505,7 @@ final class FoundationUITests: XCTestCase {
         tap("task-start-relative-unit-week")
         assertValue(amount, "5")
         editorSheetDone(app)
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowPick(app, "priority", "urgent")
         tap("task-editor-destination", upward: false)
         tap("task-destination-close")
@@ -22531,7 +22546,7 @@ final class FoundationUITests: XCTestCase {
         let startLabel = app.buttons["task-editor-startTime"].value as? String ?? ""
         XCTAssertFalse(startLabel.isEmpty)
         editorSheetDone(app)
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowValue(app, "priority", equals: "Urgent")
 
         editorOpenSheet(app, "dueDate")
@@ -22548,8 +22563,7 @@ final class FoundationUITests: XCTestCase {
         waitForFrameToSettle(app.buttons["task-date-startTime-clear"])
         tap("task-date-startTime-clear", upward: false)
         editorSheetDone(app)
-        tap("task-mode-view")
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, title)
         tap("task-view-close")
         tap("task-editor-discard")
         openOwnedTask()
@@ -22626,10 +22640,8 @@ final class FoundationUITests: XCTestCase {
             enabled(result)
             waitForFrameToSettle(result)
             result.tap()
-            let editMode = app.buttons["task-mode-edit"]
-            if !editMode.waitForExistence(timeout: 5), result.exists { result.tap() }
-            enabled(editMode)
-            editMode.tap()
+            if !app.textFields["task-editor-title"].waitForExistence(timeout: 5), result.exists { result.tap() }
+            showTaskForm(app)
         }
         capture(edited)
         capture(other)
@@ -22668,7 +22680,6 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 10)
         XCTAssertTrue(app.staticTexts["task-due-advance-hint"].waitForExistence(timeout: 10))
         editorSheetDone(app)
-        tap("task-mode-view")
         tap("task-view-close")
         tap("task-editor-discard")
         open(other)
@@ -22721,10 +22732,7 @@ final class FoundationUITests: XCTestCase {
             let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
             boardEnabled(result)
             result.tap()
-            let edit = app.buttons["task-mode-edit"].firstMatch
-            boardEnabled(edit)
-            edit.tap()
-            if !editorRow(app, "recurrence").exists { app.buttons["task-editor-section-scheduling"].firstMatch.tap() }
+            showTaskForm(app)
         }
         openTask()
         editorOpenSheet(app, "recurrence")
@@ -22813,8 +22821,7 @@ final class FoundationUITests: XCTestCase {
             let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
             enabled(result)
             result.tap()
-            tap("task-mode-edit")
-            if !editorRow(app, "recurrence").exists { tap("task-editor-section-scheduling") }
+            showTaskForm(app)
             editorOpenSheet(app, "recurrence")
             reveal(app.buttons["task-recurrence-rule-none"])
         }
@@ -22892,8 +22899,7 @@ final class FoundationUITests: XCTestCase {
             future.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)).tap()
             assertValue(future, "0")
             editorSheetDone(app)
-            tap("task-mode-view")
-            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
+            XCTAssertEqual(app.textFields["task-editor-title"].value as? String, title)
             tap("task-view-close")
             tap("task-editor-discard")
             openOwnedTask()
@@ -22972,7 +22978,6 @@ final class FoundationUITests: XCTestCase {
         interval.tap()
         interval.typeText(XCUIKeyboardKey.delete.rawValue + String(repeating: "1", count: 201))
         editorSheetDone(app)
-        tap("task-mode-view")
         XCTAssertTrue(app.staticTexts["task-view-error"].waitForExistence(timeout: 15))
         tap("task-view-close")
         tap("task-editor-discard")
@@ -23028,7 +23033,7 @@ final class FoundationUITests: XCTestCase {
         capture("Token companion " + suffix + " " + context + " " + tag)
         capture(title + " /priority:low +" + project)
         inboxTask(title).tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let contexts = app.textFields["task-editor-contexts"]
         reveal(contexts)
         contexts.tap()
@@ -23047,7 +23052,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "selected == %@ AND enabled == true", NSNumber(value: wasSelected)), evaluatedWith: sameQuick)
         waitForExpectations(timeout: 10)
         assertValue(contexts, context)
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowPick(app, "priority", "urgent")
         tap("task-editor-destination", upward: false)
         tap("task-destination-close")
@@ -23065,10 +23070,10 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
         app.launch()
         inboxTask(title).tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         assertValue(app.textFields["task-editor-contexts"], context)
         XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, project)
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowValue(app, "priority", equals: "Urgent")
         assertValue(app.textFields["task-editor-tags"], tag + ", " + lastTag)
 
@@ -23078,16 +23083,15 @@ final class FoundationUITests: XCTestCase {
         editContexts.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         editContexts.typeText(", discarded" + suffix)
-        tap("task-mode-view")
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 10))
-        tap("task-mode-edit")
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, title)
+        taskEndEditing(app)
         assertValue(app.textFields["task-editor-contexts"], context + ", @discarded" + suffix)
         tap("task-view-close")
         tap("task-editor-discard")
         inboxTask(title).tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         assertValue(app.textFields["task-editor-contexts"], context)
-        if !app.textFields["task-editor-tags"].exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         assertValue(app.textFields["task-editor-tags"], tag + ", " + lastTag)
         tap("task-view-close")
     }
@@ -23127,7 +23131,7 @@ final class FoundationUITests: XCTestCase {
         capture("Destination companion " + suffix + " +" + projectB)
         enabled(inboxTask(title))
         app.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
         tap("task-editor-destination")
@@ -23141,15 +23145,14 @@ final class FoundationUITests: XCTestCase {
         choice.tap()
         enabled(app.buttons["task-editor-destination"])
         XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, projectB)
-        tap("task-mode-view")
-        XCTAssertTrue(app.staticTexts[title + " changed"].waitForExistence(timeout: 10))
+        XCTAssertEqual(titleInput.value as? String, title + " changed")
         tap("task-editor-save")
         enabled(inboxTask(title + " changed"))
         app.terminate()
         app.launch()
         enabled(inboxTask(title + " changed"), timeout: 30)
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         enabled(app.buttons["task-editor-destination"])
         XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, projectB)
         tap("task-editor-destination")
@@ -23158,7 +23161,7 @@ final class FoundationUITests: XCTestCase {
         tap("task-editor-discard")
         enabled(inboxTask(title + " changed"))
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         enabled(app.buttons["task-editor-destination"])
         XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, projectB)
         tap("task-editor-destination")
@@ -23169,7 +23172,7 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         enabled(inboxTask(title + " changed"), timeout: 30)
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         enabled(app.buttons["task-editor-destination"])
         XCTAssertEqual(app.buttons["task-editor-destination"].value as? String, "None")
         tap("task-view-close")
@@ -23207,17 +23210,10 @@ final class FoundationUITests: XCTestCase {
             let completed = app.buttons["search-include-completed"]; boardEnabled(completed)
             if !completed.isSelected { completed.tap() }
             boardTap(app, "search-filters-close")
-            boardTap(app, "search-task-task114-minutes"); boardTap(app, "task-mode-edit")
-            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-            waitForExpectations(timeout: 10)
+            boardTap(app, "search-task-task114-minutes"); showTaskForm(app)
         }
         func minutes() -> XCUIElement {
-            let header = app.buttons["task-editor-section-organization"]; boardEnabled(header)
-            if header.value as? String == "Expand" {
-                revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"]); header.tap()
-                expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-                waitForExpectations(timeout: 10)
-            }
+            showTaskForm(app)
             let field = app.textFields["task-editor-timeSpent-input"]; boardEnabled(field)
             revealPagedElement(app, field, in: app.scrollViews["task-editor-scroll"])
             XCTAssertGreaterThanOrEqual(field.frame.height, 44); XCTAssertFalse(field.label.isEmpty)
@@ -23242,7 +23238,7 @@ final class FoundationUITests: XCTestCase {
         library = seedLibrary(app, taskTimeSpentSeed(enabled: true))
         launch(library); open(); replace("37"); boardTap(app, "task-editor-save")
         boardEnabled(app.textFields["search-input"]); restart(); XCTAssertEqual(minutes().value as? String, "37")
-        replace("52"); boardTap(app, "task-mode-view"); boardTap(app, "task-mode-edit")
+        replace("52"); taskEndEditing(app)
         XCTAssertEqual(minutes().value as? String, "52")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 15))
@@ -23280,9 +23276,7 @@ final class FoundationUITests: XCTestCase {
             let query = app.textFields["search-input"]
             boardEnabled(query); query.tap(); query.typeText("Task115 Token Blur")
             boardTap(app, "search-task-task115-token-blur")
-            boardTap(app, "task-mode-edit")
-            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-            waitForExpectations(timeout: 10)
+            showTaskForm(app)
         }
         func typeFocusedContext(_ raw: String, modalAction: String) {
             let input = app.textFields["task-editor-contexts"]
@@ -23301,8 +23295,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(input)
             XCTAssertEqual(input.value as? String, raw, "Cancel preserves the parent's unresolved display text")
             editorRowValue(app, "status", equals: "Next")
-            boardTap(app, "task-mode-view")
-            boardTap(app, "task-mode-edit")
+            taskEndEditing(app)
             boardEnabled(input)
             XCTAssertEqual(input.value as? String, canonical, "An explicit editor action still resolves the token")
             boardTap(app, "task-view-close")
@@ -23357,11 +23350,8 @@ final class FoundationUITests: XCTestCase {
             if !completed.isSelected { completed.tap() }
             boardTap(app, "search-filters-close")
             boardTap(app, "search-task-" + id)
-            if app.buttons["task-mode-edit"].exists {
-                boardTap(app, "task-mode-edit")
-                expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-                waitForExpectations(timeout: 10)
-            }
+            boardEnabled(app.buttons["task-view-close"], timeout: 30)
+            if app.textFields["task-editor-title"].waitForExistence(timeout: 3) { showTaskForm(app) }
         }
         func close(clean: Bool = true) {
             boardTap(app, "task-view-close")
@@ -23372,19 +23362,11 @@ final class FoundationUITests: XCTestCase {
         func restart() { app.terminate(); launch(library) }
         func dismissKeyboard() {
             guard app.keyboards.firstMatch.exists else { return }
-            boardTap(app, "task-mode-edit")
-            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+            taskEndEditing(app)
         }
         func minutes() -> XCUIElement {
             dismissKeyboard()
-            let header = app.buttons["task-editor-section-organization"]
-            boardEnabled(header)
-            revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-            if header.value as? String == "Expand" {
-                header.tap()
-                expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-                waitForExpectations(timeout: 10)
-            }
+            showTaskForm(app)
             let field = app.textFields["task-editor-timeSpent-input"]
             boardEnabled(field)
             revealPagedElement(app, field, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
@@ -23453,7 +23435,7 @@ final class FoundationUITests: XCTestCase {
         launch(library)
         if checkDone {
             open("task115-readonly", title: "Task115 Readonly")
-            XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+            XCTAssertFalse(app.textFields["task-editor-title"].exists)
             XCTAssertFalse(app.buttons["task-editor-backdate"].exists)
             close()
 
@@ -23498,10 +23480,6 @@ final class FoundationUITests: XCTestCase {
         finishBackdate(confirm: true)
         editorRowValue(app, "status", equals: "Done")
         XCTAssertEqual(minutes().value as? String, "41")
-        boardTap(app, "task-mode-view")
-        boardTap(app, "task-mode-edit")
-        editorRowValue(app, "status", equals: "Done")
-        XCTAssertEqual(minutes().value as? String, "41")
         close(clean: false)
         restart()
         open("task115-next", title: "Task115 Next")
@@ -23538,7 +23516,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task137 reference task")
             boardTap(app, "search-task-task137-task")
-            boardTap(app, "task-mode-view")
+            boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         }
         func convert() {
             boardTap(app, "task-more")
@@ -23546,7 +23524,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(action.isHittable)
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference action menu"; shot.lifetime = .keepAlways; add(shot)
             action.tap()
-            boardTap(app, "task-mode-edit")
+            showTaskForm(app)
             editorRowValue(app, "status", equals: "Next")
         }
         open(); convert()
@@ -23592,9 +23570,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(completed)
             if !completed.isSelected { completed.tap() }
             boardTap(app, "search-filters-close")
-            boardTap(app, "search-task-task113-" + suffix.lowercased()); boardTap(app, "task-mode-edit")
-            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-            waitForExpectations(timeout: 10)
+            boardTap(app, "search-task-task113-" + suffix.lowercased()); showTaskForm(app)
         }
         func statusItem(_ value: String) -> XCUIElement { app.buttons["task-editor-status-" + value] }
         func choose(_ value: String) {
@@ -23650,10 +23626,10 @@ final class FoundationUITests: XCTestCase {
         for value in ["inbox", "someday", "next"] { choose(value) }
         boardTap(app, "task-editor-save")
         restart(); open("Focus"); editorRowValue(app, "status", equals: "Next")
-        boardTap(app, "task-mode-view")
-        let assignment = app.staticTexts["Person113 Ada"]
+        showTaskForm(app)
+        let assignment = editorRow(app, "assignedTo")
         revealPagedElement(app, assignment, in: app.scrollViews["task-editor-scroll"])
-        XCTAssertTrue(assignment.exists); close()
+        XCTAssertTrue((assignment.value as? String ?? "").contains("Person113 Ada")); close()
 
         open("Done"); editorRowValue(app, "status", equals: "Done")
         choose("next"); choose("done"); boardTap(app, "task-editor-save")
@@ -23688,9 +23664,7 @@ final class FoundationUITests: XCTestCase {
         func openTask(_ id: String, title: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText(title)
-            boardTap(app, "search-task-" + id); boardTap(app, "task-mode-edit")
-            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-            waitForExpectations(timeout: 10)
+            boardTap(app, "search-task-" + id); showTaskForm(app)
         }
         func reveal(_ element: XCUIElement) {
             boardEnabled(element)
@@ -23715,15 +23689,7 @@ final class FoundationUITests: XCTestCase {
         func assignment() -> XCUIElement {
             let input = app.textFields["task-editor-assignedTo"]
             if !input.exists {
-                let header = app.buttons["task-editor-section-organization"]
-                boardEnabled(header)
-                expectation(for: NSPredicate(format: "value IN %@", ["Expand", "Collapse"]), evaluatedWith: header)
-                waitForExpectations(timeout: 10)
-                if header.value as? String == "Expand" {
-                    reveal(header); header.tap()
-                    expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-                    waitForExpectations(timeout: 10)
-                }
+                showTaskForm(app)
                 editorOpenSheet(app, "assignedTo")
             }
             boardEnabled(input)
@@ -23755,9 +23721,8 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(assignment().value as? String, "Person112 Ada")
         replaceAssignment(with: "  Freeform112  ")
         closeAssignmentSheet()
-        boardTap(app, "task-mode-view")
-        XCTAssertTrue(app.staticTexts["Freeform112"].waitForExistence(timeout: 10))
-        boardTap(app, "task-mode-edit")
+        expectation(for: NSPredicate(format: "value CONTAINS %@", "Freeform112"), evaluatedWith: editorRow(app, "assignedTo"))
+        waitForExpectations(timeout: 10)
         XCTAssertEqual(assignment().value as? String, "  Freeform112  ")
         closeAssignmentSheet()
         boardTap(app, "task-editor-save")
@@ -23806,53 +23771,18 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "search-open")
             let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText(title)
             let row = app.buttons["search-task-" + taskID]
-            boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         }
         func closeTask() { boardTap(app, "task-view-close"); boardTap(app, "search-close") }
-        var fullFields = false
         func preset(_ value: String) {
             task108Open(app); task109Pick(app, value)
-            fullFields = value == "full"
             boardTap(app, "gtd-taskEditor-back"); boardTap(app, "gtd-back"); boardTap(app, "settings-back")
         }
-        func disclosureReady(_ control: XCUIElement) {
-            boardEnabled(control)
-            expectation(for: NSPredicate(format: "value IN %@", ["Expand", "Collapse"]), evaluatedWith: control)
-            waitForExpectations(timeout: 10)
-        }
-        func editReady() {
-            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-            waitForExpectations(timeout: 10)
-            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch.waitForExistence(timeout: 10))
-        }
         func location() -> XCUIElement {
-            editReady()
+            showTaskForm(app)
             let scroll = app.scrollViews["task-editor-scroll"]
-            for section in fullFields ? ["scheduling", "organization"] : [] {
-                let control = app.buttons["task-editor-section-" + section]
-                disclosureReady(control)
-                if control.value as? String == "Collapse" {
-                    revealPagedElement(app, control, in: scroll, outerEdge: true)
-                    control.tap()
-                    expectation(for: NSPredicate(format: "value == %@", "Expand"), evaluatedWith: control)
-                    waitForExpectations(timeout: 10)
-                }
-            }
-            let header = app.buttons["task-editor-section-details"]
-            disclosureReady(header)
-            revealPagedElement(app, header, in: scroll, outerEdge: true)
-            if header.value as? String == "Expand" {
-                header.tap()
-                expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-                waitForExpectations(timeout: 10)
-            }
             let input = app.textFields["task-editor-location"]
-            for _ in 0..<12 {
-                if input.exists && input.isHittable && scroll.frame.contains(input.frame) { break }
-                if input.exists && input.frame.minY < scroll.frame.minY { scroll.swipeDown() }
-                else { scroll.swipeUp() }
-                XCTAssertEqual(header.value as? String, "Collapse", "Scrolling keeps Details open")
-            }
+            revealPagedElement(app, input, in: scroll, outerEdge: true)
             boardEnabled(input)
             XCTAssertTrue(input.isHittable && scroll.frame.contains(input.frame))
             return input
@@ -23863,15 +23793,8 @@ final class FoundationUITests: XCTestCase {
         preset("full"); openTask()
         let value = "Library 111"
         let input = location(); input.tap(); input.typeText(value)
-        boardTap(app, "task-mode-view")
-        revealPagedElement(app, app.staticTexts[value], in: app.scrollViews["task-editor-scroll"])
-        boardTap(app, "task-mode-edit")
-        editReady()
-        for (section, expected) in [("scheduling", "Expand"), ("organization", "Expand"), ("details", "Collapse")] {
-            let header = app.buttons["task-editor-section-" + section]
-            disclosureReady(header)
-            XCTAssertEqual(header.value as? String, expected, "Preview retains the section disclosure state")
-        }
+        taskEndEditing(app)
+        XCTAssertEqual(app.buttons["task-more-fields"].value as? String, "Collapse", "Ending the edit keeps More fields open")
         XCTAssertEqual(location().value as? String, value, "Preview refresh retains the unsaved Location")
         boardTap(app, "task-editor-save")
         app.terminate(); app.launch(); boardEnabled(app.buttons["search-open"], timeout: 30)
@@ -23922,27 +23845,22 @@ final class FoundationUITests: XCTestCase {
         app.buttons["capture-save"].tap()
         enabled(inboxTask(title))
         app.buttons[title].tap()
-        tap("task-mode-edit")
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         replaceProjectNotesText(titleInput, with: title + " changed")
-        tap("task-mode-view")
-        tap("task-mode-edit")
-
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        taskEndEditing(app)
         editorRowPick(app, "priority", "urgent")
         editorRowPick(app, "energyLevel", "high")
         editorRowValue(app, "priority", equals: "Urgent")
         editorRowValue(app, "energyLevel", equals: "High energy")
-        tap("task-mode-view")
-        XCTAssertTrue(app.staticTexts[title + " changed"].waitForExistence(timeout: 10))
+        XCTAssertEqual(titleInput.value as? String, title + " changed")
         tap("task-editor-save")
         enabled(inboxTask(title + " changed"))
         app.terminate()
         app.launch()
         enabled(inboxTask(title + " changed"), timeout: 30)
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowValue(app, "priority", equals: "Urgent")
         editorRowValue(app, "energyLevel", equals: "High energy")
         editorRowPick(app, "priority", "low")
@@ -23950,8 +23868,7 @@ final class FoundationUITests: XCTestCase {
         tap("task-editor-discard")
         enabled(inboxTask(title + " changed"))
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         editorRowValue(app, "priority", equals: "Urgent")
         editorRowPick(app, "priority", "none")
         editorRowValue(app, "priority", equals: "None")
@@ -23964,8 +23881,7 @@ final class FoundationUITests: XCTestCase {
         app.launch()
         enabled(inboxTask(title + " changed"), timeout: 30)
         app.buttons[title + " changed"].tap()
-        tap("task-mode-edit")
-        if !editorRow(app, "priority").exists { tap("task-editor-section-organization") }
+        showTaskForm(app)
         XCTAssertTrue(editorRow(app, "priority").exists, "Priority shows by default with no value (#1630)")
         editorRowValue(app, "priority", equals: "None")
         XCTAssertFalse(editorRow(app, "energyLevel").exists)
@@ -23993,19 +23909,16 @@ final class FoundationUITests: XCTestCase {
         let task = app.buttons[title]
         XCTAssertTrue(task.waitForExistence(timeout: 10))
         task.tap()
-        enabled(app.buttons["task-mode-edit"])
-        app.buttons["task-mode-edit"].tap()
+        showTaskForm(app)
         let titleInput = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         XCTAssertTrue(titleInput.waitForExistence(timeout: 5))
         replaceProjectNotesText(titleInput, with: title + " changed")
         let editedTitle = title + " changed"
         XCTAssertEqual(titleInput.value as? String, editedTitle)
-        let note = app.textViews["task-editor-note"]
-        if !note.exists { app.buttons["task-editor-section-details"].tap() }
-        note.tap()
+        let note = taskNoteInput(app)
         note.typeText("**Native edit** survives restart.")
-        app.buttons["task-mode-view"].tap()
-        XCTAssertTrue(app.staticTexts["Native edit survives restart."].waitForExistence(timeout: 10))
+        taskEndEditing(app)
+        expectTaskNotePreview(app, "Native edit survives restart.")
         app.buttons["task-view-close"].tap()
         let discard = app.buttons.matching(identifier: "task-editor-discard").firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
@@ -24019,20 +23932,15 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 30))
         let titleID = renamed.identifier
         renamed.tap()
-        enabled(app.buttons["task-mode-view"])
-        app.buttons["task-mode-view"].tap()
-        XCTAssertTrue(app.staticTexts["Native edit survives restart."].waitForExistence(timeout: 10))
-        app.buttons["task-mode-edit"].tap()
-        note.tap()
+        expectTaskNotePreview(app, "Native edit survives restart.")
+        _ = taskNoteInput(app)
         note.typeText(" Discard this.")
         app.buttons["task-view-close"].tap()
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         discard.tap()
         XCTAssertTrue(renamed.waitForExistence(timeout: 10))
         renamed.tap()
-        enabled(app.buttons["task-mode-view"])
-        app.buttons["task-mode-view"].tap()
-        XCTAssertTrue(app.staticTexts["Native edit survives restart."].waitForExistence(timeout: 10))
+        expectTaskNotePreview(app, "Native edit survives restart.")
         app.buttons["task-view-close"].tap()
         let status = app.buttons["task-status-" + String(titleID.dropFirst("task-title-".count))]
         enabled(status)
@@ -24071,10 +23979,9 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(task.waitForExistence(timeout: 30))
         let titleID = task.identifier
         task.tap()
-        XCTAssertTrue(app.buttons["task-mode-view"].waitForExistence(timeout: 10))
-        app.buttons["task-mode-view"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Saved note remains readable."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["task-editor-title"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, title)
+        expectTaskNotePreview(app, "Saved note remains readable.")
         app.buttons["task-view-close"].tap()
         XCTAssertTrue(task.waitForExistence(timeout: 10))
         XCTAssertTrue(titleID.hasPrefix("task-title-"))
@@ -25589,7 +25496,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(task102LockToggle(app).value as? String, "1")
         boardTap(app, "general-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["App lock sheet fixture"], timeout: 20); app.buttons["App lock sheet fixture"].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title); title.tap(); title.typeText(" unsaved")
         let draft = title.value as? String
@@ -26603,24 +26510,10 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-field-done"); boardTap(app, "gtd-taskEditor-back"); boardTap(app, "gtd-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText("Task143 empty editor")
-        boardTap(app, "search-task-task143-empty"); boardTap(app, "task-mode-edit")
-        let scroll = app.scrollViews["task-editor-scroll"]
-        let note = app.textViews["task-editor-note"]
-        if section == "basic" {
-            revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists)
-        } else {
-            for id in ["scheduling", "organization", "details"] {
-                let header = app.buttons["task-editor-section-" + id]
-                if header.exists {
-                    revealPagedElement(app, header, in: scroll)
-                    if header.value as? String == "Collapse" { header.tap() }
-                }
-            }
-            XCTAssertFalse(note.exists)
-            let header = app.buttons["task-editor-section-" + section]
-            revealPagedElement(app, header, in: scroll); boardEnabled(header); header.tap()
-            revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists)
-        }
+        boardTap(app, "search-task-task143-empty"); showTaskForm(app)
+        let preview = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
+        revealPagedElement(app, preview, in: app.scrollViews["task-editor-scroll"])
+        XCTAssertTrue(preview.exists, "Description shows among the main fields from any section: " + section)
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
     }
 
@@ -26687,9 +26580,9 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "gtd-taskEditor-back"); boardTap(app, "gtd-back"); boardTap(app, "settings-back")
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText("Task142 empty editor")
-        boardTap(app, "search-task-task142-empty"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task142-empty"); showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let note = app.textViews["task-editor-note"]
+        let note = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
         if shown { revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists) }
         else { XCTAssertFalse(note.exists) }
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
@@ -26792,19 +26685,16 @@ final class FoundationUITests: XCTestCase {
             boardTap(app, "gtd-taskEditor-back"); boardTap(app, "gtd-back"); boardTap(app, "settings-back")
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
             let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText("Task109 empty editor")
-            boardTap(app, "search-task-task109-empty"); boardTap(app, "task-mode-edit")
+            boardTap(app, "search-task-task109-empty"); showTaskForm(app)
             let scroll = app.scrollViews["task-editor-scroll"]
+            let note = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
             if preset == "simple" {
-                for section in ["scheduling", "organization", "details"] { XCTAssertFalse(app.buttons["task-editor-section-" + section].exists) }
+                for section in ["scheduling", "organization", "details"] { XCTAssertFalse(app.staticTexts["task-editor-section-" + section].exists) }
                 XCTAssertFalse(app.textFields["task-editor-tags"].exists)
-                XCTAssertFalse(app.textViews["task-editor-note"].exists)
+                XCTAssertFalse(note.exists)
             } else {
-                let note = app.textViews["task-editor-note"]
                 revealPagedElement(app, note, in: scroll); XCTAssertTrue(note.exists, "Notes sit under the title since #1302")
-                for (section, field) in [("scheduling", "task-editor-row-startTime"), ("organization", "task-editor-tags")] {
-                    let header = app.buttons["task-editor-section-" + section]
-                    revealPagedElement(app, header, in: scroll)
-                    if header.value as? String == "Expand" { header.tap() }
+                for field in ["task-editor-row-startTime", "task-editor-tags"] {
                     let control = app.descendants(matching: .any).matching(identifier: field).firstMatch
                     revealPagedElement(app, control, in: scroll); XCTAssertTrue(control.exists)
                 }
@@ -26960,39 +26850,6 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["gtd-retry"].exists); app.terminate()
     }
 
-    func testGtdTaskEditorOpenConsumer() {
-        continueAfterFailure = false
-        let filled = seedTask("task108-filled", "Task108 filled editor",
-                              ["startTime": "2026-01-05", "tags": ["#task108"], "description": "Task108 note",
-                               "checklist": [["id": "task108-step", "title": "Task108 step", "isCompleted": false]]])
-        let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library",
-                               seedLibrary(app, seedDocument(tasks: [seedTask("task108-empty", "Task108 empty editor"), filled]))]
-        func inspect(_ title: String, open: Bool) {
-            boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
-            let input = app.textFields["search-input"]; boardEnabled(input); input.tap(); input.typeText(title)
-            let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
-            boardEnabled(result); result.tap(); boardTap(app, "task-mode-edit")
-            for section in ["scheduling", "organization", "details"] {
-                let header = app.buttons["task-editor-section-" + section]
-                revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"])
-                XCTAssertEqual(header.value as? String, open ? "Collapse" : "Expand")
-            }
-            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = title + (open ? " open" : " closed"); shot.lifetime = .keepAlways; add(shot)
-            boardTap(app, "task-view-close")
-            app.terminate(); app.launch()
-        }
-        app.launch(); inspect("Task108 empty editor", open: false)
-        task108Open(app)
-        for section in ["scheduling", "organization", "details"] { task108Toggle(app, section, on: true) }
-        app.terminate(); app.launch(); inspect("Task108 empty editor", open: true)
-        task108Open(app)
-        for section in ["scheduling", "organization", "details"] { task108Toggle(app, section, on: false) }
-        app.terminate(); app.launch(); inspect("Task108 empty editor", open: false)
-        inspect("Task108 filled editor", open: true)
-        app.terminate()
-    }
-
     private func task107Toggle(_ app: XCUIApplication, _ type: String, on: Bool) {
         let control = app.switches["gtd-" + type]
         revealPagedElement(app, control, in: app.scrollViews["gtd-capture-scroll"])
@@ -27128,16 +26985,12 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(query); query.tap(); query.typeText("Task148 " + suffix)
         let result = app.buttons["search-task-task148-" + suffix]
         boardEnabled(result, timeout: 30); boardTap(app, "search-task-task148-" + suffix)
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
     }
 
     private func task148Expand(_ app: XCUIApplication, _ id: String) {
-        let header = app.buttons["task-editor-section-" + id]
-        boardEnabled(header); revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"])
-        if header.value as? String == "Expand" { header.tap() }
-        expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-        waitForExpectations(timeout: 10)
+        showTaskForm(app)
     }
 
     private func task148ExpectDestination(_ app: XCUIApplication, _ title: String) {
@@ -27317,7 +27170,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "trash-task-task149-task").firstMatch.exists)
         boardTap(app, "search-open")
         let search = app.textFields["search-input"]; boardEnabled(search); search.tap(); search.typeText("Task149 restore task")
-        boardTap(app, "search-task-task149-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task149-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task149 restore task")
         boardEnabled(app.buttons["task-editor-destination"], timeout: 30)
@@ -27325,16 +27178,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 15)
         let section = app.buttons["task-editor-project-section"]; boardEnabled(section)
         XCTAssertEqual(section.value as? String, "Task149 section")
-        let details = app.buttons["task-editor-section-details"]
-        let scroll = app.scrollViews["task-editor-scroll"]
-        for _ in 0..<12 {
-            if details.exists && details.isHittable && scroll.frame.intersection(app.frame).contains(CGPoint(x: details.frame.midX, y: details.frame.midY)) { break }
-            scroll.swipeUp()
-        }
-        XCTAssertTrue(details.isHittable)
-        if details.value as? String == "Expand" { details.tap() }
-        let note = app.textViews["task-editor-note"]; boardEnabled(note)
-        XCTAssertEqual(note.value as? String, "Retained149 body")
+        expectTaskNotePreview(app, "Retained149 body")
         boardTap(app, "task-view-close"); boardTap(app, "search-close")
     }
 
@@ -27418,7 +27262,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "trash-project-task150-project").firstMatch.exists)
         boardTap(app, "search-open")
         let search = app.textFields["search-input"]; boardEnabled(search); search.tap(); search.typeText("Task150 cascade task")
-        boardTap(app, "search-task-task150-task"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task150-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         XCTAssertEqual(title.value as? String, "Task150 cascade task")
         boardEnabled(app.buttons["task-editor-destination"], timeout: 30)
@@ -27426,16 +27270,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 15)
         let section = app.buttons["task-editor-project-section"]; boardEnabled(section)
         XCTAssertEqual(section.value as? String, "Task150 section")
-        let details = app.buttons["task-editor-section-details"]
-        let scroll = app.scrollViews["task-editor-scroll"]
-        for _ in 0..<12 {
-            if details.exists && details.isHittable && scroll.frame.intersection(app.frame).contains(CGPoint(x: details.frame.midX, y: details.frame.midY)) { break }
-            scroll.swipeUp()
-        }
-        XCTAssertTrue(details.isHittable)
-        if details.value as? String == "Expand" { details.tap() }
-        let note = app.textViews["task-editor-note"]; boardEnabled(note)
-        XCTAssertEqual(note.value as? String, "Retained150 body")
+        expectTaskNotePreview(app, "Retained150 body")
         boardTap(app, "task-view-close"); boardTap(app, "search-close")
     }
 
@@ -27907,8 +27742,7 @@ final class FoundationUITests: XCTestCase {
         let high = app.buttons["task-title-task154-high"]
         revealPagedElement(app, high, in: scroll)
         boardEnabled(high); high.tap()
-        boardTap(app, "task-mode-edit")
-        if !editorRow(app, "priority").exists { boardTap(app, "task-editor-section-organization") }
+        showTaskForm(app)
         editorRowValue(app, "priority", equals: "High")
         editorRowPick(app, "priority", "low")
         boardTap(app, "task-editor-save")
@@ -28828,11 +28662,7 @@ final class FoundationUITests: XCTestCase {
             let result = app.buttons["search-task-task167-monthly"]
             boardEnabled(result, timeout: 30)
             result.tap()
-            boardTap(app, "task-mode-edit")
-            boardEnabled(app.buttons["task-editor-section-scheduling"], timeout: 30)
-            let scheduling = app.buttons["task-editor-section-scheduling"]
-            reveal(scheduling, in: app.scrollViews["task-editor-scroll"])
-            if scheduling.value as? String == "Expand" { scheduling.tap() }
+            showTaskForm(app)
             editorOpenSheet(app, "recurrence")
             boardEnabled(app.buttons["task-recurrence-rule-monthly"], timeout: 30)
         }
@@ -30838,7 +30668,7 @@ final class FoundationUITests: XCTestCase {
         task186Reveal(app, row); row.swipeLeft()
         XCTAssertFalse(app.buttons["task-swipe-delete-task186-readonly"].exists)
         row.tap(); boardEnabled(app.buttons["task-view-close"], timeout: 15)
-        let edit = app.buttons["task-mode-edit"]; XCTAssertFalse(edit.exists && edit.isEnabled)
+        let edit = app.textFields["task-editor-title"]; XCTAssertFalse(edit.exists && edit.isEnabled)
         boardTap(app, "task-view-close")
     }
     private func task186Check(_ app: XCUIApplication, plain: Bool = true, parented: Bool = false) {
@@ -30969,7 +30799,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["task-swipe-next-task187-readonly"].exists)
         row.swipeLeft(); XCTAssertFalse(app.buttons["task-swipe-delete-task187-readonly"].exists)
         row.tap(); boardEnabled(app.buttons["task-view-close"], timeout: 15)
-        let edit = app.buttons["task-mode-edit"]; XCTAssertFalse(edit.exists && edit.isEnabled)
+        let edit = app.textFields["task-editor-title"]; XCTAssertFalse(edit.exists && edit.isEnabled)
         boardTap(app, "task-view-close")
     }
     private func task187Check(_ app: XCUIApplication, all: Bool) {
@@ -31249,7 +31079,7 @@ final class FoundationUITests: XCTestCase {
         readonly.swipeRight()
         XCTAssertFalse(app.buttons["task-swipe-next-task188-readonly"].exists)
         readonly.tap(); boardEnabled(app.buttons["task-view-close"], timeout: 15)
-        let edit = app.buttons["task-mode-edit"]
+        let edit = app.textFields["task-editor-title"]
         XCTAssertFalse(edit.exists && edit.isEnabled)
         boardTap(app, "task-view-close")
         task188StatusAction(app, "task188-current")
@@ -32285,7 +32115,7 @@ extension FoundationUITests {
             func requireReadOnly() {
                 XCTAssertFalse(app.staticTexts["task-view-error"].exists)
                 XCTAssertFalse(app.buttons["task-view-retry"].exists)
-                XCTAssertFalse(app.buttons["task-mode-edit"].exists)
+                XCTAssertFalse(app.buttons["task-more-fields"].exists)
                 XCTAssertFalse(app.buttons["task-editor-save"].exists)
                 XCTAssertFalse(app.textFields["task-editor-title"].exists)
                 XCTAssertFalse(app.textFields["task-view-checklist-append"].exists)
@@ -34025,7 +33855,7 @@ extension FoundationUITests {
         app.switches["diagnostics-debug-logging"].tap()
         boardEnabled(app.buttons["diagnostics-share"], timeout: 30)
         boardTap(app, "diagnostics-back"); boardTap(app, "settings-back")
-        boardTap(app, "task-title-task197-diagnostics-01"); boardTap(app, "task-mode-edit")
+        boardTap(app, "task-title-task197-diagnostics-01"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title); replaceProjectNotesText(title, with: "Task197 blocked draft")
         boardTap(app, "task-editor-save")
@@ -34348,7 +34178,7 @@ extension FoundationUITests {
         let input = app.textFields["task-editor-title"]
         boardEnabled(input, timeout: 30)
         XCTAssertEqual(input.value as? String, title)
-        XCTAssertTrue(app.buttons["task-editor-save"].exists)
+        XCTAssertTrue(app.buttons["task-view-close"].exists)
         XCTAssertFalse(app.textViews["capture-input"].exists)
         XCTAssertEqual(app.buttons["persistence-retry"].exists, readRetry)
     }
@@ -34398,10 +34228,9 @@ extension FoundationUITests {
         XCTAssertTrue(save.isHittable); XCTAssertGreaterThanOrEqual(save.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(app.buttons["capture-save"].frame.height, 44 - 0.01)
         save.tap(); task497Editor(app, title: title)
-        let editorScroll = app.scrollViews["task-editor-scroll"]
-        let editorNote = app.textViews["task-editor-note"]
-        revealPagedElement(app, editorNote, in: editorScroll, outerEdge: true)
-        XCTAssertEqual(editorNote.value as? String, "Task497 full note")
+        let editorNote = app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch
+        revealPagedElement(app, editorNote, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
+        expectTaskNotePreview(app, "Task497 full note")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Task497 save edit " + suffix
         shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "task-view-close")
@@ -34492,7 +34321,7 @@ extension FoundationUITests {
         let oldTitle = "Task497 prior task", draftTitle = "Task497 protected prior draft", newTitle = "Task497 saved behind draft gate"
         task497Capture(app, title: oldTitle); boardTap(app, "capture-save")
         boardEnabled(app.buttons[oldTitle], timeout: 30); app.buttons[oldTitle].tap()
-        if !app.textFields["task-editor-title"].exists { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"])
         replaceProjectNotesText(app.textFields["task-editor-title"], with: draftTitle)
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
@@ -34626,9 +34455,8 @@ extension FoundationUITests {
         XCTAssertEqual(title.count, 1)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label == %@ AND identifier BEGINSWITH %@", "Task500 second", "task-title-")).firstMatch.exists)
         title.firstMatch.tap()
-        let note = app.textViews["task-editor-note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 30))
-        XCTAssertEqual(note.value as? String, "Task500 second")
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        XCTAssertEqual(taskNoteInput(app).value as? String, "Task500 second")
     }
 
     func testTask500CancelHeaderBackdropPreserveDraftWithoutSubmitting() throws {
@@ -34844,7 +34672,7 @@ extension FoundationUITests {
     private func task503DeleteIndependent(_ app: XCUIApplication) {
         boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task503 independent")
-        boardTap(app, "search-task-task503-independent"); boardTap(app, "task-mode-edit")
+        boardTap(app, "search-task-task503-independent"); showTaskForm(app)
         taskMoreTap(app, "task-delete")
         boardEnabled(app.buttons["task-delete-undo"], timeout: 30)
         XCTAssertTrue(app.buttons["search-task-task503-independent"].waitForNonExistence(timeout: 30))
@@ -37692,7 +37520,7 @@ extension FoundationUITests {
                 search.tap(); let prior = search.value as? String ?? ""
                 search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
                 let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
-                boardTap(app, "task-mode-edit")
+                showTaskForm(app)
                 if option.status == "reference" { boardEnabled(app.buttons["task-reference-convert-to-action"]) }
                 editorRowValue(app, "status", equals: editorStatusLabel(option.status))
 
@@ -37770,9 +37598,9 @@ extension FoundationUITests {
             search.tap(); let prior = search.value as? String ?? ""
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
             let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
-            boardTap(app, "task-mode-edit")
+            showTaskForm(app)
             let tags = app.textFields["task-editor-tags"]
-            if !tags.exists { boardTap(app, "task-editor-section-organization") }
+            showTaskForm(app)
             revealPagedElement(app, tags, in: app.scrollViews["task-editor-scroll"])
             let values = Set((tags.value as? String ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
             XCTAssertEqual(values, index < 3 ? Set(["#alpha", "#Task741"]) : Set(["#beta"]))
@@ -37873,16 +37701,7 @@ extension FoundationUITests {
             search.tap(); let prior = search.value as? String ?? ""
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
             let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
-            boardTap(app, "task-mode-edit"); let tags = app.textFields["task-editor-tags"]
-            let header = app.buttons["task-editor-section-organization"]
-            boardEnabled(header)
-            revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-            if header.value as? String == "Expand" {
-                header.tap()
-                expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-                waitForExpectations(timeout: 10)
-            }
-            XCTAssertEqual(header.value as? String, "Collapse")
+            showTaskForm(app); let tags = app.textFields["task-editor-tags"]
             boardEnabled(tags)
             revealPagedElement(app, tags, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
             let displayed = tags.value as? String ?? "", rawTags = displayed == tags.placeholderValue ? "" : displayed
@@ -38020,15 +37839,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.textFields[prefix + "-picker-search"].waitForNonExistence(timeout: 15))
     }
     private func task743Section(_ app: XCUIApplication, _ id: String) {
-        let header = app.buttons[id]
-        boardEnabled(header)
-        revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-        if header.value as? String == "Expand" {
-            header.tap()
-            expectation(for: NSPredicate(format: "value == %@", "Collapse"), evaluatedWith: header)
-            waitForExpectations(timeout: 10)
-        }
-        XCTAssertEqual(header.value as? String, "Collapse")
+        showTaskForm(app)
     }
     private func task743Tokens(_ app: XCUIApplication, _ field: String, _ expected: Set<String>) {
         let input = app.textFields["task-editor-" + field]
@@ -38186,14 +37997,14 @@ extension FoundationUITests {
             search.tap(); let prior = search.value as? String ?? ""
             search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count) + "id:" + id + "\n")
             let result = app.buttons["search-task-" + id]; task740InboxStatusReady(result); result.tap()
-            boardTap(app, "task-mode-edit")
-            let sectionIDs = ["task-editor-section-scheduling", "task-editor-section-organization"]
+            showTaskForm(app)
+            let sectionIDs = ["task-more-fields"]
             let sectionsOnOpen = sectionIDs.map { $0 + "=" + (app.buttons[$0].value as? String ?? "missing") }.joined(separator: " ")
             boardTap(app, "task-view-close")
             let dirtyOnOpen = app.buttons["task-editor-discard"].waitForExistence(timeout: 3)
             probeAttach(app, "task743 cold \(index) dirty-on-open=\(dirtyOnOpen) \(sectionsOnOpen)", sectionIDs)
             if dirtyOnOpen { boardTap(app, "task-editor-keep-editing") }
-            else { task740InboxStatusReady(result); result.tap(); boardTap(app, "task-mode-edit") }
+            else { task740InboxStatusReady(result); result.tap(); showTaskForm(app) }
             editorRowValue(app, "status", equals: index < 3 ? "Waiting" : "Inbox")
             task743Section(app, "task-editor-section-organization")
             task743Tokens(app, "tags", index < 3 ? Set([index == 1 ? "#alpha" : "#beta", "#新", "#École"]) : Set(["#keep"]))
@@ -38209,7 +38020,7 @@ extension FoundationUITests {
                     revealPagedElement(app, date, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
                     if date.value as? String != day {
                         probeAttach(app, "task743 cold \(index) \(field) value=\(date.value as? String ?? "nil")",
-                            [editorRowID(field), "task-editor-scroll", "task-editor-section-scheduling"])
+                            [editorRowID(field), "task-editor-scroll", "task-more-fields"])
                     }
                     XCTAssertEqual(date.value as? String, day)
                 }
@@ -38308,9 +38119,7 @@ extension FoundationUITests {
     private func captureCopilotEditorFields(_ app: XCUIApplication, title: String) {
         task497Editor(app, title: title)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let organization = app.buttons["task-editor-section-organization"]
-        revealPagedElement(app, organization, in: scroll, outerEdge: true)
-        if organization.value as? String == "Expand" { organization.tap() }
+        showTaskForm(app)
         for (field, expected) in [("contexts", Set(["@typed-context", "@home"])),
                                   ("tags", Set(["#typed-ai", "#native-ai"]))] {
             let input = app.textFields["task-editor-" + field]
@@ -38321,12 +38130,7 @@ extension FoundationUITests {
             XCTAssertEqual(tokens, expected)
         }
         editorRowValue(app, "timeEstimate", equals: "15m")
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { details.tap() }
-        let note = app.textViews["task-editor-note"]
-        revealPagedElement(app, note, in: scroll, outerEdge: true)
-        XCTAssertEqual(note.value as? String, "Capture AI note stays local confirmed")
+        expectTaskNotePreview(app, "Capture AI note stays local confirmed")
     }
 
     private func aiTextConfigurationReady(_ app: XCUIApplication) {
@@ -38587,7 +38391,7 @@ extension FoundationUITests {
         let saved = app.buttons[title]
         revealPagedElement(app, saved, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
         boardEnabled(saved, timeout: 30); saved.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         captureCopilotEditorFields(app, title: title)
         boardTap(app, "task-view-close")
     }
@@ -38630,7 +38434,7 @@ extension FoundationUITests {
         app.terminate(); app.launch(); boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardTap(app, "tab-inbox")
         let saved = app.buttons[title]; boardEnabled(saved, timeout: 30); saved.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         captureCopilotEditorFields(app, title: title)
         boardTap(app, "task-view-close")
     }
@@ -38807,7 +38611,7 @@ extension FoundationUITests {
         revealPagedElement(app, saved, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch,
             more: "inbox-more", ready: app.buttons["inbox-filters-open"], outerEdge: true)
         boardEnabled(saved, timeout: 30); saved.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         task497Editor(app, title: title)
     }
 
@@ -38818,9 +38622,7 @@ extension FoundationUITests {
         waitForExpectations(timeout: 30)
         task497Editor(app, title: title)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let organization = app.buttons["task-editor-section-organization"]
-        revealPagedElement(app, organization, in: scroll, outerEdge: true)
-        if organization.value as? String == "Expand" { organization.tap() }
+        showTaskForm(app)
         let contexts = app.textFields["task-editor-contexts"]
         revealPagedElement(app, contexts, in: scroll, outerEdge: true)
         XCTAssertEqual(contexts.value as? String, "@home")
@@ -38828,11 +38630,8 @@ extension FoundationUITests {
     }
 
     private func taskAIShowChecklist(_ app: XCUIApplication) {
-        let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { details.tap() }
-        revealPagedElement(app, app.buttons["task-checklist-add"], in: scroll, outerEdge: true)
+        showTaskForm(app)
+        openChecklistEditor(app)
     }
 
     private func taskAIClarifySaveAndBreakdownDiscard(largest: Bool) throws {
@@ -39005,13 +38804,11 @@ extension FoundationUITests {
         let saved = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier BEGINSWITH %@", clarified, "task-title-"))
         XCTAssertEqual(saved.count, 1)
         XCTAssertFalse(app.buttons[original].exists)
-        app.buttons[clarified].tap(); boardTap(app, "task-mode-edit")
+        app.buttons[clarified].tap(); showTaskForm(app)
         task497Editor(app, title: clarified)
         let scroll = app.scrollViews["task-editor-scroll"]
         editorRowValue(app, "status", equals: "Done")
-        let organization = app.buttons["task-editor-section-organization"]
-        revealPagedElement(app, organization, in: scroll, outerEdge: true)
-        if organization.value as? String == "Expand" { organization.tap() }
+        showTaskForm(app)
         let contexts = app.textFields["task-editor-contexts"]
         revealPagedElement(app, contexts, in: scroll, outerEdge: true)
         XCTAssertEqual(contexts.value as? String, "@home")
@@ -39087,13 +38884,11 @@ extension FoundationUITests {
         let rows = app.buttons.matching(identifier: "task-title-" + taskID)
         boardEnabled(rows.firstMatch, timeout: 30)
         XCTAssertEqual(rows.count, 1); XCTAssertEqual(rows.firstMatch.label, title)
-        rows.firstMatch.tap(); boardTap(app, "task-mode-edit")
+        rows.firstMatch.tap(); showTaskForm(app)
         task497Editor(app, title: title)
         let scroll = app.scrollViews["task-editor-scroll"]
         editorRowValue(app, "status", equals: "Done")
-        let organization = app.buttons["task-editor-section-organization"]
-        revealPagedElement(app, organization, in: scroll, outerEdge: true)
-        if organization.value as? String == "Expand" { organization.tap() }
+        showTaskForm(app)
         let contexts = app.textFields["task-editor-contexts"]
         revealPagedElement(app, contexts, in: scroll, outerEdge: true)
         XCTAssertEqual(contexts.value as? String, "@home")
@@ -39149,7 +38944,7 @@ extension FoundationUITests {
         boardTap(app, "search-open")
         let search = app.textFields["search-input"]; boardEnabled(search, timeout: 30); search.tap(); search.typeText(title)
         let saved = app.buttons["search-task-" + somedayID]; boardEnabled(saved, timeout: 30); saved.tap()
-        boardTap(app, "task-mode-edit"); task497Editor(app, title: title)
+        showTaskForm(app); task497Editor(app, title: title)
         editorRowValue(app, "status", equals: "Someday")
         boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         boardTap(app, "search-close")
@@ -39984,7 +39779,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["task-projectBulkMove-notice"].exists)
         for id in ids.prefix(2) {
             let title = row(id); task740InboxStatusReady(title); title.tap()
-            boardTap(app, "task-mode-edit")
+            showTaskForm(app)
             editorRowValue(app, "status", equals: "Waiting")
             boardTap(app, "task-view-close")
             boardEnabled(app.buttons["project-task-view-options-button"], timeout: 30)
@@ -40032,10 +39827,7 @@ extension FoundationUITests {
             XCTAssertFalse(app.textFields["project-bulk-remove-tag-input"].exists)
             for (index, id) in ids.enumerated() {
                 let title = task192Reveal(app, "task-title-" + id, buttons: true, scrollID: "project-detail-scroll", scans: 80)
-                task740InboxStatusReady(title); title.tap(); boardTap(app, "task-mode-edit")
-                let header = app.buttons["task-editor-section-organization"]
-                revealPagedElement(app, header, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-                if header.value as? String == "Expand" { header.tap() }
+                task740InboxStatusReady(title); title.tap(); showTaskForm(app)
                 let tags = app.textFields["task-editor-tags"]
                 revealPagedElement(app, tags, in: app.scrollViews["task-editor-scroll"], outerEdge: true); boardEnabled(tags)
                 let displayed = tags.value as? String ?? "", rawTags = displayed == tags.placeholderValue ? "" : displayed
@@ -40128,7 +39920,7 @@ extension FoundationUITests {
         boardTap(app, "search-open"); let input = app.textFields["search-input"]; boardEnabled(input)
         input.tap(); let prior = input.value as? String ?? ""
         input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior == input.placeholderValue ? 0 : prior.count) + "id:" + id + "\n")
-        let found = app.buttons["search-task-" + id]; task740InboxStatusReady(found); found.tap(); boardTap(app, "task-mode-edit")
+        let found = app.buttons["search-task-" + id]; task740InboxStatusReady(found); found.tap(); showTaskForm(app)
     }
     func testProjectBulkOrganizeExistingDestinationApplyAndColdRead() throws {
         let app = projectBulkApp(); defer { app.terminate() }
@@ -40251,7 +40043,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["project-bulk-count"].exists)
         for index in 1...3 {
             let row = task192Reveal(app, "task-title-" + String(format: "project-bulk-ui-%02d", index), buttons: true, scrollID: "project-detail-scroll", scans: 80)
-            task740InboxStatusReady(row); row.tap(); boardTap(app, "task-mode-edit")
+            task740InboxStatusReady(row); row.tap(); showTaskForm(app)
             editorRowValue(app, "status", equals: ["Next", "Someday", "Inbox"][index - 1])
             task743Section(app, "task-editor-section-organization"); task743Tokens(app, "tags", []); task743Tokens(app, "contexts", [])
             let destination = app.buttons["task-editor-destination"]
@@ -40441,8 +40233,8 @@ extension FoundationUITests {
     private func checklistMoveAssertTarget(_ app: XCUIApplication) {
         boardTap(app, "search-open"); let input = app.textFields["search-input"]; boardEnabled(input)
         input.tap(); input.typeText("id:checklist-ui-target\n")
-        boardTap(app, "search-task-checklist-ui-target"); boardTap(app, "task-mode-edit")
-        task743Section(app, "task-editor-section-details")
+        boardTap(app, "search-task-checklist-ui-target"); showTaskForm(app)
+        openChecklistEditor(app)
         let first = app.textFields["task-checklist-input-0"]
         revealPagedElement(app, first, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
         XCTAssertEqual(first.value as? String, "Retained step")
@@ -40887,7 +40679,7 @@ extension FoundationUITests {
         boardTap(app, "process-inbox-edit")
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected)
+        expectMoreFields(app, "Collapse")
         XCTAssertEqual(title.value as? String, original)
         XCTAssertFalse(app.buttons["process-inbox-close"].isHittable)
         if let save {
@@ -41080,7 +40872,7 @@ extension FoundationUITests {
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
             query.typeText(title)
             let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
-            boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
             let section = app.buttons["task-editor-project-section"]
             revealPagedElement(app, section, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
             XCTAssertEqual(section.value as? String, timed ? sectionName : "No Section")
@@ -41196,15 +40988,14 @@ extension FoundationUITests {
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         processEditorCapture(app, ["Section help original"])
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "task-title-", "Section help original")).firstMatch
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
         replaceTextView(title, with: "Section help unsaved title")
-        task743Section(app, "task-editor-section-details")
-        let note = app.textViews["task-editor-note"]
+        let note = taskNoteInput(app)
         revealPagedElement(app, note, in: scroll, outerEdge: true)
-        note.tap(); XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
         note.typeText("Section help unsaved note")
         func tap(_ id: String) {
             revealPagedElement(app, app.buttons[id], in: scroll, outerEdge: true)
@@ -41213,54 +41004,49 @@ extension FoundationUITests {
         func help(_ section: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: "task-editor-section-help-body-" + section).firstMatch
         }
-        let scheduling = app.buttons["task-editor-section-scheduling"]
-        let details = app.buttons["task-editor-section-details"]
-        if scheduling.value as? String == "Collapse" { tap("task-editor-section-scheduling") }
-        XCTAssertEqual(scheduling.value as? String, "Expand")
-        XCTAssertEqual(details.value as? String, "Collapse")
+        func noteKept() {
+            let input = app.textViews["task-editor-note"]
+            if input.exists { XCTAssertEqual(input.value as? String, "Section help unsaved note") }
+            else { expectTaskNotePreview(app, "Section help unsaved note") }
+        }
+        for section in ["scheduling", "details"] {
+            XCTAssertTrue(app.staticTexts["task-editor-section-" + section].exists, "The " + section + " heading shows under More fields")
+            XCTAssertFalse(app.buttons["task-editor-section-" + section].exists, "The " + section + " heading is not a button")
+        }
         XCTAssertFalse(help("scheduling").exists)
         XCTAssertFalse(help("details").exists)
         tap("task-editor-section-help-scheduling")
         XCTAssertTrue(help("scheduling").waitForExistence(timeout: 20))
-        XCTAssertEqual(scheduling.value as? String, "Expand")
-        XCTAssertFalse(editorRow(app, "startTime").exists)
         processEditorObserve(app, "Scheduling help visible before guide role check")
         let schedulingGuide = app.buttons["task-editor-section-guide-scheduling"]
         XCTAssertTrue(schedulingGuide.waitForExistence(timeout: 10))
         XCTAssertEqual(schedulingGuide.elementType, .button)
         XCTAssertTrue(schedulingGuide.isEnabled)
-        XCTAssertEqual(note.value as? String, "Section help unsaved note")
+        noteKept()
         tap("task-editor-section-help-details")
         XCTAssertTrue(help("details").waitForExistence(timeout: 20))
-        XCTAssertEqual(details.value as? String, "Collapse")
         processEditorObserve(app, "Details help visible before guide role check")
         let detailsGuide = app.buttons["task-editor-section-guide-details"]
         XCTAssertTrue(detailsGuide.waitForExistence(timeout: 10))
         XCTAssertEqual(detailsGuide.elementType, .button)
         XCTAssertTrue(detailsGuide.isEnabled)
-        tap("task-editor-section-details")
-        XCTAssertEqual(details.value as? String, "Expand")
-        XCTAssertTrue(note.exists, "Notes sit under the title since #1302")
-        XCTAssertTrue(help("details").exists)
+        tap("task-more-fields"); expectMoreFields(app, "Expand")
+        XCTAssertFalse(help("scheduling").exists)
+        XCTAssertFalse(help("details").exists)
+        tap("task-more-fields"); expectMoreFields(app, "Collapse")
+        XCTAssertTrue(help("details").waitForExistence(timeout: 10), "Help stays open across More fields")
         XCTAssertTrue(help("scheduling").exists)
         tap("task-editor-section-help-scheduling")
         XCTAssertTrue(help("scheduling").waitForNonExistence(timeout: 20))
-        XCTAssertEqual(scheduling.value as? String, "Expand")
         XCTAssertTrue(help("details").exists)
-        tap("task-editor-section-scheduling")
-        XCTAssertEqual(scheduling.value as? String, "Collapse")
-        XCTAssertTrue(editorRow(app, "startTime").exists)
-        XCTAssertFalse(help("scheduling").exists)
-        task743Section(app, "task-editor-section-details")
-        XCTAssertEqual(note.value as? String, "Section help unsaved note")
+        noteKept()
         XCTAssertEqual(title.value as? String, "Section help unsaved title")
         tap("task-editor-section-help-details")
         XCTAssertTrue(help("details").waitForNonExistence(timeout: 20))
-        XCTAssertEqual(details.value as? String, "Collapse")
-        XCTAssertEqual(note.value as? String, "Section help unsaved note")
+        noteKept()
         processEditorObserve(app, "Section help toggles retain unsaved editor draft")
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         boardEnabled(title, timeout: 30)
         XCTAssertEqual(title.value as? String, "Section help original")
         XCTAssertFalse(help("scheduling").exists)
@@ -41372,7 +41158,7 @@ extension FoundationUITests {
         staleReviewTap(app, "review-project-task-save-edit")
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected)
+        expectMoreFields(app, "Collapse")
         XCTAssertEqual(title.value as? String, createdForEdit)
         replaceTextView(title, with: edited)
         boardTap(app, "task-editor-save")
@@ -41383,7 +41169,7 @@ extension FoundationUITests {
         boardEnabled(editedRow, timeout: 30)
         XCTAssertFalse(staleReviewTaskRow(app, createdForEdit).exists)
         revealPagedElement(app, originalRow, in: scroll, outerEdge: true)
-        boardEnabled(originalRow); originalRow.tap(); boardTap(app, "task-mode-edit")
+        boardEnabled(originalRow); originalRow.tap(); showTaskForm(app)
         boardEnabled(title, timeout: 30)
         XCTAssertEqual(title.value as? String, original)
         replaceTextView(title, with: "UI16 discarded editor " + run)
@@ -41984,7 +41770,7 @@ extension FoundationUITests {
         boardTap(app, "review-project-task-save-edit")
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
-        XCTAssertTrue(app.buttons["task-mode-edit"].isSelected)
+        expectMoreFields(app, "Collapse")
         XCTAssertEqual(title.value as? String, original)
         replaceTextView(title, with: edited); boardTap(app, "task-editor-save")
         XCTAssertTrue(title.waitForNonExistence(timeout: 30))
@@ -42586,13 +42372,9 @@ extension FoundationUITests {
         boardEnabled(capture); capture.tap(); capture.typeText("Markdown assist task")
         boardTap(app, "capture-save")
         let row = app.buttons["Markdown assist task"]
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
-        let note = app.textViews["task-editor-note"], scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        for _ in 0..<12 where !note.exists && !details.isHittable { scroll.swipeUp() }
-        if !note.exists { boardTap(app, "task-editor-section-details") }
-        for _ in 0..<12 where !(note.exists && note.isHittable) { scroll.swipeUp() }
-        boardEnabled(note, timeout: 15); note.tap()
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
+        let note = taskNoteInput(app)
+        boardEnabled(note, timeout: 15)
 
         let bold = app.buttons["markdown-toolbar-bold"], undo = app.buttons["markdown-toolbar-undo"]
         boardEnabled(bold, timeout: 15)
@@ -42633,7 +42415,7 @@ extension FoundationUITests {
         processEditorCapture(app, [title])
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@", "task-title-", title)).firstMatch
         boardEnabled(row, timeout: 30); row.tap()
-        if !app.textFields["task-editor-title"].waitForExistence(timeout: 10) { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         let editor = app.textFields["task-editor-title"]
         boardEnabled(editor, timeout: 30)
         replaceProjectNotesText(editor, with: title + " edited")
@@ -42670,7 +42452,7 @@ extension FoundationUITests {
     private func uiBatchDirtyEditor(_ app: XCUIApplication, _ title: String, edited: String) {
         uiBatchCapture(app, title)
         app.buttons[title].tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         let field = app.textFields["task-editor-title"]
         boardEnabled(field, timeout: 30)
         replaceProjectNotesText(field, with: edited)
@@ -42782,11 +42564,9 @@ extension FoundationUITests {
         app.launch(); defer { app.terminate() }
         let source = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ui-batch-edge"]
         boardEnabled(source, timeout: 40); source.tap()
-        if !editorRow(app, "status").waitForExistence(timeout: 3) { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        revealPagedElement(app, details, in: scroll, outerEdge: true)
-        if details.value as? String == "Expand" { details.tap() }
+        openChecklistEditor(app)
         XCTAssertTrue(app.textFields["task-checklist-input-\(count - 1)"].waitForExistence(timeout: 20))
         let handle = app.buttons["task-checklist-drag-0"]
         func nudge(from: CGFloat, to: CGFloat) {
@@ -42814,15 +42594,13 @@ extension FoundationUITests {
         app.launch(); defer { app.terminate() }
         uiBatchCapture(app, "UI batch checklist")
         app.buttons["UI batch checklist"].tap()
-        uiBatchOpenChecklist(app)
-        let first = app.textFields["task-checklist-input-0"]
-        boardEnabled(first, timeout: 20); first.typeText("Alpha\n")
-        let second = app.textFields["task-checklist-input-1"]
-        XCTAssertTrue(second.waitForExistence(timeout: 20)); second.typeText("Beta\n")
-        let third = app.textFields["task-checklist-input-2"]
-        XCTAssertTrue(third.waitForExistence(timeout: 20)); third.typeText("Gamma")
-        boardTap(app, "task-mode-edit")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        showTaskForm(app)
+        addFirstChecklistItem(app, "Alpha")
+        let append = app.textFields["task-view-checklist-append"]
+        append.typeText("Beta\n"); boardEnabled(app.buttons["task-view-checklist-toggle-1"])
+        append.typeText("Gamma\n"); boardEnabled(app.buttons["task-view-checklist-toggle-2"])
+        taskEndEditing(app)
+        openChecklistEditor(app)
         let handle = app.buttons["task-checklist-drag-0"], last = app.buttons["task-checklist-drag-2"]
         boardEnabled(handle); boardEnabled(last)
         var settledFrame = CGRect.null
@@ -42832,26 +42610,6 @@ extension FoundationUITests {
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Beta"), object: app.textFields["task-checklist-input-0"])
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, "Dragging the handle reorders the checklist, as in RN")
         XCTAssertEqual(app.textFields["task-checklist-input-2"].value as? String, "Alpha")
-    }
-
-    @discardableResult
-    private func uiBatchOpenChecklist(_ app: XCUIApplication) -> XCUIElement {
-        boardTap(app, "task-mode-edit")
-        let scroll = app.scrollViews["task-editor-scroll"]
-        let details = app.buttons["task-editor-section-details"]
-        boardEnabled(details)
-        for _ in 0..<3 where details.value as? String == "Expand" {
-            revealPagedElement(app, details, in: scroll)
-            details.tap()
-            let opened = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapse"), object: details)
-            if XCTWaiter.wait(for: [opened], timeout: 5) != .completed { scroll.swipeUp() }
-        }
-        XCTAssertEqual(details.value as? String, "Collapse", "The Details section must open before the checklist is reachable")
-        let add = app.buttons["task-checklist-add"]
-        revealPagedElement(app, add, in: scroll)
-        for _ in 0..<3 where add.frame.maxY > app.frame.maxY - 44 { scroll.swipeUp() }
-        add.tap()
-        return scroll
     }
 
     func testUIBatchExternalCalendarShowsNoErrorOnFirstOpen() {
@@ -43175,6 +42933,42 @@ extension FoundationUITests {
         return (app, library)
     }
 
+    private func singleTaskScreenShots(largest: Bool) {
+        let steps: [[String: Any]] = ["Passport", "Tickets", "Charger", "Snacks"].enumerated().map { index, title in
+            ["id": "shots-step-\(index)", "title": title, "isCompleted": index == 0] }
+        let typical: [String: Any] = ["projectId": "shots-project", "description": "Book the **early** train.",
+                                      "contexts": ["@home", "@phone"], "dueDate": "2026-12-24", "checklist": steps]
+        let (app, _) = seededApp(seedDocument(
+            tasks: [seedTask("shots-title", "Call the bank", status: "next", ["projectId": "shots-project"]),
+                    seedTask("shots-typical", "Pack for the trip", status: "next", typical)],
+            projects: [seedProject("shots-project", "Trip")]),
+            arguments: largest ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects"); boardTap(app, "project-open-shots-project")
+        func shot(_ name: String) {
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.name = name + (largest ? "-largest" : "-default"); picture.lifetime = .keepAlways; add(picture)
+        }
+        for (id, name) in [("shots-title", "title-only"), ("shots-typical", "typical")] {
+            let row = app.buttons["task-title-\(id)"]
+            revealPagedElement(app, row, in: app.scrollViews["project-detail-scroll"])
+            boardEnabled(row); row.tap(); boardEnabled(app.buttons["task-view-close"])
+            sleep(2); shot(name + "-open")
+            let more = app.buttons["task-more-fields"]
+            if more.exists {
+                revealPagedElement(app, more, in: app.scrollViews["task-editor-scroll"])
+                shot(name + "-folded")
+                boardTap(app, "task-more-fields"); sleep(1); shot(name + "-more"); boardTap(app, "task-more-fields")
+            }
+            boardTap(app, "task-view-close"); boardEnabled(app.buttons["project-back"])
+        }
+    }
+
+    func testSingleTaskScreenShotsDefaultText() { singleTaskScreenShots(largest: false) }
+
+    func testSingleTaskScreenShotsLargestText() { singleTaskScreenShots(largest: true) }
+
     func testTaskEditorFilledSectionsOpenOnceDraftLoads() {
         let filled: [String: Any] = ["startTime": "2026-01-04", "tags": ["#reno"], "description": "Compare samples",
                                      "checklist": [["id": "sections-step", "title": "Step", "isCompleted": false]]]
@@ -43182,19 +42976,21 @@ extension FoundationUITests {
                                                       seedTask("sections-filled", "Sections filled", filled)]))
         defer { app.terminate() }
         app.launch()
-        taskEditorOpenSeeded(app, "sections-empty")
-        for section in ["scheduling", "organization", "details"] { XCTAssertEqual(taskEditorSectionValue(app, section), "Expand") }
-        boardTap(app, "task-view-close")
-        taskEditorOpenSeeded(app, "sections-filled")
-        for section in ["scheduling", "organization", "details"] { XCTAssertEqual(taskEditorSectionValue(app, section), "Collapse") }
+        taskEditorOpenFolded(app, "sections-filled")
         let scroll = app.scrollViews["task-editor-scroll"]
-        let scheduling = app.buttons["task-editor-section-scheduling"]
-        revealPagedElement(app, scheduling, in: scroll, outerEdge: true); scheduling.tap()
-        expectation(for: NSPredicate(format: "value == %@", "Expand"), evaluatedWith: scheduling); waitForExpectations(timeout: 10)
-        editorRowPick(app, "priority", "urgent")
-        editorRowValue(app, "priority", equals: "Urgent")
-        XCTAssertEqual(taskEditorSectionValue(app, "scheduling"), "Expand")
-        XCTAssertEqual(taskEditorSectionValue(app, "details"), "Collapse")
+        for field in [editorRow(app, "startTime"), app.textFields["task-editor-tags"],
+                      app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch,
+                      app.buttons["task-view-checklist-toggle-0"]] {
+            revealPagedElement(app, field, in: scroll, outerEdge: true)
+            XCTAssertTrue(field.exists, "A filled field shows while More fields is closed")
+        }
+        XCTAssertFalse(editorRow(app, "dueDate").exists)
+        boardTap(app, "task-view-close")
+        taskEditorOpenFolded(app, "sections-empty")
+        XCTAssertFalse(editorRow(app, "startTime").exists)
+        XCTAssertFalse(app.textFields["task-editor-tags"].exists)
+        XCTAssertTrue(editorRow(app, "status").exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task-description-preview").firstMatch.exists)
     }
 
     func testTaskEditorDueDateInSchedulingOpensSection() {
@@ -43203,24 +42999,23 @@ extension FoundationUITests {
         let (app, _) = seededApp(seed)
         defer { app.terminate() }
         app.launch()
-        taskEditorOpenSeeded(app, "due-scheduling")
-        XCTAssertEqual(taskEditorSectionValue(app, "scheduling"), "Collapse")
+        taskEditorOpenFolded(app, "due-scheduling")
+        let due = editorRow(app, "dueDate")
+        revealPagedElement(app, due, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
+        XCTAssertTrue(due.exists, "A filled Due date shows while More fields is closed")
     }
 
-    private func taskEditorOpenSeeded(_ app: XCUIApplication, _ id: String) {
+    private func taskEditorOpenFolded(_ app: XCUIApplication, _ id: String) {
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-" + id]
         boardEnabled(row, timeout: 40); row.tap()
-        boardTap(app, "task-mode-edit")
-        expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: app.buttons["task-mode-edit"])
-        waitForExpectations(timeout: 10)
-    }
-
-    private func taskEditorSectionValue(_ app: XCUIApplication, _ section: String) -> String? {
-        let header = app.buttons["task-editor-section-" + section]
-        boardEnabled(header)
-        expectation(for: NSPredicate(format: "value IN %@", ["Expand", "Collapse"]), evaluatedWith: header)
-        waitForExpectations(timeout: 10)
-        return header.value as? String
+        boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+        let more = app.buttons["task-more-fields"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        if more.value as? String == "Collapse" {
+            revealPagedElement(app, more, in: app.scrollViews["task-editor-scroll"])
+            boardTap(app, "task-more-fields")
+        }
+        expectMoreFields(app, "Expand")
     }
 
     func testInboxRowLeavesAfterEditorCompletionAndHistoryRoundTrip() {
@@ -43229,7 +43024,7 @@ extension FoundationUITests {
         app.launch()
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-kept-tab-probe"]
         boardEnabled(row, timeout: 40); row.tap()
-        if !editorRow(app, "status").exists { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         editorRowPick(app, "status", "done")
         editorRowValue(app, "status", equals: "Done")
         boardTap(app, "task-editor-save")
@@ -43312,11 +43107,10 @@ extension FoundationUITests {
         app.launch()
         let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ref-source"]
         boardEnabled(row, timeout: 40); row.tap()
-        if !editorRow(app, "status").exists { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         task364Details(app)
-        let note = app.textViews["task-editor-note"]
+        let note = taskNoteInput(app)
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-        note.tap()
         note.typeText("See [[Ca")
         XCTAssertTrue(app.descendants(matching: .any)["markdown-reference-suggestions"].waitForExistence(timeout: 15))
         let first = app.buttons["markdown-reference-0"]
@@ -43339,7 +43133,6 @@ extension FoundationUITests {
         let checklist: [[String: Any]] = (0..<40).map { ["id": String(format: "loop-%03d", $0), "title": String(format: "Loop action %03d", $0), "isCompleted": false] }
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("loop-checklist", "Loop checklist fixture", ["checklist": checklist])]))]
         app.launch()
-        task147Mode(app, "preview"); task147LeaveSettings(app)
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         let task = app.buttons["Loop checklist fixture"]
         XCTAssertTrue(task.waitForExistence(timeout: 10)); task.tap()
@@ -43377,46 +43170,6 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    func testSectionHeaderSlowDragScrollsWithoutToggling() {
-        continueAfterFailure = true
-        let (app, _) = seededApp(seedDocument(tasks: [seedTask("loop-header", "Loop header task", ["description": "Line one\n\nLine two\n\nLine three"])]))
-        defer { app.terminate() }
-        app.launch()
-        boardTap(app, "tab-inbox")
-        let taskRow = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-loop-header"]
-        boardEnabled(taskRow, timeout: 40); taskRow.tap()
-        if app.buttons["task-mode-edit"].waitForExistence(timeout: 10) && !app.buttons["task-mode-edit"].isSelected { app.buttons["task-mode-edit"].tap() }
-        let scroll = app.scrollViews["task-editor-scroll"]
-        XCTAssertTrue(scroll.waitForExistence(timeout: 30))
-        if app.keyboards.firstMatch.exists { app.buttons["task-mode-edit"].tap() }
-        let headers = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-editor-section-' AND NOT identifier BEGINSWITH 'task-editor-section-help-'"))
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        var fires = 0, scrolled = 0, cycles = 0
-        for cycle in 0..<80 where cycles < 50 {
-            let view = scroll.frame.intersection(app.frame)
-            let up = cycle % 2 == 0
-            guard let header = headers.allElementsBoundByIndex.first(where: { $0.exists && $0.isHittable && $0.frame.midY > view.minY + 150 && $0.frame.midY < view.maxY - 150 }) else {
-                origin.withOffset(CGVector(dx: view.midX, dy: view.midY)).press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: view.midX, dy: view.midY + (up ? -150 : 150))), withVelocity: .fast, thenHoldForDuration: 0)
-                continue
-            }
-            let id = header.identifier, before = header.value as? String ?? "", frame = header.frame
-            origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY)).press(forDuration: 0.05,
-                thenDragTo: origin.withOffset(CGVector(dx: frame.midX, dy: frame.midY + (up ? -140 : 140))), withVelocity: .slow, thenHoldForDuration: 0)
-            Thread.sleep(forTimeInterval: 0.8)
-            cycles += 1
-            let after = app.buttons[id]
-            if abs(after.frame.minY - frame.minY) > 5 { scrolled += 1 }
-            if (after.value as? String ?? "") != before {
-                fires += 1
-                print("PROBE-LOOP header fire cycle=\(cycle) id=\(id)")
-                if after.isHittable { after.tap() }
-            }
-        }
-        print("PROBE-LOOP headers cycles=\(cycles) fires=\(fires) scrolled=\(scrolled)")
-        XCTAssertEqual(cycles, 50)
-        XCTAssertEqual(fires, 0, "A slow scroll drag that starts on a section header must not toggle it")
-    }
-
     func testChecklistRowSingleTapTicks() { checklistRowSingleTap(rtl: false) }
     func testChecklistRowSingleTapTicksLargest() { checklistRowSingleTap(rtl: false) }
     func testChecklistRowSingleTapTicksArabicRTL() { checklistRowSingleTap(rtl: true) }
@@ -43431,7 +43184,6 @@ extension FoundationUITests {
         let task = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-tap-checklist"]
         boardEnabled(task, timeout: 40); task.tap()
         boardEnabled(app.buttons["task-view-close"])
-        if !app.buttons["task-mode-view"].isSelected { boardTap(app, "task-mode-view") }
         let row = app.buttons["task-view-checklist-toggle-1"]
         revealPagedElement(app, row, in: app.scrollViews["task-editor-scroll"])
         boardEnabled(row)
@@ -43524,12 +43276,8 @@ extension FoundationUITests {
         app.launchEnvironment["MINDWTR_UI_TEST_LINK_TITLE_ORIGIN"] = origin
         app.launch(); defer { app.terminate() }
         let row = app.buttons["Task1606 editor links"]
-        func openDetails() {
-            let details = app.buttons["task-editor-section-details"]
-            revealPagedElement(app, details, in: app.scrollViews["task-editor-scroll"], outerEdge: true)
-            if details.value as? String == "Expand" { details.tap() }
-        }
-        boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+        func openDetails() { showTaskForm(app) }
+        boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         openDetails()
         addTask119Links(app, "https://news.mindwtr.app/task1606-editor")
         XCTAssertEqual(server.requests, 0)
@@ -43538,7 +43286,7 @@ extension FoundationUITests {
         XCTAssertEqual(XCTWaiter.wait(for: [fetched], timeout: 40), .completed)
         let titled = task119LinkTitle(app, "Task1606 Editor Page")
         for _ in 0..<5 where !titled.exists {
-            boardEnabled(row, timeout: 30); row.tap(); boardTap(app, "task-mode-edit")
+            boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
             openDetails()
             revealTask119(app, app.buttons["task-attachment-add-link"])
             if titled.waitForExistence(timeout: 3) { break }
@@ -43656,7 +43404,6 @@ extension FoundationUITests {
         }
 
         open("drag-safe-done")
-        if !app.buttons["task-preview-mark-done"].waitForExistence(timeout: 3) { boardTap(app, "task-mode-view") }
         let complete = app.buttons["task-preview-mark-done"]
         XCTAssertTrue(complete.waitForExistence(timeout: 10)); complete.tap()
         XCTAssertTrue(complete.waitForNonExistence(timeout: 30), "(a) Mark done tapped as the sheet opens must complete the task")
@@ -43664,7 +43411,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["task-title-drag-safe-done"].waitForNonExistence(timeout: 30))
 
         open("drag-safe-edit")
-        if !editorRow(app, "status").waitForExistence(timeout: 3) { boardTap(app, "task-mode-edit") }
+        showTaskForm(app)
         editorOpenBackdate(app)
         backdateOpensThenCancel()
 
@@ -43674,7 +43421,8 @@ extension FoundationUITests {
         editorOpenBackdate(app)
         backdateOpensThenCancel()
 
-        if app.keyboards.firstMatch.exists { boardTap(app, "task-mode-edit") }
+        taskEndEditing(app)
+        openChecklistEditor(app)
         let firstInput = app.textFields["task-checklist-input-0"]
         revealPagedElement(app, firstInput, in: scroll, outerEdge: true)
         firstInput.tap(); spaceKey(firstInput)
@@ -43683,7 +43431,7 @@ extension FoundationUITests {
         changes(firstToggle, from: firstBefore, "(b) A toggle tapped as the keyboard opens must toggle")
 
         let addLink = app.buttons["task-attachment-add-link"]
-        flingUntilHittable(addLink, up: false)
+        flingUntilHittable(addLink, up: true)
         addLink.tap()
         let linkInput = app.textViews["task-attachment-link-input"]
         XCTAssertTrue(linkInput.waitForExistence(timeout: 10), "(c) Add link tapped after a fling settles must open the link sheet")
@@ -43691,6 +43439,7 @@ extension FoundationUITests {
         linkInput.tap(); linkInput.typeText("Drag safe | https://example.com/drag-safe")
         boardTap(app, "task-attachment-link-save")
         XCTAssertTrue(linkInput.waitForNonExistence(timeout: 15))
+        for _ in 0..<8 where firstHittableToggle() == nil { scroll.swipeDown(velocity: .fast); settle(scroll) }
         guard let movedToggle = firstHittableToggle() else { return XCTFail("A checklist toggle must be on screen after the link appears") }
         let movedBefore = movedToggle.value as? String
         movedToggle.tap()
@@ -45219,7 +44968,7 @@ extension FoundationUITests {
         let result = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "search-task-", title)).firstMatch
         boardEnabled(result)
         result.tap()
-        boardTap(app, "task-mode-edit")
+        showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"])
         return app
     }
@@ -45392,10 +45141,10 @@ extension FoundationUITests {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["Task1684 Paste"], timeout: 30)
         app.buttons["Task1684 Paste"].tap()
-        boardTap(app, "task-mode-edit")
-        let note = app.textViews["task-editor-note"]
+        showTaskForm(app)
+        let note = taskNoteInput(app)
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
-        note.tap(); note.typeText("See the screenshot")
+        note.typeText("See the screenshot")
         note.press(forDuration: 1.2)
         let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for an image")
@@ -45406,7 +45155,7 @@ extension FoundationUITests {
         expectation(for: reference, evaluatedWith: note)
         waitForExpectations(timeout: 30)
         let editorShot = XCTAttachment(screenshot: app.screenshot()); editorShot.name = "Note after image paste"; editorShot.lifetime = .keepAlways; add(editorShot)
-        boardTap(app, "task-mode-view")
+        taskEndEditing(app)
         let shown = app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).firstMatch
         XCTAssertTrue(shown.waitForExistence(timeout: 30), "The note shows the pasted image")
         XCTAssertEqual(app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).count, 2, "Both pasted pictures show")
@@ -45444,10 +45193,9 @@ extension FoundationUITests {
         app.launch(); defer { app.terminate() }
         boardEnabled(app.buttons["Task1684 Rich"], timeout: 30)
         app.buttons["Task1684 Rich"].tap()
-        boardTap(app, "task-mode-edit")
-        let note = app.textViews["task-editor-note"]
+        showTaskForm(app)
+        let note = taskNoteInput(app)
         revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
-        note.tap()
         note.press(forDuration: 1.2)
         let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for rich text")

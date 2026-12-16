@@ -1480,8 +1480,6 @@ The v1.3.8 release pass retains these markers for upgrade and cross-device confi
 
 - **`v1.3.4/ios-trash-task-restore`** — native iOS `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`. `Native iOS Trash Task restored` with `outcome=confirmed` proves a single saved Task restore settled durably through the prepared journal, retaining task content and applying shared container sanitization. Failed saves retain the exact request for Retry and cold recovery. No task content or identifiers are logged.
 
-- **`v1.3.4/ios-task-opening-mode`** — native iOS `apps/ios-native/App/CoreModel.swift`. `Native iOS Task opening mode resolved` with canonical `tab=task` or `tab=view` proves RN shared opening precedence ran before publishing the editor. No task identity, content or raw preference is logged.
-
 - **`v1.3.4/ios-gtd-editor-field-order`** — native iOS `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`. `Native iOS Task Editor field order saved` with `outcome=confirmed` proves a shared within-section ordering action settled durably through the existing GTD journal. Failed saves retain the exact request through Retry and cold recovery. No field labels, task content or order arrays are logged.
 
 - **`v1.3.4/ios-gtd-editor-field-sections`** — native iOS `apps/ios-native/Sources/MindwtrNativeCore/CoreHost.swift`. `Native iOS Task Editor field section saved` with `outcome=confirmed` proves an editor-field section assignment settled durably through the existing GTD journal. Failed saves retain the exact prepared request through Retry and cold recovery. No field values or task content are logged.
