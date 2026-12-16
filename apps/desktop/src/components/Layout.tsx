@@ -421,6 +421,7 @@ export function Layout({
             items: [
                 { id: 'agenda', labelKey: 'nav.agenda', icon: Target, tone: 'primary' },
                 { id: 'inbox', labelKey: 'nav.inbox', icon: TASK_STATUS_ICONS.inbox, count: inboxCount, tone: 'primary' },
+                { id: 'review', labelKey: 'nav.review', icon: CheckCircle2 },
             ],
         },
         {
@@ -429,8 +430,8 @@ export function Layout({
             items: [
                 { id: 'projects', labelKey: 'nav.projects', icon: Folder, tone: 'primary' },
                 { id: 'next', labelKey: 'nav.next', icon: TASK_STATUS_ICONS.next },
-                { id: 'someday', labelKey: 'nav.someday', icon: TASK_STATUS_ICONS.someday },
                 { id: 'waiting', labelKey: 'nav.waiting', icon: TASK_STATUS_ICONS.waiting },
+                { id: 'someday', labelKey: 'nav.someday', icon: TASK_STATUS_ICONS.someday },
             ],
         },
         {
@@ -438,15 +439,14 @@ export function Layout({
             label: tFallback(t, 'nav.sectionOrganize', 'Organize'),
             items: [
                 { id: 'calendar', labelKey: 'nav.calendar', icon: Calendar },
-                { id: 'review', labelKey: 'nav.review', icon: CheckCircle2 },
                 { id: 'contexts', labelKey: 'nav.contexts', icon: Tag },
+                { id: 'reference', labelKey: 'nav.reference', icon: TASK_STATUS_ICONS.reference },
             ],
         },
         {
             key: 'secondary',
             label: tFallback(t, 'common.more', 'More'),
             items: [
-                { id: 'reference', labelKey: 'nav.reference', icon: TASK_STATUS_ICONS.reference },
                 ...(isObsidianEnabled
                     ? [{ id: 'obsidian', labelKey: 'nav.obsidian', fallbackLabel: 'Obsidian', icon: BookOpen }]
                     : []),
@@ -897,7 +897,7 @@ export function Layout({
                 <button
                     onClick={triggerInboxCapture}
                     className={cn(
-                        "w-full flex h-9 items-center gap-2.5 px-2.5 mb-6 rounded-md border border-primary/40 bg-primary/5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40",
+                        "w-full flex h-9 items-center gap-2.5 px-2.5 mb-3 rounded-md border border-primary/40 bg-primary/5 text-sm font-semibold text-primary transition-colors hover:bg-primary/10 hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-primary/40",
                         isCollapsed && "h-10 justify-center px-2"
                     )}
                     title={inboxCaptureLabel}
@@ -908,6 +908,19 @@ export function Layout({
                         <span className="flex-1 text-left">{addTaskLabel}</span>
                     )}
                 </button>
+
+                <div className={cn("mb-5", isCollapsed && "flex flex-col items-center")} data-sidebar-area-filter>
+                    <SidebarAreaFilter
+                        areas={sortedAreas}
+                        selection={resolvedAreaFilter}
+                        onChange={handleAreaFilterChange}
+                        ariaLabel={t('projects.areaFilter')}
+                        allAreasLabel={t('projects.allAreas')}
+                        noAreaLabel={t('projects.noArea')}
+                        excludedLabel={tFallback(t, 'filters.excluded', 'Excluded')}
+                        collapsed={isCollapsed}
+                    />
+                </div>
 
                 <div className="flex-1 min-h-0 overflow-y-auto pr-1">
                     {savedSearches.length > 0 && (
@@ -1043,20 +1056,10 @@ export function Layout({
                 </div>
 
                 <div className="mt-auto border-t border-border/60 px-2 py-1.5" data-sidebar-footer>
-                    <div className={cn("pb-1.5", isCollapsed && "flex flex-col items-center")}>
+                    <div className={cn(isCollapsed && "flex flex-col items-center")}>
                         <SidebarWorkspaceSwitcher collapsed={isCollapsed} />
-                        <SidebarAreaFilter
-                            areas={sortedAreas}
-                            selection={resolvedAreaFilter}
-                            onChange={handleAreaFilterChange}
-                            ariaLabel={t('projects.areaFilter')}
-                            allAreasLabel={t('projects.allAreas')}
-                            noAreaLabel={t('projects.noArea')}
-                            excludedLabel={tFallback(t, 'filters.excluded', 'Excluded')}
-                            collapsed={isCollapsed}
-                        />
                     </div>
-                    <div className={cn(!isCollapsed && "border-t border-border/50 pt-1.5")}>
+                    <div>
                         <div className={cn("flex gap-1.5", isCollapsed ? "flex-col items-center" : "items-center")}>
                             <button
                                 type="button"

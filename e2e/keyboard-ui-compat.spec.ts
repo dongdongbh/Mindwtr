@@ -100,10 +100,10 @@ for (const keys of keyboardStyles) {
         await expect(inboxAddInput).toBeFocused();
         await expect(page.getByRole('dialog', { name: 'Add Task', exact: true })).toHaveCount(0);
 
-        const contexts = page.locator('[data-sidebar-item][data-view="contexts"]');
+        const reference = page.locator('[data-sidebar-item][data-view="reference"]');
         const more = page.getByRole('button', { name: 'More', exact: true });
         await expect(more).toHaveAttribute('aria-expanded', 'false');
-        await contexts.focus();
+        await reference.focus();
         await page.keyboard.press(keys.next);
         await expect(more).toBeFocused();
         await page.keyboard.press(keys.next);
@@ -111,7 +111,7 @@ for (const keys of keyboardStyles) {
         await more.press('Enter');
         await expect(more).toHaveAttribute('aria-expanded', 'true');
         await page.keyboard.press(keys.next);
-        await expect(page.locator('[data-sidebar-item][data-view="reference"]')).toBeFocused();
+        await expect(page.locator('[data-sidebar-item][data-view="board"]')).toBeFocused();
         await page.keyboard.press(keys.previous);
         await expect(more).toBeFocused();
 

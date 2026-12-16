@@ -3,12 +3,12 @@
 
 export const HIDEABLE_SIDEBAR_VIEW_IDS = [
     'agenda',
-    'someday',
-    'waiting',
-    'reference',
-    'calendar',
     'review',
+    'waiting',
+    'someday',
+    'calendar',
     'contexts',
+    'reference',
     'board',
     'timeline',
     'done',

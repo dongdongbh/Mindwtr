@@ -121,6 +121,24 @@ describe('Layout shared view actions', () => {
         expect(screen.queryByRole('button', { name: 'Export CSV' })).not.toBeInTheDocument();
     });
 
+    it('groups the daily loop, GTD lists and organizing views, with the area filter above them (#1302)', () => {
+        const { container } = renderLayout('inbox');
+        const viewsIn = (key: string) => Array.from(
+            container.querySelectorAll(`#sidebar-section-${key} [data-sidebar-item]`),
+            (item) => item.getAttribute('data-view'),
+        );
+
+        expect(viewsIn('focus')).toEqual(['agenda', 'inbox', 'review']);
+        expect(viewsIn('lists')).toEqual(['projects', 'waiting', 'someday']);
+        expect(viewsIn('organize')).toEqual(['calendar', 'contexts', 'reference']);
+        expect(viewsIn('secondary')).toEqual(['board', 'history', 'trash']);
+
+        const areaFilter = screen.getByRole('button', { name: /^Area filter:/ });
+        const nav = container.querySelector('[data-sidebar-nav]')!;
+        expect(container.querySelector('[data-sidebar-footer]')).not.toContainElement(areaFilter);
+        expect(areaFilter.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('hosts the project next-action prompt outside every task row', async () => {
         const now = new Date().toISOString();
         act(() => {

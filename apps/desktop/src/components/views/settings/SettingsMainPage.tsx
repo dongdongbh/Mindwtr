@@ -268,10 +268,11 @@ export function SettingsMainPage({
             };
         });
     const nextActionsShown = shownOptInSidebarViews.includes('next');
+    const nextActionsIndex = hideableSidebarViewOptions.findIndex((option) => option.key === 'waiting');
     const sidebarViewOptions = [
-        hideableSidebarViewOptions[0],
+        ...hideableSidebarViewOptions.slice(0, nextActionsIndex),
         { key: 'next', label: t.navNext, visible: nextActionsShown, toggle: () => setOptInSidebarViewShown('next', !nextActionsShown) },
-        ...hideableSidebarViewOptions.slice(1),
+        ...hideableSidebarViewOptions.slice(nextActionsIndex),
     ];
 
     return (

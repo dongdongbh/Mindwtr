@@ -336,6 +336,18 @@ describe('SettingsMainPage', () => {
         expect(second.getByRole('button', { name: 'History' })).toHaveAttribute('aria-pressed', 'true');
     });
 
+    it('lists the sidebar views in the order the sidebar shows them (#1302)', () => {
+        useUiStore.setState({ hiddenSidebarViews: [], shownOptInSidebarViews: [] });
+        const { getByRole } = render(<SettingsMainPage {...baseProps} />);
+
+        fireEvent.click(getByRole('button', { name: /Sidebar views/ }));
+        const order = ['Review', 'Next Actions', 'Waiting For', 'Someday/Maybe', 'Calendar', 'Contexts', 'Reference', 'Board View', 'History', 'Trash']
+            .map((name) => getByRole('button', { name }));
+        for (let index = 1; index < order.length; index += 1) {
+            expect(order[index - 1].compareDocumentPosition(order[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+    });
+
     it('offers Next Actions as a sidebar view that starts off (#1131)', () => {
         useUiStore.setState({ hiddenSidebarViews: [], shownOptInSidebarViews: [] });
         const { getByRole } = render(<SettingsMainPage {...baseProps} />);

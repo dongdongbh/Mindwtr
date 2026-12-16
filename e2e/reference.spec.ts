@@ -131,7 +131,6 @@ test('converting an action to Reference keeps an editable checklist and restores
         description: 'Keep these original notes.', checklist: expectedChecklist,
     });
 
-    await page.getByRole('button', { name: 'More', exact: true }).click();
     await page.locator('[data-sidebar-item][data-view="reference"]').click();
     await page.reload();
     const reference = row(page, 'normal-action');
