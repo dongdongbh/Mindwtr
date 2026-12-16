@@ -193,6 +193,27 @@ describe('TaskEditorPane', () => {
         expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ title: 'Plan the trip', status: 'done' });
     });
 
+    it('Mark done in the pane saves the edits and closes without asking', async () => {
+        let finishWrite: () => void = () => {};
+        updateTask.mockImplementation(async (id: string, updates: Partial<Task>): Promise<StoreActionResult> => {
+            useTaskStore.setState((state) => ({
+                _allTasks: state._allTasks.map((candidate) => candidate.id === id ? { ...candidate, ...updates } : candidate),
+            }));
+            await new Promise<void>((resolve) => { finishWrite = resolve; });
+            return { success: true, id };
+        });
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        fireEvent.click(within(editor).getByRole('button', { name: 'Done' }));
+        await waitFor(() => expect(useTaskStore.getState()._allTasks[0].status).toBe('done'));
+        expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+
+        await act(async () => { finishWrite(); });
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(view.queryByRole('dialog', { name: 'Unsaved changes' })).toBeNull();
+        expect(useTaskStore.getState()._allTasks[0]).toMatchObject({ title: 'Plan the trip', status: 'done' });
+    });
+
     it('closes without asking when a clean draft task is marked done elsewhere', async () => {
         const { view } = openPane();
         writeOutside({ status: 'done', completedAt: '2026-12-02T00:00:00.000Z' });

@@ -1393,7 +1393,7 @@ export const TaskItem = memo(function TaskItem({
     useEffect(() => {
         if (inEditorPane && isEditing && closeEditorPaneWhenClean && !hasPendingEdits()) handleDiscardChanges();
     }, [closeEditorPaneWhenClean, handleDiscardChanges, hasPendingEdits, inEditorPane, isEditing]);
-    const paneTaskLeftEditableState = inEditorPane && isEditing && (effectiveReadOnly || Boolean(task.deletedAt));
+    const paneTaskLeftEditableState = inEditorPane && isEditing && !submitInFlight && (effectiveReadOnly || Boolean(task.deletedAt));
     useEffect(() => {
         if (paneTaskLeftEditableState) requestEditorExit(() => {});
     }, [paneTaskLeftEditableState]);
