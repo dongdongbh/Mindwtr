@@ -1,9 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { dismissOnboarding, localDateKey, seedAppData } from './seed';
 
-for (const presentation of ['inline', 'modal']) {
-    test(`date-only reminders remain date-only in the ${presentation} editor`, async ({ page }, testInfo) => {
+const EDITORS = [
+    { name: 'inline', presentation: 'inline', width: 1000 },
+    { name: 'side pane', presentation: 'inline', width: 1280 },
+    { name: 'modal', presentation: 'modal', width: 1280 },
+] as const;
+
+for (const { name, presentation, width } of EDITORS) {
+    test(`date-only reminders remain date-only in the ${name} editor`, async ({ page }, testInfo) => {
         const dueDate = localDateKey(7);
+        await page.setViewportSize({ width, height: 720 });
         await dismissOnboarding(page);
         await seedAppData(page, {
             tasks: [{ id: 'date-only', title: 'Date-only appointment', status: 'inbox', dueDate }],
@@ -22,7 +29,7 @@ for (const presentation of ['inline', 'modal']) {
         await policy.selectOption('skip');
         await expect(advance).toBeDisabled();
         await policy.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: testInfo.outputPath(`date-only-${presentation}.png`) });
+        await page.screenshot({ path: testInfo.outputPath(`date-only-${name.replace(' ', '-')}.png`) });
         await page.keyboard.press('Escape');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
         await expect.poll(() => page.evaluate(() => {

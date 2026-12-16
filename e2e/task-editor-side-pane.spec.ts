@@ -56,9 +56,9 @@ test('the list keeps its keys while the pane is open, and e opens the selected t
 
     await page.locator('[data-task-id="second"] [data-task-view-toggle]').focus();
     await page.keyboard.press('Shift+V');
-    await expect(page.locator('[data-task-id="second"]')).toHaveClass(/ring-primary\/40/);
+    await expect(page.getByText('1 selected', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-task-id="second"]')).not.toHaveClass(/ring-primary\/40/);
+    await expect(page.getByText('1 selected', { exact: true })).toHaveCount(0);
     await expect(pane(page)).toBeVisible();
 
     await page.locator('[data-task-id="first"] [data-task-view-toggle]').focus();
