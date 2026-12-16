@@ -3609,7 +3609,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" saved")
+        appendToTaskTitle(title, " saved")
         XCTAssertEqual(title.value as? String, "Task337 cold editable saved")
         boardTap(app, "task-editor-save")
         boardEnabled(app.buttons["Task337 cold editable saved"], timeout: 30)
@@ -3633,7 +3633,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" retained draft")
+        appendToTaskTitle(title, " retained draft")
         XCTAssertEqual(title.value as? String, draft)
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
         app.terminate()
@@ -3711,7 +3711,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title, timeout: 30)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" saved")
+        appendToTaskTitle(title, " saved")
         XCTAssertEqual(title.value as? String, "Task344 resume editable saved")
         boardTap(app, "task-editor-save")
         boardEnabled(app.buttons["Task344 resume editable saved"], timeout: 30)
@@ -3736,7 +3736,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" retained draft")
+        appendToTaskTitle(title, " retained draft")
         XCTAssertEqual(title.value as? String, draft)
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
 
@@ -4383,7 +4383,7 @@ final class FoundationUITests: XCTestCase {
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task147Seed())]
         app.launch(); task147Open(app, inbox: true)
         let title = app.textFields["task-editor-title"]
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 20)
         revealPagedElement(app, app.buttons["task-more-fields"], in: app.scrollViews["task-editor-scroll"], requireHittable: false)
         boardTap(app, "task-more-fields"); expectMoreFields(app, "Expand")
@@ -4572,7 +4572,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("id:task139-task\n")
         boardTap(app, "search-task-task139-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" project")
+        appendToTaskTitle(title, " project")
         XCTAssertEqual(title.value as? String, "Task139 saved task project")
         if editNotes {
             let scroll = app.scrollViews["task-editor-scroll"]
@@ -4600,7 +4600,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("id:task139-task\n")
         boardTap(app, "search-task-task139-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         taskMoreTap(app, "task-promote")
         boardEnabled(app.textFields["task-promote-name"])
         XCTAssertTrue(app.staticTexts["task-promote-description"].exists)
@@ -4756,7 +4756,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task138 scheduled")
         boardTap(app, "search-task-task138-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task138 scheduled task draft")
         boardTap(app, "task-more")
         let skip = app.buttons["task-skip-occurrence"]; boardEnabled(skip)
@@ -4837,7 +4837,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task135 scheduled")
         boardTap(app, "search-task-task135-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" unsaved")
+        appendToTaskTitle(title, " unsaved")
         XCTAssertEqual(title.value as? String, "Task135 scheduled task unsaved")
         taskMoreTap(app, "task-delete")
     }
@@ -4923,7 +4923,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task133 scheduled")
         boardTap(app, "search-task-task133-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task133 scheduled task draft")
         taskMoreTap(app, "task-cancel")
     }
@@ -4992,7 +4992,7 @@ final class FoundationUITests: XCTestCase {
         let query = app.textFields["search-input"]; boardEnabled(query); query.tap(); query.typeText("Task132 scheduled")
         boardTap(app, "search-task-task132-task"); showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task132 scheduled task draft")
         taskMoreTap(app, "task-duplicate")
     }
@@ -5061,7 +5061,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == %@", "header.closeButton")).firstMatch.tap()
         showTaskForm(app)
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap(); title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task131 scheduled task draft")
         openTaskShareSheet(app)
         app.terminate(); app.launch()
@@ -7010,8 +7010,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]
         revealAttachmentTestTitle(app)
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText("X")
+        appendToTaskTitle(title, "X")
         XCTAssertEqual(title.value as? String, "Owned checkpointX")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["task-recovery-protected"])
         waitForExpectations(timeout: 30)
@@ -7297,8 +7296,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         editorOpenSheet(app, "assignedTo")
         let assignment = app.textFields["task-editor-assignedTo"]
         boardEnabled(assignment)
@@ -7372,8 +7370,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.textFields["task-editor-title"]
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task116 Recovery draft")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 15)
         app.terminate()
@@ -7445,8 +7442,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task116 Recovery draft")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 15)
         app.terminate(); app.launch()
@@ -7473,8 +7469,7 @@ final class FoundationUITests: XCTestCase {
         showTaskForm(app)
         let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
         boardEnabled(title)
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText(" throwaway")
+        appendToTaskTitle(title, " throwaway")
         XCTAssertEqual(title.value as? String, "Task116 Recovery throwaway")
         boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 15)
         app.terminate(); app.launch()
@@ -7513,8 +7508,7 @@ final class FoundationUITests: XCTestCase {
             return element
         }
         let title = field("task-editor-title")
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.9)).tap()
-        title.typeText(" draft")
+        appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task116 Compound draft")
         _ = field("task-editor-row-timeEstimate", section: "organization")
         editorRowPick(app, "timeEstimate", "custom")
@@ -19680,6 +19674,10 @@ final class FoundationUITests: XCTestCase {
             input.coordinate(withNormalizedOffset: CGVector(dx: edge, dy: 0.9)).tap()
             input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count))
         }
+    }
+
+    private func appendToTaskTitle(_ title: XCUIElement, _ suffix: String) {
+        replaceProjectNotesText(title, with: (title.value as? String ?? "") + suffix)
     }
 
     private func replaceProjectNotesText(_ input: XCUIElement, with text: String) {
