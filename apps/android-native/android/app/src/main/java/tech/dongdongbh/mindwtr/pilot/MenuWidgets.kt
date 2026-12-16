@@ -940,7 +940,7 @@ private fun CreateDialog(model: InboxViewModel, open: JSONObject) = with(model.m
             Box(Modifier.fade(if (canSave) 1f else 0.5f).heightIn(min = 44.dp).widthIn(min = 88.dp).clip(shape).background(if (section) theme.restoreAction else c.tint)
                 .clickable(enabled = canSave, role = Role.Button) { saveCreate() }.semantics { contentDescription = save }
                 .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(save, style = rnText(15, if (section) 600 else 400), color = if (section) theme.onAction else c.onTint)
+                Text(save, style = rnText(15, if (section) 600 else 400), color = if (section) theme.onActionSurface(theme.restoreAction) else c.onTint)
             }
         }
     }

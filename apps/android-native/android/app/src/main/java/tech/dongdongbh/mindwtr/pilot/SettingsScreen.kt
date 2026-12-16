@@ -735,8 +735,8 @@ private fun AddButton(label: String, spoken: String, enabled: Boolean, tag: Stri
         .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; testTag = tag; if (enabled) onClick { onClick(); true } else disabled() }
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(SettingsIonicons.Add, null, tint = theme.onAction, modifier = Modifier.size(17.dp))
-        Text(label, style = rnText(14, 600), color = theme.onAction, modifier = Modifier.padding(start = 6.dp))
+        Icon(SettingsIonicons.Add, null, tint = theme.onActionSurface(theme.manageButton), modifier = Modifier.size(17.dp))
+        Text(label, style = rnText(14, 600), color = theme.onActionSurface(theme.manageButton), modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -1421,7 +1421,7 @@ private fun ManageEditor(model: InboxViewModel, view: JSONObject, open: JSONObje
                     .clearAndSetSemantics { contentDescription = save; role = Role.Button; testTag = "manage-editor-save"; if (canSave) onClick { settings.saveEditor(action); true } else disabled() }
                     .clickable(enabled = canSave) { settings.saveEditor(action) }.padding(horizontal = 14.dp),
                     contentAlignment = Alignment.Center) {
-                    Text(save, style = rnText(14, 600), color = theme.onAction)
+                    Text(save, style = rnText(14, 600), color = theme.onActionSurface(theme.manageButton))
                 }
             }
         }

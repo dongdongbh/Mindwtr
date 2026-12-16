@@ -226,13 +226,14 @@ fun ArchiveSwipe(model: InboxViewModel, enabled: Boolean, restore: String, delet
         if (offset.value != 0f) {
             val right = offset.value > 0f
             val shape = RoundedCornerShape(12.dp)
+            val fill = if (right) restoreColor else theme.deleteAction
             Column(Modifier.matchParentSize().wrapContentWidth(if (right) Alignment.Start else Alignment.End).width(width).clip(shape)
-                .background(if (right) restoreColor else theme.deleteAction)
+                .background(fill)
                 .clickable(enabled = enabled, role = Role.Button) { settle(0f); if (right) onRestore() else onDelete() }
                 .semantics { contentDescription = if (right) restore else delete },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Icon(if (right) Lucide.RotateCcw else Lucide.Trash2, null, tint = theme.onAction, modifier = Modifier.size(18.dp))
-                Text(if (right) restore else delete, style = rnText(14, 600), color = theme.onAction, modifier = Modifier.padding(top = 4.dp))
+                Icon(if (right) Lucide.RotateCcw else Lucide.Trash2, null, tint = theme.onActionSurface(fill), modifier = Modifier.size(18.dp))
+                Text(if (right) restore else delete, style = rnText(14, 600), color = theme.onActionSurface(fill), modifier = Modifier.padding(top = 4.dp))
             }
         }
         Box(Modifier.offset { IntOffset(offset.value.roundToInt(), 0) }.draggable(

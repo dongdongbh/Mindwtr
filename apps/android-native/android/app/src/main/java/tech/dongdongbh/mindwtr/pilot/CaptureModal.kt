@@ -189,7 +189,7 @@ fun CaptureModalScreen(model: InboxViewModel, modal: CaptureModal) = with(model.
                             Box(Modifier.clip(button).background(theme.captureSave)
                                 .control(actions.getString("save"), "capture-modal-save", canSave) { save(openAfterSave = false) }
                                 .padding(horizontal = 14.dp, vertical = 11.dp)) {
-                                Text(actions.getString("save"), style = rnText(14, 600, 19), color = theme.onAction)
+                                Text(actions.getString("save"), style = rnText(14, 600, 19), color = theme.onActionSurface(theme.captureSave))
                             }
                         }
                     }

@@ -2,6 +2,7 @@ package tech.dongdongbh.mindwtr.androidwidget
 
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
@@ -172,7 +173,25 @@ data class WidgetPayload(
       (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     ) OLED_PALETTE else null
     usesSystemColors -> null
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && themeMode == "material3-light" -> wallpaperPalette(context, dark = false)
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && themeMode == "material3-dark" -> wallpaperPalette(context, dark = true)
     else -> palette
+  }
+
+  private fun wallpaperPalette(context: Context, dark: Boolean): Palette {
+    fun tone(id: Int) = context.getColor(id)
+    val warning = palette?.warning ?: (if (dark) DARK_THEME_PALETTE else LIGHT_THEME_PALETTE).warning
+    return if (dark) Palette(
+      background = tone(android.R.color.system_neutral1_900), card = tone(android.R.color.system_neutral1_800),
+      text = tone(android.R.color.system_neutral1_100), mutedText = tone(android.R.color.system_neutral2_200),
+      accent = tone(android.R.color.system_accent1_200), onAccent = tone(android.R.color.system_accent1_800),
+      border = tone(android.R.color.system_neutral2_700), warning = warning,
+    ) else Palette(
+      background = tone(android.R.color.system_neutral1_50), card = tone(android.R.color.system_neutral1_10),
+      text = tone(android.R.color.system_neutral1_900), mutedText = tone(android.R.color.system_neutral2_700),
+      accent = tone(android.R.color.system_accent1_600), onAccent = tone(android.R.color.system_accent1_0),
+      border = tone(android.R.color.system_neutral2_200), warning = warning,
+    )
   }
 
 
