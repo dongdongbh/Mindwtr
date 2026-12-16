@@ -10027,7 +10027,11 @@ final class FoundationUITests: XCTestCase {
     private func taskEndEditing(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
         if app.buttons["task-editor-save"].exists {
-            boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-editing")
+            boardTap(app, "task-view-close")
+            let keep = app.buttons["task-editor-keep-editing"]
+            boardEnabled(keep)
+            for _ in 0..<4 where !keep.isHittable { app.alerts.firstMatch.swipeUp() }
+            keep.tap()
         } else {
             let more = app.buttons["task-more-fields"]
             revealPagedElement(app, more, in: app.scrollViews["task-editor-scroll"], requireHittable: false)
@@ -23296,6 +23300,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(input)
             XCTAssertEqual(input.value as? String, raw, "Cancel preserves the parent's unresolved display text")
             editorRowValue(app, "status", equals: "Next")
+            input.tap(); input.typeText("\n")
             taskEndEditing(app)
             boardEnabled(input)
             XCTAssertEqual(input.value as? String, canonical, "An explicit editor action still resolves the token")
