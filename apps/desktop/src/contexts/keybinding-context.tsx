@@ -1073,6 +1073,10 @@ export function KeybindingProvider({
             if (editingTaskIdRef.current) {
                 if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key === 'Escape') {
                     e.preventDefault();
+                    if (!editorBlocksListKeys(e.target) && scopeRef.current?.clearSelection?.()) {
+                        visualSelectionRef.current = false;
+                        return;
+                    }
                     triggerTaskEditCancel(editingTaskIdRef.current);
                     return;
                 }

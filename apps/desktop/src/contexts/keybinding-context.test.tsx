@@ -2111,6 +2111,36 @@ describe('KeybindingProvider keyboard multi-select', () => {
         expect(scope.selectNext).not.toHaveBeenCalled();
     });
 
+    it('Esc in the list clears the selection before it closes the editor pane', () => {
+        const cancel = vi.fn();
+        window.addEventListener('mindwtr:cancel-task-edit', cancel);
+        useUiStore.setState({ editingTaskId: 'pane-task', editorPane: { taskId: 'pane-task', inboxSession: false } });
+        const scope = spies();
+        renderStyle('standard', scope);
+        const paneField = document.createElement('input');
+        const paneElement = document.createElement('aside');
+        paneElement.setAttribute('data-task-editor-pane', '');
+        paneElement.appendChild(paneField);
+        document.body.appendChild(paneElement);
+
+        fireEvent.keyDown(window, { key: 'ArrowDown', shiftKey: true });
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(scope.clearSelection).toHaveBeenCalledTimes(1);
+        expect(cancel).not.toHaveBeenCalled();
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(cancel).toHaveBeenCalledTimes(1);
+
+        hasSelection = true;
+        fireEvent.keyDown(paneField, { key: 'Escape' });
+        expect(cancel).toHaveBeenCalledTimes(2);
+        expect(hasSelection).toBe(true);
+
+        paneElement.remove();
+        window.removeEventListener('mindwtr:cancel-task-edit', cancel);
+        useUiStore.setState({ editingTaskId: null, editorPane: null });
+    });
+
     it.each(['emacs', 'standard'] as const)('clears the selection with Esc in %s style', (style) => {
         const scope = spies();
         renderStyle(style, scope);
