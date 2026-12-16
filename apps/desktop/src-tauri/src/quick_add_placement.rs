@@ -151,7 +151,7 @@ pub(crate) fn quick_add_placement(
         window_logical_size.1 * window_scale,
     );
     let x = work_area.x + ((work_area.width - window_width).max(0.0) / 2.0).floor();
-    let y = work_area.y + ((work_area.height - window_height).max(0.0) / 3.0).floor();
+    let y = work_area.y + ((work_area.height - window_height).max(0.0) / 4.0).floor();
     let position = if geometry.places_in_points() {
         Position::Logical(LogicalPosition::new(x, y))
     } else {
@@ -290,12 +290,12 @@ mod tests {
         assert_eq!(placement.cursor, CursorDisplay::Found);
         assert_eq!(
             placement.position,
-            Position::Logical(LogicalPosition::new(410.0, 160.0))
+            Position::Logical(LogicalPosition::new(410.0, 120.0))
         );
     }
 
     #[test]
-    fn macos_cursor_on_external_display_opens_in_its_upper_third_in_points() {
+    fn macos_cursor_on_external_display_opens_in_its_upper_quarter_in_points() {
         let monitors = retina_laptop_with_external_display_on_the_right();
         let cursor_in_points = (2000.0, 500.0);
         let tao_cursor = PhysicalPosition::new(cursor_in_points.0 * 2.0, cursor_in_points.1 * 2.0);
@@ -307,7 +307,7 @@ mod tests {
         assert_eq!(placement.monitor_index, 1);
         assert_eq!(
             placement.position,
-            Position::Logical(LogicalPosition::new(2090.0, 220.0))
+            Position::Logical(LogicalPosition::new(2090.0, 165.0))
         );
     }
 
@@ -326,7 +326,7 @@ mod tests {
         assert_eq!(placement.monitor_index, 1);
         assert_eq!(
             placement.position,
-            Position::Logical(LogicalPosition::new(410.0, -860.0))
+            Position::Logical(LogicalPosition::new(410.0, -915.0))
         );
     }
 
@@ -344,7 +344,7 @@ mod tests {
         assert_eq!(placement.monitor_index, 1);
         assert_eq!(
             placement.position,
-            Position::Physical(PhysicalPosition::new(3375, 510))
+            Position::Physical(PhysicalPosition::new(3375, 382))
         );
     }
 
@@ -366,7 +366,7 @@ mod tests {
 
         assert_eq!(
             placement.position,
-            Position::Physical(PhysicalPosition::new(650, 204))
+            Position::Physical(PhysicalPosition::new(650, 153))
         );
     }
 
@@ -388,7 +388,7 @@ mod tests {
 
         assert_eq!(
             placement.position,
-            Position::Logical(LogicalPosition::new(650.0, 241.0))
+            Position::Logical(LogicalPosition::new(650.0, 189.0))
         );
     }
 
