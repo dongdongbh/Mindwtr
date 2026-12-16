@@ -52,6 +52,8 @@ struct TaskViewSheet: View {
     @State private var editorScrollBox = EnclosingScrollViewBox()
     @State private var checklistActionRow: String?
     @FocusState private var focusedChecklistIndex: Int?
+    @FocusState private var checklistAppendFocused: Bool
+    @State private var checklistAppendRefocus = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
     private var value: CoreObject { model.taskView }
@@ -290,7 +292,7 @@ struct TaskViewSheet: View {
                         let taskID = model.taskEditor.text("id")
                         let session = model.taskEditorSession
                         if !readOnly, let checklistSection = checklistSectionID {
-                            Button(checklistMenuTitle) { revealChecklist(section: checklistSection) }
+                            Button(strings.text("task.addChecklistItem")) { revealChecklist(section: checklistSection) }
                                 .accessibilityIdentifier("task-checklist-reveal")
                         }
                         if !taskID.isEmpty {
@@ -768,10 +770,6 @@ struct TaskViewSheet: View {
             .first { ($0["fields"] as? [String] ?? []).contains("checklist") }?.text("id")
     }
 
-    private var checklistMenuTitle: String {
-        let reference = model.taskEditor.object("draft").text("status") == "reference"
-        return strings.text(reference ? "taskEdit.tab.list" : "taskEdit.checklist") + "…"
-    }
 
     private func revealChecklist(section: String) {
         endEditingBeforeAction()
@@ -1479,10 +1477,19 @@ struct TaskViewSheet: View {
                         .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                         .submitLabel(.done)
-                        .onSubmit { Task { await model.appendTaskChecklist() } }
+                        .focused($checklistAppendFocused)
+                        .onSubmit {
+                            guard !model.taskChecklistAppendInput.isEmpty else { return }
+                            checklistAppendRefocus = true
+                            Task {
+                                await model.appendTaskChecklist()
+                                checklistAppendFocused = true
+                            }
+                        }
+                        .onChange(of: checklistAppendFocused) { _, focused in if focused { checklistAppendRefocus = false } }
                         .accessibilityLabel(add.text("label"))
                         .accessibilityIdentifier("task-view-checklist-append")
-                        .disabled(frozen)
+                        .disabled(checklistAppendFocused || checklistAppendRefocus ? frozenBeyondBusy : frozen)
                 }
             }
         case "attachments":

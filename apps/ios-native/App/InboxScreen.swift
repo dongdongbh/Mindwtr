@@ -2935,6 +2935,7 @@ struct TaskCard: View {
     @State private var checklistReadTask: Task<Void, Never>?
     @State private var checklistReadID = UUID()
     @FocusState private var checklistInputFocused: Bool
+    @State private var checklistRefocus = false
     private var checklistIdentity: String { model.taskCardPresentationContext + ":" + row.text("id") }
     private var displayedContext: String { listPresentationContext ?? model.taskCardPresentationContext }
     private var hasInlineChecklist: Bool {
@@ -3003,6 +3004,7 @@ struct TaskCard: View {
                                         else { cancelInlineChecklistRead() }
                                     } label: {
                                         HStack(spacing: 4) {
+                                            Image(systemName: "checklist").font(.system(size: 13)).accessibilityHidden(true)
                                             Text(metadata([part])).rnFont(12, .medium)
                                             Image(systemName: checklistExpanded ? "chevron.up" : "chevron.down").font(.system(size: 10))
                                         }
@@ -3214,6 +3216,7 @@ struct TaskCard: View {
         .onChange(of: displayedContext + ":" + row.text("id")) { _ in resetInlineChecklist(); retireDefaultStatusMenu() }
         .onChange(of: InlineChecklistRevision(row: row)) { current in
             retireDefaultStatusMenu()
+            if checklistInputFocused { checklistRefocus = true }
             checklistView = [:]
             if checklistExpanded { loadInlineChecklist(displayed: current.row) }
         }
@@ -3407,21 +3410,15 @@ struct TaskCard: View {
             }
             if !readOnly && !row.flag("readOnly") && !checklistView.flag("readOnly"), !checklistSection.object("add").isEmpty {
                 let add = checklistSection.object("add")
-                HStack(spacing: 8) {
-                    TextField(add.text("placeholder"), text: $checklistInput)
-                        .rnFont(16).padding(12).frame(minHeight: 44)
-                        .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
-                        .focused($checklistInputFocused).submitLabel(.done)
-                        .onSubmit { submitInlineChecklistInput() }
-                        .accessibilityLabel(add.text("label"))
-                        .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
-                    Button(add.text("label")) { submitInlineChecklistInput() }
-                        .buttonStyle(.plain).frame(minWidth: 44, minHeight: 44)
-                        .disabled(checklistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("task-inline-checklist-add-" + row.text("id"))
-                }
-                .disabled(!checklistWritable)
+                TextField("+ " + add.text("label"), text: $checklistInput)
+                    .rnFont(14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .focused($checklistInputFocused).submitLabel(.done)
+                    .onSubmit { submitInlineChecklistInput() }
+                    .accessibilityLabel(add.text("label"))
+                    .onChange(of: checklistInputFocused) { focused in if focused { checklistRefocus = false } }
+                    .onAppear { if checklistRefocus { Task { checklistInputFocused = true } } }
+                    .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
+                    .disabled(!checklistWritable && !checklistInputFocused && !checklistRefocus)
             }
         }
         .padding(.top, 4)
@@ -3434,12 +3431,19 @@ struct TaskCard: View {
     }
 
     private func submitInlineChecklistInput() {
-        guard checklistWritable, !checklistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        beforeAction?(); checklistInputFocused = false
+        guard !checklistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        checklistRefocus = true
+        guard checklistWritable else {
+            Task { checklistInputFocused = true }
+            return
+        }
+        beforeAction?()
         let displayed = row, view = checklistView, input = checklistInput, identity = checklistIdentity
         Task {
             let accepted = await model.submitInlineChecklist(displayed, view: view, title: input)
-            if accepted && identity == checklistIdentity && checklistInput == input { checklistInput = "" }
+            guard identity == checklistIdentity else { return }
+            if accepted && checklistInput == input { checklistInput = "" }
+            checklistInputFocused = true
         }
     }
 
@@ -3467,7 +3471,7 @@ struct TaskCard: View {
 
     private func resetInlineChecklist() {
         cancelInlineChecklistRead(); checklistExpanded = false; checklistView = [:]
-        checklistInput = ""; checklistError = nil; checklistInputFocused = false
+        checklistInput = ""; checklistError = nil; checklistInputFocused = false; checklistRefocus = false
     }
 
     private var selectionPressJustStarted: Bool { Date().timeIntervalSince(selectionPressStartedAt) < 1.5 }

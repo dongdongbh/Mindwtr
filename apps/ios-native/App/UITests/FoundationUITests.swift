@@ -7672,6 +7672,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed, message)
             XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), message)
             XCTAssertTrue(field.isHittable, message)
+            XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, message)
         }
         let empty = app.buttons["Pack for the trip"]
         boardEnabled(empty)
@@ -7681,7 +7682,7 @@ final class FoundationUITests: XCTestCase {
         input(0).typeText("Passport\n")
         expectFocus(input(1), "Return starts the next item")
         input(1).typeText("Charger")
-        let added = XCTAttachment(screenshot: app.screenshot()); added.name = "1692 checklist from the menu"; added.lifetime = .keepAlways; add(added)
+        let added = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); added.name = "1692 checklist from the menu"; added.lifetime = .keepAlways; add(added)
         boardTap(app, "task-editor-save")
         boardEnabled(empty)
         empty.tap()
@@ -7697,7 +7698,36 @@ final class FoundationUITests: XCTestCase {
         taskMoreTap(app, "task-checklist-reveal")
         expectFocus(input(1), "Checklist… on a task with a checklist focuses a new item after the last one")
         XCTAssertEqual(input(0).value as? String, "Milk")
-        let appended = XCTAttachment(screenshot: app.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
+        let appended = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
+    }
+
+    func testTask1692PreviewAddsTheFirstChecklistItemInTwoTaps() {
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("preview-add-empty", "Pack for the trip")]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch()
+        task147Mode(app, "preview"); task147LeaveSettings(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        let row = app.buttons["Pack for the trip"]
+        boardEnabled(row)
+        row.tap()
+        let append = app.textFields["task-view-checklist-append"]
+        boardEnabled(append)
+        append.tap()
+        append.typeText("Passport\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-0"])
+        let keepsFocus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: append)
+        XCTAssertEqual(XCTWaiter.wait(for: [keepsFocus], timeout: 10), .completed, "Return keeps the cursor in + Add Item for the next item")
+        XCTAssertLessThanOrEqual(append.frame.maxY, app.keyboards.firstMatch.frame.minY + 1, "+ Add Item stays above the keyboard")
+        append.typeText("Charger\n")
+        boardEnabled(app.buttons["task-view-checklist-toggle-1"])
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "1692 preview add field"; shot.lifetime = .keepAlways; add(shot)
+        boardTap(app, "task-editor-save")
+        boardEnabled(row)
+        row.tap()
+        boardEnabled(app.buttons["task-view-checklist-toggle-1"])
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].label, "Passport")
+        XCTAssertEqual(app.buttons["task-view-checklist-toggle-1"].label, "Charger")
     }
 
     func testReferenceChecklistTogglesResetsAndPersists() {
@@ -39716,12 +39746,17 @@ extension FoundationUITests {
         original.tap(); selected(false)
         original.tap(); selected(true)
         revealPagedElement(app, input, in: app.scrollViews["waiting-scroll"])
-        boardEnabled(input); input.tap(); input.typeText(title)
-        let add = app.buttons["task-inline-checklist-add-" + taskID]
-        revealPagedElement(app, add, in: app.scrollViews["waiting-scroll"])
-        boardEnabled(add); add.tap()
+        boardEnabled(input); input.tap(); input.typeText(title + "\n")
         boardEnabled(appended, timeout: 30)
         XCTAssertFalse(appended.isSelected)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "1692 row checklist after add"; shot.lifetime = .keepAlways; add(shot)
+        let keepsFocus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
+        XCTAssertEqual(XCTWaiter.wait(for: [keepsFocus], timeout: 10), .completed, "Return keeps the cursor in + Add Item for the next item (#1692)")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        let aboveKeyboard = expectation(for: NSPredicate { _, _ in input.frame.maxY <= app.keyboards.firstMatch.frame.minY + 1 }, evaluatedWith: nil)
+        wait(for: [aboveKeyboard], timeout: 10)
+        XCTAssertNotEqual(input.value as? String, title)
+        XCTAssertFalse(app.buttons["task-inline-checklist-add-" + taskID].exists)
         XCTAssertFalse(app.buttons["task-view-close"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
         app.terminate(); app.launch()
