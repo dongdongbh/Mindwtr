@@ -116,7 +116,7 @@ import {
     writeCloudData,
 } from './server-data-cache';
 import { createRateLimiter } from './server-rate-limit';
-import { normalizeRequestPathname, withNamespace, type ServerConfig } from './server-request';
+import { namespaceExists, normalizeRequestPathname, withNamespace, type ServerConfig } from './server-request';
 import {
     CALENDAR_FEED_PATH_PREFIX,
     calendarFeedResponse,
@@ -1456,6 +1456,12 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
     };
     logInfo('cloud data directory ready');
     if (allowedAuthTokens) {
+        const entryWithoutAccount = allowedAuthTokens.groupedEntries.find(({ accountKey }) => !namespaceExists(dataDir, accountKey));
+        if (entryWithoutAccount) {
+            throw new AuthTokenConfigError(
+                `Auth token entry #${entryWithoutAccount.position} names an account that does not exist in the data directory. Check the account key (sha256 of the account's first token).`
+            );
+        }
         const { pruned: prunedFeedCount, failed: failedFeedCount } = pruneOrphanedCalendarFeeds(
             dataDir,
             allowedAuthTokens.keys

@@ -18,13 +18,14 @@ export function tokenToKey(token: string): string {
 export type AllowedAuthTokens = {
     readonly digests: readonly Buffer[];
     readonly accountKeys: readonly string[];
+    readonly groupedEntries: readonly { readonly position: number; readonly accountKey: string }[];
     readonly keys: ReadonlySet<string>;
     readonly size: number;
 };
 
 export class AuthTokenConfigError extends Error {}
 
-type AllowlistEntry = { token: string; accountKey: string };
+type AllowlistEntry = { token: string; accountKey: string; grouped: boolean };
 
 const ACCOUNT_KEY_PATTERN = /^[a-f0-9]{64}$/;
 
@@ -41,7 +42,7 @@ function isAllowedAuthTokens(value: AllowedAuthTokenInput): value is AllowedAuth
 
 function parseAllowlistEntry(entry: string, position: number): AllowlistEntry {
     const separator = entry.indexOf('@');
-    if (separator < 0) return { token: entry, accountKey: tokenToKey(entry) };
+    if (separator < 0) return { token: entry, accountKey: tokenToKey(entry), grouped: false };
     const token = entry.slice(0, separator);
     const accountKey = entry.slice(separator + 1);
     if (!token || !accountKey) {
@@ -52,7 +53,7 @@ function parseAllowlistEntry(entry: string, position: number): AllowlistEntry {
             `Configured auth token #${position} has an invalid account key: use the 64 lowercase hex characters of sha256 of the account's original token.`
         );
     }
-    return { token, accountKey };
+    return { token, accountKey, grouped: true };
 }
 
 function buildAllowedAuthTokens(entries: readonly AllowlistEntry[]): AllowedAuthTokens {
@@ -65,9 +66,13 @@ function buildAllowedAuthTokens(entries: readonly AllowlistEntry[]): AllowedAuth
         accountByToken.set(token, accountKey);
     });
     const accountKeys = Array.from(accountByToken.values());
+    const plainAccountKeys = new Set(entries.filter((entry) => !entry.grouped).map((entry) => entry.accountKey));
     return {
         digests: Array.from(accountByToken.keys(), (token) => tokenToDigest(token)),
         accountKeys,
+        groupedEntries: entries.flatMap(({ accountKey, grouped }, index) => (
+            grouped && !plainAccountKeys.has(accountKey) ? [{ position: index + 1, accountKey }] : []
+        )),
         keys: new Set(accountKeys),
         size: accountByToken.size,
     };

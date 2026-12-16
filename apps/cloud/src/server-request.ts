@@ -14,7 +14,7 @@ import { createRequestAbortError } from './server-storage';
 const TOKEN_NAMESPACE_FILE_PATTERN = /^([a-f0-9]{64})\.json$/;
 const TOKEN_NAMESPACE_DIR_PATTERN = /^[a-f0-9]{64}$/;
 
-function namespaceExists(dataDir: string, key: string): boolean {
+export function namespaceExists(dataDir: string, key: string): boolean {
     return existsSync(join(dataDir, `${key}.json`)) || existsSync(join(dataDir, key));
 }
 

@@ -139,7 +139,7 @@ printf %s "$FIRST_TOKEN" | sha256sum | cut -d' ' -f1
 MINDWTR_CLOUD_AUTH_TOKENS=first-long-random-token,mcp-long-random-token@<ACCOUNTKEY>
 ```
 
-To revoke one token, remove its entry and restart. To replace a leaked first token, write the new token as `NEW@<ACCOUNTKEY>` and restart. The account key never changes.
+To revoke one token, remove its entry and restart. To replace a leaked first token, write the new token as `NEW@<ACCOUNTKEY>` and restart. The account key never changes. The server refuses to start if an `@` entry names an account that does not exist yet.
 
 `MINDWTR_CLOUD_TOKEN` is still accepted for backward compatibility, but deprecated.
 

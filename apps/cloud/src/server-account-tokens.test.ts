@@ -14,7 +14,8 @@ const LAPTOP = 'account-tokens-laptop-throwaway-0002';
 const MCP = 'account-tokens-mcp-throwaway-00000003';
 const OTHER = 'account-tokens-other-throwaway-000004';
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
-const ACCOUNT = sha256('account-tokens-original-throwaway-0000');
+const ORIGINAL = 'account-tokens-original-throwaway-0000';
+const ACCOUNT = sha256(ORIGINAL);
 const bearer = (token: string): Record<string, string> => ({ Authorization: `Bearer ${token}` });
 const json = { 'content-type': 'application/json' };
 
@@ -128,9 +129,35 @@ describe('allowlist entries that share an account', () => {
         expect(output).not.toContain(ACCOUNT);
     });
 
+    test('an account key that matches no existing account refuses to start before any cleanup', async () => {
+        const dataDir = newDataDir();
+        const otherSidecar = join(dataDir, `${sha256(OTHER)}.ics.json`);
+        writeFileSync(otherSidecar, '{}');
+        let message = '';
+        try {
+            await start(dataDir, [LAPTOP, `${PHONE}@${ACCOUNT}`]);
+        } catch (error) {
+            message = (error as Error).message;
+        }
+        expect(message).toBe("Auth token entry #2 names an account that does not exist in the data directory. Check the account key (sha256 of the account's first token).");
+        expect(message).not.toContain(PHONE);
+        expect(message).not.toContain(ACCOUNT);
+        expect(existsSync(otherSidecar)).toBe(true);
+        expect(existsSync(join(dataDir, `${ACCOUNT}.json`))).toBe(false);
+    });
+
+    test('a grouped entry opens an account that exists on disk or belongs to a plain entry in the same list', async () => {
+        const dataDir = newDataDir();
+        const first = await start(dataDir, [ORIGINAL, `${PHONE}@${ACCOUNT}`]);
+        expect((await addTask(first.url, PHONE, 'Grouped on a new server')).status).toBe(201);
+        first.stop();
+        const { url } = await start(dataDir, [`${MCP}@${ACCOUNT}`]);
+        expect(titles(await readData(url, MCP))).toEqual(['Grouped on a new server']);
+    });
+
     test('two tokens of one account read and write the same data file', async () => {
         const dataDir = newDataDir();
-        const { url } = await start(dataDir, [`${PHONE}@${ACCOUNT}`, `${MCP}@${ACCOUNT}`]);
+        const { url } = await start(dataDir, [ORIGINAL, `${PHONE}@${ACCOUNT}`, `${MCP}@${ACCOUNT}`]);
         const put = await fetch(`${url}/v1/data`, {
             method: 'PUT',
             headers: { ...bearer(PHONE), ...json },
@@ -161,7 +188,7 @@ describe('allowlist entries that share an account', () => {
 
     test('concurrent writes from two tokens of one account all land', async () => {
         const dataDir = newDataDir();
-        const { url } = await start(dataDir, [`${PHONE}@${ACCOUNT}`, `${LAPTOP}@${ACCOUNT}`]);
+        const { url } = await start(dataDir, [ORIGINAL, `${PHONE}@${ACCOUNT}`, `${LAPTOP}@${ACCOUNT}`]);
         const writes = Array.from({ length: 12 }, (_, index) => addTask(url, index % 2 === 0 ? PHONE : LAPTOP, `Task ${String(index).padStart(2, '0')}`));
         expect((await Promise.all(writes)).map((response) => response.status)).toEqual(Array(12).fill(201));
         expect(titles(await readData(url, LAPTOP))).toEqual(Array.from({ length: 12 }, (_, index) => `Task ${String(index).padStart(2, '0')}`));
@@ -169,7 +196,7 @@ describe('allowlist entries that share an account', () => {
 
     test('a removed token is refused and creates no file', async () => {
         const dataDir = newDataDir();
-        const first = await start(dataDir, [`${PHONE}@${ACCOUNT}`, `${LAPTOP}@${ACCOUNT}`]);
+        const first = await start(dataDir, [ORIGINAL, `${PHONE}@${ACCOUNT}`, `${LAPTOP}@${ACCOUNT}`]);
         expect((await addTask(first.url, LAPTOP, 'Before revocation')).status).toBe(201);
         first.stop();
         const before = readdirSync(dataDir).sort();
