@@ -14,7 +14,7 @@
 - **Skipped counts as finished.** Progress counts it, list-mode auto-done counts it, and "Hide done (N)" (#1690) hides it and counts it. Hide-done already filters on `isCompleted` (for example `NativeChecklistHideDone.swift:11`), so this needs no extra code.
 - **Look:** a dash in the box, dimmed text, and no strikethrough. Screen readers say "Skipped".
 - **No new always-visible control.** Skip lives in menus that already exist (section 5).
-- **Ship in two releases.** First release: every app reads, keeps and writes the field, with no UI. Next release: the UI. This shrinks the number of peers that drop the field before anyone can create one.
+- **Ship in one normal release (not a patch).** A device that never updates drops the field either way. Splitting core and UI across two releases only helps devices that update a few days apart, and their loss is mild (skipped shows as done).
 - **Old versions show a skipped item as done.** They never show it as open. That is the safe fallback, and it is permanent on those devices (section 2).
 
 ## 2. Mixed versions: who keeps the field
@@ -35,7 +35,7 @@ Rule found in the code: **anything that stores tasks through the core SQLite ada
 - **No repair:** the skip is gone everywhere after the old peer's second sync. The item stays done. After that, 0 conflicts. It converges.
 - **With a repair** like `preserveTaskCancellationFromStrippedPeer` (`sync.ts:331-345`): it never converges. Each device rewrites the other's copy on every sync, with 1 conflict per round and the same `rev`. That is a sync loop risk (guardrail P5). The run assumes the old peer strips and uploads again. The shipped `cancelledAt` and `boardOrder` repairs have the same exposure to a stripping peer; ADR 0027 accepts it by requiring all writers to upgrade.
 
-**Verdict:** mixed versions are safe (nothing shows as open, nothing loops), but **not lossless**. Any SQLite-backed peer from before the first release turns skipped items into done items. **Do not add a stripped-peer repair.** State this in the release note, as ADR 0027 did for `cancelledAt`.
+**Verdict:** mixed versions are safe (nothing shows as open, nothing loops), but **not lossless**. Any SQLite-backed peer from before the Skip release turns skipped items into done items. **Do not add a stripped-peer repair.** State this in the release note, as ADR 0027 did for `cancelledAt`.
 
 ## 3. Sync merge
 
@@ -77,9 +77,9 @@ Rule found in the code: **anything that stores tasks through the core SQLite ada
 
 ## 5. UI per platform
 
-- **iOS and Android editors:** each item already has an actions menu. It opens from the drag handle and holds Move up / down / top / bottom and Add below (`TaskViewSheet.swift:1139-1152`, `TaskView.kt:526-541`). Add "Skip" there. On a skipped item, show "Unskip" instead.
-- **Desktop:** neither the editor list (`ChecklistField.tsx`) nor the row checklist (`TaskItemDisplay.tsx:1263`) has an item menu today. Add a right-click menu with Skip / Unskip on both. The Menu key and Shift+F10 open it from the keyboard.
-- **Phone task rows:** show the skipped look only. Do not add a long-press menu in the first UI slice. The inline item is a plain Button inside a row that already has swipe and drag gestures (`InboxScreen.swift:3370-3386`). Row gestures have broken scrolling before (iOS 18+). Revisit this after the editor menu ships.
+- **iOS and Android editors:** each item already has an actions menu. It opens from the drag handle and holds Move up / down / top / bottom and Add below (`TaskViewSheet.swift:1139-1152`, `TaskView.kt:526-541`). Add "Skip" there, as the first entry. On a skipped item, show "Unskip" instead.
+- **Desktop:** neither the editor list (`ChecklistField.tsx`) nor the row checklist (`TaskItemDisplay.tsx:1263`) has an item menu today. The task row already owns right-click (`TaskItem.tsx:1817`), and the task checkbox uses right-click for backdated completion (`TaskItemDisplay.tsx:738`). Open Skip / Unskip the same way, from right-click on the item's checkbox, and stop the event so the row menu does not also open. The Menu key and Shift+F10 open it from the keyboard. Playwright covers that the row menu stays closed.
+- **Phone task rows:** show the skipped look only. No long-press menu, unless users ask for one. The inline item is a plain Button inside a row that already has swipe and drag gestures (`InboxScreen.swift:3370-3386`). Row gestures have broken scrolling before (iOS 18+). 
 - **Tapping the box of a skipped item makes it open.** This matches tapping a done item. "Unskip" in the menu also makes it open.
 - **Accessibility:** iOS `accessibilityValue` "Skipped" (today it says Done or Active, `InboxScreen.swift:3384`). Android `stateDescription` "Skipped". On desktop, keep the existing button and put "Skipped" in its accessible name. Do not use `aria-checked="mixed"`, which means "partly checked".
 - **React Native:** no UI work. Version 1.4.0 and later ships only as the native apps.
@@ -100,19 +100,20 @@ Each slice adds its failing test first.
 1. **Core reader and writer, with the native validators (about 2 days, no UI).** Type, predicate, SQLite codec, task-view contract, clearing writers, recurrence reset, the Rust recurrence copy, the validators, Android `sameChecklist`, iOS AI keys and reset check. Needs one Mac run of the Swift suite.
    Failing tests first: SQLite round-trip keeps `skipped`; loading data with a skip changes nothing; a merge against a peer without the field converges (zero conflicts on the second merge); a recurring copy with preserve off has no `skipped`; unchecking a skipped item clears it; the native contract accepts a skipped item. Also run `cd apps/mobile && bun run test`, because the React Native tests replay core fixtures.
 2. **Core commands (about 1 day).** The `skip` edit kind, the `setSkipped` row action, field-model flags, i18n keys. Tests: contract tests for each command, with stale-revision refusal.
-3. **Desktop UI (about 1 day).** Right-click menus, look, accessible name. Playwright: skip, reload, unskip; Hide done hides it.
+3. **Desktop UI (about 1 day).** Checkbox right-click menus, look, accessible name. Playwright: skip, reload, unskip; Hide done hides it; the row menu stays closed.
 4. **Android UI (about 1 day).** Editor menu item, look in rows, editor and View tab, `stateDescription`. One Compose test, and an S23 check.
 5. **iOS UI (about 1.5 days, Mac queue).** `TaskViewSheet` menu, `CoreHost` key case for `setSkipped`, look, `accessibilityValue`. One XCUITest. Slice 2 must land its `CoreHost` case in the same commit as the new row action.
 6. **Docs (about 0.5 day).** Feature-map pages for desktop, Android and iOS. User docs in all six languages. Release note naming the old-version fallback.
 
-**Total: about 7 days.** Slice 1 must reach a release before slices 3-5.
+**Total: about 7 days.** All slices ship in the same normal release.
 
-**Diagnostic log:** one `logInfo` when a skip change is saved, tagged `releaseCheck = "<version>/checklist-skip"`, with no titles, plus its ledger entry.
+**Diagnostic log:** none. A tester sees a skip on screen, so AGENTS.md needs no line.
 
-## 8. Open questions for dd
+## 8. Decisions (dd, 2026-12-15, after an independent review)
 
-1. **All items skipped in a list-mode task:** `getChecklistEditStatus` (`task-checklist-model.ts:101`) then marks the task done. Recommend: keep done, because each item still shows its skip.
-2. **Checklist to project** (`checklist-project-conversion.ts:98`, `store-tasks.ts:885`, promote check `native-host-contract-task-promote.ts:173`) turns done items into done tasks. Recommend: a skipped item becomes a cancelled task (`cancelledAt`). This adds one case to each check.
-3. **Exports:** keep `[x]` (recommended), or add `[-]` and teach both importers in the same release?
-4. **Phone row long-press for Skip:** later slice, or never?
-5. **Release timing:** ship slice 1 in the next 1.4.x patch and the UI one release later (recommended)?
+1. **All items skipped in a list-mode task:** the task becomes done (`getChecklistEditStatus`, `task-checklist-model.ts:101`). Old apps already do this, so any other rule would differ between devices.
+2. **Checklist to project** (`checklist-project-conversion.ts:98`, `store-tasks.ts:885`, promote check `native-host-contract-task-promote.ts:173`): a skipped item becomes a cancelled task (`cancelledAt`), never a done one.
+3. **Exports:** keep `[x]`. The paste parser accepts only a space, `x` or `X` in the box (`markdown.ts:484`).
+4. **Phone row long-press for Skip:** never, unless users ask.
+5. **Release timing:** one normal release, not a patch release, because slice 1 changes the sync codecs.
+6. **Priority:** low. Build after the 1.4.x follow-ups in `plans/after-1.4.0.md`.
