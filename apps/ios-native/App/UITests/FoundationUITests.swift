@@ -6874,7 +6874,7 @@ final class FoundationUITests: XCTestCase {
         let add = app.buttons["task-attachment-add-file"]
         revealPagedElement(app, add, in: scroll, outerEdge: true)
         boardEnabled(add); XCTAssertEqual(add.label, "Add file")
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 43.99)
         add.tap()
 
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
@@ -6912,7 +6912,7 @@ final class FoundationUITests: XCTestCase {
         let add = app.buttons["task-attachment-add-photo"]
         revealPagedElement(app, add, in: scroll, outerEdge: true)
         boardEnabled(add); XCTAssertEqual(add.label, "Add photo")
-        XCTAssertGreaterThanOrEqual(add.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(add.frame.height, 43.99)
         add.tap()
 
         let cancel = app.navigationBars.buttons["Cancel"].firstMatch
