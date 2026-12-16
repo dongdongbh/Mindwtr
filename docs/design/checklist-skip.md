@@ -1,6 +1,6 @@
 # Design note: a "Skipped" state for checklist items
 
-**Goal:** Let a user mark a checklist item as finished without saying it was done ([Discussion #1692](https://github.com/dongdongbh/Mindwtr/discussions/1692)).
+**Goal:** Let a user mark a checklist item as finished without saying it was done ([Discussion #1691](https://github.com/dongdongbh/Mindwtr/discussions/1691)).
 
 **Status:** Proposal. No code yet. Line numbers refer to `origin/main` at `98c5cb877`.
 
