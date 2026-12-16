@@ -1179,7 +1179,7 @@ assert.match(model, /if \(processing\?\.takeUnless \{ it\.hidden \}\?\.taskId ==
 assert.match(editorUi, /RowOpen\.PICKER -> openPicker\(if \(id == "section"\) "section" else "destination"\)/);
 
 
-assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Tab,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.Tab, onClick = onClick\)\)/);
+assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle && longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Tab,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.Tab, onClick = onClick\)\)/);
 
 assert.match(editorUi, /if \("done" in editor\.view\.statuses\) \{[\s\S]{0,400}?t\("task\.completedAtPromptTitle"\)[\s\S]{0,400}?completedAt\.openEditor\(\)/);
 assert.match(source('TaskView.kt'), /StatusPill\(status, row\.getString\("value"\), editable, pickStatus,\s+if \(status == "done"\) \{ \{ completedAt\.openEditor\(\) \} \} else null\)/);
@@ -3543,6 +3543,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /shell\.openEditor\(id, "task"\)/);
     assert.match(editorUi, /if \(editor\.readOnly\) TaskViewTab\(model, editor, locked, \{ picker = "status" \}, follow, Modifier\.weight\(1f\)\)/, 'read-only tasks keep the Preview renderer (#1562)');
     assert.doesNotMatch(editorUi + taskViewUi, /HorizontalPager|EditorTabs|task-editor-pages/, 'one task screen: no Preview and Edit tabs (#1562)');
+    assert.match(editorUi, /longPress = projectOpen\(viewedProject\?\.takeIf \{ id == "project" \}, follow\)\)/, 'a long-press on the project row opens the project, as the Preview card did (#1562)');
+    assert.match(editorUi, /\.combinedClickable\(enabled = !locked, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onRowClick\)/);
+    assert.match(editorUi, /longPress = tokenOpen\(editor\.id, token, selected, follow\)\)/, 'a long-press on a selected context or tag chip opens its list, as the Preview chip did (#1562)');
     assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 
     const checklistKinds = [...(/export type TaskChecklistEdit =([\s\S]*?);\n\n/.exec(coreFile('task-checklist-model.ts'))?.[1] ?? '').matchAll(/kind: '(\w+)'/g)].map(([, kind]) => kind);

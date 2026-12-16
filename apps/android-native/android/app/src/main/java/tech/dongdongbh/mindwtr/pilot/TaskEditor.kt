@@ -88,6 +88,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -119,6 +120,19 @@ fun draftLiteral(value: Any?): String = when (value) {
     null, JSONObject.NULL -> "null"
     is String -> JSONObject.quote(value)
     else -> value.toString()
+}
+
+private fun InboxViewModel.viewedRows(editorId: String) = taskView?.takeIf { it.getString("id") == editorId }?.menuObjects("rows").orEmpty()
+
+private fun projectOpen(project: JSONObject?, follow: (JSONObject) -> Unit): Pair<String, () -> Unit>? = project?.let {
+    it.getString("accessibilityLabel") to { follow(JSONObject().put("kind", "project").put("id", it.getString("id"))) }
+}
+
+private fun InboxViewModel.tokenOpen(editorId: String, token: String, selected: Boolean, follow: (JSONObject) -> Unit): Pair<String, () -> Unit>? {
+    if (!selected) return null
+    val label = viewedRows(editorId).filter { it.getString("type") == "tokens" }.flatMap { it.menuObjects("items") }
+        .firstOrNull { it.getString("value") == token }?.getString("accessibilityLabel") ?: return null
+    return label to { follow(JSONObject().put("kind", "token").put("value", token)) }
 }
 
 private fun draftValue(literal: String?): Any = JSONTokener(literal ?: "null").nextValue()
@@ -596,7 +610,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 
     LaunchedEffect(editor.id, busy, failed) { if (!busy && !failed) TYPED_FIELDS.forEach { suggest(it, editor.input(it)) } }
 
-    val viewKey = listOf(editor.text("description"), editor.text("status"), editor.text("projectId"), editor.checklistNow, editor.attachments.orEmpty())
+    val viewKey = listOf(editor.text("description"), editor.text("status"), editor.text("projectId"), editor.value("contexts").toString(), editor.value("tags").toString(), editor.checklistNow, editor.attachments.orEmpty())
     LaunchedEffect(editor.id, viewKey, busy, failedAction) { if (!editor.readOnly && !busy && failedAction == null) { delay(200); readTaskView() } }
 
     val aiDraft = editor.fullDraft().toString()
@@ -684,8 +698,8 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         }
                     }
                 }
-                val completeLabel = taskView?.takeIf { it.getString("id") == editor.id }?.menuObjects("rows")
-                    ?.firstOrNull { it.getString("type") == "status" }?.menuText("completeLabel")
+                val completeLabel = viewedRows(editor.id).firstOrNull { it.getString("type") == "status" }?.menuText("completeLabel")
+                val viewedProject = viewedRows(editor.id).firstNotNullOfOrNull { it.optJSONObject("project") }
                 val field = @Composable { id: String -> EditorField(model, editor, id, locked, { pickerReturn = null; picker = it }, { pickDate = it }, { pickTime = it },
                     { descriptionExpanded = true }, follow) }
                 val sectionContent = @Composable { fields: List<String> ->
@@ -697,7 +711,8 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                                 group.forEachIndexed { index, id ->
                                     if (index > 0) HorizontalDivider(Modifier.padding(start = 12.dp), thickness = Dp.Hairline, color = c.border)
                                     EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id,
-                                        trailing = completeLabel?.takeIf { id == "status" }?.let { label -> { MarkDoneButton(model, editor, locked, label) } }) { open ->
+                                        trailing = completeLabel?.takeIf { id == "status" }?.let { label -> { MarkDoneButton(model, editor, locked, label) } },
+                                        longPress = projectOpen(viewedProject?.takeIf { id == "project" }, follow)) { open ->
                                         rowMenu = if (open) id else if (rowMenu == id) null else rowMenu
                                     }
                                 }
@@ -872,7 +887,8 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
             if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((token, selected, text) in shown.quick) {
-                    Chip(selected, !locked, token, { editInput(id, text) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true) { color ->
+                    Chip(selected, !locked, token, { editInput(id, text) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true,
+                        longPress = tokenOpen(editor.id, token, selected, follow)) { color ->
                         Text(token, style = rnText(13, 500), color = color)
                     }
                 }
@@ -1463,7 +1479,9 @@ private fun Chip(active: Boolean, enabled: Boolean, description: String, onClick
     Row(modifier.fade(if (enabled || active) 1f else 0.6f).heightIn(min = 44.dp).clip(shape).background(if (active) c.tint else c.filterBg).rnBorder(1.dp, if (active) c.tint else c.border, shape)
 
         .semantics { contentDescription = description }
-        .then(if (toggle) Modifier.toggleable(value = active, enabled = enabled, role = Role.Button, onValueChange = { onClick() })
+        .then(if (toggle && longPress != null) Modifier.semantics { selected = active }.combinedClickable(enabled = enabled, role = Role.Button,
+                onLongClickLabel = longPress.first, onLongClick = longPress.second, onClick = onClick)
+            else if (toggle) Modifier.toggleable(value = active, enabled = enabled, role = Role.Button, onValueChange = { onClick() })
 
             else if (longPress != null) Modifier.semantics { selected = active }.combinedClickable(enabled = enabled, role = Role.Tab,
                 onLongClickLabel = longPress.first, onLongClick = longPress.second, onClick = onClick)
@@ -1777,7 +1795,7 @@ private fun InboxViewModel.editorRowValue(editor: TaskEditor, id: String): RowVa
 
 @Composable
 private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, openPicker: (String) -> Unit, menuOpen: Boolean,
-                      trailing: (@Composable () -> Unit)? = null, onMenuOpen: (Boolean) -> Unit) = with(model) {
+                      trailing: (@Composable () -> Unit)? = null, longPress: Pair<String, () -> Unit>? = null, onMenuOpen: (Boolean) -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val label = editorRowLabel(id)
@@ -1813,12 +1831,13 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
 
     val rowSurface = @Composable { rowModifier: Modifier ->
         Box(rowModifier.heightIn(min = 48.dp)
-            .clickable(enabled = !locked, role = Role.Button, onClick = onRowClick)
+            .combinedClickable(enabled = !locked, role = Role.Button, onLongClickLabel = longPress?.first, onLongClick = longPress?.second, onClick = onRowClick)
             .clearAndSetSemantics {
                 contentDescription = semanticsText
                 role = Role.Button
                 testTag = "editor-row-$rowTag"
                 if (!locked) onClick { onRowClick(); true } else disabled()
+                longPress?.let { (label, open) -> if (!locked) onLongClick(label) { open(); true } }
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart) {
