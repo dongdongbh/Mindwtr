@@ -345,6 +345,8 @@ export const en: Record<string, string> = {
 
 
         'checklist.progress': 'Checklist progress',
+        'checklist.hideDone': 'Hide done ({{count}})',
+        'checklist.showDone': 'Show done ({{count}})',
 
 
         'keybindings.helpTitle': 'Keyboard Shortcuts',

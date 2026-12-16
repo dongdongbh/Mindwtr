@@ -256,6 +256,8 @@ export const arOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'الشهر القادم',
         'quickDate.noDate': 'بدون تاريخ',
         'checklist.progress': 'تقدم القائمة المرجعية',
+        'checklist.hideDone': 'إخفاء المنجزة ({{count}})',
+        'checklist.showDone': 'عرض المنجزة ({{count}})',
         'keybindings.helpTitle': 'اختصارات لوحة المفاتيح',
         'keybindings.helpSubtitle': 'استخدم هذه الاختصارات للتنقل والتقاط المهام بسرعة.',
         'keybindings.styleLabel': 'نمط ربط المفاتيح',

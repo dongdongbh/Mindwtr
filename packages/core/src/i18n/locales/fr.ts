@@ -305,6 +305,8 @@ export const frOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'Progression de la liste de contrôle',
+        'checklist.hideDone': 'Masquer les terminés ({{count}})',
+        'checklist.showDone': 'Afficher les terminés ({{count}})',
 
 
         'keybindings.helpTitle': 'Raccourcis clavier',

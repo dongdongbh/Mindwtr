@@ -350,6 +350,8 @@ export const faOverrides: Record<string, string> = {
         'quickAdd.saveAndEdit': 'ذخیره و ویرایش',
 
         'checklist.progress': 'پیشرفت چک‌لیست',
+        'checklist.hideDone': 'پنهان کردن انجام‌شده‌ها ({{count}})',
+        'checklist.showDone': 'نمایش انجام‌شده‌ها ({{count}})',
 
         'keybindings.helpTitle': 'میان‌برهای صفحه‌کلید',
         'keybindings.helpSubtitle': 'برای بستن Esc را بزنید',

@@ -343,6 +343,8 @@ export const huOverrides: Record<string, string> = {
     'quickAdd.bulkCreateError': 'Nem sikerült létrehozni az összes feladatot.',
     'quickAdd.saveAndEdit': 'Mentés és szerkesztés',
     'checklist.progress': 'Ellenőrzőlista folyamata',
+    'checklist.hideDone': 'Készek elrejtése ({{count}})',
+    'checklist.showDone': 'Készek megjelenítése ({{count}})',
     'keybindings.helpTitle': 'Billentyűparancsok',
     'keybindings.helpSubtitle': 'Nyomja meg az Esc billentyűt a bezáráshoz',
     'keybindings.styleLabel': 'Billentyűparancs-stílus',

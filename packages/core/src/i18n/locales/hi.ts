@@ -276,6 +276,8 @@ export const hiOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'अगला महीना',
         'quickDate.noDate': 'कोई तारीख नहीं',
         'checklist.progress': 'जाँच सूची प्रगति',
+        'checklist.hideDone': 'पूर्ण छिपाएँ ({{count}})',
+        'checklist.showDone': 'पूर्ण दिखाएँ ({{count}})',
         'keybindings.helpTitle': 'कुंजीपटल अल्प मार्ग',
         'keybindings.styleLabel': 'कीबाइंडिंग शैली',
         'keybindings.style.vim': 'शक्ति',

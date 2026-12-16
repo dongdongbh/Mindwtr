@@ -282,6 +282,8 @@ export const trOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'Gelecek ay',
         'quickDate.noDate': 'Tarih yok',
         'checklist.progress': 'Kontrol listesi ilerlemesi',
+        'checklist.hideDone': 'Tamamlananları gizle ({{count}})',
+        'checklist.showDone': 'Tamamlananları göster ({{count}})',
         'keybindings.helpTitle': 'Klavye Kısayolları',
         'keybindings.helpSubtitle': 'Kapatmak için Esc tuşuna basın',
         'keybindings.styleLabel': 'Tuş Bağlama Stili',

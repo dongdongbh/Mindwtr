@@ -256,6 +256,8 @@ export const ptOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'Progresso da lista de verificação',
+        'checklist.hideDone': 'Esconder concluídos ({{count}})',
+        'checklist.showDone': 'Mostrar concluídos ({{count}})',
 
 
         'keybindings.helpTitle': 'Atalhos de teclado',

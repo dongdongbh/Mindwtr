@@ -349,6 +349,8 @@ export const jaOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'チェックリストの進捗',
+        'checklist.hideDone': '完了を非表示 ({{count}})',
+        'checklist.showDone': '完了を表示 ({{count}})',
 
 
         'keybindings.helpTitle': 'キーボードショートカット',

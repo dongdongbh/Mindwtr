@@ -373,6 +373,8 @@ export const ukOverrides: Record<string, string> = {
     "quickAdd.bulkCreateError": "Не вдалося створити всі завдання.",
     "quickAdd.saveAndEdit": "Зберегти та відредагувати",
     "checklist.progress": "Прогрес контрольного списку",
+    "checklist.hideDone": "Сховати виконані ({{count}})",
+    "checklist.showDone": "Показати виконані ({{count}})",
     "keybindings.helpTitle": "Комбінації клавіш",
     "keybindings.helpSubtitle": "Натисніть Esc, щоб закрити",
     "keybindings.styleLabel": "Стиль прив'язки клавіш",

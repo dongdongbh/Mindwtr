@@ -343,6 +343,8 @@ export const esOverrides: Record<string, string> = {
 'quickAdd.bulkCreateError': "No se pudieron crear todas las tareas.",
 'quickAdd.saveAndEdit': "Guardar y editar",
 'checklist.progress': "Progreso de la lista de verificación",
+'checklist.hideDone': "Ocultar completados ({{count}})",
+'checklist.showDone': "Mostrar completados ({{count}})",
 'keybindings.helpTitle': "Atajos de teclado",
 'keybindings.helpSubtitle': "Pulsa Esc para cerrar",
 'keybindings.styleLabel': "Estilo de atajos",

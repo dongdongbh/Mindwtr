@@ -314,6 +314,8 @@ export const csOverrides: Record<string, string> = {
         'quickAdd.bulkCreateError': 'Nepodařilo se vytvořit všechny úkoly.',
         'quickAdd.saveAndEdit': 'Uložit a upravit',
         'checklist.progress': 'Průběh checklistu',
+        'checklist.hideDone': 'Skrýt hotové ({{count}})',
+        'checklist.showDone': 'Zobrazit hotové ({{count}})',
         'keybindings.helpTitle': 'Klávesové zkratky',
         'keybindings.helpSubtitle': 'Zavřete klávesou Esc',
         'keybindings.styleLabel': 'Styl klávesových zkratek',

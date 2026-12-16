@@ -419,6 +419,8 @@ export const zhHant: Record<string, string> = {
         'quickAdd.bulkImportError': '無法讀取該文字檔案。',
         'quickAdd.bulkCreateError': '無法建立全部任務。',
         'checklist.progress': '清單進度',
+        'checklist.hideDone': '隱藏已完成 ({{count}})',
+        'checklist.showDone': '顯示已完成 ({{count}})',
         'keybindings.helpTitle': '快捷鍵',
         'keybindings.helpSubtitle': '按 Esc 關閉',
         'keybindings.styleLabel': '快捷鍵風格',

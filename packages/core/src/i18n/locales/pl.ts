@@ -277,6 +277,8 @@ export const plOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'Następny miesiąc',
         'quickDate.noDate': 'Brak daty',
         'checklist.progress': 'Postęp listy kontrolnej',
+        'checklist.hideDone': 'Ukryj zrobione ({{count}})',
+        'checklist.showDone': 'Pokaż zrobione ({{count}})',
         'keybindings.helpTitle': 'Skróty klawiaturowe',
         'keybindings.helpSubtitle': 'Naciśnij Esc, aby zamknąć',
         'keybindings.styleLabel': 'Styl skrótów klawiszowych',

@@ -101,6 +101,16 @@ internal fun refusedUnwritten(kind: String?, message: String) =
     message.startsWith("STALE_REVISION") || (kind in REFUSABLE && UPDATE_REFUSALS.any { message.startsWith(it) })
         || (kind in setOf("completeUndo", "inboxDecisionUndo") && message.startsWith("ACTION_FAILED"))
 
+internal fun currentChecklistEdit(edit: JSONObject, checklist: String): JSONObject? {
+    if (!edit.has("itemId")) return edit
+    val items = JSONArray(checklist)
+    val index = (0 until items.length()).firstOrNull { items.getJSONObject(it).getString("id") == edit.getString("itemId") } ?: return null
+    val sent = JSONObject(edit.toString()).apply { remove("itemId"); remove("step") }
+    if (edit.getString("kind") != "move") return sent.put("index", index)
+    val to = index + edit.getInt("step")
+    return if (to in 0 until items.length()) sent.put("from", index).put("to", to) else null
+}
+
 internal fun projectSectionFolds(prefs: SharedPreferences, projectId: String): JSONArray =
     GroupCollapse.axis(prefs, "all", "project:$projectId", 200).let { ids ->
         JSONArray().apply { for (index in 0 until ids.length()) ids.getString(index).takeIf { it.isNotBlank() && it.length <= 500 }?.let(::put) }
@@ -237,6 +247,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var projectTagFilterOpen by mutableStateOf(saved.get<Boolean>("projectTagFilterOpen") == true); private set
 
     var projectShowCompleted by mutableStateOf(prefs.getString(PROJECT_SHOW_COMPLETED_KEY, null) == "true"); private set
+
+    var checklistHideDone by mutableStateOf(prefs.getString(CHECKLIST_HIDE_DONE_KEY, null) == "true"); private set
+
+    fun toggleChecklistHideDone() {
+        checklistHideDone = !checklistHideDone
+        prefs.edit().putString(CHECKLIST_HIDE_DONE_KEY, checklistHideDone.toString()).apply()
+    }
 
     var projectCompletedCollapsed by mutableStateOf(true); private set
 
@@ -892,17 +909,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    private fun currentChecklistEdit(edit: JSONObject, checklist: String): JSONObject? {
-        if (!edit.has("itemId")) return edit
-        val items = JSONArray(checklist)
-        val index = (0 until items.length()).firstOrNull { items.getJSONObject(it).getString("id") == edit.getString("itemId") } ?: return null
-        val sent = JSONObject(edit.toString()).apply { remove("itemId"); remove("step") }
-        if (edit.getString("kind") != "move") return sent.put("index", index)
-        val to = index + edit.getInt("step")
-        return if (to in 0 until items.length()) sent.put("from", index).put("to", to) else null
-    }
-
-
     fun editChecklist(edit: JSONObject, field: String? = null) = editDraft(JSONObject().put("checklist", edit), field)
 
 
@@ -1507,7 +1513,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun rowChecklistTappable(read: JSONObject): Boolean = writable && failedAction == null && !read.optBoolean("readOnly")
 
-    fun tickRowChecklistItem(taskId: String, item: RowChecklistItem) = editRowChecklist(taskId) { it.completed[item.id] = !item.completed }
+    fun tickRowChecklistItem(taskId: String, item: RowChecklistItem) = editRowChecklist(taskId) { it.tick(item) }
 
     fun typeRowChecklistDraft(taskId: String, text: String) { rowChecklistDrafts[taskId] = text }
 

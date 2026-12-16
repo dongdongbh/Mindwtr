@@ -318,6 +318,8 @@ export const deOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'Fortschritt der Checkliste',
+        'checklist.hideDone': 'Erledigte ausblenden ({{count}})',
+        'checklist.showDone': 'Erledigte einblenden ({{count}})',
 
 
         'keybindings.helpTitle': 'Tastaturkürzel',

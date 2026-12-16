@@ -310,8 +310,9 @@ private fun ChecklistBadge(part: MetaPart, toggle: () -> Unit) {
 private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: Boolean) = with(model) {
     val c = LocalTheme.current.colors
     val read = rowChecklists[taskId] ?: return
-    val items = shownRowChecklistItems(taskId)
-    if (items.isEmpty()) return
+    val all = shownRowChecklistItems(taskId)
+    if (all.isEmpty()) return
+    val items = visibleChecklist(all, checklistHideDone) { it.completed }
     val tappable = rowChecklistTappable(read)
     val labels = read.optJSONObject("markdownLabels") ?: JSONObject()
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -330,6 +331,7 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
                     .clickable(enabled = tappable) { tickRowChecklistItem(taskId, item) }
                     .padding(vertical = 2.dp))
         }
+        ChecklistDoneToggle(model, all.count { it.completed }, 11, "row-checklist-hide-done")
         if (!selecting && tappable) {
             val draft = rowChecklistDrafts[taskId].orEmpty()
             val addLabel = read.getString("addLabel")

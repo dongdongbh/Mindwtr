@@ -361,6 +361,8 @@ export const nlOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'Volgende maand',
         'quickDate.noDate': 'Geen datum',
         'checklist.progress': 'Checklist-voortgang',
+        'checklist.hideDone': 'Voltooide verbergen ({{count}})',
+        'checklist.showDone': 'Voltooide tonen ({{count}})',
         'tab.board': 'Bord',
         'tab.calendar': 'Kalender',
         'tab.review': 'Nalezen',

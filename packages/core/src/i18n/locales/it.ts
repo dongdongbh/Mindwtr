@@ -464,6 +464,8 @@ export const itOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'Avanzamento checklist',
+        'checklist.hideDone': 'Nascondi completati ({{count}})',
+        'checklist.showDone': 'Mostra completati ({{count}})',
 
 
         'keybindings.helpTitle': 'Scorciatoie da tastiera',

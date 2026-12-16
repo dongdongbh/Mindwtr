@@ -276,6 +276,8 @@ export const ruOverrides: Record<string, string> = {
         'quickDate.nextMonth': 'Следующий месяц',
         'quickDate.noDate': 'Без даты',
         'checklist.progress': 'Контрольный список прогресса',
+        'checklist.hideDone': 'Скрыть выполненные ({{count}})',
+        'checklist.showDone': 'Показать выполненные ({{count}})',
         'keybindings.helpTitle': 'Сочетания клавиш',
         'keybindings.styleLabel': 'Стиль привязки клавиш',
         'keybindings.style.vim': 'Вим',

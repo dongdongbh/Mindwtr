@@ -330,6 +330,8 @@ export const viOverrides: Record<string, string> = {
 
 
         'checklist.progress': 'Tiến độ danh sách kiểm tra',
+        'checklist.hideDone': 'Ẩn mục đã xong ({{count}})',
+        'checklist.showDone': 'Hiện mục đã xong ({{count}})',
 
 
         'keybindings.helpTitle': 'Phím tắt',

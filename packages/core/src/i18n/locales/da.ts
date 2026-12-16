@@ -345,6 +345,8 @@ export const daOverrides: Record<string, string> = {
     'quickAdd.bulkCreateError': 'Kunne ikke oprette alle opgaver.',
     'quickAdd.saveAndEdit': 'Gem og rediger',
     'checklist.progress': 'Tjekliste fremskridt',
+    'checklist.hideDone': 'Skjul færdige ({{count}})',
+    'checklist.showDone': 'Vis færdige ({{count}})',
     'keybindings.helpTitle': 'Tastaturgenveje',
     'keybindings.helpSubtitle': 'Tryk på Esc for at lukke',
     'keybindings.styleLabel': 'Keybinding stil',

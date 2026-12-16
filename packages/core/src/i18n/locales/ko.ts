@@ -386,6 +386,8 @@ export const koOverrides: Record<string, string> = {
 
 
         'checklist.progress': '체크리스트 진행상황',
+        'checklist.hideDone': '완료 항목 숨기기 ({{count}})',
+        'checklist.showDone': '완료 항목 표시 ({{count}})',
 
 
         'keybindings.helpTitle': '키보드 단축키',

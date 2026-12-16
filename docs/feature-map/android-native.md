@@ -52,11 +52,11 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 ## Task row checklist
 
 - Reach: Any task list row whose task has a checklist (not the Inbox, as in RN) › the checklist badge (n/m) under the title.
-- Shortcuts: Tap the badge to show or fold the items. Tap an item to tick or untick it. Type in + Add Item and press Done to add one. Ticks made within 200 ms go out as one write.
-- Selectors: `row-checklist-toggle`, `row-checklist-item`, `row-checklist-add`
+- Shortcuts: Tap the badge to show or fold the items. Tap an item to tick or untick it. Type in + Add Item and press Done to add one. Tap Hide done (N) under the items to hide the ticked ones, and Show done (N) to bring them back. Ticks made within 200 ms go out as one write.
+- Selectors: `row-checklist-toggle`, `row-checklist-item`, `row-checklist-add`, `row-checklist-hide-done`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/RowChecklist.kt`, `packages/core/src/native-host-contract-task-row-checklist.ts`, `packages/core/src/task-row-checklist.ts`
-- Checks: `apps/android-native/scripts/check-row-checklist-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/RowChecklistTest.kt`, `packages/core/src/native-host-contract-task-row-checklist.test.ts`, `packages/core/src/task-row-checklist.test.ts`
-- Notes: A tick changes the item by its id on the latest task. A list-mode task completes when its last item is ticked. A Reference item's list ticks, but the reference never completes or enters Focus. Rows in an archived project show the items read-only. Selection mode hides + Add Item. Open lists fold when the screen or tab changes, as RN's rows reset. While an action waits for Retry, ticks are off. A tick on a task deleted elsewhere is dropped without a message, as in RN.
+- Checks: `apps/android-native/scripts/check-row-checklist-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/RowChecklistTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistHideDoneTest.kt`, `packages/core/src/native-host-contract-task-row-checklist.test.ts`, `packages/core/src/task-row-checklist.test.ts`
+- Notes: A tick changes the item by its id on the latest task. A list-mode task completes when its last item is ticked. A Reference item's list ticks, but the reference never completes or enters Focus. Rows in an archived project show the items read-only. Selection mode hides + Add Item. Open lists fold when the screen or tab changes, as RN's rows reset. While an action waits for Retry, ticks are off. A tick on a task deleted elsewhere is dropped without a message, as in RN. Hide done (#1690) is one choice for every checklist on this device, kept after a restart (view pref `mindwtr:view:checklist:hide-done:v1`, never synced). It shows only when an item is done; N counts the done items, and the n/m badge still counts every item. With every item done and hidden, only Show done (N) stays.
 
 ## Selection mode and Bulk organize
 
@@ -178,12 +178,12 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Task View tab and checklist
 
-- Reach: Editor › View tab. The checklist has add, reorder by drag, and Reset checklist.
+- Reach: Editor › View tab. The checklist has add, reorder by drag, Reset checklist, and Hide done (N) / Show done (N) under the View tab's items.
 - Shortcuts: Drag a checklist row by its two-bar handle. The row follows the finger and the rows in between shift to show the drop slot, as in RN (#1483). Release commits the move; a cancelled drag puts every row back. Tap a handle for its row actions.
-- Selectors: `task-view`, `view-checklist-add`, `checklist-add-item`, `checklist-item-input`, `checklist-drag-` (+ item index), `checklist-reset`
+- Selectors: `task-view`, `view-checklist-add`, `view-checklist-hide-done`, `checklist-add-item`, `checklist-item-input`, `checklist-drag-` (+ item index), `checklist-reset`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskView.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/ChecklistDrag.kt`
-- Checks: `apps/android-native/scripts/check-checklist-drag-device.mjs`, `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistAddTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistDragTest.kt`
-- Notes: Settings › GTD › Task editor layout decides whether a task opens on Preview (View) or on the Form.
+- Checks: `apps/android-native/scripts/check-checklist-drag-device.mjs`, `apps/android-native/scripts/check-settings-editor-device.mjs`, `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/TaskEditorChecklistAddTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistDragTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ChecklistHideDoneTest.kt`
+- Notes: Settings › GTD › Task editor layout decides whether a task opens on Preview (View) or on the Form. Hide done on the View tab is the same device choice as on task rows (#1690); the Form's checklist always shows every item, and a tick on the View tab changes the item by its id.
 - Captured time: the last line of both the Form and the View page is a muted "Captured 2 days ago" (core's `captured` in the editor model, selector `task-captured`). TalkBack reads it with the exact date and time. It is read with the editor model and does not tick while the editor stays open.
 
 ## Task editor menu

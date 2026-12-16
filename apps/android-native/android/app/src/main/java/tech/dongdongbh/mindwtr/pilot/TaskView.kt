@@ -97,6 +97,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.zIndex
+import org.json.JSONArray
 import org.json.JSONObject
 
 
@@ -281,7 +282,10 @@ private fun StatusPill(status: String, label: String, enabled: Boolean, open: ()
 private fun ViewChecklist(model: InboxViewModel, row: JSONObject, labels: JSONObject, locked: Boolean, follow: (JSONObject) -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     val tappable = row.getBoolean("tappable") && !locked
-    val items = row.menuObjects("items")
+    val loaded = row.menuObjects("items")
+    val checklist = editor?.checklistNow
+    val done = remember(checklist) { checklist?.let { JSONArray(it).let { list -> (0 until list.length()).count { index -> list.getJSONObject(index).getBoolean("isCompleted") } } } ?: 0 }
+    val items = visibleChecklist(loaded, checklistHideDone) { it.getBoolean("completed") }
     Column(Modifier.padding(bottom = 16.dp)) {
         ViewLabel(row.getString("label"))
         Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -301,12 +305,22 @@ private fun ViewChecklist(model: InboxViewModel, row: JSONObject, labels: JSONOb
                         modifier = Modifier.weight(1f).padding(start = 8.dp))
                 }
             }
-            if (items.size < row.getInt("total")) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            ChecklistDoneToggle(model, done, 12, "view-checklist-hide-done")
+            if (loaded.size < row.getInt("total")) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 PillButton(t("common.more"), onClick = { readTaskView(more = true) }, enabled = !busy)
             }
             row.optJSONObject("add")?.let { add -> ChecklistAddInput(model, add, !locked) }
         }
     }
+}
+
+
+@Composable
+internal fun ChecklistDoneToggle(model: InboxViewModel, done: Int, size: Int, tag: String) {
+    if (done == 0) return
+    val label = t(if (model.checklistHideDone) "checklist.showDone" else "checklist.hideDone").replace("{{count}}", done.toString())
+    Text(label, style = rnText(size, 600), color = LocalTheme.current.colors.secondaryText,
+        modifier = Modifier.clickable(role = Role.Button, onClick = model::toggleChecklistHideDone).testTag(tag).padding(vertical = 6.dp))
 }
 
 

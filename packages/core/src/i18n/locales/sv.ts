@@ -350,6 +350,8 @@ export const svOverrides: Record<string, string> = {
         'quickAdd.saveAndEdit': 'Spara och redigera',
 
         'checklist.progress': 'Checklistans förlopp',
+        'checklist.hideDone': 'Dölj klara ({{count}})',
+        'checklist.showDone': 'Visa klara ({{count}})',
 
         'keybindings.helpTitle': 'Tangentbordsgenvägar',
         'keybindings.helpSubtitle': 'Tryck på Esc för att stänga',

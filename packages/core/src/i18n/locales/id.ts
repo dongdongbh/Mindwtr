@@ -339,6 +339,8 @@ export const idOverrides: Record<string, string> = {
     'quickAdd.saveAndEdit': 'Simpan & edit',
 
     'checklist.progress': 'Kemajuan daftar periksa',
+    'checklist.hideDone': 'Sembunyikan yang selesai ({{count}})',
+    'checklist.showDone': 'Tampilkan yang selesai ({{count}})',
 
     'keybindings.helpTitle': 'Pintasan Keyboard',
     'keybindings.helpSubtitle': 'Tekan Esc untuk menutup',

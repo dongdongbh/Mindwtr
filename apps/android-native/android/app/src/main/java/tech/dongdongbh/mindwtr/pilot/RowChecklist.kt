@@ -21,6 +21,10 @@ internal fun shownRowChecklist(read: JSONObject, pending: RowChecklistPending?):
     return (stored + added).map { item -> pending.completed[item.id]?.let { item.copy(completed = it) } ?: item }
 }
 
+internal fun <T> visibleChecklist(items: List<T>, hideDone: Boolean, done: (T) -> Boolean): List<T> = if (hideDone) items.filterNot(done) else items
+
+internal fun RowChecklistPending.tick(item: RowChecklistItem) { completed[item.id] = !item.completed }
+
 internal fun rowChecklistEditInput(taskId: String, pending: RowChecklistPending): JSONObject = JSONObject()
     .put("taskId", taskId)
     .put("completed", JSONObject().apply { pending.completed.forEach { (id, done) -> put(id, done) } })
