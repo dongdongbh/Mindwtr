@@ -134,6 +134,22 @@ test('deleting the open task from the list keeps unsaved edits, and Save keeps t
     }).toEqual({ title: 'Book flights soon', deleted: true });
 });
 
+test('Delete from the row menu keeps the pane draft and asks', async ({ page }) => {
+    await page.setViewportSize({ width: 1600, height: 800 });
+    await seed(page);
+    await page.goto('/?view=next');
+    await page.getByText('Book flights', { exact: true }).dblclick();
+    await title(page).fill('Book flights soon');
+    await page.locator('[data-task-id="first"]').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+
+    const prompt = page.getByRole('dialog', { name: 'Unsaved changes' });
+    await expect(prompt).toContainText('This task was deleted');
+    await expect(title(page)).toHaveValue('Book flights soon');
+    await prompt.getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(pane(page)).toHaveCount(0);
+});
+
 test('the pane width changes from the keyboard and is remembered', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 800 });
     await seed(page);
