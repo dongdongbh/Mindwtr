@@ -1346,8 +1346,11 @@ export const TaskItem = memo(function TaskItem({
 
 
     const hasPendingEdits = useCallback(
-        () => isImportingFiles || isTaskDraftDirty(draft, editBaselineTask) || areDraftAttachmentsDirty(editAttachments, editBaselineTask),
-        [draft, editAttachments, editBaselineTask, isImportingFiles],
+        () => isImportingFiles
+            || draftConflicts.length > 0
+            || isTaskDraftDirty(draft, editBaselineTask)
+            || areDraftAttachmentsDirty(editAttachments, editBaselineTask),
+        [draft, draftConflicts.length, editAttachments, editBaselineTask, isImportingFiles],
     );
     const recordExitDecision = useCallback((outcome: 'saved' | 'discarded' | 'stayed') => {
         void logInfo('Task editor exit decided', {

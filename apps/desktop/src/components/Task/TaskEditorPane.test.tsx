@@ -135,6 +135,19 @@ describe('TaskEditorPane', () => {
         expect(pane(document.body)).not.toBeNull();
     });
 
+    it('Close asks while a conflict is unresolved, even after the field is typed back to its opening value', async () => {
+        const { view, editor } = openPane();
+        const title = within(editor).getByRole('combobox', { name: 'Title' });
+        fireEvent.change(title, { target: { value: 'My title' } });
+        writeOutside({ title: 'Their title' });
+        await within(editor).findByTestId('task-editor-conflicts');
+        fireEvent.change(title, { target: { value: 'Plan trip' } });
+
+        fireEvent.click(within(editor).getByRole('button', { name: 'Close' }));
+        expect(await view.findByRole('dialog', { name: 'Unsaved changes' })).toBeInTheDocument();
+        expect(pane(view.container)).not.toBeNull();
+    });
+
     it('take the new value puts it in the field and leaves nothing to save', async () => {
         const { editor } = openPane();
         fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'My title' } });
