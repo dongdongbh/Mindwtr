@@ -5952,6 +5952,51 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testProjectNotesShowUnderTheTitleAndOpenInPlace() {
+        let app = uiApp()
+        let notes = ["Plan for the week", "## [[task:task123-heading-task|Task123 heading task]]",
+                     "[[project:task123-target|Task123 target project]]", "Hidden fourth line"].joined(separator: "\n\n")
+        let seed = seedDocument(tasks: [seedTask("task123-heading-task", "Task123 target task", status: "next")],
+                                projects: [seedProject("task123-source", "Task123 Source", ["supportNotes": notes]),
+                                           seedProject("task123-target", "Task123 Target")])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task123-target")
+        boardEnabled(app.buttons["project-details-toggle"])
+        XCTAssertFalse(app.otherElements["project-notes-peek"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["project-notes-toggle"].exists)
+        boardTap(app, "project-back")
+        boardTap(app, "project-open-task123-source")
+        let peek = app.otherElements["project-notes-peek"]
+        XCTAssertTrue(peek.waitForExistence(timeout: 10))
+        let details = app.buttons["project-details-toggle"]
+        XCTAssertEqual(details.value as? String, "Expand")
+        XCTAssertLessThan(peek.frame.maxY, details.frame.minY)
+        XCTAssertTrue(peek.staticTexts["Plan for the week"].exists)
+        XCTAssertFalse(app.staticTexts["Hidden fourth line"].exists)
+        let shown = XCTAttachment(screenshot: app.screenshot())
+        shown.name = "Project notes under the title"
+        shown.lifetime = .keepAlways; add(shown)
+        let toggle = app.buttons["project-notes-toggle"]
+        for label in ["Plan for the week", "Task123 heading task"] {
+            XCTAssertTrue(peek.waitForExistence(timeout: 10))
+            peek.staticTexts[label].tap()
+            let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Collapse"), object: toggle)
+            XCTAssertEqual(XCTWaiter.wait(for: [open], timeout: 10), .completed, label)
+            XCTAssertFalse(peek.exists)
+            XCTAssertFalse(app.buttons["task-view-close"].exists)
+            XCTAssertLessThan(toggle.frame.maxY, details.frame.minY)
+            if label == "Plan for the week" {
+                let opened = XCTAttachment(screenshot: app.screenshot())
+                opened.name = "Project notes opened in place"
+                opened.lifetime = .keepAlways; add(opened)
+            }
+            boardTap(app, "project-notes-toggle")
+        }
+        XCTAssertTrue(peek.waitForExistence(timeout: 10))
+    }
+
     func testProjectColorIsTheLastDetailsField() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, projectNotesReferenceSeed())]
@@ -17808,7 +17853,8 @@ final class FoundationUITests: XCTestCase {
             }
         }
         projects(); open("776dd5c5-1926-4da1-96ff-5d5096971050")
-        XCTAssertFalse(app.buttons["project-notes-toggle"].exists)
+        XCTAssertTrue(app.otherElements["project-notes-peek"].waitForExistence(timeout: 10))
+        text("Project notes heading")
         notes(); text("Project notes heading")
         XCTAssertFalse(app.staticTexts["Last notes page"].exists)
         tap("project-notes-more")
@@ -17894,8 +17940,8 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, preview, in: pageScroll(app))
             preview.tap()
         }
-        func copy(_ title: String) {
-            let button = app.buttons["Copy code"]
+        func copy(_ title: String, in scope: XCUIElement) {
+            let button = scope.buttons["Copy code"]
             revealPagedElement(app, button, in: pageScroll(app))
             XCTAssertEqual(button.frame.width, 44, accuracy: 0.001)
             XCTAssertEqual(button.frame.height, 44, accuracy: 0.001)
@@ -17905,14 +17951,14 @@ final class FoundationUITests: XCTestCase {
             capture.lifetime = .keepAlways
             add(capture)
         }
-        copy("Project Notes copy at largest text")
+        copy("Project Notes copy at largest text", in: app.scrollViews["project-detail-scroll"])
         let details = app.buttons["project-details-toggle"]
         revealPagedElement(app, details, in: pageScroll(app))
         details.tap()
         let task = app.buttons["task-title-ca84a4da-ed78-4860-8b63-1f6412ec93bd"]
         revealPagedElement(app, task, in: pageScroll(app))
         task.tap(); boardEnabled(app.buttons["task-view-close"])
-        copy("Task Markdown copy at largest text")
+        copy("Task Markdown copy at largest text", in: app.scrollViews["task-editor-scroll"])
         boardTap(app, "task-view-close")
     }
 
@@ -19635,6 +19681,10 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(input)
         }
         func edit(_ text: String) {
+            let notesToggle = app.buttons["project-notes-toggle"]
+            for _ in 0..<12 where !(notesToggle.exists && notesToggle.isHittable) {
+                app.scrollViews["project-detail-scroll"].swipeDown()
+            }
             if !input.exists { tap("project-notes-mode-edit") }
             revealPagedElement(app, app.buttons["project-notes-mode-preview"], in: pageScroll(app))
             revealPagedElement(app, input, in: pageScroll(app))

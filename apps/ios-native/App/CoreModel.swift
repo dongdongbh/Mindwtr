@@ -1779,7 +1779,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var initialHistoryViews: [String: CoreObject] = [:]
     private let focusSectionKeys = NativeRNStartupPreferences.focusSectionKeys
     private(set) var projectNotes: CoreObject = [:]
+    private(set) var projectNotesPeek: CoreObject = [:]
     private(set) var projectNotesExpanded = false
+    private(set) var projectNotesOpenedOnTop = false
     private(set) var projectNotesCurrent = false
     private(set) var projectNotesPaging = false
     private(set) var projectNotesError: String?
@@ -37359,7 +37361,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         projectDuplicateError = nil
         projectLifecycleError = nil
         projectNotes = [:]
+        projectNotesPeek = [:]
         projectNotesExpanded = false
+        projectNotesOpenedOnTop = false
         projectNotesCurrent = false
         projectNotesError = nil
         projectNotesReferenceError = nil
@@ -38771,7 +38775,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return true
     }
 
+    var projectNotesOnTop: Bool {
+        projectNotesExpanded ? projectNotesOpenedOnTop : projectNotesPeekVisible
+    }
+
     func toggleProjectNotes() async {
+        let openingOnTop = projectNotesPeekVisible
         guard await flushProjectNotesEdit(), projectActionsEnabled,
               !projectHeader.text("id").isEmpty else { return }
         if projectNotesExpanded {
@@ -38779,6 +38788,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             projectNotesEditMode = false
             return
         }
+        projectNotesOpenedOnTop = openingOnTop
         projectNotesExpanded = true
         projectNotesEditMode = !projectDetail.flag("readOnly")
         busy = true
@@ -40138,6 +40148,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && !projectViewOptionsPresented && !projectTaskSortPresented && !projectFiltersPresented
             && projectNotesCurrent && !projectNotesWritePending
             && projectNotes.text("revision") == projectDetail.text("mutationRevision")
+    }
+
+    var projectNotesPeekVisible: Bool {
+        !projectHeader.text("id").isEmpty && projectNotesPeek.text("projectId") == projectHeader.text("id")
+            && projectNotesPeek.number("total") > 0
+    }
+
+    func readProjectNotesPeek() async {
+        let id = projectHeader.text("id"), revision = projectDetail.text("mutationRevision")
+        guard ready, selectedSurface == .project, projectCurrent, !id.isEmpty, projectDetail.text("projectId") == id,
+              !revision.isEmpty, projectNotesPeek.text("projectId") != id || projectNotesPeek.text("revision") != revision,
+              let peek = try? await query("projectNotes", [id, 0, 12, ""]),
+              selectedSurface == .project, projectHeader.text("id") == id, peek.text("projectId") == id,
+              !peek.text("revision").isEmpty, peek["total"] is Int, peek["blocks"] is [CoreObject],
+              ["ltr", "rtl"].contains(peek.text("direction")),
+              validProjectNotesLabels(peek.object("markdownLabels")) else { return }
+        projectNotesPeek = peek
     }
 
     func openProjectNotesReference(projectID: String, revision: String,

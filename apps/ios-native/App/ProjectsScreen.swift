@@ -590,6 +590,10 @@ struct ProjectDetailScreen: View {
                 await model.readProjectRepeat()
             }
         }
+        .task(id: [model.projectHeader.text("id"), model.projectDetail.text("mutationRevision"),
+                   model.projectCurrent ? "current" : "stale", model.projectNotesPeek.text("projectId")]) {
+            await model.readProjectNotesPeek()
+        }
         .task(id: model.projectDetail.text("mutationRevision")) {
             if model.projectDateField != nil && !model.projectDatePending && model.projectCurrent {
                 await model.retryProjectDateRead()
@@ -1033,6 +1037,13 @@ struct ProjectDetailScreen: View {
     }
 
     private func detailsPanel(_ metadata: CoreObject) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if model.projectNotesOnTop { projectNotesPanel(onTop: true) }
+            detailsCard(metadata)
+        }
+    }
+
+    private func detailsCard(_ metadata: CoreObject) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
@@ -1123,7 +1134,7 @@ struct ProjectDetailScreen: View {
                 }
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
-                projectNotesPanel
+                if !model.projectNotesOnTop { projectNotesPanel(onTop: false) }
 
                 AnyView(projectAttachmentsPanel)
                 ProjectDatesMetadata(model: model, palette: palette, metadata: metadata) {
@@ -1550,9 +1561,9 @@ struct ProjectDetailScreen: View {
         .accessibilityIdentifier("project-attachments")
     }
 
-    private var projectNotesPanel: some View {
+    private func projectNotesPanel(onTop: Bool) -> some View {
         ProjectNotesPanel(model: model, palette: palette, notesFocus: $notesFocused,
-                          discardNotesConfirm: $discardNotesConfirm, onResign: resignProjectNotesInput)
+                          discardNotesConfirm: $discardNotesConfirm, onTop: onTop, onResign: resignProjectNotesInput)
     }
 
     private func metadataRow(_ caption: String, value: String, id: String) -> some View {
@@ -2416,7 +2427,13 @@ private struct ProjectNotesPanel: View {
     let palette: AppPalette
     let notesFocus: Binding<Bool>
     @Binding var discardNotesConfirm: Bool
+    let onTop: Bool
     let onResign: () -> Void
+
+    private func toggle() {
+        onResign()
+        Task { await model.toggleProjectNotes() }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -2430,13 +2447,16 @@ private struct ProjectNotesPanel: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
             .overlay {
-                Button { onResign(); Task { await model.toggleProjectNotes() } } label: {
+                Button(action: toggle) {
                     Color.clear.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!model.projectActionsEnabled)
                 .accessibilityLabel(model.label("project.notes"))
                 .accessibilityValue(model.label(model.projectNotesExpanded ? "markdown.collapse" : "markdown.expand"))
                 .accessibilityIdentifier("project-notes-toggle")
+            }
+            if onTop && !model.projectNotesExpanded {
+                ProjectNotesPeek(model: model, palette: palette, onOpen: toggle)
             }
             if model.projectNotesExpanded {
                 if !model.projectDetail.flag("readOnly") {
@@ -2515,6 +2535,37 @@ private struct ProjectNotesPanel: View {
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
         .onAppear { NSLog("Native iOS Project Notes panel rendered releaseCheck=v1.3.4/ios-project-notes-layout outcome=rendered") }
+    }
+}
+
+private struct ProjectNotesPeek: View {
+    let model: CoreModel
+    let palette: AppPalette
+    let onOpen: () -> Void
+    @ScaledMetric(relativeTo: .body) private var lineHeight = UIFont.systemFont(ofSize: 13).lineHeight
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        let peek = model.projectNotesPeek
+        let limit = lineHeight * 3 + 12
+        let shown = peek.objects("blocks").filter { $0.text("type") != "blank" }.prefix(3)
+        NativeMarkdownContent(blocks: Array(shown), labels: peek.object("markdownLabels"),
+                              strings: model.strings, palette: palette)
+        .fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+        .frame(maxWidth: .infinity, maxHeight: limit, alignment: .topLeading)
+        .clipped()
+        .mask {
+            LinearGradient(stops: [.init(color: .black, location: 0),
+                                   .init(color: .black, location: contentHeight > limit + 0.5 ? (limit - lineHeight) / limit : 1),
+                                   .init(color: .black.opacity(contentHeight > limit + 0.5 ? 0 : 1), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: onOpen)
+        .environment(\.layoutDirection, peek.text("direction") == "rtl" ? .rightToLeft : .leftToRight)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("project-notes-peek")
     }
 }
 
