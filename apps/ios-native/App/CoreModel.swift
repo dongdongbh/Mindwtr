@@ -41318,6 +41318,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    func revealTaskChecklistInput() async {
+        let blank = taskChecklist.indices.first {
+            taskChecklistInputs[$0] == nil && taskChecklist[$0].text("title").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        if let blank { taskChecklistFocusIndex = blank } else { await editTaskChecklist(["kind": "add"]) }
+    }
+
     func appendTaskChecklist() async {
         let title = taskChecklistAppendInput
         guard !title.isEmpty else { return }

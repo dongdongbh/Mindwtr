@@ -289,6 +289,10 @@ struct TaskViewSheet: View {
                     Menu {
                         let taskID = model.taskEditor.text("id")
                         let session = model.taskEditorSession
+                        if !readOnly, let checklistSection = checklistSectionID {
+                            Button(checklistMenuTitle) { revealChecklist(section: checklistSection) }
+                                .accessibilityIdentifier("task-checklist-reveal")
+                        }
                         if !taskID.isEmpty {
                             Button(strings.text("task.copyTaskLink")) {
                                 model.copyTaskReference(taskID, link: true, editorSession: session)
@@ -756,6 +760,27 @@ struct TaskViewSheet: View {
                 .accessibilityIdentifier("task-ai-dialog")
                 .accessibilityAction(.escape) { model.dismissTaskAIAnswer() }
             }
+        }
+    }
+
+    private var checklistSectionID: String? {
+        model.taskEditor.object("layout").objects("sections")
+            .first { ($0["fields"] as? [String] ?? []).contains("checklist") }?.text("id")
+    }
+
+    private var checklistMenuTitle: String {
+        let reference = model.taskEditor.object("draft").text("status") == "reference"
+        return strings.text(reference ? "taskEdit.tab.list" : "taskEdit.checklist") + "…"
+    }
+
+    private func revealChecklist(section: String) {
+        endEditingBeforeAction()
+        editing = true
+        model.setTaskInitialTab("task")
+        sectionExpanded[section] = true
+        Task {
+            await model.revealTaskChecklistInput()
+            focusedChecklistIndex = model.taskChecklistFocusIndex
         }
     }
 

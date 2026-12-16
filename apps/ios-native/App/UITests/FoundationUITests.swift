@@ -7656,6 +7656,50 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(task)
     }
 
+    func testTask1692ChecklistMenuStartsANewItemWithTheKeyboardUp() {
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [
+            seedTask("checklist-menu-empty", "Pack for the trip"),
+            seedTask("checklist-menu-full", "Buy groceries", ["checklist": [["id": "milk", "title": "Milk", "isCompleted": false]]]),
+        ]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch()
+        task147Mode(app, "preview"); task147LeaveSettings(app)
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        func input(_ index: Int) -> XCUIElement { app.textFields["task-checklist-input-\(index)"] }
+        func expectFocus(_ field: XCUIElement, _ message: String) {
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+            XCTAssertEqual(XCTWaiter.wait(for: [focused], timeout: 15), .completed, message)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), message)
+            XCTAssertTrue(field.isHittable, message)
+        }
+        let empty = app.buttons["Pack for the trip"]
+        boardEnabled(empty)
+        empty.tap()
+        taskMoreTap(app, "task-checklist-reveal")
+        expectFocus(input(0), "Checklist… on a task with no checklist focuses a new first item")
+        input(0).typeText("Passport\n")
+        expectFocus(input(1), "Return starts the next item")
+        input(1).typeText("Charger")
+        let added = XCTAttachment(screenshot: app.screenshot()); added.name = "1692 checklist from the menu"; added.lifetime = .keepAlways; add(added)
+        boardTap(app, "task-editor-save")
+        boardEnabled(empty)
+        empty.tap()
+        boardTap(app, "task-mode-edit")
+        boardEnabled(input(1))
+        XCTAssertEqual(input(0).value as? String, "Passport")
+        XCTAssertEqual(input(1).value as? String, "Charger")
+        boardTap(app, "task-view-close")
+
+        let full = app.buttons["Buy groceries"]
+        boardEnabled(full)
+        full.tap()
+        taskMoreTap(app, "task-checklist-reveal")
+        expectFocus(input(1), "Checklist… on a task with a checklist focuses a new item after the last one")
+        XCTAssertEqual(input(0).value as? String, "Milk")
+        let appended = XCTAttachment(screenshot: app.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
+    }
+
     func testReferenceChecklistTogglesResetsAndPersists() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
