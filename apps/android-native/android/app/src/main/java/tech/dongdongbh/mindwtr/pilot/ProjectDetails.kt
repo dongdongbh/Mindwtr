@@ -1044,16 +1044,35 @@ fun LazyListScope.projectDetailsItems(model: InboxViewModel, projectId: String, 
     val metadata = detail?.metadata?.takeIf { detail.projectId == projectId } ?: return
 
     detail.gettingStarted?.let { actions -> item(key = "getting-started") { GettingStartedActions(model, actions) } }
-    item(key = "details") { DetailsToggle(model, detail, metadata) }
-    if (!model.projectDetails.open) return
-    item(key = "details-calendar-reference") { ProjectCalendarReference(model, projectId, detail.readOnly) }
-    item(key = "details-status") { DetailsStatus(model, detail, metadata) }
-    if (metadata.menuText("sequentialScopeLabel") != null) item(key = "details-scope") { DetailsScope(model, detail, metadata) }
-    item(key = "details-sections") { DetailsSections(model, detail, metadata) }
-    item(key = "details-area") { DetailsArea(model, detail, metadata) }
-    item(key = "details-notes") { ProjectNotes(model, projectId, detail.readOnly) }
-    item(key = "details-attachments") { ProjectAttachments(model, projectId) }
-    item(key = "details-dates") { DetailsDates(model, detail, metadata) }
+    for (key in projectDetailsKeys(model.projectDetails.open, metadata.menuText("sequentialScopeLabel") != null)) item(key = key) {
+        when (key) {
+            "details" -> DetailsToggle(model, detail, metadata)
+            "details-calendar-reference" -> ProjectCalendarReference(model, projectId, detail.readOnly)
+            "details-status" -> DetailsStatus(model, detail, metadata)
+            "details-scope" -> DetailsScope(model, detail, metadata)
+            "details-sections" -> DetailsSections(model, detail, metadata)
+            "details-area" -> DetailsArea(model, detail, metadata)
+            "details-notes" -> ProjectNotes(model, projectId, detail.readOnly)
+            "details-attachments" -> ProjectAttachments(model, projectId)
+            "details-dates" -> DetailsDates(model, detail, metadata)
+            "details-color" -> DetailsColor(model, detail)
+        }
+    }
+}
+
+
+internal fun projectDetailsKeys(open: Boolean, scope: Boolean): List<String> = buildList {
+    add("details")
+    if (!open) return@buildList
+    add("details-calendar-reference")
+    add("details-status")
+    if (scope) add("details-scope")
+    add("details-sections")
+    add("details-area")
+    add("details-notes")
+    add("details-attachments")
+    add("details-dates")
+    add("details-color")
 }
 
 
@@ -1183,13 +1202,21 @@ private fun DetailsArea(model: InboxViewModel, detail: ProjectDetail, metadata: 
     val c = LocalTheme.current.colors
     val archived = detail.readOnly
     val enabled = !archived && !model.busy && model.failedAction == null
+    DetailsBlock(tag = "project-details-area") {
+        MetadataRow(t("projects.areaLabel"), metadata.getString("areaLabel"), enabled, "project-area-picker", divider = false) { openAreas() }
+        MetadataRow(t("taskEdit.tagsLabel"), metadata.getString("tagsLabel"), enabled, "project-tag-picker", divider = true) { openTags() }
+    }
+}
+
+
+@Composable
+private fun DetailsColor(model: InboxViewModel, detail: ProjectDetail) = with(model.projectDetails) {
+    val enabled = !detail.readOnly && !model.busy && model.failedAction == null
     LaunchedEffect(detail.projectId, detail.revision, model.busy) { if (!model.busy) readColor() }
     val override = colorStored?.takeIf { !it.isNull("colorOverride") }?.getString("colorOverride")
-    DetailsBlock(tag = "project-details-area") {
+    DetailsBlock(tag = "project-details-color") {
         MetadataRow(t("projects.color"), projectColorValue(colorStored, detail.projectId, t("projects.useAreaColor")) ?: "", enabled, "project-color-picker",
             divider = false, swatch = override?.let(::coreColorOrNull)) { openAreas() }
-        MetadataRow(t("projects.areaLabel"), metadata.getString("areaLabel"), enabled, "project-area-picker", divider = true) { openAreas() }
-        MetadataRow(t("taskEdit.tagsLabel"), metadata.getString("tagsLabel"), enabled, "project-tag-picker", divider = true) { openTags() }
     }
 }
 
