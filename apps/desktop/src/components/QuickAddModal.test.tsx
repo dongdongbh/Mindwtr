@@ -647,6 +647,45 @@ describe('QuickAddModal', () => {
         }));
     });
 
+    it('shows a Section row under Destination only for a project with sections, and saves the picked section (#1302)', async () => {
+        const addTask = vi.fn(async () => ({ success: true, id: 'task-created' }));
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                addTask,
+                _allProjects: [
+                    { id: 'project-kitchen', title: 'Kitchen', status: 'active', color: '#123456', order: 0, tagIds: [], createdAt: '', updatedAt: '' },
+                    { id: 'project-garden', title: 'Garden', status: 'active', color: '#123456', order: 1, tagIds: [], createdAt: '', updatedAt: '' },
+                ],
+                _allSections: [
+                    { id: 'section-plumbing', projectId: 'project-kitchen', title: 'Plumbing', order: 0, createdAt: '', updatedAt: '' },
+                    { id: 'section-paint', projectId: 'project-kitchen', title: 'Paint', order: 1, createdAt: '', updatedAt: '' },
+                ],
+            }));
+        });
+
+        renderQuickAddModal();
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('mindwtr:quick-add', {
+                detail: { initialValue: 'Fix the tap', initialProps: { projectId: 'project-garden' } },
+            }));
+        });
+        expect(screen.queryByRole('combobox', { name: 'Project section' })).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Destination' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Kitchen' }));
+        const sectionControl = screen.getByRole('combobox', { name: 'Project section' });
+        expect(sectionControl).toHaveDisplayValue('No Section');
+        fireEvent.change(sectionControl, { target: { value: 'section-plumbing' } });
+        expect(screen.getByRole('combobox', { name: 'Project section' })).toHaveDisplayValue('Plumbing');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() => expect(addTask).toHaveBeenCalledWith('Fix the tap', expect.objectContaining({
+            projectId: 'project-kitchen',
+            sectionId: 'section-plumbing',
+        })));
+    });
+
     it('opens the created project task when save and edit is requested', async () => {
         const addTask = vi.fn(async () => ({ success: true, id: 'task-created' }));
         const navigateListener = vi.fn();

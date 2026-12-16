@@ -98,7 +98,7 @@ describe('QuickAddModal live preview', () => {
                     detail: { initialProps: { projectId: 'project-849', sectionId: 'section-849', status: 'next' } },
                 }));
             });
-            await user.type(screen.getByRole('combobox'), `Taskname %${quotedName} /waiting${trailingSpace ? ' ' : ''}`);
+            await user.type(screen.getByPlaceholderText('Add Task'), `Taskname %${quotedName} /waiting${trailingSpace ? ' ' : ''}`);
             const previewCall = coreSpies.parseQuickAdd.mock.calls[coreSpies.parseQuickAdd.mock.calls.length - 1];
             expect(previewCall[4].knownPeople).toEqual(knownPerson ? ['John Smith'] : []);
             expect(screen.getByTestId('quick-add-preview')).toHaveTextContent('John Smith');

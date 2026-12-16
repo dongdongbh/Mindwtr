@@ -10,6 +10,7 @@ import {
     buildTaskUpdatesFromSpeechResult,
     flushPendingSave,
     getBareHttpUrl,
+    getProjectSectionsForView,
     runStoreCommand,
     saveTaskDraftOntoLatest,
     isSandboxMode,
@@ -45,6 +46,7 @@ import {
     type Task,
     updateTaskFromLatest,
 } from '@mindwtr/core';
+import { ChevronDown } from 'lucide-react';
 import { mkdir, remove, writeFile } from '@tauri-apps/plugin-fs';
 import { join } from '@tauri-apps/api/path';
 import { getManagedPath } from '../lib/managed-paths';
@@ -282,8 +284,9 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
     const resolvedDestination = resolveCaptureDestination({ parsed: parsedInput, projects, areas, sections,
         initialProps: initialProps ?? undefined, selectedAreaId, destination: destinationOverride });
     const effectiveDestination = resolvedDestination.destination;
-    const selectedSection = effectiveDestination.kind === 'project' && effectiveDestination.sectionId
-        ? sections.find((section) => section.id === effectiveDestination.sectionId && !section.deletedAt) : undefined;
+    const destinationProject = effectiveDestination.kind === 'project'
+        ? projects.find((project) => project.id === effectiveDestination.id) : undefined;
+    const destinationSections = getProjectSectionsForView(destinationProject, sections);
     const isPastingImage = pastingImageCount > 0;
     const pastedAttachments = useMemo(
         () => pastedImageAttachments.map((item) => item.attachment),
@@ -1354,7 +1357,28 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                     noneLabel={t('common.none')} searchPlaceholder={t('common.search')}
                     noMatchesLabel={t('common.noMatches')} createProjectLabel={t('projects.new')} createAreaLabel={t('areas.new')} />
                 {resolvedDestination.projectToCreate ? <p className="text-xs">{t('projects.new')}: {resolvedDestination.projectToCreate.title}</p> : null}
-                {selectedSection ? <p className="text-xs text-muted-foreground">{selectedSection.title}</p> : null}
+                {effectiveDestination.kind === 'project' && destinationSections.length > 0 ? (
+                    <label className="block space-y-1 pt-1">
+                        <span className="text-xs text-muted-foreground">{t('taskEdit.sectionLabel')}</span>
+                        <span className="relative block">
+                            <select
+                                value={effectiveDestination.sectionId ?? ''}
+                                onChange={(event) => {
+                                    const sectionId = event.currentTarget.value;
+                                    setDestinationOverride({ kind: 'project', id: effectiveDestination.id, ...(sectionId ? { sectionId } : {}) });
+                                }}
+                                disabled={isSubmitting || recordingBusy}
+                                className="w-full appearance-none rounded border border-border bg-muted/50 py-1 pl-2 pr-7 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <option value="">{t('taskEdit.noSectionOption')}</option>
+                                {destinationSections.map((section) => (
+                                    <option key={section.id} value={section.id}>{section.title}</option>
+                                ))}
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 opacity-70" aria-hidden="true" />
+                        </span>
+                    </label>
+                ) : null}
                 {!resolvedDestination.available ? <p role="alert" className="text-xs text-destructive">{tFallback(t, 'quickAdd.destinationUnavailable', 'Destination unavailable. Choose another destination.')}</p> : null}
             </div>
             <div className="px-4 pt-4">
