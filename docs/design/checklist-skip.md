@@ -1,0 +1,124 @@
+# Design note: a "Skipped" state for checklist items
+
+**Goal:** Let a user mark a checklist item as finished without saying it was done ([Discussion #1692](https://github.com/dongdongbh/Mindwtr/discussions/1692)).
+
+**Status:** Proposal. No code yet. Line numbers refer to `origin/main` at `98c5cb877`.
+
+**The request (pshute):** "If I mark it done I'll think it was completed; if I delete it I won't realise not everything got done." Tasks already have Cancel (`cancelledAt`, ADR 0027). Checklist items have only `isCompleted` (`packages/core/src/types.ts:216-220`).
+
+---
+
+## 1. Recommendation
+
+- **Add a third item state, Skipped.** Store it as `isCompleted: true` plus a new optional `skipped: true`. Never write `skipped: false`. Leave the key out instead, so existing items keep the same sync signature.
+- **Skipped counts as finished.** Progress counts it, list-mode auto-done counts it, and "Hide done (N)" (#1690) hides it and counts it. Hide-done already filters on `isCompleted` (`NativeChecklistHideDone.swift:11`, Android `TaskView.kt:287`, row contract `native-host-contract-task-row-checklist.ts:94`), so this needs no extra code.
+- **Look:** a dash in the box, dimmed text, and no strikethrough. Screen readers say "Skipped".
+- **No new always-visible control.** Skip lives in menus that already exist (section 5).
+- **Ship in two releases.** First release: every app reads, keeps and writes the field, with no UI. Next release: the UI. This shrinks the number of peers that drop the field before anyone can create one.
+- **Old versions show a skipped item as done.** They never show it as open. That is the safe fallback, and it is permanent on those devices (section 2).
+
+## 2. Mixed versions: who keeps the field
+
+Rule found in the code: **anything that stores tasks through the core SQLite adapter drops the field.** `toChecklist` rebuilds each item from `id`, `title` and `isCompleted` only (`task-sync-schema.ts:112-123`). It runs on every SQLite write (`:147`) and every SQLite read (`:214`). The same code ships in `v1.4.0` (checked with `git show v1.4.0:…`). The core adapter is used by native iOS and Android (`apps/android-native/bundle/host-entry.ts`, `apps/ios-native/bundle/host-calendar.ts`), React Native mobile (`apps/mobile/lib/storage-adapter.ts`) and the MCP server (`apps/mcp-server/src/db.ts`).
+
+| Older client | What happens to a skipped item |
+|---|---|
+| Desktop 1.4.0 | **Keeps it.** Rust storage stores item objects as they are (`storage.rs:1926-1943`). Shows it as done. Toggles spread the item (`TaskItem.tsx:474`, `ChecklistField.tsx:394`), so unchecking leaves `isCompleted: false, skipped: true`. |
+| Native iOS / Android 1.4.0 | **Drops it** on SQLite save and load. The editor also sees only 3 keys (`native-host-contract-task-view.ts:116`) and rejects a 4th on write (`:108-114`). Any edit to the task saves a newer revision without the skip. |
+| React Native 1.3.x | **Drops it** (core SQLite adapter). |
+| MCP server (`apps/mcp-server`) | **Drops it** (core SQLite adapter). Its zod item schema also strips unknown keys (`input-validation.ts:259-263`). |
+| Desktop MCP and local API | Keep stored items. They reject a 4th key in input (`mcp_tools.rs:360`, `local_api.rs:6684`). |
+| Cloud server (`apps/cloud`) | **Keeps it.** It only checks that `title` is a string (`server-validation.ts:223-228`). |
+| CLI (`scripts/mindwtr-cli.ts`) | Works on `data.json` and has no checklist commands. Keeps it. |
+
+**An idle old phone also erases the skip.** A dropping client reloads the task from SQLite with the same `rev`, `revBy` and `updatedAt`, but without `skipped`. The merge then breaks the tie with `chooseDeterministicWinner` (`sync.ts:717-720`, `sync-signatures.ts:339-348`). That function compares sorted-key JSON, and **the copy without the extra key always sorts higher**, so it wins on both devices. I confirmed this with a scratch run of `mergeAppDataWithStats` over three sync rounds (new device vs. a peer that strips between rounds):
+
+- **No repair:** the skip is gone everywhere after the old peer's second sync. The item stays done. After that, 0 conflicts. It converges.
+- **With a repair** like `preserveTaskCancellationFromStrippedPeer` (`sync.ts:331-345`): it never converges. Each device rewrites the other's copy on every sync, with 1 conflict per round and the same `rev`. That is a sync loop risk (guardrail P5).
+
+**Verdict:** mixed versions are safe (nothing shows as open, nothing loops), but **not lossless**. Any SQLite-backed peer from before the first release turns skipped items into done items. **Do not add a stripped-peer repair.** State this in the release note, as ADR 0027 did for `cancelledAt`.
+
+## 3. Sync merge
+
+- **Checklists merge as one field of the task.** The whole task wins by revision, then by edit time, then by `revBy`, then by signature (`sync.ts:711-721`). There is no per-item merge.
+- **The signature already includes the field.** Items are compared as they are (`sync-signatures.ts:109`). Two new clients agree with no merge change.
+- **No schema change.** `checklist` is one TEXT column in SQLite and one `json-string` field in CloudKit (`task-sync-schema.fixture.json:20`). No CloudKit deploy is needed.
+
+## 4. Contracts and code that must change
+
+**One core predicate:** `isChecklistItemSkipped(item) = item.isCompleted === true && item.skipped === true`. Every surface reads skip through it. A stale `skipped: true` on an open item (left by old desktop or an old spread) means "open". The guardrails forbid fixing data on load, so **every writer that sets `isCompleted` must also drop `skipped`**:
+
+- Toggle and `uncheckAll` in `applyTaskChecklistEdit` (`task-checklist-model.ts:41`).
+- Row toggles: `applyRowChecklistEdit` (`task-row-checklist.ts:10`).
+- Reset checklist: `buildResetTaskChecklistUpdates` (`store-tasks.ts:780`).
+- **Recurrence:** `copyRecurringChecklist` (`recurrence.ts:1142-1149`) spreads the item. It must drop `skipped` when it resets `isCompleted` (preserve off). With `preserveChecklistOnRepeat` on, keep it. The Rust copy in `local_api.rs:5084-5086` needs the same rule.
+- Desktop toggles: `TaskItem.tsx:474`, `ChecklistField.tsx:394`. Watch check-offs go through core pending captures (`pending-captures.ts:173`).
+
+**Keep the field through:**
+
+- `ChecklistItem` type (`types.ts:216`): add `skipped?: true`.
+- SQLite codec `toChecklist` (`task-sync-schema.ts:112`): keep `skipped` when `isCompleted` is true.
+- Native task-view contract `readChecklist` / `toChecklist` (`native-host-contract-task-view.ts:108-116`): accept and return optional `skipped`.
+- Equality checks that would treat a skip-only change as "no change": Android `sameChecklist` (`TaskEditor.kt:268`), desktop `ChecklistField.tsx:76-83`.
+- Exact-key validators: iOS AI breakdown (`NativeTaskAI.swift:92`), desktop MCP schema and keys (`mcp_tools.rs:169`, `:360`), local API (`local_api.rs:6684`), MCP server zod (`input-validation.ts:259`).
+- Duplicate already spreads items (`store-tasks.ts:1038`). Keep that.
+
+**New commands:**
+
+- Editor: a new `TaskChecklistEdit` kind `{ kind: 'skip'; index; skipped: boolean }`, read by `readEdit` in the task-view contract.
+- Rows: a new action `setSkipped` next to `setCompleted` (`native-host-contract-task-checklist.ts:277`, exact keys at `:1769`). iOS checks the request's exact key set in `CoreHost.swift:24591`. Add a matching case there.
+- Field model (`task-checklist-model.ts:140`): add `skipped` per item, set `struck: false` for skipped items, and add "Skip" / "Unskip" / "Skipped" labels. New i18n keys go into all locales.
+
+**Leave as is:**
+
+- **Exports write `[x]`.** That covers CSV (`mindwtr-csv-export.ts:25-27`), share text (`task-share.ts:57`) and desktop copy (`task-clipboard.ts:45`). A `[-]` marker fails the import pattern (`mindwtr-csv-import.ts:300`, `markdown.ts:484`). The item would come back open, with "[-]" in its title.
+- **Search:** full-text search indexes item titles only (`sqlite-adapter.ts:1127`, `storage.rs:266`).
+
+## 5. UI per platform
+
+- **iOS and Android editors:** each item already has an actions menu. It opens from the drag handle and holds Move up / down / top / bottom and Add below (`TaskViewSheet.swift:1139-1152`, `TaskView.kt:526-541`). Add "Skip" there. On a skipped item, show "Unskip" instead.
+- **Desktop:** neither the editor list (`ChecklistField.tsx`) nor the row checklist (`TaskItemDisplay.tsx:1263`) has an item menu today. Add a right-click menu with Skip / Unskip on both. The Menu key and Shift+F10 open it from the keyboard.
+- **Phone task rows:** show the skipped look only. Do not add a long-press menu in the first UI slice. The inline item is a plain Button inside a row that already has swipe and drag gestures (`InboxScreen.swift:3370-3386`). Row gestures have broken scrolling before (iOS 18+). Revisit this after the editor menu ships.
+- **Tapping the box of a skipped item makes it open.** This matches tapping a done item. "Unskip" in the menu also makes it open.
+- **Accessibility:** iOS `accessibilityValue` "Skipped" (today it says Done or Active, `InboxScreen.swift:3384`). Android `stateDescription` "Skipped". On desktop, keep the existing button and put "Skipped" in its accessible name. Do not use `aria-checked="mixed"`, which means "partly checked".
+- **React Native:** no UI work. Version 1.4.0 and later ships only as the native apps.
+- Watch, Siri and Shortcuts show a skipped item as done. No change is needed.
+
+## 6. Alternatives rejected
+
+- **A "~~skipped~~" or "(skipped)" title convention.** It needs no schema work, and every old client keeps it. But the text shows up in search, exports and project conversion, and it is not translated. It also breaks the "no strikethrough" look.
+- **A per-item note.** Items have no notes. Adding notes is a bigger change with the same mixed-version cost.
+- **A `skippedAt` timestamp, like `cancelledAt`.** Items have no other timestamps, and nothing would show this one. A Boolean is enough.
+- **A task-level list of skipped item ids.** Task-level fields hit the same SQLite column list, so the loss is the same. It also splits one item's state across two places.
+- **A merge repair for stripped peers.** It loops (section 2).
+
+## 7. Effort and slices
+
+Each slice adds its failing test first.
+
+1. **Core reader and writer (about 1.5 days, no UI).** Type, predicate, SQLite codec, task-view contract, clearing writers, recurrence reset, the Rust recurrence copy, the validators, Android `sameChecklist`, iOS AI keys.
+   Failing tests first:
+   - SQLite round-trip keeps `skipped`.
+   - Loading data that already has a skip changes nothing.
+   - A merge against a peer without the field converges and stops (zero conflicts on the second merge).
+   - A recurring copy with preserve off has no `skipped`.
+   - Unchecking a skipped item clears it.
+   - The native contract accepts a skipped item.
+   - Run `cd apps/mobile && bun run test` too, because the React Native tests replay core fixtures.
+2. **Core commands (about 1 day).** The `skip` edit kind, the `setSkipped` row action, field-model flags, i18n keys. Tests: contract tests for each command, with stale-revision refusal.
+3. **Desktop UI (about 1 day).** Right-click menus, look, accessible name. Playwright: skip, reload, unskip; Hide done hides it.
+4. **Android UI (about 1 day).** Editor menu item, look in rows, editor and View tab, `stateDescription`. One Compose test, and an S23 check.
+5. **iOS UI (about 1.5 days, Mac queue).** `TaskViewSheet` menu, `CoreHost` key case, look, `accessibilityValue`. One XCUITest.
+6. **Docs (about 0.5 day).** Feature-map pages for desktop, Android and iOS. User docs in all six languages. Release note naming the old-version fallback.
+
+**Total: about 6.5 days.** Slice 1 must reach a release before slices 3-5.
+
+**Diagnostic log:** one `logInfo` when a skip change is saved, tagged `releaseCheck = "<version>/checklist-skip"`, with no titles, plus its ledger entry.
+
+## 8. Open questions for dd
+
+1. **All items skipped in a list-mode task:** `getChecklistEditStatus` (`task-checklist-model.ts:101`) then marks the task done. Recommend: keep done, because each item still shows its skip.
+2. **Checklist to project** (`checklist-project-conversion.ts:98`, `store-tasks.ts:885`, promote check `native-host-contract-task-promote.ts:173`) turns done items into done tasks. Recommend: a skipped item becomes a cancelled task (`cancelledAt`). This adds one case to each check.
+3. **Exports:** keep `[x]` (recommended), or add `[-]` and teach both importers in the same release?
+4. **Phone row long-press for Skip:** later slice, or never?
+5. **Release timing:** ship slice 1 in the next 1.4.x patch and the UI one release later (recommended)?
