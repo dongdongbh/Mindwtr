@@ -78,6 +78,9 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
 
     'step', 'gateWaitMs',
+
+    'accounts',
+
     'includeStartDates',
 
     'nullEntries', 'untitledTasks', 'untitledProjects', 'untitledSections', 'unnamedAreas', 'missingCreatedAt', 'orphanSections',

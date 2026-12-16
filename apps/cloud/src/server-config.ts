@@ -30,6 +30,7 @@ export type CloudFailureContext = {
 
 
     failureErrno?: string;
+    reason?: string;
     requestId?: string;
 };
 
@@ -70,6 +71,7 @@ export const CLOUD_LOG_MESSAGES = [
 
 type CloudLogMessage = typeof CLOUD_LOG_MESSAGES[number];
 type CloudOperationalLogContext = Partial<Record<
+    | 'accounts'
     | 'allowedTokens'
     | 'bodyKind'
     | 'bytes'

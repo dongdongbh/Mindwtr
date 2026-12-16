@@ -17,11 +17,16 @@ export function tokenToKey(token: string): string {
 
 export type AllowedAuthTokens = {
     readonly digests: readonly Buffer[];
-
-
+    readonly accountKeys: readonly string[];
     readonly keys: ReadonlySet<string>;
     readonly size: number;
 };
+
+export class AuthTokenConfigError extends Error {}
+
+type AllowlistEntry = { token: string; accountKey: string };
+
+const ACCOUNT_KEY_PATTERN = /^[a-f0-9]{64}$/;
 
 export type AllowedAuthTokenInput = AllowedAuthTokens | Iterable<string> | null;
 
@@ -34,14 +39,42 @@ function isAllowedAuthTokens(value: AllowedAuthTokenInput): value is AllowedAuth
 }
 
 
-export function createAllowedAuthTokens(tokens: Iterable<string>): AllowedAuthTokens {
-    const uniqueTokens = Array.from(new Set(tokens));
-    const digests = uniqueTokens.map((token) => tokenToDigest(token));
+function parseAllowlistEntry(entry: string, position: number): AllowlistEntry {
+    const separator = entry.indexOf('@');
+    if (separator < 0) return { token: entry, accountKey: tokenToKey(entry) };
+    const token = entry.slice(0, separator);
+    const accountKey = entry.slice(separator + 1);
+    if (!token || !accountKey) {
+        throw new AuthTokenConfigError(`Configured auth token #${position} is invalid: write TOKEN@ACCOUNTKEY with both parts.`);
+    }
+    if (!ACCOUNT_KEY_PATTERN.test(accountKey)) {
+        throw new AuthTokenConfigError(
+            `Configured auth token #${position} has an invalid account key: use the 64 lowercase hex characters of sha256 of the account's original token.`
+        );
+    }
+    return { token, accountKey };
+}
+
+function buildAllowedAuthTokens(entries: readonly AllowlistEntry[]): AllowedAuthTokens {
+    const accountByToken = new Map<string, string>();
+    entries.forEach(({ token, accountKey }, index) => {
+        const listedAccount = accountByToken.get(token);
+        if (listedAccount !== undefined && listedAccount !== accountKey) {
+            throw new AuthTokenConfigError(`Configured auth token #${index + 1} is listed more than once with different accounts.`);
+        }
+        accountByToken.set(token, accountKey);
+    });
+    const accountKeys = Array.from(accountByToken.values());
     return {
-        digests,
-        keys: new Set(digests.map((digest) => digest.toString('hex'))),
-        size: uniqueTokens.length,
+        digests: Array.from(accountByToken.keys(), (token) => tokenToDigest(token)),
+        accountKeys,
+        keys: new Set(accountKeys),
+        size: accountByToken.size,
     };
+}
+
+export function createAllowedAuthTokens(entries: Iterable<string>): AllowedAuthTokens {
+    return buildAllowedAuthTokens(Array.from(entries, (entry, index) => parseAllowlistEntry(entry, index + 1)));
 }
 
 export function normalizeAllowedAuthTokens(allowedTokens: AllowedAuthTokenInput): AllowedAuthTokens | null {
@@ -154,18 +187,20 @@ export function getAuthFailureTokenRateKey(options: {
 }
 
 export function parseAllowedAuthTokens(rawValue?: string): AllowedAuthTokens | null {
-    const tokens = String(rawValue || '')
+    const entries = String(rawValue || '')
         .split(',')
         .map((item) => item.trim())
-        .filter((item) => item.length > 0);
-    tokens.forEach((token, index) => {
-        if (!BEARER_TOKEN_PATTERN.test(token)) {
-            throw new Error(
-                `Configured auth token #${index + 1} is invalid: tokens must be 20-512 characters of letters, numbers, or . _ ~ + / = - (got ${token.length} characters).`
-            );
-        }
-    });
-    return tokens.length > 0 ? createAllowedAuthTokens(tokens) : null;
+        .filter((item) => item.length > 0)
+        .map((item, index) => {
+            const entry = parseAllowlistEntry(item, index + 1);
+            if (!BEARER_TOKEN_PATTERN.test(entry.token)) {
+                throw new AuthTokenConfigError(
+                    `Configured auth token #${index + 1} is invalid: tokens must be 20-512 characters of letters, numbers, or . _ ~ + / = - (got ${entry.token.length} characters).`
+                );
+            }
+            return entry;
+        });
+    return entries.length > 0 ? buildAllowedAuthTokens(entries) : null;
 }
 
 export function parseBoolEnv(value: string | undefined): boolean {
@@ -199,21 +234,25 @@ export function resolveAllowedAuthTokensFromEnv(env: Record<string, string | und
             logWarn('MINDWTR_CLOUD_ALLOW_ANY_TOKEN is enabled. Prefer MINDWTR_CLOUD_AUTH_TOKENS for stronger access control.');
             return null;
         }
-        throw new Error(
+        throw new AuthTokenConfigError(
             'Cloud auth is not configured. Set MINDWTR_CLOUD_AUTH_TOKENS (or legacy MINDWTR_CLOUD_TOKEN), or explicitly set MINDWTR_CLOUD_ALLOW_ANY_TOKEN=true to enable token namespace mode.'
         );
     }
     return parseAllowedAuthTokens(values.join(','));
 }
 
-export function isAuthorizedToken(token: string, allowedTokens: AllowedAuthTokens | null): boolean {
-    if (!allowedTokens) return true;
+export function resolveAccountKey(token: string, allowedTokens: AllowedAuthTokens | null): string | null {
+    if (!allowedTokens) return tokenToKey(token);
     const tokenDigest = tokenToDigest(token);
-    let authorized = false;
-    for (const allowedDigest of allowedTokens.digests) {
-        authorized = timingSafeEqual(tokenDigest, allowedDigest) || authorized;
+    let accountKey: string | null = null;
+    for (const [index, allowedDigest] of allowedTokens.digests.entries()) {
+        if (timingSafeEqual(tokenDigest, allowedDigest)) accountKey = allowedTokens.accountKeys[index];
     }
-    return authorized;
+    return accountKey;
+}
+
+export function isAuthorizedToken(token: string, allowedTokens: AllowedAuthTokens | null): boolean {
+    return resolveAccountKey(token, allowedTokens) !== null;
 }
 
 export function toRateLimitRoute(pathname: string): string {

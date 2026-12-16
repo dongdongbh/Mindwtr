@@ -47,6 +47,7 @@ import {
 import {
     getAuthFailureRateKey,
     getAuthFailureTokenRateKey,
+    AuthTokenConfigError,
     normalizeAllowedAuthTokens,
     parseBoolEnv,
     parseTrustedProxyIps,
@@ -1404,7 +1405,11 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
         logWarn('MINDWTR_CLOUD_TOKEN is deprecated; use MINDWTR_CLOUD_AUTH_TOKENS instead');
     }
     if (allowedAuthTokens) {
-        logInfo('token auth allowlist enabled', { allowedTokens: String(allowedAuthTokens.size) });
+        logInfo('token auth allowlist enabled', {
+            allowedTokens: String(allowedAuthTokens.size),
+            accounts: String(allowedAuthTokens.keys.size),
+            releaseCheck: 'v1.4.1/cloud-shared-account-tokens',
+        });
     } else {
         logInfo('token namespace mode enabled by explicit opt-in', {
             hint: 'set MINDWTR_CLOUD_AUTH_TOKENS to enforce a strict token allowlist',
@@ -2047,11 +2052,10 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
 }
 
 if (IS_MAIN_MODULE) {
-    startCloudServer().catch(() => {
-        logError('Failed to start server', {
-            failureClass: 'runtime',
-            failureCode: 'server_start_failed',
-        });
+    startCloudServer().catch((error: unknown) => {
+        logError('Failed to start server', error instanceof AuthTokenConfigError
+            ? { failureClass: 'validation', failureCode: 'server_start_failed', reason: error.message }
+            : { failureClass: 'runtime', failureCode: 'server_start_failed' });
         process.exit(1);
     });
 }

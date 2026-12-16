@@ -2,8 +2,7 @@ import { existsSync, readdirSync } from 'fs';
 import { join } from 'path';
 import {
     getToken,
-    isAuthorizedToken,
-    tokenToKey,
+    resolveAccountKey,
     toRateLimitRoute,
     type AllowedAuthTokens,
 } from './server-auth';
@@ -107,8 +106,9 @@ export async function withNamespace(
             });
             return cfg.unauthorizedResponse(req, token);
         }
-        if (!isAuthorizedToken(token, cfg.allowedAuthTokens)) return cfg.unauthorizedResponse(req, token);
-        key = tokenToKey(token);
+        const accountKey = resolveAccountKey(token, cfg.allowedAuthTokens);
+        if (!accountKey) return cfg.unauthorizedResponse(req, token);
+        key = accountKey;
         scope = 'full';
     }
     const pathname = normalizeRequestPathname(url);

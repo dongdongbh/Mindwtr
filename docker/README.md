@@ -129,6 +129,18 @@ MINDWTR_CLOUD_AUTH_TOKENS=alices-long-random-token,bobs-long-random-token
 
 Each distinct token gets its own private dataset on the server, so several people can share one instance without seeing each other's data. Devices that should sync together must use the same token. Tokens are 20-512 characters.
 
+To give several devices their own tokens for one account, write each extra token as `TOKEN@ACCOUNTKEY`. ACCOUNTKEY is the sha256 of the account's first token:
+
+```bash
+printf %s "$FIRST_TOKEN" | sha256sum | cut -d' ' -f1
+```
+
+```
+MINDWTR_CLOUD_AUTH_TOKENS=first-long-random-token,mcp-long-random-token@<ACCOUNTKEY>
+```
+
+To revoke one token, remove its entry and restart. To replace a leaked first token, write the new token as `NEW@<ACCOUNTKEY>` and restart. The account key never changes.
+
 `MINDWTR_CLOUD_TOKEN` is still accepted for backward compatibility, but deprecated.
 
 ## Online-only web deployments
