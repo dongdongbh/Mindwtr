@@ -412,9 +412,7 @@ export function TaskQuickActionMenu({
     const createProjectFromTaskLabel = tFallback(t, 'task.createProjectFromTask', 'Create project from task');
     const completionTimeLabel = `${tFallback(t, 'task.completedAtPromptTitle', 'Completion time')}…`;
     const isReferenceTask = task.status === 'reference';
-    const checklistLabel = isReferenceTask
-        ? `${tFallback(t, 'taskEdit.tab.list', 'List')}…`
-        : `${tFallback(t, 'taskEdit.checklist', 'Checklist')}…`;
+    const checklistLabel = tFallback(t, 'task.addChecklistItem', 'Add checklist item…');
     const editFieldItems: Array<{ field: TaskQuickEditField; label: string; icon: ReactNode; hotkey: string }> = !readOnly && onEditField
         ? [
             { field: 'tags' as const, label: tagsLabel, icon: <Hash className="h-4 w-4" />, hotkey: 'g' },

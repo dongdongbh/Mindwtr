@@ -277,12 +277,21 @@ describe('TaskEditorPane', () => {
         await waitFor(() => expect(document.activeElement).toBe(within(editor).getByRole('textbox', { name: 'Tags' })));
     });
 
-    it('opens the pane at the checklist with the cursor in a new item, also under StrictMode (#1692)', async () => {
+    it('opens the pane at a field picked from the task menu, also under StrictMode', async () => {
         const view = render(<StrictMode><Screen /></StrictMode>);
         fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
-        fireEvent.click(view.getByRole('menuitem', { name: 'Checklist…' }));
+        fireEvent.click(view.getByRole('menuitem', { name: 'Tags…' }));
 
-        await waitFor(() => expect(document.activeElement).toBe(within(pane(view.container)!).getByPlaceholderText('Item name')));
+        await waitFor(() => expect(document.activeElement).toBe(within(pane(view.container)!).getByRole('textbox', { name: 'Tags' })));
+    });
+
+    it('Add checklist item… with the pane on expands the row with the cursor in its add field, not the pane (#1692)', async () => {
+        const view = render(<Screen />);
+        fireEvent.contextMenu(view.container.querySelector('[data-task-id="pane-task"]')!);
+        fireEvent.click(view.getByRole('menuitem', { name: 'Add checklist item…' }));
+
+        await waitFor(() => expect(document.activeElement).toBe(view.getByRole('textbox', { name: 'Add Item' })));
+        expect(pane(view.container)).toBeNull();
     });
 
     it('reveals a field picked from the task menu in the open pane and keeps the draft', async () => {

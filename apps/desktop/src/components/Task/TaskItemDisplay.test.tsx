@@ -2325,7 +2325,7 @@ describe('TaskItemDisplay', () => {
         expect(document.activeElement).not.toBe(input);
     });
 
-    it('deletes the clicked checklist item by id and keeps the checklist section visible for the current expansion after clearing the last item (#1302)', () => {
+    it('deletes the clicked checklist item by id and keeps the add field after clearing the last item (#1302, #1692)', () => {
         const onDeleteChecklistItem = vi.fn();
         const onToggleChecklistItem = vi.fn();
         const onToggleView = vi.fn();
@@ -2337,13 +2337,14 @@ describe('TaskItemDisplay', () => {
                 { id: 'item-2', title: 'Second step', isCompleted: false },
             ],
         };
-        const renderRow = (task: Task, isViewOpen = true) => (
+        const renderRow = (task: Task, isViewOpen = true, offersChecklistAdd = true) => (
             <LanguageProvider>
                 <TaskItemDisplay
                     task={task}
                     language="en"
                     selectionMode={false}
                     isViewOpen={isViewOpen}
+                    offersChecklistAdd={offersChecklistAdd}
                     actions={{
                         onToggleView,
                         onEdit: vi.fn(),
@@ -2384,8 +2385,14 @@ describe('TaskItemDisplay', () => {
         expect(view.getByRole('textbox', { name: 'Add Item' })).toBeInTheDocument();
 
         view.rerender(renderRow(taskWithNone, false));
-        view.rerender(renderRow(taskWithNone, true));
         expect(view.queryByRole('textbox', { name: 'Add Item' })).not.toBeInTheDocument();
+        view.rerender(renderRow(taskWithNone, true));
+        expect(view.getByRole('textbox', { name: 'Add Item' })).toBeInTheDocument();
+
+        view.rerender(renderRow(taskWithNone, true, false));
+        expect(view.queryByRole('textbox', { name: 'Add Item' })).not.toBeInTheDocument();
+        view.rerender(renderRow(taskWithOne, true, false));
+        expect(view.getByRole('textbox', { name: 'Add Item' })).toBeInTheDocument();
     });
 
     it('hides inline checklist add and delete controls when readOnly is true (#1302)', () => {

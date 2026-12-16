@@ -716,6 +716,21 @@ export const TaskItem = memo(function TaskItem({
         visibleEditAttachmentsLength: visibleEditAttachments.length,
         revealedField: revealedEditorField,
     });
+    const offersChecklistAdd = [basicFields, schedulingFields, organizationFields, detailsFields]
+        .some((fields) => fields.includes('checklist'));
+    const [checklistAddRequestToken, setChecklistAddRequestToken] = useState(0);
+    const editFieldFromMenu = useCallback((field: TaskQuickEditField) => {
+        if (field !== 'checklist' || !offersChecklistAdd) {
+            startEditingAt(field);
+            return;
+        }
+        if (effectiveReadOnly) return;
+        runAfterTaskEditExit(() => {
+            if (!taskRootRef.current?.isConnected) return;
+            setTaskExpanded(task.id, true);
+            setChecklistAddRequestToken((token) => token + 1);
+        });
+    }, [effectiveReadOnly, offersChecklistAdd, setTaskExpanded, startEditingAt, task.id]);
     const activeProjectId = draft.projectId || task.projectId || '';
     const projectSections = activeProjectId ? (sectionsByProject.get(activeProjectId) ?? []) : [];
     const toggleDescriptionPreview = useCallback(() => {
@@ -1889,6 +1904,8 @@ export const TaskItem = memo(function TaskItem({
                                 appearsAtLabel={appearsAtLabel}
                                 projectDeadlineLabel={projectDeadlineLabel}
                                 renameRequestToken={renameRequestToken}
+                                checklistAddRequestToken={checklistAddRequestToken}
+                                offersChecklistAdd={offersChecklistAdd}
                                 theme={settings?.theme}
                                 t={t}
                             />
@@ -1911,7 +1928,7 @@ export const TaskItem = memo(function TaskItem({
                         focusAction: quickActionFocus,
                         onBeforeDelete: closeQuickEditSession,
                         onStatusChange: handleStatusChange,
-                        onEditField: startEditingAt,
+                        onEditField: editFieldFromMenu,
                         onPromoteToProject: effectiveReadOnly
                             ? undefined
                             : () => runAfterTaskEditExit(() => void handlePromoteTaskToProject()),

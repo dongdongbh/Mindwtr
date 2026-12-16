@@ -543,7 +543,6 @@ export function ChecklistField({
                 </div>
                 <button
                     type="button"
-                    data-editor-reveal-action
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => {
                         const source = document.activeElement instanceof HTMLElement

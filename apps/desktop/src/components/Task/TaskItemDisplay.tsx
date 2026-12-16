@@ -89,6 +89,8 @@ interface TaskItemDisplayProps {
     appearsAtLabel?: string;
     projectDeadlineLabel?: string;
     renameRequestToken?: number;
+    checklistAddRequestToken?: number;
+    offersChecklistAdd?: boolean;
 
     theme?: string;
     t: (key: string) => string;
@@ -142,6 +144,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     appearsAtLabel,
     projectDeadlineLabel,
     renameRequestToken = 0,
+    checklistAddRequestToken = 0,
+    offersChecklistAdd = false,
     theme,
     t,
 }: TaskItemDisplayProps) {
@@ -178,15 +182,20 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         focusToggle,
         pomodoroQuickStart,
     } = actions;
-    const [keepChecklistVisibleAfterClear, setKeepChecklistVisibleAfterClear] = useState(false);
     const [newChecklistItemTitle, setNewChecklistItemTitle] = useState('');
     const newChecklistInputRef = useRef<HTMLInputElement | null>(null);
     useEffect(() => {
-        if (!isViewOpen) {
-            setKeepChecklistVisibleAfterClear(false);
-            setNewChecklistItemTitle('');
-        }
+        if (!isViewOpen) setNewChecklistItemTitle('');
     }, [isViewOpen, task.id]);
+    const handledChecklistAddRequestRef = useRef(checklistAddRequestToken);
+    useEffect(() => {
+        if (!isViewOpen || checklistAddRequestToken === handledChecklistAddRequestRef.current) return;
+        const input = newChecklistInputRef.current;
+        if (!input) return;
+        handledChecklistAddRequestRef.current = checklistAddRequestToken;
+        input.scrollIntoView?.({ block: 'nearest' });
+        input.focus();
+    });
     const checklistItems = task.checklist || [];
     const hideDoneChecklistItems = useUiStore((state) => state.hideDoneChecklistItems);
     const setHideDoneChecklistItems = useUiStore((state) => state.setHideDoneChecklistItems);
@@ -208,7 +217,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     };
     const canAddChecklistItem = !readOnly && Boolean(onAddChecklistItem);
     const canDeleteChecklistItem = !readOnly && Boolean(onDeleteChecklistItem);
-    const showChecklistSection = checklistItems.length > 0 || (keepChecklistVisibleAfterClear && canAddChecklistItem);
+    const showChecklistSection = checklistItems.length > 0 || (offersChecklistAdd && canAddChecklistItem);
     const addChecklistItemLabel = tFallback(t, 'taskEdit.addItem', 'Add Item');
     const deleteChecklistItemLabel = tFallback(t, 'common.delete', 'Delete');
     const pomodoroQuickStartTitle = pomodoroQuickStart
@@ -1297,7 +1306,6 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                                                     onPointerDown={(event) => event.stopPropagation()}
                                                     onClick={(event) => {
                                                         event.stopPropagation();
-                                                        setKeepChecklistVisibleAfterClear(true);
                                                         onDeleteChecklistItem?.(item.id);
                                                     }}
                                                     aria-label={`${deleteChecklistItemLabel}: ${item.title}`}

@@ -90,23 +90,36 @@ describe('task menu items that open the editor at a field (#1683)', () => {
         expect(view.getByRole('combobox', { name: 'Start/due reminders' })).toBeInTheDocument();
     });
 
-    it('Checklist… on a task with no checklist opens the editor with the cursor in a new item (#1692)', async () => {
-        const view = openMenuItem(baseTask, 'Checklist…');
+    it('Add checklist item… expands the row with the cursor in its add field, and Enter keeps it there (#1692)', async () => {
+        const view = openMenuItem(baseTask, 'Add checklist item…');
 
-        await waitFor(() => expect(document.activeElement).toBe(view.getByPlaceholderText('Item name')));
+        const input = await view.findByRole('textbox', { name: 'Add Item' });
+        await waitFor(() => expect(document.activeElement).toBe(input));
+        expect(view.queryByRole('combobox', { name: 'Title' })).toBeNull();
+        fireEvent.change(input, { target: { value: 'Passport' } });
+        fireEvent.keyDown(input, { key: 'Enter' });
+        await waitFor(() => expect(useTaskStore.getState()._allTasks[0]?.checklist?.map((item) => item.title)).toEqual(['Passport']));
+        expect(document.activeElement).toBe(view.getByRole('textbox', { name: 'Add Item' }));
     });
 
-    it('Checklist… on a task with a checklist puts the cursor in a new item at the end (#1692)', async () => {
+    it('Add checklist item… on a task with a checklist focuses the add field below the items (#1692)', async () => {
         const view = openMenuItem({
             ...baseTask,
             checklist: [{ id: 'item-1', title: 'Passport', isCompleted: false }],
-        }, 'Checklist…');
+        }, 'Add checklist item…');
 
-        await waitFor(() => {
-            const inputs = view.getAllByPlaceholderText('Item name');
-            expect(inputs).toHaveLength(2);
-            expect(document.activeElement).toBe(inputs[1]);
+        await waitFor(() => expect(document.activeElement).toBe(view.getByRole('textbox', { name: 'Add Item' })));
+        expect(view.getByText('Passport')).toBeInTheDocument();
+    });
+
+    it('Add checklist item… opens the editor at the checklist when the checklist field is hidden (#1692)', async () => {
+        act(() => {
+            useTaskStore.setState((state) => ({ settings: { ...state.settings, gtd: { taskEditor: { hidden: ['checklist'] } } } }));
         });
+        const view = openMenuItem(baseTask, 'Add checklist item…');
+
+        await waitFor(() => expect(view.getByRole('combobox', { name: 'Title' })).toBeInTheDocument());
+        expect(view.queryByRole('textbox', { name: 'Add Item' })).toBeNull();
     });
 
     it('Create project from task makes a project from the task', async () => {
