@@ -1120,7 +1120,7 @@ export function Layout({
                 </aside>
             )}
 
-            <div ref={editorContentRef} className="flex min-w-0 flex-1 overflow-hidden">
+            <div ref={editorContentRef} className="relative flex min-w-0 flex-1 overflow-hidden">
             <main
                 id="main-content"
 
@@ -1187,7 +1187,7 @@ export function Layout({
                     </TaskEditorPaneContext.Provider>
                 </div>
             </main>
-            <TaskEditorPane contentRef={editorContentRef} contentView={contentView} />
+            <TaskEditorPane contentRef={editorContentRef} contentView={contentView} available={editorPaneAvailable} />
             </div>
             <ProjectNextActionPromptHost />
             <ToastHost />

@@ -124,6 +124,7 @@ interface TaskItemProps {
     recentlyCompletedFrom?: Task;
     inEditorPane?: boolean;
     onEditorPaneClosed?: () => void;
+    closeEditorPaneWhenClean?: boolean;
 }
 
 export const TaskItem = memo(function TaskItem({
@@ -154,6 +155,7 @@ export const TaskItem = memo(function TaskItem({
     recentlyCompletedFrom,
     inEditorPane = false,
     onEditorPaneClosed,
+    closeEditorPaneWhenClean = false,
 }: TaskItemProps) {
     const trackInboxCompletion = useInboxCompletion();
     const inboxSession = useContext(InboxSessionContext);
@@ -1388,6 +1390,9 @@ export const TaskItem = memo(function TaskItem({
             if (releaseExitRequestRef.current === release) releaseExitRequestRef.current = null;
         };
     }, [isEditing, requestEditorExit]);
+    useEffect(() => {
+        if (inEditorPane && isEditing && closeEditorPaneWhenClean && !hasPendingEdits()) handleDiscardChanges();
+    }, [closeEditorPaneWhenClean, handleDiscardChanges, hasPendingEdits, inEditorPane, isEditing]);
     const paneTaskLeftEditableState = inEditorPane && isEditing && (effectiveReadOnly || Boolean(task.deletedAt));
     useEffect(() => {
         if (paneTaskLeftEditableState) requestEditorExit(() => {});

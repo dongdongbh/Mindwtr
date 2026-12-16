@@ -39,9 +39,11 @@ function useElementWidth(ref: RefObject<HTMLElement | null>): number {
 export function TaskEditorPane({
     contentRef,
     contentView,
+    available,
 }: {
     contentRef: RefObject<HTMLElement | null>;
     contentView: string;
+    available: boolean;
 }) {
     const pane = useUiStore((state) => state.editorPane);
     const task = useTaskStore((state) => (pane ? state._tasksById.get(pane.taskId) : undefined));
@@ -120,10 +122,13 @@ export function TaskEditorPane({
     return (
         <aside
             ref={asideRef}
-            data-task-editor-pane
+            data-task-editor-pane={available ? '' : 'overlay'}
             aria-label={editorLabel}
-            style={{ width }}
-            className="relative flex h-full shrink-0 flex-col border-l border-border bg-card"
+            style={{ width: available ? width : Math.min(width, contentWidth || width) }}
+            className={cn(
+                'flex h-full flex-col border-l border-border bg-card',
+                available ? 'relative shrink-0' : 'absolute inset-y-0 right-0 z-30 shadow-xl',
+            )}
         >
             <div
                 role="separator"
@@ -151,7 +156,7 @@ export function TaskEditorPane({
                 />
             </div>
             <InboxSessionContext.Provider value={pane.inboxSession}>
-                <TaskItem key={task.id} task={task} inEditorPane onEditorPaneClosed={close} />
+                <TaskItem key={task.id} task={task} inEditorPane onEditorPaneClosed={close} closeEditorPaneWhenClean={!available} />
             </InboxSessionContext.Provider>
         </aside>
     );

@@ -40,7 +40,7 @@ function Screen({ paneAvailable = true }: { paneAvailable?: boolean }) {
                 <TaskEditorPaneContext.Provider value={paneAvailable}>
                     {rows.map((row) => <TaskItem key={row.id} task={row} enableDoubleClickEdit />)}
                 </TaskEditorPaneContext.Provider>
-                <TaskEditorPane contentRef={contentRef} contentView="next" />
+                <TaskEditorPane contentRef={contentRef} contentView="next" available={paneAvailable} />
             </div>
         </LanguageProvider>
     );
@@ -237,6 +237,28 @@ describe('TaskEditorPane', () => {
 
         await waitFor(() => expect(document.activeElement).toBe(within(pane(view.container)!).getByRole('textbox', { name: 'Tags' })));
         expect(within(pane(view.container)!).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+    });
+
+    it('closes a clean pane when it no longer fits beside the list', async () => {
+        const { view } = openPane();
+        view.rerender(<Screen paneAvailable={false} />);
+
+        await waitFor(() => expect(pane(view.container)).toBeNull());
+        expect(useUiStore.getState().editorPane).toBeNull();
+    });
+
+    it('keeps a dirty pane over the list when it no longer fits, until the user saves', async () => {
+        const { view, editor } = openPane();
+        fireEvent.change(within(editor).getByRole('combobox', { name: 'Title' }), { target: { value: 'Plan the trip' } });
+        view.rerender(<Screen paneAvailable={false} />);
+
+        const overlay = pane(view.container);
+        expect(overlay).toHaveAttribute('data-task-editor-pane', 'overlay');
+        expect(within(overlay!).getByRole('combobox', { name: 'Title' })).toHaveValue('Plan the trip');
+        fireEvent.click(within(overlay!).getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(updateTask).toHaveBeenCalledWith('pane-task', { title: 'Plan the trip' }));
+        await waitFor(() => expect(pane(view.container)).toBeNull());
     });
 
     it('closes when the task is deleted elsewhere', async () => {

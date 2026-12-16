@@ -54,6 +54,13 @@ test('the list keeps its keys while the pane is open, and e opens the selected t
     await expect(title(page)).toHaveValue('Water the plants');
     await expect(title(page)).toHaveCount(1);
 
+    await page.locator('[data-task-id="second"] [data-task-view-toggle]').focus();
+    await page.keyboard.press('Shift+V');
+    await expect(page.locator('[data-task-id="second"]')).toHaveClass(/ring-primary\/40/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-task-id="second"]')).not.toHaveClass(/ring-primary\/40/);
+    await expect(pane(page)).toBeVisible();
+
     await page.locator('[data-task-id="first"] [data-task-view-toggle]').focus();
     await page.keyboard.press('Escape');
     await expect(pane(page)).toHaveCount(0);
@@ -101,6 +108,26 @@ test('a narrow window keeps the editor in the row', async ({ page }) => {
     await page.getByText('Book flights', { exact: true }).dblclick();
     await expect(page.locator('[data-task-id="first"]').getByRole('combobox', { name: 'Title', exact: true })).toHaveValue('Book flights');
     await expect(pane(page)).toHaveCount(0);
+});
+
+test('narrowing the window closes a clean pane and keeps a dirty one over the list until it is saved', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seed(page);
+    await page.goto('/?view=next');
+    await page.getByText('Book flights', { exact: true }).dblclick();
+    await expect(pane(page)).toBeVisible();
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(pane(page)).toHaveCount(0);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.getByText('Book flights', { exact: true }).dblclick();
+    await title(page).fill('Book flights soon');
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(page.locator('[data-task-editor-pane="overlay"]')).toBeVisible();
+    await expect(title(page)).toHaveValue('Book flights soon');
+    await pane(page).getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(pane(page)).toHaveCount(0);
+    await expect(page.locator('[data-task-id="first"]')).toContainText('Book flights soon');
 });
 
 test('the pop-up setting keeps the pop-up editor on a wide window', async ({ page }) => {
