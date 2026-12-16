@@ -15,7 +15,8 @@ import type {
 } from './sync-run-ports';
 import { SyncRemoteWriteConflict } from './sync-run-ports';
 import { runStoreCommand } from './store-write-gate';
-import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle } from './sync-run';
+import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle, syncUrlPathForLog } from './sync-run';
+import { buildDiagnosticsErrorEntry } from './diagnostics-log';
 import { normalizeAppData } from './sync-normalization';
 import { cloneAppData } from './sync-runtime-utils';
 import { computeRemoteSyncDocumentFingerprint, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
@@ -2466,6 +2467,24 @@ describe('runSharedSyncCycle', () => {
 
         expect(notifier.logSyncError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ url: '/v1/data' }));
         expect(JSON.stringify(vi.mocked(notifier.logSyncError).mock.calls)).not.toContain('example.org');
+    });
+
+    it.each([
+        ['https://rpi.local.example.org:8787/v1/data?token=synthetic', '/v1/data'],
+        ['https://user:secret@rpi.local.example.org:8787/remote.php/dav/files/data.json#frag', '/remote.php/dav/files/data.json'],
+        ['https://rpi local.example.org:8787/v1/data', '/v1/data'],
+        ['http://[fd00::1]:8787/v1/data', '/v1/data'],
+        ['https://rpi.local.example.org:8787', undefined],
+        ['/v1/data', '/v1/data'],
+        [undefined, undefined],
+    ])('keeps only the path of %s for a sync log, in every JS runtime', (url, expected) => {
+        expect(syncUrlPathForLog(url)).toBe(expected);
+    });
+
+    it('writes the host-free sync path readable into the diagnostics line', () => {
+        const entry = buildDiagnosticsErrorEntry(new Error('boom'), { scope: 'sync', url: syncUrlPathForLog('https://rpi.local.example.org:8787/v1/data') });
+        expect(entry.context?.url).toBe('/v1/data');
+        expect(JSON.stringify(entry)).not.toContain('example.org');
     });
 
     it('marks the retry backoff locally and reports the error when the remote write fails', async () => {

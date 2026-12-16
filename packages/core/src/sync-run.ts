@@ -154,14 +154,9 @@ type SharedSyncRunState = {
 
 const DEFAULT_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
-const syncUrlPathForLog = (url: string | undefined): string | undefined => {
-    if (!url) return undefined;
-    try {
-        return new URL(url).pathname;
-    } catch {
-        return url;
-    }
-};
+export const syncUrlPathForLog = (url: string | undefined): string | undefined => (
+    url ? url.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').replace(/[?#].*$/s, '') || undefined : undefined
+);
 
 
 const computeAttachmentIdentityDigest = (data: AppData): string => {
