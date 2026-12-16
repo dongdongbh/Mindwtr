@@ -75,7 +75,7 @@ const resolvePackageVersion = (): string => {
   return '0.0.0';
 };
 
-type LogLevel = 'info' | 'warn' | 'error';
+type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type LogEntry = {
   ts: string;
   level: LogLevel;
@@ -115,14 +115,57 @@ export const logError = (message: string, error?: unknown) => {
   });
 };
 
-const logInfo = (message: string, context?: Record<string, unknown>) => {
+const writeMcpLog = (level: LogLevel, message: string, context?: Record<string, unknown>) => {
   writeLog({
     ts: new Date().toISOString(),
-    level: 'info',
+    level,
     scope: 'mcp',
     message,
     context,
   });
+};
+
+const logInfo = (message: string, context?: Record<string, unknown>) => writeMcpLog('info', message, context);
+const logWarn = (message: string, context?: Record<string, unknown>) => writeMcpLog('warn', message, context);
+const logDebug = (message: string, context?: Record<string, unknown>) => writeMcpLog('debug', message, context);
+
+const elapsedMs = (startedAt: number): number => Math.round(performance.now() - startedAt);
+
+const requestPath = (input: Parameters<typeof fetch>[0]): string => {
+  const raw = input instanceof Request ? input.url : String(input);
+  try {
+    return new URL(raw).pathname;
+  } catch {
+    return 'invalid-url';
+  }
+};
+
+const createRequestLoggingFetch = (fetcher: typeof fetch = fetch): typeof fetch => {
+  const loggingFetch = async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    const path = requestPath(input);
+    const startedAt = performance.now();
+    try {
+      const response = await fetcher(input, init);
+      logDebug('Backend request', { method, path, status: response.status, durationMs: elapsedMs(startedAt) });
+      return response;
+    } catch (error) {
+      logDebug('Backend request', {
+        method,
+        path,
+        failure: error instanceof Error ? error.name : 'unknown',
+        durationMs: elapsedMs(startedAt),
+      });
+      throw error;
+    }
+  };
+  return loggingFetch as typeof fetch;
+};
+
+type ToolCallLogger = (tool: string, outcome: string, durationMs: number) => void;
+
+const logToolCall: ToolCallLogger = (tool, outcome, durationMs) => {
+  logDebug('Tool call', { tool, outcome, durationMs });
 };
 
 const installCoreLoggerBridge = () => {
@@ -169,14 +212,18 @@ const createMcpErrorResponse = (error: unknown): McpToolResponse => {
   };
 };
 
-const withMcpErrorHandling = <TInput>(
+const createToolErrorHandling = (onToolCall?: ToolCallLogger) => <TInput>(
   scope: string,
   handler: (input: TInput) => Promise<McpToolResponse>,
 ) => async (input: TInput): Promise<McpToolResponse> => {
+  const startedAt = performance.now();
   try {
-    return await handler(input);
+    const response = await handler(input);
+    onToolCall?.(scope, 'ok', elapsedMs(startedAt));
+    return response;
   } catch (error) {
     logError(`Tool execution failed: ${scope}`, error);
+    onToolCall?.(scope, getMindwtrToolErrorCode(error), elapsedMs(startedAt));
     return createMcpErrorResponse(error);
   }
 };
@@ -196,6 +243,12 @@ export const resolveServerModeFlags = (flags: FlagMap, env: FlagEnv = process.en
     keepAlive,
   };
 };
+
+export const resolveDebugMode = (flags: FlagMap, env: FlagEnv = process.env): boolean => (
+  flags.debug !== undefined
+    ? parseBooleanFlag(flags.debug, 'debug')
+    : parseBooleanFlag(env.MINDWTR_MCP_DEBUG, 'debug/MINDWTR_MCP_DEBUG')
+) ?? false;
 
 type LocalServerConfig = {
   backend: 'local';
@@ -225,6 +278,28 @@ type LocalApiServerConfig = {
 };
 
 export type ServerConfig = LocalServerConfig | CloudServerConfig | LocalApiServerConfig;
+
+const backendOrigin = (config: ServerConfig): string | undefined => {
+  const url = config.backend === 'cloud' ? config.cloudUrl : config.backend === 'api' ? config.apiUrl : undefined;
+  if (url === undefined) return undefined;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return 'invalid-url';
+  }
+};
+
+export const logServerStartup = (config: ServerConfig, debug: boolean) => {
+  const origin = backendOrigin(config);
+  logInfo('MCP server starting', {
+    version: resolvePackageVersion(),
+    backend: config.backend === 'local' ? 'sqlite' : config.backend === 'api' ? 'local-api' : 'cloud',
+    transport: config.http ? 'http' : 'stdio',
+    write: !config.readonly,
+    debug,
+    ...(origin ? { origin } : {}),
+  });
+};
 
 export const resolveServerConfig = (
   flags: FlagMap,
@@ -546,8 +621,9 @@ export const registerMindwtrTools = (
   server: McpServer,
   service: MindwtrService,
   readonly: boolean,
-  options: { readonlyMessage?: string; localApi?: boolean } = {},
+  options: { readonlyMessage?: string; localApi?: boolean; logToolCall?: ToolCallLogger } = {},
 ) => {
+  const withMcpErrorHandling = createToolErrorHandling(options.logToolCall);
   const withReadonlyMcpErrorHandling = <TInput>(
     scope: string,
     handler: (input: TInput) => Promise<McpToolResponse>,
@@ -944,7 +1020,7 @@ export const registerMindwtrTools = (
 };
 
 
-export const createMindwtrMcpServer = (service: MindwtrService, config: ServerConfig): McpServer => {
+export const createMindwtrMcpServer = (service: MindwtrService, config: ServerConfig, debug = false): McpServer => {
   const server = new McpServer({
     name: 'mindwtr-mcp',
     version: resolvePackageVersion(),
@@ -952,6 +1028,7 @@ export const createMindwtrMcpServer = (service: MindwtrService, config: ServerCo
 
   registerMindwtrTools(server, service, config.readonly, {
     localApi: config.backend === 'api',
+    ...(debug ? { logToolCall } : {}),
     readonlyMessage: config.backend === 'cloud'
       ? 'Cloud MCP mode is read-only by default. Start the server with --write to enable edits.'
       : config.backend === 'api'
@@ -989,25 +1066,30 @@ export async function startMcpServer(argv: string[] = process.argv.slice(2)) {
   const flags = parseArgs(argv);
 
   const config = resolveServerConfig(flags);
+  const debug = resolveDebugMode(flags);
 
 
   installCoreLoggerBridge();
+  logServerStartup(config, debug);
 
+  const fetcher = debug ? createRequestLoggingFetch() : undefined;
   const service = config.backend === 'cloud'
     ? createCloudService({
       url: config.cloudUrl,
       token: config.cloudToken,
       allowInsecureHttp: config.allowInsecureHttp,
+      fetcher,
       logInfo,
+      logWarn,
     })
     : config.backend === 'api'
-      ? createLocalApiService({ url: config.apiUrl, token: config.apiToken, logInfo })
+      ? createLocalApiService({ url: config.apiUrl, token: config.apiToken, fetcher, logInfo })
       : createService({ dbPath: config.dbPath, readonly: config.readonly }, undefined, logInfo);
 
   const httpConfig = config.http;
   if (httpConfig) {
     const httpServer = createMindwtrHttpServer({
-      createServer: () => createMindwtrMcpServer(service, config),
+      createServer: () => createMindwtrMcpServer(service, config, debug),
       token: httpConfig.token,
       host: httpConfig.host,
       logError,
@@ -1030,7 +1112,7 @@ export async function startMcpServer(argv: string[] = process.argv.slice(2)) {
 
   attachLifecycleHandlers(service);
 
-  const server = createMindwtrMcpServer(service, config);
+  const server = createMindwtrMcpServer(service, config, debug);
 
   const transport = new StdioServerTransport();
   await server.connect(transport);

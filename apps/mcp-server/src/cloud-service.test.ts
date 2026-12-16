@@ -709,3 +709,81 @@ describe('cloud-backed MCP service', () => {
     await expect(service.addTask({ title: 'a', quickAdd: 'b' })).rejects.toThrow('not both');
   });
 });
+
+describe('Cloud data read diagnostics', () => {
+  const collectLogs = () => {
+    const info: Array<{ message: string; context?: Record<string, unknown> }> = [];
+    const warn: Array<{ message: string; context?: Record<string, unknown> }> = [];
+    return {
+      info,
+      warn,
+      logInfo: (message: string, context?: Record<string, unknown>) => { info.push({ message, context }); },
+      logWarn: (message: string, context?: Record<string, unknown>) => { warn.push({ message, context }); },
+    };
+  };
+
+  test('warns once per process when the token reads an empty snapshot', async () => {
+    const logs = collectLogs();
+    const service = createCloudService({
+      url: 'https://mindwtr.example.com',
+      token: 'cloud-token',
+      logInfo: logs.logInfo,
+      logWarn: logs.logWarn,
+      fetcher: async () => new Response(JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], settings: {} }), { status: 200 }),
+    });
+
+    await service.listTasks({});
+    await service.listProjects();
+    await service.listAreas();
+
+    expect(logs.info.filter((entry) => entry.message === 'Cloud data read')).toEqual([{
+      message: 'Cloud data read',
+      context: { tasks: 0, liveTasks: 0, projects: 0, liveProjects: 0, areas: 0, liveAreas: 0 },
+    }]);
+    expect(logs.warn).toEqual([{
+      message: 'The Cloud server returned no data for this token. Each token opens one account\'s data. Use a token for the account your apps sync with.',
+      context: undefined,
+    }]);
+  });
+
+  test('logs counts once and does not warn when the snapshot has data', async () => {
+    const logs = collectLogs();
+    const service = createCloudService({
+      url: 'https://mindwtr.example.com',
+      token: 'cloud-token',
+      logInfo: logs.logInfo,
+      logWarn: logs.logWarn,
+      fetcher: async () => new Response(JSON.stringify(cloudData), { status: 200 }),
+    });
+
+    await service.listTasks({});
+    await service.listProjects();
+
+    expect(logs.info.filter((entry) => entry.message === 'Cloud data read')).toEqual([{
+      message: 'Cloud data read',
+      context: { tasks: 4, liveTasks: 3, projects: 2, liveProjects: 1, areas: 1, liveAreas: 1 },
+    }]);
+    expect(logs.warn).toEqual([]);
+  });
+
+  test('a failed read does not use up the first-read line', async () => {
+    const logs = collectLogs();
+    let calls = 0;
+    const service = createCloudService({
+      url: 'https://mindwtr.example.com',
+      token: 'cloud-token',
+      logInfo: logs.logInfo,
+      logWarn: logs.logWarn,
+      fetcher: async () => {
+        calls += 1;
+        if (calls === 1) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401 });
+        return new Response(JSON.stringify(cloudData), { status: 200 });
+      },
+    });
+
+    await expect(service.listTasks({})).rejects.toThrow();
+    await service.listTasks({});
+
+    expect(logs.info.filter((entry) => entry.message === 'Cloud data read')).toHaveLength(1);
+  });
+});

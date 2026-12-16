@@ -56,7 +56,7 @@ describe('MCP view sections (#1439)', () => {
       mkdirSync(scratchRoot, { recursive: true });
       const dir = mkdtempSync(join(scratchRoot, 'view-sections-'));
       const logs: Array<{ message: string; context?: Record<string, unknown> }> = [];
-      const logger = (message: string, context?: Record<string, unknown>) => logs.push({ message, context });
+      const logger = (message: string, context?: Record<string, unknown>) => { if (message !== 'Cloud data read') logs.push({ message, context }); };
       let child: ChildProcess | undefined;
       let childErrors = "";
       let service: MindwtrService | undefined;

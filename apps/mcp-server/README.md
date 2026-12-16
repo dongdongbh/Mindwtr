@@ -99,6 +99,8 @@ The npm package is read-only by default. Add `--write` (or set `MINDWTR_MCP_WRIT
 
 Use `ghcr.io/dongdongbh/mindwtr-mcp:1.1.16`. Image tags follow the **MCP helper version**, not the desktop version. The image supports Linux amd64 and arm64, runs as a non-root user, and needs no writable volume. It omits the optional SQLite addon: direct database mode is unsupported. Connect to Cloud through its API; never mount the Cloud data directory into this container.
 
+MCP helper releases after 1.1.16 also move `ghcr.io/dongdongbh/mindwtr-mcp:latest` to the newest stable image. Pin the version tag when you need a fixed version.
+
 Set `MINDWTR_MCP_CLOUD_URL` and `MINDWTR_MCP_CLOUD_TOKEN` in the launching environment, then let your MCP client run:
 
 ```bash
@@ -245,6 +247,14 @@ bun run mindwtr:mcp -- --db "/path/to/mindwtr.db" --write
 
 Stop:
 - Press `Ctrl+C` in the terminal.
+
+### Logs and troubleshooting
+
+The server writes its logs to stderr and never to stdout, which carries the MCP protocol. Read them with `docker logs <container>` or `kubectl logs <pod>`. At startup it logs its version, backend, transport, whether writes are on, and for Cloud and Local API modes only the URL origin (scheme, host and port).
+
+In Cloud mode, the first successful read logs how many tasks, projects and areas the server returned. If all three are zero, the server logs a warning. Each token opens one account, and the Cloud server keeps each account's data apart. Use a token for the same account your apps sync with.
+
+Add `--debug` or set `MINDWTR_MCP_DEBUG=1` to also log each Cloud or Local API request (method, path, HTTP status or error type, duration) and each tool call (tool name, `ok` or the error code, duration). Logs never contain tokens, task text or tool arguments.
 
 ### Keep-alive behavior (why it sometimes exits)
 

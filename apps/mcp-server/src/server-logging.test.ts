@@ -1,0 +1,249 @@
+import { describe, expect, spyOn, test } from 'bun:test';
+import { spawn } from 'child_process';
+import { readFileSync } from 'fs';
+import { createServer, type Server } from 'http';
+import type { AddressInfo } from 'net';
+import { dirname, join, resolve } from 'path';
+import { fileURLToPath } from 'url';
+
+import { logServerStartup, parseArgs, resolveDebugMode, resolveServerConfig } from './index.js';
+
+const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const packageVersion = (JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8')) as { version: string }).version;
+
+const SYNC_TOKEN = 'sync-token-7d1f0c9e4b2a';
+const OTHER_TOKEN = 'other-token-3a8e5f6b9c1d';
+const PRIVATE_TITLE = 'Private title for the dentist';
+const iso = '2026-01-01T00:00:00.000Z';
+
+const captureStderr = (run: () => void): string[] => {
+  const lines: string[] = [];
+  const spy = spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+    lines.push(String(chunk));
+    return true;
+  });
+  const stdoutSpy = spyOn(process.stdout, 'write').mockImplementation(() => {
+    throw new Error('MCP logs must not write to stdout');
+  });
+  try {
+    run();
+  } finally {
+    spy.mockRestore();
+    stdoutSpy.mockRestore();
+  }
+  return lines;
+};
+
+describe('MCP debug mode', () => {
+  test('turns on with --debug or MINDWTR_MCP_DEBUG and stays off by default', () => {
+    expect(resolveDebugMode(parseArgs([]), {})).toBe(false);
+    expect(resolveDebugMode(parseArgs(['--debug']), {})).toBe(true);
+    expect(resolveDebugMode(parseArgs([]), { MINDWTR_MCP_DEBUG: '1' })).toBe(true);
+    expect(resolveDebugMode(parseArgs(['--debug=false']), { MINDWTR_MCP_DEBUG: '1' })).toBe(false);
+    expect(() => resolveDebugMode(parseArgs([]), { MINDWTR_MCP_DEBUG: 'loud' })).toThrow(/MINDWTR_MCP_DEBUG/);
+  });
+});
+
+describe('MCP startup line', () => {
+  test('names version, backend, transport and write mode, and keeps only the Cloud URL origin', () => {
+    const config = resolveServerConfig(
+      parseArgs(['--cloud-url', 'https://alice:hunter2@cloud.example.com:8443/team/v1/data?token=abc']),
+      { MINDWTR_MCP_CLOUD_TOKEN: SYNC_TOKEN },
+    );
+    const lines = captureStderr(() => logServerStartup(config, false));
+
+    expect(lines).toHaveLength(1);
+    const record = JSON.parse(lines[0]!);
+    expect(record).toMatchObject({
+      level: 'info',
+      scope: 'mcp',
+      message: 'MCP server starting',
+      context: {
+        version: packageVersion,
+        backend: 'cloud',
+        transport: 'stdio',
+        write: 'false',
+        debug: 'false',
+        origin: 'https://cloud.example.com:8443/',
+      },
+    });
+    expect(lines[0]).not.toContain(SYNC_TOKEN);
+    expect(lines[0]).not.toContain('alice');
+    expect(lines[0]).not.toContain('hunter2');
+    expect(lines[0]).not.toContain('/team');
+    expect(lines[0]).not.toContain('abc');
+  });
+
+  test('reports the SQLite backend without an origin and the HTTP transport when it is on', () => {
+    const config = resolveServerConfig(
+      parseArgs(['--db', '/home/someone/mindwtr.db', '--write', '--http', '--http-token', 'http-token-0123456789abcdef']),
+      {},
+    );
+    const lines = captureStderr(() => logServerStartup(config, true));
+
+    const record = JSON.parse(lines[0]!);
+    expect(record.context).toEqual({
+      version: packageVersion,
+      backend: 'sqlite',
+      transport: 'http',
+      write: 'true',
+      debug: 'true',
+    });
+  });
+});
+
+type CloudFixture = { server: Server; url: string; requests: Array<{ path: string; authorization?: string }> };
+
+const startFakeCloud = async (): Promise<CloudFixture> => {
+  const requests: CloudFixture['requests'] = [];
+  const data = {
+    tasks: [
+      { id: 'task-1', title: PRIVATE_TITLE, status: 'next', tags: [], contexts: [], createdAt: iso, updatedAt: iso },
+      { id: 'task-2', title: 'Deleted task', status: 'inbox', tags: [], contexts: [], createdAt: iso, updatedAt: iso, deletedAt: iso },
+    ],
+    projects: [],
+    sections: [],
+    areas: [{ id: 'area-1', name: 'Home', order: 0, createdAt: iso, updatedAt: iso }],
+    people: [],
+    settings: {},
+  };
+  const empty = { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+  const server = createServer((req, res) => {
+    const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    requests.push({ path, authorization: req.headers.authorization });
+    res.setHeader('Content-Type', 'application/json');
+    if (path !== '/v1/data' || req.method !== 'GET') {
+      res.statusCode = 404;
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+    res.end(JSON.stringify(req.headers.authorization === `Bearer ${SYNC_TOKEN}` ? data : empty));
+  });
+  await new Promise<void>((resolveListen) => server.listen(0, '127.0.0.1', resolveListen));
+  const { port } = server.address() as AddressInfo;
+  return { server, url: `http://127.0.0.1:${port}`, requests };
+};
+
+type StdioRun = { stdout: string[]; stderr: string; records: Array<Record<string, any>>; toolTexts: string[] };
+
+const runStdioSession = async (args: string[], env: Record<string, string>): Promise<StdioRun> => {
+  const child = spawn(process.execPath, [join(packageRoot, 'src/cli.ts'), ...args], {
+    cwd: packageRoot,
+    env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const closed = new Promise<number | null>((resolveClose) => child.once('close', resolveClose));
+  const stdout: string[] = [];
+  const pending = new Map<number, (record: any) => void>();
+  let stdoutBuffer = '';
+  let stderr = '';
+  let nextId = 1;
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk: string) => {
+    stdoutBuffer += chunk;
+    while (stdoutBuffer.includes('\n')) {
+      const end = stdoutBuffer.indexOf('\n');
+      const line = stdoutBuffer.slice(0, end);
+      stdoutBuffer = stdoutBuffer.slice(end + 1);
+      stdout.push(line);
+      try {
+        const record = JSON.parse(line);
+        pending.get(record.id)?.(record);
+        pending.delete(record.id);
+      } catch {
+        continue;
+      }
+    }
+  });
+  child.stderr.setEncoding('utf8');
+  child.stderr.on('data', (chunk: string) => { stderr += chunk; });
+  const request = (method: string, params: unknown): Promise<any> => new Promise((resolveResponse) => {
+    const id = nextId++;
+    pending.set(id, resolveResponse);
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+  });
+
+  const toolTexts: string[] = [];
+  try {
+    await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'logging-test', version: '1.0' } });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+    for (const name of ['mindwtr_list_tasks', 'mindwtr_list_areas']) {
+      const response = await request('tools/call', { name, arguments: {} });
+      toolTexts.push(String(response.result?.content?.[0]?.text ?? ''));
+    }
+    child.stdin.end();
+    await closed;
+  } finally {
+    if (child.exitCode === null) child.kill('SIGKILL');
+  }
+  const records = stderr.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>);
+  return { stdout: stdout.filter(Boolean), stderr, records, toolTexts };
+};
+
+describe('MCP Cloud diagnostics over stdio', () => {
+  test('debug mode logs each backend request and tool call without tokens, titles or arguments', async () => {
+    const cloud = await startFakeCloud();
+    try {
+      const run = await runStdioSession(
+        ['--cloud-url', `${cloud.url}/v1`, '--cloud-allow-insecure-http=true'],
+        { MINDWTR_MCP_CLOUD_TOKEN: SYNC_TOKEN, MINDWTR_MCP_DEBUG: '1' },
+      );
+
+      expect(run.toolTexts[0]).toContain(PRIVATE_TITLE);
+      expect(run.stdout.every((line) => JSON.parse(line).jsonrpc === '2.0')).toBe(true);
+
+      expect(run.records.find((record) => record.message === 'MCP server starting')?.context).toEqual({
+        version: packageVersion,
+        backend: 'cloud',
+        transport: 'stdio',
+        write: 'false',
+        debug: 'true',
+        origin: `${cloud.url}/`,
+      });
+      expect(run.records.filter((record) => record.message === 'Cloud data read').map((record) => record.context)).toEqual([
+        { tasks: '2', liveTasks: '1', projects: '0', liveProjects: '0', areas: '1', liveAreas: '1' },
+      ]);
+      expect(run.records.filter((record) => record.level === 'warn')).toEqual([]);
+
+      const backendLines = run.records.filter((record) => record.message === 'Backend request');
+      expect(backendLines).toHaveLength(cloud.requests.length);
+      expect(backendLines[0]).toMatchObject({ level: 'debug', context: { method: 'GET', path: '/v1/data', status: '200' } });
+      expect(Number.isFinite(Number(backendLines[0]!.context.durationMs))).toBe(true);
+
+      const toolLines = run.records.filter((record) => record.message === 'Tool call');
+      expect(toolLines.map((record) => [record.level, record.context.tool, record.context.outcome])).toEqual([
+        ['debug', 'mindwtr_list_tasks', 'ok'],
+        ['debug', 'mindwtr_list_areas', 'ok'],
+      ]);
+      expect(Number.isFinite(Number(toolLines[0]!.context.durationMs))).toBe(true);
+
+      expect(run.stderr).not.toContain(SYNC_TOKEN);
+      expect(run.stderr).not.toContain(PRIVATE_TITLE);
+      expect(run.stderr).not.toContain('Deleted task');
+      expect(run.stderr.toLowerCase()).not.toContain('bearer');
+    } finally {
+      cloud.server.close();
+    }
+  }, 30_000);
+
+  test('a token with no data warns once, and without debug there are no request or tool lines', async () => {
+    const cloud = await startFakeCloud();
+    try {
+      const run = await runStdioSession(
+        ['--cloud-url', `${cloud.url}/v1`, '--cloud-allow-insecure-http=true'],
+        { MINDWTR_MCP_CLOUD_TOKEN: OTHER_TOKEN },
+      );
+
+      expect(cloud.requests.length >= 2).toBe(true);
+      expect(run.stdout.every((line) => JSON.parse(line).jsonrpc === '2.0')).toBe(true);
+      expect(run.records.find((record) => record.message === 'MCP server starting')?.context?.debug).toBe('false');
+      expect(run.records.filter((record) => record.level === 'warn').map((record) => record.message)).toEqual([
+        'The Cloud server returned no data for this token. Each token opens one account\'s data. Use a token for the account your apps sync with.',
+      ]);
+      expect(run.records.filter((record) => record.level === 'debug')).toEqual([]);
+      expect(run.stderr).not.toContain(OTHER_TOKEN);
+    } finally {
+      cloud.server.close();
+    }
+  }, 30_000);
+});

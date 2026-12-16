@@ -54,6 +54,7 @@ export type CloudServiceOptions = {
   fetcher?: typeof fetch;
   timeoutMs?: number;
   logInfo?: (message: string, context?: Record<string, unknown>) => void;
+  logWarn?: (message: string, context?: Record<string, unknown>) => void;
 };
 
 type CloudData = AppData & { people: NonNullable<AppData['people']> };
@@ -100,6 +101,8 @@ const mapCloudError = (error: unknown): unknown => {
   return error;
 };
 
+const countLive = (items: SoftDeleted[]): number => items.filter(isLive).length;
+
 const personWritesUnsupported = (): never => {
   throw new ValidationError('The Mindwtr cloud API does not support person edits yet. Use the local database backend for person changes.');
 };
@@ -119,7 +122,28 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
     timeoutMs: options.timeoutMs,
   };
 
-  const readData = async (): Promise<CloudData> => normalizeCloudData(await cloudGetJson<AppData>(dataUrl, requestOptions));
+  let firstReadLogged = false;
+  const logFirstRead = (data: CloudData) => {
+    if (firstReadLogged) return;
+    firstReadLogged = true;
+    options.logInfo?.('Cloud data read', {
+      tasks: data.tasks.length,
+      liveTasks: countLive(data.tasks),
+      projects: data.projects.length,
+      liveProjects: countLive(data.projects),
+      areas: data.areas.length,
+      liveAreas: countLive(data.areas),
+    });
+    if (data.tasks.length === 0 && data.projects.length === 0 && data.areas.length === 0) {
+      options.logWarn?.('The Cloud server returned no data for this token. Each token opens one account\'s data. Use a token for the account your apps sync with.');
+    }
+  };
+
+  const readData = async (): Promise<CloudData> => {
+    const data = normalizeCloudData(await cloudGetJson<AppData>(dataUrl, requestOptions));
+    logFirstRead(data);
+    return data;
+  };
 
   const request = async <T>(
     method: 'POST' | 'PATCH' | 'DELETE',
