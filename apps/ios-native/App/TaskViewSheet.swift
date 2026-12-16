@@ -393,7 +393,7 @@ struct TaskViewSheet: View {
                                 .accessibilityIdentifier("task-view-readonly-hint")
                         }
                         Group {
-                            if !readOnly && !model.taskEditor.isEmpty {
+                            if !readOnly && !model.taskEditor.isEmpty && !model.taskAwaitsLinkedPreview {
                                 editorFields
                             } else {
                                 ForEach(Array(rows.enumerated()), id: \.offset) { _, entry in row(entry) }

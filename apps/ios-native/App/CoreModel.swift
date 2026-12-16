@@ -43744,6 +43744,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    var taskAwaitsLinkedPreview: Bool { entityLinkPreview?.session == taskRecoverySession && taskView.isEmpty }
+
     var taskViewRefreshKey: String {
         var draft = taskDraft
         draft["description"] = nil
