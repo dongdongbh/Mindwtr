@@ -1175,3 +1175,88 @@ describe('useInboxProcessingController project section', () => {
         }));
     });
 });
+
+describe('useInboxProcessingController draft across a reload (#1302)', () => {
+    const renderController = (tasks: Task[]) => renderHook(() => {
+        const [isProcessing, setIsProcessing] = useState(false);
+        return useInboxProcessingController({
+            t: (key) => key,
+            tasks,
+            projects: [],
+            areas: [],
+            settings: {},
+            addProject: async () => null,
+            addTask: async () => ({ success: true }),
+            updateTask: async () => ({ success: true }),
+            deleteTask: async () => ({ success: true }),
+            allContexts: [],
+            allTags: [],
+            isProcessing,
+            setIsProcessing,
+        });
+    });
+
+    it('reopens the item that had a half-typed answer, at the same step, and forgets it after a skip', async () => {
+        const tasks = [makeTask('one'), makeTask('two')];
+        const first = renderController(tasks);
+        act(() => first.result.current.startProcessing());
+        act(() => first.result.current.wizardProps.handleSkip());
+        await waitFor(() => expect(first.result.current.wizardProps.processingTask?.id).toBe('two'));
+        act(() => first.result.current.wizardProps.setField('title', 'Ask the landlord about the leak'));
+        act(() => first.result.current.wizardProps.handleRefineNext());
+        act(() => first.result.current.wizardProps.setNextActionDraft('Email the landlord'));
+        const step = first.result.current.wizardProps.processingStep;
+        const typedDraft = first.result.current.wizardProps.draft;
+        expect(step).not.toBe('refine');
+        first.unmount();
+
+        const reloaded = renderController(tasks);
+        act(() => reloaded.result.current.startProcessing());
+        await waitFor(() => expect(reloaded.result.current.wizardProps.processingTask?.id).toBe('two'));
+        expect(reloaded.result.current.wizardProps.draft).toEqual(typedDraft);
+        expect(reloaded.result.current.wizardProps.draft.title).toBe('Ask the landlord about the leak');
+        expect(reloaded.result.current.wizardProps.nextActionDraft).toBe('Email the landlord');
+        expect(reloaded.result.current.wizardProps.processingStep).toBe(step);
+
+        act(() => reloaded.result.current.wizardProps.handleSkip());
+        await waitFor(() => expect(reloaded.result.current.wizardProps.isProcessing).toBe(false));
+        reloaded.unmount();
+
+        const afterSkip = renderController(tasks);
+        act(() => afterSkip.result.current.startProcessing());
+        await waitFor(() => expect(afterSkip.result.current.wizardProps.processingTask?.id).toBe('one'));
+        act(() => afterSkip.result.current.wizardProps.handleSkip());
+        await waitFor(() => expect(afterSkip.result.current.wizardProps.processingTask?.id).toBe('two'));
+        expect(afterSkip.result.current.wizardProps.draft.title).toBe('Task two');
+        expect(afterSkip.result.current.wizardProps.nextActionDraft).toBe('');
+    });
+
+    it('starts at the first item and clears the saved answer when its item changed since (#1302)', async () => {
+        const first = renderController([makeTask('one'), makeTask('two')]);
+        act(() => first.result.current.startProcessing());
+        act(() => first.result.current.wizardProps.handleSkip());
+        await waitFor(() => expect(first.result.current.wizardProps.processingTask?.id).toBe('two'));
+        act(() => first.result.current.wizardProps.setField('title', 'Typed before a sync'));
+        first.unmount();
+
+        const syncedTwo = { ...makeTask('two'), updatedAt: '2026-07-16T00:00:00.000Z' };
+        const reloaded = renderController([makeTask('one'), syncedTwo]);
+        act(() => reloaded.result.current.startProcessing());
+        await waitFor(() => expect(reloaded.result.current.wizardProps.processingTask?.id).toBe('one'));
+        expect(window.sessionStorage.getItem('mindwtr:inbox-processing-draft')).toBeNull();
+    });
+
+    it('drops a saved answer when the item changed after it was typed', async () => {
+        const first = renderController([makeTask('one')]);
+        act(() => first.result.current.startProcessing());
+        await waitFor(() => expect(first.result.current.wizardProps.processingTask?.id).toBe('one'));
+        act(() => first.result.current.wizardProps.setField('title', 'Typed before a sync'));
+        first.unmount();
+
+        const synced = { ...makeTask('one'), title: 'Renamed on another device', updatedAt: '2026-07-16T00:00:00.000Z' };
+        const reloaded = renderController([synced]);
+        act(() => reloaded.result.current.startProcessing());
+        await waitFor(() => expect(reloaded.result.current.wizardProps.processingTask?.id).toBe('one'));
+        expect(reloaded.result.current.wizardProps.draft.title).toBe('Renamed on another device');
+    });
+});

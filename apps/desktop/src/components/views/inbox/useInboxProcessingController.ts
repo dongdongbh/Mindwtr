@@ -55,7 +55,7 @@ import {
     resolveDelegateEmail,
     type InboxProcessingOptionLists,
 } from './inbox-processing-utils';
-import { useInboxProcessingState } from './useInboxProcessingState';
+import { findResumableProcessingTask, forgetSavedProcessingDraft, useInboxProcessingState } from './useInboxProcessingState';
 import { createSomedaySection } from '../../../lib/someday-section-actions';
 
 
@@ -254,13 +254,15 @@ export function useInboxProcessingController({
 
     useEffect(() => {
         if (isProcessing) return;
+        forgetSavedProcessingDraft(processingSession.currentTaskId);
         resetProcessingSession();
     }, [isProcessing, resetProcessingSession]);
 
     const startProcessing = useCallback(() => {
         if (eligibleInboxTasks.length === 0) return;
-        const session = startProcessInboxSession(eligibleInboxTasks, { entryStep: 'refine' });
-        hydrateProcessingTask(eligibleInboxTasks[0], session);
+        const firstTask = findResumableProcessingTask(eligibleInboxTasks) ?? eligibleInboxTasks[0];
+        const session = startProcessInboxSession([firstTask], { entryStep: 'refine' });
+        hydrateProcessingTask(firstTask, session);
         addBreadcrumb('inbox:start');
         setIsProcessing(true);
     }, [eligibleInboxTasks, hydrateProcessingTask, setIsProcessing]);
@@ -270,6 +272,7 @@ export function useInboxProcessingController({
     }, [setIsProcessing]);
 
     const applySessionTransition = useCallback((nextSession: typeof processingSession) => {
+        forgetSavedProcessingDraft(processingSession.currentTaskId);
         const nextTask = nextSession.currentTaskId
             ? eligibleInboxTasks.find((task) => task.id === nextSession.currentTaskId)
             : undefined;
@@ -286,6 +289,7 @@ export function useInboxProcessingController({
     }, [
         eligibleInboxTasks,
         hydrateProcessingTask,
+        processingSession.currentTaskId,
         setField,
         setIsProcessing,
         setProcessingSession,

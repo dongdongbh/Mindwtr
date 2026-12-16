@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     createProcessInboxSession,
     collectTaskTokenUsage,
@@ -35,6 +35,7 @@ import type {
 import type { InboxProcessingScheduleFieldKey, InboxProcessingScheduleFieldsControls } from '../../InboxProcessingScheduleFields';
 import type { ProcessingStep } from '../../InboxProcessingWizard';
 import { isTaskVisibleInInbox } from '@mindwtr/core';
+import { logInfo } from '../../../lib/app-log';
 import {
     getDateFieldDraft,
     mergeSuggestedTokens,
@@ -57,6 +58,71 @@ const EMPTY_PROCESSING_DRAFT: TaskDraft = createTaskDraft({
     createdAt: '',
     updatedAt: '',
 } as Task);
+
+const SAVED_PROCESSING_DRAFT = 'mindwtr:inbox-processing-draft';
+
+type SavedProcessingDraft = {
+    taskId: string;
+    baseUpdatedAt: string;
+    mode: ProcessingMode;
+    step: ProcessingStep | null;
+    stepHistory: ProcessingStep[];
+    quickActionability: QuickActionabilityChoice;
+    quickTwoMinuteChoice: QuickTwoMinuteChoice;
+    quickExecutionChoice: QuickExecutionChoice;
+    draft: TaskDraft;
+    pendingLinks: Attachment[];
+    delegateWho: string;
+    delegateFollowUp: string;
+    convertToProject: boolean;
+    projectNameDraft: string | null;
+    nextActionDraft: string;
+    extraActionDrafts: string[];
+    projectDueDraft: string;
+    customContext: string;
+    customTag: string;
+    scheduleDate: string;
+    scheduleTime: string;
+    scheduleTimeDraft: string;
+    dueDate: string;
+    dueTime: string;
+    dueTimeDraft: string;
+    reviewDate: string;
+    reviewTime: string;
+    reviewTimeDraft: string;
+    dirtyScheduleFieldKeys: InboxProcessingScheduleFieldKey[];
+};
+
+const readSavedProcessingDraft = (): SavedProcessingDraft | null => {
+    try {
+        const saved = JSON.parse(window.sessionStorage.getItem(SAVED_PROCESSING_DRAFT) ?? 'null') as SavedProcessingDraft | null;
+        return typeof saved?.taskId === 'string' ? saved : null;
+    } catch {
+        return null;
+    }
+};
+
+const writeSavedProcessingDraft = (saved: string | null) => {
+    try {
+        if (saved === null) window.sessionStorage.removeItem(SAVED_PROCESSING_DRAFT);
+        else window.sessionStorage.setItem(SAVED_PROCESSING_DRAFT, saved);
+    } catch {
+        return;
+    }
+};
+
+export const findResumableProcessingTask = (tasks: readonly Task[]): Task | undefined => {
+    const saved = readSavedProcessingDraft();
+    if (!saved) return undefined;
+    const task = tasks.find((candidate) => candidate.id === saved.taskId);
+    if (task && task.updatedAt === saved.baseUpdatedAt) return task;
+    writeSavedProcessingDraft(null);
+    return undefined;
+};
+
+export const forgetSavedProcessingDraft = (taskId: string | null) => {
+    if (taskId && readSavedProcessingDraft()?.taskId === taskId) writeSavedProcessingDraft(null);
+};
 
 type UseInboxProcessingStateParams = {
     tasks: Task[];
@@ -242,6 +308,7 @@ export function useInboxProcessingState({
 
 
     const processingBaseRef = useRef<Task | null>(null);
+    const untouchedDraftRef = useRef<string | null | undefined>(undefined);
 
     const defaultAreaIdRef = useRef<string | undefined>(undefined);
     defaultAreaIdRef.current = resolveDefaultNewTaskAreaId(settings, areas);
@@ -283,7 +350,118 @@ export function useInboxProcessingState({
         setReviewTime(reviewDraft.time);
         setReviewTimeDraft(reviewDraft.timeDraft);
         setDirtyScheduleFieldKeys(new Set());
+
+        const saved = readSavedProcessingDraft();
+        if (saved?.taskId !== task.id || saved.baseUpdatedAt !== task.updatedAt) {
+            untouchedDraftRef.current = undefined;
+            return;
+        }
+        untouchedDraftRef.current = null;
+        setProcessingMode(saved.mode);
+        setProcessingSession((current) => ({ ...current, currentStep: saved.step, stepHistory: saved.stepHistory }));
+        setQuickActionability(saved.quickActionability);
+        setQuickTwoMinuteChoice(saved.quickTwoMinuteChoice);
+        setQuickExecutionChoice(saved.quickExecutionChoice);
+        setDraft(saved.draft);
+        setPendingLinks(saved.pendingLinks);
+        setDelegateWho(saved.delegateWho);
+        setDelegateFollowUp(saved.delegateFollowUp);
+        setConvertToProject(saved.convertToProject);
+        setProjectNameDraft(saved.projectNameDraft);
+        setNextActionDraft(saved.nextActionDraft);
+        setExtraActionDrafts(saved.extraActionDrafts);
+        setProjectDueDraft(saved.projectDueDraft);
+        setCustomContext(saved.customContext);
+        setCustomTag(saved.customTag);
+        setScheduleDate(saved.scheduleDate);
+        setScheduleTime(saved.scheduleTime);
+        setScheduleTimeDraft(saved.scheduleTimeDraft);
+        setDueDate(saved.dueDate);
+        setDueTime(saved.dueTime);
+        setDueTimeDraft(saved.dueTimeDraft);
+        setReviewDate(saved.reviewDate);
+        setReviewTime(saved.reviewTime);
+        setReviewTimeDraft(saved.reviewTimeDraft);
+        setDirtyScheduleFieldKeys(new Set(saved.dirtyScheduleFieldKeys));
+        void logInfo('Inbox processing draft restored', {
+            scope: 'inbox',
+            extra: { releaseCheck: 'v1.4.1/inbox-process-draft-restored', step: saved.step ?? 'refine' },
+        });
     }, []);
+
+    useEffect(() => {
+        const base = processingBaseRef.current;
+        if (!processingTask || !base || base.id !== processingSession.currentTaskId) return;
+        const answer: Omit<SavedProcessingDraft, 'taskId' | 'baseUpdatedAt'> = {
+            mode: processingMode,
+            step: processingSession.currentStep,
+            stepHistory: [...processingSession.stepHistory],
+            quickActionability,
+            quickTwoMinuteChoice,
+            quickExecutionChoice,
+            draft,
+            pendingLinks,
+            delegateWho,
+            delegateFollowUp,
+            convertToProject,
+            projectNameDraft,
+            nextActionDraft,
+            extraActionDrafts,
+            projectDueDraft,
+            customContext,
+            customTag,
+            scheduleDate,
+            scheduleTime,
+            scheduleTimeDraft,
+            dueDate,
+            dueTime,
+            dueTimeDraft,
+            reviewDate,
+            reviewTime,
+            reviewTimeDraft,
+            dirtyScheduleFieldKeys: [...dirtyScheduleFieldKeys],
+        };
+        const answerJson = JSON.stringify(answer);
+        if (untouchedDraftRef.current === undefined) {
+            untouchedDraftRef.current = answerJson;
+            return;
+        }
+        if (answerJson === untouchedDraftRef.current) {
+            forgetSavedProcessingDraft(base.id);
+            return;
+        }
+        writeSavedProcessingDraft(JSON.stringify({ taskId: base.id, baseUpdatedAt: base.updatedAt, ...answer }));
+    }, [
+        convertToProject,
+        customContext,
+        customTag,
+        delegateFollowUp,
+        delegateWho,
+        dirtyScheduleFieldKeys,
+        draft,
+        dueDate,
+        dueTime,
+        dueTimeDraft,
+        extraActionDrafts,
+        nextActionDraft,
+        pendingLinks,
+        processingMode,
+        processingSession.currentStep,
+        processingSession.currentTaskId,
+        processingSession.stepHistory,
+        processingTask,
+        projectDueDraft,
+        projectNameDraft,
+        quickActionability,
+        quickExecutionChoice,
+        quickTwoMinuteChoice,
+        reviewDate,
+        reviewTime,
+        reviewTimeDraft,
+        scheduleDate,
+        scheduleTime,
+        scheduleTimeDraft,
+    ]);
 
     const getDerivedState = useTaskStore((state) => state.getDerivedState);
     const { suggestedContexts, suggestedTags } = useMemo(() => {

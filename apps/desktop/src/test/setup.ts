@@ -7,6 +7,7 @@ expect.extend(matchers);
 
 afterEach(() => {
     cleanup();
+    window.sessionStorage.clear();
 });
 
 if (typeof window.requestAnimationFrame !== 'function') {
