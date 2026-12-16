@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { besideRow, bootFailure, box, button, check, connect, evidenced, fail, field, hasText, inEditor, isOn, owedRetry, projectTitled, readRetry, Stopped, tab, tagged, tabSelected, taskRows, withDescription } from './device.mjs';
+import { besideRow, bootFailure, box, button, check, connect, evidenced, fail, field, hasText, inEditor, owedRetry, projectTitled, readRetry, Stopped, tab, tagged, tabSelected, taskRows, withDescription } from './device.mjs';
 
 const cliArgs = process.argv.slice(2);
 const prune = cliArgs.includes('--prune-old');
@@ -487,10 +487,10 @@ try {
 
     const editTask = detail.items.find((item) => item.cue !== undefined && item.text !== firstTask && /^\d+$/.test(item.text))?.text
         ?? fail('core lists no task to edit');
-    nodes = await tapUntil(editTask, `the editor for ${editTask} on its View tab`, (current) => inEditor(current) && isOn(withDescription(current, 'Preview')) && hasText(current, editTask));
+    nodes = await tapUntil(editTask, `the task screen for ${editTask}`, (current) => inEditor(current) && Boolean(tagged(current, 'task-screen')) && field(current)?.text === editTask);
     await tap(button(nodes, 'Close'));
     await openProject(names.sequential, 'the project after Close');
-    check(true, '(d) the editor opened from the project on its View tab, and Close returned to it');
+    check(true, '(d) the task screen opened from the project, and Close returned to it');
 
 
     await rotate(1);

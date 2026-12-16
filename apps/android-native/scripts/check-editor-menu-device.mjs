@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, button, check, chipOn, connect, draftText, evidenced, fail, field, hasText, inboxCount, inEditor, inList, isOn, switchOn,
+import { box, button, check, chipOn, connect, draftText, evidenced, fail, field, hasText, inboxCount, inEditor, inList, switchOn,
     linesAfter, logStamp, mainList, projectTitled, Stopped, tab, tabSelected, tagged, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
@@ -139,13 +139,11 @@ const openFromInbox = async (title) => {
     await inbox();
     await openRow(title, 'the Inbox');
 
-    return waitFor(`the editor for ${title} on its Form tab`, (current) => editorShows(current, title) && isOn(withDescription(current, en['markdown.edit'])));
+    return waitFor(`the editor for ${title} on its task screen`, (current) => editorShows(current, title) && Boolean(tagged(current, 'task-screen')));
 };
 
 const formTab = async () => {
-    const nodes = await screen();
-    if (isOn(withDescription(nodes, en['markdown.edit']))) return nodes;
-    return tapExpecting(withDescription(nodes, en['markdown.edit']) ?? fail('no Edit tab'), (current) => isOn(withDescription(current, en['markdown.edit'])), 'the Form tab');
+    return waitFor('the task screen', (current) => Boolean(tagged(current, 'task-screen')));
 };
 
 const undoToast = (message) => (nodes) => !inEditor(nodes) && !menuOpen(nodes) && hasText(nodes, message) && Boolean(button(nodes, en['common.undo']));
@@ -316,7 +314,7 @@ try {
     const pair = await until('the duplicate', () => live(names.plain), (rows) => rows.length === 2);
     const copy = pair.find((item) => item.id !== plain.id);
     check(Boolean(copy) && copy.status === plain.status && copy.projectId === null, `(1) Duplicate stored one copy titled ${names.plain}, status ${copy?.status}`);
-    await waitFor('the copy in the editor', (nodes) => editorShows(nodes, names.plain) && isOn(withDescription(nodes, en['markdown.edit'])));
+    await waitFor('the copy in the editor', (nodes) => editorShows(nodes, names.plain) && Boolean(tagged(nodes, 'task-screen')));
 
     await device.focusAtEnd(field(await device.toTop()));
     requireAppFront();

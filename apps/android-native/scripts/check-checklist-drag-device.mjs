@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, check, connect, evidenced, fail, inboxCount, inEditor, isOn, mainList, Stopped, tagged, taskRow, withDescription } from './device.mjs';
+import { box, check, connect, evidenced, fail, inboxCount, inEditor, mainList, Stopped, tagged, taskRow, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -178,15 +178,13 @@ try {
     check(JSON.stringify(seen.task?.checklist) === JSON.stringify(names.items), `an Inbox task ${names.task} with the checklist ${names.items.join(', ')} is stored`);
     check(JSON.stringify(seen.long) === JSON.stringify(names.longItems), `an Inbox task ${names.long} with ${names.longItems.length} checklist rows is stored`);
 
-    const editTab = (current) => withDescription(current, en['markdown.edit']);
     const openChecklist = async (title) => {
         const row = await device.revealNode((current) => taskRow(current, title), `the row ${title}`);
         let found = await tapExpecting(row, inEditor, `${title}'s editor`);
-        if (editTab(found) && !isOn(editTab(found))) found = await tapExpecting(editTab(found), (current) => isOn(editTab(current)), 'the Edit tab');
-        if (seen.section?.titleKey && !seen.section.open) {
-            for (let step = 0; step < 10 && !withDescription(found, en[seen.section.titleKey]); step += 1) found = await device.swipe(found, 'down');
-            found = await tapExpecting(withDescription(found, en[seen.section.titleKey]) ?? fail(`no ${en[seen.section.titleKey]} section`),
-                (current) => Boolean(tagged(current, 'checklist-drag-0')), 'the checklist field');
+        for (let step = 0; step < 10 && !tagged(found, 'task-checklist-edit') && !tagged(found, 'checklist-drag-0'); step += 1) found = await device.swipe(found, 'down');
+        if (!tagged(found, 'checklist-drag-0')) {
+            found = await tapExpecting(tagged(found, 'task-checklist-edit') ?? fail('no checklist edit button on the task screen'),
+                (current) => Boolean(tagged(current, 'checklist-drag-0')), 'the checklist editor');
         }
         return found;
     };

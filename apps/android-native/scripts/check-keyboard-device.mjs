@@ -153,11 +153,7 @@ try {
     await tapExpecting(button(await screen(), en['common.save']), (current) => atTabs(current) && Boolean(taskRow(current, rowTitle)), `the captured row ${rowTitle}`);
     nodes = await device.settle(await screen());
     const row = nodes.find((node) => / Status: /.test(node['content-desc'] ?? '')) ?? fail('no task row on the first tab');
-    nodes = await tapExpecting(row, (current) => current.some((node) => node.class === 'android.widget.EditText') || Boolean(withDescription(current, en['markdown.edit'])), 'the editor');
-    const editTab = nodes.find((node) => node.text === (en['markdown.edit']) || node['content-desc'] === (en['markdown.edit']));
-    if (editTab && !nodes.some((node) => node.class === 'android.widget.EditText')) {
-        nodes = await tapExpecting(editTab, (current) => current.some((node) => node.class === 'android.widget.EditText'), 'the editor\'s Edit tab');
-    }
+    nodes = await tapExpecting(row, (current) => current.some((node) => node.class === 'android.widget.EditText'), 'the task screen');
     const fieldsOf = (current) => current.filter((node) => node.class === 'android.widget.EditText').sort((a, b) => box(a)[1] - box(b)[1]);
     if (fieldsOf(nodes).length < 2) fail(`the editor shows ${fieldsOf(nodes).length} text field(s); the check needs two`);
     for (const [label, pick] of [['first field', (list) => list[0]], ['lowest field on screen', (list) => list.at(-1)]]) {

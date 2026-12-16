@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, isOn, Stopped, tagged, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
+import { bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, Stopped, tagged, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -100,7 +100,7 @@ const openEditor = async (title) => {
     const row = inList(nodes, title) ?? fail(`row ${title} is not in the Inbox`);
     await tap(row);
 
-    return waitFor(`the editor for ${title} on its Form tab`, (current) => editorShows(current, title) && isOn(withDescription(current, 'Edit')));
+    return waitFor(`the editor for ${title} on its task screen`, (current) => editorShows(current, title) && Boolean(tagged(current, 'task-screen')));
 };
 
 const chooseStatus = async (value) => {

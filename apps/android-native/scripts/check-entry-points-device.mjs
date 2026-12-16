@@ -222,7 +222,7 @@ try {
     await waitFor('the keyboard on the empty search', () => /mInputShown=true/.test(sh('dumpsys input_method')), 10_000);
     await back('the tabs after the empty search');
     check(true, '(c) the Search launcher shortcut opens an empty search with the keyboard up');
-    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && hasText(current, titles.shared), 'the shared task in the editor');
+    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && field(current)?.text === titles.shared, 'the shared task on the task screen');
     nodes = await screen();
     await tapExpecting(withDescription(nodes, en['common.close']) ?? fail('no Close in the editor'), onTabs(en['tab.next']), 'Focus under the editor');
     check(true, '(c) open?task opens the task in the editor over Focus');
@@ -286,16 +286,14 @@ try {
         `(g) the entry-point log lines: captureModal ${entries('captureModal')}, capture ${entries('capture')}, notice ${entries('notice')}, task ${entries('task')}, screen ${entries('screen')}`);
 
 
-    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && hasText(current, titles.shared), 'the shared task in the editor');
+    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && field(current)?.text === titles.shared, 'the shared task on the task screen');
     share(titles.clean);
     nodes = await waitFor('the share\'s capture screen over the closed clean editor', modal(titles.clean), 15_000);
     await cancelModal(nodes, (current) => !tagged(current, 'capture-modal') && !inEditor(current), 'the tabs, with no editor');
     check(core().tasks.clean.length === 0, '(h) a share over a clean editor closes it and opens at once (#1410)');
 
 
-    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && hasText(current, titles.shared), 'the shared task in the editor');
-    nodes = await screen();
-    await tapExpecting(withDescription(nodes, 'Edit') ?? fail('no Edit tab in the editor'), (current) => Boolean(field(current)), 'the editor\'s Form tab');
+    await link(`/open?task=${stored.tasks.shared[0].id}`, (current) => inEditor(current) && field(current)?.text === titles.shared, 'the shared task on the task screen');
 
     await device.focusAtEnd(field(await screen()) ?? fail('no title field in the editor'));
     sh('input text 9');

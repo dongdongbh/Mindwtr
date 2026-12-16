@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { besideRow, bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, isOn, Stopped, tab, tabSelected, taskRow, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
+import { besideRow, bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, Stopped, tagged, tab, tabSelected, taskRow, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
 
 const { en } = await import(resolve(import.meta.dirname, '../../../packages/core/src/i18n/locales/en.ts'));
 const NEXT_ACTIONS = en['focus.nextActions'];
@@ -222,16 +222,14 @@ const openFromInbox = async (title) => {
     const row = inList(nodes, title) ?? fail(`row ${title} is not in the Inbox`);
     await tap(row);
 
-    return waitFor(`the editor for ${title} on its Form tab`, (current) => editorShows(current, title) && isOn(withDescription(current, 'Edit')));
+    return waitFor(`the editor for ${title} on its task screen`, (current) => editorShows(current, title) && Boolean(tagged(current, 'task-screen')));
 };
 
 const openFromFocus = async (title) => {
     const nodes = await findRow(title);
     await tap(inList(nodes, title));
-    const open = await waitFor(`the editor for ${title} on its View tab`, (current) => inEditor(current) && isOn(withDescription(current, 'Preview')) && hasTitle(current, title));
-    return tapExpecting(withDescription(open, 'Edit'), (current) => editorShows(current, title) && isOn(withDescription(current, 'Edit')), 'the Form tab');
+    return waitFor(`the editor for ${title} on its task screen`, (current) => editorShows(current, title) && Boolean(tagged(current, 'task-screen')));
 };
-const hasTitle = (nodes, title) => nodes.some((node) => node.text === title && node.class !== 'android.widget.EditText');
 
 
 const sqlite = (sql) => {

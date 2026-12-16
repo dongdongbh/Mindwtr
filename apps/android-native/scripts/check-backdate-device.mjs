@@ -234,12 +234,10 @@ try {
     await device.reveal(title);
     nodes = await waitFor(`the row ${title} again`, (current) => Boolean(taskRow(current, title)), 15_000);
     nodes = await tapExpecting(taskRow(nodes, title), inEditor, 'the editor');
-    const badgeLabel = en['task.aria.changeStatus'].replace('{{status}}', en['status.done']);
-    if (!withDescription(nodes, badgeLabel)) {
-        nodes = await tapExpecting(withDescription(nodes, en['taskEdit.tab.view']) ?? tab(nodes, en['taskEdit.tab.view']) ?? fail('no View tab'),
-            (current) => Boolean(withDescription(current, badgeLabel)), 'the View tab\'s Done badge');
-    }
-    longPress(withDescription(nodes, badgeLabel));
+    const completedAtItem = (current) => current.find((node) => node.text === en['task.completedAtPromptTitle']);
+    nodes = await tapExpecting(tagged(nodes, 'editor-row-status') ?? fail('no Status row on the task screen'),
+        (current) => Boolean(completedAtItem(current)), 'the Status menu\'s completion date item');
+    await tap(completedAtItem(nodes));
 
     await pickDay(5);
     check(stored().completedAt === edited.completedAt, '(c) the editor\'s pick changed only the draft');
