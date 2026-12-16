@@ -457,6 +457,19 @@ const diagnosticsFileLog = createDiagnosticsLog({
 });
 const feedbackDiagnosticsBuffer = createFeedbackDiagnosticsBuffer();
 
+const NATIVE_HTTP_UNANSWERED_FIELDS: Record<string, readonly string[] | 'count'> = {
+    phase: ['none', 'dns', 'connect', 'tls', 'sent'],
+    interface: ['wifi', 'cellular', 'wired', 'other', 'none'],
+    pathStatus: ['satisfied', 'unsatisfied', 'requires-connection', 'unknown'],
+    expensive: ['true', 'false'],
+    constrained: ['true', 'false'],
+    reused: ['true', 'false', 'unknown'],
+    family: ['ipv4', 'ipv6', 'none'],
+    privateAddress: ['true', 'false', 'unknown'],
+    elapsedMs: 'count',
+    outcome: ['cancelled', 'timeout', 'offline', 'failed'],
+    suppressed: 'count',
+};
 const REPEATED_RECEIPTS = new Set([
     'v1.3.5/ios-device-storage', 'v1.3.5/ios-secure-storage', 'v1.3.5/ios-http-transport', 'v1.3.5/ios-sync-crypto',
     'v1.3.5/ios-pomodoro-panel', 'v1.3.5/ios-pomodoro-alarm-effects', 'v1.3.5/ios-reminder-apply', 'v1.3.5/ios-reminder-lifecycle',
@@ -3263,6 +3276,29 @@ globalThis.MindwtrHost = {
                 context: { releaseCheck: 'v1.3.5/ios-http-transport', operation: 'http-transport', outcome: 'delivered' },
             });
         } catch {                                                              }
+    },
+
+    nativeHTTPReport(event: string, fieldsJSON: string): void {
+        if (globalThis.__mindwtrHostPlatform !== 'ios' || !bootAdapter
+            || isSandboxMode() || isWorkspaceTransitionActive()) return;
+        try {
+            if (event === 'local-http') {
+                logInfo('Native iOS local-network HTTP admitted', {
+                    scope: 'native-ios', force: true, context: { releaseCheck: 'v1.3.7/ios-local-http', outcome: 'admitted' },
+                });
+                return;
+            }
+            if (event !== 'unanswered') return;
+            const fields = JSON.parse(fieldsJSON) as Record<string, unknown>;
+            if (!fields || typeof fields !== 'object' || Array.isArray(fields)
+                || Object.keys(fields).sort().join() !== Object.keys(NATIVE_HTTP_UNANSWERED_FIELDS).sort().join()
+                || Object.entries(NATIVE_HTTP_UNANSWERED_FIELDS).some(([name, allowed]) => typeof fields[name] !== 'string'
+                    || (allowed === 'count' ? !/^\d{1,7}$/.test(fields[name] as string) : !allowed.includes(fields[name] as string)))) return;
+            void diagnosticsLog.append({ ts: new Date().toISOString(), level: 'warn', scope: 'native-ios',
+                message: 'Native iOS HTTP request ended without an answer',
+                context: { releaseCheck: 'v1.4.1/ios-http-unanswered-path', ...(fields as Record<string, string>) },
+            }, { force: true }).catch(() => undefined);
+        } catch { }
     },
 
     legacyCheck(legacyState: string, legacyBackup: string): string {

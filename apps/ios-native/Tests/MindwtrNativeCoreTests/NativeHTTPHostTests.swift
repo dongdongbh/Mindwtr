@@ -425,17 +425,42 @@ final class NativeHTTPHostTests: XCTestCase {
         XCTAssertEqual(jobs.counters.jobs, 0)
     }
 
-    func testTwoRetainedSlotsRefuseThirdAndReleaseAfterBodyDelivery() async throws {
+    func testThirdConcurrentFetchWaitsForASlotAndAllThreeDeliver() async throws {
         let faults = faults { $0.reply(Data([6]), headers: ["Content-Length":"1"]) }
         let host = try host("""
-        const url=\(try literal(base)), first=fetch(url), second=fetch(url); let capacity=false;
-        try{await fetch(url)}catch(e){capacity=e.name==='TypeError'&&e.message==='HTTP bridge is unavailable or at capacity'}
-        const pair=await Promise.all([first,second]); const bytes=await Promise.all(pair.map(r=>r.arrayBuffer()));
-        const next=await fetch(url); return {capacity,lengths:bytes.map(b=>b.byteLength),next:(await next.arrayBuffer()).byteLength};
+        const url=\(try literal(base)), responses=await Promise.all([fetch(url), fetch(url), fetch(url)]);
+        const bytes=await Promise.all(responses.map(r=>r.arrayBuffer()));
+        const next=await fetch(url); return {lengths:bytes.map(b=>b.byteLength),next:(await next.arrayBuffer()).byteLength};
         """, faults: faults)
         try await start(host); let result = try await probe(host)
-        XCTAssertEqual(result["capacity"] as? Bool, true); XCTAssertEqual(result["lengths"] as? [Int], [1,1])
-        XCTAssertEqual(result["next"] as? Int, 1); XCTAssertEqual(state.count, 3); try await drained()
+        XCTAssertEqual(result["lengths"] as? [Int], [1,1,1])
+        XCTAssertEqual(result["next"] as? Int, 1); XCTAssertEqual(state.count, 4); try await drained()
+    }
+
+    func testAnAbortedUnansweredFetchWritesThePathLineWithoutTheHost() async throws {
+        let faults = faults { _ in }
+        let host = try host("""
+        const controller=new AbortController(), pending=fetch(\(try literal(base + "v1/data")), {signal:controller.signal});
+        setTimeout(()=>controller.abort(), 200); let aborted=false;
+        try{await pending}catch(e){aborted=e.name==='AbortError'} return {aborted};
+        """, faults: faults)
+        try await start(host); let result = try await probe(host)
+        XCTAssertEqual(result["aborted"] as? Bool, true)
+        let log = root.appendingPathComponent("logs/mindwtr.log")
+        var lines: [String] = []
+        for _ in 0..<500 {
+            lines = ((try? String(contentsOf: log, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+                .filter { $0.contains("v1.4.1/ios-http-unanswered-path") }
+            if !lines.isEmpty { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(lines.count, 1)
+        let line = try object(try XCTUnwrap(lines.first))
+        XCTAssertEqual(line["message"] as? String, "Native iOS HTTP request ended without an answer")
+        let context = try XCTUnwrap(line["context"] as? [String: Any])
+        XCTAssertEqual(context["outcome"] as? String, "cancelled")
+        XCTAssertFalse(try XCTUnwrap(lines.first).contains(hostname)); XCTAssertFalse(try XCTUnwrap(lines.first).contains("v1/data"))
+        try await drained()
     }
 
     func testCloseTrailingHeldCompletionRetainsLockUntilDelegateDrains() async throws {

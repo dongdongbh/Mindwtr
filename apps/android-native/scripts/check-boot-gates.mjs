@@ -6565,6 +6565,47 @@ const poll = async (state, id) => {
     }
 }
 
+{
+    const unanswered = { phase: 'connect', interface: 'cellular', pathStatus: 'satisfied', expensive: 'true', constrained: 'false',
+        reused: 'false', family: 'ipv4', privateAddress: 'true', elapsedMs: '20013', outcome: 'cancelled', suppressed: '3' };
+    const configureHTTP = (state) => {
+        state.__mindwtrNative.netFetch = () => { throw new Error('Unexpected startup network'); };
+        state.__mindwtrNative.netAbort = () => {};
+        state.__mindwtrNative.ioNext = () => '';
+        state.__mindwtrNative.ioBody = () => '';
+    };
+    const local = makeState(0, [], 'ios', configureHTTP);
+    local.MindwtrHost.nativeHTTPReport('unanswered', JSON.stringify(unanswered));
+    assert.equal(local.logText, null, 'No preboot HTTP path line');
+    assert.equal((await poll(local, local.MindwtrHost.boot())).ok, true);
+    local.settings = { diagnostics: { loggingEnabled: false } };
+    const before = local.logText ?? '';
+    for (const invalid of [
+        { ...unanswered, host: 'rpi.local.example.org' }, { ...unanswered, phase: '192.168.1.5' }, { ...unanswered, elapsedMs: '-1' },
+        { ...unanswered, privateAddress: 'maybe' }, (({ outcome, ...rest }) => rest)(unanswered),
+    ]) local.MindwtrHost.nativeHTTPReport('unanswered', JSON.stringify(invalid));
+    local.MindwtrHost.nativeHTTPReport('unanswered', '{');
+    local.MindwtrHost.nativeHTTPReport('other', JSON.stringify(unanswered));
+    await new Promise((tick) => setImmediate(tick));
+    assert.equal(local.logText ?? '', before, 'A malformed or foreign HTTP path report writes nothing');
+    local.MindwtrHost.nativeHTTPReport('unanswered', JSON.stringify(unanswered));
+    local.MindwtrHost.nativeHTTPReport('local-http', '{}');
+    await poll(local, local.MindwtrHost.logShare());
+    const pathLines = local.logText.split('\n').filter((line) => line.includes('v1.4.1/ios-http-unanswered-path'));
+    assert.equal(pathLines.length, 1, 'The forced HTTP path line survives disabled logging');
+    assert.equal(JSON.parse(pathLines[0]).message, 'Native iOS HTTP request ended without an answer');
+    assert.equal(JSON.parse(pathLines[0]).level, 'warn');
+    assert.deepEqual(JSON.parse(pathLines[0]).context, { releaseCheck: 'v1.4.1/ios-http-unanswered-path', ...unanswered });
+    const localLines = local.logText.split('\n').filter((line) => line.includes('v1.3.7/ios-local-http'));
+    assert.equal(localLines.length, 1, 'The local-network HTTP marker reaches the shareable log');
+    assert.deepEqual(JSON.parse(localLines[0]).context, { releaseCheck: 'v1.3.7/ios-local-http', outcome: 'admitted' });
+    const other = makeState(0, [], 'android', configureHTTP);
+    assert.equal((await poll(other, other.MindwtrHost.boot())).ok, true);
+    const prior = other.logText;
+    other.MindwtrHost.nativeHTTPReport('unanswered', JSON.stringify(unanswered)); await new Promise((tick) => setImmediate(tick));
+    assert.equal(other.logText, prior, 'Android writes no iOS HTTP path line');
+}
+
 
 for (const [bridge, receipt, operation] of [
     ['secretCall', 'nativeSecretDelivered', 'secure-storage'],

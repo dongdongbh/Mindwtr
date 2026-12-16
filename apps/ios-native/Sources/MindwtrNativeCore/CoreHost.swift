@@ -5482,6 +5482,19 @@ private final class Engine: @unchecked Sendable {
                     self.scheduleAttachmentIdle(immediate: true)
                 }
             }
+            httpJobs?.setReport { [weak self] event, fields in
+                guard let self, let fieldsJSON = try? Self.ownedJSON(fields) else { return }
+                self.queue.async { [weak self] in
+                    guard let self, self.attachmentGeneration == httpGeneration, self.started, !self.closed,
+                          !self.localRequests.isClosing, !self.invoking, !self.cleanupOwed, let context = self.context else { return }
+                    _ = context.objectForKeyedSubscript("MindwtrHost")?.invokeMethod("nativeHTTPReport", withArguments: [event, fieldsJSON])
+                    context.exception = nil
+                    self.scheduleAttachmentIdle(immediate: true)
+                    #if DEBUG
+                    self.faults?.commandDiagnostic?("httpReport:" + event)
+                    #endif
+                }
+            }
             secretJobs?.setWake { [weak self] in
                 guard let self else { return }
                 self.queue.async { [weak self] in
