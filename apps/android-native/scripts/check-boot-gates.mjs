@@ -1314,7 +1314,7 @@ assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> ui \{ ho
 assert.match(model, /runtime\.completeTask\(id, taskRevision\)\s+acknowledged\(action\)/);
 const sendDraftFn = model.slice(model.indexOf('private fun sendDraft('), model.indexOf('\n    fun reloadEditor('));
 assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+if \(UPDATE_REFUSALS\.any \{ failure\.message\?\.startsWith\(it\) == true \}\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+throw failure\s+\}\s+acknowledged\(action\)\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) \{/);
-assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+\}\s+\}/);
+assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let\(::followTaskTarget\)\s+\}\s+\}/);
 
 for (const [call, fn] of [
     ['runtime\\.setTaskFocus\\(id, focused, taskRevision\\)', 'fun setTaskFocus('], ['runtime\\.setProjectFocus\\(id, focused, projectRevision\\)', 'fun setProjectFocus('],
@@ -2009,7 +2009,7 @@ assert.match(model, /fun saveDraftAction\(current: TaskEditor\) =\s+withRequestI
 
 assert.match(model, /private fun withRequestId\(action: FailedAction, owed: FailedAction\?\) =\s+owed\?\.takeIf \{ it\.copy\(requestId = ""\) == action \} \?: action\.copy\(requestId = UUID\.randomUUID\(\)\.toString\(\)\)/);
 assert.match(model, /fun statusAction\(task: TaskRow, status: String\) =\s+withRequestId\(FailedAction\("update", task\.id, base = mapOf\("status" to task\.status\), patch = mapOf\("status" to status\)\), failedAction\)/);
-assert.match(model, /val current = editor \?: return\s+if \(current\.waiting \|\| editsPending\) \{ saveQueued = true; return \}\s+if \(current\.patch\.isEmpty\(\) && !current\.checklistChanged && !current\.attachmentsChanged\) \{ closeEditor\(\); return \}/);
+assert.match(model, /val current = editor \?: return\s+if \(current\.waiting \|\| editsPending\) \{ saveQueued = true; return \}\s+if \(current\.patch\.isEmpty\(\) && !current\.checklistChanged && !current\.attachmentsChanged\) \{\s+closeEditor\(\)\s+linkAfterSave\(current, current, previewCompletion = false\)\?\.let\(::followTaskTarget\)\s+return\s+\}/);
 
 assert.match(editorUi, /val attachmentsSave: String get\(\) = if \(!attachmentsChanged\) "" else\s+JSONObject\(\)\.put\("base", JSONArray\(attachmentsFrom \?: model\.attachmentsBase\)\)\.put\("value", JSONArray\(attachmentsNow\)\)\.toString\(\)/);
 assert.match(editorUi, /val attachmentsBase: String = content\.optJSONArray\("attachmentsBase"\)\?\.toString\(\) \?: "\[\]"/);
@@ -3543,9 +3543,12 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /shell\.openEditor\(id, "task"\)/);
     assert.match(editorUi, /if \(editor\.readOnly\) TaskViewTab\(model, editor, locked, \{ picker = "status" \}, follow, Modifier\.weight\(1f\)\)/, 'read-only tasks keep the Preview renderer (#1562)');
     assert.doesNotMatch(editorUi + taskViewUi, /HorizontalPager|EditorTabs|task-editor-pages/, 'one task screen: no Preview and Edit tabs (#1562)');
-    assert.match(editorUi, /longPress = projectOpen\(viewedProject\?\.takeIf \{ id == "project" \}, follow\)\)/, 'a long-press on the project row opens the project, as the Preview card did (#1562)');
+    assert.match(editorUi, /FieldOpenMenu\(projectOpen\(viewedProject\?\.takeIf \{ id == "project" \}, follow\), id\) \{ press ->/, 'a long-press on the project row shows a one-item menu that opens the project, as on iOS (#1562)');
+    assert.match(editorUi, /DropdownMenuItem\(text = \{ Text\(open\.first, style = rnText\(14, 400\), color = c\.text\) \},\s+onClick = \{ shown = false; open\.second\(\) \}, modifier = Modifier\.testTag\("task-field-open-\$field"\)\)/);
     assert.match(editorUi, /\.combinedClickable\(enabled = !locked, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onRowClick\)/);
-    assert.match(editorUi, /longPress = tokenOpen\(editor\.id, token, selected, follow\)\)/, 'a long-press on a selected context or tag chip opens its list, as the Preview chip did (#1562)');
+    assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, selected, follow\), id\) \{ press ->/, 'a long-press on a selected context or tag chip shows a one-item menu that opens its list, as on iOS (#1562)');
+    assert.match(editorUi, /if \(link != null\) saveEditorThenOpening\(link\) else saveEditor\(\)/, 'Save in the link prompt saves, then opens the link (#1562)');
+    assert.match(model, /val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let\(::followTaskTarget\)/);
     assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 
     const checklistKinds = [...(/export type TaskChecklistEdit =([\s\S]*?);\n\n/.exec(coreFile('task-checklist-model.ts'))?.[1] ?? '').matchAll(/kind: '(\w+)'/g)].map(([, kind]) => kind);
@@ -3581,7 +3584,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     const followLink = /val follow = \{ target: JSONObject ->([\s\S]*?)\n        Unit\n    \}/.exec(editorUi)?.[1];
     assert(followLink, 'the editor has an explicit link-follow handler');
-    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) go\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
+    assert.match(followLink, /^\s*if \(target\.getString\("kind"\) == "external"\) \{\s+openExternalLink\(context, target\.getString\("href"\)\) \{ outcome -> anyTime\(\{ it\.logLinkHandoff\(outcome, "markdown"\) \}, \{\}\) \}\s+\}\s+else if \(editor\.readOnly \|\| \(!editor\.dirty && !editsPending\)\) followTaskTarget\(target\)\s+else \{ linkAfterLeave = target\.toString\(\); confirmLeave = true \}\s*$/, 'every external link offers Copy link when nothing opens it (UpNote logged), and internal navigation retains the unsaved-edit guard');
     assert.match(taskViewUi, /withLink\(LinkAnnotation\.Clickable\(target\.toString\(\), TextLinkStyles\(SpanStyle\(color = tint, textDecoration = TextDecoration\.Underline\)\)\) \{ follow\(target\) \}\)/);
 
     for (const [name, text] of Object.entries(pass10)) {
@@ -11091,7 +11094,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const rnAlert = readFileSync(resolve(app, '../mobile/components/themed-alert.tsx'), 'utf8');
     assert.match(rnAlert, /const horizontalActions = request\.buttons\.length <= 2;/, 'RN stacks three alert buttons');
     const leave = code(editorUi.slice(editorUi.indexOf('if (confirmLeave) {'), editorUi.indexOf('fun DayPickerDialog(')));
-    assert.match(leave, /ThemedAlert\(t\("taskEdit\.discardChanges"\), t\("taskEdit\.discardChangesDesc"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", stay\),\s+AlertButton\(t\("common\.discard"\), "destructive"\) \{[\s\S]*?\},\s+AlertButton\(t\("common\.save"\), "default"\) \{ stay\(\); saveEditor\(\) \},\s+\), onDismiss = stay\)/,
+    assert.match(leave, /ThemedAlert\(t\("taskEdit\.discardChanges"\), t\("taskEdit\.discardChangesDesc"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", stay\),\s+AlertButton\(t\("common\.discard"\), "destructive"\) \{[\s\S]*?\},\s+AlertButton\(t\("common\.save"\), "default"\) \{\s+val link = linkAfterLeave\?\.let\(::JSONObject\)\s+stay\(\)\s+if \(link != null\) saveEditorThenOpening\(link\) else saveEditor\(\)\s+\},\s+\), onDismiss = stay\)/,
         'the editor\'s discard question is RN\'s themed alert: Cancel, Discard (red), Save (tint), stacked');
     assert.doesNotMatch(leave, /AlertDialog\(/, 'the discard question is not a one-row Material dialog');
     console.log('Project detail is full screen, sequence cues are spoken only, and the discard question stacks like RN');

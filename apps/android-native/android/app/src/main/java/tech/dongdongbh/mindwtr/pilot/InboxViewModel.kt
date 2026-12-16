@@ -1123,7 +1123,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (editor?.checklistAdd?.isNotBlank() == true) submitChecklistAdd()
         val current = editor ?: return
         if (current.waiting || editsPending) { saveQueued = true; return }
-        if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) { closeEditor(); return }
+        if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) {
+            closeEditor()
+            linkAfterSave(current, current, previewCompletion = false)?.let(::followTaskTarget)
+            return
+        }
         if (busy || (failedAction != null && failedAction != saveDraftAction(current))) return
         val action = saveDraftAction(current)
         pendingSave = action
@@ -1131,6 +1135,20 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         sendDraft(action)
     }
 
+
+    fun saveEditorThenOpening(link: JSONObject) {
+        editor?.let { keepEditor(it.savingThenOpening(link)) }
+        saveEditor()
+    }
+
+    fun followTaskTarget(target: JSONObject) {
+        closeEditor()
+        when (target.getString("kind")) {
+            "project" -> menu.openProjects(target.getString("id"))
+            "task" -> openEditor(target.getString("id"), "view")
+            else -> menu.openContexts(target.getString("value"))
+        }
+    }
 
     private fun sendDraft(action: FailedAction) {
         val owner = editor?.takeIf { it.id == action.id }
@@ -1156,8 +1174,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
             ui {
                 if (!previewCompletion || editor?.session == owner?.session) {
+                    val link = linkAfterSave(owner, editor, previewCompletion)
                     editorMenu.saved(action.id)
                     closeEditor(settle = false)
+                    link?.let(::followTaskTarget)
                 }
             }
         }

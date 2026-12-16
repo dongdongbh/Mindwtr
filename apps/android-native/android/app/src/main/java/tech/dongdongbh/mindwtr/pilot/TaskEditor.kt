@@ -135,6 +135,9 @@ private fun InboxViewModel.tokenOpen(editorId: String, token: String, selected: 
     return label to { follow(JSONObject().put("kind", "token").put("value", token)) }
 }
 
+internal fun linkAfterSave(owner: TaskEditor?, open: TaskEditor?, previewCompletion: Boolean): JSONObject? =
+    owner?.followAfterSave?.takeIf { !previewCompletion || open?.session == owner.session }?.let(::JSONObject)
+
 private fun draftValue(literal: String?): Any = JSONTokener(literal ?: "null").nextValue()
 
 
@@ -364,6 +367,7 @@ data class TaskEditor(
 
     val checklistAdd: String = "",
     val previewCompletionSeq: Long? = null,
+    val followAfterSave: String? = null,
 ) {
     val id get() = model.id
     val readOnly get() = model.readOnly
@@ -428,6 +432,8 @@ data class TaskEditor(
     }
 
     fun typed(field: String, text: String) = copy(inputs = inputs + (field to text))
+
+    fun savingThenOpening(link: JSONObject) = copy(followAfterSave = link.toString())
 
 
     val checklistStructurePending get() = pending.any { queued ->
@@ -590,18 +596,11 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     BackHandler(enabled = !failed) { if (!busy && editor.previewCompletionSeq == null) leave() }
 
 
-    val go = { target: JSONObject ->
-        when (target.getString("kind")) {
-            "project" -> { closeEditor(); menu.openProjects(target.getString("id")) }
-            "task" -> { closeEditor(); openEditor(target.getString("id"), "view") }
-            else -> { closeEditor(); menu.openContexts(target.getString("value")) }
-        }
-    }
     val follow = { target: JSONObject ->
         if (target.getString("kind") == "external") {
             openExternalLink(context, target.getString("href")) { outcome -> anyTime({ it.logLinkHandoff(outcome, "markdown") }, {}) }
         }
-        else if (editor.readOnly || (!editor.dirty && !editsPending)) go(target)
+        else if (editor.readOnly || (!editor.dirty && !editsPending)) followTaskTarget(target)
         else { linkAfterLeave = target.toString(); confirmLeave = true }
         Unit
     }
@@ -710,10 +709,12 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                                 .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)) {
                                 group.forEachIndexed { index, id ->
                                     if (index > 0) HorizontalDivider(Modifier.padding(start = 12.dp), thickness = Dp.Hairline, color = c.border)
-                                    EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id,
-                                        trailing = completeLabel?.takeIf { id == "status" }?.let { label -> { MarkDoneButton(model, editor, locked, label) } },
-                                        longPress = projectOpen(viewedProject?.takeIf { id == "project" }, follow)) { open ->
-                                        rowMenu = if (open) id else if (rowMenu == id) null else rowMenu
+                                    FieldOpenMenu(projectOpen(viewedProject?.takeIf { id == "project" }, follow), id) { press ->
+                                        EditorRow(model, editor, id, locked, { pickerReturn = null; picker = it }, rowMenu == id,
+                                            trailing = completeLabel?.takeIf { id == "status" }?.let { label -> { MarkDoneButton(model, editor, locked, label) } },
+                                            longPress = press) { open ->
+                                            rowMenu = if (open) id else if (rowMenu == id) null else rowMenu
+                                        }
                                     }
                                 }
                             }
@@ -804,9 +805,13 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 confirmLeave = false
                 val link = linkAfterLeave?.let(::JSONObject)
                 linkAfterLeave = null
-                if (link != null) go(link) else closeEditor()
+                if (link != null) followTaskTarget(link) else closeEditor()
             },
-            AlertButton(t("common.save"), "default") { stay(); saveEditor() },
+            AlertButton(t("common.save"), "default") {
+                val link = linkAfterLeave?.let(::JSONObject)
+                stay()
+                if (link != null) saveEditorThenOpening(link) else saveEditor()
+            },
         ), onDismiss = stay)
     }
 }
@@ -887,9 +892,11 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
             if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((token, selected, text) in shown.quick) {
-                    Chip(selected, !locked, token, { editInput(id, text) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true,
-                        longPress = tokenOpen(editor.id, token, selected, follow)) { color ->
-                        Text(token, style = rnText(13, 500), color = color)
+                    FieldOpenMenu(tokenOpen(editor.id, token, selected, follow), id) { press ->
+                        Chip(selected, !locked, token, { editInput(id, text) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true,
+                            longPress = press) { color ->
+                            Text(token, style = rnText(13, 500), color = color)
+                        }
                     }
                 }
             }
@@ -1791,6 +1798,19 @@ private fun InboxViewModel.editorRowValue(editor: TaskEditor, id: String): RowVa
     val key = if (id == "project" || id == "area") "destination" else id
     editor.view.displayValues[key]?.let { return it }
     return RowValue(t("common.none"), "placeholder")
+}
+
+@Composable
+private fun FieldOpenMenu(open: Pair<String, () -> Unit>?, field: String, content: @Composable (Pair<String, () -> Unit>?) -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    val c = LocalTheme.current.colors
+    Box {
+        content(open?.let { (label, _) -> label to { shown = true } })
+        if (open != null) DropdownMenu(expanded = shown, onDismissRequest = { shown = false }, containerColor = c.cardBg) {
+            DropdownMenuItem(text = { Text(open.first, style = rnText(14, 400), color = c.text) },
+                onClick = { shown = false; open.second() }, modifier = Modifier.testTag("task-field-open-$field"))
+        }
+    }
 }
 
 @Composable
