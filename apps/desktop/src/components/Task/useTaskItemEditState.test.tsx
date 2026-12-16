@@ -102,4 +102,24 @@ describe('useTaskItemEditState', () => {
         const saved = mergeTaskDraftOntoLatest(result.current.baselineTask, patch, latest);
         expect(saved.attachments?.map((attachment) => attachment.id).sort()).toEqual(['imported', 'theirs']);
     });
+
+    it('keeps a file import started during Save running, and the next save keeps the outside attachment', () => {
+        const link = (id: string): Attachment => ({
+            id, kind: 'link', title: id, uri: `https://example.com/${id}`, createdAt: baseTask.createdAt, updatedAt: baseTask.createdAt,
+        });
+        const resetAttachmentState = vi.fn();
+        const { result } = renderEditState(baseTask, resetAttachmentState);
+        const submitted = [link('mine')];
+        const saved = { ...baseTask, attachments: [link('mine'), link('theirs')], updatedAt: '2026-05-17T00:00:00.000Z' };
+
+        act(() => {
+            result.current.adoptSavedTask(saved, submitted, true);
+        });
+
+        expect(resetAttachmentState).not.toHaveBeenCalled();
+        const afterImport = [...submitted, link('imported')];
+        const patch = taskDraftToChangedUpdatePatch(result.current.draft, result.current.baselineTask, { attachments: afterImport }) ?? {};
+        const merged = mergeTaskDraftOntoLatest(result.current.baselineTask, patch, saved);
+        expect(merged.attachments?.map((attachment) => attachment.id).sort()).toEqual(['imported', 'mine', 'theirs']);
+    });
 });

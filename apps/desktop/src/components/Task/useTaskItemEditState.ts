@@ -33,7 +33,7 @@ export type TaskItemEditState = {
     showDescriptionPreview: boolean;
     setShowDescriptionPreview: Dispatch<SetStateAction<boolean>>;
     resetEditState: () => void;
-    adoptSavedTask: (saved: Task, editAttachments: Attachment[] | undefined) => void;
+    adoptSavedTask: (saved: Task, editAttachments: Attachment[] | undefined, importingFiles?: boolean) => void;
     rebaseOnto: (latest: Task, options: RebaseOptions) => TaskDraftRebaseOutcome | null;
     resolveConflict: (field: keyof Task, keep: 'mine' | 'theirs') => void;
 };
@@ -86,7 +86,11 @@ export function useTaskItemEditState({
         setShowDescriptionPreview(hasPreviewableDescription(task));
     }, [resetAttachmentState, task]);
 
-    const adoptSavedTask = useCallback<TaskItemEditState['adoptSavedTask']>((saved, editAttachments) => {
+    const adoptSavedTask = useCallback<TaskItemEditState['adoptSavedTask']>((saved, editAttachments, importingFiles = false) => {
+        if (importingFiles) {
+            setSession({ ...openSession(saved), base: { ...saved, attachments: editAttachments } });
+            return;
+        }
         setSession(openSession(saved));
         if (!taskEditValuesEqual(saved.attachments ?? [], editAttachments ?? [])) resetAttachmentState(saved.attachments);
     }, [resetAttachmentState]);

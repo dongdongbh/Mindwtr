@@ -935,7 +935,12 @@ export const TaskItem = memo(function TaskItem({
     const recordSubmittedUpdates = useCallback((stored: Partial<Task>) => {
         submittedUpdatesRef.current = stored;
     }, []);
-    const adoptSavedDraft = useCallback((saved: Task) => adoptSavedTask(saved, editAttachments), [adoptSavedTask, editAttachments]);
+    const importingFilesRef = useRef(isImportingFiles);
+    importingFilesRef.current = isImportingFiles;
+    const adoptSavedDraft = useCallback(
+        (saved: Task) => adoptSavedTask(saved, editAttachments, importingFilesRef.current),
+        [adoptSavedTask, editAttachments],
+    );
     const handleSubmit = useTaskItemSubmit({
         baselineTask: editBaselineTask,
         draft,
