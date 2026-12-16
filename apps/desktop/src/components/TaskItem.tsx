@@ -4,6 +4,7 @@ import { TaskProjectConversionDialog } from './TaskProjectConversionDialog';
 import { useState, memo, useContext, useEffect, useRef, useCallback, useMemo, type DragEvent, type ReactNode } from 'react';
 import {
     applyTaskChecklistEdit,
+    type ChecklistItem,
     checklistProjectBlockReason,
     generateUUID,
     prepareChecklistProjectConversion,
@@ -75,7 +76,7 @@ import { usePomodoroStore } from '../store/pomodoro-store';
 import { dispatchContextsTokenSelection } from '../lib/contexts-view-state';
 import { reportError } from '../lib/report-error';
 import { logInfo } from '../lib/app-log';
-import { registerUndoableAction, settleUndo } from '../lib/undo-registry';
+import { registerUndoableAction, settleUndo, showUndoToast } from '../lib/undo-registry';
 import { reopenTask, undoTaskCompletion } from '../lib/undo-task-completion';
 import { statusMoveRedoPlan, undoTaskStatusMoveOrReport } from '../lib/undo-task-status-move';
 import { undoTaskToSection } from '../lib/undo-task-to-section';
@@ -489,7 +490,14 @@ export const TaskItem = memo(function TaskItem({
     }, [effectiveReadOnly, task.id]);
     const handleDeleteChecklistItem = useCallback((itemId: string) => {
         if (effectiveReadOnly) return;
-        void updateTaskFromLatest(task.id, (latest) => {
+        const taskId = task.id;
+        let removed: { item: ChecklistItem; index: number } | null = null;
+        const restoreItem = (item: ChecklistItem, index: number) => updateTaskFromLatest(taskId, (latest) => {
+            const checklist = latest.checklist || [];
+            if (checklist.some((entry) => entry.id === item.id)) return null;
+            return { checklist: [...checklist.slice(0, index), item, ...checklist.slice(index)] };
+        });
+        void updateTaskFromLatest(taskId, (latest) => {
             const checklist = latest.checklist || [];
             const index = checklist.findIndex((item) => item.id === itemId);
             if (index < 0) return null;
@@ -499,9 +507,18 @@ export const TaskItem = memo(function TaskItem({
                 { newId: generateUUID },
             );
             if (!edited) return null;
+            removed = { item: checklist[index], index };
             return { checklist: edited.checklist };
-        });
-    }, [effectiveReadOnly, task.id]);
+        }).then((result) => {
+            const deleted = removed;
+            if (!result.success || !deleted) return;
+            showUndoToast(
+                tFallback(t, 'task.checklistItemDeleted', 'Checklist item deleted'),
+                () => settleUndo(restoreItem(deleted.item, deleted.index), 'Failed to undo checklist item delete'),
+                t,
+            );
+        }).catch((error) => reportError('Failed to delete checklist item', error));
+    }, [effectiveReadOnly, t, task.id]);
     const recurrence = useTaskItemRecurrence({
         task,
         draft,

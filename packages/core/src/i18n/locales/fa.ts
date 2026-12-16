@@ -117,6 +117,7 @@ export const faOverrides: Record<string, string> = {
     "task.addToChecklist": "افزودن به چک‌لیست…",
     "task.addChecklistItem": "افزودن مورد چک‌لیست…",
     "task.addedToChecklist": "به چک‌لیست افزوده شد",
+    "task.checklistItemDeleted": "مورد چک‌لیست حذف شد",
     "task.expandChecklist": "تبدیل موارد چک‌لیست به کارهای پروژه",
     "task.keepChecklistDescription": "کار اصلی و چک‌لیست آن در پروژه نگه داشته می‌شوند.",
     "task.expandChecklistDescription": "برای هر مورد یک کار با حفظ ترتیب و وضعیت انجام ساخته می‌شود. یادداشت‌ها، پیوست‌ها و تاریخ‌ها به پروژه و برچسب‌ها و زمینه‌ها به کارهای جدید منتقل می‌شوند. اصل کار به زباله‌دان می‌رود. تمرکز کپی نمی‌شود. تبدیل قابل واگردانی است.",

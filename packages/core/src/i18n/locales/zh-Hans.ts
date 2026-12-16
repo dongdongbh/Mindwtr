@@ -107,6 +107,7 @@ export const zhHans: Record<string, string> = {
     "task.addToChecklist": "添加到清单…",
     "task.addChecklistItem": "添加清单项目…",
     "task.addedToChecklist": "已添加到清单",
+    "task.checklistItemDeleted": "已删除清单项",
     "task.expandChecklist": "将清单项转换为项目任务",
     "task.keepChecklistDescription": "将原任务及其清单保留在项目中。",
     "task.expandChecklistDescription": "每个清单项创建一个任务，保留顺序和勾选状态。备注、附件和日期移至新项目；标签和情境保留在新任务中。原任务移至回收站，不复制专注标记。可以撤销此次转换。",

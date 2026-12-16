@@ -112,6 +112,7 @@ export const daOverrides: Record<string, string> = {
     "task.addToChecklist": "Føj til tjekliste…",
     "task.addChecklistItem": "Tilføj tjeklistepunkt…",
     "task.addedToChecklist": "Føjet til tjekliste",
+    "task.checklistItemDeleted": "Tjeklistepunkt slettet",
     "task.expandChecklist": "Gør tjeklistens punkter til projektopgaver",
     "task.keepChecklistDescription": "Behold den oprindelige opgave og dens tjekliste i projektet.",
     "task.expandChecklistDescription": "Opret en opgave pr. punkt med samme rækkefølge og afkrydsning. Noter, bilag og datoer flyttes til projektet; mærker og kontekster følger de nye opgaver. Originalen flyttes til papirkurven. Fokus kopieres ikke. Konverteringen kan fortrydes.",

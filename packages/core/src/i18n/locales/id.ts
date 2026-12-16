@@ -82,6 +82,7 @@ export const idOverrides: Record<string, string> = {
     "task.addToChecklist": "Tambahkan ke daftar periksa…",
     "task.addChecklistItem": "Tambahkan item daftar periksa…",
     "task.addedToChecklist": "Ditambahkan ke daftar periksa",
+    "task.checklistItemDeleted": "Item daftar periksa dihapus",
     "task.expandChecklist": "Ubah item daftar periksa menjadi tugas proyek",
     "task.keepChecklistDescription": "Simpan tugas asli beserta daftar periksanya di dalam proyek.",
     "task.expandChecklistDescription": "Buat satu tugas untuk setiap item daftar periksa dengan mempertahankan urutan dan status centangnya. Pindahkan catatan, lampiran, dan tanggal ke proyek baru; pertahankan tag dan konteks pada tugas-tugas baru. Tugas asli dipindahkan ke Sampah. Fokus tidak disalin. Anda dapat mengurungkan konversi ini.",

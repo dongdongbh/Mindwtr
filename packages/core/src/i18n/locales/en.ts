@@ -83,6 +83,7 @@ export const en: Record<string, string> = {
     "task.addChecklistItem": "Add checklist item…",
 
     "task.addedToChecklist": "Added to checklist",
+    "task.checklistItemDeleted": "Checklist item deleted",
 
     "task.expandChecklist": "Turn checklist items into project tasks",
     "task.keepChecklistDescription": "Keep the original task and its checklist inside the project.",

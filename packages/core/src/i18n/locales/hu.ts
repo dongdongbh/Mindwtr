@@ -114,6 +114,7 @@ export const huOverrides: Record<string, string> = {
     "task.addToChecklist": "Hozzáadás az ellenőrzőlistához…",
     "task.addChecklistItem": "Ellenőrzőlista-elem hozzáadása…",
     "task.addedToChecklist": "Hozzáadva az ellenőrzőlistához",
+    "task.checklistItemDeleted": "Ellenőrzőlista-elem törölve",
     "task.expandChecklist": "Ellenőrzőlista elemeinek átalakítása projektfeladatokká",
     "task.keepChecklistDescription": "Az eredeti feladat és ellenőrzőlistája megmarad a projektben.",
     "task.expandChecklistDescription": "Elemenként egy feladat készül, a sorrend és a jelölések megőrzésével. A jegyzetek, mellékletek és dátumok a projekthez, a címkék és kontextusok az új feladatokhoz kerülnek. Az eredeti a kukába kerül. A fókuszjelölés nem másolódik. A művelet visszavonható.",

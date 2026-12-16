@@ -107,6 +107,7 @@ export const zhHant: Record<string, string> = {
     "task.addToChecklist": "加入清單…",
     "task.addChecklistItem": "新增清單項目…",
     "task.addedToChecklist": "已加入清單",
+    "task.checklistItemDeleted": "已刪除清單項目",
     "task.expandChecklist": "將清單項目轉換為專案任務",
     "task.keepChecklistDescription": "將原任務及其清單保留在專案中。",
     "task.expandChecklistDescription": "每個清單項目建立一個任務，保留順序和勾選狀態。備註、附件和日期移至新專案；標籤和情境保留在新任務中。原任務移至垃圾桶，不複製專注標記。可以復原此次轉換。",

@@ -3515,6 +3515,60 @@ describe('TaskItem', () => {
             expect(latest?.checklist?.map((item) => item.title)).toEqual(['Apples', 'Coffee']);
         });
     });
+    it.each([
+        {
+            name: 'at its original position',
+            editBeforeUndo: undefined,
+            expected: [['c-1', 'Apples', false], ['c-2', 'Bread', true], ['c-3', 'Coffee', false]],
+        },
+        {
+            name: 'clamped into a checklist that changed after the delete',
+            editBeforeUndo: [],
+            expected: [['c-2', 'Bread', true]],
+        },
+    ])('shows Undo after a row checklist delete and restores the item $name (#1302)', async ({ editBeforeUndo, expected }) => {
+        const task: Task = {
+            ...mockTask,
+            id: 'undo-checklist-task',
+            title: 'Weekly groceries',
+            status: 'next',
+            checklist: [
+                { id: 'c-1', title: 'Apples', isCompleted: false },
+                { id: 'c-2', title: 'Bread', isCompleted: true },
+                { id: 'c-3', title: 'Coffee', isCompleted: false },
+            ],
+        };
+        act(() => {
+            useTaskStore.setState({
+                tasks: [task],
+                _allTasks: [task],
+                _tasksById: new Map([[task.id, task]]),
+            });
+            useUiStore.setState({ expandedTaskIds: { [task.id]: true } });
+        });
+        const latestChecklist = () => useTaskStore.getState()._tasksById.get(task.id)?.checklist
+            ?.map((item) => [item.id, item.title, item.isCompleted]);
+        const latestToast = () => {
+            const toasts = useUiStore.getState().toasts;
+            return toasts[toasts.length - 1];
+        };
+
+        const view = render(<LanguageProvider><TaskItem task={task} /></LanguageProvider>);
+        fireEvent.click(view.getByRole('button', { name: 'Delete: Bread' }));
+
+        await waitFor(() => expect(latestToast()?.action?.label).toBe('Undo'));
+        expect(latestToast()?.message).toBe('Checklist item deleted');
+        expect(latestChecklist()).toEqual([['c-1', 'Apples', false], ['c-3', 'Coffee', false]]);
+
+        if (editBeforeUndo) {
+            await act(async () => {
+                await useTaskStore.getState().updateTask(task.id, { checklist: editBeforeUndo });
+            });
+        }
+        act(() => latestToast()!.action!.onClick());
+
+        await waitFor(() => expect(latestChecklist()).toEqual(expected));
+    });
     it('ticks and deletes the right checklist items while done items are hidden above them (#1690)', async () => {
         const task: Task = {
             ...mockTask,

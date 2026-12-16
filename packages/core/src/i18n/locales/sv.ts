@@ -117,6 +117,7 @@ export const svOverrides: Record<string, string> = {
     "task.addToChecklist": "Lägg till i checklista…",
     "task.addChecklistItem": "Lägg till checklistepunkt…",
     "task.addedToChecklist": "Tillagd i checklista",
+    "task.checklistItemDeleted": "Checklistpunkt borttagen",
     "task.expandChecklist": "Gör checklistans punkter till projektuppgifter",
     "task.keepChecklistDescription": "Behåll den ursprungliga uppgiften och checklistan i projektet.",
     "task.expandChecklistDescription": "Skapa en uppgift per punkt med samma ordning och bockar. Anteckningar, bilagor och datum flyttas till projektet; taggar och sammanhang följer de nya uppgifterna. Originalet flyttas till papperskorgen. Fokus kopieras inte. Omvandlingen kan ångras.",

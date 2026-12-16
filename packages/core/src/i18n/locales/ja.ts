@@ -112,6 +112,7 @@ export const jaOverrides: Record<string, string> = {
     "task.addToChecklist": "チェックリストに追加…",
     "task.addChecklistItem": "チェックリスト項目を追加…",
     "task.addedToChecklist": "チェックリストに追加しました",
+    "task.checklistItemDeleted": "チェックリスト項目を削除しました",
     "task.expandChecklist": "チェックリストの項目をプロジェクトのタスクにする",
     "task.keepChecklistDescription": "元のタスクとチェックリストをプロジェクト内に残します。",
     "task.expandChecklistDescription": "順序とチェック状態を保ち、項目ごとにタスクを作成します。メモ、添付、日付はプロジェクトに、タグとコンテキストは新しいタスクに引き継ぎます。元のタスクはゴミ箱に移動し、フォーカスは引き継ぎません。変換は取り消せます。",

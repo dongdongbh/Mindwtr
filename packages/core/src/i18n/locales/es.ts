@@ -114,6 +114,7 @@ export const esOverrides: Record<string, string> = {
     "task.addToChecklist": "Añadir a la lista de verificación…",
     "task.addChecklistItem": "Añadir elemento a la lista de verificación…",
     "task.addedToChecklist": "Añadido a la lista de verificación",
+    "task.checklistItemDeleted": "Elemento de la lista eliminado",
     "task.expandChecklist": "Convertir los elementos de la lista en tareas del proyecto",
     "task.keepChecklistDescription": "Conservar la tarea original y su lista dentro del proyecto.",
     "task.expandChecklistDescription": "Crear una tarea por elemento, conservando el orden y las marcas. Las notas, adjuntos y fechas pasan al proyecto; las etiquetas y contextos, a las tareas. El original va a la papelera. No se copia el enfoque. Se puede deshacer.",
