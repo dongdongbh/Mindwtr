@@ -326,7 +326,7 @@ export const plOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Przełącz status wykonania',
         'keybindings.list.delete': 'Usuń wybrane zadanie',
         'keybindings.list.newTask': 'Skup się na polu dodawania zadania',
-        'keybindings.list.setStatus': 'Ustaw status: Skrzynka odbiorcza / Następne / Oczekujące / Kiedyś / Zrobione / Zarchiwizowane',
+        'keybindings.list.setStatus': 'Ustaw status: Skrzynka odbiorcza / Następne / Oczekujące / Kiedyś / Zrobione / Zarchiwizowane / Referencje',
         'keybindings.list.toggleDetails': 'Przełącz szczegóły listy',
         'keybindings.list.toggleDensity': 'Przełącz gęstość',
         'tab.inbox': 'Skrzynka odbiorcza',

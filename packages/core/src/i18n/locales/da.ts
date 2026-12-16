@@ -410,7 +410,7 @@ export const daOverrides: Record<string, string> = {
     'keybindings.list.copyTitle': 'Kopiér den valgte opgaves titel',
     'keybindings.list.copyWithDescription': 'Kopiér den valgte opgaves titel og beskrivelse',
     'keybindings.list.newTask': 'Fokusér tilføjelsesopgaveinput',
-    'keybindings.list.setStatus': 'Indstil status: Indbakke / Næste / Venter / En dag / Udført / Arkiveret',
+    'keybindings.list.setStatus': 'Indstil status: Indbakke / Næste / Venter / En dag / Udført / Arkiveret / Reference',
     'keybindings.list.toggleDetails': 'Skift listedetaljer',
     'keybindings.list.toggleDensity': 'Skift tæthed',
     'tab.inbox': 'Indbakke',

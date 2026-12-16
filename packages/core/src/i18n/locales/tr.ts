@@ -331,7 +331,7 @@ export const trOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Geçiş tamamlandı',
         'keybindings.list.delete': 'Seçilen görevi sil',
         'keybindings.list.newTask': 'Ekleme görevi girişine odaklan',
-        'keybindings.list.setStatus': 'Durum ayarla: Gelen kutusu / Sonraki / Beklemek / Bir gün / Tamamlamak / Arşivlendi',
+        'keybindings.list.setStatus': 'Durum ayarla: Gelen kutusu / Sonraki / Beklemek / Bir gün / Tamamlamak / Arşivlendi / Referans',
         'keybindings.list.toggleDetails': 'Liste ayrıntılarını değiştir',
         'keybindings.list.toggleDensity': 'Yoğunluğu değiştir',
         'tab.inbox': 'Gelen kutusu',

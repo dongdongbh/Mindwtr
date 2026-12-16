@@ -306,7 +306,7 @@ export const ptOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Alternar concluído',
         'keybindings.list.delete': 'Excluir tarefa selecionada',
         'keybindings.list.newTask': 'Foco na entrada de adição de tarefa',
-        'keybindings.list.setStatus': 'Definir status: Caixa de entrada / Próximo / Aguardando / Algum dia / Feito / Arquivado',
+        'keybindings.list.setStatus': 'Definir status: Caixa de entrada / Próximo / Aguardando / Algum dia / Feito / Arquivado / Referência',
         'keybindings.list.toggleDetails': 'Alternar detalhes da lista',
         'keybindings.list.toggleDensity': 'Alternar densidade',
 

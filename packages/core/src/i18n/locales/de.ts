@@ -373,7 +373,7 @@ export const deOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Umschalten zu Erledigt',
         'keybindings.list.delete': 'Ausgewählte Aufgaben löschen',
         'keybindings.list.newTask': 'Auf Aufgaben hinzufügen fokussieren',
-        'keybindings.list.setStatus': 'Status setzen: Eingang / Nächstes / Wartet / Irgendwann / Erledigt / Archiviert',
+        'keybindings.list.setStatus': 'Status setzen: Eingang / Nächstes / Wartet / Irgendwann / Erledigt / Archiviert / Referenz',
         'keybindings.list.toggleDetails': 'Listendetails umschalten',
         'keybindings.list.toggleDensity': 'Dichte umschalten',
 

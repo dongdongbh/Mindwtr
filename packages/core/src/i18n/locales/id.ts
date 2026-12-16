@@ -405,7 +405,7 @@ export const idOverrides: Record<string, string> = {
     'keybindings.list.copyTitle': 'Salin judul tugas terpilih',
     'keybindings.list.copyWithDescription': 'Salin judul dan deskripsi tugas terpilih',
     'keybindings.list.newTask': 'Fokus ke kolom tambah tugas',
-    'keybindings.list.setStatus': 'Atur status: Kotak Masuk / Berikutnya / Menunggu / Suatu Saat / Selesai / Diarsipkan',
+    'keybindings.list.setStatus': 'Atur status: Kotak Masuk / Berikutnya / Menunggu / Suatu Saat / Selesai / Diarsipkan / Referensi',
     'keybindings.list.toggleDetails': 'Tampilkan/sembunyikan detail daftar',
     'keybindings.list.toggleDensity': 'Ubah kerapatan tampilan',
 

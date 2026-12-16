@@ -438,7 +438,7 @@ export const ukOverrides: Record<string, string> = {
     "keybindings.list.copyTitle": "Скопіювати назву вибраного завдання",
     "keybindings.list.copyWithDescription": "Скопіювати назву й опис вибраного завдання",
     "keybindings.list.newTask": "Зосередитися на введенні завдань",
-    "keybindings.list.setStatus": "Установити статус: Вхідні / Далі / Очікування / Колись / Готово / Архівовано",
+    "keybindings.list.setStatus": "Установити статус: Вхідні / Далі / Очікування / Колись / Готово / Архівовано / Довідкові матеріали",
     "keybindings.list.toggleDetails": "Переключити деталі списку",
     "keybindings.list.toggleDensity": "Перемкнути щільність",
     "tab.inbox": "Вхідні",

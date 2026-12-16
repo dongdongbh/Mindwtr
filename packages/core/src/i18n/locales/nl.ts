@@ -404,7 +404,7 @@ export const nlOverrides: Record<string, string> = {
         'archived.emptyProjects': 'Geen gearchiveerde projecten',
         'archived.emptyProjectsHint': 'Projecten die je archiveert verschijnen hier',
         'archived.restoreProject': 'Project herstellen',
-        'keybindings.list.setStatus': 'Status instellen: Inbox / Volgende / Wachten / Ooit / Klaar / Gearchiveerd',
+        'keybindings.list.setStatus': 'Status instellen: Inbox / Volgende / Wachten / Ooit / Klaar / Gearchiveerd / Referentie',
         'status.active': 'Actief',
         'priority.low': 'Laag',
         'priority.medium': 'Gemiddeld',

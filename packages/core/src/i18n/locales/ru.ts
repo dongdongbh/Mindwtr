@@ -324,7 +324,7 @@ export const ruOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Переключить готово',
         'keybindings.list.delete': 'Удалить выбранную задачу',
         'keybindings.list.newTask': 'Фокус ввода добавления задачи',
-        'keybindings.list.setStatus': 'Установить статус: Входящие / Следующие / Ожидание / Когда-нибудь / Выполнено / В архиве',
+        'keybindings.list.setStatus': 'Установить статус: Входящие / Следующие / Ожидание / Когда-нибудь / Выполнено / В архиве / Справочные материалы',
         'keybindings.list.toggleDetails': 'Переключить детали списка',
         'keybindings.list.toggleDensity': 'Переключить плотность',
         'tab.inbox': 'Входящие',

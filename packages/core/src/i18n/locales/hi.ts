@@ -324,7 +324,7 @@ export const hiOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'टॉगल हो गया',
         'keybindings.list.delete': 'चयनित कार्य हटाएँ',
         'keybindings.list.newTask': 'ऐड-टास्क इनपुट पर फोकस करें',
-        'keybindings.list.setStatus': 'स्थिति सेट करें: इनबॉक्स / अगला / इंतज़ार में / किसी दिन / हो गया / संग्रहीत',
+        'keybindings.list.setStatus': 'स्थिति सेट करें: इनबॉक्स / अगला / इंतज़ार में / किसी दिन / हो गया / संग्रहीत / संदर्भ सामग्री',
         'keybindings.list.toggleDetails': 'सूची विवरण टॉगल करें',
         'keybindings.list.toggleDensity': 'घनत्व टॉगल करें',
         'tab.inbox': 'इनबॉक्स',

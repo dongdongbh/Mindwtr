@@ -416,7 +416,7 @@ export const jaOverrides: Record<string, string> = {
         'keybindings.list.copyTitle': '選択中のタスクのタイトルをコピー',
         'keybindings.list.copyWithDescription': '選択中のタスクのタイトルと説明をコピー',
         'keybindings.list.newTask': 'タスク追加欄にフォーカスを移す',
-        'keybindings.list.setStatus': 'ステータスを変更：インボックス / 次のアクション / 連絡待ち / いつか / 完了 / アーカイブ',
+        'keybindings.list.setStatus': 'ステータスを変更：インボックス / 次のアクション / 連絡待ち / いつか / 完了 / アーカイブ / 資料',
         'keybindings.list.toggleDetails': 'リストの詳細表示を切り替え',
         'keybindings.list.toggleDensity': '表示密度を切り替え',
 

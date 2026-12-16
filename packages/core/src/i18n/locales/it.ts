@@ -525,7 +525,7 @@ export const itOverrides: Record<string, string> = {
     "keybindings.list.copyTitle": "Copia il titolo dell’attività selezionata",
     "keybindings.list.copyWithDescription": "Copia titolo e descrizione dell’attività selezionata",
         'keybindings.list.newTask': 'Focus sul campo aggiungi attività',
-        "keybindings.list.setStatus": "Imposta stato: Inbox / Prossimo passo / In attesa / Prima o poi / Completata / Archiviata",
+        "keybindings.list.setStatus": "Imposta stato: Inbox / Prossimo passo / In attesa / Prima o poi / Completata / Archiviata / Riferimento",
         'keybindings.list.toggleDetails': 'Mostra/nascondi dettagli elenco',
         'keybindings.list.toggleDensity': 'Cambia densità',
 

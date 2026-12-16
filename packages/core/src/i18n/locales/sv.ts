@@ -416,7 +416,7 @@ export const svOverrides: Record<string, string> = {
         'keybindings.list.copyTitle': 'Kopiera den markerade uppgiftens titel',
         'keybindings.list.copyWithDescription': 'Kopiera den markerade uppgiftens titel och beskrivning',
         'keybindings.list.newTask': 'Fokusera inmatningsfältet för ny uppgift',
-        'keybindings.list.setStatus': 'Ange status: Inkorg / Nästa / Väntar / Någon gång / Klar / Arkiverad',
+        'keybindings.list.setStatus': 'Ange status: Inkorg / Nästa / Väntar / Någon gång / Klar / Arkiverad / Referens',
         'keybindings.list.toggleDetails': 'Visa/dölj listdetaljer',
         'keybindings.list.toggleDensity': 'Växla densitet',
 

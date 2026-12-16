@@ -480,7 +480,7 @@ export const zhHans: Record<string, string> = {
         'keybindings.list.copyTitle': '复制选中任务的标题',
         'keybindings.list.copyWithDescription': '复制选中任务的标题和描述',
         'keybindings.list.newTask': '聚焦添加任务输入框',
-        'keybindings.list.setStatus': '设置状态：收集箱 / 下一步 / 等待中 / 将来 / 已完成 / 归档',
+        'keybindings.list.setStatus': '设置状态：收集箱 / 下一步 / 等待中 / 将来 / 已完成 / 归档 / 参考',
         'keybindings.list.toggleDetails': '切换详情显示',
         'keybindings.list.toggleDensity': '切换密度',
         'tab.inbox': '收集箱',

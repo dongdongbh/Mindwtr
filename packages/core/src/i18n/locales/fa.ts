@@ -416,7 +416,7 @@ export const faOverrides: Record<string, string> = {
         'keybindings.list.copyTitle': 'کپی عنوان کار انتخاب‌شده',
         'keybindings.list.copyWithDescription': 'کپی عنوان و توضیحات کار انتخاب‌شده',
         'keybindings.list.newTask': 'تمرکز روی ورودی افزودن کار',
-        'keybindings.list.setStatus': 'تنظیم وضعیت: صندوق ورودی / بعدی / در انتظار / یک روزی / انجام‌شده / بایگانی‌شده',
+        'keybindings.list.setStatus': 'تنظیم وضعیت: صندوق ورودی / بعدی / در انتظار / یک روزی / انجام‌شده / بایگانی‌شده / مرجع',
         'keybindings.list.toggleDetails': 'تغییر جزئیات فهرست',
         'keybindings.list.toggleDensity': 'تغییر تراکم',
 

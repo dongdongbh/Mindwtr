@@ -98,6 +98,7 @@ const STATUS_CHORD_MAP: Record<string, TaskStatus> = {
     s: 'someday',
     d: 'done',
     a: 'archived',
+    e: 'reference',
 };
 
 interface KeybindingContextType {

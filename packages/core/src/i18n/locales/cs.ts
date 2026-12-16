@@ -367,7 +367,7 @@ export const csOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Přepnout hotovo',
         'keybindings.list.delete': 'Smazat vybraný úkol',
         'keybindings.list.newTask': 'Zaměřit pole pro přidání úkolu',
-        'keybindings.list.setStatus': 'Nastavit stav: Schránka / Další / Čeká / Někdy / Hotovo / Archivováno',
+        'keybindings.list.setStatus': 'Nastavit stav: Schránka / Další / Čeká / Někdy / Hotovo / Archivováno / Referenční materiály',
         'keybindings.list.toggleDetails': 'Přepnout detaily seznamu',
         'keybindings.list.toggleDensity': 'Přepnout hustotu',
         'tab.menu': 'Nabídka',

@@ -408,7 +408,7 @@ export const huOverrides: Record<string, string> = {
     'keybindings.list.copyTitle': 'Kijelölt feladat címének másolása',
     'keybindings.list.copyWithDescription': 'Kijelölt feladat címének és leírásának másolása',
     'keybindings.list.newTask': 'Ugrás a feladat hozzáadása mezőre',
-    'keybindings.list.setStatus': 'Állapot beállítása: Beérkezett elemek / Következő / Másra vár / Ötlettár / Kész / Archiválva',
+    'keybindings.list.setStatus': 'Állapot beállítása: Beérkezett elemek / Következő / Másra vár / Ötlettár / Kész / Archiválva / Referencia',
     'keybindings.list.toggleDetails': 'Listarészletek be- és kikapcsolása',
     'keybindings.list.toggleDensity': 'Sűrűség be- és kikapcsolása',
     'tab.inbox': 'Beérkezett elemek',

@@ -408,7 +408,7 @@ export const esOverrides: Record<string, string> = {
 'keybindings.list.copyTitle': 'Copiar el título de la tarea seleccionada',
 'keybindings.list.copyWithDescription': 'Copiar el título y la descripción de la tarea seleccionada',
 'keybindings.list.newTask': "Activar campo para añadir tarea",
-'keybindings.list.setStatus': "Establecer estado: Bandeja / Siguiente / En espera / Algún día / Hecho / Archivada",
+'keybindings.list.setStatus': "Establecer estado: Bandeja / Siguiente / En espera / Algún día / Hecho / Archivada / Referencia",
 'keybindings.list.toggleDetails': "Mostrar/Ocultar detalles",
 'keybindings.list.toggleDensity': "Cambiar densidad",
 'tab.inbox': "Bandeja",

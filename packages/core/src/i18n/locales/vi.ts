@@ -386,7 +386,7 @@ export const viOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Bật/tắt hoàn thành',
         'keybindings.list.delete': 'Xóa nhiệm vụ đã chọn',
         'keybindings.list.newTask': 'Tập trung ô nhập nhiệm vụ',
-        'keybindings.list.setStatus': 'Đặt trạng thái: Hộp thư đến / Tiếp theo / Đang chờ / Tương lai / Hoàn thành / Đã lưu trữ',
+        'keybindings.list.setStatus': 'Đặt trạng thái: Hộp thư đến / Tiếp theo / Đang chờ / Tương lai / Hoàn thành / Đã lưu trữ / Tham khảo',
         'keybindings.list.toggleDetails': 'Bật/tắt chi tiết danh sách',
         'keybindings.list.toggleDensity': 'Bật/tắt mật độ',
 

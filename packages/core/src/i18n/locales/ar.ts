@@ -309,7 +309,7 @@ export const arOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'تبديل حالة الإنجاز',
         'keybindings.list.delete': 'حذف المهمة المحددة',
         'keybindings.list.newTask': 'التركيز على إدخال المهمة الإضافية',
-        'keybindings.list.setStatus': 'تعيين الحالة: البريد الوارد / التالي / منتظر / يوما ما / منتهي / مؤرشف',
+        'keybindings.list.setStatus': 'تعيين الحالة: البريد الوارد / التالي / منتظر / يوما ما / منتهي / مؤرشف / مرجع',
         'keybindings.list.toggleDetails': 'تبديل تفاصيل القائمة',
         'keybindings.list.toggleDensity': 'تبديل الكثافة',
         'tab.inbox': 'البريد الوارد',

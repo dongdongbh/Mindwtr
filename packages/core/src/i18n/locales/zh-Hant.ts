@@ -480,7 +480,7 @@ export const zhHant: Record<string, string> = {
         'keybindings.list.copyTitle': '複製選中任務的標題',
         'keybindings.list.copyWithDescription': '複製選中任務的標題和描述',
         'keybindings.list.newTask': '聚焦添加任務輸入框',
-        'keybindings.list.setStatus': '設定狀態：收集箱 / 下一步 / 等待中 / 將來 / 已完成 / 已封存',
+        'keybindings.list.setStatus': '設定狀態：收集箱 / 下一步 / 等待中 / 將來 / 已完成 / 已封存 / 參考',
         'keybindings.list.toggleDetails': '切換詳情顯示',
         'keybindings.list.toggleDensity': '切換密度',
         'tab.inbox': '收集箱',

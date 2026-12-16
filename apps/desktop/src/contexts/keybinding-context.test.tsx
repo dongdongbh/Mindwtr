@@ -72,7 +72,7 @@ const shortcutRuntimeCases = [
     shortcutLabel: shortcutCase.label,
 })));
 
-const DummyList = ({ focusAddInput, openSelected, setStatusSelected }: { focusAddInput?: () => boolean; openSelected?: () => void; setStatusSelected?: (status: string) => void } = {}) => {
+const DummyList = ({ focusAddInput, openSelected, setStatusSelected, editSelected, toggleDoneSelected }: { focusAddInput?: () => boolean; openSelected?: () => void; setStatusSelected?: (status: string) => void; editSelected?: () => void; toggleDoneSelected?: () => void } = {}) => {
     const { registerTaskListScope } = useKeybindings();
     const [selectedIndex, setSelectedIndex] = useState(0);
     const ids = ['1', '2'];
@@ -95,15 +95,15 @@ const DummyList = ({ focusAddInput, openSelected, setStatusSelected }: { focusAd
             selectPrev,
             selectFirst,
             selectLast,
-            editSelected: vi.fn(),
+            editSelected: editSelected ?? vi.fn(),
             openSelected,
-            toggleDoneSelected: vi.fn(),
+            toggleDoneSelected: toggleDoneSelected ?? vi.fn(),
             deleteSelected: vi.fn(),
             setStatusSelected,
             focusAddInput,
         });
         return () => registerTaskListScope(null);
-    }, [focusAddInput, openSelected, registerTaskListScope, selectNext, selectPrev, selectFirst, selectLast, setStatusSelected]);
+    }, [editSelected, focusAddInput, openSelected, registerTaskListScope, selectNext, selectPrev, selectFirst, selectLast, setStatusSelected, toggleDoneSelected]);
 
     return (
         <div>
@@ -1464,6 +1464,35 @@ describe('KeybindingProvider (vim)', () => {
 
         expect(setStatusSelected).toHaveBeenCalledTimes(1);
         expect(setStatusSelected).toHaveBeenCalledWith('next');
+    });
+
+    it.each(['vim', 'emacs', 'standard'] as const)('sends the task to Reference with s then e in %s style, without editing or completing it (#1302)', (style) => {
+        const setStatusSelected = vi.fn();
+        const editSelected = vi.fn();
+        const toggleDoneSelected = vi.fn();
+        useTaskStore.setState((state) => ({
+            settings: {
+                ...state.settings,
+                keybindingStyle: style,
+            },
+        }));
+
+        render(
+            <LanguageProvider>
+                <KeybindingProvider currentView="inbox" onNavigate={vi.fn()}>
+                    <DummyList setStatusSelected={setStatusSelected} editSelected={editSelected} toggleDoneSelected={toggleDoneSelected} />
+                </KeybindingProvider>
+            </LanguageProvider>
+        );
+
+        (document.activeElement as HTMLElement | null)?.blur?.();
+        fireEvent.keyDown(window, { key: 's' });
+        fireEvent.keyDown(window, { key: 'e' });
+
+        expect(setStatusSelected).toHaveBeenCalledTimes(1);
+        expect(setStatusSelected).toHaveBeenCalledWith('reference');
+        expect(editSelected).not.toHaveBeenCalled();
+        expect(toggleDoneSelected).not.toHaveBeenCalled();
     });
 
     it('finishes the status chord with a as archived instead of opening quick add', () => {

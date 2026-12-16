@@ -360,7 +360,7 @@ export const frOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': 'Marquer comme terminé/non terminé',
         'keybindings.list.delete': 'Supprimer la tâche sélectionnée',
         'keybindings.list.newTask': 'Commencer la saisie d’une tâche supplémentaire',
-        'keybindings.list.setStatus': 'Définir le statut : Boîte de réception / Prochaine action / En attente / Un jour / Terminé / Archivé',
+        'keybindings.list.setStatus': 'Définir le statut : Boîte de réception / Prochaine action / En attente / Un jour / Terminé / Archivé / Référence',
         'keybindings.list.toggleDetails': 'Afficher/masquer les détails de la liste',
         'keybindings.list.toggleDensity': 'Changer la densité d’affichage',
 

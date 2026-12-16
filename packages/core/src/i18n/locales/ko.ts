@@ -443,7 +443,7 @@ export const koOverrides: Record<string, string> = {
         'keybindings.list.toggleDone': '완료 토글',
         'keybindings.list.delete': '선택한 할 일 삭제',
         'keybindings.list.newTask': '새 할 일 입력란으로 이동',
-        'keybindings.list.setStatus': '상태 설정: 수집함 / 다음 / 대기 중 / 언젠가 / 완료 / 보관됨',
+        'keybindings.list.setStatus': '상태 설정: 수집함 / 다음 / 대기 중 / 언젠가 / 완료 / 보관됨 / 참조',
         'keybindings.list.toggleDetails': '목록 세부정보 전환',
         'keybindings.list.toggleDensity': '보기 방식 전환',
 

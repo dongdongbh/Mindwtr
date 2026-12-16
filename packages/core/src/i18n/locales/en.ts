@@ -412,7 +412,7 @@ export const en: Record<string, string> = {
         'keybindings.list.copyTitle': 'Copy selected task title',
         'keybindings.list.copyWithDescription': 'Copy selected task title and description',
         'keybindings.list.newTask': 'Focus add-task input',
-        'keybindings.list.setStatus': 'Set status: Inbox / Next / Waiting / Someday / Done / Archived',
+        'keybindings.list.setStatus': 'Set status: Inbox / Next / Waiting / Someday / Done / Archived / Reference',
         'keybindings.list.toggleDetails': 'Toggle list details',
         'keybindings.list.toggleDensity': 'Toggle density',
 
