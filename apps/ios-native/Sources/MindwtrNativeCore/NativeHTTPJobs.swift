@@ -28,8 +28,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     private var invalidated = false
     private var wake: (() -> Void)?
     private var report: ((String, [String: String]) -> Void)?
-    private var lastUnansweredReport: TimeInterval?
-    private var suppressedUnanswered = 0
+    private var lastUnansweredReports: [String: TimeInterval] = [:]
+    private var suppressedUnanswered: [String: Int] = [:]
     private var byteLimit = NativeHTTPJobs.maximumBytes
     private var responseLimit = NativeHTTPJobs.maximumBytes
     private var localHTTPLogged = false
@@ -186,7 +186,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
                       userAgent: request.value(forHTTPHeaderField: "User-Agent"), task: task)
         jobs[id] = job
         taskIDs[task.taskIdentifier] = id
-        if startNow { job.resumedAt = ProcessInfo.processInfo.systemUptime } else { waiting.append(id) }
+        job.resumedAt = ProcessInfo.processInfo.systemUptime
+        if !startNow { waiting.append(id) }
         let firstLocalHTTP = url.scheme?.lowercased() == "http" && !localHTTPLogged
         if firstLocalHTTP { localHTTPLogged = true }
         let reporter = report
@@ -199,10 +200,12 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
 
     func abort(_ id: String) {
         condition.lock(); let job = jobs[id]; job?.cancelled = true; job?.responseTooLarge = false
-        let dequeued = dequeue([id]), callback = dequeued.isEmpty ? nil : wake
+        let queued = waiting.contains(id) ? job.flatMap { unansweredSummary($0, outcome: "cancelled", queued: true) } : nil
+        let dequeued = dequeue([id]), callback = dequeued.isEmpty ? nil : wake, reporter = report
         condition.unlock()
         settleDequeued(dequeued); callback?()
         if dequeued.isEmpty { job?.task.cancel() }
+        if let queued { reporter?("unanswered", queued) }
     }
 
     private func dequeue(_ ids: [String]) -> [Job] {
@@ -345,7 +348,35 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let callback = wake, reporter = report
         condition.broadcast(); condition.unlock()
         registry.remove(job.registryID); callback?()
-        if let unanswered { reporter?("unanswered", unanswered) }
+        if let unanswered, let reporter { Self.deliver(unanswered, host: job.origin.host, to: reporter) }
+    }
+
+    private static func deliver(_ summary: [String: String], host: String?, to reporter: @escaping (String, [String: String]) -> Void) {
+        guard summary["phase"] == "none", let host = host?.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), !host.isEmpty else {
+            reporter("unanswered", summary)
+            return
+        }
+        DispatchQueue.global(qos: .utility).async {
+            var resolved = summary
+            if let address = lookupAddress(host) {
+                let kind = addressClass(address)
+                resolved["phase"] = "connect"; resolved["family"] = kind.family; resolved["privateAddress"] = kind.privateAddress
+            } else {
+                resolved["phase"] = "dns"
+            }
+            reporter("unanswered", resolved)
+        }
+    }
+
+    private static func lookupAddress(_ host: String) -> String? {
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_STREAM
+        var list: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &list) == 0, let first = list else { return nil }
+        defer { freeaddrinfo(list) }
+        var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+        guard getnameinfo(first.pointee.ai_addr, first.pointee.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0 else { return nil }
+        return name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
@@ -362,18 +393,19 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         }
     }
 
-    private func unansweredSummary(_ job: Job, outcome: String) -> [String: String]? {
+    private func unansweredSummary(_ job: Job, outcome: String, queued: Bool = false) -> [String: String]? {
         let now = ProcessInfo.processInfo.systemUptime
-        if let last = lastUnansweredReport, now - last < Self.unansweredReportInterval {
-            suppressedUnanswered += 1
+        var summary = Self.pathSummary(queued ? nil : job.metrics?.transactionMetrics.last, path: Self.pathMonitor.currentPath)
+        if queued { summary["phase"] = "queued" }
+        let kind = (summary["phase"] ?? "") + "/" + outcome
+        if let last = lastUnansweredReports[kind], now - last < Self.unansweredReportInterval {
+            suppressedUnanswered[kind, default: 0] += 1
             return nil
         }
-        lastUnansweredReport = now
-        var summary = Self.pathSummary(job.metrics?.transactionMetrics.last, path: Self.pathMonitor.currentPath)
+        lastUnansweredReports[kind] = now
         summary["elapsedMs"] = String(min(9_999_999, max(0, Int(((now - job.resumedAt) * 1000).rounded()))))
         summary["outcome"] = outcome
-        summary["suppressed"] = String(suppressedUnanswered)
-        suppressedUnanswered = 0
+        summary["suppressed"] = String(suppressedUnanswered.removeValue(forKey: kind) ?? 0)
         return summary
     }
 

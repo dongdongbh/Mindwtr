@@ -88,7 +88,7 @@ final class NativeHTTPJobsPathTests: XCTestCase {
         XCTAssertEqual(answered["error"] as? String, "Request cancelled")
     }
 
-    func testHTTPSRequestWhoseHandshakeNeverFinishesReportsNoConnection() async throws {
+    func testHTTPSRequestWhoseHandshakeNeverFinishesReportsTheLookedUpAddressClass() async throws {
         let listener = try SilentListener(), reports = HTTPReports()
         let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
         defer { jobs.shutdown() }
@@ -97,11 +97,24 @@ final class NativeHTTPJobsPathTests: XCTestCase {
         try await Task.sleep(nanoseconds: 300_000_000)
         jobs.abort(id)
         let fields = try await reported(reports)[0]
-        XCTAssertEqual(fields["phase"], "none")
-        XCTAssertEqual(fields["family"], "none")
-        XCTAssertEqual(fields["privateAddress"], "unknown")
+        XCTAssertEqual(fields["phase"], "connect")
+        XCTAssertEqual(fields["family"], "ipv4")
+        XCTAssertEqual(fields["privateAddress"], "true")
         XCTAssertEqual(fields["outcome"], "cancelled")
         XCTAssertEqual(reports.all.map(\.event), ["unanswered"])
+    }
+
+    func testAnUnresolvableNameReportsTheDNSPhase() async throws {
+        let reports = HTTPReports()
+        let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
+        defer { jobs.shutdown() }
+        jobs.setReport { reports.add($0, $1) }
+        _ = try jobs.submit(request("https://mindwtr-\(UUID().uuidString.lowercased()).invalid/v1/data"))
+        let fields = try await reported(reports)[0]
+        XCTAssertEqual(fields["phase"], "dns")
+        XCTAssertEqual(fields["family"], "none")
+        XCTAssertEqual(fields["privateAddress"], "unknown")
+        XCTAssertEqual(fields["outcome"], "failed")
     }
 
     func testABlockOfUnansweredRequestsWritesOneReport() async throws {
@@ -122,9 +135,10 @@ final class NativeHTTPJobsPathTests: XCTestCase {
     }
 
     func testAThirdRequestWaitsForASlotAndCanBeCancelledWhileWaiting() async throws {
-        let listener = try SilentListener()
+        let listener = try SilentListener(), reports = HTTPReports()
         let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests())
         defer { jobs.shutdown() }
+        jobs.setReport { reports.add($0, $1) }
         let url = "http://127.0.0.1:\(listener.port)/v1/data"
         _ = try jobs.submit(request(url)); _ = try jobs.submit(request(url))
         let waiting = try jobs.submit(request(url))
@@ -132,6 +146,9 @@ final class NativeHTTPJobsPathTests: XCTestCase {
         let answered = try await answer(jobs)
         XCTAssertEqual(answered["id"] as? String, waiting)
         XCTAssertEqual(answered["error"] as? String, "Request cancelled")
+        let queued = try await reported(reports)[0]
+        XCTAssertEqual(queued["phase"], "queued")
+        XCTAssertEqual(queued["outcome"], "cancelled")
         _ = try jobs.submit(request(url))
         XCTAssertEqual(jobs.counters.jobs, 3)
         jobs.cancelAndDrain()

@@ -458,7 +458,7 @@ const diagnosticsFileLog = createDiagnosticsLog({
 const feedbackDiagnosticsBuffer = createFeedbackDiagnosticsBuffer();
 
 const NATIVE_HTTP_UNANSWERED_FIELDS: Record<string, readonly string[] | 'count'> = {
-    phase: ['none', 'dns', 'connect', 'tls', 'sent'],
+    phase: ['none', 'queued', 'dns', 'connect', 'tls', 'sent'],
     interface: ['wifi', 'cellular', 'wired', 'other', 'none'],
     pathStatus: ['satisfied', 'unsatisfied', 'requires-connection', 'unknown'],
     expensive: ['true', 'false'],
