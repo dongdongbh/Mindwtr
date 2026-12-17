@@ -1109,9 +1109,10 @@ private struct FocusSurface: View {
                         }
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 40)
                     }
-                    ForEach(sections.indices, id: \.self) { index in
+                    ForEach(Array(zip(sections.indices, sections.map { $0.text("key") })), id: \.1) { sectionEntry in
+                        let index = sectionEntry.0
                         let section = sections[index]
-                        let key = section.text("key")
+                        let key = sectionEntry.1
                         focusSectionHeader(key: key, title: section.text("title"), count: section.number("total"), first: index == 0, countLabel: section.text("countLabel"))
                         if !section.text("hiddenByAreaLabel").isEmpty {
                             Text(section.text("hiddenByAreaLabel")).rnFont(12).foregroundStyle(palette.secondary)
