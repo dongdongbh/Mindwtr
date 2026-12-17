@@ -7305,6 +7305,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(assignment.value as? String, "  Task117 Inline Person  ")
         let create = app.buttons["task-assignedTo-create"]
         boardEnabled(create)
+        waitAboveKeyboard(app, create)
         XCTAssertEqual(create.label, "New Person: Task117 Inline Person")
         XCTAssertGreaterThanOrEqual(create.frame.height, 43.99)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -9987,16 +9988,21 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func captureClose(_ app: XCUIApplication) {
-        let keyboard = app.keyboards.firstMatch, save = app.buttons["capture-save"]
-        if keyboard.exists, save.exists {
-            func settled() -> Bool {
-                !keyboard.exists || (keyboard.frame.minY < app.frame.maxY && save.frame.maxY <= keyboard.frame.minY)
-            }
-            let deadline = Date().addingTimeInterval(10)
-            while !settled(), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
-            XCTAssertTrue(settled(), "Add Task sits above the keyboard again after typing, so Close is tapped where it is drawn")
-        }
+        let save = app.buttons["capture-save"]
+        if app.keyboards.firstMatch.exists, save.exists { waitAboveKeyboard(app, save, keyboardRequired: false) }
         boardTap(app, "capture-close")
+    }
+
+    private func waitAboveKeyboard(_ app: XCUIApplication, _ element: XCUIElement, keyboardRequired: Bool = true) {
+        let keyboard = app.keyboards.firstMatch
+        func settled() -> Bool {
+            guard keyboard.exists else { return !keyboardRequired }
+            return keyboard.frame.minY < app.frame.maxY && element.frame.maxY <= keyboard.frame.minY
+        }
+        let deadline = Date().addingTimeInterval(10)
+        while !settled(), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+        XCTAssertTrue(settled(), "\(element.identifier) sits above the keyboard again after typing, so it is read and tapped where it is drawn")
+        waitForFrameToSettle(element)
     }
 
     private func boardTap(_ app: XCUIApplication, _ id: String) {
@@ -23730,7 +23736,7 @@ final class FoundationUITests: XCTestCase {
         openTask("task112-waiting", title: "Task112 Waiting")
         let input = assignment(); XCTAssertEqual(input.label, "Assigned To"); XCTAssertFalse((input.placeholderValue ?? "").isEmpty); input.tap(); input.typeText("Person112 A")
         let choice = app.buttons["task-assignedTo-suggestion-Person112 Ada"]
-        boardEnabled(choice); choice.tap()
+        boardEnabled(choice); waitAboveKeyboard(app, choice); choice.tap()
         XCTAssertEqual(input.value as? String, "Person112 Ada")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "Choosing a Person keeps the field focused")
         closeAssignmentSheet()
