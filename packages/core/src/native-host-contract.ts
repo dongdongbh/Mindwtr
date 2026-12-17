@@ -1546,7 +1546,7 @@ export function createNativeHostContract(options: {
             groupCompletedTasksLast: options.groupCompletedTasksLast,
             hasReorderTargets: model.sections.length > 1 || model.items.some((item) => item.type === 'section'
                 ? item.collapsed && !item.synthetic && item.count > 0
-                : item.task.status !== 'reference' && !(options.groupCompletedTasksLast && item.task.status === 'done')),
+                : item.task.status !== 'reference' && !(options.groupCompletedTasksLast && isTaskFinished(item.task))),
             metadata: getProjectDetailsPresentation(project, {
                 isArchivedProject: project.status === 'archived',
                 areaName: area?.name || tFallback(translate, 'projects.noArea', 'No Area'),

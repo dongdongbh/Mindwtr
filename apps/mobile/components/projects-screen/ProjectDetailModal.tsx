@@ -1,5 +1,5 @@
 import React from 'react';
-import { AREA_PRESET_COLORS, DEFAULT_PROJECT_COLOR, getProjectToSectionEligibility, isAttachmentKeptWithoutFile, isGettingStartedProject } from '@mindwtr/core';
+import { AREA_PRESET_COLORS, DEFAULT_PROJECT_COLOR, getProjectToSectionEligibility, isAttachmentKeptWithoutFile, isGettingStartedProject, isTaskFinished } from '@mindwtr/core';
 import { GettingStartedActions, type GettingStartedAction } from '../GettingStartedActions';
 import {
     Alert,
@@ -860,7 +860,7 @@ export function ProjectDetailModal({
     const hasProjectTaskOrderTargets = Boolean(
         selectedProjectSections.length > 1
         || (selectedProjectTasks ?? []).some((task) => (
-            !task.deletedAt && (taskListOptions.includeDone || task.status !== 'done')
+            !task.deletedAt && (taskListOptions.includeDone || !isTaskFinished(task))
         ))
     );
     const openProjectQuickAdd = React.useCallback((sectionId?: string) => {

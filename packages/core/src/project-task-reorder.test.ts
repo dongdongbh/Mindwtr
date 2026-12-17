@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildProjectTaskListModel } from './project-task-list-model';
 import { buildProjectTaskReorderGroups, buildProjectTaskReorderModel, flattenProjectReorderGroups, planProjectTaskOrderMove, resolveProjectReorderDropPlan } from './project-task-reorder';
+import { isTaskFinished } from './task-status';
 import type { Project, Section, Task } from './types';
 
 const stamp = '2026-09-01T00:00:00.000Z';
@@ -25,7 +26,7 @@ describe('shared Project reorder model', () => {
         const args = input();
         const model = buildProjectTaskListModel(args);
         const reorderItems = model.items.filter((item) => item.type === 'section'
-            ? item.synthetic !== 'completed' : item.task.status !== 'done');
+            ? item.synthetic !== 'completed' : !isTaskFinished(item.task));
         const expected = flattenProjectReorderGroups(buildProjectTaskReorderGroups(reorderItems, { includeEmptySections: true }));
         const actual = buildProjectTaskReorderModel(args);
         expect(actual.items).toEqual(expected);
@@ -41,6 +42,15 @@ describe('shared Project reorder model', () => {
         const archived = buildProjectTaskReorderModel(input({ project: { ...project, status: 'archived' },
             sections: [], allSections: [section('s1', 0)], groupCompletedTasksLast: false }));
         expect(archived.items.some((item) => item.type === 'task' && item.task.id === 'done')).toBe(true);
+    });
+
+    it('leaves shown cancelled and archived tasks out of a parallel project reorder, like done tasks (#1691)', () => {
+        const finished = [task('cancelled', { status: 'archived', cancelledAt: stamp }), task('archived', { status: 'archived' })];
+        for (const sections of [[], [section('s1', 0)]]) {
+            const model = buildProjectTaskReorderModel(input({ sections, allSections: sections,
+                tasks: [task('open', { sectionId: sections[0]?.id }), ...finished] }));
+            expect(model.items.flatMap((item) => item.type === 'task' ? [item.task.id] : [])).toEqual(['open']);
+        }
     });
 
     it('keeps no-header tasks unsectioned and resolves a cross-section drop', () => {

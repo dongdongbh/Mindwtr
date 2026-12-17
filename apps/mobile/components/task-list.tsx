@@ -37,6 +37,7 @@ import {
   TASK_LIST_GROUP_OPTIONS,
   getBulkMoveStatusOptions,
   getTaskListRemoveTagPickerText,
+  isTaskFinished,
   type StatusListKind,
 } from '@mindwtr/core';
 
@@ -839,7 +840,7 @@ function TaskListComponent({
   const projectReorderGroups = useMemo<ProjectTaskReorderGroup<Task>[]>(() => {
     if (!canUseProjectReorder) return [];
     const reorderItems = shouldGroupCompletedTasks
-      ? listItems.filter((item) => (item.type === 'section' ? item.synthetic !== 'completed' : item.task.status !== 'done'))
+      ? listItems.filter((item) => (item.type === 'section' ? item.synthetic !== 'completed' : !isTaskFinished(item.task)))
       : listItems;
     return buildProjectTaskReorderGroups<Task>(reorderItems, { includeEmptySections: projectSections.length > 0 });
   }, [canUseProjectReorder, listItems, projectSections.length, shouldGroupCompletedTasks]);

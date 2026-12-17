@@ -1510,6 +1510,38 @@ describe('TaskList', () => {
   });
 
 
+  it('leaves shown cancelled tasks out of project reorder, like done tasks (#1691)', async () => {
+    const tasks = [
+      makeTask('open', 'Open task', { order: 0 }),
+      makeTask('done', 'Done task', { status: 'done', order: 1 }),
+      makeTask('cancelled', 'Cancelled task', { status: 'archived', cancelledAt: '2026-09-02T10:00:00.000Z', order: 2 }),
+    ];
+    const render = (reorderMode: boolean) => (
+      <TaskList
+        project={{ id: project.id, enableReorder: true, reorderMode, includeArchived: true, includeDone: true, groupCompletedTasksLast: true }}
+        showHeader={false}
+        statusFilter="all"
+        taskSource={tasks}
+        title={project.title}
+      />
+    );
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(render(false)); });
+    const completedToggle = tree.root.find((node) => String(node.type) === 'TouchableOpacity'
+      && node.props.accessibilityState?.expanded === false && !node.props.testID);
+    await act(async () => { completedToggle.props.onPress(); });
+    const listData = flatListPropsSpy.mock.calls.at(-1)?.[0].data as Array<{ type: string; task?: { id: string } }>;
+    expect(listData.flatMap((item) => item.type === 'task' ? [item.task!.id] : [])).toEqual(['open', 'cancelled', 'done']);
+
+    await act(async () => { tree.update(render(true)); });
+    const draggableList = tree.root.findByType('DraggableFlatList' as unknown as React.ElementType);
+    expect(draggableList.props.data.map((item: { key: string }) => item.key)).toEqual(['task:open']);
+
+    act(() => {
+      tree.unmount();
+    });
+  });
+
   it('returns the normal list to the reorder viewport region on exit', async () => {
     const longTaskList = Array.from({ length: 30 }, (_, index) => makeTask(
       `task-${index}`,

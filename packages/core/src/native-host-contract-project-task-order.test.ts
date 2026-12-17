@@ -113,6 +113,14 @@ describe('native Project task order read', () => {
         const completedOnly = read();
         if (!completedOnly.ok) throw new Error(completedOnly.error.code);
         expect(completedOnly.value.controls.hasReorderTargets).toBe(false);
+        useTaskStore.setState({ _allTasks: [task('cancelled', { status: 'archived', cancelledAt: stamp })] });
+        const cancelledOnly = read();
+        if (!cancelledOnly.ok) throw new Error(cancelledOnly.error.code);
+        expect(cancelledOnly.value.items).toMatchObject([{ type: 'section' }, { type: 'task', row: { id: 'cancelled' } }]);
+        expect(cancelledOnly.value.controls.hasReorderTargets).toBe(false);
+        const orderView = host.getProjectTaskOrderView({ projectId: 'p', showCompleted: true, filters: {}, offset: 0, limit: 10 });
+        if (!orderView.ok) throw new Error(orderView.error.code);
+        expect(orderView.value).toMatchObject({ total: 0, canReorder: false });
         useTaskStore.setState({ _allSections: [section('s1', 0), section('s2', 1)] });
         const emptySections = read();
         if (!emptySections.ok) throw new Error(emptySections.error.code);
