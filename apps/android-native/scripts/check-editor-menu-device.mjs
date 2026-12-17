@@ -362,13 +362,13 @@ try {
     await formTab();
     for (const item of names.items) {
         await hideKeyboard();
-        const { node: add } = await formControl((nodes) => tagged(nodes, 'checklist-add-item'), 'checklist Add item');
-        const empty = (nodes) => nodes.find((node) => (node['resource-id'] ?? '').endsWith('checklist-item-input') && node.text === '');
-        const nodes = await tapExpecting(add, (current) => Boolean(empty(current)), 'a new empty checklist item');
-        await device.focusAtEnd(empty(nodes));
+        const { node: add } = await formControl((nodes) => tagged(nodes, 'view-checklist-add'), 'checklist + Add Item line');
+        await device.focusAtEnd(add);
         requireAppFront();
         sh(`input text ${item}`);
-        await waitFor(`the item ${item}`, (current) => current.some((node) => (node['resource-id'] ?? '').endsWith('checklist-item-input') && node.text === item), 15_000);
+        await waitFor(`${item} in the add line`, (current) => tagged(current, 'view-checklist-add')?.text === item, 15_000);
+        sh('input keyevent KEYCODE_ENTER');
+        await waitFor(`the item ${item}`, (current) => Boolean(withDescription(current, item)) && tagged(current, 'view-checklist-add')?.text === '', 15_000);
     }
     await hideKeyboard();
     await save(inProject(names.plain), 'the checklist saved');
