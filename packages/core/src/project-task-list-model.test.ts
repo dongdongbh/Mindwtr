@@ -169,6 +169,21 @@ describe('project task list model', () => {
         ]);
     });
 
+    it('names the Completed group Completed / Cancelled while it holds a cancelled task (#1691)', () => {
+        const base = fixture.tasks.find((task) => task.projectId === 'p-live' && task.status === 'next')!;
+        const words: Record<string, string> = { 'list.done': 'Completed', 'task.cancelled': 'Cancelled' };
+        const completedTitle = (tasks: Task[]) => buildLikeMobile(scenario('live-show-completed'), {
+            sections: [], allSections: [], tasks, visibleTasks: [], t: (key) => words[key] ?? key,
+        }).model.items.find((item) => item.type === 'section' && item.synthetic === 'completed');
+        const open = { ...base, id: 'open', sectionId: undefined };
+        const done = { ...base, id: 'done', status: 'done' as const, sectionId: undefined, completedAt: '2026-10-20' };
+        const cancelled = { ...base, id: 'cancelled', status: 'archived' as const, sectionId: undefined, cancelledAt: '2026-10-21T00:00:00.000Z' };
+        const archived = { ...base, id: 'archived', status: 'archived' as const, sectionId: undefined };
+        expect(completedTitle([open, done, cancelled])).toMatchObject({ title: 'Completed / Cancelled', count: 2 });
+        expect(completedTitle([open, cancelled])).toMatchObject({ title: 'Completed / Cancelled', count: 1 });
+        expect(completedTitle([open, done, archived])).toMatchObject({ title: 'Completed', count: 2 });
+    });
+
     it.each([
         ['default', ['ref-z', 'ref-a', 'ref-m']],
         ['title', ['ref-a', 'ref-m', 'ref-z']],

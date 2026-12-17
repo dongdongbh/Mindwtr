@@ -694,6 +694,39 @@ describe('ProjectWorkspace Select mode', () => {
         ]);
     });
 
+    it('names the Completed group with Cancelled while it holds a cancelled task (#1691)', () => {
+        const cancelledAt = '2026-05-12T09:00:00.000Z';
+        const withCancelled = renderWorkspace({
+            showCompletedTasks: true,
+            allTasks: [
+                task('done-1', 'Finished', { status: 'done', completedAt: '2026-05-12T10:00:00.000Z' }),
+                task('cancelled-1', 'Dropped', { status: 'archived', cancelledAt }),
+            ],
+        });
+        const completedLabel = withCancelled.container.querySelector('[data-project-completed-toggle]')?.textContent ?? '';
+        expect(completedLabel).toBe('Done / Cancelled2');
+        withCancelled.unmount();
+
+        const doneOnly = renderWorkspace({
+            showCompletedTasks: true,
+            allTasks: [task('done-1', 'Finished', { status: 'done', completedAt: '2026-05-12T10:00:00.000Z' })],
+        });
+        expect(doneOnly.container.querySelector('[data-project-completed-toggle]')?.textContent).toBe('Done1');
+    });
+
+    it('counts cancelled tasks beside Show completed (#1691)', () => {
+        const { getByRole } = renderWorkspace({
+            showCompletedTasks: false,
+            allTasks: [
+                task('open-1', 'Open'),
+                task('cancelled-1', 'Dropped', { status: 'archived', cancelledAt: '2026-05-12T09:00:00.000Z' }),
+                task('cancelled-2', 'Dropped too', { status: 'archived', cancelledAt: '2026-05-12T10:00:00.000Z' }),
+            ],
+        });
+        fireEvent.click(getByRole('button', { name: 'More options: Tasks' }));
+        expect(getByRole('menuitemcheckbox', { name: /Show completed/ })).toHaveTextContent(/2$/);
+    });
+
     it.each([
         ['title', ['alpha-old', 'alpha-new', 'zulu']],
         ['due', ['alpha-new', 'alpha-old', 'zulu']],

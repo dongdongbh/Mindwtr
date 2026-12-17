@@ -11,6 +11,7 @@ import { Attachment,
     getProjectToSectionEligibility,
     getSequentialProjectTaskCues,
     getProjectFlowMode,
+    getProjectCompletedGroupTitle,
     isTaskFinished,
     isTaskCompleted,
     type BulkOrganizeTaskUpdateInput,
@@ -1458,7 +1459,7 @@ export function ProjectWorkspace({
 
     const renderCompletedTaskGroup = () => {
         if (completedProjectTasks.length === 0) return null;
-        const completedLabel = resolveText('list.done', resolveText('status.done', 'Completed'));
+        const completedLabel = getProjectCompletedGroupTitle(completedProjectTasks, t);
         const renderCompletedTasks = selectionMode ? renderSelectableTasks : renderStaticTasks;
 
         return (
@@ -1860,7 +1861,7 @@ export function ProjectWorkspace({
     );
 
     const visibleAttachments = (selectedProject?.attachments || []).filter((attachment) => !attachment.deletedAt);
-    const completedProjectTaskCount = projectAllTasks.filter((task) => task.status === 'done').length;
+    const completedProjectTaskCount = projectAllTasks.filter((task) => isTaskFinished(task)).length;
     const projectProgress = (() => {
         if (!selectedProjectId) return null;
         if (isArchivedProject) {
