@@ -39,9 +39,16 @@ class ChecklistDragTest {
         assertEquals(97, checklistDropIndex(centers, 5870f))
         assertEquals(99, checklistDropIndex(centers, 9000f))
         assertNull(checklistDropIndex(emptyList(), 400f))
-        assertEquals(0f, checklistEdgeScroll(450f, 200f, 800f, 72f))
-        assertTrue(checklistEdgeScroll(205f, 200f, 800f, 72f) < 0)
-        assertTrue(checklistEdgeScroll(795f, 200f, 800f, 72f) > 0)
+        assertEquals(0f, checklistEdgeScroll(450f, 200f, 800f, 72f, 0f, 6000f))
+        assertTrue(checklistEdgeScroll(205f, 200f, 800f, 72f, 0f, 6000f) < 0)
+        assertTrue(checklistEdgeScroll(795f, 200f, 800f, 72f, 0f, 6000f) > 0)
+    }
+
+    @Test fun edgeScrollingStopsOnceTheChecklistsOwnEndIsOnScreen() {
+        assertEquals(0f, checklistEdgeScroll(795f, 200f, 800f, 72f, 300f, 800f), 0.001f)
+        assertEquals(5f, checklistEdgeScroll(795f, 200f, 800f, 72f, 300f, 805f), 0.001f)
+        assertEquals(0f, checklistEdgeScroll(205f, 200f, 800f, 72f, 200f, 900f), 0.001f)
+        assertEquals(-3f, checklistEdgeScroll(205f, 200f, 800f, 72f, 197f, 900f), 0.001f)
     }
 
     @Test fun neighboursBetweenTheDraggedRowAndItsSlotShiftByOneRow() {

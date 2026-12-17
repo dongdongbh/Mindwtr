@@ -470,7 +470,9 @@ fun ChecklistField(model: InboxViewModel, editor: TaskEditor, locked: Boolean, d
         if (dragRow == null) return@LaunchedEffect
         while (dragRow != null && droppedOrder == null) {
             latestScroll?.let { adapter ->
-                adapter.state.scrollBy(checklistEdgeScroll(dragPointer, adapter.viewport.top, adapter.viewport.bottom, edge))
+                val measured = rows.mapNotNull { frames[it.identity] }
+                adapter.state.scrollBy(checklistEdgeScroll(dragPointer, adapter.viewport.top, adapter.viewport.bottom, edge,
+                    measured.minOfOrNull { it.top } ?: adapter.viewport.top, measured.maxOfOrNull { it.bottom } ?: adapter.viewport.bottom))
             }
             dragTarget = dropIndex()?.let { rows[it].identity }
             delay(16)

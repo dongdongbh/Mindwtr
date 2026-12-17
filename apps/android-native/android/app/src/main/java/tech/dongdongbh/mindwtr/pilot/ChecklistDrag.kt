@@ -58,9 +58,9 @@ internal class ChecklistRowSession(private val sessionId: String = "checklist") 
 internal fun checklistDropIndex(centers: List<Float>, pointer: Float): Int? =
     centers.indices.minByOrNull { kotlin.math.abs(centers[it] - pointer) }
 
-internal fun checklistEdgeScroll(pointer: Float, top: Float, bottom: Float, edge: Float): Float = when {
-    pointer < top + edge -> -minOf(16f, maxOf(0f, top + edge - pointer) / 4f)
-    pointer > bottom - edge -> minOf(16f, maxOf(0f, pointer - bottom + edge) / 4f)
+internal fun checklistEdgeScroll(pointer: Float, top: Float, bottom: Float, edge: Float, rowsTop: Float, rowsBottom: Float): Float = when {
+    pointer < top + edge -> -minOf(16f, maxOf(0f, top + edge - pointer) / 4f, maxOf(0f, top - rowsTop))
+    pointer > bottom - edge -> minOf(16f, maxOf(0f, pointer - bottom + edge) / 4f, maxOf(0f, rowsBottom - bottom))
     else -> 0f
 }
 
