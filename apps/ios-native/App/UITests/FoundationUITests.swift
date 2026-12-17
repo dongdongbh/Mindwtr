@@ -1766,7 +1766,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 30)
         task454OpenInRunningApp("mindwtr-native-dev:///capture-quick?mode=text")
         XCTAssertTrue(app.textViews["capture-input"].waitForExistence(timeout: 30))
-        boardTap(app, "capture-close")
+        captureClose(app)
         XCTAssertFalse(app.textViews["capture-input"].waitForExistence(timeout: 2))
         task454OpenInRunningApp("mindwtr-native-dev:///widget-list/filter%3Amissing")
         XCTAssertTrue(app.scrollViews["widget-list-scroll"].waitForExistence(timeout: 30))
@@ -5558,7 +5558,7 @@ final class FoundationUITests: XCTestCase {
         let capture = app.textViews["capture-input"]
         boardEnabled(capture, timeout: 30)
         capture.tap(); capture.typeText("Stale draft 1600")
-        boardTap(app, "capture-close")
+        captureClose(app)
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
         waitForExpectations(timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
@@ -10026,6 +10026,19 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, id)
     }
 
+    private func captureClose(_ app: XCUIApplication) {
+        let keyboard = app.keyboards.firstMatch, save = app.buttons["capture-save"]
+        if keyboard.exists, save.exists {
+            func settled() -> Bool {
+                !keyboard.exists || (keyboard.frame.minY < app.frame.maxY && save.frame.maxY <= keyboard.frame.minY)
+            }
+            let deadline = Date().addingTimeInterval(10)
+            while !settled(), Date() < deadline { Thread.sleep(forTimeInterval: 0.1) }
+            XCTAssertTrue(settled(), "Add Task sits above the keyboard again after typing, so Close is tapped where it is drawn")
+        }
+        boardTap(app, "capture-close")
+    }
+
     private func boardTap(_ app: XCUIApplication, _ id: String) {
         let element = app.buttons.matching(identifier: id).firstMatch
         boardEnabled(element)
@@ -11598,7 +11611,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, another, in: app.scrollViews["capture-scroll"], outerEdge: true)
             boardEnabled(another)
             XCTAssertEqual(another.value as? String, "0")
-            boardTap(app, "capture-close"); app.terminate()
+            captureClose(app); app.terminate()
         }
     }
 
@@ -24349,7 +24362,7 @@ final class FoundationUITests: XCTestCase {
         capture.tap()
         XCTAssertTrue(input.waitForExistence(timeout: 5))
         input.typeText("Discarded " + suffix)
-        app.buttons["capture-close"].tap()
+        captureClose(app)
         XCTAssertTrue(input.waitForNonExistence(timeout: 10))
         capture.tap()
         XCTAssertTrue(input.waitForExistence(timeout: 5))
@@ -24372,7 +24385,7 @@ final class FoundationUITests: XCTestCase {
         app.buttons["capture-context-clear"].tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: query)
         waitForExpectations(timeout: 10)
-        app.buttons["capture-close"].tap()
+        captureClose(app)
     }
 
     func testCaptureAndCompleteSurviveRelaunch() {
@@ -26167,7 +26180,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["capture-destination"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["capture-destination"].label.contains(area))
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture effective area"; shot.lifetime = .keepAlways; add(shot)
-        boardTap(app, "capture-close")
+        captureClose(app)
         XCTAssertTrue(app.buttons["capture-destination"].waitForNonExistence(timeout: 20))
         boardEnabled(app.buttons["tab-menu"])
     }
@@ -27095,12 +27108,12 @@ final class FoundationUITests: XCTestCase {
             waitForExpectations(timeout: 20)
         }
         app.launch(); capture(due: true)
-        boardTap(app, "capture-close"); task106Open(app)
+        captureClose(app); task106Open(app)
         task107Toggle(app, "quickAddAutoClean", on: true)
         task107Toggle(app, "naturalLanguageDates", on: false)
         app.terminate(); app.launch()
         capture(due: false)
-        boardTap(app, "capture-close"); task106Open(app)
+        captureClose(app); task106Open(app)
         task107Toggle(app, "naturalLanguageDates", on: true)
         app.terminate(); app.launch(); capture(due: true)
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture date parsing preview"; shot.lifetime = .keepAlways; add(shot)
@@ -34419,7 +34432,7 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["task-editor-save"].exists)
         boardTap(app, "capture-open")
         XCTAssertEqual(task497State(app)["submissions"] as? Int, 1)
-        boardTap(app, "capture-close")
+        captureClose(app)
         task497SavedOnce(app, title: title)
     }
     func testTask497DuplicatePressAndOldReplyCannotDismissNewSheet() throws {
@@ -34434,7 +34447,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.textViews["capture-input"].value as? String, "Task497 newer draft")
         XCTAssertFalse(app.buttons["task-editor-save"].exists)
         XCTAssertEqual(task497State(app)["submissions"] as? Int, 1)
-        boardTap(app, "capture-close"); task497SavedOnce(app, title: title)
+        captureClose(app); task497SavedOnce(app, title: title)
     }
     func testTask497HostReplacementRetiresOldAcknowledgement() throws {
         let app = try task497App("HOST", mode: "hold"); defer { app.terminate() }
@@ -34504,7 +34517,7 @@ extension FoundationUITests {
         expectation(for: NSPredicate(format: "value == %@ OR value == %@", "", app.textViews["capture-input"].label), evaluatedWith: app.textViews["capture-input"])
         waitForExpectations(timeout: 30)
         XCTAssertTrue(app.textViews["capture-input"].exists); XCTAssertFalse(app.buttons["task-editor-save"].exists)
-        boardTap(app, "capture-close"); task497SavedOnce(app, title: title)
+        captureClose(app); task497SavedOnce(app, title: title)
     }
 
     private func task500App(_ suffix: String, paste: String = "basic", mode: String = "", largest: Bool = false, retry: Bool = false) throws -> XCUIApplication {
@@ -34634,7 +34647,7 @@ extension FoundationUITests {
             XCTAssertEqual(task497State(app)["linesSubmissions"] as? Int, 0)
             XCTAssertEqual(task497State(app)["linesIds"] as? [String], [])
         }
-        boardTap(app, "capture-close"); boardTap(app, "tab-inbox")
+        captureClose(app); boardTap(app, "tab-inbox")
         XCTAssertFalse(app.buttons["Task500 first"].exists); XCTAssertFalse(app.buttons["Task500 second"].exists)
         boardTap(app, "capture-open")
         let reopened = app.textViews["capture-input"]
@@ -34661,7 +34674,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.staticTexts["capture-notice"].label.contains("/due:whenever"))
         XCTAssertEqual(app.textViews["capture-input"].value as? String, "Task500 planned +Task500 project\nTask500 bad /due:whenever")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
-        boardTap(app, "capture-close"); boardTap(app, "tab-inbox")
+        captureClose(app); boardTap(app, "tab-inbox")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", "task-title-", "Task500")).count, 0)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         XCTAssertTrue(app.staticTexts["projects-empty"].waitForExistence(timeout: 30))
@@ -34697,7 +34710,7 @@ extension FoundationUITests {
         XCTAssertTrue((byteApp.textViews["capture-input"].value as? String ?? "").contains("Task500 row 499"))
         boardTap(byteApp, "capture-options")
         XCTAssertEqual(byteApp.descendants(matching: .any).matching(identifier: "capture-note").firstMatch.value as? String, String(repeating: "é", count: 10_000))
-        boardTap(byteApp, "capture-close"); boardTap(byteApp, "tab-inbox")
+        captureClose(byteApp); boardTap(byteApp, "tab-inbox")
         XCTAssertFalse(byteApp.buttons["Task500 row 0"].exists); XCTAssertFalse(byteApp.buttons["Task500 row 499"].exists)
     }
 
@@ -34710,7 +34723,7 @@ extension FoundationUITests {
         XCTAssertEqual(app.textViews["capture-input"].value as? String, "Task497 newer draft")
         XCTAssertEqual(task497State(app)["linesSubmissions"] as? Int, 1)
         XCTAssertFalse(app.buttons["task-editor-save"].exists)
-        boardTap(app, "capture-close"); task500SavedOnce(app, expected: ids)
+        captureClose(app); task500SavedOnce(app, expected: ids)
     }
 
     func testTask500HostReplacementRetiresOldBatchPresentation() throws {
@@ -34770,7 +34783,7 @@ extension FoundationUITests {
         XCTAssertFalse(questionApp.buttons["capture-lines-create"].exists)
         XCTAssertEqual(questionApp.textViews["capture-input"].value as? String, "Task500 first @home\nTask500 second")
         XCTAssertEqual(task497State(questionApp)["linesSubmissions"] as? Int, 0)
-        boardTap(questionApp, "capture-close"); boardTap(questionApp, "tab-inbox")
+        captureClose(questionApp); boardTap(questionApp, "tab-inbox")
         XCTAssertFalse(questionApp.buttons["Task500 first"].exists); questionApp.terminate()
         let acceptedApp = try task500App("ACCEPTED_BACKGROUND", mode: "hold"); defer { acceptedApp.terminate() }
         task500Capture(acceptedApp); task500Question(acceptedApp); boardTap(acceptedApp, "capture-lines-create")
@@ -43716,7 +43729,7 @@ extension FoundationUITests {
             input.typeText(typed)
             let read = input.value as? String ?? ""
             if read != typed { mismatches.append("run \(run): typed '\(typed)' read '\(read)'") }
-            boardTap(app, "capture-close")
+            captureClose(app)
             XCTAssertTrue(input.waitForNonExistence(timeout: 15))
         }
         XCTAssertTrue(mismatches.isEmpty, "\(mismatches.count)/\(runs) capture titles lost their typed order: " + mismatches.joined(separator: " | "))
@@ -43747,7 +43760,7 @@ extension FoundationUITests {
             XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY - 40, "Save sits above the keyboard and its suggestion bar, as in RN")
             XCTAssertLessThanOrEqual(another.frame.maxY, keyboard.frame.minY - 40)
         }
-        boardTap(app, "capture-close")
+        captureClose(app)
         XCTAssertTrue(input.waitForNonExistence(timeout: 15))
     }
 }
