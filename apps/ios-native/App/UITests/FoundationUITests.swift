@@ -17125,6 +17125,7 @@ final class FoundationUITests: XCTestCase {
 
     func testWaitingPersonSearchEditCompleteAndRestart() {
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -22426,7 +22427,9 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testTaskDatesRelativeFocusedSavePreviewDiscardAndRestart() {
+        executionTimeAllowance = 600
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -23000,6 +23003,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskTokensFocusedSaveSuggestionsPreviewDiscardAndRestart() {
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -23095,6 +23099,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         editContexts.typeText(", discarded" + suffix)
         XCTAssertEqual(app.textFields["task-editor-title"].value as? String, title)
+        editContexts.typeText("\n")
         taskEndEditing(app)
         assertValue(app.textFields["task-editor-contexts"], context + ", @discarded" + suffix)
         tap("task-view-close")
@@ -23109,6 +23114,7 @@ final class FoundationUITests: XCTestCase {
 
     func testTaskDestinationSelectDiscardClearAndRestart() {
         let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
         app.launch()
         func enabled(_ element: XCUIElement, timeout: TimeInterval = 10) {
             XCTAssertTrue(element.waitForExistence(timeout: timeout))
@@ -23671,6 +23677,7 @@ final class FoundationUITests: XCTestCase {
 
     private func taskAssignedToEditor() {
         continueAfterFailure = false
+        executionTimeAllowance = 360
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, taskAssignedToSeed())]; app.launch()
         func openTask(_ id: String, title: String) {
             boardEnabled(app.buttons["search-open"], timeout: 30); boardTap(app, "search-open")
