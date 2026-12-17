@@ -190,7 +190,7 @@ class MainActivity : FragmentActivity() {
         fullyDrawnReporter.addOnReportDrawnListener(model::contentShown)
 
         if (savedInstanceState == null && !dropboxRedirect(intent)) model.entries.receive(intent)
-        setContent {
+        setContent { WithoutAutofillMenuItem {
 
             val banners = remember { FailureBannerSlot<FailureBannerContent>() }
 
@@ -326,7 +326,7 @@ class MainActivity : FragmentActivity() {
 
                 SandboxSwitchingOverlay(model)
             } } } }
-        }
+        } }
     }
 
 

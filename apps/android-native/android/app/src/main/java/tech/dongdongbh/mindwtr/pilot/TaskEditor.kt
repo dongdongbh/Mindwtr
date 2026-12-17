@@ -105,7 +105,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import android.content.Intent
@@ -1349,7 +1348,7 @@ private fun DescriptionFullscreen(model: InboxViewModel, editor: TaskEditor, loc
     val c = LocalTheme.current.colors
     var editing by rememberSaveable(editor.id) { mutableStateOf(true) }
     val title = editor.text("title").trim().ifEmpty { t("taskEdit.descriptionLabel") }
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    MindwtrDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding().semantics { testTagsAsResourceId = true }.testTag("task-description-fullscreen")) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).hairline(c.border, top = false).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 val collapse = t("markdown.collapse")
@@ -2023,7 +2022,7 @@ private fun EditorFieldSheet(model: InboxViewModel, editor: TaskEditor, fieldId:
                              expandDescription: () -> Unit, follow: (JSONObject) -> Unit, dismiss: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState, containerColor = c.cardBg) {
+    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)
             .testTag("editor-sheet-$fieldId")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

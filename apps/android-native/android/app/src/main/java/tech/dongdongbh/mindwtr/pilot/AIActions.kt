@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import org.json.JSONArray
 import org.json.JSONObject
 import tech.dongdongbh.mindwtr.pilot.core.CoreHost
@@ -343,7 +342,7 @@ fun AIResponseDialog(model: InboxViewModel, answer: AIAnswer) {
     val theme = LocalTheme.current
     val c = theme.colors
     val ai = model.ai
-    Dialog(onDismissRequest = { ai.dismiss() }) {
+    MindwtrDialog(onDismissRequest = { ai.dismiss() }) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(20.dp).semantics { testTagsAsResourceId = true }.testTag("ai-answer"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

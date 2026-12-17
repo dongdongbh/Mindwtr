@@ -69,7 +69,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.platform.LocalView
@@ -381,7 +380,7 @@ private fun FeedbackModal(model: InboxViewModel, view: JSONObject) {
         AlertButton(text.getString("addEmail"), "cancel") { confirmNoEmail = false; emailFocus.requestFocus() },
         AlertButton(text.getString("sendWithoutEmail"), "default") { confirmNoEmail = false; if (canSend) about.send() },
     )) { confirmNoEmail = false }
-    Dialog(onDismissRequest = { about.closeFeedback() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    MindwtrDialog(onDismissRequest = { about.closeFeedback() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
         BoxWithConstraints(Modifier.fillMaxSize().background(theme.feedbackScrim).semantics { testTagsAsResourceId = true }

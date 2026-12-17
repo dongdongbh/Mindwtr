@@ -646,6 +646,22 @@ assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongb
 assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MindwtrApplication.kt'), 'utf8'),
     /override fun onCreate\(\) \{\s+ComposeUiFlags\.isSemanticAutofillEnabled = false\s+super\.onCreate\(\)/,
     'the app turns off Compose autofill before any screen exists, so no text field asks an autofill service for suggestions (#1611)');
+{
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    const sources = readdirSync(pilot).filter((name) => name.endsWith('.kt')).map((name) => [name, readFileSync(resolve(pilot, name), 'utf8')]);
+    const autofillMenu = readFileSync(resolve(pilot, 'AutofillMenu.kt'), 'utf8');
+    assert.match(autofillMenu, /filterTextContextMenuComponents\(keepsAutofillOut\)/, 'the shared modifier filters the text menu (#1611)');
+    assert.match(autofillMenu, /it\.key !== TextContextMenuKeys\.AutofillKey/, 'the shared filter drops only the Autofill item (#1611)');
+    assert.match(autofillMenu, /Dialog\(onDismissRequest, properties\) \{ WithoutAutofillMenuItem\(content\) \}/, 'MindwtrDialog wraps its content in the filter (#1611)');
+    for (const [name, source] of sources) {
+        if (name === 'AutofillMenu.kt') continue;
+        assert.doesNotMatch(source, /(?<![A-Za-z.])Dialog\(/, `${name}: open a dialog window with MindwtrDialog, so its text fields hide the dead Autofill item (#1611)`);
+        for (const line of source.split('\n').filter((text) => /(?<![A-Za-z.])ModalBottomSheet\(/.test(text))) {
+            assert.match(line, /modifier = Modifier\.withoutAutofillMenuItem\(\)/, `${name}: a bottom sheet window hides the dead Autofill item (#1611)`);
+        }
+    }
+    assert.match(sources.find(([name]) => name === 'MainActivity.kt')[1], /setContent \{ WithoutAutofillMenuItem \{/, 'the main content hides the dead Autofill item (#1611)');
+}
 assert.match(hostEntry, /new ValidatedSqliteAdapter\(sqlite, \{ rejectConcurrentWrites: true \}\)/);
 
 assert.equal(/const nativeSyncBindings: NativeSyncBindings = \{[\s\S]*?localData:/.exec(hostEntry)?.[0].match(/__mindwtrSyncSecrets/g)?.length, 3, 'sync binds the unrefused secrets');
