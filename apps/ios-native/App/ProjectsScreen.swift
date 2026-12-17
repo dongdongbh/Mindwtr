@@ -1140,11 +1140,9 @@ struct ProjectDetailScreen: View {
                 ProjectDatesMetadata(model: model, palette: palette, metadata: metadata) {
                     resignProjectNotesInput()
                 }
-                if !model.projectDetail.flag("readOnly") {
-                    ProjectColorMetadata(model: model, palette: palette) {
-                        resignProjectNotesInput()
-                        Task { await model.openProjectArea() }
-                    }
+                ProjectColorMetadata(model: model, palette: palette) {
+                    resignProjectNotesInput()
+                    Task { await model.openProjectArea() }
                 }
             }
         }
@@ -3552,6 +3550,7 @@ private struct ProjectColorMetadata: View {
         .buttonStyle(.plain).disabled(!model.projectAreaOpenEnabled)
         .padding(.horizontal, 12)
         .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
+        .opacity(model.projectDetail.flag("readOnly") ? 0.5 : 1)
         .accessibilityIdentifier("project-color-open")
     }
 }

@@ -6017,6 +6017,29 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(app.buttons["project-area-close"])
     }
 
+    func testProjectColorShowsDisabledOnArchivedProject() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, project122Seed())]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let archived = app.buttons["projects-section-archived"]
+        revealPagedElement(app, archived, in: app.scrollViews["projects-scroll"])
+        if archived.value as? String == "Expand" { archived.tap() }
+        let row = app.buttons["project-open-task122-archived"]
+        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"]); boardEnabled(row); row.tap()
+        boardTap(app, "project-details-toggle")
+        let color = app.buttons["project-color-open"]
+        let scroll = app.scrollViews["project-detail-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        for _ in 0..<12 where !(color.exists && scroll.frame.contains(color.frame)) { scroll.swipeUp() }
+        XCTAssertTrue(color.exists)
+        XCTAssertTrue(scroll.frame.contains(color.frame))
+        XCTAssertFalse(color.isEnabled)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Project color disabled on an archived project"
+        shot.lifetime = .keepAlways; add(shot)
+    }
+
     private func seedAttachment(_ id: String, _ kind: String, _ title: String, _ uri: String) -> [String: Any] {
         ["id": id, "kind": kind, "title": title, "uri": uri, "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
     }
