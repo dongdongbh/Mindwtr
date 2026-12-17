@@ -10028,7 +10028,7 @@ final class FoundationUITests: XCTestCase {
         guard app.keyboards.firstMatch.exists else { return }
         if app.buttons["task-editor-save"].exists {
             boardTap(app, "task-view-close")
-            let keep = app.buttons["task-editor-keep-editing"]
+            let keep = app.buttons.matching(identifier: "task-editor-keep-editing").firstMatch
             boardEnabled(keep)
             for _ in 0..<4 where !keep.isHittable { app.alerts.firstMatch.swipeUp() }
             keep.tap()
@@ -19681,7 +19681,19 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func appendToTaskTitle(_ title: XCUIElement, _ suffix: String) {
-        replaceProjectNotesText(title, with: (title.value as? String ?? "") + suffix)
+        let selectAll = uiApp().descendants(matching: .any)["Select All"].firstMatch
+        if title.frame.height > 60 {
+            let text = (title.value as? String ?? "") + suffix
+            title.tap()
+            title.press(forDuration: 1)
+            if selectAll.waitForExistence(timeout: 2), selectAll.isHittable {
+                selectAll.tap()
+                title.typeText(text)
+                return
+            }
+        }
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText(suffix)
     }
 
     private func replaceProjectNotesText(_ input: XCUIElement, with text: String) {
@@ -23458,8 +23470,6 @@ final class FoundationUITests: XCTestCase {
             editorRowValue(app, "status", equals: "Done")
             XCTAssertFalse(app.buttons["task-editor-save"].waitForExistence(timeout: 2))
             close()
-            boardEnabled(app.textFields["search-input"])
-            boardTap(app, "search-close")
             restart()
             open("task115-done", title: "Task115 Done")
             XCTAssertEqual(minutes().value as? String, "17")
