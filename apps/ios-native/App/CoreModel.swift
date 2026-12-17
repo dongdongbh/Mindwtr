@@ -5062,7 +5062,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let tokenResolved = taskTokenResolvedInputs.filter { taskRecoveryTouched.contains($0.key) }
         var payload: CoreObject = [
             "version": 1, "taskID": viewedTaskID, "tab": taskMoreFieldsOpen ? "task" : "view",
-            "mainFields": taskMainFields.map { $0.sorted() as Any } ?? NSNull(),
             "touchedBase": touchedBase, "edited": edited,
             "raw": ["title": taskRecoveryTouched.contains("title") ? taskTitleDraft : "",
                     "note": taskRecoveryTouched.contains("description") ? taskNoteDraft : "",
@@ -41124,7 +41123,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try requireOwnedRestore()
             taskRecoveryHydrating = true
             prepareTaskPresentation(snapshot.taskID, moreFields: payload.text("tab") == "task")
-            taskMainFields = (payload["mainFields"] as? [String]).map(Set.init)
             taskRecoverySession = snapshot.sessionID
             taskRecoveryGeneration = snapshot.generation
             taskRecoveryCheckpointedGeneration = snapshot.generation
