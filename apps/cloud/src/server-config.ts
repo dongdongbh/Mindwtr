@@ -56,6 +56,7 @@ export const CLOUD_LOG_MESSAGES = [
     'Stored cloud data failed validation',
     'Stored cloud data failed validation before attachment GC',
     'cloud data directory is not writable',
+    'cloud data directory identity',
     'cloud data directory ready',
     'cloud server listening',
     'failed to prune some orphaned calendar feed sidecars',
@@ -73,6 +74,7 @@ type CloudLogMessage = typeof CLOUD_LOG_MESSAGES[number];
 type CloudOperationalLogContext = Partial<Record<
     | 'accounts'
     | 'allowedTokens'
+    | 'birthTime'
     | 'bodyKind'
     | 'bytes'
     | 'count'

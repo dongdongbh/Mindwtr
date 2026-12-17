@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { createHash } from 'crypto';
-import { existsSync, readFileSync, realpathSync, statSync } from 'fs';
+import { existsSync, readFileSync, realpathSync, statSync, type Stats } from 'fs';
 import { basename, join } from 'path';
 import {
     applyCapturedProject,
@@ -1251,6 +1251,7 @@ type CloudServerOptions = {
     slowRequestMs?: number;
     requestCompletionSink?: (record: CloudRequestCompletion) => void;
     attachmentPathResolver?: typeof resolveAttachmentPath;
+    statDataDirectory?: (path: string) => Stats;
 };
 
 type CloudServerHandle = {
@@ -1259,6 +1260,8 @@ type CloudServerHandle = {
 };
 
 class CloudStorageUnavailableError extends Error {}
+
+const DATA_DIR_TIMESTAMP_TICK_MS = 20;
 
 export async function startCloudServer(options: CloudServerOptions = {}): Promise<CloudServerHandle> {
     const flags = parseArgs(process.argv.slice(2));
@@ -1279,6 +1282,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
     const host = String(options.host ?? flags.host ?? process.env.HOST ?? '0.0.0.0');
     const dataDir = String(options.dataDir ?? process.env.MINDWTR_CLOUD_DATA_DIR ?? join(process.cwd(), 'data'));
     const attachmentPathResolver = options.attachmentPathResolver ?? resolveAttachmentPath;
+    const statDataDirectory = options.statDataDirectory ?? statSync;
 
     const windowMs = runtimeConfig.rateWindowMs;
     const maxPerWindow = runtimeConfig.rateMax;
@@ -1428,23 +1432,30 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
             });
         }
     }
-    if (!ensureWritableDir(dataDir)) {
-        throw new Error('Cloud data directory is not writable');
-    }
+    const writeProbeIntoDataDir = () => {
+        if (!ensureWritableDir(dataDir)) {
+            throw new Error('Cloud data directory is not writable');
+        }
+    };
+    writeProbeIntoDataDir();
     const initialDataDirRealPath = realpathSync(dataDir);
-    const initialDataDirStat = statSync(initialDataDirRealPath);
+    let initialDataDirStat = statDataDirectory(initialDataDirRealPath);
+    if (initialDataDirStat.birthtimeMs === initialDataDirStat.ctimeMs) {
+        await new Promise((resolve) => setTimeout(resolve, DATA_DIR_TIMESTAMP_TICK_MS));
+        writeProbeIntoDataDir();
+        initialDataDirStat = statDataDirectory(initialDataDirRealPath);
+    }
+    const dataDirBirthTimeUsed = initialDataDirStat.birthtimeMs > 0
+        && initialDataDirStat.birthtimeMs !== initialDataDirStat.ctimeMs;
     const isOriginalDataDirectory = (): boolean => {
         try {
             const currentRealPath = realpathSync(dataDir);
-            const currentStat = statSync(currentRealPath);
+            const currentStat = statDataDirectory(currentRealPath);
             return currentStat.isDirectory()
                 && currentRealPath === initialDataDirRealPath
                 && currentStat.dev === initialDataDirStat.dev
                 && currentStat.ino === initialDataDirStat.ino
-
-
-                && (initialDataDirStat.birthtimeMs <= 0
-                    || currentStat.birthtimeMs === initialDataDirStat.birthtimeMs);
+                && (!dataDirBirthTimeUsed || currentStat.birthtimeMs === initialDataDirStat.birthtimeMs);
         } catch {
             return false;
         }
@@ -1455,6 +1466,10 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
         }
     };
     logInfo('cloud data directory ready');
+    logInfo('cloud data directory identity', {
+        birthTime: dataDirBirthTimeUsed ? 'used' : 'ignored',
+        releaseCheck: 'v1.4.1/cloud-dir-identity',
+    });
     if (allowedAuthTokens) {
         const entryWithoutAccount = allowedAuthTokens.groupedEntries.find(({ accountKey }) => !namespaceExists(dataDir, accountKey));
         if (entryWithoutAccount) {

@@ -12,6 +12,7 @@ import {
     readdirSync,
     renameSync,
     rmSync,
+    statSync,
     symlinkSync,
     unlinkSync,
     utimesSync,
@@ -1677,6 +1678,102 @@ describe('cloud server utils', () => {
         expect(Number.isFinite(resolved)).toBe(true);
         expect(resolved).toBeGreaterThanOrEqual(startedAt);
         expect(resolved).toBeLessThanOrEqual(Date.now());
+    });
+});
+
+describe('cloud server data directory identity', () => {
+    const emptyData = JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} });
+
+    const captureIdentityLog = async (start: () => ReturnType<typeof startCloudServer>) => {
+        const captured: string[] = [];
+        const stdoutSpy = spyOn(process.stdout, 'write').mockImplementation((chunk: unknown) => {
+            captured.push(String(chunk));
+            return true;
+        });
+        try {
+            const server = await start();
+            const identityLine = captured.join('').split('\n').find((line) => line.includes('cloud data directory identity'));
+            return { server, identity: identityLine ? JSON.parse(identityLine).context : undefined };
+        } finally {
+            stdoutSpy.mockRestore();
+        }
+    };
+
+    test('stays ready when the runtime fills birth time from ctime on a kernel without statx', async () => {
+        const tempDataDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-ctime-birth-'));
+        const statWithCtimeBirth = (path: string) => {
+            const stat = statSync(path);
+            stat.birthtimeMs = stat.ctimeMs;
+            return stat;
+        };
+        const { server, identity } = await captureIdentityLog(() => startCloudServer({
+            host: '127.0.0.1',
+            port: 0,
+            dataDir: tempDataDir,
+            allowedAuthTokens: new Set(['ctime-birth-token-1234567890']),
+            statDataDirectory: statWithCtimeBirth,
+        }));
+        try {
+            const url = `http://127.0.0.1:${server.port}`;
+            const headers = { Authorization: 'Bearer ctime-birth-token-1234567890' };
+            expect((await fetch(`${url}/ready`)).status).toBe(200);
+            expect((await fetch(`${url}/ready`)).status).toBe(200);
+            const write = await fetch(`${url}/v1/data`, {
+                method: 'PUT',
+                headers: { ...headers, 'content-type': 'application/json' },
+                body: emptyData,
+            });
+            expect(write.status).toBe(200);
+            expect((await fetch(`${url}/v1/data`, { headers })).status).toBe(200);
+            expect((await fetch(`${url}/v1/data`, { method: 'HEAD', headers })).status).toBe(200);
+            expect(identity).toEqual({ birthTime: 'ignored', releaseCheck: 'v1.4.1/cloud-dir-identity' });
+        } finally {
+            server.stop();
+            rmSync(tempDataDir, { recursive: true, force: true });
+        }
+    });
+
+    test('refuses a recreated data directory that got the original inode back', async () => {
+        const tempDataDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-inode-reuse-'));
+        const original = statSync(tempDataDir);
+        let birthGeneration = 1_000;
+        const statWithReusedInode = (path: string) => {
+            const stat = statSync(path);
+            stat.dev = original.dev;
+            stat.ino = original.ino;
+            stat.birthtimeMs = birthGeneration;
+            return stat;
+        };
+        const { server, identity } = await captureIdentityLog(() => startCloudServer({
+            host: '127.0.0.1',
+            port: 0,
+            dataDir: tempDataDir,
+            allowedAuthTokens: new Set(['inode-reuse-token-1234567890']),
+            statDataDirectory: statWithReusedInode,
+        }));
+        try {
+            const url = `http://127.0.0.1:${server.port}`;
+            const headers = { Authorization: 'Bearer inode-reuse-token-1234567890' };
+            expect((await fetch(`${url}/ready`)).status).toBe(200);
+
+            rmSync(tempDataDir, { recursive: true, force: true });
+            mkdirSync(tempDataDir);
+            birthGeneration = 2_000;
+
+            expect((await fetch(`${url}/ready`)).status).toBe(503);
+            expect((await fetch(`${url}/v1/data`, { headers })).status).toBe(503);
+            const write = await fetch(`${url}/v1/data`, {
+                method: 'PUT',
+                headers: { ...headers, 'content-type': 'application/json' },
+                body: emptyData,
+            });
+            expect(write.status).toBe(503);
+            expect(readdirSync(tempDataDir)).toEqual([]);
+            expect(identity).toEqual({ birthTime: 'used', releaseCheck: 'v1.4.1/cloud-dir-identity' });
+        } finally {
+            server.stop();
+            rmSync(tempDataDir, { recursive: true, force: true });
+        }
     });
 });
 
