@@ -43378,6 +43378,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    func settleTaskTokenRows() async {
+        let draft = taskEditor.object("draft")
+        guard taskPresented, !taskEditor.isEmpty, !taskEditor.flag("readOnly"),
+              taskTokenFields.contains(where: { field in
+                  taskTokenResolvedInputs[field] != taskTokenInputs[field]
+                      || taskTokenCanonical[field].map { $0 != draft.text(field) } == true
+              }) else { return }
+        if heldWhileBusy({ [weak self] in await self?.settleTaskTokenRows() }) { return }
+        guard !busy, !retryNeeded, !taskPersonCreateOwed, !taskSavePending, !taskRecoverySaving,
+              taskScheduleTask == nil, !taskScheduleUpdating else { return }
+        busy = true
+        taskError = nil
+        defer { finishOperation() }
+        do { try await resolveTaskTokenInputs() } catch { taskError = self.userMessage(error) }
+    }
+
     func retryTaskToken(_ field: String) {
         if heldWhileBusy({ [weak self] in self?.retryTaskToken(field) }) { return }
         guard !busy, !retryNeeded, taskPresented, !taskEditor.flag("readOnly"), taskTokenFields.contains(field) else { return }

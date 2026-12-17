@@ -168,7 +168,10 @@ struct TaskViewSheet: View {
         .onAppear { model.taskSheetLocalCover(navigationLocallyCovered) }
         .onChange(of: navigationLocallyCovered) { _, covered in model.taskSheetLocalCover(covered) }
         .onDisappear { model.taskSheetLocalCover(false) }
-        .sheet(item: $fieldSheet, onDismiss: { datePickerID = "" }) { item in
+        .sheet(item: $fieldSheet, onDismiss: {
+            datePickerID = ""
+            Task { await model.settleTaskTokenRows() }
+        }) { item in
             TaskEditorFieldSheet(
                 model: model,
                 palette: palette,
