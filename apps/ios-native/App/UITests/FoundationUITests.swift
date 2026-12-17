@@ -19681,19 +19681,12 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func appendToTaskTitle(_ title: XCUIElement, _ suffix: String) {
-        let selectAll = uiApp().descendants(matching: .any)["Select All"].firstMatch
         if title.frame.height > 60 {
-            let text = (title.value as? String ?? "") + suffix
-            title.tap()
-            title.press(forDuration: 1)
-            if selectAll.waitForExistence(timeout: 2), selectAll.isHittable {
-                selectAll.tap()
-                title.typeText(text)
-                return
-            }
+            replaceProjectNotesText(title, with: (title.value as? String ?? "") + suffix)
+        } else {
+            title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            title.typeText(suffix)
         }
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
-        title.typeText(suffix)
     }
 
     private func replaceProjectNotesText(_ input: XCUIElement, with text: String) {
