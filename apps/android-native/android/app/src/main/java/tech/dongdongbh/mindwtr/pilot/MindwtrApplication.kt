@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
 import android.os.Build
+import androidx.compose.ui.ComposeUiFlags
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.core.content.ContextCompat
 import java.util.concurrent.TimeUnit
 import tech.dongdongbh.mindwtr.androidwidget.CaptureSyncHeadlessService
@@ -16,7 +18,9 @@ import tech.dongdongbh.mindwtr.androidwidget.WidgetRenderer
 class MindwtrApplication : Application() {
     private var wallpaperTones = emptyList<Int>()
 
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
+        ComposeUiFlags.isSemanticAutofillEnabled = false
         super.onCreate()
         PhoneLocale.install(this)
         wallpaperTones = wallpaperTones()

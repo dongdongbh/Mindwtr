@@ -643,6 +643,9 @@ assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongb
 assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CoreWork.kt'), 'utf8'),
     /ProcessCoreHost\.get\(app, language, beforeReplay = \{ runtime: CoreHost -> coldSnapshot = runtime\.calendarPushSnapshot\(\) \}\.takeIf \{ snapshotBeforeReplay \}\)/,
     'CoreWork takes the pre-replay snapshot only when CoreJob asks for it');
+assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/MindwtrApplication.kt'), 'utf8'),
+    /override fun onCreate\(\) \{\s+ComposeUiFlags\.isSemanticAutofillEnabled = false\s+super\.onCreate\(\)/,
+    'the app turns off Compose autofill before any screen exists, so no text field asks an autofill service for suggestions (#1611)');
 assert.match(hostEntry, /new ValidatedSqliteAdapter\(sqlite, \{ rejectConcurrentWrites: true \}\)/);
 
 assert.equal(/const nativeSyncBindings: NativeSyncBindings = \{[\s\S]*?localData:/.exec(hostEntry)?.[0].match(/__mindwtrSyncSecrets/g)?.length, 3, 'sync binds the unrefused secrets');
