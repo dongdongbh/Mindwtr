@@ -27994,7 +27994,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertTrue(title.waitForExistence(timeout: 30), id)
             let badge = scroll.buttons["task-status-" + id]
             XCTAssertTrue(badge.waitForExistence(timeout: 30), id)
-            XCTAssertEqual(badge.label, "Change status. Current status: Archived", id)
+            XCTAssertEqual(badge.label, "Change status. Current status: Cancelled", id)
             XCTAssertFalse(badge.isEnabled, "The cancelled detail must immediately make child actions read-only: \(id)")
         }
         task155RevealProjectTop(app)

@@ -189,6 +189,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
     const formatDate = createDateFormatter(input.dateFormatting);
     const isReference = task.status === 'reference';
     const area = taskArea ?? projectArea;
+    const statusLabel = isTaskCancelled(task) ? tFallback(t, 'task.cancelled', 'Cancelled') : t(`status.${task.status}`);
     const startDisplay = input.relativeScheduleDates ? formatTaskScheduleDisplay({ value: task.startTime, kind: 'start',
         relative: true, now, dateFormatting: input.dateFormatting, t }) : null;
     const dueDisplay = input.relativeScheduleDates ? formatTaskScheduleDisplay({ value: task.dueDate, kind: 'due',
@@ -297,7 +298,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         ageLabel,
         descriptionPreview: getInlineMarkdownPreview(task.description ?? '') || null,
         priority: !isReference && features.priorities ? task.priority ?? null : null,
-        statusLabel: isReference ? null : t(`status.${task.status}`),
+        statusLabel: isReference ? null : statusLabel,
         statusHidden: features.status === false,
         canFocus: isTaskActionable(task),
         swipe: swipeFor(task.status, t),
@@ -306,7 +307,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
             ? referenceAccessibilityLabel(input, visibleAttachmentCount)
             : [
                 task.title,
-                `${tFallback(t, 'taskEdit.statusLabel', 'Status')}: ${t(`status.${task.status}`)}`,
+                `${tFallback(t, 'taskEdit.statusLabel', 'Status')}: ${statusLabel}`,
                 exactStartText ?? startText,
                 exactDueText ?? (dueLabel ? `${tFallback(t, 'taskEdit.dueDateLabel', 'Due')}: ${dueLabel}` : null),
 

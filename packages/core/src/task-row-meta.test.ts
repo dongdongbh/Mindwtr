@@ -274,6 +274,14 @@ describe('buildTaskRowMeta', () => {
         expect(label('later')).toBe('Task. Status: status.next');
     });
 
+    it('names a cancelled task Cancelled on its status badge and in its spoken label, as the task view does (#1691)', () => {
+        const meta = (patch: Partial<Task>) => buildTaskRowMeta({ ...base, task: task({ status: 'archived', ...patch }) });
+        const cancelled = meta({ cancelledAt: '2026-09-02T10:00:00.000Z' });
+        expect(cancelled.statusLabel).toBe('Cancelled');
+        expect(cancelled.accessibilityLabel).toContain('Status: Cancelled');
+        expect(meta({}).statusLabel).toBe('status.archived');
+    });
+
     it('flags the status control hidden while the editor layout hides Status, as React Native and desktop rows do (#1405)', () => {
         const hidden = resolveTaskRowFeatures({ gtd: { taskEditor: { hidden: ['status'] } } });
         expect(hidden.status).toBe(false);
