@@ -920,6 +920,15 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    fun settleTypedRows() {
+        val current = editor?.takeIf { editRefusal == null } ?: return
+        val settled = current.typedRowsSettled()
+        if (settled === current) return
+        keepEditor(settled)
+        pumpEdits()
+    }
+
+
     fun editChecklist(edit: JSONObject, field: String? = null) = editDraft(JSONObject().put("checklist", edit), field)
 
 

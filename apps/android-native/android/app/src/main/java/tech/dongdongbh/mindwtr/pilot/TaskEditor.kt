@@ -391,6 +391,11 @@ data class TaskEditor(
     fun unresolved(field: String) = input(field) != (resolved[field] ?: (draftValue(loaded(field)) as? String ?: ""))
     val waiting get() = TYPED_FIELDS.any(::unresolved)
 
+    val typedRowStale get() = TYPED_FIELDS.any { it in ROW_FIELDS && (view.draft[it] ?: "null") != (edited[it] ?: loaded(it)) }
+
+    fun typedRowsSettled(): TaskEditor =
+        if (typedRowStale && pending.isEmpty() && !readOnly && previewCompletionSeq == null) queued("", null) else this
+
     val checklistNow get() = checklist ?: model.checklistBase
     val checklistChanged get() = checklist != null && !sameChecklist(checklist, checklistFrom ?: model.checklistBase)
 
@@ -605,6 +610,8 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpEdits() }
+
+    LaunchedEffect(editor.typedRowStale, pickerOpen, busy, failed, editsPending) { if (!pickerOpen && !busy && !failed) settleTypedRows() }
 
     LaunchedEffect(editor.id, busy, failed) { if (!busy && !failed) TYPED_FIELDS.forEach { suggest(it, editor.input(it)) } }
 
