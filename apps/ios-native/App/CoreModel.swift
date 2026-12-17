@@ -49236,35 +49236,68 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 admitReminderLifecycle()
             }
         }
-        do {
-            let before = try await readPomodoroPanel(owner)
-            let action: String?
-            if before.text("kind") == "uninitialized" { action = requestedAction != nil || before.flag("visible") ? "adoptLegacy" : nil }
-            else if let requestedAction { action = requestedAction }
-            else if before.flag("selectionMissing") { action = "selectTask" }
-            else { action = before.flag("needsReconcile") ? "reconcile" : nil }
-            if let action {
-                if !holdsBusy {
+        var attempt = 0
+        var action: String?
+        while true {
+            do {
+                let before = try await readPomodoroPanel(owner)
+                if before.text("kind") == "uninitialized" { action = requestedAction != nil || before.flag("visible") ? "adoptLegacy" : nil }
+                else if let requestedAction { action = requestedAction }
+                else if before.flag("selectionMissing") { action = "selectTask" }
+                else { action = before.flag("needsReconcile") ? "reconcile" : nil }
+                if let action {
+                    if !holdsBusy {
 
-                    guard host === owner, writable() else { pomodoroNeedsRead = true; return }
-                    beginQuietOperation(); holdsBusy = true
+                        guard host === owner, writable() else { pomodoroNeedsRead = true; return }
+                        beginQuietOperation(); holdsBusy = true
+                    }
+                    guard ["adoptLegacy", "reconcile", "toggle", "reset", "switchPhase", "setDurations", "selectTask"].contains(action) else { throw CocoaError(.coderInvalidValue) }
+                    var input: CoreObject = ["action": action, "requestId": UUID().uuidString.lowercased(),
+                        "observedAtMs": before.object("observation")["nowMs"] ?? NSNull(),
+                        "localDayKey": before.object("observation").text("localDayKey"), "autoStart": before.object("autoStart")]
+                    if action == "setDurations" { input["durations"] = values.object("durations") }
+                    if action == "selectTask" { input["taskId"] = values["taskId"] ?? NSNull() }
+                    let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
+                    pomodoroCommand = command
+                    try await settlePomodoroCommand(command)
                 }
-                guard ["adoptLegacy", "reconcile", "toggle", "reset", "switchPhase", "setDurations", "selectTask"].contains(action) else { throw CocoaError(.coderInvalidValue) }
-                var input: CoreObject = ["action": action, "requestId": UUID().uuidString.lowercased(),
-                    "observedAtMs": before.object("observation")["nowMs"] ?? NSNull(),
-                    "localDayKey": before.object("observation").text("localDayKey"), "autoStart": before.object("autoStart")]
-                if action == "setDurations" { input["durations"] = values.object("durations") }
-                if action == "selectTask" { input["taskId"] = values["taskId"] ?? NSNull() }
-                let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
-                pomodoroCommand = command
-                try await settlePomodoroCommand(command)
+                return
+            } catch {
+                guard host === owner else { return }
+                if isDefiniteRejection(error) { pomodoroCommand = nil }
+                if pomodoroCommand == nil, let outcome = Self.pomodoroStaleOutcome(error,
+                        answer: requestedAction != nil || pomodoroPanel.text("kind") != "ready", attempt: attempt) {
+                    logPomodoroStale(owner, action: action ?? "read", userAction: requestedAction != nil, attempt: attempt + 1, outcome: outcome)
+                    if outcome == "retry" {
+                        attempt += 1
+                        do { try await Task.sleep(nanoseconds: UInt64(attempt) * 500_000_000) } catch { return }
+                        guard host === owner else { return }
+                        continue
+                    }
+                    if outcome == "report" {
+                        pomodoroError = labelWithFallback("settings.feedback.actionFailed", fallback: "Couldn't complete this action. Try again.")
+                    }
+                    return
+                }
+                if pomodoroCommand != nil { retryNeeded = true; self.error = self.userMessage(error) }
+                pomodoroError = self.userMessage(error)
+                return
             }
-        } catch {
-            guard host === owner else { return }
-            if isDefiniteRejection(error) { pomodoroCommand = nil }
-            if pomodoroCommand != nil { retryNeeded = true; self.error = self.userMessage(error) }
-            pomodoroError = self.userMessage(error)
         }
+    }
+
+    nonisolated static func pomodoroStaleOutcome(_ error: Error, answer: Bool, attempt: Int) -> String? {
+        let message = error.localizedDescription
+        guard message.hasPrefix("STALE_REVISION:") || message.hasPrefix("NOT_READY:") else { return nil }
+        if attempt < 3 { return "retry" }
+        return answer ? "report" : "defer"
+    }
+
+    private func logPomodoroStale(_ owner: CoreHost, action: String, userAction: Bool, attempt: Int, outcome: String) {
+        guard let context = try? json(["releaseCheck": "v1.4.1/pomodoro-stale-retry", "action": action,
+            "source": userAction ? "user" : "auto", "attempt": String(attempt), "outcome": outcome]),
+              let arguments = try? json(["Native iOS Pomodoro stale transition retried", context]) else { return }
+        Task { _ = try? await owner.call("logLine", argumentsJSON: arguments) }
     }
 
     private func settlePomodoroCommand(_ command: PomodoroCommand) async throws {

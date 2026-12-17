@@ -27128,6 +27128,13 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-ai-settings-summary", "outcome": "confirmed"])
         case "Native iOS Pomodoro panel transition acknowledged":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-pomodoro-ui", "outcome": "confirmed"])
+        case "Native iOS Pomodoro stale transition retried":
+            valid = Set(context.keys) == ["releaseCheck", "action", "source", "attempt", "outcome"]
+                && context["releaseCheck"] as? String == "v1.4.1/pomodoro-stale-retry"
+                && ["read", "adoptLegacy", "reconcile", "toggle", "reset", "switchPhase", "setDurations", "selectTask"].contains(context["action"] as? String ?? "")
+                && ["user", "auto"].contains(context["source"] as? String ?? "")
+                && ["1", "2", "3", "4"].contains(context["attempt"] as? String ?? "")
+                && ["retry", "defer", "report"].contains(context["outcome"] as? String ?? "")
         case "Native iOS bulk operation acknowledged":
             valid = Set(context.keys) == Set(["releaseCheck", "operation", "outcome"])
                 && context["releaseCheck"] as? String == "v1.3.5/ios-bulk-ui"

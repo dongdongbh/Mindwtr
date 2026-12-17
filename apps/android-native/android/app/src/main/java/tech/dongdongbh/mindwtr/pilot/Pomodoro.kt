@@ -2,6 +2,8 @@ package tech.dongdongbh.mindwtr.pilot
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -81,6 +83,21 @@ internal class PomodoroPlanGate {
 }
 
 
+internal const val POMODORO_STALE_RETRIES = 3
+private const val POMODORO_STALE_STEP_MS = 500L
+
+internal enum class PomodoroStale { Retry, Defer, Report }
+
+internal fun pomodoroStale(message: String?, answer: Boolean, attempt: Int): PomodoroStale? = when {
+    message?.startsWith("STALE_REVISION") != true && message?.startsWith("NOT_READY") != true -> null
+    attempt < POMODORO_STALE_RETRIES -> PomodoroStale.Retry
+    answer -> PomodoroStale.Report
+    else -> PomodoroStale.Defer
+}
+
+private class PomodoroStep(var loading: Boolean) { var action: String? = null; var committed = false }
+
+
 class PomodoroModel(private val shell: InboxViewModel) {
     var panel by mutableStateOf<JSONObject?>(null); private set
 
@@ -89,6 +106,9 @@ class PomodoroModel(private val shell: InboxViewModel) {
     private var pickerRevision = ""
 
     private var feedback: JSONObject? = null
+
+    private val main = Handler(Looper.getMainLooper())
+    private var tapTurn = 0
 
     private val app: Application get() = shell.getApplication()
     private val prefs get() = app.getSharedPreferences(if (Workspace.sandbox) "$PREFS-sandbox" else PREFS, Context.MODE_PRIVATE)
@@ -105,9 +125,18 @@ class PomodoroModel(private val shell: InboxViewModel) {
         shell.menu.whenIdle(::read)
     }
 
-    private fun read() {
-        shell.background(listOf(Part.Pomodoro), { runtime -> runtime.pomodoroPanelRead(presentation()) }) { next, mine ->
-            if (!shell.fresh(mine, Part.Pomodoro)) return@background
+    private fun read(attempt: Int = 0) {
+        shell.background(listOf(Part.Pomodoro), { runtime ->
+            try { runtime.pomodoroPanelRead(presentation()) } catch (failure: Exception) {
+                when (stale(failure, null, false, loading(), attempt)) {
+                    PomodoroStale.Retry -> later(attempt) { shell.menu.whenIdle { read(attempt + 1) } }
+                    PomodoroStale.Report -> throw IllegalStateException(t("settings.feedback.actionFailed"))
+                    PomodoroStale.Defer -> Unit
+                }
+                null
+            }
+        }) { next, mine ->
+            if (next == null || !shell.fresh(mine, Part.Pomodoro)) return@background
             panel = next
             if (owed(next) != null) settle(null, null)
             else if (planGate.take(planned(next))) planInBackground()
@@ -119,7 +148,7 @@ class PomodoroModel(private val shell: InboxViewModel) {
     private fun planned(shown: JSONObject) = "${shown.optString("sessionID")}:${shown.optLong("generation")}"
 
 
-    fun act(action: String, fields: JSONObject? = null) = settle(action, fields)
+    fun act(action: String, fields: JSONObject? = null) = settle(action, fields, ++tapTurn)
 
 
     fun toggleCollapsed() {
@@ -135,9 +164,20 @@ class PomodoroModel(private val shell: InboxViewModel) {
         else -> null
     }
 
-    private fun settle(requested: String?, fields: JSONObject?) = shell.menu.whenIdle {
+    private fun settle(requested: String?, fields: JSONObject?, turn: Int = tapTurn, attempt: Int = 0): Unit = shell.menu.whenIdle {
+        if (attempt > 0 && requested != null && turn != tapTurn) return@whenIdle
         shell.perform { runtime ->
-            val next = transition(runtime, requested, fields)
+            val step = PomodoroStep(loading())
+            val next = try { transition(runtime, requested, fields, step) } catch (failure: Exception) {
+                when (stale(failure, step.action, requested != null, requested != null || step.loading, attempt)) {
+                    PomodoroStale.Retry -> shell.ui {
+                        later(attempt) { if (step.committed) settle(null, null, turn, attempt + 1) else settle(requested, fields, turn, attempt + 1) }
+                    }
+                    PomodoroStale.Report -> throw IllegalStateException(t("settings.feedback.actionFailed"))
+                    PomodoroStale.Defer -> Unit
+                }
+                return@perform
+            }
             shell.ui {
                 panel = next
 
@@ -147,11 +187,25 @@ class PomodoroModel(private val shell: InboxViewModel) {
     }
 
 
-    private fun transition(runtime: CoreHost, requested: String?, fields: JSONObject?): JSONObject {
+    private fun loading() = panel?.optString("kind") != "ready"
+
+    private fun stale(failure: Exception, action: String?, userAction: Boolean, answer: Boolean, attempt: Int): PomodoroStale {
+        val outcome = pomodoroStale(failure.message, answer, attempt) ?: throw failure
+        Log.i(CoreHost.TAG, "Native Android Pomodoro stale transition retried releaseCheck=v1.4.1/pomodoro-stale-retry " +
+            "action=${action ?: "read"} source=${if (userAction) "user" else "auto"} attempt=${attempt + 1} outcome=${outcome.name.lowercase()}")
+        return outcome
+    }
+
+    private fun later(attempt: Int, run: () -> Unit) { main.postDelayed(run, POMODORO_STALE_STEP_MS * (attempt + 1)) }
+
+
+    private fun transition(runtime: CoreHost, requested: String?, fields: JSONObject?, step: PomodoroStep): JSONObject {
         val before = runtime.pomodoroPanelRead(presentation())
+        step.loading = before.getString("kind") != "ready"
 
         val owed = owed(before)
         val action = (if (owed == "adoptLegacy") owed else requested ?: owed) ?: return before.also { plan(runtime) }
+        step.action = action
         val legacy = if (action == "adoptLegacy") adoptionInput(runtime) else null
         val request = JSONObject().put("action", action).put("requestId", UUID.randomUUID().toString())
             .put("observedAtMs", before.getJSONObject("observation").getLong("nowMs"))
@@ -163,6 +217,7 @@ class PomodoroModel(private val shell: InboxViewModel) {
         val prepared = runtime.pomodoroTransitionPrepare(request.toString())
         if (prepared.getString("kind") == "prepared") {
             val result = runtime.pomodoroTransitionCommit(prepared.getString("planJSON")).getJSONObject("result")
+            step.committed = true
 
             val event = before.optString("completionEvent")
             feedback = if (action in FEEDBACK_ACTIONS && event in EVENTS && result.getLong("generation") == before.optLong("generation") + 1) {
