@@ -79,7 +79,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'step', 'gateWaitMs',
 
-    'accounts',
+    'accounts', 'birthTime',
 
     'includeStartDates',
 
