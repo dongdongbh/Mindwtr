@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { Attachment, ChecklistItem, TimeEstimate } from '@mindwtr/core';
+import type { Attachment, ChecklistItem, TaskPriority, TimeEstimate } from '@mindwtr/core';
 
 
 const DATA_KEY = 'mindwtr-data';
@@ -24,6 +24,7 @@ export type SeedTask = {
     areaId?: string;
     attachments?: Attachment[];
     timeEstimate?: TimeEstimate;
+    priority?: TaskPriority;
 };
 
 export type SeedProject = {
@@ -93,6 +94,7 @@ export const seedAppData = async (page: Page, data: SeedData): Promise<void> => 
             ...(task.areaId ? { areaId: task.areaId } : {}),
             ...(task.attachments ? { attachments: task.attachments } : {}),
             ...(task.timeEstimate ? { timeEstimate: task.timeEstimate } : {}),
+            ...(task.priority ? { priority: task.priority } : {}),
         })),
         projects: (data.projects ?? []).map((project) => ({
             ...project,
