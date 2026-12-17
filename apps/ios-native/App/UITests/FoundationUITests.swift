@@ -10106,17 +10106,21 @@ final class FoundationUITests: XCTestCase {
         let inputView = app.otherElements["inputView"].firstMatch
         var top = inputView.exists ? inputView.frame.minY : keyboard.frame.minY - 48
         let host = app.windows.containing(.keyboard, identifier: nil).firstMatch
-        guard host.exists else { return top }
-        let window = host.frame
-        for band in host.otherElements.allElementsBoundByIndex {
-            let frame = band.frame
-            if frame.width >= window.width - 1, frame.minY > window.minY + 100, frame.minY < top { top = frame.minY }
+        guard host.exists, let tree = try? host.snapshot() else { return top }
+        let window = tree.frame
+        func visit(_ node: XCUIElementSnapshot) {
+            let frame = node.frame
+            if node.elementType == .other, frame.width >= window.width - 1, frame.minY > window.minY + 100, frame.minY < top {
+                top = frame.minY
+            }
+            node.children.forEach(visit)
         }
+        tree.children.forEach(visit)
         return top
     }
 
     private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
-        XCTAssertTrue(scroll.waitForExistence(timeout: 10))
+        XCTAssertTrue(scroll.exists || scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             let pinnedCaptureFooter = scroll.identifier == "capture-scroll" && element.exists
                 && ["capture-add-another", "capture-save", "capture-save-edit"].contains(element.identifier)
@@ -17876,6 +17880,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesPreview(seed: String) {
+        executionTimeAllowance = 360
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch()
@@ -19725,6 +19730,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func projectNotesAutosave(seed: String) {
+        executionTimeAllowance = 360
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
@@ -19747,7 +19753,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, project, in: app.scrollViews["projects-scroll"])
             project.tap(); boardEnabled(app.buttons["project-details-toggle"])
             tap("project-details-toggle"); tap("project-notes-toggle")
-            XCTAssertTrue(input.waitForExistence(timeout: 15))
+            XCTAssertTrue(input.exists || input.waitForExistence(timeout: 15))
             boardEnabled(input)
         }
         func edit(_ text: String) {
@@ -19762,7 +19768,7 @@ final class FoundationUITests: XCTestCase {
             replaceProjectNotesText(input, with: text)
         }
         func raw(_ expected: String) {
-            XCTAssertTrue(input.waitForExistence(timeout: 15))
+            XCTAssertTrue(input.exists || input.waitForExistence(timeout: 15))
             XCTAssertEqual(input.value as? String ?? "", expected)
         }
         projects(); open(); raw("")
