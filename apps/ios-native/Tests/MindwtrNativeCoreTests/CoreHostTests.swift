@@ -5754,6 +5754,19 @@ final class CoreHostTests: XCTestCase {
         ]) + "\n "])
     }
 
+    func testFocusGroupWriteAcceptsImportanceAndUrgency() async throws {
+        try await seedCalendarPreferenceTask()
+        let core = host()
+        _ = try await core.start()
+        let options = try await focusGroupOptions(core)
+        let choices = try XCTUnwrap(options["choices"] as? [[String: Any]])
+        XCTAssertTrue(choices.contains { $0["value"] as? String == "matrix" })
+        let applied = try object(await core.call("focusGroupWrite", argumentsJSON: try focusGroupPayload(options, groupBy: "matrix")))
+        XCTAssertEqual(applied["groupBy"] as? String, "matrix")
+        XCTAssertEqual((try calendarPreferenceSettings()["gtd"] as? [String: Any])?["focusGroupBy"] as? String, "matrix")
+        await core.close()
+    }
+
     func testFocusGroupChoicesNoopAndSavedFilterDetachPreserveSettingsAndTasks() async throws {
         try await seedCalendarPreferenceTask()
         let core = host()

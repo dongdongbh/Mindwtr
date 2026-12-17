@@ -204,4 +204,27 @@ describe('native checked Focus grouping', () => {
         expect(useTaskStore.getState().settings.gtd?.focusGroupBy).toBe('project');
         expect(focusControlsWrites()).toEqual([]);
     });
+
+    it('writes matrix and reads Today and Next Actions as one grouped section above Review Due', async () => {
+        const host = await open();
+        const options = value(host.getFocusGroupOptions({ controls: DEFAULT_FOCUS_CONTROL_STATE }));
+        expect(options.choices.find((choice) => choice.value === 'matrix')?.label).toBe(english['focus.group.matrix']);
+        value(await host.setFocusGroupChecked(request(host, 'matrix')));
+        expect(useTaskStore.getState().settings.gtd?.focusGroupBy).toBe('matrix');
+        const before = value(host.getFocus({ limit: 100 })).sections;
+        const scheduled = before.find((section) => section.key === 'schedule')?.total ?? 0;
+        const next = before.find((section) => section.key === 'next')?.total ?? 0;
+        const grouped = value(host.getFocus({ limit: 100, controls: DEFAULT_FOCUS_CONTROL_STATE })).sections;
+        const keys = grouped.map((section) => section.key);
+        expect(keys).not.toContain('schedule');
+        if (keys.includes('reviewDue')) expect(keys.indexOf('next')).toBeLessThan(keys.indexOf('reviewDue'));
+        const matrix = grouped.find((section) => section.key === 'next')!;
+        expect(matrix.total).toBe(scheduled + next);
+        expect(scheduled).toBeGreaterThan(0);
+        const groups = (matrix as { groups?: { id: string; axis: string; count: number }[] }).groups ?? [];
+        expect(groups.length).toBeGreaterThan(0);
+        expect(groups.every((group) => group.id.startsWith('matrix:') && group.axis === 'matrix')).toBe(true);
+        expect(groups.reduce((sum, group) => sum + group.count, 0)).toBe(matrix.total);
+        expect(matrix.rows.some((row) => (row as { laterToday?: boolean }).laterToday)).toBe(false);
+    });
 });

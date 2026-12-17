@@ -813,7 +813,7 @@ export function createWidgetPayloadProjection(
                     ...(listId === 'upcoming' ? toUpcomingItem(task) : toItem(task)),
                     ...(list.showStatus ? { showStatus: true } : {}),
                 });
-                const groupBy = list.groupBy === 'priority' && !prioritiesEnabled ? 'none' : list.groupBy;
+                const groupBy = list.groupBy === 'matrix' || (list.groupBy === 'priority' && !prioritiesEnabled) ? 'none' : list.groupBy;
                 const groupSections = (tasks: Task[], parentTitle?: string): WidgetTaskSectionSource[] => groupBy && groupBy !== 'none' ? buildFocusTaskGroups({
                     groupBy, tasks, projects, areas: data.areas || [],
                     resolveText: (key, fallback) => tr[key] || fallback,

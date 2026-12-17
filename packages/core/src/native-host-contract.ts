@@ -88,6 +88,7 @@ import {
     buildFocusTaskSections,
     getFocusModelValidUntil,
     holdsOverdueOrDueTodayWork,
+    mergeFocusMatrixLists,
     type FocusTaskSection,
     type FocusTaskSectionKey,
 } from './focus-sections';
@@ -1388,8 +1389,14 @@ export function createNativeHostContract(options: {
                 t: translate,
                 formatDate: (value) => formatDate(value, 'P', value),
             });
-            const { lists } = model;
             const groupBy = controls ? model.perspective.effectiveGroupBy : 'none';
+            const matrix = groupBy === 'matrix';
+            const lists = matrix ? mergeFocusMatrixLists(model.lists, {
+                projects: state.projects,
+                sortBy: model.perspective.effectiveSortBy,
+                prioritiesEnabled: model.prioritiesEnabled,
+                sortOrder: model.filter.activeSavedFilter?.sortOrder,
+            }) : model.lists;
             const schedule = splitTodayTasksByStartTime(lists.schedule, now);
             cachedDeadlineBoosts = lists.projectDeadlineBoosts;
             cachedReviewProjects = model.reviewProjects;
@@ -1397,7 +1404,7 @@ export function createNativeHostContract(options: {
             cachedFocusSections = buildFocusTaskSections(lists, (key) => {
                 const value = translate(key);
                 return value === key ? undefined : value;
-            }, model.selection.globalCount).map((unmarked): CachedFocusSection => {
+            }, model.selection.globalCount, matrix).map((unmarked): CachedFocusSection => {
                 const section = { ...unmarked, keepsOpen: holdsOverdueOrDueTodayWork(unmarked.items, now) };
                 if (section.key === 'focus') return { ...section, total: model.selection.globalCount, groups: null };
                 const grouped = (axis: string, built: FocusListItem[]): CachedFocusSection => {
@@ -1421,6 +1428,7 @@ export function createNativeHostContract(options: {
                     t: translate,
 
                     theme: themeDescriptor(state.settings.theme)?.statusPreset ?? 'default',
+                    ...(matrix ? { matrix: { now, includeStartDates: state.settings.gtd?.focusIncludeStartDates !== false } } : {}),
                 }));
             });
             cachedFocusProjectTitles = new Map(state.projects.map((project) => [project.id, project.title]));

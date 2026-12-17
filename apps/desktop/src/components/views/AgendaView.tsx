@@ -16,7 +16,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -52,12 +52,13 @@ import { planKeyboardMove } from '../../lib/keyboard-reorder';
 import { ViewChrome } from './list/ViewChrome';
 import {
     emptyCollapsedGroups,
-    FOCUS_AXES,
+    AGENDA_AXES,
     groupTasks,
     sanitizeAxis,
     sanitizeCollapsedGroups,
     type CollapsedGroups,
-    type NextGroupBy,
+    type AgendaGroupBy,
+    type TaskGroup,
 } from './list/next-grouping';
 import { PromptModal } from '../PromptModal';
 import { dispatchNavigateEvent } from '../../lib/navigation-events';
@@ -71,7 +72,7 @@ const FOCUS_VIEW_STATE_STORAGE_KEY = 'mindwtr:view:focus:v1';
 
 type FocusSectionKey = 'focus' | 'schedule' | 'nextActions' | 'upcoming' | 'reviewDue' | 'reviewProjects';
 type SetFocusCollapsedGroups = (
-    updater: (current: CollapsedGroups<NextGroupBy>) => CollapsedGroups<NextGroupBy>,
+    updater: (current: CollapsedGroups<AgendaGroupBy>) => CollapsedGroups<AgendaGroupBy>,
 ) => void;
 
 type FocusHighlightReveal = {
@@ -81,7 +82,7 @@ type FocusHighlightReveal = {
 
 type FocusPersistedViewState = {
     expandedSections: Record<FocusSectionKey, boolean>;
-    collapsedGroups: CollapsedGroups<NextGroupBy>;
+    collapsedGroups: CollapsedGroups<AgendaGroupBy>;
     focusOnly: boolean;
 };
 
@@ -94,7 +95,7 @@ const DEFAULT_FOCUS_VIEW_STATE: FocusPersistedViewState = {
         reviewDue: true,
         reviewProjects: true,
     },
-    collapsedGroups: emptyCollapsedGroups(FOCUS_AXES),
+    collapsedGroups: emptyCollapsedGroups(AGENDA_AXES),
     focusOnly: false,
 };
 
@@ -114,13 +115,13 @@ function sanitizeFocusViewState(value: unknown, fallback: FocusPersistedViewStat
             reviewDue: typeof expandedSections.reviewDue === 'boolean' ? expandedSections.reviewDue : fallback.expandedSections.reviewDue,
             reviewProjects: typeof expandedSections.reviewProjects === 'boolean' ? expandedSections.reviewProjects : fallback.expandedSections.reviewProjects,
         },
-        collapsedGroups: sanitizeCollapsedGroups(FOCUS_AXES, parsed.collapsedGroups, fallback.collapsedGroups),
+        collapsedGroups: sanitizeCollapsedGroups(AGENDA_AXES, parsed.collapsedGroups, fallback.collapsedGroups),
         focusOnly: typeof parsed.focusOnly === 'boolean' ? parsed.focusOnly : fallback.focusOnly,
     };
 }
 
-function normalizeAgendaGroupBy(value: unknown): NextGroupBy {
-    return sanitizeAxis(FOCUS_AXES, value, 'none');
+function normalizeAgendaGroupBy(value: unknown): AgendaGroupBy {
+    return sanitizeAxis(AGENDA_AXES, value, 'none');
 }
 
 function getAgendaScrollElement(containerElement: HTMLDivElement | null): HTMLElement | null {
@@ -813,7 +814,7 @@ export function AgendaView() {
         void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusSortBy: value } }))
             .catch((error) => reportError('Failed to save Focus sort', error));
     }, [unbindSavedFilter]);
-    const updateFocusGroupBy = useCallback((value: NextGroupBy) => {
+    const updateFocusGroupBy = useCallback((value: AgendaGroupBy) => {
         unbindSavedFilter();
         void updateSettingsFromLatest((latest) => ({ gtd: { ...latest.gtd, focusGroupBy: value } }))
             .catch((error) => reportError('Failed to save Focus grouping', error));
@@ -870,9 +871,10 @@ export function AgendaView() {
     const focusDragEnabled = effectiveFocusSortBy === DEFAULT_FOCUS_SORT_BY && !hasTaskFilters;
 
 
+    const matrixMode = effectiveNextGroupBy === 'matrix';
     const liveSections = useMemo(() => {
         void localDayKey;
-        return deriveFocusTaskLists(focusPools, {
+        const lists = deriveFocusTaskLists(focusPools, {
             now: new Date(),
             projects,
             sections: projectSections,
@@ -881,8 +883,12 @@ export function AgendaView() {
             sortOrder: activeSavedFilter?.sortOrder,
             focusIncludeStartDates: settings?.gtd?.focusIncludeStartDates,
         });
+        return matrixMode
+            ? mergeFocusMatrixLists(lists, { projects, sortBy: effectiveFocusSortBy, prioritiesEnabled, sortOrder: activeSavedFilter?.sortOrder })
+            : lists;
     }, [
         activeSavedFilter?.sortOrder,
+        matrixMode,
         effectiveFocusSortBy,
         focusPools,
         localDayKey,
@@ -920,9 +926,20 @@ export function AgendaView() {
         ...keptUpcoming.retained,
     ]), [keptFocused.retained, keptNextActions.retained, keptReviewDue.retained, keptSchedule.retained, keptUpcoming.retained]);
     const focusedTasks = sections.focusedTasks;
-    const nextActionGroups = useMemo(() => (
-        groupTasks(effectiveNextGroupBy, { tasks: sections.nextActions, areas, projectMap, t, theme: settings?.theme })
-    ), [areas, effectiveNextGroupBy, projectMap, sections.nextActions, settings?.theme, t]);
+    const focusIncludeStartDates = settings?.gtd?.focusIncludeStartDates !== false;
+    const nextActionGroups = useMemo(() => {
+        void localDayKey;
+        return groupTasks(effectiveNextGroupBy, {
+            tasks: sections.nextActions, areas, projectMap, t, theme: settings?.theme,
+            ...(matrixMode ? { matrix: { now: new Date(), includeStartDates: focusIncludeStartDates } } : {}),
+        });
+    }, [areas, effectiveNextGroupBy, focusIncludeStartDates, localDayKey, matrixMode, projectMap, sections.nextActions, settings?.theme, t]);
+    const matrixEmptyGroups = useMemo<TaskGroup[]>(() => (
+        matrixMode
+            ? buildFocusMatrixGroups([], { now: new Date(), includeStartDates: true }, resolveText)
+                .map((group) => ({ id: group.key, title: group.label, tasks: [], ...(group.muted ? { muted: true } : {}) }))
+            : []
+    ), [matrixMode, resolveText]);
     const todayTaskGroups = useMemo(() => {
         void futureStartTick;
         void localDayKey;
@@ -946,7 +963,7 @@ export function AgendaView() {
         return Object.fromEntries(Object.entries(saved).map(([axis, groupIds]) => [
             axis,
             groupIds.filter((groupId) => groupId !== revealedGroupId),
-        ])) as CollapsedGroups<NextGroupBy>;
+        ])) as CollapsedGroups<AgendaGroupBy>;
     }, [highlightReveal?.groupId, persistedViewState.collapsedGroups]);
     const {
         collapsedGroupIds: collapsedNextActionGroupIds,
@@ -1316,6 +1333,111 @@ export function AgendaView() {
         </div>
     );
 
+    const renderNextActionGroup = (group: TaskGroup, index: number, quadrant: boolean) => {
+        const collapsed = collapsedNextActionGroupIds.has(group.id);
+        const controlsId = getNextActionSectionDomId(group, index);
+        return (
+            <div key={group.id} className="overflow-hidden rounded-lg border border-border/50 bg-card/40">
+                <GroupedTaskSectionHeader
+                    group={group}
+                    collapsed={collapsed}
+                    controlsId={controlsId}
+                    onToggleGroup={toggleNextActionGroup}
+                />
+                {!collapsed && (
+                    <div
+                        id={controlsId}
+                        data-fold-member={controlsId}
+                        className={cn('ml-4 border-l border-border/40 pl-3', quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
+                    >
+                        <AgendaTaskList
+                            recentlyCompleted={recentlyCompletedById}
+                            tasks={group.tasks}
+                            buildFocusToggle={buildFocusToggle}
+                            getProjectDeadlineLabel={getProjectDeadlineLabel}
+                            getAppearsAtLabel={quadrant ? getScheduleAppearsAtLabel : undefined}
+                            showListDetails={showListDetails}
+                            highlightTaskId={highlightTaskId}
+                            selectionMode={selectionMode}
+                            multiSelectedIds={multiSelectedIds}
+                            onToggleSelect={toggleMultiSelect}
+                        />
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    const nextActionsSection = (
+        <>
+        {effectiveNextGroupBy === 'none' ? (
+            sections.nextActions.length > 0 && (
+                <AgendaCollapsibleSection
+                    title={t('agenda.nextActions')}
+                    icon={ArrowRight}
+                    color="text-muted-foreground"
+                    count={liveSections.nextActions.length}
+                    expanded={expandedSections.nextActions}
+                    onToggle={() => toggleSection('nextActions')}
+                    controlsId="agenda-section-nextActions"
+                >
+                    <AgendaTaskList
+                        recentlyCompleted={recentlyCompletedById}
+                        tasks={sections.nextActions}
+                        buildFocusToggle={buildFocusToggle}
+                        getProjectDeadlineLabel={getProjectDeadlineLabel}
+                        showListDetails={showListDetails}
+                        highlightTaskId={highlightTaskId}
+                        selectionMode={selectionMode}
+                        multiSelectedIds={multiSelectedIds}
+                        onToggleSelect={toggleMultiSelect}
+                    />
+                </AgendaCollapsibleSection>
+            )
+        ) : (
+            sections.nextActions.length > 0 && (
+                <AgendaCollapsibleSection
+                    title={t('agenda.nextActions')}
+                    icon={ArrowRight}
+                    color="text-muted-foreground"
+                    count={liveSections.nextActions.length}
+                    expanded={expandedSections.nextActions}
+                    onToggle={() => toggleSection('nextActions')}
+                    controlsId="agenda-section-nextActions"
+                >
+                    {matrixMode ? (
+                        <div className="[container-type:inline-size]">
+                            <div data-testid="focus-matrix-grid" className="grid gap-2 [@container_(min-width:44rem)]:grid-cols-2">
+                                {FOCUS_MATRIX_QUADRANTS.map((quadrant) => {
+                                    const index = nextActionGroups.findIndex((group) => group.id === `matrix:${quadrant}`);
+                                    if (index >= 0) return renderNextActionGroup(nextActionGroups[index], index, true);
+                                    const empty = matrixEmptyGroups.find((group) => group.id === `matrix:${quadrant}`);
+                                    return empty ? (
+                                        <div
+                                            key={empty.id}
+                                            data-testid={`focus-matrix-empty-${quadrant}`}
+                                            className="hidden overflow-hidden rounded-lg border border-dashed border-border/50 bg-card/20 [@container_(min-width:44rem)]:block"
+                                        >
+                                            <GroupedTaskSectionHeader group={empty} collapsed={false} />
+                                            <p className="px-3 py-4 text-sm text-muted-foreground/70">
+                                                {resolveText('focus.matrix.empty', 'Nothing here right now')}
+                                            </p>
+                                        </div>
+                                    ) : null;
+                                })}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {nextActionGroups.map((group, index) => renderNextActionGroup(group, index, false))}
+                        </div>
+                    )}
+                </AgendaCollapsibleSection>
+            )
+        )}
+        </>
+    );
+
     const todaysFocusSection = focusedCount > 0 || focusedTasks.length > 0 ? (
         <div
             data-testid="todays-focus-section"
@@ -1565,6 +1687,8 @@ export function AgendaView() {
                     </AgendaCollapsibleSection>
                 )}
 
+                {matrixMode && nextActionsSection}
+
                 {sections.reviewDue.length > 0 && (
                     <AgendaCollapsibleSection
                         title={tFallback(t, 'agenda.reviewDue', 'Review Due')}
@@ -1588,75 +1712,7 @@ export function AgendaView() {
                     </AgendaCollapsibleSection>
                 )}
 
-                {effectiveNextGroupBy === 'none' ? (
-                    sections.nextActions.length > 0 && (
-                        <AgendaCollapsibleSection
-                            title={t('agenda.nextActions')}
-                            icon={ArrowRight}
-                            color="text-muted-foreground"
-                            count={liveSections.nextActions.length}
-                            expanded={expandedSections.nextActions}
-                            onToggle={() => toggleSection('nextActions')}
-                            controlsId="agenda-section-nextActions"
-                        >
-                            <AgendaTaskList
-                                recentlyCompleted={recentlyCompletedById}
-                                tasks={sections.nextActions}
-                                buildFocusToggle={buildFocusToggle}
-                                getProjectDeadlineLabel={getProjectDeadlineLabel}
-                                showListDetails={showListDetails}
-                                highlightTaskId={highlightTaskId}
-                                selectionMode={selectionMode}
-                                multiSelectedIds={multiSelectedIds}
-                                onToggleSelect={toggleMultiSelect}
-                            />
-                        </AgendaCollapsibleSection>
-                    )
-                ) : (
-                    sections.nextActions.length > 0 && (
-                        <AgendaCollapsibleSection
-                            title={t('agenda.nextActions')}
-                            icon={ArrowRight}
-                            color="text-muted-foreground"
-                            count={liveSections.nextActions.length}
-                            expanded={expandedSections.nextActions}
-                            onToggle={() => toggleSection('nextActions')}
-                            controlsId="agenda-section-nextActions"
-                        >
-                            <div className="space-y-2">
-                                {nextActionGroups.map((group, index) => {
-                                    const collapsed = collapsedNextActionGroupIds.has(group.id);
-                                    const controlsId = getNextActionSectionDomId(group, index);
-                                    return (
-                                        <div key={group.id} className="overflow-hidden rounded-lg border border-border/50 bg-card/40">
-                                            <GroupedTaskSectionHeader
-                                                group={group}
-                                                collapsed={collapsed}
-                                                controlsId={controlsId}
-                                                onToggleGroup={toggleNextActionGroup}
-                                            />
-                                            {!collapsed && (
-                                                <div id={controlsId} data-fold-member={controlsId} className="ml-4 border-l border-border/40 pl-3">
-                                                    <AgendaTaskList
-                                                        recentlyCompleted={recentlyCompletedById}
-                                                        tasks={group.tasks}
-                                                        buildFocusToggle={buildFocusToggle}
-                                                        getProjectDeadlineLabel={getProjectDeadlineLabel}
-                                                        showListDetails={showListDetails}
-                                                        highlightTaskId={highlightTaskId}
-                                                        selectionMode={selectionMode}
-                                                        multiSelectedIds={multiSelectedIds}
-                                                        onToggleSelect={toggleMultiSelect}
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </AgendaCollapsibleSection>
-                    )
-                )}
+                {!matrixMode && nextActionsSection}
 
                 {sections.upcoming.length > 0 && (
                     <AgendaCollapsibleSection

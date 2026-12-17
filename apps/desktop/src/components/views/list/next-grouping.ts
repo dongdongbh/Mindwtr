@@ -1,6 +1,7 @@
 import { getProjectAccentColor } from '@mindwtr/core';
 import {
     buildCompletionDateSections,
+    buildFocusTaskGroups,
     compareProjectsByOrder,
     DEFAULT_AREA_COLOR,
     getContextColor,
@@ -11,11 +12,14 @@ import {
     tFallback,
     baseTextCollator,
 } from '@mindwtr/core';
-import type { Area, Project, Task, TaskEnergyLevel, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
+import type { Area, FocusMatrixClock, Project, Task, TaskEnergyLevel, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
 
 
 export const FOCUS_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'person'] as const;
 export type NextGroupBy = typeof FOCUS_AXES[number];
+
+export const AGENDA_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'matrix', 'person'] as const;
+export type AgendaGroupBy = typeof AGENDA_AXES[number];
 
 export const SOMEDAY_AXES = [...FOCUS_AXES, 'viewSection'] as const;
 export type SomedayGroupBy = typeof SOMEDAY_AXES[number];
@@ -380,7 +384,7 @@ export function groupTasksByTag({
 }
 
 
-export type TaskGroupAxis = TaskListGroupBy | ContextsGroupBy;
+export type TaskGroupAxis = TaskListGroupBy | ContextsGroupBy | AgendaGroupBy;
 
 export type GroupTasksInputs = {
     tasks: Task[];
@@ -390,10 +394,11 @@ export type GroupTasksInputs = {
 
     theme?: string;
     viewSectionDefinitions?: readonly ViewSectionDefinition[];
+    matrix?: FocusMatrixClock;
 };
 
 
-export function groupTasks(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions }: GroupTasksInputs): TaskGroup[] {
+export function groupTasks(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix }: GroupTasksInputs): TaskGroup[] {
     switch (axis) {
         case 'none':
             return [];
@@ -409,6 +414,11 @@ export function groupTasks(axis: TaskGroupAxis, { tasks, areas, projectMap, t, t
             return groupTasksByEnergy({ tasks, getEnergyLabel: (energy) => t(`energyLevel.${energy}`), noEnergyLabel: tFallback(t, 'focus.group.noEnergy', 'No energy') });
         case 'person':
             return groupTasksByPerson({ tasks, unassignedLabel: tFallback(t, 'people.unassigned', 'Unassigned') });
+        case 'matrix':
+            return buildFocusTaskGroups({
+                groupBy: 'matrix', tasks, projects: [], areas, matrix,
+                resolveText: (key, fallback) => tFallback(t, key, fallback),
+            }).map((group) => ({ id: group.key, title: group.label, tasks: group.tasks, ...(group.muted ? { muted: true } : {}) }));
         case 'tag':
             return groupTasksByTag({ tasks, noTagLabel: tFallback(t, 'projects.noTags', 'No tags'), theme });
         case 'context':
@@ -437,6 +447,7 @@ export function getGroupAxisLabel(axis: TaskGroupAxis, t: (key: string) => strin
         case 'project': return tFallback(t, 'list.groupByProject', 'Project');
         case 'tag': return tFallback(t, 'taskEdit.tagsLabel', 'Tags');
         case 'priority': return tFallback(t, 'filters.priority', 'Priority');
+        case 'matrix': return tFallback(t, 'focus.group.matrix', 'Importance and urgency');
         case 'energy': return tFallback(t, 'focus.group.energy', 'Energy');
         case 'person': return tFallback(t, 'people.title', 'People');
         case 'viewSection': return tFallback(t, 'viewSections.somedaySection', 'Someday section');

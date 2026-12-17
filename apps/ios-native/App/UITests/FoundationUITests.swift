@@ -21148,6 +21148,44 @@ final class FoundationUITests: XCTestCase {
     func testFocusGroupingNormal() { focusGroupingFlow(largest: false) }
     func testFocusGroupingLargestText() { focusGroupingFlow(largest: true) }
 
+    func testFocusMatrixGroupingStacksTodayAndNextActions() {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = formatter.string(from: Date())
+        let seed = seedDocument(tasks: [
+            seedTask("t1179-urgent", "T1179 urgent", status: "next", ["priority": "urgent"]),
+            seedTask("t1179-high-today", "T1179 high today", status: "next", ["priority": "high", "dueDate": today]),
+            seedTask("t1179-high-later", "T1179 high later", status: "next", ["priority": "high"]),
+            seedTask("t1179-plain-today", "T1179 plain today", status: "next", ["dueDate": today]),
+            seedTask("t1179-plain", "T1179 plain", status: "next"),
+        ])
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"])
+        XCTAssertTrue(app.buttons["focus-section-schedule"].waitForExistence(timeout: 15))
+        boardTap(app, "focus-view-options")
+        focusGroupChoice(app, "matrix")
+        boardTap(app, "focus-controls-close")
+        let scroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
+        let placements = [("importantUrgent", ["t1179-high-today", "t1179-urgent"]), ("importantNotUrgent", ["t1179-high-later"]),
+                          ("urgentNotImportant", ["t1179-plain-today"]), ("other", ["t1179-plain"])]
+        for (quadrant, ids) in placements {
+            let header = app.buttons["focus-group-header-matrix:" + quadrant]
+            revealPagedElement(app, header, in: scroll)
+            for id in ids {
+                XCTAssertTrue(app.descendants(matching: .any)["focus-group-item-matrix:" + quadrant + "-" + id].waitForExistence(timeout: 10), quadrant + " " + id)
+            }
+        }
+        XCTAssertFalse(app.buttons["focus-section-schedule"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Focus importance and urgency groups"
+        shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+
     private func focusGroupingSeed() -> String {
         let task = { (id: String, title: String, project: String, fields: [String: Any]) -> [String: Any] in
             self.seedTask(id, title, status: "next", ["projectId": project, "contexts": ["@task71"]].merging(fields) { $1 })

@@ -1184,6 +1184,19 @@ export const mergeSettingsForSync = (
                 });
             }
         }
+        const localGroupBy = localValue.gtd?.focusGroupBy;
+        const incomingGroupBy = incomingValue.gtd?.focusGroupBy;
+        if (localSettings.syncPreferences?.gtd !== false
+            && localGroupBy !== incomingGroupBy
+            && (localGroupBy === 'matrix' || incomingGroupBy === 'matrix')
+            && !isIncomingNewer(localSettings.syncPreferencesUpdatedAt?.gtd, incomingSettings.syncPreferencesUpdatedAt?.gtd)
+            && !isIncomingNewer(incomingSettings.syncPreferencesUpdatedAt?.gtd, localSettings.syncPreferencesUpdatedAt?.gtd)) {
+            mergedGtd.focusGroupBy = 'matrix';
+            logInfo('Focus matrix grouping kept over an equal-stamp older value', {
+                scope: 'sync',
+                context: { releaseCheck: 'v1.4.1/focus-matrix-old-client', side: localGroupBy === 'matrix' ? 'local' : 'incoming' },
+            });
+        }
         const mergedInboxProcessing = mergeRecordFields(
             (localValue.gtd?.inboxProcessing ?? {}) as Record<string, unknown>,
             (incomingValue.gtd?.inboxProcessing ?? {}) as Record<string, unknown>,

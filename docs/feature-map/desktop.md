@@ -44,6 +44,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Notes: The star is the Focus star. Starring an Inbox task clarifies it to next; adding a star obeys the focus cap. An area filter hides Focus rows but they still use focus slots. Select All includes actual tasks in expanded filtered sections and groups, including offscreen rows, once per task ID. Folded sections, folded groups and project review cards are excluded. Selection mode disables task dragging and row quick actions; completing a selected sequential action leaves its newly exposed successor unchanged.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground. Review Due also surfaces Waiting For tasks whose due date is today or earlier (#1658).
 
+## Focus grouping by importance and urgency
+
+- Reach: Sidebar › Focus › Group › Importance and urgency (shown while Settings › Features › Priorities is on).
+- Selectors: `focus-matrix-grid`
+- Code: `apps/desktop/src/components/views/AgendaView.tsx`, `apps/desktop/src/components/views/list/next-grouping.ts`, `packages/core/src/focus-grouping.ts`, `packages/core/src/focus-sections.ts`
+- Checks: `apps/desktop/src/components/views/AgendaView.test.tsx`, `packages/core/src/focus-matrix.test.ts`, `packages/core/src/sync-focus-matrix-old-client.test.ts`
+- Notes: Today and Next Actions merge into one Next Actions section above Review Due, split into Important and urgent, Important, not urgent, Urgent, not important, and Everything else (core `getFocusMatrixQuadrant`: important = High or Urgent priority; urgent = Urgent priority or core `isTodayScheduleCandidate`). When the Focus column is at least 44rem wide the groups form a 2×2 grid, each group scrolls on its own, and an empty group shows a faint hint (`focus-matrix-empty-<quadrant>`); narrower, they stack and empty groups hide. The value is `gtd.focusGroupBy = "matrix"`; the Next list view does not offer it, and widgets show such a saved filter without groups (#1179).
 ## Pomodoro timer
 
 - Accounting: linked active work is preserved at pause, task completion, task switch, reset, preset change and work/break transitions. Pauses and breaks do not count; sub-minute remainders carry per task. Completion pauses the linked work timer and leaves completed-Pomodoro counts unchanged unless the work block finished.

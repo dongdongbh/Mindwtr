@@ -4,6 +4,7 @@ import type { ProjectDeadlineBoost } from './task-utils';
 import { baseTextCollator } from './task-utils';
 import { DEFAULT_AREA_COLOR, einkSafeColor } from './color-constants';
 import { getContextColor } from './context-color';
+import { getTodayBounds, isTodayScheduleCandidate } from './focus-sections';
 
 
 export type FocusResolveText = (key: string, fallback: string) => string;
@@ -25,7 +26,43 @@ export type BuildFocusTaskGroupsParams = {
     resolveText: FocusResolveText;
 
     theme?: string;
+    matrix?: FocusMatrixClock;
 };
+
+export type FocusMatrixQuadrant = 'importantUrgent' | 'importantNotUrgent' | 'urgentNotImportant' | 'other';
+export type FocusMatrixClock = { now: Date; includeStartDates: boolean };
+
+export const FOCUS_MATRIX_QUADRANTS: readonly FocusMatrixQuadrant[] = ['importantUrgent', 'importantNotUrgent', 'urgentNotImportant', 'other'];
+
+const FOCUS_MATRIX_LABEL_FALLBACK: Record<FocusMatrixQuadrant, string> = {
+    importantUrgent: 'Important and urgent',
+    importantNotUrgent: 'Important, not urgent',
+    urgentNotImportant: 'Urgent, not important',
+    other: 'Everything else',
+};
+
+export function getFocusMatrixQuadrant(
+    task: Task,
+    { now, includeStartDates }: FocusMatrixClock,
+    bounds = getTodayBounds(now),
+): FocusMatrixQuadrant {
+    const important = task.priority === 'high' || task.priority === 'urgent';
+    const urgent = task.priority === 'urgent' || isTodayScheduleCandidate(task, now, bounds, includeStartDates);
+    if (important) return urgent ? 'importantUrgent' : 'importantNotUrgent';
+    return urgent ? 'urgentNotImportant' : 'other';
+}
+
+export function buildFocusMatrixGroups(tasks: readonly Task[], clock: FocusMatrixClock, resolveText: FocusResolveText): FocusTaskGroup[] {
+    const bounds = getTodayBounds(clock.now);
+    const byQuadrant = new Map<FocusMatrixQuadrant, Task[]>(FOCUS_MATRIX_QUADRANTS.map((quadrant) => [quadrant, []]));
+    tasks.forEach((task) => byQuadrant.get(getFocusMatrixQuadrant(task, clock, bounds))?.push(task));
+    return FOCUS_MATRIX_QUADRANTS.map((quadrant) => ({
+        key: `matrix:${quadrant}`,
+        label: resolveText(`focus.matrix.${quadrant}`, FOCUS_MATRIX_LABEL_FALLBACK[quadrant]),
+        tasks: byQuadrant.get(quadrant) ?? [],
+        ...(quadrant === 'other' ? { muted: true } : {}),
+    }));
+}
 
 
 type OrderedGroupDescriptor = {
@@ -133,10 +170,13 @@ export function buildFocusTaskGroups({
     areas,
     resolveText,
     theme,
+    matrix,
 }: BuildFocusTaskGroupsParams): FocusTaskGroup[] {
     switch (groupBy) {
         case 'none':
             return [];
+        case 'matrix':
+            return matrix ? buildFocusMatrixGroups(tasks, matrix, resolveText).filter((group) => group.tasks.length > 0) : [];
         case 'context':
             return buildTokenGroups(
                 tasks,

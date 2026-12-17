@@ -27726,7 +27726,7 @@ private final class Engine: @unchecked Sendable {
                 guard Set(input.keys) == Set(["requestId", "controls", "groupBy", "expected"]),
                       let id = input["requestId"] as? String, id == UUID(uuidString: id)?.uuidString.lowercased(),
                       let group = input["groupBy"] as? String,
-                      ["none", "context", "project", "area", "energy", "priority", "person", "tag"].contains(group),
+                      ["none", "context", "project", "area", "energy", "priority", "matrix", "person", "tag"].contains(group),
                       let expected = input["expected"] as? [String: Any],
                       Set(expected.keys) == Set(["groupBy", "updatedAt"]),
                       expected["groupBy"] is NSNull || (expected["groupBy"] as? String).map({ $0.utf16.count <= 500 }) == true,

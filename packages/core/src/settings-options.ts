@@ -90,6 +90,7 @@ const FOCUS_GROUP_BY_VALUE_FLAGS: Record<FocusGroupByValue, true> = {
     priority: true,
     person: true,
     tag: true,
+    matrix: true,
 };
 
 const DEFAULT_PROJECT_FLOW_MODE_VALUE_FLAGS: Record<DefaultProjectFlowModeValue, true> = {

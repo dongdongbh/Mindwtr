@@ -134,6 +134,12 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Notes: Reorder refuses more than 100 displayed rows; its button carries RN's translated VoiceOver hint (`focus.reorderScreenHint`). Filters reset on restart, but section folds and Show details persist on the device.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground.
 
+## Focus grouping by importance and urgency
+
+- Reach: Tab bar › Focus › view options › Group › Importance and urgency (shown while Priorities is on). The choice chip is `focus-group-matrix`; group headers are `focus-group-header-matrix:<quadrant>`.
+- Code: `apps/ios-native/App/InboxScreen.swift`, `packages/core/src/native-host-contract.ts`, `packages/core/src/focus-grouping.ts`
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testFocusMatrixGroupingStacksTodayAndNextActions), `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testFocusGroupWriteAcceptsImportanceAndUrgency), `packages/core/src/native-host-contract-focus-grouping.test.ts`
+- Notes: Core merges Today into the Next Actions section, places it above Review Due, and sends four groups with the existing group shape (ids `matrix:importantUrgent`, `matrix:importantNotUrgent`, `matrix:urgentNotImportant`, `matrix:other`, axis `matrix`), so headers, counts and folds work as for other groupings and empty groups are left out. Rows carry no Later today split in this mode. The iPad and unfolded grid is not built yet (#1179).
 ## Pomodoro
 
 - Accounting: linked active work is preserved at pause, task completion, task switch, reset, preset change and work/break transitions. Pauses and breaks do not count; sub-minute remainders carry per task. Completion pauses the linked work timer and leaves completed-Pomodoro counts unchanged unless the work block finished. A linked task that moves to Reference or is no longer on the device does not pause the timer; the panel unlinks it and keeps the timer running, as on mobile.

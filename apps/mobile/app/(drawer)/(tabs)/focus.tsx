@@ -40,6 +40,7 @@ import {
   canReorderFocusTasks,
   DEFAULT_FOCUS_SORT_BY,
   deriveFocusTaskLists,
+  mergeFocusMatrixLists,
   getFocusEmptyState,
   getFocusHiddenByAreaLabel,
   logInfo,
@@ -793,7 +794,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
 
   const { focusedTasks, schedule, nextActions, upcoming, reviewDue, projectDeadlineBoosts } = useMemo(() => {
     void localDayKey;
-    return deriveFocusTaskLists(focusPools, {
+    const lists = deriveFocusTaskLists(focusPools, {
       now: new Date(),
       projects,
       sections: projectSections,
@@ -802,8 +803,12 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
       sortOrder: activeSavedFilter?.sortOrder,
       focusIncludeStartDates: settings?.gtd?.focusIncludeStartDates,
     });
+    return effectiveFocusGroupBy === 'matrix'
+      ? mergeFocusMatrixLists(lists, { projects, sortBy: effectiveFocusSortBy, prioritiesEnabled, sortOrder: activeSavedFilter?.sortOrder })
+      : lists;
   }, [
     activeSavedFilter?.sortOrder,
+    effectiveFocusGroupBy,
     effectiveFocusSortBy,
     focusPools,
     localDayKey,
@@ -919,6 +924,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     [projectById],
   );
 
+  const focusIncludeStartDates = settings?.gtd?.focusIncludeStartDates;
   const { collapsedGroupIds: collapsedNextGroups, toggleGroup: toggleNextGroup } = useCollapsedTaskGroups('focus-next', effectiveFocusGroupBy);
   const { collapsedGroupIds: collapsedScheduleGroups, toggleGroup: toggleScheduleGroup } = useCollapsedTaskGroups('focus-schedule', 'schedule');
   const sections = useMemo<FocusSection[]>(() => {
@@ -935,7 +941,10 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     );
     const buildGroupedNextItems = (): FocusListItem[] => (
       expandedSections.next
-        ? buildFocusNextItems({ groupBy: effectiveFocusGroupBy, tasks: nextActions, projects, areas, t, theme: themePreset, collapsedGroupIds: collapsedNextGroups })
+        ? buildFocusNextItems({
+          groupBy: effectiveFocusGroupBy, tasks: nextActions, projects, areas, t, theme: themePreset, collapsedGroupIds: collapsedNextGroups,
+          ...(effectiveFocusGroupBy === 'matrix' ? { matrix: { now: new Date(), includeStartDates: focusIncludeStartDates !== false } } : {}),
+        })
         : []
     );
 
@@ -943,6 +952,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
       { focusedTasks, schedule, reviewDue, nextActions, upcoming },
       t,
       focusPools.selection.globalCount,
+      effectiveFocusGroupBy === 'matrix',
     ).map((section) => ({
       title: section.title,
       data: section.key === 'next'
@@ -970,6 +980,7 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     collapsedScheduleGroups,
     effectiveFocusGroupBy,
     expandedSections,
+    focusIncludeStartDates,
     focusViewStateHydrated,
     focusPools.selection.globalCount,
     focusedTasks,

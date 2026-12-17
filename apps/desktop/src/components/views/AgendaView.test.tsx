@@ -185,6 +185,50 @@ describe('AgendaView', () => {
         expect(getByText('Starred starting tonight')).toBeInTheDocument();
     });
 
+    it('groups Today and Next Actions into importance and urgency quadrants above Review Due', () => {
+        vi.useFakeTimers({ now: new Date(nowIso), toFake: ['Date'] });
+        const make = (id: string, fields: Partial<Task>): Task => ({
+            id, title: id, status: 'next', contexts: [], tags: [], createdAt: nowIso, updatedAt: nowIso, ...fields,
+        });
+        const tasks = [
+            make('urgent-next', { priority: 'urgent' }),
+            make('high-today', { priority: 'high', dueDate: '2026-02-28' }),
+            make('plain-overdue', { dueDate: '2026-02-20' }),
+            make('plain', {}),
+            make('waiting-due', { status: 'waiting', dueDate: '2026-02-28' }),
+        ];
+        useTaskStore.setState({ tasks, _allTasks: tasks, settings: { gtd: { focusGroupBy: 'matrix' } } });
+
+        const { container, getByRole, getByTestId, queryByText } = renderAgenda();
+
+        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Importance and urgency');
+        expect(container.querySelector('#agenda-section-schedule')).toBeNull();
+        const grid = getByTestId('focus-matrix-grid');
+        expect(Array.from(grid.querySelectorAll<HTMLElement>('[data-task-id]')).map((element) => element.dataset.taskId))
+            .toEqual(['high-today', 'urgent-next', 'plain-overdue', 'plain']);
+        expect(within(grid).getByText('Important and urgent')).toBeInTheDocument();
+        expect(within(grid).getByText('Everything else')).toBeInTheDocument();
+        expect(getByTestId('focus-matrix-empty-importantNotUrgent')).toHaveTextContent('Nothing here right now');
+        const reviewDue = queryByText('Review Due');
+        expect(reviewDue).not.toBeNull();
+        expect(grid.compareDocumentPosition(reviewDue as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(grid).queryByText('waiting-due')).toBeNull();
+    });
+
+    it('drops the importance and urgency grouping while Priorities is off', () => {
+        const plain: Task = { ...focusedTask, id: 'plain', title: 'Plain task', isFocusedToday: false, checklist: undefined };
+        useTaskStore.setState({
+            tasks: [plain], _allTasks: [plain],
+            settings: { gtd: { focusGroupBy: 'matrix' }, features: { priorities: false } },
+        });
+
+        const { getByRole, queryByTestId, getByText } = renderAgenda();
+
+        expect(queryByTestId('focus-matrix-grid')).toBeNull();
+        expect(getByText('Plain task')).toBeInTheDocument();
+        expect(getByRole('combobox', { name: 'Group' })).not.toHaveTextContent('Importance and urgency');
+    });
+
     it('keeps the focus cap disabled when search hides every starred task', () => {
         const hiddenFocused = Array.from({ length: 5 }, (_, index): Task => ({
             ...focusedTask,

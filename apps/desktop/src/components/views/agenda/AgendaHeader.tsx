@@ -3,7 +3,7 @@ import { DEFAULT_FOCUS_SORT_BY, FOCUS_SORT_OPTIONS, tFallback, type SortField } 
 
 import { ToolbarButton } from '../list/list-toolbar';
 import { ViewControls } from '../list/ViewControls';
-import { FOCUS_AXES, type NextGroupBy } from '../list/next-grouping';
+import { AGENDA_AXES, type AgendaGroupBy } from '../list/next-grouping';
 import { FocusModeFilterChip, ViewChrome } from '../list/ViewChrome';
 
 type AgendaHeaderProps = {
@@ -12,11 +12,11 @@ type AgendaHeaderProps = {
     filterCount: number;
     filtersOpen: boolean;
     nextActionsCount: number;
-    nextGroupBy: NextGroupBy;
+    nextGroupBy: AgendaGroupBy;
     focusSortBy: SortField;
     canToggleOtherSections: boolean;
     collapseOtherSections: boolean;
-    onChangeGroupBy: (value: NextGroupBy) => void;
+    onChangeGroupBy: (value: AgendaGroupBy) => void;
     onChangeSortBy: (value: SortField) => void;
     onClearFilters?: () => void;
     onToggleFilters: () => void;
@@ -105,7 +105,7 @@ export function AgendaHeader({
                         onChangeSortBy={onChangeSortBy}
                         groupBy={nextGroupBy}
                         defaultGroupBy="none"
-                        groupByOptions={FOCUS_AXES}
+                        groupByOptions={AGENDA_AXES}
                         onChangeGroupBy={onChangeGroupBy}
                         t={t}
                     />

@@ -269,6 +269,22 @@ export function deriveFocusTaskLists(pools: FocusPools, ctx: FocusListContext): 
     };
 }
 
+export function mergeFocusMatrixLists<T extends Pick<FocusTaskLists, 'schedule' | 'nextActions'>>(
+    lists: T,
+    ctx: Pick<FocusListContext, 'projects' | 'sortBy' | 'prioritiesEnabled' | 'sortOrder'>,
+): T {
+    const merged = [...lists.schedule, ...lists.nextActions];
+    return {
+        ...lists,
+        schedule: [],
+        nextActions: ctx.sortBy === DEFAULT_FOCUS_SORT_BY ? merged : sortTasksBySavedPreference(merged, ctx.sortBy, {
+            projects: ctx.projects,
+            prioritizeByPriority: ctx.prioritiesEnabled,
+            sortOrder: ctx.sortOrder,
+        }),
+    };
+}
+
 export type FocusTaskSectionKey = 'focus' | 'schedule' | 'reviewDue' | 'next' | 'upcoming';
 
 export interface FocusTaskSection {
@@ -286,16 +302,17 @@ export function buildFocusTaskSections(
     lists: Pick<FocusTaskLists, 'focusedTasks' | 'schedule' | 'reviewDue' | 'nextActions' | 'upcoming'>,
     translate: (key: string) => string | undefined,
     globalFocusedCount = lists.focusedTasks.length,
+    matrix = false,
 ): FocusTaskSection[] {
     const sections: FocusTaskSection[] = [];
     if (globalFocusedCount > 0) {
         sections.push({ key: 'focus', title: translate('agenda.todaysFocus') ?? "Today's Focus", items: lists.focusedTasks });
     }
-    sections.push(
-        { key: 'schedule', title: translate('focus.schedule') ?? 'Today', items: lists.schedule },
-        { key: 'reviewDue', title: translate('agenda.reviewDue') ?? 'Review Due', items: lists.reviewDue },
-        { key: 'next', title: translate('focus.nextActions') ?? translate('list.next') ?? 'Next actions', items: lists.nextActions },
-    );
+    const reviewDue: FocusTaskSection = { key: 'reviewDue', title: translate('agenda.reviewDue') ?? 'Review Due', items: lists.reviewDue };
+    const next: FocusTaskSection = { key: 'next', title: translate('focus.nextActions') ?? translate('list.next') ?? 'Next actions', items: lists.nextActions };
+    sections.push(...(matrix
+        ? [next, reviewDue]
+        : [{ key: 'schedule' as const, title: translate('focus.schedule') ?? 'Today', items: lists.schedule }, reviewDue, next]));
     if (lists.upcoming.length > 0) {
         sections.push({ key: 'upcoming', title: getFocusUpcomingSectionTitle(translate), items: lists.upcoming });
     }

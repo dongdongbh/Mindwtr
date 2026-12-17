@@ -5,7 +5,7 @@ import { isTaskVisibleInArea, projectMatchesAreaFilterSelection, resolveAreaFilt
 import { TIME_ESTIMATE_FILTER_OPTIONS, TIME_ESTIMATE_OPTIONS } from './calendar-scheduling';
 import { hasTimeComponent, safeParseDueDate } from './date';
 import { countActiveFilterCriteria, criteriaFromSelections, selectionsFromCriteria } from './filter-criteria';
-import { buildFocusTaskGroups, type FocusTaskGroup } from './focus-grouping';
+import { buildFocusTaskGroups, type FocusMatrixClock, type FocusTaskGroup } from './focus-grouping';
 import {
     buildFocusPools,
     DEFAULT_FOCUS_SORT_BY,
@@ -49,7 +49,7 @@ import type {
 type Translate = (key: string) => string;
 type FormatDate = (value: string | Date, formatStr: string, fallback?: string) => string;
 
-export const FOCUS_GROUP_BY_OPTIONS: readonly FocusGroupBy[] = ['none', 'context', 'project', 'area', 'energy', 'priority', 'person', 'tag'];
+export const FOCUS_GROUP_BY_OPTIONS: readonly FocusGroupBy[] = ['none', 'context', 'project', 'area', 'energy', 'priority', 'matrix', 'person', 'tag'];
 
 export function normalizeFocusGroupBy(value: unknown): FocusGroupBy {
     return FOCUS_GROUP_BY_OPTIONS.includes(value as FocusGroupBy) ? value as FocusGroupBy : 'none';
@@ -62,7 +62,7 @@ export function getFocusSortOptions(prioritiesEnabled: boolean): readonly SortFi
 
 
 export function getFocusGroupByOptions(prioritiesEnabled: boolean): readonly FocusGroupBy[] {
-    return prioritiesEnabled ? FOCUS_GROUP_BY_OPTIONS : FOCUS_GROUP_BY_OPTIONS.filter((option) => option !== 'priority');
+    return prioritiesEnabled ? FOCUS_GROUP_BY_OPTIONS : FOCUS_GROUP_BY_OPTIONS.filter((option) => option !== 'priority' && option !== 'matrix');
 }
 
 export function getFocusSortByLabel(sortBy: SortField, t: Translate): string {
@@ -82,6 +82,8 @@ export function getFocusGroupByLabel(groupBy: FocusGroupBy, t: Translate): strin
             return tFallback(t, 'focus.group.energy', 'Energy');
         case 'priority':
             return tFallback(t, 'focus.group.priority', 'Priority');
+        case 'matrix':
+            return tFallback(t, 'focus.group.matrix', 'Importance and urgency');
         case 'person':
             return tFallback(t, 'people.title', 'People');
         case 'tag':
@@ -371,8 +373,9 @@ export function buildFocusNextItems(input: {
     t: Translate;
     theme?: string;
     collapsedGroupIds?: ReadonlySet<string>;
+    matrix?: FocusMatrixClock;
 }): FocusListItem[] {
-    if (input.groupBy === 'none') return taskItems(input.tasks);
+    if (input.groupBy === 'none' || (input.groupBy === 'matrix' && !input.matrix)) return taskItems(input.tasks);
     const groups: FocusTaskGroup[] = buildFocusTaskGroups({
         groupBy: input.groupBy,
         tasks: input.tasks,
@@ -380,6 +383,7 @@ export function buildFocusNextItems(input: {
         areas: input.areas,
         resolveText: (key, fallback) => tFallback(input.t, key, fallback),
         theme: input.theme,
+        matrix: input.matrix,
     });
     return groups.flatMap((group) => [
         {

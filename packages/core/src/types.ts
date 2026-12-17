@@ -16,7 +16,7 @@ export type TaskSortBy = 'default' | 'due' | 'start' | 'review' | 'title' | 'tim
 
 export type TaskMode = 'task' | 'list';
 
-export type FocusGroupBy = 'none' | 'context' | 'project' | 'area' | 'energy' | 'priority' | 'person' | 'tag';
+export type FocusGroupBy = 'none' | 'context' | 'project' | 'area' | 'energy' | 'priority' | 'person' | 'tag' | 'matrix';
 
 export type RecurrenceRule = 'daily' | 'weekly' | 'monthly' | 'yearly';
 

@@ -147,6 +147,12 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Notes: Core decides which rows get a long press and builds both menus (`focusRowMenus` read, core's `getFocusRowMenus`): the options, the date-only start each writes, the custom picker bounds, and RN's toast words ("Defer until Nov 18, 2026"). The defer and its Undo save through core's `taskDatesSave` in defer mode: only the start date changes, a starred non-Next task is unstarred, and Undo stars it again, as RN's Undo does. The Start Date toast shows only after core reads back the new date. Mark reviewed and Review in 1 week run core's `markTaskReviewed`; the toast has the task title, "Marked reviewed" or "Next review in 1 week", and Undo, as RN. Both menus are the themed alert RN shows.
 - Notes: Focus task dates show Today, Tomorrow, or a full localized weekday for the next six days, with explicit times retained. Start uses an arrow and Due a calendar; accessible labels retain the field and exact date. Past dates and dates at least seven days away stay exact. Labels refresh at local midnight and when the app returns to the foreground. Review Due also surfaces Waiting For tasks whose due date is today or earlier (#1658).
 
+## Focus grouping by importance and urgency
+
+- Reach: Tab bar › Focus › View options › Group › Importance and urgency (shown while Priorities is on).
+- Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/FocusScreen.kt`, `packages/core/src/native-host-contract.ts`, `packages/core/src/focus-grouping.ts`
+- Checks: `packages/core/src/native-host-contract-focus-grouping.test.ts`, `packages/core/src/focus-matrix.test.ts`
+- Notes: Same core read as iOS: Today merges into the Next Actions section above Review Due, with four foldable groups (ids `matrix:importantUrgent`, `matrix:importantNotUrgent`, `matrix:urgentNotImportant`, `matrix:other`, axis `matrix`), and empty groups are left out. Folds save under `focus-next` like other groupings. The tablet and unfolded grid is not built yet (#1179).
 ## Pomodoro
 
 - Accounting: linked active work is preserved at pause, task completion, task switch, reset, preset change and work/break transitions. Pauses and breaks do not count; sub-minute remainders carry per task. Completion pauses the linked work timer and leaves completed-Pomodoro counts unchanged unless the work block finished. A linked task that moves to Reference or is no longer on the device does not pause the timer; the panel unlinks it and keeps the timer running, as on mobile.

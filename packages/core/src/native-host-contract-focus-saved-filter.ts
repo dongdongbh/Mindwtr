@@ -1,5 +1,5 @@
 import { getContextsSaveCriteria } from './contexts-filter';
-import { applyFocusSavedFilter, buildFocusControlsModel, planFocusFilterCriterionRemoval,
+import { applyFocusSavedFilter, buildFocusControlsModel, FOCUS_GROUP_BY_OPTIONS, planFocusFilterCriterionRemoval,
     planFocusFilterSave, selectFocusSavedFilters } from './focus-controls';
 import { readNativeFocusControls } from './native-host-contract-focus-controls';
 import { criteriaFromSelections } from './filter-criteria';
@@ -23,7 +23,7 @@ export type NativeFocusSavedFilterPreparation = { kind: 'noop'; result: FocusSav
     | { kind: 'prepared'; prepared: PreparedFocusSavedFilter };
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-const GROUP = new Set(['none', 'context', 'project', 'area', 'energy', 'priority', 'person', 'tag']);
+const GROUP = new Set<string>(FOCUS_GROUP_BY_OPTIONS);
 const CRITERIA_ARRAYS = ['contexts', 'excludedContexts', 'areas', 'projects', 'excludedProjects', 'tags',
     'excludedTags', 'energy', 'priority', 'statuses', 'assignedTo', 'locations', 'timeEstimates'];
 const fail = (code: 'INVALID_INPUT' | 'STALE_REVISION' | 'SAVE_FAILED', message: string): NativeHostResult<never> =>
