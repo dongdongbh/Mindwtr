@@ -42619,6 +42619,38 @@ extension FoundationUITests {
         XCTAssertGreaterThan(landed ?? 0, lastVisible, "Holding a dragged row at the bottom edge scrolls the checklist further")
     }
 
+    func testUIBatchChecklistHandleDragAtBottomEdgeStopsAtTheLastRow() {
+        continueAfterFailure = false
+        let count = 24
+        let rows: [[String: Any]] = (0..<count).map { ["id": "ui-batch-stop-\($0)", "title": "Row \($0)", "isCompleted": false] }
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("ui-batch-stop", "UI batch checklist stop", ["checklist": rows])]))
+        app.launch(); defer { app.terminate() }
+        let source = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-ui-batch-stop"]
+        boardEnabled(source, timeout: 40); source.tap()
+        showTaskForm(app)
+        let scroll = app.scrollViews["task-editor-scroll"]
+        openChecklistEditor(app)
+        XCTAssertTrue(app.textFields["task-checklist-input-\(count - 1)"].waitForExistence(timeout: 20))
+        let handle = app.buttons["task-checklist-drag-0"]
+        func nudge(from: CGFloat, to: CGFloat) {
+            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: from))
+                .press(forDuration: 0.05, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: to)))
+        }
+        for _ in 0..<12 where !handle.exists || handle.frame.minY > scroll.frame.minY + scroll.frame.height * 0.3 { nudge(from: 0.8, to: 0.5) }
+        for _ in 0..<6 where handle.frame.minY < scroll.frame.minY { nudge(from: 0.4, to: 0.55) }
+        boardEnabled(handle)
+        let more = app.buttons["task-more-fields"]
+        XCTAssertFalse(more.exists && more.isHittable, "More fields starts below the screen")
+        let edge = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98))
+        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: edge, withVelocity: .slow, thenHoldForDuration: 8)
+        let last = app.buttons["task-checklist-drag-\(count - 1)"]
+        XCTAssertTrue(last.waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Checklist drag held at the bottom edge"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertGreaterThan(last.frame.maxY, scroll.frame.maxY - 80, "The edge scroll stops once the last checklist row shows")
+        XCTAssertFalse(more.exists && more.isHittable, "The edge scroll does not carry the screen on into More fields")
+    }
+
     func testUIBatchChecklistHandleDragReorders() {
         let app = uiBatchApp()
         app.launch(); defer { app.terminate() }

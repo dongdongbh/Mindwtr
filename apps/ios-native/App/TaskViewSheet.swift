@@ -1244,7 +1244,7 @@ struct TaskViewSheet: View {
             .accessibilityHint(labels.text("actions")).accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("task-checklist-drag-\(index)")
             .accessibilityAction { if !frozen { endEditingBeforeAction(); checklistActionRow = identity } }
-            .overlay(ChecklistHandleDrag(enabled: !frozen, tap: {
+            .overlay(ChecklistHandleDrag(enabled: !frozen, rowsSpan: checklistRowsSpan, tap: {
                 endEditingBeforeAction(); checklistActionRow = identity
             }, moved: { start, pointer in
                 guard model.taskChecklistField.objects("items").count > 1 else { return }
@@ -1269,6 +1269,12 @@ struct TaskViewSheet: View {
                 if let from, let to, from != to { moveChecklistItem(from: from, to: to, dragged: true) }
             }))
             .disabled(frozen)
+    }
+
+    private func checklistRowsSpan() -> ClosedRange<CGFloat>? {
+        guard let top = checklistFrames.values.map(\.minY).min(),
+              let bottom = checklistFrames.values.map(\.maxY).max() else { return nil }
+        return top...bottom
     }
 
     private func checklistDragOffset(_ identity: String, order: [String]) -> CGFloat {
@@ -4800,6 +4806,7 @@ private final class TaskSheetDismissAttemptProxy: NSObject, UIAdaptivePresentati
 
 private struct ChecklistHandleDrag: UIViewRepresentable {
     let enabled: Bool
+    let rowsSpan: () -> ClosedRange<CGFloat>?
     let tap: () -> Void
     let moved: (_ start: CGFloat, _ pointer: CGFloat) -> Void
     let ended: (_ finished: Bool) -> Void
@@ -4869,7 +4876,9 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
             guard let pan = activePan, pan.state == .began || pan.state == .changed else { stopEdgeScroll(); return }
             guard parent.enabled, let scrollView, scrollView.window != nil else { return }
             let viewport = scrollView.convert(scrollView.bounds, to: nil)
-            let delta = Self.edgeScrollDelta(pointer: lastPointer, top: viewport.minY, bottom: viewport.maxY)
+            let rows = parent.rowsSpan() ?? viewport.minY...viewport.maxY
+            let delta = Self.edgeScrollDelta(pointer: lastPointer, top: viewport.minY, bottom: viewport.maxY,
+                                             rowsTop: rows.lowerBound, rowsBottom: rows.upperBound)
             guard delta != 0 else { return }
             let inset = scrollView.adjustedContentInset
             let lowest = -inset.top
@@ -4878,10 +4887,11 @@ private struct ChecklistHandleDrag: UIViewRepresentable {
             if next != scrollView.contentOffset.y { scrollView.contentOffset.y = next }
         }
 
-        static func edgeScrollDelta(pointer: CGFloat, top: CGFloat, bottom: CGFloat) -> CGFloat {
+        static func edgeScrollDelta(pointer: CGFloat, top: CGFloat, bottom: CGFloat,
+                                    rowsTop: CGFloat, rowsBottom: CGFloat) -> CGFloat {
             let edge = min(72, (bottom - top) / 4)
-            if pointer < top + edge { return -min(16, max(0, top + edge - pointer) / 4) }
-            if pointer > bottom - edge { return min(16, max(0, pointer - bottom + edge) / 4) }
+            if pointer < top + edge { return -min(16, max(0, top + edge - pointer) / 4, max(0, top - rowsTop)) }
+            if pointer > bottom - edge { return min(16, max(0, pointer - bottom + edge) / 4, max(0, rowsBottom - bottom)) }
             return 0
         }
 
