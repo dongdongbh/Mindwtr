@@ -19681,6 +19681,7 @@ final class FoundationUITests: XCTestCase {
     }
 
     private func appendToTaskTitle(_ title: XCUIElement, _ suffix: String) {
+        title.tap()
         if title.frame.height > 60 {
             replaceProjectNotesText(title, with: (title.value as? String ?? "") + suffix)
         } else {
