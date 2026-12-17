@@ -758,7 +758,7 @@ export const STARTER_SEED_STRINGS: Record<Language, Record<string, string>> = {
         "starter.projectNotes": "Queste attività iniziali sono facoltative. Elimina questo progetto quando Mindwtr ti sembra a posto.",
         "starter.projectTitle": "Primi passi",
         "starter.quickCapture.check1": "Tocca il pulsante di cattura",
-        "starter.quickCapture.check2": "Prova: Chiama Alex @telefono /due:domani",
+        "starter.quickCapture.check2": "Prova: Chiama Alex @telefono /due:tomorrow",
         "starter.quickCapture.check3": "Metti una data solo a ciò che ha una vera scadenza",
         "starter.quickCapture.desc": "Cattura «Pulire la cucina» nella Inbox. Nel suo editor, imposta la Data di inizio sul prossimo giorno in cui vuoi farlo e scegli una ripetizione settimanale in quel giorno della settimana. La Data di inizio la tiene fuori dalle liste di azioni disponibili di Adesso fino a quel giorno e, completandola, si passa all’occorrenza successiva; In arrivo può comunque mostrarla in anteprima. Usa la Data di scadenza per una vera scadenza.",
         "starter.quickCapture.title": "Cattura un’attività in una riga",
