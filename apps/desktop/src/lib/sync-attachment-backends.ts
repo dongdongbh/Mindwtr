@@ -513,6 +513,21 @@ const remoteAttachmentNotFound = (attachment: Attachment, helpers?: SyncRunAttac
     return handleRemoteAttachmentNotFound(attachment, activationProbe);
 };
 
+const pauseFailedAttachmentDownload = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncInfo'>,
+    helpers: SyncRunAttachmentHelpers | undefined,
+    attachment: Attachment,
+    error: unknown,
+    backend: 'cloud' | 'dropbox' | 'cloudkit' | 'file',
+): void => {
+    if (helpers?.activationProbe === true) return;
+    setWebdavDownloadBackoff(attachment.id, error);
+    deps.logSyncInfo('Attachment download paused after an error', {
+        releaseCheck: 'v1.4.1/desktop-download-error-backoff',
+        backend,
+    });
+};
+
 const downloadsOutsideBackoff = (helpers?: SyncRunAttachmentHelpers) => (attachment: Attachment): boolean => (
     helpers?.activationProbe === true || !isAttachmentDownloadBackedOff(attachment.id)
 );
@@ -1214,10 +1229,12 @@ export async function syncCloudAttachments(
                 deps,
             );
             if (!installed) return false;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'cloud');
             reportProgress(
                 attachment.id,
                 'download',
@@ -1431,10 +1448,12 @@ export async function syncDropboxAttachments(
                 deps,
             );
             if (!installed) return false;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'dropbox');
             reportProgress(
                 attachment.id,
                 'download',
@@ -1614,10 +1633,12 @@ export async function syncCloudKitAttachments(
             attachment.localStatus = 'available';
             applyCloudKitAttachmentMetadata(attachment, metadata, bytes.length);
             attachment.fileHash = expectedDownloadSha256;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'cloudkit');
             reportProgress(
                 attachment.id,
                 'download',
@@ -2024,6 +2045,7 @@ export async function syncFileAttachments(
         createUploadSnapshot,
         maxBufferedUploadBytes: MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
         contentChangePhase: helpers?.phase,
+        policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
         isFatalError: isAttachmentUploadAdmissionError,
         onUpload: async (attachment, _localPath, snapshot) => {
             if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
@@ -2086,6 +2108,7 @@ export async function syncFileAttachments(
                 deps,
             );
             if (!installed) return false;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             deps.logSyncInfo('File Sync attachment transfer completed', {
                 releaseCheck: 'v1.3.0/file-sync-streaming-permissions',
                 operation: 'download',
@@ -2093,6 +2116,7 @@ export async function syncFileAttachments(
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'file');
             logAttachmentWarning(deps, `Failed to copy attachment ${attachment.id} from sync folder`, error);
         },
     });
