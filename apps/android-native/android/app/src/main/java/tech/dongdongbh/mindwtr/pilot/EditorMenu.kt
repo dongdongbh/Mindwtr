@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import java.util.UUID
 
 
@@ -69,6 +71,10 @@ internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject
         EditorMenuAction.ConvertToAction.takeIf { reference }, EditorMenuAction.ConvertToSection.takeIf { hasProject },
         EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel }, EditorMenuAction.Delete,
     )
+
+
+internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String) -> Unit) -> Unit, send: (String) -> Unit) =
+    whenIdle { readRevision { revision -> whenIdle { send(revision) } } }
 
 
 class EditorMenuModel(private val shell: InboxViewModel) {
@@ -164,10 +170,15 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         val (owner, kind, title) = afterSave ?: return
         afterSave = null
         if (owner != id) return
-        shell.perform { runtime ->
-            val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
-            shell.ui { send(id, revision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } }) }
-        }
+        runSavedAction(shell.menu::whenIdle,
+            readRevision = { use -> shell.perform { runtime ->
+                val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
+                shell.ui { use(revision) }
+            } },
+            send = { revision ->
+                Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=$kind")
+                send(id, revision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
+            })
     }
 
     private fun save(editor: TaskEditor) = editorActionSave(editor)

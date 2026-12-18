@@ -1154,9 +1154,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun followTaskTarget(target: JSONObject) {
         closeEditor()
         when (target.getString("kind")) {
-            "project" -> menu.openProjects(target.getString("id"))
+            "project" -> openFromSearch(Screen.Projects, target.getString("id"))
             "task" -> openEditor(target.getString("id"), "view")
-            else -> menu.openContexts(target.getString("value"))
+            else -> { closeSearch(); menu.openContexts(target.getString("value")) }
         }
     }
 
@@ -1187,7 +1187,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     val link = linkAfterSave(owner, editor, previewCompletion)
                     editorMenu.saved(action.id)
                     closeEditor(settle = false)
-                    link?.let(::followTaskTarget)
+                    link?.let { target -> menu.whenIdle {
+                        Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=link")
+                        followTaskTarget(target)
+                    } }
                 }
             }
         }

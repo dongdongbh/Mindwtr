@@ -37,7 +37,7 @@ const work = resolve(app, 'android/build/editor-menu-check');
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
 const prefix = `98${run}`;
 const names = { plain: `${prefix}1`, copy: `${prefix}19`, items: [`${prefix}31`, `${prefix}32`], reference: `${prefix}2`, recurring: `${prefix}4`,
-    expanded: `${prefix}5` };
+    expanded: `${prefix}5`, dirty: `${prefix}6` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { sh, home, front, requireAppFront, pid, screen, waitFor, tap, tapExpecting, type, reveal } = device;
@@ -154,6 +154,20 @@ const tapUndo = async (message) => {
     await tap(button(nodes, en['common.undo']));
 };
 
+const longPress = (node) => {
+    requireAppFront();
+    const [x1, y1, x2, y2] = box(node);
+    sh(`input swipe ${Math.round((x1 + x2) / 2)} ${Math.round((y1 + y2) / 2)} ${Math.round((x1 + x2) / 2)} ${Math.round((y1 + y2) / 2)} 900`);
+};
+
+const typeInTitle = async (title, typed) => {
+    await device.focusAtEnd(field(await screen()) ?? fail('no title field'));
+    requireAppFront();
+    sh(`input text ${typed}`);
+    await waitFor(`the title ${title}${typed}`, (current) => field(current)?.text === `${title}${typed}`, 15_000);
+    await hideKeyboard();
+};
+
 const deleteOpen = async (what, after = undoToast(en['list.taskDeleted'])) => choose(ROW.delete, after, `${what}: Delete`);
 
 const toInbox = async () => {
@@ -186,8 +200,8 @@ const deleteProject = async (title) => {
     await tapExpecting(button(nodes, en['common.delete']), (current) => !projectTitled(current, title), 'the project closed');
 };
 
-const OWN_TASK = /^98[0-9]{12}(1|19|2|4|31|32)$/;
-const OWN_PROJECT = /^98[0-9]{12}(1|5)$/;
+const OWN_TASK = /^98[0-9]{12}(1|19|2|4|31|32|6|67|678)$/;
+const OWN_PROJECT = /^98[0-9]{12}(1|5|67)$/;
 
 
 const sweepEarlierRuns = async () => {
@@ -448,6 +462,49 @@ try {
     await toInbox();
 
 
+    const AFTER_SAVE_LINE = 'releaseCheck=v1.4.1/android-after-save-action';
+    stamp = logStamp(logs());
+    const dirty = await capture(names.dirty);
+    const promoted = `${names.dirty}7`;
+    await openFromInbox(names.dirty);
+    await typeInTitle(names.dirty, '7');
+    await choose(ROW.promote, inProject(promoted), '(3b) Create project from a task with a typed change saves it, then opens the new project');
+    const dirtyProject = (await until('the project made after the save', () => sqlite(`SELECT id FROM projects WHERE title = ${quote(promoted)} AND deletedAt IS NULL`),
+        (rows) => rows.length === 1))[0];
+    row = await until('the saved task in its new project', () => taskById(dirty.id), (item) => item.projectId === dirtyProject.id);
+    check(row.title === promoted && !row.deletedAt, `(3b) the typed title was saved and the task moved into project "${promoted}"`);
+    check(linesAfter(logs(), stamp).some((line) => line.includes(AFTER_SAVE_LINE) && line.includes('action=promote')), '(3b) the log shows the action ran after the save');
+
+
+    const linked = `${promoted}8`;
+    await searchFor(promoted);
+    await waitFor(`the search result ${promoted}`, (current) => Boolean(searchHit(promoted)(current)), 20_000);
+    await hideKeyboard();
+    await tapExpecting(searchHit(promoted)(await screen()), (current) => editorShows(current, promoted), `the editor for ${promoted}`);
+    await typeInTitle(promoted, '8');
+    const { node: destination } = await formControl((current) => tagged(current, 'editor-row-destination'), 'Destination row');
+    longPress(destination);
+    const openProjectLabel = en['task.aria.openProject'].replace('{{name}}', promoted);
+    const openProjectItem = (current) => current.find((node) => node.text === openProjectLabel);
+    let prompt = await waitFor('the Open project item', (current) => Boolean(openProjectItem(current)), 10_000);
+    const promptSave = (current) => {
+        const heading = current.find((node) => node.text === en['taskEdit.discardChanges']);
+        return heading && current.filter((node) => (node.text === en['common.save'] || node['content-desc'] === en['common.save'])
+            && box(node)[1] > box(heading)[3]).at(-1);
+    };
+    prompt = await tapExpecting(openProjectItem(prompt), (current) => Boolean(promptSave(current)), 'the unsaved-changes prompt with its Save button');
+    await tapExpecting(promptSave(prompt), inProject(promoted), '(3c) Save in the link prompt saves the task, then opens the linked project');
+    row = await until('the title saved before the link opened', () => taskById(dirty.id), (item) => item.title === linked);
+    check(row.projectId === dirtyProject.id, `(3c) the typed title "${linked}" was saved and project "${promoted}" opened`);
+    check(linesAfter(logs(), stamp).some((line) => line.includes(AFTER_SAVE_LINE) && line.includes('action=link')), '(3c) the log shows the link opened after the save');
+    await openRow(linked, 'the project');
+    await deleteOpen('(3c) cleanup', (current) => !inEditor(current) && !menuOpen(current));
+    await until(`${linked} in Trash`, () => taskById(dirty.id), (stored) => Boolean(stored.deletedAt));
+    await deleteProject(promoted);
+    await until(`project ${promoted} in Trash`, () => sqlite(`SELECT deletedAt FROM projects WHERE id = ${quote(dirtyProject.id)}`)[0], (stored) => Boolean(stored?.deletedAt));
+    await toInbox();
+
+
     const reference = await capture(names.reference);
     await openFromInbox(names.reference);
 
@@ -524,7 +581,7 @@ try {
     check(true, '(4) cleanup: the next occurrence is in Trash; the skipped one stays archived');
 
     nodes = await inbox();
-    check(live(names.plain).length + live(names.copy).length + live(names.reference).length + names.items.reduce((sum, item) => sum + live(item).length, 0) === 0
+    check(live(names.plain).length + live(names.copy).length + live(names.reference).length + live(`${names.dirty}78`).length + names.items.reduce((sum, item) => sum + live(item).length, 0) === 0
         && live(names.recurring).every((item) => item.status === 'archived'), 'cleanup: only the archived skipped occurrence of this run is left live');
     console.log('Editor menu device check passed');
 } catch (error) {
