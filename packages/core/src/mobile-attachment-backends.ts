@@ -375,7 +375,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
 
 
     const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
-      attachmentsById, signal, maxBufferedPlaintextBytes, assertUploadStat,
+      attachmentsById, signal, maxBufferedPlaintextBytes, assertUploadStat, options.activationProbe,
     );
 
     let abortedByRateLimit = false;
@@ -906,7 +906,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     const attachmentsById = collectAttachmentsById(appData);
 
 
-    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(attachmentsById, options.signal, maxCloudBufferedUploadBytes);
+    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
+      attachmentsById, options.signal, maxCloudBufferedUploadBytes, undefined, options.activationProbe,
+    );
     const recordPatch = (attachment: Attachment): void => {
       allPatches.set(attachment.id, attachment);
       attachmentsById.set(attachment.id, attachment);
@@ -1308,7 +1310,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       : Math.max(0, maxDropboxBufferedUploadBytes - (options.material ? encryptedSyncArtifactByteLength(0) : 0));
     const attachmentsDir = await files.getAttachmentsDir();
     const attachmentsById = collectAttachmentsById(appData);
-    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(attachmentsById, options.signal, plaintextLimit);
+    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
+      attachmentsById, options.signal, plaintextLimit, undefined, options.activationProbe,
+    );
     const recordPatch = (attachment: Attachment): void => {
       allPatches.set(attachment.id, attachment);
       attachmentsById.set(attachment.id, attachment);

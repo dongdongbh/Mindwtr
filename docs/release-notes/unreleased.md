@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: turning sync on no longer fails when more than 3 attachments point outside the app's attachments folder, for example attachments saved before iOS moved the app's data folder. Turning sync on now copies all of them into the app in one go. A normal sync still copies at most 3 per run.
 - iOS: when a sync upload is larger than the app's 8 MiB limit, the sync error now names that upload limit instead of saying "HTTP request is invalid".
 - iOS: the app opens faster on phones that upgraded from the earlier app. It no longer re-checks the earlier app's saved copy of your library on every start once that copy has been brought over. That check took longer the larger the library was.
 - iOS: attachments saved before iOS moved the app's data folder (after an app update or a device restore) sync again. Before, sync skipped them on every run.

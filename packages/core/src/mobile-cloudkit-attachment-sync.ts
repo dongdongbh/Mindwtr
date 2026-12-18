@@ -156,7 +156,9 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
 
         const attachmentsById = collectAttachments(appData);
         if (attachmentsById.size === 0) return fold(new Map());
-        const allPatches = await migrateAttachmentsLocallyBeforeSync(attachmentsById, signal);
+        const allPatches = await migrateAttachmentsLocallyBeforeSync(
+            attachmentsById, signal, undefined, undefined, options.activationProbe,
+        );
         const ownerByAttachmentId = collectAttachmentOwners(appData);
         if (!options.activationProbe) {
             for (const attachment of attachmentsById.values()) {

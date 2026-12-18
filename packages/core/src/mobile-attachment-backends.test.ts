@@ -1313,6 +1313,24 @@ describe('self-hosted cloud attachment pass', () => {
     expect(attachmentOf(result)?.cloudKey).toBe('attachments/att-1.txt');
   });
 
+  it.each([true, false])('moves every outside file during the activation probe (%s) and at most three in a normal pass', async (activationProbe) => {
+    const cloudPutFile = vi.fn(async () => undefined);
+    const { backends, memory } = setup({ core: { cloudAttachmentExists: async () => false, cloudPutFile } });
+    const ids = ['att-1', 'att-2', 'att-3', 'att-4', 'att-5'];
+    const outside = (id: string) => `file:///var/mobile/Containers/Data/Application/old-container/Documents/attachments/${id}.txt`;
+    for (const id of ids) memory.put(outside(id), LOCAL);
+    const input = withAttachment(fileAttachment());
+    input.tasks[0]!.attachments = ids.map((id) => fileAttachment({ id, title: `${id}.txt`, uri: outside(id) }));
+
+    const result = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { activationProbe, phase: 'post-merge' });
+
+    const attachments = result === false ? [] : result.tasks[0]!.attachments ?? [];
+    const moved = attachments.filter((attachment) => attachment.uri === `${MANAGED}${attachment.id}.txt`);
+    expect(moved.map((attachment) => attachment.id)).toEqual(activationProbe ? ids : ids.slice(0, 3));
+    expect(moved.every((attachment) => attachment.cloudKey === `attachments/${attachment.id}.txt` && attachment.localStatus === 'available')).toBe(true);
+    expect(cloudPutFile).toHaveBeenCalledTimes(moved.length);
+  });
+
   it.each([
     ['candidate', undefined], ['candidate', 404], ['candidate', 429],
     ['winner', undefined], ['winner', 404], ['winner', 429],

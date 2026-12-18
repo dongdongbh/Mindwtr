@@ -797,8 +797,11 @@ export const createMobileAttachmentCommon = (host: MobileAttachmentCommonHost) =
     signal?: AbortSignal,
     maxBufferedUploadBytes?: number,
     assertUploadStat?: AttachmentTransferLifecycleOptions['assertUploadStat'],
+    activationProbe?: boolean,
   ): Promise<Map<string, Attachment>> => {
-    const migrateAttachmentLocally = files.createAttachmentLocalMigrationLimiter();
+    const migrateAttachmentLocally = files.createAttachmentLocalMigrationLimiter(
+      activationProbe ? Number.POSITIVE_INFINITY : undefined,
+    );
     const patches = new Map<string, Attachment>();
     for (const original of attachmentsById.values()) {
       assertAttachmentSyncNotAborted(signal);
