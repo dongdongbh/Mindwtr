@@ -372,6 +372,13 @@ const runSyncDocumentWriteExclusive = <T>(operation: () => Promise<T>): Promise<
     return runSyncRestoreExclusive(() => runSerializedSyncDocumentWriteOperation(operation, admission));
 };
 
+export const externalSyncMergedMessage = (conflicts: number, language: string): string => {
+    const translate = getTranslator(language);
+    return conflicts > 0
+        ? resolveI18nText(translate, 'settings.externalSyncMergedConflicts', { values: { count: conflicts } })
+        : resolveI18nText(translate, 'settings.externalSyncMerged');
+};
+
 const resolveSyncText = (key: string, fallback: string): string => resolveI18nText(
     getTranslator(getStoreState().settings?.language ?? 'en'),
     key,
@@ -3190,9 +3197,10 @@ export class SyncService {
                         if (result.success) {
                             SyncService.setPendingExternalSyncChange(null);
                             const conflicts = summarizeMergeStats(result.stats).conflicts;
-                            const message = conflicts > 0
-                                ? `Data updated from sync (${conflicts} conflict${conflicts === 1 ? '' : 's'} resolved).`
-                                : 'Data updated from sync.';
+                            const message = externalSyncMergedMessage(
+                                conflicts,
+                                getStoreState().settings?.language ?? 'en',
+                            );
                             try {
                                 useUiStore.getState().showToast(message, 'info', 5000);
                             } catch {

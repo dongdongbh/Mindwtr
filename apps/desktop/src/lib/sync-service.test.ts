@@ -12,6 +12,7 @@ import {
     isNeverUploadedAttachmentRefusedHere,
     recordNeverUploadedAttachmentRefusal,
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
+    loadTranslations,
     type AppData,
     type Attachment,
 } from '@mindwtr/core';
@@ -67,7 +68,7 @@ import {
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
 import { isAttachmentDownloadBackedOff } from './sync-attachment-backends';
-import { SyncService, __syncServiceTestUtils } from './sync-service';
+import { SyncService, __syncServiceTestUtils, externalSyncMergedMessage } from './sync-service';
 import { createLocalDataWatcherController } from './local-data-watcher';
 
 const waitForAssertion = async (assertion: () => void, maxAttempts = 200): Promise<void> => {
@@ -5148,5 +5149,16 @@ describe('desktop carryIdleCycleSnapshot and external DB write invalidation', ()
         } finally {
             hNoVersion.cleanup();
         }
+    });
+});
+
+describe('external sync change toast', () => {
+    it('uses the app language for the merged-changes toast', async () => {
+        await loadTranslations('de');
+        expect(externalSyncMergedMessage(0, 'de')).toBe('Die Synchronisierung hat externe Änderungen zusammengeführt.');
+        expect(externalSyncMergedMessage(2, 'de')).toBe(
+            'Die Synchronisierung hat externe Änderungen mit 2 gelösten Konflikt(en) zusammengeführt.',
+        );
+        expect(externalSyncMergedMessage(1, 'en')).toBe('Sync merged external changes with 1 conflict(s) resolved.');
     });
 });
