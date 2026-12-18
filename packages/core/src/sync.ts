@@ -1,4 +1,4 @@
-import type { AppData, Attachment, Area, Person, Project, Section, Task } from './types';
+import type { AppData, Attachment, Area, Person, Project, Task } from './types';
 import { logInfo, logWarn } from './logger';
 import { parseCloudKitRetryAfterMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import {
@@ -1190,35 +1190,6 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     let unchangedAttachmentCopiesSkipped = 0;
 
 
-    const keepViewSectionIdsFromPeer = <T extends Task | Project>(winner: T, other: T): T => (
-        Object.prototype.hasOwnProperty.call(winner, 'viewSectionIds')
-            || !Object.prototype.hasOwnProperty.call(other, 'viewSectionIds')
-            ? winner
-            : { ...winner, viewSectionIds: other.viewSectionIds }
-    );
-
-
-    const keepProjectCalendarReferenceFromPeer = (winner: Project, other: Project): Project => (
-        winner.calendarReference !== undefined || other.calendarReference === undefined || winner.purgedAt
-            ? winner
-            : { ...winner, calendarReference: other.calendarReference }
-    );
-
-    const keepProjectFlowFromPeer = (winner: Project, other: Project): Project => (
-        winner.perSectionFlow !== undefined || other.perSectionFlow === undefined || winner.purgedAt
-            ? winner
-            : { ...winner, perSectionFlow: other.perSectionFlow }
-    );
-
-    const keepReminderLeadsFromPeer = (winner: Task, other: Task): Task => {
-        let preserved = winner;
-        for (const field of ['dueReminderLeadMinutes', 'startReminderLeadMinutes'] as const) {
-            if (preserved[field] === undefined && other[field] !== undefined && !preserved.purgedAt) {
-                preserved = { ...preserved, [field]: other[field] };
-            }
-        }
-        return preserved;
-    };
     const withMergedAttachments = <T extends Task | Project>(winner: T, attachments: Attachment[] | undefined): T => {
 
 
@@ -1238,21 +1209,13 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                     localTask.purgedAt ? undefined : localTask.attachments,
                     incomingTask.purgedAt ? undefined : incomingTask.attachments,
                 );
-            const winnerWithForwardCompatibleViewSections = keepViewSectionIdsFromPeer(
-                winner,
-                winner === localTask ? incomingTask : localTask,
-            );
             return repairTaskRecurrenceSeriesIdentity(
                 localTask,
                 incomingTask,
                 preserveTaskBoardOrderFromStrippedPeer(
                     localTask,
                     incomingTask,
-                    preserveTaskCancellationFromStrippedPeer(
-                        localTask,
-                        incomingTask,
-                        withMergedAttachments(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), attachments),
-                    ),
+                    preserveTaskCancellationFromStrippedPeer(localTask, incomingTask, withMergedAttachments(winner, attachments)),
                 ),
             );
         },
@@ -1274,16 +1237,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             return preserveProjectCancellationFromStrippedPeer(
                 localProject,
                 incomingProject,
-                withMergedAttachments(
-                    keepProjectFlowFromPeer(
-                        keepProjectCalendarReferenceFromPeer(
-                            keepViewSectionIdsFromPeer(winner, winner === localProject ? incomingProject : localProject),
-                            winner === localProject ? incomingProject : localProject,
-                        ),
-                        winner === localProject ? incomingProject : localProject,
-                    ),
-                    attachments,
-                ),
+                withMergedAttachments(winner, attachments),
             );
         },
         normalizeProjectForContentComparison,
@@ -1294,15 +1248,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     const sectionsResult = mergeEntitiesWithStats(
         localNormalized.sections,
         incomingNormalized.sections,
-
-
-        (localSection: Section, incomingSection: Section, winner: Section) => {
-            const other = winner === localSection ? incomingSection : localSection;
-            return winner.isSequential !== undefined || other.isSequential === undefined
-                || (winner.deletedAt && !winner.projectArchivedAt)
-                ? winner
-                : { ...winner, isSequential: other.isSequential };
-        },
+        undefined,
         normalizeSectionForContentComparison,
         'section',
         nowIso

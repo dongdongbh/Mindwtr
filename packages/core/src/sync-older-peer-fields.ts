@@ -1,13 +1,24 @@
 import { canCarryWaitingSince } from './task-status';
-import type { AppData, Project, Task } from './types';
+import type { AppData, Project, Section, Task } from './types';
+
+export type OlderPeerEffect = 'keep' | 'not-a-conflict' | 'no-upload';
+export type OlderPeerAbsence = 'undefined-or-null' | 'undefined' | 'missing-key';
 
 export type OlderPeerField<T> = {
     field: keyof T & string;
     keepWhen: (winner: T, other: T) => boolean;
+    absence?: OlderPeerAbsence;
+    effects?: readonly OlderPeerEffect[];
+    keepOnPurged?: true;
 };
+
+const always = (): boolean => true;
 
 export const TASK_OLDER_PEER_FIELDS: readonly OlderPeerField<Task>[] = [
     { field: 'waitingSince', keepWhen: (winner) => canCarryWaitingSince(winner.status, winner) },
+    { field: 'dueReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
+    { field: 'startReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'missing-key', effects: ['keep'], keepOnPurged: true },
 ];
 
 export const hasSamePersistedOperationIdentity = (
@@ -22,11 +33,25 @@ export const hasSamePersistedOperationIdentity = (
 export const PROJECT_OLDER_PEER_FIELDS: readonly OlderPeerField<Project>[] = [
     { field: 'repeatAfterCount', keepWhen: hasSamePersistedOperationIdentity },
     { field: 'repeatAfterUnit', keepWhen: hasSamePersistedOperationIdentity },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'missing-key', effects: ['keep'], keepOnPurged: true },
+    { field: 'calendarReference', keepWhen: always, absence: 'undefined', effects: ['keep'] },
+    { field: 'perSectionFlow', keepWhen: always, absence: 'undefined', effects: ['keep'] },
+];
+
+export const SECTION_OLDER_PEER_FIELDS: readonly OlderPeerField<Section>[] = [
+    {
+        field: 'isSequential',
+        keepWhen: (winner) => !(winner.deletedAt && !winner.projectArchivedAt),
+        absence: 'undefined',
+        effects: ['keep'],
+        keepOnPurged: true,
+    },
 ];
 
 const OLDER_PEER_FIELDS_BY_ENTITY: Readonly<Record<string, readonly OlderPeerField<never>[]>> = {
     task: TASK_OLDER_PEER_FIELDS,
     project: PROJECT_OLDER_PEER_FIELDS,
+    section: SECTION_OLDER_PEER_FIELDS,
 };
 
 export const olderPeerFieldsFor = <T>(entityType: string): readonly OlderPeerField<T>[] => (
@@ -37,16 +62,27 @@ const isAbsent = (value: unknown): boolean => value === undefined || value === n
 
 const fieldOf = <T>(item: T, field: string): unknown => (item as Record<string, unknown>)[field];
 
+const lacks = <T>(item: T, { field, absence = 'undefined-or-null' }: OlderPeerField<T>): boolean => {
+    if (absence === 'missing-key') return !Object.prototype.hasOwnProperty.call(item, field);
+    const value = fieldOf(item, field);
+    return absence === 'undefined' ? value === undefined : isAbsent(value);
+};
+
+const hasEffect = <T>(row: OlderPeerField<T>, effect: OlderPeerEffect): boolean => (
+    row.effects === undefined || row.effects.includes(effect)
+);
+
 export const keepOlderPeerFields = <T>(
     fields: readonly OlderPeerField<T>[],
     winner: T,
     other: T,
 ): T => {
-    if (fieldOf(winner, 'purgedAt')) return winner;
+    const purged = Boolean(fieldOf(winner, 'purgedAt'));
     let kept = winner;
-    for (const { field, keepWhen } of fields) {
-        if (!isAbsent(fieldOf(kept, field)) || isAbsent(fieldOf(other, field)) || !keepWhen(kept, other)) continue;
-        kept = { ...kept, [field]: fieldOf(other, field) };
+    for (const row of fields) {
+        if (!hasEffect(row, 'keep') || (purged && !row.keepOnPurged)) continue;
+        if (!lacks(kept, row) || lacks(other, row) || !row.keepWhen(kept, other)) continue;
+        kept = { ...kept, [row.field]: fieldOf(other, row.field) };
     }
     return kept;
 };
@@ -60,13 +96,14 @@ export const differsOnlyByOlderPeerFields = <T>(
     let leftWithout = left;
     let rightWithout = right;
     let dropped = false;
-    for (const { field, keepWhen } of fields) {
-        const leftAbsent = isAbsent(fieldOf(left, field));
-        if (leftAbsent === isAbsent(fieldOf(right, field))) continue;
+    for (const row of fields) {
+        if (!hasEffect(row, 'not-a-conflict')) continue;
+        const leftAbsent = lacks(left, row);
+        if (leftAbsent === lacks(right, row)) continue;
         const [lacking, having] = leftAbsent ? [left, right] : [right, left];
-        if (!keepWhen(lacking, having)) return false;
-        leftWithout = { ...leftWithout, [field]: undefined };
-        rightWithout = { ...rightWithout, [field]: undefined };
+        if (!row.keepWhen(lacking, having)) return false;
+        leftWithout = { ...leftWithout, [row.field]: undefined };
+        rightWithout = { ...rightWithout, [row.field]: undefined };
         dropped = true;
     }
     return dropped && signatureOf(leftWithout) === signatureOf(rightWithout);
@@ -83,10 +120,10 @@ const withoutFieldsRemoteLacks = <T extends { id: string }>(
         const remoteItem = remoteById.get(item.id);
         if (!remoteItem) return item;
         let without: T | undefined;
-        for (const { field } of fields) {
-            if (isAbsent(fieldOf(item, field)) || !isAbsent(fieldOf(remoteItem, field))) continue;
+        for (const row of fields) {
+            if (!hasEffect(row, 'no-upload') || lacks(item, row) || !lacks(remoteItem, row)) continue;
             without = without ?? { ...item };
-            delete (without as Record<string, unknown>)[field];
+            delete (without as Record<string, unknown>)[row.field];
         }
         if (!without) return item;
         dropped += 1;
