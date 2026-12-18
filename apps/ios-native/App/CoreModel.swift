@@ -19537,6 +19537,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             rows = savedSearch.objects("rows")
         case .widgetList:
             rows = widgetList.objects("rows")
+        case .reference:
+            rows = reference.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         case .history:
             guard !historyArchived else { return [] }
             rows = history.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
@@ -19697,12 +19699,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func taskRowSwipeRowListed(_ row: CoreObject, surface: Surface? = nil) -> Bool {
         let surface = surface ?? selectedSurface
         guard surface == .reference else { return taskCardCurrentRow(row, surface: surface) }
-        return referenceCurrent && !referenceSelectionMode && reference.objects("items").contains {
-            let current = $0.object("row")
-            return $0.text("type") == "task" && current.text("id").utf8.elementsEqual(row.text("id").utf8)
-                && current.text("taskRevision").utf8.elementsEqual(row.text("taskRevision").utf8)
-                && current.text("status") == row.text("status") && current.flag("readOnly") == row.flag("readOnly")
-        }
+        return referenceCurrent && !referenceSelectionMode && taskCardCurrentRow(row, surface: surface)
     }
     func taskRowSwipeActionsEnabled(_ row: CoreObject) -> Bool { taskRowSwipeActionsAdmitted && taskRowSwipeRowEligible(row) }
     var taskRowSwipeActionsAdmitted: Bool { taskRowSwipeAdmission(shown: false) }
