@@ -49,6 +49,7 @@ const nativePickerMocks = vi.hoisted(() => ({
     readFile: vi.fn(),
     readTextFile: vi.fn(),
     stat: vi.fn(),
+    writeFile: vi.fn(),
     writeTextFile: vi.fn(),
 }));
 
@@ -96,6 +97,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     readFile: nativePickerMocks.readFile,
     readTextFile: nativePickerMocks.readTextFile,
     stat: nativePickerMocks.stat,
+    writeFile: nativePickerMocks.writeFile,
     writeTextFile: nativePickerMocks.writeTextFile,
 }));
 
@@ -106,7 +108,9 @@ vi.mock('./app-log', () => ({
 
 import {
     createDesktopRecoverySnapshot,
+    exportDesktopBackup,
     exportDesktopCsv,
+    exportDesktopTaskNotes,
     importDesktopMicrosoftTodoData,
     importDesktopTodoistData,
     inspectDesktopMicrosoftTodoImport,
@@ -144,6 +148,7 @@ describe('desktop data transfer', () => {
         nativePickerMocks.save.mockResolvedValue('/home/dd/export.csv');
         nativePickerMocks.stat.mockResolvedValue({ size: 0 });
         nativePickerMocks.readFile.mockResolvedValue(new Uint8Array());
+        nativePickerMocks.writeFile.mockResolvedValue(undefined);
         nativePickerMocks.writeTextFile.mockResolvedValue(undefined);
     });
 
@@ -309,6 +314,58 @@ describe('desktop data transfer', () => {
 
         await expect(inspectDesktopBackup()).rejects.toThrow('could not verify the selected backup file size');
         expect(nativePickerMocks.readTextFile).not.toHaveBeenCalled();
+    });
+
+    it('returns false and does not report completion when the native backup save is cancelled', async () => {
+        runtimeRef.isTauri = true;
+        nativePickerMocks.save.mockResolvedValue(null);
+
+        await expect(exportDesktopBackup(emptyData)).resolves.toBe(false);
+
+        expect(nativePickerMocks.writeTextFile).not.toHaveBeenCalled();
+        expect(logMocks.logInfo).not.toHaveBeenCalledWith(
+            'Backup export complete',
+            expect.anything(),
+        );
+    });
+
+    it('returns true and reports completion after the native backup file is written', async () => {
+        runtimeRef.isTauri = true;
+        nativePickerMocks.save.mockResolvedValue('/exports/backup.json');
+
+        await expect(exportDesktopBackup(emptyData)).resolves.toBe(true);
+
+        expect(nativePickerMocks.writeTextFile).toHaveBeenCalledOnce();
+        expect(logMocks.logInfo).toHaveBeenCalledWith(
+            'Backup export complete',
+            expect.objectContaining({ scope: 'transfer' }),
+        );
+    });
+
+    it('returns false and does not report completion when the native TaskNotes save is cancelled', async () => {
+        runtimeRef.isTauri = true;
+        nativePickerMocks.save.mockResolvedValue(null);
+
+        await expect(exportDesktopTaskNotes(emptyData)).resolves.toBe(false);
+
+        expect(nativePickerMocks.writeFile).not.toHaveBeenCalled();
+        expect(logMocks.logInfo).not.toHaveBeenCalledWith(
+            'TaskNotes export complete',
+            expect.anything(),
+        );
+    });
+
+    it('returns true and reports completion after the native TaskNotes file is written', async () => {
+        runtimeRef.isTauri = true;
+        nativePickerMocks.save.mockResolvedValue('/exports/tasknotes.zip');
+
+        await expect(exportDesktopTaskNotes(emptyData)).resolves.toBe(true);
+
+        expect(nativePickerMocks.writeFile).toHaveBeenCalledOnce();
+        expect(logMocks.logInfo).toHaveBeenCalledWith(
+            'TaskNotes export complete',
+            expect.objectContaining({ scope: 'transfer' }),
+        );
     });
 
     it('returns false and does not report completion when the native CSV save is cancelled', async () => {

@@ -215,7 +215,7 @@ export const createDesktopRecoverySnapshot = async (): Promise<string | null> =>
     return snapshotName;
 };
 
-export const exportDesktopBackup = async (data: AppData): Promise<void> => {
+export const exportDesktopBackup = async (data: AppData): Promise<boolean> => {
     addBreadcrumb('transfer:export');
     void logInfo('Backup export started', {
         scope: 'transfer',
@@ -226,7 +226,8 @@ export const exportDesktopBackup = async (data: AppData): Promise<void> => {
     });
     try {
         await flushPendingSave();
-        await downloadTextFile(createBackupFileName(), serializeBackupData(data));
+        const completed = await downloadTextFile(createBackupFileName(), serializeBackupData(data));
+        if (!completed) return false;
         void logInfo('Backup export complete', {
             scope: 'transfer',
             extra: {
@@ -235,6 +236,7 @@ export const exportDesktopBackup = async (data: AppData): Promise<void> => {
                 ...toCountExtra(data),
             },
         });
+        return true;
     } catch (error) {
         void logError(error, { scope: 'transfer', extra: { operation: 'exportBackup' } });
         throw error;
@@ -271,7 +273,7 @@ const downloadBinaryFile = async (
     fileName: string,
     bytes: Uint8Array,
     format: { name: string; extension: string; mimeType: string },
-): Promise<void> => {
+): Promise<boolean> => {
     if (isTauriRuntime()) {
         const { save } = await import('./native-dialog');
         const selected = await save({
@@ -279,10 +281,10 @@ const downloadBinaryFile = async (
             filters: [{ name: format.name, extensions: [format.extension] }],
             title: 'Export backup',
         });
-        if (!selected || typeof selected !== 'string') return;
+        if (!selected || typeof selected !== 'string') return false;
         const { writeFile } = await import('@tauri-apps/plugin-fs');
         await writeFile(selected, bytes);
-        return;
+        return true;
     }
 
     if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -299,9 +301,10 @@ const downloadBinaryFile = async (
     } finally {
         window.URL.revokeObjectURL(url);
     }
+    return true;
 };
 
-export const exportDesktopTaskNotes = async (data: AppData): Promise<void> => {
+export const exportDesktopTaskNotes = async (data: AppData): Promise<boolean> => {
     addBreadcrumb('transfer:export');
     void logInfo('TaskNotes export started', {
         scope: 'transfer',
@@ -310,15 +313,17 @@ export const exportDesktopTaskNotes = async (data: AppData): Promise<void> => {
     try {
         await flushPendingSave();
         const { zip, fileCount } = buildTaskNotesExportZip(data);
-        await downloadBinaryFile(
+        const completed = await downloadBinaryFile(
             createBackupFileName().replace(/\.json$/u, '-tasknotes.zip'),
             zip,
             { name: 'ZIP', extension: 'zip', mimeType: 'application/zip' },
         );
+        if (!completed) return false;
         void logInfo('TaskNotes export complete', {
             scope: 'transfer',
             extra: { operation: 'exportTaskNotes', source: 'local', fileCount: String(fileCount) },
         });
+        return true;
     } catch (error) {
         void logError(error, { scope: 'transfer', extra: { operation: 'exportTaskNotes' } });
         throw error;

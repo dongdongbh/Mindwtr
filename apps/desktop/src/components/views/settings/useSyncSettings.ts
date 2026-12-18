@@ -1658,8 +1658,10 @@ export const useSyncSettings = ({
         addBreadcrumb('transfer:export');
         setTransferAction('export');
         try {
-            await exportDesktopBackup(getInMemoryAppDataSnapshot());
-            showToast(resolveText('settings.exportSuccess', 'Data exported successfully!'), 'success');
+            const completed = await exportDesktopBackup(getInMemoryAppDataSnapshot());
+            if (completed) {
+                showToast(resolveText('settings.exportSuccess', 'Data exported successfully!'), 'success');
+            }
         } catch (error) {
             showToast(toErrorMessage(error, resolveText('settings.backupMobile.failedToExportBackup', 'Failed to export backup')), 'error');
         } finally {
@@ -1686,8 +1688,10 @@ export const useSyncSettings = ({
         addBreadcrumb('transfer:export');
         setTransferAction('export:tasknotes');
         try {
-            await exportDesktopTaskNotes(getInMemoryAppDataSnapshot());
-            showToast(resolveText('settings.exportTaskNotesSuccess', 'TaskNotes files exported successfully!'), 'success');
+            const completed = await exportDesktopTaskNotes(getInMemoryAppDataSnapshot());
+            if (completed) {
+                showToast(resolveText('settings.exportTaskNotesSuccess', 'TaskNotes files exported successfully!'), 'success');
+            }
         } catch (error) {
             showToast(toErrorMessage(error, resolveText('settings.exportTaskNotesFailed', 'Failed to export TaskNotes files')), 'error');
         } finally {
