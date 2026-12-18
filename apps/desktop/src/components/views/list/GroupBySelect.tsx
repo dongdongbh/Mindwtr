@@ -30,7 +30,8 @@ export function GroupBySelect<Axis extends TaskGroupAxis>({
 
 
     const prioritiesEnabled = useTaskStore((state) => resolveFeatureFlags(state.settings).priorities);
-    const visibleAxes = prioritiesEnabled ? axes : axes.filter((axis) => axis !== 'priority' && axis !== 'matrix');
+    const matrixEnabled = useTaskStore((state) => resolveFeatureFlags(state.settings).matrix);
+    const visibleAxes = axes.filter((axis) => (axis !== 'priority' || prioritiesEnabled) && (axis !== 'matrix' || matrixEnabled));
     return (
         <ToolbarSelect
             compact

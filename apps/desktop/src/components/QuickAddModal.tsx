@@ -1568,7 +1568,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                                             {t('quickAdd.syntaxHelp')}
                                         </summary>
                                         <p className="mt-2 leading-5">
-                                            <QuickAddSyntaxHint text={t('quickAdd.help')} />
+                                            <QuickAddSyntaxHint text={t('quickAdd.help')} matrixHelp={t('quickAdd.matrixHelp')} />
                                         </p>
                                         {canPasteImages && (
                                             <p className="mt-1 leading-5">

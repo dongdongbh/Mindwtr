@@ -213,6 +213,8 @@ export const SETTINGS_LABEL_KEYS = [
     'featurePomodoroDesc',
     'featureTimeline',
     'featureTimelineDesc',
+    'featureMatrix',
+    'featureMatrixDesc',
     'pomodoroCustomPreset',
     'pomodoroCustomPresetDesc',
     'pomodoroFocusMinutes',

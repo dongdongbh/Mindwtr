@@ -51,6 +51,7 @@ export interface TaskGroup {
     projects?: Project[];
     muted?: boolean;
     dotColor?: string;
+    description?: string;
 }
 
 interface GroupByAreaParams {
@@ -418,7 +419,7 @@ export function groupTasks(axis: TaskGroupAxis, { tasks, areas, projectMap, t, t
             return buildFocusTaskGroups({
                 groupBy: 'matrix', tasks, projects: [], areas, matrix,
                 resolveText: (key, fallback) => tFallback(t, key, fallback),
-            }).map((group) => ({ id: group.key, title: group.label, tasks: group.tasks, ...(group.muted ? { muted: true } : {}) }));
+            }).map((group) => ({ id: group.key, title: group.label, tasks: group.tasks, description: group.description, ...(group.muted ? { muted: true } : {}) }));
         case 'tag':
             return groupTasksByTag({ tasks, noTagLabel: tFallback(t, 'projects.noTags', 'No tags'), theme });
         case 'context':
@@ -447,7 +448,7 @@ export function getGroupAxisLabel(axis: TaskGroupAxis, t: (key: string) => strin
         case 'project': return tFallback(t, 'list.groupByProject', 'Project');
         case 'tag': return tFallback(t, 'taskEdit.tagsLabel', 'Tags');
         case 'priority': return tFallback(t, 'filters.priority', 'Priority');
-        case 'matrix': return tFallback(t, 'focus.group.matrix', 'Importance and urgency');
+        case 'matrix': return tFallback(t, 'focus.group.matrix', 'Eisenhower matrix');
         case 'energy': return tFallback(t, 'focus.group.energy', 'Energy');
         case 'person': return tFallback(t, 'people.title', 'People');
         case 'viewSection': return tFallback(t, 'viewSections.somedaySection', 'Someday section');

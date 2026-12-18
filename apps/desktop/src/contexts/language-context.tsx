@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useState, useEffect } from 'react';
 
-import { type Language, getSystemDefaultLanguage, getTranslationsSync, loadTranslations, loadStoredLanguageSync, saveStoredLanguageSync } from '@mindwtr/core';
+import { type Language, getSystemDefaultLanguage, getTranslationsSync, loadTranslations, loadStoredLanguageSync, resolveFeatureFlags, resolvePriorityLabelKey, saveStoredLanguageSync, useTaskStore } from '@mindwtr/core';
 export type { Language };
 
 interface LanguageContextType {
@@ -68,8 +68,10 @@ export function LanguageProvider({
         setLanguageState(lang);
     };
 
+    const matrixLabels = useTaskStore((state) => resolveFeatureFlags(state.settings).matrix);
     const t = (key: string): string => {
-        return translationsMap[key] || fallbackTranslations[key] || key;
+        const resolved = resolvePriorityLabelKey(key, matrixLabels);
+        return translationsMap[resolved] || fallbackTranslations[resolved] || resolved;
     };
 
     return (

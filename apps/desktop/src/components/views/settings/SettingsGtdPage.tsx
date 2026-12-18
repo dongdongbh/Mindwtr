@@ -128,6 +128,8 @@ type Labels = {
     featurePomodoroDesc: string;
     featureTimeline: string;
     featureTimelineDesc: string;
+    featureMatrix: string;
+    featureMatrixDesc: string;
     pomodoroCustomPreset: string;
     pomodoroCustomPresetDesc: string;
     pomodoroFocusMinutes: string;
@@ -724,6 +726,17 @@ export function SettingsGtdPage({
                             </SettingRow>
                         </div>
                     </SettingField>
+                )}
+                {resolvedFeatureFlags.priorities && (
+                    <SettingRow padded settingsKey="featureMatrix" title={t.featureMatrix} description={t.featureMatrixDesc}>
+                        <Switch
+                            aria-label={t.featureMatrix}
+                            checked={resolvedFeatureFlags.matrix}
+                            onCheckedChange={() => {
+                                saveFeaturesFromLatest(() => ({ matrix: !resolvedFeatureFlags.matrix }));
+                            }}
+                        />
+                    </SettingRow>
                 )}
             </SettingsDisclosureCard>
             <SettingsDisclosureCard

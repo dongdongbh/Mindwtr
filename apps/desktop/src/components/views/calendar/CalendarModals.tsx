@@ -225,7 +225,7 @@ export function CalendarTaskComposerModal({ controller }: CalendarTaskComposerMo
                                 placeholder={t('calendar.addTask')}
                             />
                             <p className="text-xs font-normal text-muted-foreground">
-                                <QuickAddSyntaxHint text={t('quickAdd.help')} />
+                                <QuickAddSyntaxHint text={t('quickAdd.help')} matrixHelp={t('quickAdd.matrixHelp')} />
                             </p>
                         </div>
                     ) : (

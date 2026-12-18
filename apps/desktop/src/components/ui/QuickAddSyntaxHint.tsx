@@ -4,12 +4,13 @@ import { formatQuickAddHelp, resolveFeatureFlags, useTaskStore } from '@mindwtr/
 
 const HINT_SEGMENT = /((?:<[^>]+>)|(?:%"[^"]*")|(?:[/@#+%!][^\s,()<.]+))/g;
 
-export function QuickAddSyntaxHint({ text }: { text: string }) {
+export function QuickAddSyntaxHint({ text, matrixHelp }: { text: string; matrixHelp?: string }) {
 
 
     const priorities = useTaskStore((state) => resolveFeatureFlags(state.settings).priorities);
     const timeEstimates = useTaskStore((state) => resolveFeatureFlags(state.settings).timeEstimates);
-    const parts = formatQuickAddHelp(text, { priorities, timeEstimates }).split(HINT_SEGMENT);
+    const matrix = useTaskStore((state) => resolveFeatureFlags(state.settings).matrix);
+    const parts = formatQuickAddHelp(text, { priorities, timeEstimates, matrix }, matrixHelp).split(HINT_SEGMENT);
     return (
         <>
             {parts.map((part, index): ReactNode => {

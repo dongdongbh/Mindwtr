@@ -29,4 +29,13 @@ describe('QuickAddSyntaxHint', () => {
         expect(container.querySelector('span')).toBeNull();
         expect(container.textContent).toBe('Due dates stay date-only.');
     });
+
+    it('adds the quadrant tokens while the Eisenhower matrix is on (#1179)', () => {
+        useTaskStore.setState({ settings: { features: { matrix: true } } });
+        const { container } = render(<QuickAddSyntaxHint text="Help." matrixHelp="/q1 Important and urgent." />);
+        expect(container.textContent).toBe('Help. /q1 Important and urgent.');
+        useTaskStore.setState({ settings: { features: { matrix: false } } });
+        const off = render(<QuickAddSyntaxHint text="Help." matrixHelp="/q1 Important and urgent." />);
+        expect(off.container.textContent).toBe('Help.');
+    });
 });

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { safeFormatDate, useTaskStore, type Project, type SavedFilter, type Task } from '@mindwtr/core';
 import { LanguageProvider } from '../../contexts/language-context';
@@ -22,6 +22,9 @@ vi.mock('@dnd-kit/core', () => ({
     PointerSensor: class {},
     KeyboardSensor: class {},
     closestCenter: () => null,
+    pointerWithin: () => null,
+    useDroppable: () => ({ setNodeRef: () => {}, isOver: false }),
+    useDraggable: () => ({ attributes: {}, listeners: {}, setNodeRef: () => {}, setActivatorNodeRef: () => {}, isDragging: false }),
     useSensor: () => ({}),
     useSensors: () => [],
 }));
@@ -185,48 +188,84 @@ describe('AgendaView', () => {
         expect(getByText('Starred starting tonight')).toBeInTheDocument();
     });
 
-    it('groups Today and Next Actions into importance and urgency quadrants above Review Due', () => {
+    it('groups Today and Next Actions into Eisenhower matrix quadrants by priority above Review Due (#1179)', () => {
         vi.useFakeTimers({ now: new Date(nowIso), toFake: ['Date'] });
         const make = (id: string, fields: Partial<Task>): Task => ({
             id, title: id, status: 'next', contexts: [], tags: [], createdAt: nowIso, updatedAt: nowIso, ...fields,
         });
         const tasks = [
             make('urgent-next', { priority: 'urgent' }),
-            make('high-today', { priority: 'high', dueDate: '2026-02-28' }),
             make('plain-overdue', { dueDate: '2026-02-20' }),
-            make('plain', {}),
+            make('low-today', { priority: 'low', dueDate: '2026-02-28' }),
             make('waiting-due', { status: 'waiting', dueDate: '2026-02-28' }),
         ];
-        useTaskStore.setState({ tasks, _allTasks: tasks, settings: { gtd: { focusGroupBy: 'matrix' } } });
+        useTaskStore.setState({ tasks, _allTasks: tasks, settings: { gtd: { focusGroupBy: 'matrix' }, features: { matrix: true } } });
 
         const { container, getByRole, getByTestId, queryByText } = renderAgenda();
 
-        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Importance and urgency');
+        expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Eisenhower matrix');
         expect(container.querySelector('#agenda-section-schedule')).toBeNull();
         const grid = getByTestId('focus-matrix-grid');
-        expect(Array.from(grid.querySelectorAll<HTMLElement>('[data-task-id]')).map((element) => element.dataset.taskId))
-            .toEqual(['high-today', 'urgent-next', 'plain-overdue', 'plain']);
-        expect(within(grid).getByText('Important and urgent')).toBeInTheDocument();
-        expect(within(grid).getByText('Everything else')).toBeInTheDocument();
-        expect(getByTestId('focus-matrix-empty-importantNotUrgent')).toHaveTextContent('Nothing here right now');
+        const idsIn = (quadrant: string) => Array.from(getByTestId(`focus-matrix-quadrant-${quadrant}`).querySelectorAll<HTMLElement>('[data-task-id]'))
+            .map((element) => element.dataset.taskId);
+        expect(idsIn('importantUrgent')).toEqual(['urgent-next']);
+        expect(idsIn('urgentNotImportant')).toEqual(['plain-overdue']);
+        expect(idsIn('neither')).toEqual(['low-today']);
+        expect(within(getByTestId('focus-matrix-quadrant-importantUrgent')).getByText('Do these first.')).toBeInTheDocument();
+        expect(within(getByTestId('focus-matrix-quadrant-neither')).getAllByText('Neither').length).toBeGreaterThan(0);
+        expect(getByTestId('focus-matrix-empty-importantNotUrgent')).toHaveTextContent('Plan a time for these.');
+        expect(getByTestId('focus-matrix-empty-importantNotUrgent')).toHaveTextContent('Drag a task here, or set its priority to this quadrant.');
+        const rowLabels = (quadrant: string) => Array.from(getByTestId(`focus-matrix-quadrant-${quadrant}`).querySelectorAll<HTMLElement>('[aria-expanded][aria-label]'))
+            .map((element) => element.getAttribute('aria-label') ?? '');
+        expect(rowLabels('importantUrgent').join()).toContain('Priority: Important and urgent');
+        expect(rowLabels('neither').join()).toContain('Priority: Neither');
+        expect([...rowLabels('importantUrgent'), ...rowLabels('neither')].join()).not.toMatch(/Priority: (Urgent|Low)\b/);
+        expect(within(grid).getAllByRole('button', { name: 'Move to another quadrant' }).length).toBe(3);
         const reviewDue = queryByText('Review Due');
         expect(reviewDue).not.toBeNull();
         expect(grid.compareDocumentPosition(reviewDue as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(within(grid).queryByText('waiting-due')).toBeNull();
     });
 
-    it('drops the importance and urgency grouping while Priorities is off', () => {
-        const plain: Task = { ...focusedTask, id: 'plain', title: 'Plain task', isFocusedToday: false, checklist: undefined };
+    it('writes only the priority when a task is dropped on another quadrant (#1179)', async () => {
+        vi.useFakeTimers({ now: new Date(nowIso), toFake: ['Date'] });
+        const overdue: Task = { id: 'plain-overdue', title: 'plain-overdue', status: 'next', contexts: [], tags: [], dueDate: '2026-02-20',
+            startTime: '2026-02-19T09:00:00.000Z', createdAt: nowIso, updatedAt: nowIso };
+        useTaskStore.setState({ tasks: [overdue], _allTasks: [overdue], settings: { gtd: { focusGroupBy: 'matrix' }, features: { matrix: true } } });
+        const updateTask = vi.fn().mockResolvedValue({ success: true });
+        const originalUpdateTask = useTaskStore.getState().updateTask;
+        useTaskStore.setState({ updateTask } as never);
+        onTestFinished(() => useTaskStore.setState({ updateTask: originalUpdateTask }));
+        renderAgenda();
+        const drop = (over: string | null) => act(() => {
+            capturedFocusDndProps.onDragEnd?.({ active: { id: 'plain-overdue' }, over: over ? { id: over } : null });
+        });
+        drop('matrix:urgentNotImportant');
+        drop(null);
+        expect(updateTask).not.toHaveBeenCalled();
+        drop('matrix:importantNotUrgent');
+        expect(updateTask).toHaveBeenLastCalledWith('plain-overdue', { priority: 'high' });
+        drop('matrix:neither');
+        expect(updateTask).toHaveBeenLastCalledWith('plain-overdue', { priority: 'low' });
+        expect(updateTask).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        ['the Eisenhower matrix switch is off', {}],
+        ['Priorities is off', { priorities: false, matrix: true }],
+    ])('drops the matrix grouping while %s', (_label, features) => {
+        const plain: Task = { ...focusedTask, id: 'plain', title: 'Plain task', isFocusedToday: false, checklist: undefined, priority: 'urgent' };
         useTaskStore.setState({
             tasks: [plain], _allTasks: [plain],
-            settings: { gtd: { focusGroupBy: 'matrix' }, features: { priorities: false } },
+            settings: { gtd: { focusGroupBy: 'matrix' }, features },
         });
 
-        const { getByRole, queryByTestId, getByText } = renderAgenda();
+        const { getByRole, queryByTestId, getByText, queryByText } = renderAgenda();
 
         expect(queryByTestId('focus-matrix-grid')).toBeNull();
         expect(getByText('Plain task')).toBeInTheDocument();
-        expect(getByRole('combobox', { name: 'Group' })).not.toHaveTextContent('Importance and urgency');
+        expect(getByRole('combobox', { name: 'Group' })).not.toHaveTextContent('Eisenhower matrix');
+        expect(queryByText('Important and urgent')).toBeNull();
     });
 
     it('keeps the focus cap disabled when search hides every starred task', () => {

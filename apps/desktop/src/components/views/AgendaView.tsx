@@ -1,5 +1,5 @@
 import { getProjectAccentColor } from '@mindwtr/core';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
@@ -8,6 +8,8 @@ import {
     KeyboardSensor,
     PointerSensor,
     closestCenter,
+    pointerWithin,
+    useDroppable,
     useSensor,
     useSensors,
     type DragEndEvent,
@@ -16,7 +18,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, FOCUS_MATRIX_PRIORITY_BY_QUADRANT, getFocusMatrixQuadrant, type FocusMatrixQuadrant, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -37,7 +39,8 @@ import { AgendaFiltersPanel, type AgendaActiveFilterChip, type AgendaProjectFilt
 import { AgendaHeader } from './agenda/AgendaHeader';
 import { AgendaCollapsibleSection, AgendaProjectSection } from './agenda/AgendaSections';
 import { SortableStoreTaskRow } from './list/SortableStoreTaskRow';
-import { StoreTaskItem } from './list/StoreTaskItem';
+import { StoreTaskItem, type StoreTaskItemProps } from './list/StoreTaskItem';
+import { DraggableStoreTaskRow } from './list/DraggableStoreTaskRow';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskSelection } from './list/useTaskSelection';
 import { BulkSelectionToolbar } from './list/BulkSelectionToolbar';
@@ -304,6 +307,19 @@ function SavedFocusFilterChip({
     );
 }
 
+function MatrixQuadrantDropZone({ quadrant, className, children }: { quadrant: FocusMatrixQuadrant; className: string; children: ReactNode }) {
+    const { setNodeRef, isOver } = useDroppable({ id: `matrix:${quadrant}` });
+    return (
+        <div ref={setNodeRef} data-testid={`focus-matrix-quadrant-${quadrant}`} className={cn(className, isOver && 'ring-2 ring-primary/50')}>
+            {children}
+        </div>
+    );
+}
+
+function AgendaTaskRow({ dragAriaLabel, ...props }: StoreTaskItemProps & { dragAriaLabel?: string }) {
+    return dragAriaLabel ? <DraggableStoreTaskRow dragAriaLabel={dragAriaLabel} {...props} /> : <StoreTaskItem {...props} />;
+}
+
 function AgendaTaskList({
     tasks,
     buildFocusToggle,
@@ -315,8 +331,10 @@ function AgendaTaskList({
     multiSelectedIds,
     onToggleSelect,
     recentlyCompleted,
+    dragAriaLabel,
 }: {
     tasks: Task[];
+    dragAriaLabel?: string;
     recentlyCompleted: ReadonlyMap<string, Task>;
     buildFocusToggle: (task: Task) => {
         isFocused: boolean;
@@ -377,7 +395,8 @@ function AgendaTaskList({
             <div className="divide-y divide-border/30">
                 {tasks.map((task) => (
                     <div key={task.id} data-focus-row={task.isFocusedToday || undefined} className="rounded-lg">
-                        <StoreTaskItem
+                        <AgendaTaskRow
+                            dragAriaLabel={selectionMode ? undefined : dragAriaLabel}
                             taskId={task.id}
                             selectionMode={selectionMode}
                             isMultiSelected={multiSelectedIds.has(task.id)}
@@ -423,7 +442,8 @@ function AgendaTaskList({
                             transform: `translateY(${virtualRow.start - scrollMargin}px)`,
                         }}
                     >
-                        <StoreTaskItem
+                        <AgendaTaskRow
+                            dragAriaLabel={selectionMode ? undefined : dragAriaLabel}
                             taskId={task.id}
                             selectionMode={selectionMode}
                             isMultiSelected={multiSelectedIds.has(task.id)}
@@ -937,7 +957,7 @@ export function AgendaView() {
     const matrixEmptyGroups = useMemo<TaskGroup[]>(() => (
         matrixMode
             ? buildFocusMatrixGroups([], { now: new Date(), includeStartDates: true }, resolveText)
-                .map((group) => ({ id: group.key, title: group.label, tasks: [], ...(group.muted ? { muted: true } : {}) }))
+                .map((group) => ({ id: group.key, title: group.label, tasks: [], description: group.description, ...(group.muted ? { muted: true } : {}) }))
             : []
     ), [matrixMode, resolveText]);
     const todayTaskGroups = useMemo(() => {
@@ -1265,6 +1285,22 @@ export function AgendaView() {
         void Promise.resolve(reorderFocusedTasks(arrayMove(ids, oldIndex, newIndex))).catch(() => undefined);
     }, [liveSections.focusedTasks, reorderFocusedTasks]);
     const focusDragAriaLabel = resolveText('projects.reorderTasks', 'Order');
+    const matrixDragAriaLabel = resolveText('focus.matrix.dragHandle', 'Move to another quadrant');
+    const [activeMatrixDragId, setActiveMatrixDragId] = useState<string | null>(null);
+    const handleMatrixDragStart = useCallback((event: DragStartEvent) => setActiveMatrixDragId(String(event.active.id)), []);
+    const handleMatrixDragCancel = useCallback(() => setActiveMatrixDragId(null), []);
+    const handleMatrixDragEnd = useCallback((event: DragEndEvent) => {
+        setActiveMatrixDragId(null);
+        const taskId = String(event.active.id);
+        const target = String(event.over?.id ?? '').replace(/^matrix:/, '') as FocusMatrixQuadrant;
+        const task = tasksById.get(taskId);
+        if (!task || !FOCUS_MATRIX_QUADRANTS.includes(target)) return;
+        if (getFocusMatrixQuadrant(task, { now: new Date(), includeStartDates: focusIncludeStartDates }) === target) return;
+        void updateTask(taskId, { priority: FOCUS_MATRIX_PRIORITY_BY_QUADRANT[target] }).then((result) => {
+            if (!result.success) showToast(result.error || t('task.updateFailed'), 'error');
+        });
+    }, [focusIncludeStartDates, showToast, t, tasksById, updateTask]);
+    const activeMatrixDragTask = activeMatrixDragId ? tasksById.get(activeMatrixDragId) ?? null : null;
     const activeFocusDragTask = activeFocusDragId
         ? focusedTasks.find((task) => task.id === activeFocusDragId) ?? null
         : null;
@@ -1333,17 +1369,20 @@ export function AgendaView() {
         </div>
     );
 
-    const renderNextActionGroup = (group: TaskGroup, index: number, quadrant: boolean) => {
+    const renderNextActionGroup = (group: TaskGroup, index: number, quadrant: FocusMatrixQuadrant | null) => {
         const collapsed = collapsedNextActionGroupIds.has(group.id);
         const controlsId = getNextActionSectionDomId(group, index);
-        return (
-            <div key={group.id} className="overflow-hidden rounded-lg border border-border/50 bg-card/40">
+        const body = (
+            <>
                 <GroupedTaskSectionHeader
                     group={group}
                     collapsed={collapsed}
                     controlsId={controlsId}
                     onToggleGroup={toggleNextActionGroup}
                 />
+                {group.description && !collapsed && (
+                    <p className="px-3 pt-2 text-xs text-muted-foreground">{group.description}</p>
+                )}
                 {!collapsed && (
                     <div
                         id={controlsId}
@@ -1356,6 +1395,7 @@ export function AgendaView() {
                             buildFocusToggle={buildFocusToggle}
                             getProjectDeadlineLabel={getProjectDeadlineLabel}
                             getAppearsAtLabel={quadrant ? getScheduleAppearsAtLabel : undefined}
+                            dragAriaLabel={quadrant ? matrixDragAriaLabel : undefined}
                             showListDetails={showListDetails}
                             highlightTaskId={highlightTaskId}
                             selectionMode={selectionMode}
@@ -1364,8 +1404,12 @@ export function AgendaView() {
                         />
                     </div>
                 )}
-            </div>
+            </>
         );
+        const className = 'overflow-hidden rounded-lg border border-border/50 bg-card/40';
+        return quadrant
+            ? <MatrixQuadrantDropZone key={group.id} quadrant={quadrant} className={className}>{body}</MatrixQuadrantDropZone>
+            : <div key={group.id} className={className}>{body}</div>;
     };
 
     const nextActionsSection = (
@@ -1406,30 +1450,48 @@ export function AgendaView() {
                     controlsId="agenda-section-nextActions"
                 >
                     {matrixMode ? (
-                        <div className="[container-type:inline-size]">
-                            <div data-testid="focus-matrix-grid" className="grid gap-2 [@container_(min-width:44rem)]:grid-cols-2">
-                                {FOCUS_MATRIX_QUADRANTS.map((quadrant) => {
-                                    const index = nextActionGroups.findIndex((group) => group.id === `matrix:${quadrant}`);
-                                    if (index >= 0) return renderNextActionGroup(nextActionGroups[index], index, true);
-                                    const empty = matrixEmptyGroups.find((group) => group.id === `matrix:${quadrant}`);
-                                    return empty ? (
-                                        <div
-                                            key={empty.id}
-                                            data-testid={`focus-matrix-empty-${quadrant}`}
-                                            className="hidden overflow-hidden rounded-lg border border-dashed border-border/50 bg-card/20 [@container_(min-width:44rem)]:block"
-                                        >
-                                            <GroupedTaskSectionHeader group={empty} collapsed={false} />
-                                            <p className="px-3 py-4 text-sm text-muted-foreground/70">
-                                                {resolveText('focus.matrix.empty', 'Nothing here right now')}
-                                            </p>
-                                        </div>
-                                    ) : null;
-                                })}
+                        <DndContext
+                            sensors={focusDndSensors}
+                            collisionDetection={pointerWithin}
+                            onDragStart={handleMatrixDragStart}
+                            onDragCancel={handleMatrixDragCancel}
+                            onDragEnd={handleMatrixDragEnd}
+                        >
+                            <div className="[container-type:inline-size]">
+                                <div data-testid="focus-matrix-grid" className="grid gap-2 [@container_(min-width:44rem)]:grid-cols-2">
+                                    {FOCUS_MATRIX_QUADRANTS.map((quadrant) => {
+                                        const index = nextActionGroups.findIndex((group) => group.id === `matrix:${quadrant}`);
+                                        if (index >= 0) return renderNextActionGroup(nextActionGroups[index], index, quadrant);
+                                        const empty = matrixEmptyGroups.find((group) => group.id === `matrix:${quadrant}`);
+                                        return empty ? (
+                                            <MatrixQuadrantDropZone
+                                                key={empty.id}
+                                                quadrant={quadrant}
+                                                className="hidden overflow-hidden rounded-lg border border-dashed border-border/50 bg-card/20 [@container_(min-width:44rem)]:block"
+                                            >
+                                                <div data-testid={`focus-matrix-empty-${quadrant}`}>
+                                                    <GroupedTaskSectionHeader group={empty} collapsed={false} />
+                                                    {empty.description && <p className="px-3 pt-2 text-xs text-muted-foreground">{empty.description}</p>}
+                                                    <p className="px-3 py-4 text-sm text-muted-foreground/70">
+                                                        {resolveText('focus.matrix.empty', 'Drag a task here, or set its priority to this quadrant.')}
+                                                    </p>
+                                                </div>
+                                            </MatrixQuadrantDropZone>
+                                        ) : null;
+                                    })}
+                                </div>
                             </div>
-                        </div>
+                            <DragOverlay dropAnimation={null}>
+                                {activeMatrixDragTask ? (
+                                    <div className="pointer-events-none max-w-[280px] truncate rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-lg">
+                                        {activeMatrixDragTask.title}
+                                    </div>
+                                ) : null}
+                            </DragOverlay>
+                        </DndContext>
                     ) : (
                         <div className="space-y-2">
-                            {nextActionGroups.map((group, index) => renderNextActionGroup(group, index, false))}
+                            {nextActionGroups.map((group, index) => renderNextActionGroup(group, index, null))}
                         </div>
                     )}
                 </AgendaCollapsibleSection>

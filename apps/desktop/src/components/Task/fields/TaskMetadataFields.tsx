@@ -21,13 +21,16 @@ import {
     formatTaskTokenInput,
     formatTimeEstimateInput,
     formatTimeEstimateLabel,
+    getPriorityChoices,
     getTaskContextMatches,
     getTaskTokenInputSegments,
     isCustomTimeEstimate,
     parseTimeEstimateInput,
+    resolveFeatureFlags,
     tFallback,
     TIME_ESTIMATE_OPTIONS,
     timeEstimateToMinutes,
+    useTaskStore,
     type TaskEnergyLevel,
     type TaskPriority,
     type TaskStatus,
@@ -48,6 +51,7 @@ import {
 type ChoiceOption<TValue extends string> = {
     value: TValue;
     label: string;
+    description?: string | null;
     onContextMenu?: () => void;
     leading?: ReactNode;
 };
@@ -279,7 +283,12 @@ function ChoiceListField<TValue extends string>({
                             )}
                         >
                             {option.leading}
-                            <span className="flex-1 truncate">{option.label}</span>
+                            {option.description ? (
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate">{option.label}</span>
+                                    <span className="block text-xs font-normal text-muted-foreground">{option.description}</span>
+                                </span>
+                            ) : <span className="flex-1 truncate">{option.label}</span>}
                             {isActive ? <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : null}
                         </button>
                     );
@@ -714,6 +723,8 @@ export function StatusField({ t, value, onChange, onRequestBackdatedComplete }: 
     );
 }
 
+const PRIORITY_FIELD_VALUES: readonly TaskPriority[] = ['low', 'medium', 'high', 'urgent'];
+
 export function PriorityField({
     t,
     value,
@@ -723,16 +734,19 @@ export function PriorityField({
     value: TaskPriority | '';
     onChange: (value: TaskPriority | '') => void;
 }) {
+    const matrix = useTaskStore((state) => resolveFeatureFlags(state.settings).matrix);
     const options: Array<ChoiceOption<TaskPriority | ''>> = [
         {
             value: '',
             label: t('common.none'),
             leading: <CircleSlash aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />,
         },
-        { value: 'low', label: t('priority.low'), leading: <PriorityFlag priority="low" /> },
-        { value: 'medium', label: t('priority.medium'), leading: <PriorityFlag priority="medium" /> },
-        { value: 'high', label: t('priority.high'), leading: <PriorityFlag priority="high" /> },
-        { value: 'urgent', label: t('priority.urgent'), leading: <PriorityFlag priority="urgent" /> },
+        ...getPriorityChoices(PRIORITY_FIELD_VALUES, t, matrix).map((choice) => ({
+            value: choice.value,
+            label: choice.label,
+            description: choice.hint,
+            leading: <PriorityFlag priority={choice.value} />,
+        })),
     ];
 
     return (
