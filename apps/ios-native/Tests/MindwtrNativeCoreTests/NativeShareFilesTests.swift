@@ -271,6 +271,20 @@ final class NativeShareFilesTests: XCTestCase {
         await core.close()
     }
 
+    func testFilesPastTheShareLimitCountAsSkipped() throws {
+        var input = NativeShareInput()
+        for _ in 0..<NativeShareEnvelope.fileLimit {
+            XCTAssertTrue(input.admitFile())
+            input.add(try NativeShareEnvelope.File(name: "photo.png", mimeType: "image/png", size: 1, sha256: sha))
+        }
+        for _ in 0..<3 { XCTAssertFalse(input.admitFile()) }
+        input.skipFile()
+        XCTAssertEqual(input.files.count, NativeShareEnvelope.fileLimit)
+        XCTAssertEqual(input.skippedFiles, 4)
+        let envelope = try NativeShareEnvelope(subject: nil, text: nil, webUrl: nil, files: input.files, skippedFiles: input.skippedFiles)
+        XCTAssertEqual(envelope.skippedFiles, 4)
+    }
+
     func testSharedItemTypeChoiceAndNameFollowRNsOrder() throws {
         XCTAssertEqual(NativeSharedFileRule.fileType(["public.heic", "public.file-url"])?.identifier, "public.heic")
         XCTAssertEqual(NativeSharedFileRule.fileType(["com.apple.quicktime-movie"])?.identifier, "com.apple.quicktime-movie")

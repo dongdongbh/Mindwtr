@@ -107,7 +107,7 @@ final class ShareViewController: UIViewController {
     private func readEnvelope(_ mailbox: NativeShareMailbox) async throws -> NativeShareEnvelope {
         guard let items = extensionContext?.inputItems as? [NSExtensionItem], (1...8).contains(items.count) else { throw NativeShareError.invalidInput }
         var subject: String?, text: String?, webURL: String?, providers = 0
-        var files: [NativeShareEnvelope.File] = [], skipped = 0, writer: NativeSharePayloadWriter?
+        var input = NativeShareInput(), writer: NativeSharePayloadWriter?
         func accept(_ value: String, into existing: inout String?, limit: Int) throws {
             guard value.utf16.count <= limit else { throw NativeShareError.invalidInput }
             if let existing, existing != value { throw NativeShareError.invalidInput }
@@ -126,11 +126,11 @@ final class ShareViewController: UIViewController {
                 providers += 1; guard providers <= 32 else { throw NativeShareError.invalidInput }
                 try Task.checkCancellation()
                 if let type = fileType(provider) {
-                    guard files.count < NativeShareEnvelope.fileLimit else { continue }
+                    guard input.admitFile() else { continue }
                     if writer == nil { writer = try mailbox.payloadWriter(for: requestID) }
-                    do { files.append(try await copy(provider, type: type, into: writer!)) }
+                    do { input.add(try await copy(provider, type: type, into: writer!)) }
                     catch is CancellationError { throw CancellationError() }
-                    catch { skipped += 1 }
+                    catch { input.skipFile() }
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
                     guard webURL == nil else { throw NativeShareError.invalidInput }
                     let value = try await load(provider, type: UTType.url.identifier)
@@ -143,7 +143,7 @@ final class ShareViewController: UIViewController {
             }
         }
         return try NativeShareEnvelope(id: requestID, receivedAt: receivedAt, subject: subject, text: text, webUrl: webURL,
-            files: writer == nil ? nil : files, skippedFiles: writer == nil ? nil : skipped)
+            files: writer == nil ? nil : input.files, skippedFiles: writer == nil ? nil : input.skippedFiles)
     }
     private nonisolated static func copyImageItem(_ item: NSSecureCoding?, type: UTType, into writer: NativeSharePayloadWriter,
                                                   check: @escaping () throws -> Void) throws -> ((id: UUID, size: Int64, sha256: String), URL) {

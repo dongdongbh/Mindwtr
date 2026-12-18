@@ -100,6 +100,20 @@ public struct NativeShareEnvelope: Codable, Equatable, Sendable {
     }
 }
 
+public struct NativeShareInput: Sendable {
+    public private(set) var files: [NativeShareEnvelope.File] = []
+    public private(set) var skippedFiles = 0
+
+    public init() {}
+
+    public mutating func admitFile() -> Bool {
+        guard files.count < NativeShareEnvelope.fileLimit else { skippedFiles += 1; return false }
+        return true
+    }
+    public mutating func add(_ file: NativeShareEnvelope.File) { files.append(file) }
+    public mutating func skipFile() { skippedFiles += 1 }
+}
+
 public enum NativeSharedFileRule {
     public static func fileType(_ registered: [String]) -> UTType? {
         let types = registered.compactMap { UTType($0) }

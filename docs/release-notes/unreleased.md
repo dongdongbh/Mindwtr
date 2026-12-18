@@ -6,6 +6,7 @@ Changes collected since the latest stable release.
 - iOS: when a sync upload is larger than the app's 8 MiB limit, the sync error now names that upload limit instead of saying "HTTP request is invalid".
 - iOS: the app opens faster on phones that upgraded from the earlier app. It no longer re-checks the earlier app's saved copy of your library on every start once that copy has been brought over. That check took longer the larger the library was.
 - iOS: attachments saved before iOS moved the app's data folder (after an app update or a device restore) sync again. Before, sync skipped them on every run.
+- iOS: when you share more than six files to Mindwtr at once, the capture screen now says how many files were not attached. Before, the extra files were dropped without a word.
 - iOS: a Focus › Reorder drag that ends while the app is busy is now dropped instead of being applied later, when it could move a different task.
 - iOS: the once-a-minute list refresh now waits while you add a tag to selected tasks on Contexts, Waiting or Someday, while you organize them on Contexts, and while Focus › Reorder is open. Before, it could briefly lock the dialog's Save and Cancel buttons while you typed, or the reorder list while you dragged.
 - iOS: an open Calendar no longer downloads every subscribed calendar again each minute. It downloads them when you open Calendar, pull to refresh, or come back to the app.
