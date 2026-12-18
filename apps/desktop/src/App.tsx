@@ -71,6 +71,7 @@ import {
 } from './lib/desktop-calendar-push-sync';
 import { startDesktopWidgetSync, stopDesktopWidgetSync } from './lib/desktop-widget-sync';
 import { SyncService } from './lib/sync-service';
+import { resolveDesktopAnalyticsVersion } from './lib/analytics-heartbeat';
 import { showSyncErrorToast } from './lib/sync-error-toast';
 import type { ExternalSyncChange, ExternalSyncChangeResolution } from './lib/sync-service';
 import { migratePortableAttachments } from './lib/portable-migration';
@@ -447,7 +448,7 @@ function App() {
             present: async (signal) => {
                 if (!desktopInstallSource) return false;
                 const { getVersion } = await import('@tauri-apps/api/app');
-                const currentVersion = await getVersion();
+                const currentVersion = resolveDesktopAnalyticsVersion(await getVersion());
                 const info = await checkForUpdates(currentVersion, { installSource: desktopInstallSource });
                 if (signal.aborted) return false;
                 if (!info.hasUpdate) return false;

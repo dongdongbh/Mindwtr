@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   checkForUpdates,
+  compareVersions,
   findPortableZipAsset,
   getFlatpakInstallChannel,
   MS_STORE_UPDATES_URL,
@@ -496,6 +497,93 @@ describe("update-service channel selection", () => {
         String(call[0]).includes("releases.atom"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("release candidate update checks", () => {
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  const serveLatest = (githubTag: string, homebrewVersion?: string) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (homebrewVersion && url.includes("formulae.brew.sh/api/cask/mindwtr.json")) {
+        return jsonResponse({ version: homebrewVersion });
+      }
+      if (url.includes("api.github.com/repos/dongdongbh/Mindwtr/releases/latest")) {
+        return jsonResponse({
+          tag_name: githubTag,
+          html_url: `https://github.com/dongdongbh/Mindwtr/releases/tag/${githubTag}`,
+          body: "notes",
+          assets: [],
+        });
+      }
+      return jsonResponse({}, 404);
+    }) as unknown as typeof fetch;
+  };
+
+  it("ranks a stable release above its own release candidates", () => {
+    expect(compareVersions("1.4.1", "1.4.1-rc.1")).toBe(1);
+    expect(compareVersions("v1.4.1-rc.1", "1.4.1")).toBe(-1);
+    expect(compareVersions("1.4.1-rc.10", "1.4.1-rc.2")).toBe(1);
+    expect(compareVersions("1.4.0", "1.4.1-rc.1")).toBe(-1);
+    expect(compareVersions("1.4.1", "1.4.1")).toBe(0);
+  });
+
+  it("offers the stable release to a release candidate build of the same version", async () => {
+    serveLatest("v1.4.1");
+
+    const result = await checkForUpdates("v1.4.1-rc.1", { installSource: "github-release" });
+
+    expect(result.hasUpdate).toBe(true);
+    expect(result.currentVersion).toBe("1.4.1-rc.1");
+    expect(result.latestVersion).toBe("1.4.1");
+  });
+
+  it("keeps a build without a release tag on the plain version comparison", async () => {
+    serveLatest("v1.4.1");
+
+    const result = await checkForUpdates("1.4.1", { installSource: "github-release" });
+
+    expect(result.hasUpdate).toBe(false);
+    expect(result.currentVersion).toBe("1.4.1");
+  });
+
+  it("ignores release candidate tags in the rate-limited releases feed", async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("api.github.com/repos/dongdongbh/Mindwtr/releases/latest")) {
+        return jsonResponse({ message: "rate limited" }, 403);
+      }
+      if (url.includes("releases.atom")) return atomResponse(["v1.4.1-rc.1", "v1.4.0"]);
+      return jsonResponse({}, 404);
+    }) as unknown as typeof fetch;
+
+    const candidate = await checkForUpdates("v1.4.1-rc.1", { installSource: "github-release" });
+    expect(candidate.hasUpdate).toBe(false);
+    expect(candidate.latestVersion).toBe("1.4.0");
+
+    const stable = await checkForUpdates("1.4.0", { installSource: "github-release" });
+    expect(stable.hasUpdate).toBe(false);
+  });
+
+  it.each(["flatpak", "snap"] as const)("leaves %s store installs on their own version rule", async (installSource) => {
+    serveLatest("v1.4.1");
+
+    const result = await checkForUpdates("1.4.1-rc.1", { installSource });
+
+    expect(result.hasUpdate).toBe(false);
+    expect(result.currentVersion).toBe("1.4.1");
+  });
+
+  it("leaves package manager channels on their own version rule", async () => {
+    serveLatest("v1.4.1", "1.4.1");
+
+    const result = await checkForUpdates("1.4.1-rc.1", { installSource: "homebrew" });
+
+    expect(result.hasUpdate).toBe(false);
+    expect(result.currentVersion).toBe("1.4.1");
   });
 });
 

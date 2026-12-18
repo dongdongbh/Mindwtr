@@ -287,10 +287,20 @@ function getDownloadUrl(
 const stripVersionPrefix = (version: string): string =>
   version.trim().replace(/^v/i, "");
 
+const VERSION_PATTERN = /(\d+(?:\.\d+){0,3})(?:-([A-Za-z][0-9A-Za-z.-]*))?/;
+
 const normalizeComparableVersion = (version: string): string => {
   const cleaned = stripVersionPrefix(version);
-  const match = cleaned.match(/\d+(?:\.\d+){0,3}/);
-  return match?.[0] || cleaned;
+  return cleaned.match(VERSION_PATTERN)?.[1] || cleaned;
+};
+
+const prereleaseOf = (version: string): string =>
+  stripVersionPrefix(version).match(VERSION_PATTERN)?.[2] ?? "";
+
+const normalizeRunningVersion = (version: string): string => {
+  const prerelease = prereleaseOf(version);
+  const base = normalizeComparableVersion(version);
+  return prerelease ? `${base}-${prerelease}` : base;
 };
 
 
@@ -307,7 +317,12 @@ export function compareVersions(v1: string, v2: string): number {
     if (p1 > p2) return 1;
     if (p1 < p2) return -1;
   }
-  return 0;
+  const prerelease1 = prereleaseOf(v1);
+  const prerelease2 = prereleaseOf(v2);
+  if (prerelease1 === prerelease2) return 0;
+  if (!prerelease1) return 1;
+  if (!prerelease2) return -1;
+  return Math.sign(prerelease1.localeCompare(prerelease2, "en", { numeric: true }));
 }
 
 export function normalizeInstallSource(
@@ -393,10 +408,12 @@ const isRateLimitStatus = (status: number): boolean =>
 const ATOM_RELEASE_TAG_PATTERN = /\/releases\/tag\/(v[0-9][^"<]*)/;
 
 const parseLatestReleaseTagFromAtom = (xml: string): string | null => {
-  const firstEntry = xml.match(/<entry\b[\s\S]*?<\/entry>/);
-  const scope = firstEntry ? firstEntry[0] : xml;
-  const match = scope.match(ATOM_RELEASE_TAG_PATTERN);
-  return match?.[1]?.trim() || null;
+  const entries = xml.match(/<entry\b[\s\S]*?<\/entry>/g) ?? [xml];
+  for (const entry of entries) {
+    const tag = entry.match(ATOM_RELEASE_TAG_PATTERN)?.[1]?.trim();
+    if (tag && !prereleaseOf(tag)) return tag;
+  }
+  return null;
 };
 
 const buildGithubTagReleaseUrl = (tag: string): string =>
@@ -674,7 +691,13 @@ export async function checkForUpdates(
 ): Promise<UpdateInfo> {
   const platform = detectPlatform();
   const installSource = normalizeInstallSource(options.installSource);
-  const cleanCurrentVersion = normalizeComparableVersion(currentVersion);
+  const keepsChannelVersionRule =
+    isManagedInstallSource(installSource) ||
+    installSource === "flatpak" ||
+    installSource === "snap";
+  const cleanCurrentVersion = keepsChannelVersionRule
+    ? normalizeComparableVersion(currentVersion)
+    : normalizeRunningVersion(currentVersion);
   let sourceResult: SourceVersionResult | null = null;
   let githubRelease: GitHubRelease | null = null;
   let githubDegraded: { tag: string; releaseUrl: string } | null = null;
