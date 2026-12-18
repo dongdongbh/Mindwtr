@@ -2261,6 +2261,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTap = NativeHeldTap<HeldTapContext, HeldTapAction>()
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
+    @ObservationIgnored private var refreshTestBusyHold = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
@@ -8203,6 +8204,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     textInputTestBusyHoldOnce = arguments.contains("--native-text-input-busy-hold-once")
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
+                    refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
@@ -12279,7 +12281,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !somedaySectionDeleteActive && !somedaySectionOrderActive && !settingsAreaDeleteActive &&
               !unassignedAreaColorActive && !settingsPersonCreatePresented && !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive && !settingsPersonDeleteActive && !settingsAreaCreatePresented && !settingsAreaEditActive
             && (selectedSurface != .trash || trashPurgeConfirmation == nil)
-            && calendarSettingsCloseTask == nil
+            && calendarSettingsCloseTask == nil && !bulkDialogOpen && !focusOrderPresented
     }
 
     func pullToRefresh() async {
@@ -12627,6 +12629,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             heldTapTestBusyHoldOnce = false
             try? await Task.sleep(nanoseconds: heldTapTestSession ? 900_000_000 : 2_500_000_000)
         }
+        if refreshTestBusyHold { try? await Task.sleep(nanoseconds: 3_000_000_000) }
         if historyRefreshTestHoldOnce, selectedSurface == .history {
             historyRefreshTestHoldOnce = false
             for _ in 0..<60 where !historyRefreshTestConfirmArrived { try? await Task.sleep(nanoseconds: 100_000_000) }
@@ -12673,6 +12676,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               somedayMoveCreatedSectionID == nil else { return }
         if morePresented { morePresented = false }
         if surface == .focus, selectedSurface == .focus, focusMainControls != nil {
+            if focusOrderPresented { focusOrderPresented = false }
+            if focusOrderCurrent { focusOrderCurrent = false }
             returnToMainFocusControls()
             await refresh(keepsPreferences: true)
             return

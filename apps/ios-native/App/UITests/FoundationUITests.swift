@@ -21082,6 +21082,19 @@ final class FoundationUITests: XCTestCase {
     func testFocusOrderNormal() { focusOrderFlow() }
     func testFocusOrderLargestText() { focusOrderFlow() }
 
+    func testFocusOrderStaysUsableThroughMinuteRefresh() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusOrderSeed()), "--native-refresh-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        let opened = Date()
+        openFocusOrderTest(app)
+        minuteRefreshNeverDisables(app, app.buttons["focus-reorder-done"], until: opened.addingTimeInterval(80))
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        boardTap(app, "focus-reorder-done")
+    }
+
     private func openFocusOrderTest(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
         let toggle = app.buttons["focus-reorder-toggle"]
@@ -37175,6 +37188,44 @@ extension FoundationUITests {
         boardTap(app, "waiting-bulk-tag-save")
         XCTAssertTrue(app.staticTexts["waiting-bulk-count"].waitForNonExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["task-statusListBulkTag-notice"].waitForExistence(timeout: 30))
+    }
+
+    func testStatusListBulkWaitingTagDialogStaysUsableThroughMinuteRefresh() throws {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-refresh-busy-hold",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        let opened = Date()
+        let title = task192Reveal(app, "task-title-status-bulk-waiting-01", buttons: true, scrollID: "waiting-scroll", scans: 60)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.8)
+        statusListBulkCount(app, "waiting", 1)
+        let open = task192Reveal(app, "waiting-bulk-tag-open", buttons: true, scrollID: "waiting-bulk-actions-scroll", horizontal: true, scans: 12)
+        boardEnabled(open, timeout: 20); open.tap()
+        let input = app.textFields["waiting-bulk-tag-input"], cancel = app.buttons["waiting-bulk-tag-cancel"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20))
+        boardEnabled(cancel, timeout: 20)
+        input.tap(); input.typeText("#phone")
+        minuteRefreshNeverDisables(app, cancel, until: opened.addingTimeInterval(75))
+        XCTAssertEqual(input.value as? String, "#phone")
+        boardEnabled(app.buttons["waiting-bulk-tag-save"], timeout: 20)
+        boardTap(app, "waiting-bulk-tag-save")
+        XCTAssertTrue(app.staticTexts["waiting-bulk-count"].waitForNonExistence(timeout: 30))
+    }
+
+    private func minuteRefreshNeverDisables(_ app: XCUIApplication, _ control: XCUIElement, until deadline: Date) {
+        var samples = 0, disabled = 0
+        withoutIdleWait(app, reason: "A 3 s busy spell from the minute refresh must be seen; the idle wait would hide it.") {
+            while Date() < deadline {
+                samples += 1
+                if !control.isEnabled { disabled += 1 }
+                usleep(250_000)
+            }
+        }
+        XCTAssertGreaterThan(samples, 20)
+        XCTAssertEqual(disabled, 0, "The minute refresh must not run, and take busy, under an open dialog or the reorder screen")
     }
 
     func testStatusListBulkSomedayMoveToSectionNewSectionUndoAndChoice() throws {
