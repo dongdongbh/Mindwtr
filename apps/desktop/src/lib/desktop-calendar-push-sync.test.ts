@@ -5,6 +5,7 @@ import {
     __desktopCalendarPushSyncTestUtils,
     enableDesktopCalendarPush,
     runFullDesktopCalendarPushSync,
+    scheduleDesktopCalendarPushSyncDebounced,
 } from './desktop-calendar-push-sync';
 import type { SystemCalendarEventDetails, SystemCalendarEventWriteResult, SystemCalendarPushTarget } from './system-calendar';
 
@@ -261,6 +262,33 @@ describe('desktop calendar push sync', () => {
         expect(setTargetCalendarId).not.toHaveBeenCalled();
         expect(ensureMindwtrCalendar).not.toHaveBeenCalled();
         expect(createEvent).not.toHaveBeenCalled();
+    });
+
+    it('pushes a change skipped for an unreadable calendar list with the next change', async () => {
+        vi.useFakeTimers();
+        try {
+            getTargetCalendarId.mockResolvedValue('cal-shared');
+            getTargets
+                .mockRejectedValueOnce(new Error('Evolution Data Server is not ready'))
+                .mockResolvedValue([{ id: 'cal-shared', name: 'Shared', isMindwtrDedicated: false }]);
+            setStoreTasks([
+                makeTask({ id: 'skipped', startTime: '2026-01-10T09:00:00' }),
+                makeTask({ id: 'next', startTime: '2026-01-11T09:00:00' }),
+            ]);
+
+            scheduleDesktopCalendarPushSyncDebounced(['skipped']);
+            await vi.advanceTimersByTimeAsync(2500);
+            await vi.waitFor(() => expect(getTargets).toHaveBeenCalledTimes(1));
+            expect(createEvent).not.toHaveBeenCalled();
+
+            scheduleDesktopCalendarPushSyncDebounced(['next']);
+            await vi.advanceTimersByTimeAsync(2500);
+            await vi.waitFor(() => expect([...syncEntries.keys()].sort()).toEqual(['next', 'skipped']));
+            expect(createEvent).toHaveBeenCalledTimes(2);
+            expect(createEvent.mock.calls.every(([details]) => details.calendarId === 'cal-shared')).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('clears the chosen calendar only when the list was read without it', async () => {

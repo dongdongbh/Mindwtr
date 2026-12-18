@@ -232,7 +232,6 @@ async function resolveCalendarPushTarget(): Promise<CalendarPushTarget | null> {
                 scope: 'calendar-push',
                 extra: { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' },
             });
-            return 'skip-run';
         },
     });
     if (!target) return null;
@@ -461,7 +460,7 @@ export const scheduleDesktopCalendarPushSyncDebounced = (taskIds: string[]): voi
     calendarPushScheduler.scheduleDebounced(taskIds);
 };
 
-const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promise<void> => {
+const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promise<string[] | void> => {
     if (!isTauriRuntime()) return;
     const enabled = await dependencies.getPushEnabled();
     if (!enabled) return;
@@ -469,7 +468,7 @@ const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promi
     if (permission !== 'granted') return;
 
     const target = await resolveCalendarPushTarget();
-    if (!target) return;
+    if (!target) return taskIds;
 
     const includeStartDates = await dependencies.getIncludeStartDates();
     const { _tasksById } = dependencies.getStoreState();

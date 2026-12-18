@@ -734,7 +734,10 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
                 },
                 onListUnreadable: (error) => {
                     logTargetResolutionError(error);
-                    return 'use-managed';
+                    void log.warn('System calendar list unreadable; kept the chosen push calendar and skipped this push', {
+                        scope: 'calendar-push',
+                        extra: { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' },
+                    });
                 },
             });
             return target ? { id: target.id } : null;
@@ -1008,13 +1011,13 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
     };
 
 
-    const runPartialCalendarSyncUnsafe = async (taskIds: string[]): Promise<void> => {
+    const runPartialCalendarSyncUnsafe = async (taskIds: string[]): Promise<string[] | void> => {
         const enabled = await getCalendarPushEnabled();
         if (!enabled) return;
         if (!await canUseCalendarSyncStorage()) return;
 
         const target = await resolveCalendarPushTarget();
-        if (!target) return;
+        if (!target) return taskIds;
 
         const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _tasksById } = host.store.getState();

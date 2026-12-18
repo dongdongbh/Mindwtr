@@ -11,7 +11,7 @@ const ports = (overrides: Partial<PushTargetPorts<PushTargetCandidate>> = {}) =>
         listTargets: async () => [shared],
         ensureManaged: vi.fn(async () => 'managed'),
         onUnavailable: vi.fn((id: string) => { calls.push(`unavailable:${id}`); }),
-        onListUnreadable: vi.fn(() => 'skip-run' as const),
+        onListUnreadable: vi.fn(),
         ...overrides,
     };
     return { ports: built, calls };
@@ -34,19 +34,13 @@ describe('resolvePushTarget', () => {
         expect(calls).toEqual(['clear', 'unavailable:shared']);
     });
 
-    it.each([
-        ['skip-run', null, 0],
-        ['use-managed', { id: 'managed', source: 'managed' }, 1],
-    ] as const)('never clears the choice when the list read throws (%s)', async (answer, expected, managedCalls) => {
+    it('skips the run without clearing the choice when the list read throws', async () => {
         const error = new Error('list unreadable');
-        const { ports: built, calls } = ports({
-            listTargets: async () => { throw error; },
-            onListUnreadable: vi.fn(() => answer),
-        });
-        expect(await resolvePushTarget(built)).toEqual(expected);
+        const { ports: built, calls } = ports({ listTargets: async () => { throw error; } });
+        expect(await resolvePushTarget(built)).toBeNull();
         expect(built.onListUnreadable).toHaveBeenCalledWith(error);
         expect(calls).toEqual([]);
-        expect(built.ensureManaged).toHaveBeenCalledTimes(managedCalls);
+        expect(built.ensureManaged).not.toHaveBeenCalled();
     });
 
     it('leaves a failed clear to the platform instead of treating it as an unreadable list', async () => {

@@ -7,7 +7,7 @@ export const CALENDAR_PUSH_SYNC_CONCURRENCY = 4;
 export type CalendarPushSchedulerOptions = {
     debounceMs?: number;
     runFull: () => Promise<void>;
-    runPartial: (taskIds: string[]) => Promise<void>;
+    runPartial: (taskIds: string[]) => Promise<readonly string[] | void>;
 
     onPartialDue?: (taskIds: string[]) => void;
 };
@@ -36,6 +36,11 @@ export function createCalendarPushScheduler(options: CalendarPushSchedulerOption
         return next;
     };
 
+    const runPartialKeepingUnpushed = (taskIds: string[]): Promise<void> => enqueue(async () => {
+        const unpushed = await options.runPartial(taskIds);
+        unpushed?.forEach((id) => pendingTaskIds.add(id));
+    });
+
     const cancelPending = (): void => {
         if (debounceTimer) {
             clearTimeout(debounceTimer);
@@ -54,7 +59,7 @@ export function createCalendarPushScheduler(options: CalendarPushSchedulerOption
         runFull: () => enqueue(options.runFull),
         runPartial: (taskIds: readonly string[]) => {
             const idsToSync = [...taskIds];
-            return enqueue(() => options.runPartial(idsToSync));
+            return runPartialKeepingUnpushed(idsToSync);
         },
         scheduleDebounced: (taskIds: string[]) => {
             taskIds.forEach((id) => pendingTaskIds.add(id));
@@ -64,7 +69,7 @@ export function createCalendarPushScheduler(options: CalendarPushSchedulerOption
                 const idsToSync = Array.from(pendingTaskIds);
                 pendingTaskIds.clear();
                 if (options.onPartialDue) options.onPartialDue(idsToSync);
-                else void enqueue(() => options.runPartial(idsToSync));
+                else void runPartialKeepingUnpushed(idsToSync);
             }, debounceMs);
         },
     };

@@ -828,8 +828,9 @@ describe('calendar push behind the host ports', () => {
             expect(phone.entries.get('t1')?.calendarId).toBe('saved');
         });
 
-        it('uses the Mindwtr calendar for one run and keeps the choice when one calendar list read fails', async () => {
-            const { phone, logged } = chosen([PRIMARY, personal]);
+        it.each(['android', 'ios'])('on %s keeps pushed events in the chosen calendar when one calendar list read fails', async (os) => {
+            const { phone, logged } = chosen([PRIMARY, personal], os);
+            phone.entries.set('t1', { taskId: 't1', calendarEventId: 'e1', calendarId: 'personal', platform: 'android', lastSyncedAt: '' });
             const getCalendars = phone.host.calendars.getCalendars;
             let reads = 0;
             phone.host.calendars.getCalendars = async () => {
@@ -837,10 +838,66 @@ describe('calendar push behind the host ports', () => {
                 if (reads === 1) throw new Error('Calendar provider unavailable');
                 return getCalendars();
             };
-            await createCalendarPushService(phone.host).runFullCalendarSync();
+            const service = createCalendarPushService(phone.host);
+            await service.runFullCalendarSync();
+            expect(phone.writes).toEqual([]);
             expect(phone.storage.get(CALENDAR_PUSH_TARGET_ID_KEY)).toBe('personal');
-            expect(phone.entries.get('t1')?.calendarId).toBe('created-1');
-            expect(logged).toEqual([['error', 'Calendar provider unavailable', { operation: 'resolveCalendarPushTargetId' }]]);
+            expect(phone.entries.get('t1')).toMatchObject({ calendarEventId: 'e1', calendarId: 'personal' });
+            expect(logged).toEqual([
+                ['error', 'Calendar provider unavailable', { operation: 'resolveCalendarPushTargetId' }],
+                ['warn', 'System calendar list unreadable; kept the chosen push calendar and skipped this push',
+                    { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' }],
+            ]);
+
+            await service.runFullCalendarSync();
+            expect(phone.writes).toEqual([['updateEvent', 'e1', 'Task t1']]);
+            expect(phone.entries.get('t1')?.calendarId).toBe('personal');
+        });
+
+        it.each(['android', 'ios'])('on %s pushes a change skipped for an unreadable calendar list with the next change', async (os) => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+            const first = task('t1', { dueDate: '2026-09-10' });
+            const second = task('t2', { dueDate: '2026-09-11' });
+            const phone = device({
+                os,
+                calendars: [PRIMARY, personal],
+                storage: { [CALENDAR_PUSH_ENABLED_KEY]: '1', [CALENDAR_PUSH_TARGET_ID_KEY]: 'personal' },
+                tasks: [first, second],
+                entries: [
+                    { taskId: 't1', calendarEventId: 'e1', calendarId: 'personal', platform: os, lastSyncedAt: '' },
+                    { taskId: 't2', calendarEventId: 'e2', calendarId: 'personal', platform: os, lastSyncedAt: '' },
+                ],
+            });
+            const requestPartialSync = vi.fn();
+            if (os === 'ios') phone.host.requestPartialSync = requestPartialSync;
+            const getCalendars = phone.host.calendars.getCalendars;
+            let reads = 0;
+            phone.host.calendars.getCalendars = async () => {
+                reads += 1;
+                if (reads === 1) throw new Error('Calendar provider unavailable');
+                return getCalendars();
+            };
+            const service = createCalendarPushService(phone.host);
+            const pushDue = async () => {
+                await vi.advanceTimersByTimeAsync(2500);
+                if (os === 'ios') await service.runPartialCalendarSync(requestPartialSync.mock.lastCall![0]);
+            };
+            service.startCalendarPushSync();
+
+            phone.setTasks([{ ...first, title: 'Changed first' }, second]);
+            await pushDue();
+            expect(reads).toBe(1);
+            expect(phone.writes).toEqual([]);
+
+            phone.setTasks([{ ...first, title: 'Changed first' }, { ...second, title: 'Changed second' }]);
+            await pushDue();
+            expect(phone.writes).toEqual([
+                ['updateEvent', 'e1', 'Changed first'],
+                ['updateEvent', 'e2', 'Changed second'],
+            ]);
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(phone.writes).toHaveLength(2);
+            service.stopCalendarPushSync();
         });
     });
 

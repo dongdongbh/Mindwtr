@@ -196,4 +196,30 @@ describe('createCalendarPushScheduler', () => {
 
         expect(runPartial).toHaveBeenCalledTimes(1);
     });
+
+    it('pushes the IDs a partial run left unpushed with the next change, without a timer of its own', async () => {
+        const runPartial = vi.fn(async (ids: string[]) => (ids.includes('skipped') ? ['skipped'] : undefined));
+        const scheduler = createCalendarPushScheduler({ debounceMs: 10, runFull: async () => undefined, runPartial });
+
+        scheduler.scheduleDebounced(['skipped']);
+        await vi.runAllTimersAsync();
+        await vi.runAllTimersAsync();
+        expect(runPartial.mock.calls.map((call) => call[0])).toEqual([['skipped']]);
+
+        runPartial.mockImplementation(async () => undefined);
+        scheduler.scheduleDebounced(['next']);
+        await vi.runAllTimersAsync();
+        expect(runPartial.mock.calls.map((call) => call[0])).toEqual([['skipped'], ['skipped', 'next']]);
+    });
+
+    it('hands the IDs an admitted partial run left unpushed to the next admission', async () => {
+        const runPartial = vi.fn(async (ids: string[]) => (ids.includes('skipped') ? ['skipped'] : undefined));
+        const onPartialDue = vi.fn();
+        const scheduler = createCalendarPushScheduler({ runFull: async () => undefined, runPartial, onPartialDue });
+
+        await scheduler.runPartial(['skipped']);
+        scheduler.scheduleDebounced(['next']);
+        vi.advanceTimersByTime(2500);
+        expect(onPartialDue.mock.calls).toEqual([[['skipped', 'next']]]);
+    });
 });

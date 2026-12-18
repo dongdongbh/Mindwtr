@@ -9,7 +9,7 @@ export type PushTargetPorts<T extends PushTargetCandidate> = {
     ensureManaged: () => Promise<string | null>;
     admitSelected?: (targets: readonly T[], selectedId: string) => Promise<SelectedPushTargetVerdict>;
     onUnavailable: (selectedId: string) => void;
-    onListUnreadable: (error: unknown) => 'skip-run' | 'use-managed';
+    onListUnreadable: (error: unknown) => void;
 };
 
 export type ResolvedPushTarget<T extends PushTargetCandidate> =
@@ -21,21 +21,19 @@ export async function resolvePushTarget<T extends PushTargetCandidate>(
 ): Promise<ResolvedPushTarget<T> | null> {
     const selectedId = await ports.getSelectedId();
     if (selectedId) {
-        let targets: readonly T[] | null;
+        let targets: readonly T[];
         try {
             targets = await ports.listTargets();
         } catch (error) {
-            if (ports.onListUnreadable(error) === 'skip-run') return null;
-            targets = null;
+            ports.onListUnreadable(error);
+            return null;
         }
-        if (targets) {
-            const verdict = ports.admitSelected ? await ports.admitSelected(targets, selectedId) : 'use';
-            if (verdict === 'stop') return null;
-            const candidate = targets.find((target) => target.id === selectedId);
-            if (verdict === 'use' && candidate?.usable) return { id: selectedId, source: 'selected', candidate };
-            await ports.clearSelectedId();
-            ports.onUnavailable(selectedId);
-        }
+        const verdict = ports.admitSelected ? await ports.admitSelected(targets, selectedId) : 'use';
+        if (verdict === 'stop') return null;
+        const candidate = targets.find((target) => target.id === selectedId);
+        if (verdict === 'use' && candidate?.usable) return { id: selectedId, source: 'selected', candidate };
+        await ports.clearSelectedId();
+        ports.onUnavailable(selectedId);
     }
     const managedId = await ports.ensureManaged();
     return managedId ? { id: managedId, source: 'managed' } : null;
