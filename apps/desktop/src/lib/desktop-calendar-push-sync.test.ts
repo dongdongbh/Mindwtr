@@ -225,6 +225,33 @@ describe('desktop calendar push sync', () => {
         }));
     });
 
+    it('keeps the chosen calendar and pushes nothing when the calendar list cannot be read', async () => {
+        const setTargetCalendarId = vi.fn(async (_id: string | null) => undefined);
+        __desktopCalendarPushSyncTestUtils.setDependenciesForTests({ setTargetCalendarId });
+        getTargetCalendarId.mockResolvedValue('cal-shared');
+        getTargets.mockRejectedValue(new Error('Evolution Data Server is not ready'));
+        setStoreTasks([makeTask({ startTime: '2026-01-10T09:00:00' })]);
+
+        await runFullDesktopCalendarPushSync();
+
+        expect(setTargetCalendarId).not.toHaveBeenCalled();
+        expect(ensureMindwtrCalendar).not.toHaveBeenCalled();
+        expect(createEvent).not.toHaveBeenCalled();
+    });
+
+    it('clears the chosen calendar only when the list was read without it', async () => {
+        const setTargetCalendarId = vi.fn(async (_id: string | null) => undefined);
+        __desktopCalendarPushSyncTestUtils.setDependenciesForTests({ setTargetCalendarId });
+        getTargetCalendarId.mockResolvedValue('cal-removed');
+        getTargets.mockResolvedValue([managedTarget]);
+        setStoreTasks([makeTask({ startTime: '2026-01-10T09:00:00' })]);
+
+        await runFullDesktopCalendarPushSync();
+
+        expect(setTargetCalendarId).toHaveBeenCalledWith(null);
+        expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: 'cal-mindwtr' }));
+    });
+
     it('includes the projected occurrence date in pushed recurring event details', async () => {
         setStoreTasks([makeTask({
             id: 'task-recurring',

@@ -225,7 +225,7 @@ export async function getSystemCalendarPushTargets(): Promise<SystemCalendarPush
             : [];
     } catch (error) {
         reportError('Failed to read writable system calendars', error);
-        return [];
+        throw error;
     }
 }
 

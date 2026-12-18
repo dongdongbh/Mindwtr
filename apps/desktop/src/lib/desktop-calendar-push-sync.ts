@@ -217,7 +217,16 @@ async function ensureDesktopMindwtrCalendar(): Promise<SystemCalendarPushTarget 
 async function resolveCalendarPushTarget(): Promise<CalendarPushTarget | null> {
     const selectedId = await dependencies.getTargetCalendarId();
     if (selectedId) {
-        const targets = await dependencies.getTargets();
+        let targets: SystemCalendarPushTarget[];
+        try {
+            targets = await dependencies.getTargets();
+        } catch {
+            void logWarn('System calendar list unreadable; kept the chosen push calendar and skipped this push', {
+                scope: 'calendar-push',
+                extra: { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' },
+            });
+            return null;
+        }
         const selected = targets.find((target) => target.id === selectedId);
         if (selected) {
             return {
