@@ -358,6 +358,63 @@ final class LegacyRNUpgradeTests: XCTestCase {
         }
     }
 
+    private func startAfterReconciledUpgrade(_ values: [String: String], removeDatabase: Bool = false) async throws -> Error? {
+        let at = "2026-10-30T10:00:00.000Z"
+        let task: [String: Any] = ["id": "upgrade-live", "title": "Synthetic upgraded task", "status": "next",
+            "tags": [], "contexts": [], "createdAt": at, "updatedAt": at, "rev": 3, "revBy": "synthetic-rn"]
+        let backup: [String: Any] = ["tasks": [task], "projects": [], "sections": [], "areas": [], "people": [],
+            "settings": ["deviceId": "synthetic-rn"]]
+        try writeManifest(["mindwtr-data": String(decoding: try JSONSerialization.data(withJSONObject: backup), as: UTF8.self)])
+        let first = try host()
+        _ = try await first.start()
+        await first.close()
+        let imported = try SQLiteBridge(url: database)
+        XCTAssertTrue(try imported.execute("SELECT id FROM tasks").contains("upgrade-live"))
+        imported.close()
+        XCTAssertEqual(try LegacyRNStorage(containerURL: root, bundleIdentifier: identifier).value(forKey: "mindwtr-data:sqlite-json-reconcile-v1"), "1")
+        try writeManifest(values)
+        if removeDatabase {
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database.path + suffix) }
+        }
+        let core = try host()
+        do { _ = try await core.start(); return nil } catch { return error }
+    }
+
+    func testReconciledUpgradeSkipsTheOldLibraryCheckAtColdStart() async throws {
+        let failure = try await startAfterReconciledUpgrade(["mindwtr-data": "{corrupt", "mindwtr-data:sqlite-json-reconcile-v1": "1"])
+        XCTAssertNil(failure, failure?.localizedDescription ?? "")
+    }
+
+    func testUnreconciledUpgradeStillChecksTheOldLibraryAtColdStart() async throws {
+        let failure = try await startAfterReconciledUpgrade(["mindwtr-data": "{corrupt"])
+        XCTAssertTrue(failure?.localizedDescription.contains("Legacy backup requires recovery") == true, failure?.localizedDescription ?? "started")
+    }
+
+    func testJSONAheadUpgradeStillChecksTheOldLibraryAtColdStart() async throws {
+        let failure = try await startAfterReconciledUpgrade(["mindwtr-data": "{corrupt", "mindwtr-data:sqlite-json-reconcile-v1": "1",
+                                                             "mindwtr-data:json-ahead-of-sqlite": "1"])
+        XCTAssertTrue(failure?.localizedDescription.contains("Legacy backup requires recovery") == true, failure?.localizedDescription ?? "started")
+    }
+
+    func testReconciledUpgradeWithAnEmptyDatabaseStillChecksTheOldLibraryAtColdStart() async throws {
+        try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let empty = try SQLiteBridge(url: database)
+        _ = try empty.execute("PRAGMA user_version = 0")
+        empty.close()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: database.path))
+        try writeManifest(["mindwtr-data": "{corrupt", "mindwtr-data:sqlite-json-reconcile-v1": "1"])
+        let core = try host()
+        var failure: Error?
+        do { _ = try await core.start() } catch { failure = error }
+        XCTAssertTrue(failure?.localizedDescription.contains("Legacy backup requires recovery") == true, failure?.localizedDescription ?? "started")
+    }
+
+    func testReconciledUpgradeWithoutItsDatabaseStillChecksTheOldLibraryAtColdStart() async throws {
+        let failure = try await startAfterReconciledUpgrade(["mindwtr-data": "{corrupt", "mindwtr-data:sqlite-json-reconcile-v1": "1"],
+                                                            removeDatabase: true)
+        XCTAssertTrue(failure?.localizedDescription.contains("Legacy backup requires recovery") == true, failure?.localizedDescription ?? "started")
+    }
+
     func testGenuineJSONOnlyInstallCanCreateDatabase() async throws {
         try await genuineJSONOnlyInstallCanCreateDatabase(candidate: false)
     }

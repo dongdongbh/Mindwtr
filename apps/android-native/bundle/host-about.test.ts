@@ -121,6 +121,7 @@ describe('actual exported native diagnostic bridge', () => {
     });
     it.each([
         ['Native iOS attachment under an old app folder read from its current folder', { releaseCheck: 'v1.4.1/ios-attachment-old-folder-resolved', outcome: 'resolved', count: 2 }],
+        ['Native iOS settled legacy library check skipped', { releaseCheck: 'v1.4.1/ios-legacy-check-skipped', outcome: 'skipped' }],
     ] as const)('persists %s with logging disabled', async (message, context) => {
         const f = fixture(); await f.boot(); f.state.fixture.disableLogging();
         expect(await f.poll(f.state.MindwtrHost.logLine(message, JSON.stringify(context)))).toEqual({ ok: true, value: {} });
