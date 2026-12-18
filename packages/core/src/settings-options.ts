@@ -248,6 +248,7 @@ export const GTD_SYNCED_FEATURE_FIELD_KEYS = [
     'timeEstimates',
     'pomodoro',
     'timeline',
+    'matrix',
 ] as const satisfies readonly (keyof FeatureSettings)[];
 
 export type GtdSyncedFeatureFieldKey = (typeof GTD_SYNCED_FEATURE_FIELD_KEYS)[number];

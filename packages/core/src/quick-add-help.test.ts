@@ -76,3 +76,13 @@ describe('formatQuickAddHelp', () => {
         expect(formatQuickAddHelp(reworded, { priorities: false, timeEstimates: false })).toBe(reworded);
     });
 });
+
+describe('quick-add help with the Eisenhower matrix (#1179)', () => {
+    it('adds the quadrant tokens only while Priorities and the matrix are on', () => {
+        const matrixHelp = en['quickAdd.matrixHelp'];
+        expect(formatQuickAddHelp('Help.', { priorities: true, timeEstimates: true, matrix: true }, matrixHelp)).toBe(`Help. ${matrixHelp}`);
+        expect(formatQuickAddHelp('Help.', { priorities: true, timeEstimates: true, matrix: false }, matrixHelp)).toBe('Help.');
+        expect(formatQuickAddHelp('Help.', { priorities: false, timeEstimates: true, matrix: true }, matrixHelp)).toBe('Help.');
+        expect(matrixHelp).toContain('/q1 Important and urgent');
+    });
+});

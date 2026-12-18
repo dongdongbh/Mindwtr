@@ -107,10 +107,11 @@ import {
 import { themeDescriptor } from './theme-scheme';
 import { formatLocalDate } from './import-source-reader';
 import { resolveFeatureFlags } from './resolve-feature-flags';
+import { getPriorityChoices, resolvePriorityLabelKey, type PriorityChoice } from './priority-labels';
 import { isTaskCancelled, isTaskFinished } from './task-status';
 import { buildTaskRowMeta, getTaskRowMetaValidUntil, resolveTaskRowFeatures, resolveTaskRowLookup, type TaskRowMeta, type TaskRowMetaInput } from './task-row-meta';
 import type { ProjectDeadlineBoost } from './task-utils';
-import { getEnglishI18nValue, getTranslator, tFallback } from './i18n';
+import { getEnglishI18nValue, getTranslator, tFallback, type TranslateFn } from './i18n';
 import { formatTaskMarkedDoneMessage, restoreTaskSnapshot, undoTaskCompletion } from './undo-task-completion';
 import { logInfo, logWarn } from './logger';
 import { isSupportedLanguage } from './i18n/i18n-constants';
@@ -486,6 +487,7 @@ export type NativeTaskEditorModel = TaskEditorModel & {
     recurrenceBase: NativeTaskRecurrenceBase;
 
     displayValues?: TaskEditorDisplayValues;
+    priorityChoices?: PriorityChoice[];
 };
 
 export type NativeTaskDraftDestinationPicker = TaskDraftDestinationPicker & {
@@ -591,6 +593,7 @@ export type NativeFocusSection = {
 
 export type NativeFocusGroup = {
     id: string; title: string; count: number; muted: boolean; dotColor: string | null; start: number; axis: string; collapsed: boolean;
+    description?: string;
 };
 type CachedFocusSection = FocusTaskSection & { total: number; groups: NativeFocusGroup[] | null; keepsOpen: boolean };
 export type NativeFocusView = {
@@ -1154,7 +1157,10 @@ export function createNativeHostContract(options: {
     let systemLocale: string | null = null;
     let systemDateFormat: string | null = null;
     const localeRevision = () => (systemDateFormat ? `${systemLocale ?? ''}|${systemDateFormat}` : systemLocale ?? '');
-    let translate = getTranslator(language);
+    let baseTranslate = getTranslator(language);
+    const translate: TranslateFn = (key) => baseTranslate(key.startsWith('priority.')
+        ? resolvePriorityLabelKey(key, resolveFeatureFlags(useTaskStore.getState().settings).matrix)
+        : key);
     let readyAdapter: StorageAdapter | null = null;
     let generation = 0;
     let lastTasks = useTaskStore.getState()._allTasks;
@@ -1413,7 +1419,8 @@ export function createNativeHostContract(options: {
                     for (const item of built) {
                         if (item.type === 'task') items.push(item.task);
                         else groups.push({ id: item.id, title: item.title, count: item.count, muted: item.muted === true,
-                            dotColor: item.dotColor ?? null, start: items.length, axis, collapsed: false });
+                            dotColor: item.dotColor ?? null, start: items.length, axis, collapsed: false,
+                            ...(item.description ? { description: item.description } : {}) });
                     }
                     return { ...section, items, total: section.items.length, groups };
                 };
@@ -1813,7 +1820,7 @@ export function createNativeHostContract(options: {
             ...(displayValues ? { displayValues: getTaskEditorDisplayValues({
                 draft, projects: state.projects, sections: state.sections, areas: state.areas, t: translate,
                 formatDate: createDateFormatter(dateFormatting()), now, language,
-            }) } : {}),
+            }), priorityChoices: getPriorityChoices(TASK_EDITOR_PRIORITY_OPTIONS, baseTranslate, resolveFeatureFlags(state.settings).matrix) } : {}),
         };
     };
 
@@ -2063,7 +2070,7 @@ export function createNativeHostContract(options: {
         ...calendarSettingsMethods,
 
 
-        ...createTaskViewMethods({ readiness, save, t: () => translate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, language: () => language, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
+        ...createTaskViewMethods({ readiness, save, t: () => translate, plainT: () => baseTranslate, dateFormatting, revision: () => `${revision()}:${settingsRevision()}:${language}:${localeRevision()}`, language: () => language, isReadOnly: isInArchivedProject, readDraft: readTaskDraft }),
 
 
         ...createMindSweepMethods({ readiness, save, t: () => translate, revision: (now) => `${revision()}:${displayRevision(now)}` }),
@@ -2321,7 +2328,7 @@ export function createNativeHostContract(options: {
                 systemLocale = input.systemLocale;
 
                 setHostSystemLocale(input.systemLocale);
-                translate = getTranslator(language);
+                baseTranslate = getTranslator(language);
                 applyDateFormatting();
                 return { ok: true, value: { language } };
             } catch (error) {
@@ -2387,7 +2394,7 @@ export function createNativeHostContract(options: {
             const missing: string[] = [];
             for (const key of input.keys) {
                 if (getEnglishI18nValue(key) === undefined) missing.push(key);
-                else strings[key] = translate(key);
+                else strings[key] = baseTranslate(key);
             }
             return { ok: true, value: { language, strings, missing } };
         },

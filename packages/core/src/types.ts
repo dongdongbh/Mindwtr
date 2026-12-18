@@ -457,6 +457,7 @@ export interface FeatureSettings {
     timeEstimates?: boolean;
     pomodoro?: boolean;
     timeline?: boolean;
+    matrix?: boolean;
 }
 
 export interface AppearanceSettings {

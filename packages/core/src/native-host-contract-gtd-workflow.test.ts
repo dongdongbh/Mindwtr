@@ -1183,7 +1183,7 @@ describe('prepared GTD workflow defaults', () => {
         const env = await open(initial());
         const { options, envelope, prepared } = await planned(env, edit);
         expect(Object.keys(options.expected).sort()).toEqual([
-            'defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode', 'pomodoro'].sort());
+            'defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode', 'pomodoro', 'matrix'].sort());
         expect(options.expected[edit.type]).toMatchObject({ present: false, value: null, stampPresent: true, stamp: AT });
         expect(options.hub[edit.type].label).toEqual(expect.any(String));
         expect(env.host.validatePreparedGtdWorkflow(envelope)).toEqual({ ok: true, value: prepared.result });
@@ -2636,5 +2636,104 @@ describe('GTD Capture audio retention uses the existing workflow receipt', () =>
             syncPreferencesUpdatedAt: { ...data.settings.syncPreferencesUpdatedAt, gtd: '2026-10-01T00:00:00.000Z' } } }));
         expect(await cold.host.commitPreparedGtdWorkflow(envelope)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
         expect(cold.saves()).toBe(0);
+    });
+});
+
+
+describe('durable Eisenhower matrix feature switch (#1179)', () => {
+    const matrixStart = (features: AppData['settings']['features']): AppData => {
+        const data = pomodoroStart(); data.settings.features = features;
+        return data;
+    };
+    const plannedMatrix = async (env: Awaited<ReturnType<typeof open>>, value: boolean) => {
+        const options = await env.host.getGtdWorkflowOptions({});
+        if (!options.ok || !options.value.expected.matrix) throw new Error(JSON.stringify(options));
+        const request: NativeGtdWorkflowRequest = { requestId: ID, edit: { type: 'matrix', value }, expected: options.value.expected.matrix };
+        const plan = await env.host.prepareGtdWorkflow(request);
+        if (!plan.ok || plan.value.kind !== 'prepared') throw new Error(JSON.stringify(plan));
+        return { options: options.value, request, envelope: { request, prepared: plan.value.prepared } };
+    };
+
+    it('offers the matrix row and witness only while Priorities is on', async () => {
+        const on = await open(initial());
+        const read = await on.host.getGtdWorkflowOptions({});
+        expect(read.ok).toBe(true); if (!read.ok) return;
+        expect(read.value.hub.matrix).toEqual(buildGtdSettingsModel({ settings: initial().settings, areas: [],
+            taskOpenMode: 'automatic', t: getTranslator('en') }).hub.matrix);
+        expect(read.value.hub.matrix).toMatchObject({ value: false, edit: { type: 'matrix', value: true } });
+        expect(read.value.expected.matrix).toEqual({ parentPresent: false, present: false, value: null, stampPresent: true, stamp: AT });
+        expect(read.value.expected.pomodoro).toEqual(read.value.expected.matrix);
+
+        const stored = await open(matrixStart({ priorities: true, matrix: true }));
+        const storedRead = await stored.host.getGtdWorkflowOptions({});
+        expect(storedRead.ok && storedRead.value.hub.matrix).toMatchObject({ value: true, edit: { type: 'matrix', value: false } });
+        expect(storedRead.ok && storedRead.value.expected.matrix).toMatchObject({ parentPresent: true, present: true, value: true });
+
+        const off = await open(matrixStart({ priorities: false, matrix: true }));
+        const offRead = await off.host.getGtdWorkflowOptions({});
+        expect(offRead.ok).toBe(true); if (!offRead.ok) return;
+        expect(offRead.value.hub.matrix).toBeNull();
+        expect(offRead.value.expected.matrix).toBeNull();
+        expect(Object.keys(offRead.value.expected)).toContain('matrix');
+        expect(JSON.parse(JSON.stringify(offRead.value.expected)).matrix).toBeNull();
+    });
+
+    it('writes features.matrix with a fresh witness and changes nothing else', async () => {
+        const start = matrixStart({ priorities: true, pomodoro: true });
+        const env = await open(start);
+        const frozen = await plannedMatrix(env, true);
+        expect(env.host.validatePreparedGtdWorkflow(frozen.envelope)).toEqual({ ok: true,
+            value: { type: 'matrix', value: true, changed: true } });
+        expect(await env.host.commitPreparedGtdWorkflow(frozen.envelope)).toEqual({ ok: true,
+            value: { type: 'matrix', value: true, changed: true } });
+        const saved = env.data().settings;
+        expect(saved.features).toEqual({ priorities: true, pomodoro: true, matrix: true });
+        const rest = (settings: AppData['settings']) => Object.fromEntries(Object.entries(settings)
+            .filter(([key]) => !['ai', 'features', 'syncPreferencesUpdatedAt'].includes(key)));
+        expect(rest(saved)).toEqual(rest(start.settings));
+        expect(Object.keys(saved.syncPreferencesUpdatedAt ?? {})).toEqual(Object.keys(start.settings.syncPreferencesUpdatedAt ?? {}));
+        expect(env.data().tasks).toEqual(start.tasks);
+        expect(await env.host.commitPreparedGtdWorkflow(frozen.envelope)).toEqual({ ok: true,
+            value: { type: 'matrix', value: true, changed: true } });
+
+        const flipped = await plannedMatrix(env, false);
+        expect(await env.host.commitPreparedGtdWorkflow(flipped.envelope)).toMatchObject({ ok: true });
+        expect(env.data().settings.features).toEqual({ priorities: true, pomodoro: true, matrix: false });
+    });
+
+    it('refuses a stale witness before preparing and before committing', async () => {
+        const env = await open(matrixStart({ priorities: true }));
+        const options = await env.host.getGtdWorkflowOptions({});
+        if (!options.ok || !options.value.expected.matrix) throw new Error(JSON.stringify(options));
+        env.changeSaved((data) => ({ ...data, settings: { ...data.settings, features: { priorities: true, matrix: true } } }));
+        expect(await env.host.prepareGtdWorkflow({ requestId: ID, edit: { type: 'matrix', value: true },
+            expected: options.value.expected.matrix })).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
+
+        const fresh = await open(matrixStart({ priorities: true }));
+        const frozen = await plannedMatrix(fresh, true);
+        fresh.changeSaved((data) => ({ ...data, settings: { ...data.settings, features: { priorities: true, matrix: false } } }));
+        expect(await fresh.host.commitPreparedGtdWorkflow(frozen.envelope)).toMatchObject({ ok: false,
+            error: { code: 'STALE_REVISION' } });
+        expect(fresh.data().settings.features).toEqual({ priorities: true, matrix: false });
+    });
+
+    it('refuses writes while Priorities is off, even a no-op, and refuses the wrong inverse', async () => {
+        const live = await open(matrixStart({ priorities: true }));
+        const options = await live.host.getGtdWorkflowOptions({});
+        if (!options.ok || !options.value.expected.matrix) throw new Error(JSON.stringify(options));
+        expect(await live.host.prepareGtdWorkflow({ requestId: ID, edit: { type: 'matrix', value: false },
+            expected: options.value.expected.matrix })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(await live.host.prepareGtdWorkflow({ requestId: ID, edit: { type: 'matrix', value: 'yes' },
+            expected: options.value.expected.matrix } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        live.changeSaved((data) => ({ ...data, settings: { ...data.settings, features: { priorities: false } } }));
+        expect(await live.host.prepareGtdWorkflow({ requestId: ID, edit: { type: 'matrix', value: true },
+            expected: options.value.expected.matrix })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+
+        const noop = await open(matrixStart({ priorities: false, matrix: true }));
+        expect(await noop.host.prepareGtdWorkflow({ requestId: ID, edit: { type: 'matrix', value: true },
+            expected: { parentPresent: true, present: true, value: true, stampPresent: true, stamp: AT } }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(live.saves() + noop.saves()).toBe(0);
+        expect(noop.data().settings.features).toEqual({ priorities: false, matrix: true });
     });
 });

@@ -43,6 +43,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         'features',
         { key: 'featureTimeline', section: 'features' },
         { key: 'featurePomodoro', section: 'features' },
+        { key: 'featureMatrix', section: 'features' },
         { key: 'pomodoroCustomPreset', section: 'features' },
         { key: 'pomodoroLinkTask', section: 'features' },
         { key: 'pomodoroAutoStartBreaks', section: 'features' },

@@ -115,3 +115,15 @@ it('says why Create project cannot expand the editor draft\'s checklist (RN\'s c
     expect(host.getTaskChecklistProjectBlock({ ...input, extra: 1 } as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     expect(saveData).not.toHaveBeenCalled();
 });
+
+it('keeps the plain priority name in share text while the Eisenhower matrix renames it in the app', async () => {
+    const { host } = await open();
+    useTaskStore.setState({ settings: { features: { matrix: true } } });
+    const input = request();
+    expect(value(host.getTaskShare(input)).message).toContain('Priority: High');
+    expect(host.getStrings({ keys: ['priority.high'] })).toMatchObject({ ok: true, value: { strings: { 'priority.high': 'High' } } });
+    const editor = value(host.getTaskEditorModel({ id: 't-share', displayValues: true }));
+    expect(editor.displayValues?.priority.text).toBe('Important, not urgent');
+    expect(editor.priorityChoices?.find((choice) => choice.value === 'high'))
+        .toEqual({ value: 'high', label: 'Important, not urgent', hint: 'Plan a time for these.' });
+});

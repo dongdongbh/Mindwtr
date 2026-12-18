@@ -25,6 +25,7 @@ import type { Language } from './i18n/i18n-types';
 import { stripMarkdown } from './markdown';
 import { isSelectableProjectForTaskAssignment, isTaskInActiveProject } from './project-utils';
 import { resolveFeatureFlags } from './resolve-feature-flags';
+import { resolvePriorityLabelKey } from './priority-labels';
 import { getAccentTint, getTaskAccentColor } from './task-accent-color';
 import { isTaskActionable } from './task-status';
 import { getTaskDeferUntilSource, resolveTaskSortByForFeatures, sortTasksBy } from './task-utils';
@@ -582,7 +583,7 @@ export function createWidgetPayloadProjection(
 
     const widgetSort = resolveWidgetSort(data);
 
-    const prioritiesEnabled = resolveFeatureFlags(data.settings).priorities;
+    const { priorities: prioritiesEnabled, matrix: matrixEnabled } = resolveFeatureFlags(data.settings);
     const peekDescription = (task: Task): string | undefined => {
         const text = stripMarkdown(task.description ?? '').trim();
         if (!text) return undefined;
@@ -607,7 +608,7 @@ export function createWidgetPayloadProjection(
         const tags = (task.tags ?? []).slice(0, WIDGET_PEEK_TOKEN_MAX);
         const startLabel = peekStartLabel(task);
         const priorityLabel = prioritiesEnabled && task.priority
-            ? tr[`priority.${task.priority}`] ?? task.priority
+            ? tr[resolvePriorityLabelKey(`priority.${task.priority}`, matrixEnabled)] ?? task.priority
             : undefined;
         const item: WidgetTaskItem = {
             id: task.id,

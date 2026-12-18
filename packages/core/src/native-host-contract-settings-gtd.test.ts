@@ -554,6 +554,7 @@ describe('native host contract: Settings › GTD', () => {
     describe('exact retry after a failed save: one write, and the retry finishes the save', () => {
         it.each([
             ['feature switch', { type: 'pomodoro', value: true }, (saved: AppSettings) => expect(saved.features?.pomodoro).toBe(true)],
+            ['matrix switch', { type: 'matrix', value: true }, (saved: AppSettings) => expect(saved.features?.matrix).toBe(true)],
             ['top-level switch', { type: 'markdownEditorAssist', value: false }, (saved: AppSettings) => expect(saved.markdownEditorAssist).toBe(false)],
             ['gtd choice', { type: 'autoArchiveDays', value: 60 }, (saved: AppSettings) => expect(saved.gtd?.autoArchiveDays).toBe(60)],
             ['gtd group switch', { type: 'dailyReviewFocusStep', value: false }, (saved: AppSettings) => expect(saved.gtd?.dailyReview).toEqual({ includeFocusStep: false })],

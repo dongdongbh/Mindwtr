@@ -314,6 +314,27 @@ describe('quick-add', () => {
         expect(result.props.status).toBe('next');
     });
 
+    it('reads /q1 to /q4 as quadrant priorities only while the Eisenhower matrix is on (#1179)', () => {
+        const on = buildQuickAddParseOptions({ features: { matrix: true } });
+        expect(on.parseMatrixPriority).toBe(true);
+        expect(['/q1', '/Q2', '/q3', '/q4'].map((token) => parseQuickAdd(`Call Sam ${token} /next`, undefined, undefined, undefined, on).props.priority))
+            .toEqual(['urgent', 'high', 'medium', 'low']);
+        expect(parseQuickAdd('Call Sam /q1', undefined, undefined, undefined, on).title).toBe('Call Sam');
+        expect(parseQuickAdd('Call Sam /q5 /q12', undefined, undefined, undefined, on)).toMatchObject({ title: 'Call Sam /q5 /q12', props: {} });
+        expect(parseQuickAdd('Call Sam /priority:low /q1', undefined, undefined, undefined, on).props.priority).toBe('low');
+        const noted = parseQuickAdd('Call Sam /note:ask about the lease /q2', undefined, undefined, undefined, on);
+        expect(noted.title).toBe('Call Sam');
+        expect(noted.props.priority).toBe('high');
+        expect(noted.props.description).toBe('ask about the lease');
+
+        for (const off of [buildQuickAddParseOptions({}), buildQuickAddParseOptions({ features: { priorities: false, matrix: true } })]) {
+            expect(off.parseMatrixPriority).toBe(false);
+            const result = parseQuickAdd('Call Sam /q1', undefined, undefined, undefined, off);
+            expect(result.title).toBe('Call Sam /q1');
+            expect(result.props.priority).toBeUndefined();
+        }
+    });
+
     it('still parses /priority: when the feature is on or unset (#1107)', () => {
         expect(buildQuickAddParseOptions({ features: { priorities: true } }).parsePriority).toBe(true);
         expect(buildQuickAddParseOptions({}).parsePriority).toBe(true);

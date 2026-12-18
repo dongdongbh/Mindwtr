@@ -219,3 +219,22 @@ describe('eink widget colors', () => {
         expect(payload.items[0]).toMatchObject({ identityColor: '#000000', priorityColor: '#000000' });
     });
 });
+
+describe('widget priority labels', () => {
+    beforeAll(async () => { await loadTranslations('en'); });
+    const label = (features: AppSettings['features']) => {
+        const data: AppData = {
+            tasks: [{ id: 'p', title: 'p', status: 'next', priority: 'medium', isFocusedToday: true, tags: [], contexts: [],
+                createdAt: '2026-09-01T10:00:00.000Z', updatedAt: '2026-09-01T10:00:00.000Z' }],
+            projects: [], sections: [], areas: [], settings: { features } as AppSettings,
+        };
+        const payload = buildWidgetPayload(data, 'en', { systemLocale: 'en-US' });
+        return [...payload.items, ...payload.sections.flatMap((section) => section.items)][0]?.priorityLabel;
+    };
+
+    it('shows the quadrant name while the Eisenhower matrix is on, and the plain name otherwise (#1179)', () => {
+        expect(label({ matrix: true })).toBe('Urgent, not important');
+        expect(label({})).toBe('Medium');
+        expect(label({ matrix: true, priorities: false })).toBeUndefined();
+    });
+});

@@ -61,8 +61,8 @@ export function getFocusSortOptions(prioritiesEnabled: boolean): readonly SortFi
 }
 
 
-export function getFocusGroupByOptions(prioritiesEnabled: boolean): readonly FocusGroupBy[] {
-    return prioritiesEnabled ? FOCUS_GROUP_BY_OPTIONS : FOCUS_GROUP_BY_OPTIONS.filter((option) => option !== 'priority' && option !== 'matrix');
+export function getFocusGroupByOptions(prioritiesEnabled: boolean, matrixEnabled = false): readonly FocusGroupBy[] {
+    return FOCUS_GROUP_BY_OPTIONS.filter((option) => (option !== 'priority' || prioritiesEnabled) && (option !== 'matrix' || (prioritiesEnabled && matrixEnabled)));
 }
 
 export function getFocusSortByLabel(sortBy: SortField, t: Translate): string {
@@ -83,7 +83,7 @@ export function getFocusGroupByLabel(groupBy: FocusGroupBy, t: Translate): strin
         case 'priority':
             return tFallback(t, 'focus.group.priority', 'Priority');
         case 'matrix':
-            return tFallback(t, 'focus.group.matrix', 'Importance and urgency');
+            return tFallback(t, 'focus.group.matrix', 'Eisenhower matrix');
         case 'person':
             return tFallback(t, 'people.title', 'People');
         case 'tag':
@@ -336,7 +336,7 @@ export function getFocusReorderSecondaryLabel(task: Task, projectById: ReadonlyM
 
 
 export type FocusListTaskItem = { type: 'task'; task: Task; grouped: boolean; groupId?: string };
-export type FocusListGroupHeader = { type: 'groupHeader'; id: string; title: string; count: number; muted?: boolean; dotColor?: string; collapsed?: boolean };
+export type FocusListGroupHeader = { type: 'groupHeader'; id: string; title: string; count: number; muted?: boolean; dotColor?: string; collapsed?: boolean; description?: string };
 export type FocusListItem = FocusListTaskItem | FocusListGroupHeader;
 
 const taskItems = (tasks: readonly Task[], grouped = false, groupId?: string): FocusListTaskItem[] => (
@@ -393,6 +393,7 @@ export function buildFocusNextItems(input: {
             count: group.tasks.length,
             muted: group.muted,
             dotColor: group.dotColor,
+            ...(group.description ? { description: group.description } : {}),
             ...(input.collapsedGroupIds ? { collapsed: input.collapsedGroupIds.has(group.key) } : {}),
         },
         ...(input.collapsedGroupIds?.has(group.key) ? [] : taskItems(group.tasks, true, group.key)),
@@ -608,6 +609,7 @@ export type FocusControlsModel = {
     filter: ResolvedFocusFilter;
     perspective: TaskPerspectiveFeatureState<SortField, FocusGroupBy>;
     prioritiesEnabled: boolean;
+    matrixEnabled: boolean;
     pools: FocusPools;
     lists: FocusTaskLists;
     selection: FocusSelection;
@@ -699,6 +701,7 @@ export function buildFocusControlsModel(input: {
         filter,
         perspective,
         prioritiesEnabled: flags.priorities,
+        matrixEnabled: flags.matrix,
         pools,
         lists,
         selection: pools.selection,

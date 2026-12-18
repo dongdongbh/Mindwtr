@@ -187,7 +187,7 @@ export type GtdSettingsEdit =
             | 'saveAudioAttachments' | 'quickAddAutoClean' | 'naturalLanguageDates' | 'markdownEditorAssist'
             | 'dailyReviewFocusStep' | 'weeklyReviewContextStep'
             | 'inboxTwoMinute' | 'inboxProjectFirst' | 'inboxContextStep' | 'inboxSchedule'
-            | 'focusIncludeStartDates';
+            | 'focusIncludeStartDates' | 'matrix';
         value: boolean;
     }
 
@@ -271,6 +271,8 @@ export function buildGtdSettingsUpdate(settings: AppSettings, edit: GtdSettingsE
     switch (edit.type) {
         case 'pomodoro':
             return { features: { ...(settings.features ?? {}), pomodoro: edit.value } };
+        case 'matrix':
+            return { features: { ...(settings.features ?? {}), matrix: edit.value } };
         case 'quickAddAutoClean':
             return { quickAddAutoClean: edit.value };
         case 'markdownEditorAssist':
@@ -422,6 +424,7 @@ export type GtdSettingsModel = {
         features: Labelled;
         pomodoro: GtdSettingsToggle;
         pomodoroSettings: GtdSettingsLink | null;
+        matrix: GtdSettingsToggle | null;
 
         defaultScheduleTime: Labelled & { value: string; placeholder: string; invalidMessage: string };
         focusTaskLimit: Labelled & { options: GtdSettingsOption<number>[] };
@@ -534,7 +537,7 @@ export function buildGtdSettingsModel(input: {
     const option = <T,>(value: T, label: string, selected: boolean, edit: GtdSettingsEdit): GtdSettingsOption<T> => ({ value, label, selected, edit });
     const flip = (type: Extract<GtdSettingsEdit, { value: boolean }>['type'], value: boolean) => ({ type, value: !value }) as GtdSettingsEdit;
 
-    const { pomodoro: pomodoroEnabled } = resolveFeatureFlags(settings);
+    const { pomodoro: pomodoroEnabled, priorities: prioritiesEnabled, matrix: matrixEnabled } = resolveFeatureFlags(settings);
     const featurePomodoroLabel = keyOr('settings.featurePomodoro', 'settings.featurePomodoro');
     const featurePomodoroDesc = keyOr('settings.featurePomodoroDesc', 'settings.featurePomodoroDesc');
     const pomodoroSettingsLabel = tFallback(t, 'settings.pomodoroSettings', tr('settings.gtdMobile.pomodoroSettings'));
@@ -553,6 +556,9 @@ export function buildGtdSettingsModel(input: {
         pomodoro: toggle(featurePomodoroLabel, featurePomodoroDesc, pomodoroEnabled, flip('pomodoro', pomodoroEnabled)),
         pomodoroSettings: pomodoroEnabled
             ? { title: pomodoroSettingsLabel, description: tr('settings.gtdMobile.customPresetTaskLinkingAndAutoStartBehavior'), screen: 'gtd-pomodoro' }
+            : null,
+        matrix: prioritiesEnabled
+            ? toggle(t('settings.featureMatrix'), t('settings.featureMatrixDesc'), matrixEnabled, flip('matrix', matrixEnabled))
             : null,
         defaultScheduleTime: {
             label: tFallback(t, 'settings.defaultScheduleTime', tr('settings.gtdMobile.defaultScheduleTime')),

@@ -1186,15 +1186,16 @@ export const mergeSettingsForSync = (
         }
         const localGroupBy = localValue.gtd?.focusGroupBy;
         const incomingGroupBy = incomingValue.gtd?.focusGroupBy;
-        if (localSettings.syncPreferences?.gtd !== false
-            && localGroupBy !== incomingGroupBy
-            && (localGroupBy === 'matrix' || incomingGroupBy === 'matrix')
-            && !isIncomingNewer(localSettings.syncPreferencesUpdatedAt?.gtd, incomingSettings.syncPreferencesUpdatedAt?.gtd)
-            && !isIncomingNewer(incomingSettings.syncPreferencesUpdatedAt?.gtd, localSettings.syncPreferencesUpdatedAt?.gtd)) {
+        const localKnowsMatrix = localValue.features?.matrix !== undefined;
+        const incomingKnowsMatrix = incomingValue.features?.matrix !== undefined;
+        const matrixSide = localGroupBy === 'matrix' && localKnowsMatrix && !incomingKnowsMatrix
+            ? 'local'
+            : incomingGroupBy === 'matrix' && incomingKnowsMatrix && !localKnowsMatrix ? 'incoming' : null;
+        if (localSettings.syncPreferences?.gtd !== false && matrixSide && mergedGtd.focusGroupBy !== 'matrix') {
             mergedGtd.focusGroupBy = 'matrix';
-            logInfo('Focus matrix grouping kept over an equal-stamp older value', {
+            logInfo('Focus matrix grouping kept over a settings write from an older app version', {
                 scope: 'sync',
-                context: { releaseCheck: 'v1.4.1/focus-matrix-old-client', side: localGroupBy === 'matrix' ? 'local' : 'incoming' },
+                context: { releaseCheck: 'v1.4.1/focus-matrix-old-client', side: matrixSide },
             });
         }
         const mergedInboxProcessing = mergeRecordFields(

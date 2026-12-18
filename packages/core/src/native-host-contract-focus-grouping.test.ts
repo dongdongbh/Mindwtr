@@ -207,6 +207,8 @@ describe('native checked Focus grouping', () => {
 
     it('writes matrix and reads Today and Next Actions as one grouped section above Review Due', async () => {
         const host = await open();
+        expect(value(host.getFocusGroupOptions({ controls: DEFAULT_FOCUS_CONTROL_STATE })).choices.map((choice) => choice.value)).not.toContain('matrix');
+        await useTaskStore.getState().updateSettings({ features: { ...useTaskStore.getState().settings.features, matrix: true } });
         const options = value(host.getFocusGroupOptions({ controls: DEFAULT_FOCUS_CONTROL_STATE }));
         expect(options.choices.find((choice) => choice.value === 'matrix')?.label).toBe(english['focus.group.matrix']);
         value(await host.setFocusGroupChecked(request(host, 'matrix')));
@@ -224,6 +226,7 @@ describe('native checked Focus grouping', () => {
         const groups = (matrix as { groups?: { id: string; axis: string; count: number }[] }).groups ?? [];
         expect(groups.length).toBeGreaterThan(0);
         expect(groups.every((group) => group.id.startsWith('matrix:') && group.axis === 'matrix')).toBe(true);
+        expect(groups.every((group) => typeof (group as { description?: string }).description === 'string')).toBe(true);
         expect(groups.reduce((sum, group) => sum + group.count, 0)).toBe(matrix.total);
         expect(matrix.rows.some((row) => (row as { laterToday?: boolean }).laterToday)).toBe(false);
     });

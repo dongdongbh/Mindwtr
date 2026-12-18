@@ -444,7 +444,7 @@ export const getCalendarScreenText = (t: Translate) => {
 };
 
 
-export const getCalendarComposerText = (t: Translate, options: { priorities: boolean; timeEstimates: boolean }) => {
+export const getCalendarComposerText = (t: Translate, options: { priorities: boolean; timeEstimates: boolean; matrix?: boolean }) => {
     const tr = translateWith(t);
     return {
         title: tr('calendar.mobile.scheduleTask'),
@@ -452,7 +452,7 @@ export const getCalendarComposerText = (t: Translate, options: { priorities: boo
         newTask: tr('calendar.mobile.newTask'),
         existingTask: tr('calendar.mobile.existingTask'),
         titlePlaceholder: t('calendar.addTask'),
-        help: formatQuickAddHelp(t('quickAdd.help'), options),
+        help: formatQuickAddHelp(t('quickAdd.help'), options, t('quickAdd.matrixHelp')),
         queryPlaceholder: t('calendar.schedulePlaceholder'),
         noMatchingTasks: tr('calendar.mobile.noMatchingTasks'),
         start: tr('taskEdit.start'),

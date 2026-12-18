@@ -9,6 +9,7 @@ describe('resolveFeatureFlags', () => {
             timeEstimates: true,
             pomodoro: false,
             timeline: false,
+            matrix: false,
         });
     });
 
@@ -18,6 +19,7 @@ describe('resolveFeatureFlags', () => {
             timeEstimates: true,
             pomodoro: false,
             timeline: false,
+            matrix: false,
         });
     });
 

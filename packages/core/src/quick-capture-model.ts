@@ -382,7 +382,7 @@ export function getQuickCaptureFocusLabel(t: TranslateFn, focus: { on: boolean; 
 }
 
 
-export function getQuickCaptureText(t: TranslateFn, flags: { priorities: boolean; timeEstimates: boolean }) {
+export function getQuickCaptureText(t: TranslateFn, flags: { priorities: boolean; timeEstimates: boolean; matrix?: boolean }) {
     return {
         title: t('nav.addTask'),
         close: t('common.close'),
@@ -394,7 +394,7 @@ export function getQuickCaptureText(t: TranslateFn, flags: { priorities: boolean
         notePlaceholder: t('taskEdit.descriptionPlaceholder'),
         focusChip: tFallback(t, 'agenda.title', 'Focus'),
         syntaxHelp: t('quickAdd.syntaxHelp'),
-        syntaxHelpText: formatQuickAddHelp(t('quickAdd.help'), flags),
+        syntaxHelpText: formatQuickAddHelp(t('quickAdd.help'), flags, t('quickAdd.matrixHelp')),
 
         customDate: t('recurrence.custom').replace(/[\s.…]+$/u, ''),
         addAnother: t('quickAdd.addAnother'),
@@ -709,7 +709,7 @@ export type QuickCaptureView = {
 export function buildQuickCaptureView(text: string, options: QuickCaptureOptions, context: QuickCaptureContext): QuickCaptureView {
     const { t } = context;
     const labels = getQuickCaptureLabels(options, context);
-    const copy = getQuickCaptureText(t, { priorities: labels.prioritiesEnabled, timeEstimates: resolveFeatureFlags(context.settings).timeEstimates });
+    const copy = getQuickCaptureText(t, { priorities: labels.prioritiesEnabled, timeEstimates: resolveFeatureFlags(context.settings).timeEstimates, matrix: resolveFeatureFlags(context.settings).matrix });
     const dueDate = options.dueDate ? new Date(options.dueDate) : null;
     const resolved = resolveQuickCaptureDestination(text, options, context);
     const destination = resolved.destination;

@@ -1127,7 +1127,9 @@ export function resolveTaskGroupByForFeatures<Axis extends string>(
     groupBy: Axis,
     settings: { features?: AppSettings['features'] } | null | undefined,
 ): Axis | 'none' {
-    if ((groupBy === 'priority' || groupBy === 'matrix') && !resolveFeatureFlags(settings).priorities) return 'none';
+    const flags = resolveFeatureFlags(settings);
+    if (groupBy === 'priority' && !flags.priorities) return 'none';
+    if (groupBy === 'matrix' && !flags.matrix) return 'none';
     return groupBy;
 }
 

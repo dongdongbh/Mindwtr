@@ -315,6 +315,7 @@ export * from './mind-sweep-view-model';
 export * from './saved-search-view-model';
 export * from './focus-star';
 export * from './focus-grouping';
+export * from './priority-labels';
 export * from './focus-sections';
 export * from './focus-controls';
 export * from './focus-widget-selection';

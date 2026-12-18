@@ -80,7 +80,13 @@ describe('native task editor reads keep their exact iOS key sets', () => {
 
     it('adds only displayValues when a caller opts in', () => {
         const model = value(host.getTaskEditorModel({ id: 't1', displayValues: true })) as Record<string, any>;
-        expect(shape(model)).toEqual({ ...FROZEN_SHAPE, top: [...FROZEN_SHAPE.top, 'displayValues'].sort() });
+        expect(shape(model)).toEqual({ ...FROZEN_SHAPE, top: [...FROZEN_SHAPE.top, 'displayValues', 'priorityChoices'].sort() });
+        expect(model.priorityChoices).toEqual([
+            { value: 'low', label: 'Low', hint: null },
+            { value: 'medium', label: 'Medium', hint: null },
+            { value: 'high', label: 'High', hint: null },
+            { value: 'urgent', label: 'Urgent', hint: null },
+        ]);
         expect(model.displayValues).toMatchObject({
             status: { text: 'Waiting', tone: 'value' },
             destination: { text: 'Launch', tone: 'value' },

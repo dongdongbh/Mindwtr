@@ -8,6 +8,7 @@ import {
 } from './focus-controls';
 import { buildFocusMatrixGroups, buildFocusTaskGroups, getFocusMatrixQuadrant } from './focus-grouping';
 import { buildFocusTaskSections, mergeFocusMatrixLists } from './focus-sections';
+import { getPriorityChoices, resolvePriorityLabelKey } from './priority-labels';
 import { normalizeSavedFilter } from './saved-filters';
 import type { AppSettings, Task } from './types';
 
@@ -27,7 +28,7 @@ const makeTask = (overrides: Partial<Task> & Pick<Task, 'id'>): Task => ({
 });
 
 const matrixView = (tasks: Task[], gtd: AppSettings['gtd'] = {}) => {
-    const settings: AppSettings = { gtd: { focusGroupBy: 'matrix', ...gtd } };
+    const settings: AppSettings = { gtd: { focusGroupBy: 'matrix', ...gtd }, features: { matrix: true } };
     const model = buildFocusControlsModel({
         state: DEFAULT_FOCUS_CONTROL_STATE, tasks, projects: [], areas: [], sections: [], settings, now: NOW, t,
     });
@@ -47,7 +48,7 @@ const matrixView = (tasks: Task[], gtd: AppSettings['gtd'] = {}) => {
     return { model, lists, groups };
 };
 
-describe('Focus importance and urgency grouping', () => {
+describe('Focus Eisenhower matrix grouping', () => {
     const originalTz = process.env.TZ;
     beforeAll(() => { process.env.TZ = 'UTC'; });
     afterAll(() => {
@@ -57,25 +58,31 @@ describe('Focus importance and urgency grouping', () => {
 
     it.each([
         ['urgent priority with no date', { priority: 'urgent' }, 'importantUrgent'],
-        ['high priority due today', { priority: 'high', dueDate: '2026-03-10' }, 'importantUrgent'],
-        ['high priority overdue', { priority: 'high', dueDate: '2026-03-08' }, 'importantUrgent'],
-        ['high priority starting today', { priority: 'high', startTime: iso('2026-03-10T07:00:00') }, 'importantUrgent'],
+        ['urgent priority due later', { priority: 'urgent', dueDate: '2026-03-20' }, 'importantUrgent'],
         ['high priority with no date', { priority: 'high' }, 'importantNotUrgent'],
-        ['high priority due later', { priority: 'high', dueDate: '2026-03-20' }, 'importantNotUrgent'],
-        ['medium priority due today', { priority: 'medium', dueDate: '2026-03-10' }, 'urgentNotImportant'],
-        ['low priority starting today', { priority: 'low', startTime: iso('2026-03-10T07:00:00') }, 'urgentNotImportant'],
+        ['high priority due today', { priority: 'high', dueDate: '2026-03-10' }, 'importantNotUrgent'],
+        ['medium priority due later', { priority: 'medium', dueDate: '2026-03-20' }, 'urgentNotImportant'],
+        ['low priority overdue', { priority: 'low', dueDate: '2026-03-01' }, 'neither'],
+        ['low priority starting today', { priority: 'low', startTime: iso('2026-03-10T07:00:00') }, 'neither'],
         ['no priority overdue', { dueDate: '2026-03-01' }, 'urgentNotImportant'],
-        ['no priority and no date', {}, 'other'],
-        ['medium priority due later', { priority: 'medium', dueDate: '2026-03-20' }, 'other'],
-        ['low priority starting tomorrow', { priority: 'low', startTime: iso('2026-03-11T07:00:00') }, 'other'],
+        ['no priority due today', { dueDate: '2026-03-10' }, 'urgentNotImportant'],
+        ['no priority starting today', { startTime: iso('2026-03-10T07:00:00') }, 'urgentNotImportant'],
+        ['no priority and no date', {}, 'neither'],
+        ['no priority due later', { dueDate: '2026-03-20' }, 'neither'],
     ] as const)('places a task with %s in %s', (_label, fields, quadrant) => {
         expect(getFocusMatrixQuadrant(makeTask({ id: 'x', ...fields }), clock)).toBe(quadrant);
     });
 
-    it('counts a start today as urgent only while Focus includes start dates', () => {
-        const startsToday = makeTask({ id: 'x', priority: 'low', startTime: iso('2026-03-10T07:00:00') });
-        expect(getFocusMatrixQuadrant(startsToday, { now: NOW, includeStartDates: false })).toBe('other');
-        expect(matrixView([startsToday], { focusIncludeStartDates: false }).groups).toEqual({ 'matrix:other': ['x'] });
+    it('places a task with an unknown stored priority by its dates', () => {
+        const unknown = (fields: Partial<Task>) => makeTask({ id: 'x', ...fields, priority: 'critical' as Task['priority'] });
+        expect(getFocusMatrixQuadrant(unknown({ dueDate: '2026-03-10' }), clock)).toBe('urgentNotImportant');
+        expect(getFocusMatrixQuadrant(unknown({}), clock)).toBe('neither');
+    });
+
+    it('counts a start today without a priority as urgent only while Focus includes start dates', () => {
+        const startsToday = makeTask({ id: 'x', startTime: iso('2026-03-10T07:00:00') });
+        expect(getFocusMatrixQuadrant(startsToday, { now: NOW, includeStartDates: false })).toBe('neither');
+        expect(matrixView([startsToday], { focusIncludeStartDates: false }).groups).toEqual({ 'matrix:neither': ['x'] });
     });
 
     it('groups Today and Next Actions together, keeps the starred shortlist on top and leaves Review Due below', () => {
@@ -94,10 +101,10 @@ describe('Focus importance and urgency grouping', () => {
         ];
         const { model, lists, groups } = matrixView(tasks);
         expect(groups).toEqual({
-            'matrix:importantUrgent': ['high-today', 'urgent-next'],
-            'matrix:importantNotUrgent': ['high-later'],
+            'matrix:importantUrgent': ['urgent-next'],
+            'matrix:importantNotUrgent': ['high-today', 'high-later'],
             'matrix:urgentNotImportant': ['plain-overdue', 'starts-later-today'],
-            'matrix:other': ['plain'],
+            'matrix:neither': ['plain'],
         });
         expect(lists.schedule).toEqual([]);
         expect(lists.focusedTasks.map((task) => task.id)).toEqual(['starred']);
@@ -108,15 +115,15 @@ describe('Focus importance and urgency grouping', () => {
 
     it('keeps every quadrant for the grid and hides empty ones in stacked groups', () => {
         const tasks = [makeTask({ id: 'plain' })];
-        expect(buildFocusMatrixGroups(tasks, clock, (_key, fallback) => fallback).map((group) => [group.key, group.label, group.tasks.length, group.muted === true]))
+        expect(buildFocusMatrixGroups(tasks, clock, (_key, fallback) => fallback).map((group) => [group.key, group.label, group.description, group.tasks.length, group.muted === true]))
             .toEqual([
-                ['matrix:importantUrgent', 'Important and urgent', 0, false],
-                ['matrix:importantNotUrgent', 'Important, not urgent', 0, false],
-                ['matrix:urgentNotImportant', 'Urgent, not important', 0, false],
-                ['matrix:other', 'Everything else', 1, true],
+                ['matrix:importantUrgent', 'Important and urgent', 'Do these first.', 0, false],
+                ['matrix:importantNotUrgent', 'Important, not urgent', 'Plan a time for these.', 0, false],
+                ['matrix:urgentNotImportant', 'Urgent, not important', 'Keep these short, or hand them off.', 0, false],
+                ['matrix:neither', 'Neither', 'Drop these, or leave them for later.', 1, true],
             ]);
         expect(buildFocusTaskGroups({ groupBy: 'matrix', tasks, projects: [], areas: [], resolveText: (_key, fallback) => fallback, matrix: clock })
-            .map((group) => group.key)).toEqual(['matrix:other']);
+            .map((group) => group.key)).toEqual(['matrix:neither']);
     });
 
     it('leaves tasks ungrouped when a caller has no clock for the matrix', () => {
@@ -131,21 +138,39 @@ describe('Focus importance and urgency grouping', () => {
         ];
         const model = buildFocusControlsModel({
             state: { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'title' }, tasks, projects: [], areas: [], sections: [],
-            settings: { gtd: { focusGroupBy: 'matrix', focusSortBy: 'title' } }, now: NOW, t,
+            settings: { gtd: { focusGroupBy: 'matrix', focusSortBy: 'title' }, features: { matrix: true } }, now: NOW, t,
         });
         const lists = mergeFocusMatrixLists(model.lists, { projects: [], sortBy: 'title', prioritiesEnabled: true });
         expect(lists.nextActions.map((task) => task.id)).toEqual(['a-next', 'b-today']);
     });
 
-    it('is offered and active only while Priorities is on', () => {
-        expect(getFocusGroupByOptions(true)).toContain('matrix');
-        expect(getFocusGroupByOptions(false)).not.toContain('matrix');
-        const perspective = (priorities: boolean) => resolveFocusPerspective({
-            activeSavedFilter: null, settings: { gtd: { focusGroupBy: 'matrix' }, features: { priorities } },
+    it('is offered and active only while the matrix switch and Priorities are on', () => {
+        expect(getFocusGroupByOptions(true, true)).toContain('matrix');
+        expect(getFocusGroupByOptions(true, false)).not.toContain('matrix');
+        expect(getFocusGroupByOptions(false, true)).not.toContain('matrix');
+        const perspective = (features: AppSettings['features']) => resolveFocusPerspective({
+            activeSavedFilter: null, settings: { gtd: { focusGroupBy: 'matrix' }, features },
             hasActiveFilters: false, hasCurrentCriteria: false, activeSavedFilterId: null,
         }).effectiveGroupBy;
-        expect(perspective(true)).toBe('matrix');
-        expect(perspective(false)).toBe('none');
+        expect(perspective({ matrix: true })).toBe('matrix');
+        expect(perspective({})).toBe('none');
+        expect(perspective({ matrix: false })).toBe('none');
+        expect(perspective({ priorities: false, matrix: true })).toBe('none');
+    });
+
+    it('shows quadrant names in place of priority names only while the switch is on', () => {
+        const t = (key: string) => key;
+        expect(resolvePriorityLabelKey('priority.urgent', true)).toBe('focus.matrix.importantUrgent');
+        expect(resolvePriorityLabelKey('priority.high', true)).toBe('focus.matrix.importantNotUrgent');
+        expect(resolvePriorityLabelKey('priority.medium', true)).toBe('focus.matrix.urgentNotImportant');
+        expect(resolvePriorityLabelKey('priority.low', true)).toBe('focus.matrix.neither');
+        expect(resolvePriorityLabelKey('priority.low', false)).toBe('priority.low');
+        expect(resolvePriorityLabelKey('settings.featurePriorities', true)).toBe('settings.featurePriorities');
+        expect(getPriorityChoices(['low', 'urgent'], t, true)).toEqual([
+            { value: 'low', label: 'focus.matrix.neither', hint: 'focus.matrix.neitherHint' },
+            { value: 'urgent', label: 'focus.matrix.importantUrgent', hint: 'focus.matrix.importantUrgentHint' },
+        ]);
+        expect(getPriorityChoices(['low'], t, false)).toEqual([{ value: 'low', label: 'priority.low', hint: null }]);
     });
 
     it('keeps matrix on a saved Focus filter', () => {

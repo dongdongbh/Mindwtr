@@ -319,7 +319,7 @@ export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Tr
             },
             group: {
                 label: tf('focus.groupBy', 'Group next actions by'),
-                options: getFocusGroupByOptions(model.prioritiesEnabled).map((value) => ({
+                options: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).map((value) => ({
                     value, label: getFocusGroupByLabel(value, t), selected: perspective.effectiveGroupBy === value,
                 })),
             },
@@ -539,7 +539,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
             return { ok: true, value: {
                 revision, controls: model.filter.state,
                 expected: { groupBy: groupBy.value, updatedAt: updatedAt.value },
-                choices: getFocusGroupByOptions(model.prioritiesEnabled).map((value) => ({
+                choices: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).map((value) => ({
                     value, label: getFocusGroupByLabel(value, t), selected: model.perspective.effectiveGroupBy === value,
                 })),
             } };
@@ -582,7 +582,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 hasActiveSavedFilter: model.filter.activeSavedFilter !== null,
                 settings: useTaskStore.getState().settings,
             });
-            return !plan && getFocusGroupByOptions(model.prioritiesEnabled).includes(checked.value.groupBy)
+            return !plan && getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(checked.value.groupBy)
                 ? checked : fail('STALE_REVISION', 'Focus grouping outcome is not present');
         },
 
@@ -610,7 +610,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                     hasActiveSavedFilter: model.filter.activeSavedFilter !== null,
                     settings: useTaskStore.getState().settings,
                 });
-                if (!getFocusGroupByOptions(model.prioritiesEnabled).includes(groupBy)) {
+                if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(groupBy)) {
                     return fail('INVALID_INPUT', 'That grouping is not offered');
                 }
                 if (!plan) return { ok: true, value: checked.value };
@@ -713,7 +713,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 (value) => (typeof value.groupBy === 'string' ? ['group', value.groupBy] : null),
                 async (value, state, model) => {
                     const groupBy = value.groupBy as FocusGroupBy;
-                    if (!getFocusGroupByOptions(model.prioritiesEnabled).includes(groupBy)) return fail('INVALID_INPUT', 'That grouping is not offered');
+                    if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(groupBy)) return fail('INVALID_INPUT', 'That grouping is not offered');
                     const settings = useTaskStore.getState().settings;
                     const plan = planFocusGroupChange(groupBy, {
                         effectiveGroupBy: model.perspective.effectiveGroupBy,

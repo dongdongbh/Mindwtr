@@ -82,6 +82,7 @@ type TaskViewDeps = {
     readiness: () => NativeHostResult<null>;
     save: () => Promise<NativeHostResult<null>>;
     t: () => (key: string) => string;
+    plainT: () => (key: string) => string;
     dateFormatting: () => DateFormattingConfig;
     revision: () => string;
     language: () => string;
@@ -193,7 +194,7 @@ export function createTaskViewMethods(deps: TaskViewDeps) {
             const notSet = t('common.notSet');
             const flags = resolveFeatureFlags(state.settings);
             const content = buildTaskShare({ task, mergedTask: shown, rawTitle: draft.title,
-                prioritiesEnabled: flags.priorities, timeEstimatesEnabled: flags.timeEstimates, t,
+                prioritiesEnabled: flags.priorities, timeEstimatesEnabled: flags.timeEstimates, t: deps.plainT(),
                 formatDate: (value) => formatTaskEditorDate(value, format, notSet),
                 formatDueDate: (value) => formatTaskEditorDate(value, format, notSet, { due: true }),
                 formatTimeEstimateLabel: (value) => formatTimeEstimateLabel(value, { t }),
