@@ -865,6 +865,21 @@ describe('TaskStore', () => {
         ]);
     });
 
+    it('starts a duplicated task with no postponements', async () => {
+        const { addTask, duplicateTask } = useTaskStore.getState();
+        const added = await addTask('Postponed task', { status: 'next', dueDate: '2026-02-10', pushCount: 4 });
+        expect(useTaskStore.getState()._tasksById.get(added.id!)?.pushCount).toBe(4);
+        const copyId = generateUUID();
+        expect(await duplicateTask(added.id!, false, copyId)).toMatchObject({ success: true, id: copyId });
+        const copy = useTaskStore.getState()._tasksById.get(copyId)!;
+        expect(copy.dueDate).toBe('2026-02-10');
+        expect(copy.pushCount).toBe(0);
+        expect(useTaskStore.getState()._tasksById.get(added.id!)?.pushCount).toBe(4);
+        const beforeReplay = structuredClone(useTaskStore.getState()._allTasks);
+        expect(await duplicateTask(added.id!, false, copyId)).toMatchObject({ success: true, id: copyId });
+        expect(useTaskStore.getState()._allTasks).toEqual(beforeReplay);
+    });
+
     it.each([
         { status: 'next', asNextAction: false },
         { status: 'reference', asNextAction: false },

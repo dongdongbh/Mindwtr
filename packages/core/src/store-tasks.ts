@@ -1075,6 +1075,7 @@ export function buildDuplicateTask({ sourceTask, asNextAction, copyId, now, devi
         cancelledAt: undefined,
         archivedAt: undefined,
         isFocusedToday: false,
+        pushCount: 0,
 
 
         focusOrder: undefined,
