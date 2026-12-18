@@ -4757,8 +4757,11 @@ fn create_next_recurring_task_for_local_api(
     let Some(rule) = recurrence_rule(task) else {
         return Ok(None);
     };
-    let completed_occurrences = recurrence_completed_occurrences(task).unwrap_or(0);
-    if recurrence_count(task).is_some_and(|count| completed_occurrences + 1 >= count) {
+    let next_occurrence = recurrence_completed_occurrences(task)
+        .unwrap_or(0)
+        .checked_add(1)
+        .ok_or(RecurrenceNeedsApp)?;
+    if recurrence_count(task).is_some_and(|count| next_occurrence >= count) {
         return Ok(None);
     }
     let completed =
@@ -4817,7 +4820,7 @@ fn create_next_recurring_task_for_local_api(
     for (field, value) in &next_schedule {
         next_task.insert((*field).to_string(), Value::String(value.to_iso()?));
     }
-    if let Some(recurrence) = next_recurrence_value(task, completed_occurrences + 1, rule) {
+    if let Some(recurrence) = next_recurrence_value(task, next_occurrence, rule) {
         next_task.insert("recurrence".to_string(), recurrence);
     }
     if task
@@ -5078,7 +5081,11 @@ fn next_recurrence_value(
 
 fn parse_iso_prefix(value: &str) -> Option<(i32, u32, u32, &str)> {
     let (head, rest) = value.split_at_checked(10)?;
-    if !head.is_ascii() || &head[4..5] != "-" || &head[7..8] != "-" {
+    let shape_ok = head.bytes().enumerate().all(|(index, byte)| match index {
+        4 | 7 => byte == b'-',
+        _ => byte.is_ascii_digit(),
+    });
+    if !shape_ok {
         return None;
     }
     let year = head[0..4].parse::<i32>().ok()?;
@@ -12858,6 +12865,12 @@ mod tests {
             json!({ "dueDate": "2026-12-19T09:00", "recurrence": { "rule": "daily", "until": "2026-1é-3" } }),
             json!({ "dueDate": "9999-12-31T23:30:00.000Z", "recurrence": { "rule": "daily", "strategy": "fluid" } }),
             json!({ "dueDate": "0001-01-01", "startTime": "9999-12-31", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "9999-12-31T23:30:00-05:00", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "2026-+1-+5", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "+026-12-19", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "2026-12-19", "recurrence": { "rule": "daily", "until": "2026-+1-+5" } }),
+            json!({ "dueDate": "2026-12-19", "recurrence": { "rule": "daily", "completedOccurrences": i64::MAX } }),
+            json!({ "dueDate": "2026-12-19", "recurrence": { "rule": "daily", "count": 5, "completedOccurrences": i64::MAX } }),
         ];
         for case in cases {
             let mut task = json!({ "id": "stored", "title": "Recurring", "status": "next",
