@@ -1131,7 +1131,11 @@ test("update-aur and update-aur-beta publish directly with a pre-push ownership 
   expect(stableText).toContain(pinnedFingerprint);
   expect(betaText).toContain(pinnedFingerprint);
   const noForcePush = /git push[^\n]*(--force|-f\b)/;
-  expect(stableText).not.toMatch(noForcePush);
+  const noUnleasedForcePush = /git push[^\n]*(--force(?!-with-lease=)|-f\b)/;
+  const stableAurPushes = stable.jobs["update-aur"].steps.map((step) => step.run ?? "").join("\n");
+  expect(stableAurPushes).toContain("git push");
+  expect(stableAurPushes).not.toMatch(noForcePush);
+  expect(stableText).not.toMatch(noUnleasedForcePush);
   expect(rcText).not.toMatch(noForcePush);
   expect(betaText).not.toMatch(noForcePush);
 
