@@ -3,7 +3,7 @@
 Changes collected since the latest stable release.
 
 - iOS and Android: turning sync on no longer fails when more than 3 attachments point outside the app's attachments folder, for example attachments saved before iOS moved the app's data folder. Turning sync on now copies all of them into the app in one go. A normal sync still copies at most 3 per run.
-- Desktop, iOS and Android: sync no longer counts a conflict when a newer app version adds a field to a project, section, area or person. This changes only the conflict count in the sync log and in the desktop sync message. Your data merges as before.
+- Desktop, iOS and Android: sync no longer counts a conflict when a newer app version adds a field to a project, section, area or person. This changes only whether sync reports a conflict. Your data merges as before.
 - Focus deadline labels, the reasons a task cannot be starred, the saved-filter buttons, the People settings and the context automation notifications now follow the app language. Before, they showed in English in every language.
 - Desktop: closing the save dialog for Export Backup or Export as TaskNotes no longer shows a success message. Before, the app said the data was exported although no file was saved.
 - Desktop: a file attachment that fails to download from a self-hosted server, Dropbox, iCloud or a sync folder is tried again after 2 minutes, not on every sync, the same as WebDAV. Before, the same file could be downloaded again every few seconds while you edited tasks.
