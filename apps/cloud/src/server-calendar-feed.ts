@@ -22,9 +22,9 @@ export type CalendarFeedRecord = {
 
 const feedFilePath = (dataDir: string, key: string): string => join(dataDir, `${key}${FEED_FILE_SUFFIX}`);
 
-const readFeedFile = (filePath: string): CalendarFeedRecord | null => {
+const parseFeedRecord = (text: string): CalendarFeedRecord | null => {
     try {
-        const parsed = JSON.parse(readFileSync(filePath, 'utf8')) as Partial<CalendarFeedRecord>;
+        const parsed = JSON.parse(text) as Partial<CalendarFeedRecord>;
         if (typeof parsed?.token !== 'string' || !FEED_TOKEN_PATTERN.test(parsed.token)) return null;
         return {
             token: parsed.token,
@@ -33,6 +33,19 @@ const readFeedFile = (filePath: string): CalendarFeedRecord | null => {
     } catch {
         return null;
     }
+};
+
+const readFeedFileText = (filePath: string): string | null => {
+    try {
+        return readFileSync(filePath, 'utf8');
+    } catch {
+        return null;
+    }
+};
+
+const readFeedFile = (filePath: string): CalendarFeedRecord | null => {
+    const text = readFeedFileText(filePath);
+    return text === null ? null : parseFeedRecord(text);
 };
 
 export const readCalendarFeed = (dataDir: string, key: string): CalendarFeedRecord | null => (
@@ -71,7 +84,13 @@ export const revokeCalendarFeed = (
 
 const tokenDigest = (value: string): string => createHash('sha256').update(value).digest('hex');
 
-type FeedTokenIndex = { directoryStamp: string; namespaceByTokenDigest: Map<string, string> };
+type FeedTokenIndex = {
+    directoryStamp: string;
+    namespaceByTokenDigest: Map<string, string>;
+    rebuildAfterMs: number | null;
+};
+
+const UNREADABLE_FEED_REBUILD_INTERVAL_MS = 1_000;
 
 const feedTokenIndexes = new Map<string, FeedTokenIndex>();
 
@@ -88,7 +107,13 @@ const loadFeedTokenIndex = (dataDir: string): Map<string, string> | null => {
     const directoryStamp = readDirectoryStamp(dataDir);
     if (!directoryStamp) return null;
     const cached = feedTokenIndexes.get(dataDir);
-    if (cached?.directoryStamp === directoryStamp) return cached.namespaceByTokenDigest;
+    const nowMs = Date.now();
+    if (
+        cached?.directoryStamp === directoryStamp
+        && (cached.rebuildAfterMs === null || nowMs < cached.rebuildAfterMs)
+    ) {
+        return cached.namespaceByTokenDigest;
+    }
     let entries: string[];
     try {
         entries = readdirSync(dataDir);
@@ -96,12 +121,22 @@ const loadFeedTokenIndex = (dataDir: string): Map<string, string> | null => {
         return null;
     }
     const namespaceByTokenDigest = new Map<string, string>();
+    let hasUnreadableFeedFile = false;
     for (const entry of entries) {
         if (!entry.endsWith(FEED_FILE_SUFFIX)) continue;
-        const record = readFeedFile(join(dataDir, entry));
+        const text = readFeedFileText(join(dataDir, entry));
+        if (text === null) {
+            hasUnreadableFeedFile = true;
+            continue;
+        }
+        const record = parseFeedRecord(text);
         if (record) namespaceByTokenDigest.set(tokenDigest(record.token), entry.slice(0, -FEED_FILE_SUFFIX.length));
     }
-    feedTokenIndexes.set(dataDir, { directoryStamp, namespaceByTokenDigest });
+    feedTokenIndexes.set(dataDir, {
+        directoryStamp,
+        namespaceByTokenDigest,
+        rebuildAfterMs: hasUnreadableFeedFile ? nowMs + UNREADABLE_FEED_REBUILD_INTERVAL_MS : null,
+    });
     return namespaceByTokenDigest;
 };
 
