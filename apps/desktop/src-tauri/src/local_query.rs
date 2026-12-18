@@ -623,7 +623,7 @@ pub(crate) fn local_wall(date: OffsetDateTime) -> Option<PrimitiveDateTime> {
 }
 
 #[cfg(unix)]
-fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
+pub(crate) fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
     let mut local: libc::tm = unsafe { std::mem::zeroed() };
     local.tm_year = date.year() - 1900;
     local.tm_mon = i32::from(u8::from(date.month())) - 1;
@@ -690,7 +690,7 @@ pub(crate) fn local_wall(date: OffsetDateTime) -> Option<PrimitiveDateTime> {
     wall_from_system_time(output)
 }
 #[cfg(windows)]
-fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
+pub(crate) fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
     let input = system_time(date);
     let mut output = unsafe { std::mem::zeroed() };
     if unsafe {

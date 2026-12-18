@@ -1821,12 +1821,7 @@ fn mutate_task_operation(
             let action = action.as_str();
             let now = now_iso();
             if action == "complete" && recurrence_completion_refusal(data, &id, &now).is_some() {
-                if find_task(data, &id).is_some_and(|task| {
-                    task.as_object()
-                        .is_some_and(|task| recurrence_start_needs_catchup(task, &now))
-                }) {
-                    log::info!("Desktop Local API recurrence requires app extra.releaseCheck=v1.3.5/start-only-recurrence outcome=requires-app");
-                }
+                log::info!("Desktop Local API recurrence requires app extra.releaseCheck=v1.4.1/local-api-recurrence-parity outcome=requires-app");
                 return Err(RECURRENCE_REQUIRES_APP.to_string());
             }
             let device_id = writer_id_from_data(data);
@@ -3576,13 +3571,9 @@ fn recurrence_completion_refusal(
     if !should_create_recurring_follow_up("complete", previous_status) {
         return None;
     }
-    if recurrence_rule(task_object).is_none()
-        || (!recurrence_needs_core_engine(task_object)
-            && !recurrence_start_needs_catchup(task_object, completed_at))
-    {
-        return None;
-    }
-    Some(recurrence_app_refusal_response())
+    create_next_recurring_task_for_local_api(task_object, completed_at, previous_status)
+        .err()
+        .map(|_| recurrence_app_refusal_response())
 }
 
 fn recurrence_app_refusal_response() -> ApiResponse {
@@ -4320,7 +4311,12 @@ fn apply_task_action(
                         now,
                         previous_status,
                     )
+                    .map_err(|_| RECURRENCE_REQUIRES_APP.to_string())?
                     .map(|mut next_task| {
+                        log::info!(
+                            "Desktop Local API recurring follow-up created extra.releaseCheck=v1.4.1/local-api-recurrence-parity outcome=created strategy={}",
+                            recurrence_strategy(&previous_task)
+                        );
                         bump_task_revision(&mut next_task, device_id);
                         next_task
                     });
@@ -4424,202 +4420,355 @@ fn recurrence_needs_core_engine(task: &Map<String, Value>) -> bool {
     has_by_day || has_by_month_day || has_rrule
 }
 
-fn recurrence_start_needs_catchup(task: &Map<String, Value>, completed_at: &str) -> bool {
-    if recurrence_strategy(task) == "fluid"
-        || has_non_empty_string(task, "dueDate")
-        || recurrence_count(task)
-            .is_some_and(|count| recurrence_completed_occurrences(task).unwrap_or(0) + 1 >= count)
-    {
-        return false;
+#[derive(Debug)]
+struct RecurrenceNeedsApp;
+
+type RecurrenceResult<T> = Result<T, RecurrenceNeedsApp>;
+
+#[derive(Clone, Copy, PartialEq)]
+enum ScheduleForm {
+    DateOnly,
+    Floating,
+    Instant,
+}
+
+#[derive(Clone, Copy)]
+struct ScheduleValue {
+    form: ScheduleForm,
+    wall: PrimitiveDateTime,
+}
+
+const SCHEDULE_FIELDS: [&str; 3] = ["dueDate", "startTime", "reviewAt"];
+const MAX_CATCH_UP_STEPS: i64 = 100_000;
+
+fn calendar_date(value: &str) -> RecurrenceResult<Date> {
+    let (year, month, day, rest) = parse_iso_prefix(value).ok_or(RecurrenceNeedsApp)?;
+    if !rest.is_empty() {
+        return Err(RecurrenceNeedsApp);
     }
-    let (Some(source), Some(rule)) = (
-        task.get("startTime")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty()),
-        recurrence_rule(task),
-    ) else {
-        return false;
+    date_from_parts(year, month, day)
+}
+
+fn date_from_parts(year: i32, month: u32, day: u32) -> RecurrenceResult<Date> {
+    let month = u8::try_from(month)
+        .ok()
+        .and_then(|month| Month::try_from(month).ok())
+        .ok_or(RecurrenceNeedsApp)?;
+    let day = u8::try_from(day).map_err(|_| RecurrenceNeedsApp)?;
+    Date::from_calendar_date(year, month, day).map_err(|_| RecurrenceNeedsApp)
+}
+
+fn clock_time(value: &str) -> RecurrenceResult<time::Time> {
+    let digits = |text: &str| {
+        (text.len() == 2 && text.bytes().all(|byte| byte.is_ascii_digit()))
+            .then(|| text.parse::<u8>().ok())
+            .flatten()
+            .ok_or(RecurrenceNeedsApp)
     };
-    let Some(next) = next_recurring_iso(
-        source,
-        completed_at,
-        rule,
-        "strict",
-        recurrence_interval(task),
-        recurrence_anchor_day_for_field(task, "startAnchorDay", "startTime"),
-    ) else {
-        return true;
-    };
-    if let Some(until) = recurrence_until(task) {
-        let certainly_ended = if next.len() == 10 && until.len() == 10 {
-            next > until
-        } else if let (Ok(next), Ok(until)) = (
-            OffsetDateTime::parse(&next, &Rfc3339),
-            OffsetDateTime::parse(&until, &Rfc3339),
-        ) {
-            next > until
-        } else {
-            false
-        };
-        if certainly_ended && should_stop_at_until(Some(&next), &until) {
-            return false;
+    let (hour_minute, seconds) = match value.len() {
+        5 => (value, None),
+        8.. => {
+            let (hour_minute, seconds) = value.split_at_checked(5).ok_or(RecurrenceNeedsApp)?;
+            (hour_minute, Some(seconds))
         }
+        _ => return Err(RecurrenceNeedsApp),
+    };
+    let (hour, minute) = hour_minute.split_once(':').ok_or(RecurrenceNeedsApp)?;
+    let (second, millisecond) = match seconds {
+        None => (0, 0),
+        Some(seconds) => {
+            let seconds = seconds.strip_prefix(':').ok_or(RecurrenceNeedsApp)?;
+            let (second, fraction) = seconds.split_once('.').unwrap_or((seconds, ""));
+            if fraction.len() > 3 || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(RecurrenceNeedsApp);
+            }
+            let millisecond = if fraction.is_empty() {
+                0
+            } else {
+                format!("{fraction:0<3}")
+                    .parse::<u16>()
+                    .map_err(|_| RecurrenceNeedsApp)?
+            };
+            (digits(second)?, millisecond)
+        }
+    };
+    time::Time::from_hms_milli(digits(hour)?, digits(minute)?, second, millisecond)
+        .map_err(|_| RecurrenceNeedsApp)
+}
+
+fn parse_schedule_value(raw: &str) -> RecurrenceResult<ScheduleValue> {
+    if raw.len() == 10 {
+        return Ok(ScheduleValue {
+            form: ScheduleForm::DateOnly,
+            wall: calendar_date(raw)?.midnight(),
+        });
     }
-    let Ok(completed) = OffsetDateTime::parse(completed_at, &Rfc3339) else {
-        return true;
-    };
-    if let Ok(next) = OffsetDateTime::parse(&next, &Rfc3339) {
-        return next <= completed;
-    }
-    let Some(completed) = crate::local_query::local_wall(completed) else {
-        return true;
-    };
-    let floating = if next.len() == 16 {
-        format!("{next}:00")
+    let (date, clock) = raw.split_once('T').ok_or(RecurrenceNeedsApp)?;
+    let date = calendar_date(date)?;
+    let offset = if let Some(clock) = clock.strip_suffix('Z') {
+        Some((clock, time::UtcOffset::UTC))
+    } else if clock.len() > 6 && matches!(clock.as_bytes()[clock.len() - 6], b'+' | b'-') {
+        let (clock, offset) = clock.split_at(clock.len() - 6);
+        let sign: i8 = if offset.starts_with('-') { -1 } else { 1 };
+        let (hours, minutes) = offset[1..].split_once(':').ok_or(RecurrenceNeedsApp)?;
+        let hours: i8 = hours.parse().map_err(|_| RecurrenceNeedsApp)?;
+        let minutes: i8 = minutes.parse().map_err(|_| RecurrenceNeedsApp)?;
+        let offset = time::UtcOffset::from_hms(sign * hours, sign * minutes, 0)
+            .map_err(|_| RecurrenceNeedsApp)?;
+        Some((clock, offset))
     } else {
-        next.clone()
+        None
     };
-    let Some(candidate) = crate::local_query::parse_local_date(&floating) else {
-        return true;
-    };
-    if next.len() == 10 {
-        candidate.date() < completed.date()
-    } else {
-        candidate <= completed
+    match offset {
+        Some((clock, offset)) => {
+            let instant = PrimitiveDateTime::new(date, clock_time(clock)?).assume_offset(offset);
+            Ok(ScheduleValue {
+                form: ScheduleForm::Instant,
+                wall: crate::local_query::local_wall(instant).ok_or(RecurrenceNeedsApp)?,
+            })
+        }
+        None => Ok(ScheduleValue {
+            form: ScheduleForm::Floating,
+            wall: PrimitiveDateTime::new(date, clock_time(clock)?),
+        }),
     }
 }
 
-fn recurrence_fluid_needs_core_engine(task: &Map<String, Value>, completed_at: &str) -> bool {
-    if recurrence_strategy(task) != "fluid" {
-        return false;
+fn exact_local_instant(wall: PrimitiveDateTime) -> RecurrenceResult<OffsetDateTime> {
+    let instant = crate::local_query::local_instant(wall).ok_or(RecurrenceNeedsApp)?;
+    let shows_wall =
+        |candidate: OffsetDateTime| crate::local_query::local_wall(candidate) == Some(wall);
+    let ambiguous = [-60_i64, -30, 30, 60].into_iter().any(|minutes| {
+        instant
+            .checked_add(time::Duration::minutes(minutes))
+            .is_some_and(shows_wall)
+    });
+    if !shows_wall(instant) || ambiguous {
+        return Err(RecurrenceNeedsApp);
     }
-    let schedule_fields = ["dueDate", "startTime", "reviewAt"];
-    let present: Vec<&str> = schedule_fields
-        .iter()
-        .copied()
-        .filter(|field| has_non_empty_string(task, field))
-        .collect();
-    if present.len() > 1 {
-        return true;
+    Ok(instant)
+}
+
+impl ScheduleValue {
+    fn written(form: ScheduleForm, wall: PrimitiveDateTime) -> Self {
+        let wall = match form {
+            ScheduleForm::DateOnly => wall.date().midnight(),
+            ScheduleForm::Floating => wall
+                .replace_second(0)
+                .and_then(|wall| wall.replace_nanosecond(0))
+                .unwrap_or(wall),
+            ScheduleForm::Instant => wall,
+        };
+        Self { form, wall }
     }
-    let Some(anchor_field) = present.first().copied() else {
+
+    fn instant(self) -> RecurrenceResult<OffsetDateTime> {
+        exact_local_instant(self.wall)
+    }
+
+    fn to_iso(self) -> RecurrenceResult<String> {
+        let date = self.wall.date();
+        let day = format!(
+            "{:04}-{:02}-{:02}",
+            date.year(),
+            u8::from(date.month()),
+            date.day()
+        );
+        Ok(match self.form {
+            ScheduleForm::DateOnly => day,
+            ScheduleForm::Floating => {
+                self.instant()?;
+                format!("{day}T{:02}:{:02}", self.wall.hour(), self.wall.minute())
+            }
+            ScheduleForm::Instant => {
+                let utc = self.instant()?.to_offset(time::UtcOffset::UTC);
+                format!(
+                    "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+                    utc.year(),
+                    u8::from(utc.month()),
+                    utc.day(),
+                    utc.hour(),
+                    utc.minute(),
+                    utc.second(),
+                    utc.millisecond()
+                )
+            }
+        })
+    }
+
+    fn step(self, rule: &str, steps: i64, anchor_day: u32) -> RecurrenceResult<Self> {
+        let date = self.wall.date();
+        let (year, month, day) = (
+            date.year(),
+            u32::from(u8::from(date.month())),
+            u32::from(date.day()),
+        );
+        let (year, month, day) = match rule {
+            "daily" => add_days(year, month, day, steps),
+            "weekly" => add_days(year, month, day, steps.saturating_mul(7)),
+            "monthly" => add_months(year, month, anchor_day, steps),
+            "yearly" => add_months(year, month, anchor_day, steps.saturating_mul(12)),
+            _ => return Err(RecurrenceNeedsApp),
+        };
+        Ok(Self::written(
+            self.form,
+            PrimitiveDateTime::new(date_from_parts(year, month, day)?, self.wall.time()),
+        ))
+    }
+
+    fn shifted(self, source_anchor: Self, next_anchor: Self) -> RecurrenceResult<Self> {
+        let days = (self.wall.date() - source_anchor.wall.date()).whole_days();
+        let date = next_anchor
+            .wall
+            .date()
+            .checked_add(time::Duration::days(days))
+            .ok_or(RecurrenceNeedsApp)?;
+        Ok(Self::written(
+            self.form,
+            PrimitiveDateTime::new(date, self.wall.time()),
+        ))
+    }
+}
+
+fn schedule_values(
+    task: &Map<String, Value>,
+) -> RecurrenceResult<Vec<(&'static str, ScheduleValue)>> {
+    SCHEDULE_FIELDS
+        .into_iter()
+        .filter_map(|field| match task.get(field) {
+            None | Some(Value::Null) => None,
+            Some(Value::String(raw)) if raw.is_empty() => None,
+            Some(Value::String(raw)) => Some(parse_schedule_value(raw).map(|value| (field, value))),
+            Some(_) => Some(Err(RecurrenceNeedsApp)),
+        })
+        .collect()
+}
+
+fn has_non_integer_recurrence_number(task: &Map<String, Value>) -> bool {
+    let Some(Value::Object(recurrence)) = recurrence_value(task) else {
         return false;
     };
-    let Some(anchor_iso) = task.get(anchor_field).and_then(Value::as_str) else {
-        return false;
+    [
+        "count",
+        "completedOccurrences",
+        "anchorDay",
+        "startAnchorDay",
+        "dueAnchorDay",
+        "reviewAnchorDay",
+    ]
+    .into_iter()
+    .any(|key| {
+        recurrence
+            .get(key)
+            .is_some_and(|value| value.is_number() && value.as_i64().is_none())
+    })
+}
+
+fn next_schedule_for_local_api(
+    task: &Map<String, Value>,
+    completed: OffsetDateTime,
+    completed_at: &str,
+    rule: &str,
+) -> RecurrenceResult<Vec<(&'static str, ScheduleValue)>> {
+    let values = schedule_values(task)?;
+    let completed_wall = crate::local_query::local_wall(completed).ok_or(RecurrenceNeedsApp)?;
+    let Some(&(anchor_field, source)) = values.first() else {
+        let completed_day = ScheduleValue {
+            form: ScheduleForm::DateOnly,
+            wall: calendar_date(completed_at.get(..10).ok_or(RecurrenceNeedsApp)?)?.midnight(),
+        };
+        let day = u32::from(completed_day.wall.day());
+        return Ok(vec![("startTime", completed_day.step(rule, 1, day)?)]);
     };
-    let Ok(completed) = OffsetDateTime::parse(completed_at, &Rfc3339) else {
-        return true;
-    };
-    if let Ok(anchor) = OffsetDateTime::parse(anchor_iso, &Rfc3339) {
-        return anchor > completed;
-    }
-    let Some(completed_local) = crate::local_query::local_wall(completed) else {
-        return true;
-    };
-    let floating = if anchor_iso.len() == 16 {
-        format!("{anchor_iso}:00")
+    let next_anchor = if recurrence_strategy(task) == "fluid" {
+        if source.instant()? > completed {
+            source.step(rule, 1, u32::from(source.wall.day()))?
+        } else {
+            let form = if source.form == ScheduleForm::DateOnly {
+                ScheduleForm::DateOnly
+            } else {
+                ScheduleForm::Instant
+            };
+            ScheduleValue::written(form, completed_wall).step(
+                rule,
+                1,
+                u32::from(completed_wall.day()),
+            )?
+        }
     } else {
-        anchor_iso.to_string()
+        let anchor_day = recurrence_anchor_day_for_field(task, anchor_field)
+            .unwrap_or(u32::from(source.wall.day()));
+        let mut next = source.step(rule, 1, anchor_day)?;
+        let start = values
+            .iter()
+            .find(|(field, _)| *field == "startTime")
+            .map(|(_, value)| *value);
+        if let Some(start) = start.filter(|_| anchor_field != "reviewAt") {
+            let boundary = if anchor_field == "startTime" && source.form == ScheduleForm::DateOnly {
+                exact_local_instant(completed_wall.date().midnight())?
+                    - time::Duration::milliseconds(1)
+            } else {
+                completed
+            };
+            if start.shifted(source, next)?.instant()? <= boundary {
+                let mut steps = 1;
+                while next.instant()? <= boundary {
+                    steps += 1;
+                    if steps > MAX_CATCH_UP_STEPS {
+                        return Err(RecurrenceNeedsApp);
+                    }
+                    next = source.step(rule, steps, anchor_day)?;
+                }
+            }
+        }
+        next
     };
-    let Some(anchor_local) = crate::local_query::parse_local_date(&floating) else {
-        return true;
-    };
-    anchor_local > completed_local
+    values
+        .iter()
+        .map(|&(field, value)| {
+            if field == anchor_field {
+                Ok((field, next_anchor))
+            } else {
+                Ok((field, value.shifted(source, next_anchor)?))
+            }
+        })
+        .collect()
+}
+
+fn passes_until(candidate: ScheduleValue, until: &str) -> RecurrenceResult<bool> {
+    if until.len() == 10 {
+        return Ok(candidate.wall.date() > calendar_date(until)?);
+    }
+    let until = parse_schedule_value(until)?;
+    Ok(candidate.instant()? > until.instant()?)
 }
 
 fn create_next_recurring_task_for_local_api(
     task: &Map<String, Value>,
     completed_at: &str,
     previous_status: &str,
-) -> Option<Map<String, Value>> {
-    let rule = recurrence_rule(task)?;
-    if recurrence_needs_core_engine(task)
-        || recurrence_start_needs_catchup(task, completed_at)
-        || recurrence_fluid_needs_core_engine(task, completed_at)
-    {
-        return None;
+) -> RecurrenceResult<Option<Map<String, Value>>> {
+    if recurrence_value(task).is_none_or(Value::is_null) {
+        return Ok(None);
     }
-    let interval = recurrence_interval(task);
-    let strategy = recurrence_strategy(task);
+    if recurrence_needs_core_engine(task) || has_non_integer_recurrence_number(task) {
+        return Err(RecurrenceNeedsApp);
+    }
+    let Some(rule) = recurrence_rule(task) else {
+        return Ok(None);
+    };
     let completed_occurrences = recurrence_completed_occurrences(task).unwrap_or(0);
-    if let Some(count) = recurrence_count(task) {
-        if completed_occurrences + 1 >= count {
-            return None;
+    if recurrence_count(task).is_some_and(|count| completed_occurrences + 1 >= count) {
+        return Ok(None);
+    }
+    let completed =
+        OffsetDateTime::parse(completed_at, &Rfc3339).map_err(|_| RecurrenceNeedsApp)?;
+    let next_schedule = next_schedule_for_local_api(task, completed, completed_at, rule)?;
+    let next_occurrence_anchor = next_schedule.first().map(|(_, value)| *value);
+    if let (Some(until), Some(candidate)) = (recurrence_until(task), next_occurrence_anchor) {
+        if passes_until(candidate, &until)? {
+            return Ok(None);
         }
-    }
-
-    let strict_anchors = strategy != "fluid";
-    let due_anchor_day = strict_anchors
-        .then(|| recurrence_anchor_day_for_field(task, "dueAnchorDay", "dueDate"))
-        .flatten();
-    let start_anchor_day = strict_anchors
-        .then(|| recurrence_anchor_day_for_field(task, "startAnchorDay", "startTime"))
-        .flatten();
-    let review_anchor_day = strict_anchors
-        .then(|| recurrence_anchor_day_for_field(task, "reviewAnchorDay", "reviewAt"))
-        .flatten();
-    let next_due_date = task
-        .get("dueDate")
-        .and_then(|value| value.as_str())
-        .and_then(|value| {
-            next_recurring_iso(
-                value,
-                completed_at,
-                rule,
-                strategy,
-                interval,
-                due_anchor_day,
-            )
-        });
-    let mut next_start_time = task
-        .get("startTime")
-        .and_then(|value| value.as_str())
-        .and_then(|value| {
-            next_recurring_iso(
-                value,
-                completed_at,
-                rule,
-                strategy,
-                interval,
-                start_anchor_day,
-            )
-        });
-    let next_review_at = task
-        .get("reviewAt")
-        .and_then(|value| value.as_str())
-        .and_then(|value| {
-            next_recurring_iso(
-                value,
-                completed_at,
-                rule,
-                strategy,
-                interval,
-                review_anchor_day,
-            )
-        });
-
-    if next_start_time.is_none() && next_due_date.is_none() && next_review_at.is_none() {
-        let completed_at_date = completed_at.get(..10).unwrap_or(completed_at);
-        next_start_time = next_recurring_iso(
-            completed_at,
-            completed_at_date,
-            rule,
-            "fluid",
-            interval,
-            None,
-        );
-    }
-
-    let next_occurrence_anchor = next_due_date
-        .as_deref()
-        .or(next_start_time.as_deref())
-        .or(next_review_at.as_deref());
-    if recurrence_until(task)
-        .as_deref()
-        .is_some_and(|until| should_stop_at_until(next_occurrence_anchor, until))
-    {
-        return None;
     }
 
     let mut next_task = Map::new();
@@ -4665,14 +4814,8 @@ fn create_next_recurring_task_for_local_api(
             "reminderPolicy",
         ],
     );
-    if let Some(value) = next_start_time {
-        next_task.insert("startTime".to_string(), Value::String(value));
-    }
-    if let Some(value) = next_due_date {
-        next_task.insert("dueDate".to_string(), Value::String(value));
-    }
-    if let Some(value) = next_review_at {
-        next_task.insert("reviewAt".to_string(), Value::String(value));
+    for (field, value) in &next_schedule {
+        next_task.insert((*field).to_string(), Value::String(value.to_iso()?));
     }
     if let Some(recurrence) = next_recurrence_value(task, completed_occurrences + 1, rule) {
         next_task.insert("recurrence".to_string(), recurrence);
@@ -4728,7 +4871,7 @@ fn create_next_recurring_task_for_local_api(
         "updatedAt".to_string(),
         Value::String(completed_at.to_string()),
     );
-    Some(next_task)
+    Ok(Some(next_task))
 }
 
 fn should_create_recurring_follow_up(action: &str, previous_status: &str) -> bool {
@@ -4789,17 +4932,6 @@ fn recurrence_strategy(task: &Map<String, Value>) -> &str {
     }
 }
 
-fn recurrence_interval(task: &Map<String, Value>) -> i64 {
-    match recurrence_value(task) {
-        Some(Value::Object(value)) => value
-            .get("interval")
-            .and_then(|interval| interval.as_i64())
-            .filter(|interval| *interval > 0)
-            .unwrap_or(1),
-        _ => 1,
-    }
-}
-
 fn recurrence_count(task: &Map<String, Value>) -> Option<i64> {
     match recurrence_value(task) {
         Some(Value::Object(value)) => value
@@ -4844,25 +4976,20 @@ fn recurrence_anchor_day_value(task: &Map<String, Value>, key: &str) -> Option<u
     }
 }
 
-fn iso_day(value: &str) -> Option<u32> {
-    parse_iso_prefix(value).map(|(_, _, day, _)| day)
-}
-
 fn recurrence_anchor_owner_field(task: &Map<String, Value>) -> Option<&'static str> {
-    ["dueDate", "startTime", "reviewAt"]
-        .into_iter()
-        .find(|key| {
-            task.get(*key)
-                .and_then(|value| value.as_str())
-                .is_some_and(|value| !value.trim().is_empty())
-        })
+    SCHEDULE_FIELDS.into_iter().find(|key| {
+        task.get(*key)
+            .and_then(|value| value.as_str())
+            .is_some_and(|value| !value.is_empty())
+    })
 }
 
-fn recurrence_anchor_day_for_field(
-    task: &Map<String, Value>,
-    field_anchor_key: &str,
-    field_key: &str,
-) -> Option<u32> {
+fn recurrence_anchor_day_for_field(task: &Map<String, Value>, field_key: &str) -> Option<u32> {
+    let field_anchor_key = match field_key {
+        "dueDate" => "dueAnchorDay",
+        "startTime" => "startAnchorDay",
+        _ => "reviewAnchorDay",
+    };
     recurrence_anchor_day_value(task, field_anchor_key)
         .or_else(|| {
             (recurrence_anchor_owner_field(task) == Some(field_key))
@@ -4872,7 +4999,8 @@ fn recurrence_anchor_day_for_field(
         .or_else(|| {
             task.get(field_key)
                 .and_then(|value| value.as_str())
-                .and_then(iso_day)
+                .and_then(|value| parse_schedule_value(value).ok())
+                .map(|value| u32::from(value.wall.day()))
         })
 }
 
@@ -4882,9 +5010,9 @@ fn next_recurrence_anchor_days(task: &Map<String, Value>, rule: &str) -> Map<Str
         return anchors;
     }
 
-    let start_anchor_day = recurrence_anchor_day_for_field(task, "startAnchorDay", "startTime");
-    let due_anchor_day = recurrence_anchor_day_for_field(task, "dueAnchorDay", "dueDate");
-    let review_anchor_day = recurrence_anchor_day_for_field(task, "reviewAnchorDay", "reviewAt");
+    let start_anchor_day = recurrence_anchor_day_for_field(task, "startTime");
+    let due_anchor_day = recurrence_anchor_day_for_field(task, "dueDate");
+    let review_anchor_day = recurrence_anchor_day_for_field(task, "reviewAt");
     let anchor_day = recurrence_anchor_day_value(task, "anchorDay")
         .or(due_anchor_day)
         .or(start_anchor_day)
@@ -4948,48 +5076,18 @@ fn next_recurrence_value(
     }
 }
 
-fn next_recurring_iso(
-    source_iso: &str,
-    completed_at: &str,
-    rule: &str,
-    strategy: &str,
-    interval: i64,
-    anchor_day: Option<u32>,
-) -> Option<String> {
-    let base_iso = if strategy == "fluid" {
-        completed_at
-    } else {
-        source_iso
-    };
-    let (year, month, day, suffix) = parse_iso_prefix(base_iso)?;
-    let (next_year, next_month, next_day) = match rule {
-        "daily" => add_days(year, month, day, interval),
-        "weekly" => add_days(year, month, day, interval.saturating_mul(7)),
-        "monthly" => add_months(year, month, anchor_day.unwrap_or(day), interval),
-        "yearly" => add_months(
-            year,
-            month,
-            anchor_day.unwrap_or(day),
-            interval.saturating_mul(12),
-        ),
-        _ => return None,
-    };
-    Some(format!(
-        "{next_year:04}-{next_month:02}-{next_day:02}{suffix}"
-    ))
-}
-
 fn parse_iso_prefix(value: &str) -> Option<(i32, u32, u32, &str)> {
-    if value.len() < 10 || &value[4..5] != "-" || &value[7..8] != "-" {
+    let (head, rest) = value.split_at_checked(10)?;
+    if !head.is_ascii() || &head[4..5] != "-" || &head[7..8] != "-" {
         return None;
     }
-    let year = value[0..4].parse::<i32>().ok()?;
-    let month = value[5..7].parse::<u32>().ok()?;
-    let day = value[8..10].parse::<u32>().ok()?;
+    let year = head[0..4].parse::<i32>().ok()?;
+    let month = head[5..7].parse::<u32>().ok()?;
+    let day = head[8..10].parse::<u32>().ok()?;
     if !(1..=12).contains(&month) || day == 0 || day > days_in_month(year, month) {
         return None;
     }
-    Some((year, month, day, &value[10..]))
+    Some((year, month, day, rest))
 }
 
 fn add_days(year: i32, month: u32, day: u32, days: i64) -> (i32, u32, u32) {
@@ -5046,18 +5144,6 @@ fn civil_from_days(days: i64) -> (i32, u32, u32) {
     let month = mp + if mp < 10 { 3 } else { -9 };
     year += if month <= 2 { 1 } else { 0 };
     (year as i32, month as u32, day as u32)
-}
-
-fn should_stop_at_until(next_iso: Option<&str>, until: &str) -> bool {
-    let Some(next_iso) = next_iso else {
-        return false;
-    };
-    if until.len() == 10 {
-        return next_iso
-            .get(0..10)
-            .is_some_and(|next_date| next_date > until);
-    }
-    next_iso > until
 }
 
 fn copy_task_fields(source: &Map<String, Value>, target: &mut Map<String, Value>, keys: &[&str]) {
@@ -12650,26 +12736,87 @@ mod tests {
                 .unwrap_or_else(|| panic!("missing expected snapshot for {name}"));
 
             let actual = comparable_local_api_recurring_task(
-                create_next_recurring_task_for_local_api(task, completed_at, previous_status),
+                create_next_recurring_task_for_local_api(task, completed_at, previous_status)
+                    .ok()
+                    .flatten(),
             );
             assert_eq!(&actual, expected, "{name}");
         }
     }
 
+    #[cfg(unix)]
     #[test]
-    fn local_api_start_catchup_refusal_preserves_source_and_supported_completions() {
+    fn local_api_recurrence_matches_core_matrix_or_refuses_in_each_time_zone() {
+        const MARKER: &str = "MINDWTR_RECURRENCE_MATRIX_TZ_CHILD";
+        let rows: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/fixtures/recurrence-local-api-matrix.json"
+        ))
+        .expect("valid recurrence matrix fixture");
+        let Ok(zone) = std::env::var(MARKER) else {
+            let mut zones: Vec<(&str, &str)> = rows
+                .iter()
+                .map(|row| {
+                    (
+                        row["timeZone"].as_str().unwrap(),
+                        row["posixTimeZone"].as_str().unwrap(),
+                    )
+                })
+                .collect();
+            zones.dedup();
+            assert_eq!(zones.len(), 3);
+            for (zone, posix) in zones {
+                let status = std::process::Command::new(std::env::current_exe().unwrap())
+                    .args([
+                        "local_api::tests::local_api_recurrence_matches_core_matrix_or_refuses_in_each_time_zone",
+                        "--exact",
+                        "--nocapture",
+                    ])
+                    .env(MARKER, zone)
+                    .env("TZ", posix)
+                    .status()
+                    .unwrap();
+                assert!(status.success(), "{zone}");
+            }
+            return;
+        };
+        let mut failures = Vec::new();
+        for row in rows.iter().filter(|row| row["timeZone"] == zone.as_str()) {
+            let name = row["name"].as_str().unwrap();
+            let task = row["task"].as_object().unwrap();
+            let completed_at = row["completedAt"].as_str().unwrap();
+            let previous_status = row["previousStatus"].as_str().unwrap();
+            let refused = recurrence_completion_refusal(
+                &json!({ "tasks": [task] }),
+                task["id"].as_str().unwrap(),
+                completed_at,
+            )
+            .is_some();
+            let actual = comparable_local_api_recurring_task(
+                create_next_recurring_task_for_local_api(task, completed_at, previous_status)
+                    .ok()
+                    .flatten(),
+            );
+            match row["localApi"].as_str() {
+                Some("refuse") if !refused => {
+                    failures.push(format!("{name}: expected a refusal, got {actual}"))
+                }
+                Some("refuse") => {}
+                _ if refused => failures.push(format!("{name}: refused a case core computes")),
+                _ if actual != row["expected"] => {
+                    failures.push(format!("{name}: expected {} got {actual}", row["expected"]))
+                }
+                _ => {}
+            }
+        }
+        assert!(failures.is_empty(), "{zone}:\n{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn local_api_recurrence_refusal_writes_nothing_and_an_ended_series_is_not_refused() {
         let completed = "2026-08-13T12:00:00.000Z";
-        let local_day =
-            crate::local_query::local_wall(OffsetDateTime::parse(completed, &Rfc3339).unwrap())
-                .unwrap()
-                .date()
-                .to_string();
         let base = json!({ "id": "late-start", "title": "Recurring", "status": "next",
-            "startTime": "2000-01-01", "recurrence": "daily", "tags": [], "contexts": [] });
-        assert!(recurrence_start_needs_catchup(
-            base.as_object().unwrap(),
-            completed
-        ));
+            "startTime": "2000-01-01", "recurrence": { "rule": "weekly", "byDay": ["MO"] },
+            "tags": [], "contexts": [] });
         let mut data = json!({ "tasks": [base.clone()] });
         let before = data.clone();
         let result = mutate_task_operation(
@@ -12686,60 +12833,63 @@ mod tests {
         assert!(patch_task_in_data(&mut data, "late-start", patch.as_object().unwrap()).is_err());
         assert_eq!(data, before);
 
-        for (start, needs_app) in [
-            ("2026-08-12T12:00:00.000Z", true),
-            ("2026-08-12T12:00:00.001Z", false),
-            ("2100-01-01", false),
-        ] {
-            let mut task = base.as_object().unwrap().clone();
-            task.insert("startTime".into(), json!(start));
-            assert_eq!(
-                recurrence_start_needs_catchup(&task, completed),
-                needs_app,
-                "{start}"
-            );
-        }
-
-        let (year, month, day, _) = parse_iso_prefix(&local_day).unwrap();
-        let (year, month, day) = add_days(year, month, day, -1);
         let mut task = base.as_object().unwrap().clone();
-        task.insert(
-            "startTime".into(),
-            json!(format!("{year:04}-{month:02}-{day:02}")),
-        );
-        assert!(!recurrence_start_needs_catchup(&task, completed));
-        for update in [
-            json!({ "dueDate": "2000-01-01" }),
-            json!({ "recurrence": { "rule": "daily", "strategy": "fluid" } }),
-            json!({ "recurrence": { "rule": "daily", "count": 1 } }),
-            json!({ "recurrence": { "rule": "daily", "until": "2000-01-01" } }),
-        ] {
-            let mut task = base.as_object().unwrap().clone();
-            task.extend(update.as_object().unwrap().clone());
-            assert!(!recurrence_start_needs_catchup(&task, completed));
-        }
-        task = base.as_object().unwrap().clone();
         task.insert("recurrence".into(), json!({ "rule": "daily", "count": 1 }));
-        assert!(create_next_recurring_task_for_local_api(&task, completed, "next").is_none());
+        assert!(matches!(
+            create_next_recurring_task_for_local_api(&task, completed, "next"),
+            Ok(None)
+        ));
         assert!(recurrence_completion_refusal(
             &json!({ "tasks": [task] }),
             "late-start",
             completed
         )
         .is_none());
-        let mixed_offset = json!({ "id": "late-start", "status": "next",
-            "startTime": "2026-08-10T12:00:00+14:00",
-            "recurrence": { "rule": "daily", "until": "2026-08-11T11:00:00-12:00" } });
-        assert!(recurrence_start_needs_catchup(
-            mixed_offset.as_object().unwrap(),
-            "2026-08-10T23:00:00Z"
-        ));
-        assert!(recurrence_completion_refusal(
-            &json!({ "tasks": [mixed_offset] }),
-            "late-start",
-            "2026-08-10T23:00:00Z"
-        )
-        .is_some());
+    }
+
+    #[test]
+    fn local_api_recurrence_refuses_a_malformed_or_out_of_range_stored_date_without_panicking() {
+        let completed = "2026-12-19T12:00:00.000Z";
+        let cases = [
+            json!({ "dueDate": "2026-12-19T09:0é:00", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "2026-12-19T0é:00", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "202é-12-19T09:00", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "2026-1é-1", "recurrence": { "rule": "daily" } }),
+            json!({ "dueDate": "2026-12-19T09:00", "recurrence": { "rule": "daily", "until": "2026-1é-3" } }),
+            json!({ "dueDate": "9999-12-31T23:30:00.000Z", "recurrence": { "rule": "daily", "strategy": "fluid" } }),
+            json!({ "dueDate": "0001-01-01", "startTime": "9999-12-31", "recurrence": { "rule": "daily" } }),
+        ];
+        for case in cases {
+            let mut task = json!({ "id": "stored", "title": "Recurring", "status": "next",
+                "tags": [], "contexts": [] });
+            task.as_object_mut()
+                .unwrap()
+                .extend(case.as_object().unwrap().clone());
+            let mut data = json!({ "tasks": [task] });
+            let before = data.clone();
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                mutate_task_operation(
+                    &mut data,
+                    &LocalOperation::TaskAction {
+                        id: "stored".to_string(),
+                        action: "complete".to_string(),
+                        condition: None,
+                    },
+                )
+                .map(|_| ())
+            }));
+            assert!(result.is_ok(), "{case} panicked");
+            assert_eq!(
+                result.unwrap().unwrap_err(),
+                RECURRENCE_REQUIRES_APP,
+                "{case}"
+            );
+            assert_eq!(data, before, "{case}");
+            assert!(
+                recurrence_completion_refusal(&before, "stored", completed).is_some(),
+                "{case}"
+            );
+        }
     }
 
     #[test]
@@ -12756,6 +12906,7 @@ mod tests {
                 "2026-10-18T12:00:00Z",
                 "next",
             )
+            .unwrap()
             .unwrap();
             assert_eq!(next["recurrence"]["preserveChecklistOnRepeat"], true);
             assert_eq!(next["checklist"][0]["isCompleted"], mode == "task");
@@ -12763,6 +12914,7 @@ mod tests {
             assert_ne!(next["checklist"][0]["id"], "a");
             let third =
                 create_next_recurring_task_for_local_api(&next, "2026-10-25T12:00:00Z", "next")
+                    .unwrap()
                     .unwrap();
             assert_eq!(third["checklist"][0]["isCompleted"], mode == "task");
             assert_ne!(third["checklist"][0]["id"], next["checklist"][0]["id"]);
@@ -12791,6 +12943,7 @@ mod tests {
             "2026-06-14T12:00:00Z",
             "next",
         )
+        .expect("supported recurrence")
         .expect("next recurring task");
 
         assert_ne!(
@@ -12854,12 +13007,14 @@ mod tests {
             "contexts": []
         });
 
-        assert!(create_next_recurring_task_for_local_api(
-            task.as_object().expect("task object"),
-            "2026-06-14T12:00:00Z",
-            "next",
-        )
-        .is_none());
+        assert!(matches!(
+            create_next_recurring_task_for_local_api(
+                task.as_object().expect("task object"),
+                "2026-06-14T12:00:00Z",
+                "next",
+            ),
+            Ok(None)
+        ));
     }
 
     #[test]

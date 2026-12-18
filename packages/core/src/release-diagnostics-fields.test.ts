@@ -335,6 +335,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'errorName',
     'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed', 'queuedMs',
     'side',
+    'strategy',
 ];
 
 describe('release diagnostics field names', () => {

@@ -1652,7 +1652,7 @@
     "expected": {}
   },
   {
-    "name": "overdue strict start date-only requires app catchup",
+    "name": "overdue strict start date-only catches up",
     "completedAt": "2026-08-13T12:00:00.000Z",
     "previousStatus": "done",
     "task": {
@@ -1679,11 +1679,10 @@
       "isFocusedToday": false,
       "createdAt": "2026-08-13T12:00:00.000Z",
       "updatedAt": "2026-08-13T12:00:00.000Z"
-    },
-    "localApiExpected": null
+    }
   },
   {
-    "name": "overdue strict start datetime requires app catchup",
+    "name": "overdue strict start datetime catches up",
     "completedAt": "2026-08-13T12:00:00.000Z",
     "previousStatus": "done",
     "task": {
@@ -1710,11 +1709,10 @@
       "isFocusedToday": false,
       "createdAt": "2026-08-13T12:00:00.000Z",
       "updatedAt": "2026-08-13T12:00:00.000Z"
-    },
-    "localApiExpected": null
+    }
   },
   {
-    "name": "future-dated fluid due date defers on the local API and advances past the stored due date in core",
+    "name": "future-dated fluid due date advances past the stored due date",
     "completedAt": "2026-11-28T06:22:25.402Z",
     "previousStatus": "next",
     "task": {
@@ -1747,7 +1745,6 @@
       "isFocusedToday": false,
       "createdAt": "2026-11-28T06:22:25.402Z",
       "updatedAt": "2026-11-28T06:22:25.402Z"
-    },
-    "localApiExpected": null
+    }
   }
 ]
