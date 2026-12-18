@@ -48,7 +48,7 @@ import {
   normalizeOptionalTaskTokens,
   taskRecurrenceInputSchema,
 } from './input-validation.js';
-import { createService, type MindwtrService } from './service.js';
+import { createService, type BackendOptionalTool, type MindwtrService } from './service.js';
 import type {
   AddTaskInput,
   TaskGeneratedCreateFields,
@@ -624,6 +624,7 @@ export const registerMindwtrTools = (
   options: { readonlyMessage?: string; localApi?: boolean; logToolCall?: ToolCallLogger } = {},
 ) => {
   const withMcpErrorHandling = createToolErrorHandling(options.logToolCall);
+  const supports = (tool: BackendOptionalTool): boolean => !service.unsupportedTools?.has(tool);
   const withReadonlyMcpErrorHandling = <TInput>(
     scope: string,
     handler: (input: TInput) => Promise<McpToolResponse>,
@@ -680,7 +681,7 @@ export const registerMindwtrTools = (
     }),
   );
 
-  if (!options.localApi) {
+  if (supports('mindwtr_list_view_sections')) {
     server.registerTool(
       'mindwtr_list_view_sections',
       { description: 'List view section IDs, titles and order for Someday, Waiting or Focus. These are separate from project sections. Read-only; create or rename view sections in the app.', inputSchema: listViewSectionsSchema },
@@ -699,7 +700,7 @@ export const registerMindwtrTools = (
     }),
   );
 
-  if (!options.localApi) {
+  if (supports('mindwtr_get_section')) {
     server.registerTool(
       'mindwtr_get_section',
       {
@@ -737,7 +738,7 @@ export const registerMindwtrTools = (
     }),
   );
 
-  if (!options.localApi) {
+  if (supports('mindwtr_get_person')) {
     server.registerTool(
       'mindwtr_get_person',
       {
@@ -830,17 +831,19 @@ export const registerMindwtrTools = (
     }),
   );
 
-  server.registerTool(
-    'mindwtr_restore_task',
-    {
-      description: 'Restore a soft-deleted task in the configured Mindwtr backend.',
-      inputSchema: restoreTaskSchema,
-    },
-    withReadonlyMcpErrorHandling('mindwtr_restore_task', async (input) => {
-      const task = await service.restoreTask(input.id);
-      return taskResponse(task);
-    }),
-  );
+  if (supports('mindwtr_restore_task')) {
+    server.registerTool(
+      'mindwtr_restore_task',
+      {
+        description: 'Restore a soft-deleted task in the configured Mindwtr backend.',
+        inputSchema: restoreTaskSchema,
+      },
+      withReadonlyMcpErrorHandling('mindwtr_restore_task', async (input) => {
+        const task = await service.restoreTask(input.id);
+        return taskResponse(task);
+      }),
+    );
+  }
 
   server.registerTool(
     'mindwtr_add_project',
@@ -880,7 +883,7 @@ export const registerMindwtrTools = (
     }),
   );
 
-  if (!options.localApi) {
+  if (supports('mindwtr_add_section')) {
     server.registerTool(
       'mindwtr_add_section',
       {
@@ -894,7 +897,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_update_section')) {
     server.registerTool(
       'mindwtr_update_section',
       {
@@ -908,7 +911,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_delete_section')) {
     server.registerTool(
       'mindwtr_delete_section',
       {
@@ -934,7 +937,7 @@ export const registerMindwtrTools = (
     }),
   );
 
-  if (!options.localApi) {
+  if (supports('mindwtr_update_area')) {
     server.registerTool(
       'mindwtr_update_area',
       {
@@ -948,7 +951,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_delete_area')) {
     server.registerTool(
       'mindwtr_delete_area',
       {
@@ -962,7 +965,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_add_person')) {
     server.registerTool(
       'mindwtr_add_person',
       {
@@ -976,7 +979,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_update_person')) {
     server.registerTool(
       'mindwtr_update_person',
       {
@@ -990,7 +993,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_rename_person')) {
     server.registerTool(
       'mindwtr_rename_person',
       {
@@ -1004,7 +1007,7 @@ export const registerMindwtrTools = (
     );
   }
 
-  if (!options.localApi) {
+  if (supports('mindwtr_delete_person')) {
     server.registerTool(
       'mindwtr_delete_person',
       {

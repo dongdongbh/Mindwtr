@@ -14,6 +14,7 @@ import type {
   AddPersonInput,
   AddProjectInput,
   AddSectionInput,
+  BackendOptionalTool,
   MindwtrService,
   RenamePersonInput,
   UpdateAreaInput,
@@ -106,6 +107,14 @@ const countLive = (items: SoftDeleted[]): number => items.filter(isLive).length;
 const personWritesUnsupported = (): never => {
   throw new ValidationError('The Mindwtr cloud API does not support person edits yet. Use the local database backend for person changes.');
 };
+
+const CLOUD_UNSUPPORTED_TOOLS: ReadonlySet<BackendOptionalTool> = new Set([
+  'mindwtr_restore_task',
+  'mindwtr_add_person',
+  'mindwtr_update_person',
+  'mindwtr_rename_person',
+  'mindwtr_delete_person',
+]);
 
 export const createCloudService = (options: CloudServiceOptions): MindwtrService => {
   const url = options.url.trim();
@@ -268,6 +277,7 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
   };
 
   return {
+    unsupportedTools: CLOUD_UNSUPPORTED_TOOLS,
     listTasks: async (input) => {
       const data = await readData();
       return evaluateMcpTaskListQuery({

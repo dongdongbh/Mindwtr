@@ -6,7 +6,7 @@ import { ZodObject } from 'zod';
 import { NotFoundError } from './errors.js';
 import { addTaskSchema, logError, parseArgs, parseBooleanFlag, registerMindwtrTools, resolveServerConfig, resolveServerModeFlags, updateTaskSchema } from './index.js';
 import { MAX_TASK_LIST_LIMIT } from './input-validation.js';
-import { createLocalApiService } from './local-api-service.js';
+import { createLocalApiService, LOCAL_API_UNSUPPORTED_TOOLS } from './local-api-service.js';
 import type { Area, Person, Project, Section, Task } from './queries.js';
 import type { MindwtrService } from './service.js';
 
@@ -236,7 +236,7 @@ describe('mcp server index', () => {
   test('Local API discovery excludes unavailable tools and fields and enforces read-only', async () => {
     const { server, tools } = createMockServer();
     let writes = 0;
-    registerMindwtrTools(server, { ...createMockService(), addTask: async () => { writes++; return mockTask(); } }, true, { localApi: true });
+    registerMindwtrTools(server, { ...createMockService(), unsupportedTools: LOCAL_API_UNSUPPORTED_TOOLS, addTask: async () => { writes++; return mockTask(); } }, true, { localApi: true });
     expect(tools.size).toBe(17);
     expect(tools.has('mindwtr_list_areas')).toBe(true);
     expect(tools.has('mindwtr_add_area')).toBe(true);
