@@ -588,6 +588,33 @@ describe('runSharedSyncCycle', () => {
         expect(boardLines(webdav.harness.infos)).toEqual([]);
     });
 
+    it('keeps a project repeat that a restarted 1.3.x app dropped at the same revision, with no upload', async () => {
+        const repeating = {
+            id: 'p-repeat', title: 'Quarterly review', status: 'active', color: '#6B7280', order: 0, tagIds: [],
+            createdAt: STAMP, updatedAt: STAMP, rev: 3, revBy: 'device-a', repeatAfterCount: 2, repeatAfterUnit: 'week',
+        } as Project;
+        const local = { ...createData(), projects: [repeating] };
+        const { harness, io, run } = createHarness({ local, remote: createData(), backend: 'webdav' });
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+
+        const remote = harness.remote as AppData;
+        harness.remote = {
+            ...remote,
+            projects: remote.projects.map(({ repeatAfterCount: _count, repeatAfterUnit: _unit, ...project }) => project as Project),
+        };
+        for (let round = 0; round < 2; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.projects[0]).toMatchObject({ repeatAfterCount: 2, repeatAfterUnit: 'week' });
+            expect(harness.persisted.settings.lastSyncStats?.projects.conflicts).toBe(0);
+        }
+        expect(harness.infos).toContainEqual({
+            message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+            extra: expect.objectContaining({ releaseCheck: 'v1.4.1/older-peer-fields', taskFields: '0', projectFields: '1', settingsFields: '0' }),
+        });
+    });
+
     it('spreads a date and a Focus sort that a 1.4.0 app stripped once a newer device uploads an unrelated change', async () => {
         const gtdStamp = '2026-12-18T10:00:00.000Z';
         const waiting = {

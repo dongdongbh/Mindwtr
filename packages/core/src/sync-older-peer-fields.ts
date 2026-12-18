@@ -1,5 +1,5 @@
 import { canCarryWaitingSince } from './task-status';
-import type { AppData, Task } from './types';
+import type { AppData, Project, Task } from './types';
 
 export type OlderPeerField<T> = {
     field: keyof T & string;
@@ -10,8 +10,23 @@ export const TASK_OLDER_PEER_FIELDS: readonly OlderPeerField<Task>[] = [
     { field: 'waitingSince', keepWhen: (winner) => canCarryWaitingSince(winner.status, winner) },
 ];
 
+export const hasSamePersistedOperationIdentity = (
+    left: { rev?: number; revBy?: string; updatedAt: string },
+    right: { rev?: number; revBy?: string; updatedAt: string },
+): boolean => (
+    (left.rev ?? 0) === (right.rev ?? 0)
+    && (left.revBy ?? '') === (right.revBy ?? '')
+    && left.updatedAt === right.updatedAt
+);
+
+export const PROJECT_OLDER_PEER_FIELDS: readonly OlderPeerField<Project>[] = [
+    { field: 'repeatAfterCount', keepWhen: hasSamePersistedOperationIdentity },
+    { field: 'repeatAfterUnit', keepWhen: hasSamePersistedOperationIdentity },
+];
+
 const OLDER_PEER_FIELDS_BY_ENTITY: Readonly<Record<string, readonly OlderPeerField<never>[]>> = {
     task: TASK_OLDER_PEER_FIELDS,
+    project: PROJECT_OLDER_PEER_FIELDS,
 };
 
 export const olderPeerFieldsFor = <T>(entityType: string): readonly OlderPeerField<T>[] => (
@@ -123,6 +138,7 @@ const withoutSettingsRemoteLacks = (
 export type OlderPeerRemoteForm<T extends AppData> = {
     document: T;
     taskFields: number;
+    projectFields: number;
     settingsFields: number;
 };
 
@@ -130,13 +146,17 @@ export const toOlderPeerRemoteForm = <T extends AppData>(
     document: T,
     remote: AppData | null | undefined,
 ): OlderPeerRemoteForm<T> => {
-    if (!remote) return { document, taskFields: 0, settingsFields: 0 };
+    if (!remote) return { document, taskFields: 0, projectFields: 0, settingsFields: 0 };
     const tasks = withoutFieldsRemoteLacks(TASK_OLDER_PEER_FIELDS, document.tasks, remote.tasks);
+    const projects = withoutFieldsRemoteLacks(PROJECT_OLDER_PEER_FIELDS, document.projects, remote.projects);
     const settings = withoutSettingsRemoteLacks(document.settings, remote.settings);
-    if (tasks.dropped === 0 && settings.dropped === 0) return { document, taskFields: 0, settingsFields: 0 };
+    if (tasks.dropped === 0 && projects.dropped === 0 && settings.dropped === 0) {
+        return { document, taskFields: 0, projectFields: 0, settingsFields: 0 };
+    }
     return {
-        document: { ...document, tasks: tasks.items, settings: settings.settings },
+        document: { ...document, tasks: tasks.items, projects: projects.items, settings: settings.settings },
         taskFields: tasks.dropped,
+        projectFields: projects.dropped,
         settingsFields: settings.dropped,
     };
 };

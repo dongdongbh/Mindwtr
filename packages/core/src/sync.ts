@@ -53,7 +53,12 @@ import {
     compactSectionsForPurgedProjects,
 } from './tombstone-compaction';
 import { hasValidArchiveClock } from './archive-retention';
-import { differsOnlyByOlderPeerFields, keepOlderPeerFields, olderPeerFieldsFor } from './sync-older-peer-fields';
+import {
+    differsOnlyByOlderPeerFields,
+    hasSamePersistedOperationIdentity,
+    keepOlderPeerFields,
+    olderPeerFieldsFor,
+} from './sync-older-peer-fields';
 
 export type {
     ClockSkewDirection,
@@ -322,11 +327,6 @@ const repairTaskRecurrenceSeriesIdentity = (
     };
 };
 
-const hasSamePersistedOperationIdentity = (left: MergeableEntity, right: MergeableEntity): boolean => (
-    (left.rev ?? 0) === (right.rev ?? 0)
-    && (left.revBy ?? '') === (right.revBy ?? '')
-    && left.updatedAt === right.updatedAt
-);
 
 
 const preserveTaskCancellationFromStrippedPeer = (
