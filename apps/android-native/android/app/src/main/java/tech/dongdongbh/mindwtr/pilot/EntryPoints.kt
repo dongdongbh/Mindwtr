@@ -73,6 +73,7 @@ fun Intent.entryInput(): JSONObject? = if (replayedFromRecents(flags)) null else
 
 private fun fileShare(uris: List<Uri>): JSONObject = JSONObject().put("kind", "files")
     .put("uris", JSONArray(uris.take(SharedFileStager.MAX_FILES).map { it.toString() }))
+    .put("skippedFiles", (uris.size - SharedFileStager.MAX_FILES).coerceIn(0, SharedFileStager.MAX_SKIPPED_FILES))
 
 
 class ContentSharedFileSource(private val context: Context) : SharedFileStager.Source {
@@ -198,7 +199,8 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
             val (reply, view) = try {
                 val reply = if (staged == null) runtime.menuRead("entryPoint", entry.input) else runtime.attachmentRequest("prepareSharedFiles",
 
-                    JSONObject().put("requestId", entry.id).put("files", staged).put("text", JSONObject.NULL).put("subject", JSONObject.NULL).toString())
+                    JSONObject().put("requestId", entry.id).put("files", staged).put("text", JSONObject.NULL).put("subject", JSONObject.NULL)
+                        .put("skippedFiles", input.optInt("skippedFiles")).toString())
                 check(reply.getInt("version") == 1) { "Unsupported core contract" }
 
 

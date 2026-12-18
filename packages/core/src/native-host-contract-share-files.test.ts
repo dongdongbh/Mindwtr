@@ -102,6 +102,22 @@ describe('native host contract: prepareSharedFiles', () => {
         expect(none.notice).toMatchObject({ title: 'Share unavailable' });
     });
 
+    it('counts the files past the six-file limit, which the host never staged, in the same skipped notice', async () => {
+        const host = await open(fileHost().host);
+        const six = Array.from({ length: 6 }, (_, n) => staged(`f${n}.pdf`));
+        const over = value(await host.prepareSharedFiles({ requestId: requestId(), files: six, text: null, subject: null, skippedFiles: 3 }));
+        expect(props(over.captureModal!.params).attachments).toHaveLength(6);
+        expect(over.notice).toEqual({ tone: 'warning', title: 'Notice', message: '3 shared file(s) could not be attached (too large, blocked file type, or unreadable).' });
+        const mixed = value(await host.prepareSharedFiles({ requestId: requestId(), files: [staged('a.pdf'), { path: null, name: 'b.pdf', mimeType: null, size: null }], text: null, subject: null, skippedFiles: 2 }));
+        expect(mixed.notice).toMatchObject({ message: '3 shared file(s) could not be attached (too large, blocked file type, or unreadable).' });
+        const none = value(await host.prepareSharedFiles({ requestId: requestId(), files: six, text: null, subject: null, skippedFiles: 0 }));
+        expect(none.notice).toBeNull();
+        expect(Object.keys(over).sort()).toEqual(Object.keys(none).sort());
+        const refused = await Promise.all([-1, 65, 1.5, '2', null].map((skippedFiles) =>
+            host.prepareSharedFiles({ requestId: requestId(), files: six, text: null, subject: null, skippedFiles } as never)));
+        expect(refused.map((result) => (result.ok ? 'ok' : result.error.code))).toEqual(Array(5).fill('INVALID_INPUT'));
+    });
+
     it('takes no files without the host\'s attachment IO, and refuses malformed input', async () => {
         const host = await open(null);
 

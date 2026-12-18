@@ -89,6 +89,8 @@ class SharedFileStager(private val root: File, private val source: Source) {
 
         const val MAX_FILES = 6
 
+        const val MAX_SKIPPED_FILES = 64
+
         const val MAX_BYTES = 50L * 1024 * 1024
         private const val STAGED = "staged.json"
         private val ENTRY_ID = Regex("^[0-9a-f-]{36}$")
