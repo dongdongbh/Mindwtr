@@ -229,9 +229,9 @@ private fun PressRow(label: String, value: String?, divider: Boolean, enabled: B
 
 @Composable
 private fun ToggleRow(model: InboxViewModel, toggle: JSONObject, divider: Boolean, enabled: Boolean = true,
-                      props: RnSwitchProps = LocalTheme.current.settingsSwitch, write: (JSONObject) -> Unit) {
+                      props: RnSwitchProps = LocalTheme.current.settingsSwitch, modifier: Modifier = Modifier, write: (JSONObject) -> Unit) {
     val label = toggle.getString("label")
-    SettingRow(label, toggle.menuText("description"), divider) {
+    SettingRow(label, toggle.menuText("description"), divider, modifier) {
         RnSwitch(toggle.getBoolean("value"), enabled && model.failedAction == null, label, props) { write(toggle.getJSONObject("edit")) }
     }
 }
@@ -1009,6 +1009,9 @@ private fun GtdHub(model: InboxViewModel, hub: JSONObject) = with(model.menu.set
         SettingRow(features.getString("label"), features.getString("description"))
         ToggleRow(model, hub.getJSONObject("pomodoro"), true, write = { gtd(it) })
         hub.optJSONObject("pomodoroSettings")?.let { NavRow(model, it) }
+        hub.optJSONObject("matrix")?.let { matrix ->
+            ToggleRow(model, matrix, true, modifier = Modifier.testTag("settings-gtd-feature-matrix"), write = { gtd(it) })
+        }
     }
     Card(top = 12) {
         val time = hub.getJSONObject("defaultScheduleTime")

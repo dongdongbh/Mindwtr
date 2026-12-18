@@ -262,6 +262,8 @@ class EditorModel(val source: String) {
     val fields = EditorFields(reply.getJSONObject("fields"))
 
     val displayValues: Map<String, RowValue> = readRowValues(reply.optJSONObject("displayValues"))
+    val priorityChoices: Map<String, Pair<String, String>> = reply.optJSONArray("priorityChoices")?.objects().orEmpty()
+        .associate { it.getString("value") to (it.getString("label") to if (it.isNull("hint")) "" else it.getString("hint")) }
 
 
     fun edited(model: JSONObject, field: JSONObject?) = of(model, content, field)
@@ -1944,8 +1946,14 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                             )
                             editor.view.priorities.forEach {
                                 val active = priorityValue == it
+                                val (choiceLabel, choiceHint) = editor.view.priorityChoices[it] ?: (t("priority.$it") to "")
                                 DropdownMenuItem(
-                                    text = { Text(t("priority.$it"), style = rnText(14, if (active) 600 else 400), color = c.text) },
+                                    text = {
+                                        Column {
+                                            Text(choiceLabel, style = rnText(14, if (active) 600 else 400), color = c.text)
+                                            if (choiceHint.isNotEmpty()) Text(choiceHint, style = rnText(12, 400), color = c.secondaryText)
+                                        }
+                                    },
                                     leadingIcon = { Icon(Lucide.Flag, null, tint = theme.priority(it) ?: c.text, modifier = Modifier.size(15.dp)) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
                                     onClick = { onMenuOpen(false); editFields(mapOf("priority" to it)) },

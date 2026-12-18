@@ -794,6 +794,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private fun addRows(runtime: CoreHost, id: String, model: JSONObject) {
         val hydrated = runtime.editTaskDraft(id, model.getJSONObject("draft").toString(), "")
         model.put("displayValues", hydrated.optJSONObject("displayValues"))
+        model.put("priorityChoices", hydrated.optJSONArray("priorityChoices"))
         hydrated.getJSONObject("layout").optJSONArray("mainFields")?.let { model.getJSONObject("layout").put("mainFields", it) }
     }
 
