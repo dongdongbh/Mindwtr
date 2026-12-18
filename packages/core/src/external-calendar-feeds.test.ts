@@ -217,6 +217,27 @@ describe('external calendar feeds behind the host ports', () => {
         expect(result.events.map((event) => event.title)).toEqual(['Planning']);
     });
 
+    it('loads a feed that is not valid UTF-8, as the phone engines decode strictly by default', async () => {
+        const Platform = globalThis.TextDecoder;
+        class StrictByDefault extends Platform {
+            constructor(label?: string, options?: TextDecoderOptions) { super(label, { ...options, fatal: options?.fatal !== false }); }
+        }
+        vi.stubGlobal('TextDecoder', StrictByDefault);
+        try {
+            const latin1 = Uint8Array.from(ics([['cafe', '20260910T090000Z', 'Caf\u00e9']]), (char) => char.charCodeAt(0));
+            const { feeds } = device({
+                storage: { [EXTERNAL_CALENDARS_KEY]: JSON.stringify([feed('latin', 'https://example.com/latin.ics')]) },
+                feeds: { 'https://example.com/latin.ics': new Response(latin1) },
+            });
+            const failed: string[] = [];
+            const result = await feeds.fetchExternalCalendarEvents(...SEPT, { onFeedError: (calendarId) => { failed.push(calendarId); } });
+            expect(failed).toEqual([]);
+            expect(result.events.map((event) => event.title)).toEqual(['Caf\uFFFD']);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it('gives up on a feed after 15 s without failing the others', async () => {
         vi.useFakeTimers();
         const { feeds } = device({
