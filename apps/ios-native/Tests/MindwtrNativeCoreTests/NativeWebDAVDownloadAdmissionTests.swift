@@ -180,23 +180,35 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
     }
 
     private func hash(_ bytes: Data) -> String { SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() }
-    private func assertRefused(_ result: [String: Any], limit: Int, mayHashLocal: Bool = false, provider: String = "webdav",
-                               file: StaticString = #filePath, line: UInt = #line) throws {
-        XCTAssertEqual(result["admitted"] as? Bool, false, file: file, line: line)
-        XCTAssertEqual(result["name"] as? String, "TypeError", file: file, line: line)
-        XCTAssertEqual(result["code"] as? String, "response-too-large", file: file, line: line)
-        XCTAssertEqual(result["limitBytes"] as? Int, limit, file: file, line: line)
-        XCTAssertEqual(result["message"] as? String, "Response exceeds the \(limit) byte download limit", file: file, line: line)
+    private func assertSkippedOverLimitKeepingRow(_ result: [String: Any], fileHash: String, localMissing: Bool, pending: Bool = false,
+                                                  mayHashLocal: Bool = false, provider: String = "webdav",
+                                                  file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(result["admitted"] as? Bool, true, file: file, line: line)
+        XCTAssertNil(result["code"], file: file, line: line)
         XCTAssertEqual(result["inputUnchanged"] as? Bool, true, file: file, line: line)
-        XCTAssertNil(result["result"], file: file, line: line)
+        if localMissing {
+            let synced = try XCTUnwrap(result["result"] as? [String: Any], file: file, line: line)
+            let tasks = try XCTUnwrap(synced["tasks"] as? [[String: Any]], file: file, line: line)
+            let attachments = try XCTUnwrap(tasks.first?["attachments"] as? [[String: Any]], file: file, line: line)
+            let row = try XCTUnwrap(attachments.first, file: file, line: line)
+            XCTAssertEqual(row["id"] as? String, attachmentID, file: file, line: line)
+            XCTAssertEqual(row["uri"] as? String, source.absoluteString, file: file, line: line)
+            XCTAssertEqual(row["cloudKey"] as? String, "attachments/" + attachmentID + ".bin", file: file, line: line)
+            XCTAssertEqual(row["fileHash"] as? String, fileHash, file: file, line: line)
+            XCTAssertEqual(row["localStatus"] as? String, "missing", file: file, line: line)
+            XCTAssertEqual(row["pendingContentUpload"] as? Bool, pending ? true : nil, file: file, line: line)
+            XCTAssertNil(row["deletedAt"], file: file, line: line)
+        } else {
+            XCTAssertEqual(result["result"] as? Bool, false, file: file, line: line)
+        }
         let ops = try XCTUnwrap(result["ops"] as? [String: Int], file: file, line: line)
         for op in ["copy", "readBytes", "readBytesRange", "writeBytes", "move", "installer", "aesGcmOpen", "sha256"] {
-            XCTAssertEqual(ops[op] ?? 0, 0, "Refused bytes cannot reach " + op, file: file, line: line)
+            XCTAssertEqual(ops[op] ?? 0, 0, "Bytes over the limit cannot reach " + op, file: file, line: line)
         }
         if !mayHashLocal { XCTAssertEqual(ops["sha256File"] ?? 0, 0, file: file, line: line) }
         let marker = provider == "selfhosted"
-            ? ["releaseCheck": "v1.3.5/cloud-host-response-limit", "operation": "response", "outcome": "refused"]
-            : ["releaseCheck": "v1.3.5/webdav-host-download-limit", "operation": "download", "outcome": "refused"]
+            ? ["releaseCheck": "v1.3.5/cloud-host-response-limit", "operation": "download", "outcome": "blocked"]
+            : ["releaseCheck": "v1.3.5/webdav-host-download-limit", "operation": "download", "outcome": "blocked"]
         XCTAssertEqual(result["warnings"] as? [[String: String]], [marker], file: file, line: line)
         XCTAssertEqual(result["kv"] as? String, "undefined", file: file, line: line)
     }
@@ -227,8 +239,8 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
             let count = state.recorded.filter { $0 == "GET" }.count
             let managedBefore = try FileManager.default.contentsOfDirectory(atPath: managed.path)
             let cacheBefore = try FileManager.default.contentsOfDirectory(atPath: cache.path)
-            try assertRefused(await probe(value), limit: 4, provider: "selfhosted")
-            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "Candidate cap refusal is not retried")
+            try assertSkippedOverLimitKeepingRow(await probe(value), fileHash: hash(bytes), localMissing: true, provider: "selfhosted")
+            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "A candidate over the limit is not retried in the same pass")
             XCTAssertEqual(try rows(), before); XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path), managedBefore)
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path), cacheBefore)
@@ -245,10 +257,10 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
             let value = try host(plans: [plan(winner, provider: "selfhosted", activationProbe: false)], bytes: bytes, headers: headers)
             try await start(value); let count = state.recorded.filter { $0 == "GET" }.count
             let result = try await probe(value)
-            try assertRefused(result, limit: 4, mayHashLocal: true, provider: "selfhosted")
+            try assertSkippedOverLimitKeepingRow(result, fileHash: hash(bytes), localMissing: false, mayHashLocal: true, provider: "selfhosted")
             let ops = try XCTUnwrap(result["ops"] as? [String: Int])
             XCTAssertGreaterThan(ops["sha256File"] ?? 0, 0, "Local generation is proved before winner GET")
-            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "Winner cap refusal is not retried")
+            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "A winner over the limit is not retried in the same pass")
             XCTAssertEqual(try rows(), before); XCTAssertEqual(try inode(source), originalInode)
             XCTAssertEqual(try Data(contentsOf: source), local)
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path), managedBefore)
@@ -257,7 +269,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
         }
         let cold = try host(plans: [plan(winner, provider: "selfhosted", activationProbe: false)], bytes: bytes, headers: ["Content-Length": "5"])
         try await start(cold); let count = state.recorded.filter { $0 == "GET" }.count
-        try assertRefused(await probe(cold), limit: 4, mayHashLocal: true, provider: "selfhosted")
+        try assertSkippedOverLimitKeepingRow(await probe(cold), fileHash: hash(bytes), localMissing: false, mayHashLocal: true, provider: "selfhosted")
         XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1)
         XCTAssertEqual(try rows(), before); XCTAssertEqual(try inode(source), originalInode); XCTAssertEqual(try Data(contentsOf: source), local)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path), managedBefore)
@@ -282,7 +294,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
         let markers = log.split(separator: "\n").filter { $0.contains("v1.3.5/cloud-host-response-limit") }
         XCTAssertEqual(markers.count, 7)
         for marker in markers {
-            XCTAssertEqual(try object(String(marker))["context"] as? [String: String], ["releaseCheck": "v1.3.5/cloud-host-response-limit", "operation": "response", "outcome": "refused"])
+            XCTAssertEqual(try object(String(marker))["context"] as? [String: String], ["releaseCheck": "v1.3.5/cloud-host-response-limit", "operation": "download", "outcome": "blocked"])
         }
         XCTAssertFalse(log.contains(hostname)); XCTAssertFalse(log.contains(source.absoluteString))
         XCTAssertFalse(log.contains("Synthetic private download.bin")); XCTAssertFalse(log.contains("synthetic-fixture-token-395"))
@@ -299,22 +311,24 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
             let count = state.recorded.filter { $0 == "GET" }.count
             let managedBefore = try FileManager.default.contentsOfDirectory(atPath: managed.path)
             let cacheBefore = try FileManager.default.contentsOfDirectory(atPath: cache.path)
-            try assertRefused(await probe(value), limit: 4)
-            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "A coded cap refusal is not retried")
+            try assertSkippedOverLimitKeepingRow(await probe(value), fileHash: hash(bytes), localMissing: true, pending: index != 0)
+            XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, count + 1, "A download over the limit is not retried in the same pass")
             XCTAssertEqual(try rows(), before); XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path), managedBefore)
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path), cacheBefore)
             await value.close()
         }
         let cold = try host(plans: [plan(pending)], bytes: bytes, headers: ["Content-Length": "5"])
-        try await start(cold); try assertRefused(await probe(cold), limit: 4)
+        try await start(cold); let coldCount = state.recorded.filter { $0 == "GET" }.count
+        try assertSkippedOverLimitKeepingRow(await probe(cold), fileHash: hash(bytes), localMissing: true, pending: true)
+        XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, coldCount + 1, "A cold start makes one bounded attempt")
         XCTAssertEqual(try rows(), before); XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
         XCTAssertFalse(state.recorded.contains("PUT")); XCTAssertFalse(state.recorded.contains("MKCOL")); await cold.close()
         let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
         let markers = log.split(separator: "\n").filter { $0.contains("v1.3.5/webdav-host-download-limit") }
         XCTAssertEqual(markers.count, 4)
         for marker in markers {
-            XCTAssertEqual(try object(String(marker))["context"] as? [String: String], ["releaseCheck": "v1.3.5/webdav-host-download-limit", "operation": "download", "outcome": "refused"])
+            XCTAssertEqual(try object(String(marker))["context"] as? [String: String], ["releaseCheck": "v1.3.5/webdav-host-download-limit", "operation": "download", "outcome": "blocked"])
         }
         XCTAssertFalse(log.contains(hostname)); XCTAssertFalse(log.contains(source.absoluteString))
         XCTAssertFalse(log.contains("Synthetic private download.bin")); XCTAssertFalse(log.contains("synthetic-not-a-credential"))
@@ -327,7 +341,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
         let originalInode = try inode(source)
         let value = try host(plans: [plan(selected)], bytes: remoteBytes, headers: ["Content-Length": "5"])
         try await start(value); let before = try rows(), cacheBefore = try FileManager.default.contentsOfDirectory(atPath: cache.path)
-        let result = try await probe(value); try assertRefused(result, limit: 4, mayHashLocal: true)
+        let result = try await probe(value); try assertSkippedOverLimitKeepingRow(result, fileHash: hash(remoteBytes), localMissing: false, mayHashLocal: true)
         let ops = try XCTUnwrap(result["ops"] as? [String: Int]); XCTAssertGreaterThan(ops["sha256File"] ?? 0, 0, "The existing generation is proved before GET")
         XCTAssertEqual(state.recorded.filter { $0 == "GET" }.count, 1)
         XCTAssertEqual(try rows(), before); XCTAssertEqual(try inode(source), originalInode); XCTAssertEqual(try Data(contentsOf: source), local)
@@ -357,7 +371,7 @@ final class NativeWebDAVDownloadAdmissionTests: XCTestCase {
         try await seed(selected)
         let refused = try host(plans: [plan(selected, encrypted: true)], limit: wire.count - 1, bytes: wire, headers: ["Content-Length": String(wire.count)])
         try await start(refused); let before = try rows()
-        try assertRefused(await probe(refused), limit: wire.count - 1)
+        try assertSkippedOverLimitKeepingRow(await probe(refused), fileHash: hash(plain), localMissing: true, pending: true)
         XCTAssertEqual(try rows(), before); XCTAssertFalse(FileManager.default.fileExists(atPath: source.path)); await refused.close()
         let exact = try host(plans: [plan(selected, encrypted: true)], limit: wire.count, bytes: wire, headers: ["Content-Length": String(wire.count)])
         try await start(exact); try assertInstalled(await probe(exact), bytes: plain, encrypted: true)
