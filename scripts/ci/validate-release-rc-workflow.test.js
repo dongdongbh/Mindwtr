@@ -661,7 +661,14 @@ test("Android releases build only the native app, signed by the expected keys", 
   expect(uploads.map((step) => step.with.name)).toEqual(["android-aab-build", "release-android"]);
   expect(android.jobs.publish.steps.find((step) => step.name === "Download Android AAB artifact").run).toContain("-n android-aab-build");
 
-  expect(Object.keys(foss.jobs)).toEqual(["android-foss-native"]);
+  expect(Object.keys(foss.jobs)).toEqual(["boot-gates", "android-foss-native"]);
+  expect(foss.jobs["android-foss-native"].needs).toBe("boot-gates");
+  const gates = ["node apps/android-native/scripts/build-bundle.mjs", "node apps/android-native/scripts/check-boot-gates.mjs"];
+  for (const steps of [foss.jobs["boot-gates"].steps, android.jobs["build-native"].steps]) {
+    const runs = steps.map((step) => step.run ?? "");
+    expect(runs.filter((run) => gates.includes(run))).toEqual(gates);
+    expect(runs.indexOf("bun install --frozen-lockfile")).toBeLessThan(runs.indexOf(gates[0]));
+  }
   expect(foss.on.workflow_call.inputs.android_client).toBeUndefined();
   expect(foss.on.workflow_dispatch.inputs.android_client).toBeUndefined();
   expect(foss.jobs["android-foss-native"].env.EXPECTED_SIGNER_SHA256).toBe("${{ github.repository == 'dongdongbh/Mindwtr' && '1a3e0ab42178306c36534cee2ef3b888756c6e43f0d19de67f7b55246c473df5' || vars.FOSS_EXPECTED_SIGNER_SHA256 }}");
