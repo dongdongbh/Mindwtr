@@ -31,7 +31,6 @@ import {
     planAppDataTaskUpdate,
     planAreaColorChange,
     planSectionMoveToProject,
-    repairMergedSyncReferences,
     resolveCaptureStatusForStart,
     resolveTaskFocusCreation,
     resolveWaitingSince,
@@ -116,6 +115,13 @@ import {
     writeCloudData,
 } from './server-data-cache';
 import { createRateLimiter } from './server-rate-limit';
+import {
+    changeCloudDocument,
+    finalizeCloudDataForWrite,
+    finalizeWith,
+    FINALIZE_REJECT_INVALID_REST_WRITE,
+    type FinalizeCloudDataForWriteOptions,
+} from './server-document-change';
 import {
     canonicalCloudRoute,
     namespaceExists,
@@ -354,34 +360,6 @@ function parseBooleanQueryParam(searchParams: URLSearchParams, name: string): bo
     return { error: `Invalid ${name}` };
 }
 
-type FinalizeCloudDataForWriteOptions = {
-    rejectInvalidBeforeRepair?: boolean;
-};
-
-const FINALIZE_REJECT_INVALID_REST_WRITE: FinalizeCloudDataForWriteOptions = {
-    rejectInvalidBeforeRepair: true,
-};
-
-function finalizeCloudDataForWrite(
-    data: AppData,
-    nowIso: string,
-    options: FinalizeCloudDataForWriteOptions = {},
-): AppData | { error: Response } {
-    if (options.rejectInvalidBeforeRepair) {
-        const initialValidation = validateAppData(data);
-        if (!initialValidation.ok) {
-            return { error: errorResponse(initialValidation.error, 400) };
-        }
-    }
-    const repaired = repairMergedSyncReferences(data, nowIso);
-    const validated = validateAppData(repaired);
-    if (!validated.ok) {
-        return { error: errorResponse(validated.error, 400) };
-    }
-    return repaired;
-}
-
-
 type CloudEntity = {
     id: string;
     deletedAt?: string;
@@ -517,28 +495,22 @@ const handleEntityRoute = async <T extends CloudEntity>(
         const bodyResult = await readEntityObjectBody(req, context.maxBodyBytes, context.signal);
         if (!bodyResult.ok) return bodyResult.response;
 
-        return await context.withWriteLock(context.key, async () => {
-            throwIfRequestAborted(context.signal);
-            const dataResult = loadAppDataOrError(context.filePath);
-            if ('error' in dataResult) return dataResult.error;
-            const data = dataResult;
-            const nowIso = new Date().toISOString();
+        return await changeCloudDocument(context, finalizeWith(route.finalizeOptions), (data, nowIso) => {
             const entity = route.createEntity(bodyResult.body, data, nowIso);
-            if (isResponse(entity)) return entity;
+            if (isResponse(entity)) return { kind: 'refuse', response: entity };
             getEntityCollection(data, route).push(entity);
-            const finalized = finalizeCloudDataForWrite(data, nowIso, route.finalizeOptions);
-            if ('error' in finalized) return finalized.error;
-            throwIfRequestAborted(context.signal);
-            writeCloudData(context.filePath, finalized, {
-                assertStorageRoot: context.assertStorageRoot,
-            });
-            if (route.path === '/v1/tasks') {
-                logInfo('Cloud quick-add capture saved', {
-                    releaseCheck: 'v1.3.2/cloud-quick-add-capture',
-                });
-            }
-            const savedEntity = getEntityCollection(finalized, route).find((item) => item.id === entity.id) ?? entity;
-            return jsonResponse({ [route.itemKey]: savedEntity }, { status: 201 });
+            return {
+                kind: 'write',
+                afterDurableWrite: route.path === '/v1/tasks'
+                    ? () => logInfo('Cloud quick-add capture saved', {
+                        releaseCheck: 'v1.3.2/cloud-quick-add-capture',
+                    })
+                    : undefined,
+                respond: (finalized) => {
+                    const savedEntity = getEntityCollection(finalized, route).find((item) => item.id === entity.id) ?? entity;
+                    return jsonResponse({ [route.itemKey]: savedEntity }, { status: 201 });
+                },
+            };
         });
     }
 
@@ -561,53 +533,41 @@ const handleEntityRoute = async <T extends CloudEntity>(
         const bodyResult = await readEntityObjectBody(req, context.maxBodyBytes, context.signal);
         if (!bodyResult.ok) return bodyResult.response;
 
-        return await context.withWriteLock(context.key, async () => {
-            throwIfRequestAborted(context.signal);
-            const dataResult = loadAppDataOrError(context.filePath);
-            if ('error' in dataResult) return dataResult.error;
-            const data = dataResult;
+        return await changeCloudDocument(context, finalizeWith(route.finalizeOptions), (data, nowIso) => {
             const collection = getEntityCollection(data, route);
             const idx = collection.findIndex((item) => (
                 item.id === entityId
                 && (!item.deletedAt || route.canPatchDeletedEntity?.(bodyResult.body))
             ));
-            if (idx < 0) return errorResponse(`${route.label} not found`, 404);
+            if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
             const ifMatch = req.headers.get('if-match');
             if (ifMatch !== null && !ifMatchAccepts(ifMatch, buildEntityEtag(route, collection[idx]))) {
-                return errorResponse('Entity changed; refresh and retry', 412);
+                return { kind: 'refuse', response: errorResponse('Entity changed; refresh and retry', 412) };
             }
-            const nowIso = new Date().toISOString();
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
-            if (isResponse(patchResult)) return patchResult;
+            if (isResponse(patchResult)) return { kind: 'refuse', response: patchResult };
             const wrappedPatchResult = isWrappedEntityPatchResult<T>(patchResult);
             if (wrappedPatchResult && patchResult.unchanged) {
                 logEmptyTaskWriteSkipped('patch');
-                return entityJsonResponse(route, collection[idx]);
+                return { kind: 'unchanged', response: entityJsonResponse(route, collection[idx]) };
             }
-            const updated = wrappedPatchResult ? patchResult.entity : patchResult as T;
-            collection[idx] = updated;
-            const finalized = finalizeCloudDataForWrite(data, nowIso, route.finalizeOptions);
-            if ('error' in finalized) return finalized.error;
-            throwIfRequestAborted(context.signal);
-            writeCloudData(context.filePath, finalized, {
-                assertStorageRoot: context.assertStorageRoot,
-            });
-            if (wrappedPatchResult) patchResult.afterDurableWrite?.();
-            const entity = getEntityCollection(finalized, route).find((item) => item.id === entityId);
-            return entityJsonResponse(route, entity!);
+            collection[idx] = wrappedPatchResult ? patchResult.entity : patchResult as T;
+            return {
+                kind: 'write',
+                afterDurableWrite: wrappedPatchResult ? patchResult.afterDurableWrite : undefined,
+                respond: (finalized) => entityJsonResponse(
+                    route,
+                    getEntityCollection(finalized, route).find((item) => item.id === entityId)!,
+                ),
+            };
         });
     }
 
     if (req.method === 'DELETE') {
-        return await context.withWriteLock(context.key, async () => {
-            throwIfRequestAborted(context.signal);
-            const dataResult = loadAppDataOrError(context.filePath);
-            if ('error' in dataResult) return dataResult.error;
-            const data = dataResult;
+        return await changeCloudDocument(context, finalizeWith(route.finalizeOptions), (data, nowIso) => {
             const collection = getEntityCollection(data, route);
             const idx = collection.findIndex((item) => item.id === entityId && !item.deletedAt);
-            if (idx < 0) return errorResponse(`${route.label} not found`, 404);
-            const nowIso = new Date().toISOString();
+            if (idx < 0) return { kind: 'refuse', response: errorResponse(`${route.label} not found`, 404) };
             const existing = collection[idx];
             collection[idx] = {
                 ...existing,
@@ -616,13 +576,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };
-            const finalized = finalizeCloudDataForWrite(data, nowIso, route.finalizeOptions);
-            if ('error' in finalized) return finalized.error;
-            throwIfRequestAborted(context.signal);
-            writeCloudData(context.filePath, finalized, {
-                assertStorageRoot: context.assertStorageRoot,
-            });
-            return jsonResponse({ ok: true });
+            return { kind: 'write', respond: () => jsonResponse({ ok: true }) };
         });
     }
 
@@ -1564,12 +1518,13 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                             const action = actionMatch[2];
                             const status: TaskStatus = action === 'archive' ? 'archived' : 'done';
 
-                            return await withRequestWriteLock(ctx.key, async () => {
-                                throwIfRequestAborted(requestAbortController.signal);
-                                const dataResult = loadAppDataOrError(ctx.filePath);
-                                if ('error' in dataResult) return dataResult.error;
-                                const data = dataResult;
-                                const nowIso = new Date().toISOString();
+                            return await changeCloudDocument({
+                                key: ctx.key,
+                                filePath: ctx.filePath,
+                                signal: requestAbortController.signal,
+                                assertStorageRoot,
+                                withWriteLock: withRequestWriteLock,
+                            }, finalizeWith(FINALIZE_REJECT_INVALID_REST_WRITE), (data, nowIso) => {
                                 const planned = planAppDataTaskUpdate({
                                     data,
                                     taskId,
@@ -1579,29 +1534,35 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                     now: new Date(),
                                 });
                                 if (!planned.ok) {
-                                    return errorResponse(
-                                        planned.error,
-                                        planned.code === 'not_found'
-                                            ? 404
-                                            : planned.code === 'focus_limit_refused'
-                                                ? 409
-                                                : 400,
-                                    );
+                                    return {
+                                        kind: 'refuse',
+                                        response: errorResponse(
+                                            planned.error,
+                                            planned.code === 'not_found'
+                                                ? 404
+                                                : planned.code === 'focus_limit_refused'
+                                                    ? 409
+                                                    : 400,
+                                        ),
+                                    };
                                 }
                                 if (planned.unchanged) {
                                     logEmptyTaskWriteSkipped(action);
-                                    return jsonResponse({ task: data.tasks.find((item) => item.id === taskId) });
+                                    return {
+                                        kind: 'unchanged',
+                                        response: jsonResponse({ task: data.tasks.find((item) => item.id === taskId) }),
+                                    };
                                 }
                                 data.tasks = planned.data.tasks;
                                 data.projects = planned.data.projects;
                                 data.sections = planned.data.sections;
                                 data.settings = planned.data.settings;
-                                const finalized = finalizeCloudDataForWrite(data, nowIso, FINALIZE_REJECT_INVALID_REST_WRITE);
-                                if ('error' in finalized) return finalized.error;
-                                const finalizedTask = finalized.tasks.find((item) => item.id === planned.updatedTask.id) || planned.updatedTask;
-                                throwIfRequestAborted(requestAbortController.signal);
-                                writeCloudData(ctx.filePath, finalized, { assertStorageRoot });
-                                return jsonResponse({ task: finalizedTask });
+                                return {
+                                    kind: 'write',
+                                    respond: (finalized) => jsonResponse({
+                                        task: finalized.tasks.find((item) => item.id === planned.updatedTask.id) || planned.updatedTask,
+                                    }),
+                                };
                             });
                         }
 
@@ -1672,12 +1633,13 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                             maxTextBytes: maxBodyBytes,
                             abortSignal: requestAbortController.signal,
                             assertStorageRoot,
-                            withWriteLock: withRequestWriteLock,
-                            finalizeForWrite: (data, captureNowIso) => finalizeCloudDataForWrite(
-                                data,
-                                captureNowIso,
-                                FINALIZE_REJECT_INVALID_REST_WRITE,
-                            ),
+                            changeDocument: (plan, finalizeNowIso) => changeCloudDocument({
+                                key: ctx.key,
+                                filePath: ctx.filePath,
+                                signal: requestAbortController.signal,
+                                assertStorageRoot,
+                                withWriteLock: withRequestWriteLock,
+                            }, (data) => finalizeCloudDataForWrite(data, finalizeNowIso, FINALIZE_REJECT_INVALID_REST_WRITE), plan),
                         })
                     ), requestAbortController.signal);
                     if (captureResponse) return captureResponse;

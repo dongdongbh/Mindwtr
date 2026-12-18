@@ -13,6 +13,17 @@ import {
     readDeclaredPartContentType,
     resolveCaptureCreatedAt,
 } from './server-capture';
+import { changeCloudDocument, type CloudDocumentPlan } from './server-document-change';
+
+const changeDocumentWithoutFinalize = (key: string, filePath: string, assertStorageRoot: () => void) => (
+    (plan: CloudDocumentPlan): Promise<Response> => changeCloudDocument({
+        key,
+        filePath,
+        signal: new AbortController().signal,
+        assertStorageRoot,
+        withWriteLock: async (_key, handler) => handler(),
+    }, (data) => data, plan)
+);
 
 const TOKEN = 'capture-webhook-test-token-1234567890';
 const AUTH = { Authorization: `Bearer ${TOKEN}` };
@@ -742,8 +753,7 @@ describe('POST /v1/capture', () => {
                     maxTextBytes: 100_000,
                     abortSignal: new AbortController().signal,
                     assertStorageRoot,
-                    withWriteLock: async (_key, handler) => handler(),
-                    finalizeForWrite: (data) => data,
+                    changeDocument: changeDocumentWithoutFinalize(key, filePath, assertStorageRoot),
                 })).rejects.toThrow('injected post-rename failure');
             } finally {
                 stdoutSpy.mockRestore();
@@ -817,8 +827,7 @@ describe('POST /v1/capture', () => {
                     maxTextBytes: 100_000,
                     abortSignal: new AbortController().signal,
                     assertStorageRoot,
-                    withWriteLock: async (_key, handler) => handler(),
-                    finalizeForWrite: (data) => data,
+                    changeDocument: changeDocumentWithoutFinalize(key, filePath, assertStorageRoot),
                 })).rejects.toThrow('injected unreadable canonical outcome');
             } finally {
                 stdoutSpy.mockRestore();
@@ -880,8 +889,7 @@ describe('POST /v1/capture', () => {
                 maxTextBytes: 100_000,
                 abortSignal: new AbortController().signal,
                 assertStorageRoot,
-                withWriteLock: async (_key, handler) => handler(),
-                finalizeForWrite: (data) => data,
+                changeDocument: changeDocumentWithoutFinalize(key, filePath, assertStorageRoot),
             })).rejects.toThrow('injected missing canonical outcome');
 
             expect(existsSync(filePath)).toBe(false);
@@ -935,8 +943,7 @@ describe('POST /v1/capture', () => {
                     maxTextBytes: 100_000,
                     abortSignal: new AbortController().signal,
                     assertStorageRoot,
-                    withWriteLock: async (_key, handler) => handler(),
-                    finalizeForWrite: (data) => data,
+                    changeDocument: changeDocumentWithoutFinalize(key, filePath, assertStorageRoot),
                 })).rejects.toThrow('injected persistent authority loss');
             } finally {
                 stdoutSpy.mockRestore();
@@ -1009,8 +1016,7 @@ describe('POST /v1/capture', () => {
                 maxTextBytes: 100_000,
                 abortSignal: new AbortController().signal,
                 assertStorageRoot,
-                withWriteLock: async (_key, handler) => handler(),
-                finalizeForWrite: (data) => data,
+                changeDocument: changeDocumentWithoutFinalize(key, filePath, assertStorageRoot),
             })).rejects.toThrow('storage root changed');
 
             expect(assertCalls).toBeGreaterThan(4);

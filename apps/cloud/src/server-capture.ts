@@ -5,7 +5,6 @@ import {
     buildCloudKey,
     generateUUID,
     suppressLegacyTaskReminders,
-    type AppData,
     type Attachment,
     type Task,
 } from '@mindwtr/core';
@@ -29,7 +28,7 @@ import {
     throwIfRequestAborted,
     type PreparedFilePublication,
 } from './server-storage';
-import { loadAppDataOrError, writeCloudData } from './server-data-cache';
+import type { CloudDocumentPlan } from './server-document-change';
 import { getBlockedAttachmentSignature } from './server-attachments';
 
 
@@ -283,8 +282,7 @@ export type CaptureRequestOptions = {
     maxTextBytes: number;
     abortSignal: AbortSignal;
     assertStorageRoot: () => void;
-    withWriteLock: <T>(key: string, handler: () => Promise<T>) => Promise<T>;
-    finalizeForWrite: (data: AppData, nowIso: string) => AppData | { error: Response };
+    changeDocument: (plan: CloudDocumentPlan, finalizeNowIso: string) => Promise<Response>;
 };
 
 
@@ -350,50 +348,43 @@ export async function handleCaptureRequest(
         ...(attachment ? { attachments: [attachment] } : {}),
     };
 
-    return await options.withWriteLock(options.key, async () => {
-        throwIfRequestAborted(options.abortSignal);
-        const dataResult = loadAppDataOrError(options.filePath);
-        if ('error' in dataResult) return dataResult.error;
-        const data = dataResult;
+    return await options.changeDocument((data) => {
         if (payload.captureId && data.tasks.some((item) => item.id === payload.captureId)) {
 
 
             logInfo('Capture webhook replay ignored', { tokenScope: options.tokenScope });
-            return jsonResponse(
-                { task: { id: payload.captureId }, attachment: null, replayed: true },
-                { status: 200 },
-            );
+            return {
+                kind: 'unchanged',
+                response: jsonResponse(
+                    { task: { id: payload.captureId }, attachment: null, replayed: true },
+                    { status: 200 },
+                ),
+            };
         }
         task.suppressMindwtrReminders = suppressLegacyTaskReminders(task, data.settings);
         data.tasks.push(task);
-        const finalized = options.finalizeForWrite(data, nowIso);
-        if ('error' in finalized) return finalized.error;
-
-        if (audio && attachment?.cloudKey) {
-            const storeResponse = storeCaptureAudio(audio, attachment.cloudKey, options);
-            if (storeResponse) return storeResponse;
-        }
-
-
-        try {
-            throwIfRequestAborted(options.abortSignal);
-            writeCloudData(options.filePath, finalized, { assertStorageRoot: options.assertStorageRoot });
-        } catch (error) {
-            if (audio && attachment?.cloudKey) removeOrphanedCaptureAudio(attachment.cloudKey, options);
-            throw error;
-        }
-        const savedTask = finalized.tasks.find((item) => item.id === task.id) ?? task;
+        const audioCloudKey = audio && attachment?.cloudKey ? attachment.cloudKey : null;
+        return {
+            kind: 'write',
+            beforeWrite: () => (audio && audioCloudKey ? storeCaptureAudio(audio, audioCloudKey, options) : null),
+            onWriteFailed: () => {
+                if (audioCloudKey) removeOrphanedCaptureAudio(audioCloudKey, options);
+            },
+            respond: (finalized) => {
+                const savedTask = finalized.tasks.find((item) => item.id === task.id) ?? task;
 
 
-        logInfo('Capture webhook request accepted', {
-            hasAudio: audio ? 'true' : 'false',
-            bodyKind: isMultipart ? 'multipart' : contentType === 'application/json' ? 'json' : 'text',
-            bytes: bytes.byteLength,
-            tokenScope: options.tokenScope,
-        });
+                logInfo('Capture webhook request accepted', {
+                    hasAudio: audio ? 'true' : 'false',
+                    bodyKind: isMultipart ? 'multipart' : contentType === 'application/json' ? 'json' : 'text',
+                    bytes: bytes.byteLength,
+                    tokenScope: options.tokenScope,
+                });
 
-        return jsonResponse({ task: savedTask, attachment: savedTask.attachments?.[0] ?? null }, { status: 201 });
-    });
+                return jsonResponse({ task: savedTask, attachment: savedTask.attachments?.[0] ?? null }, { status: 201 });
+            },
+        };
+    }, nowIso);
 }
 
 
