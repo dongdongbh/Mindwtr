@@ -20,6 +20,8 @@ internal object LegacyRnStoreGuard {
 
     private const val THEME = "@mindwtr_theme"
 
+    private val DATA_TABLES = listOf("tasks", "projects", "sections", "areas", "people", "saved_filters", "settings")
+
     private val BACKUP_NAMES = listOf("mindwtr-data", "focus-gtd-data", "gtd-todo-data", "gtd-data")
     private const val MAX_BACKUP_BYTES = 64L * 1024 * 1024
 
@@ -39,8 +41,8 @@ internal object LegacyRnStoreGuard {
     class Opened(val database: File, val bootState: String, val backup: String, val language: String?, val theme: String?, val preflight: Boolean)
 
 
-    fun preflightNeeded(jsonAhead: Boolean, reconciled: Boolean, backupPresent: Boolean, databaseExists: Boolean): Boolean =
-        jsonAhead || (backupPresent && (!reconciled || !databaseExists))
+    fun preflightNeeded(jsonAhead: Boolean, reconciled: Boolean, backupPresent: Boolean, databaseHasRows: Boolean): Boolean =
+        jsonAhead || (backupPresent && (!reconciled || !databaseHasRows))
 
     internal class RnState(
         val jsonAhead: Boolean, val reconciled: Boolean, val backupVersion: String?, val backupBytes: Long, val backup: String?,
@@ -49,7 +51,9 @@ internal object LegacyRnStoreGuard {
     )
 
 
-    internal class Inspection(val state: RnState, val blocked: String?)
+    internal class Inspection(val state: RnState, val blocked: String?, private val databaseHasRows: Boolean) {
+        val preflight: Boolean get() = preflightNeeded(state.jsonAhead, state.reconciled, state.backup != null, databaseHasRows)
+    }
 
 
     fun requireClear(dataDir: File, scratch: File): Opened {
@@ -61,7 +65,7 @@ internal object LegacyRnStoreGuard {
             "releaseCheck=v1.3.3/native-android-legacy-json-ahead-guard " +
             "outcome=${if (blocked == null) "clear" else "blocked"}${blocked?.let { " reason=$it" } ?: ""}")
         check(blocked == null) { MESSAGES.getValue(blocked!!) }
-        val preflight = preflightNeeded(state.jsonAhead, state.reconciled, state.backup != null, database.exists())
+        val preflight = inspection.preflight
 
 
         database.parentFile!!.mkdirs()
@@ -81,6 +85,7 @@ internal object LegacyRnStoreGuard {
         val database = File(dataDir, DATABASE)
         val asyncStorage = File(dataDir, ASYNC_STORAGE)
         var state = RnState(false, false, null, 0, null)
+        var hasRows = false
         val blocked = run {
             if (asyncStorage.exists()) {
                 state = runCatching { readState(asyncStorage, scratch) }
@@ -91,6 +96,7 @@ internal object LegacyRnStoreGuard {
             val intact = runCatching {
                 queryCopy(database, scratch) { copy ->
                     copy.prepare("PRAGMA quick_check").use { it.step() && it.getText(0) == "ok" && !it.step() }
+                        .also { ok -> hasRows = ok && hasDataRows(copy) }
                 }
             }
             when {
@@ -99,7 +105,12 @@ internal object LegacyRnStoreGuard {
                 else -> "database-unreadable"
             }
         }
-        return Inspection(state, blocked)
+        return Inspection(state, blocked, hasRows)
+    }
+
+
+    private fun hasDataRows(copy: SQLiteConnection): Boolean = DATA_TABLES.any { table ->
+        runCatching { copy.prepare("SELECT 1 FROM $table LIMIT 1").use { it.step() } }.getOrDefault(false)
     }
 
 

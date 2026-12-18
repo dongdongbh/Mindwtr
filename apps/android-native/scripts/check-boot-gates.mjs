@@ -1269,9 +1269,16 @@ assert.match(decision, /state\.backup == null && hasRnState\(dataDir, asyncStora
 assert.doesNotMatch(guard, /"json-ahead"/);
 assert(guard.indexOf('check(blocked == null)') < guard.indexOf('database.parentFile!!.mkdirs()'));
 
-assert(guard.indexOf('check(blocked == null)') < guard.indexOf('val preflight = preflightNeeded(state.jsonAhead, state.reconciled, state.backup != null, database.exists())')
-    && guard.indexOf('val preflight = preflightNeeded(') < guard.indexOf('database.parentFile!!.mkdirs()'));
-assert.match(guard, /jsonAhead \|\| \(backupPresent && \(!reconciled \|\| !databaseExists\)\)/);
+assert(guard.indexOf('check(blocked == null)') < guard.indexOf('val preflight = inspection.preflight')
+    && guard.indexOf('val preflight = inspection.preflight') < guard.indexOf('database.parentFile!!.mkdirs()'));
+assert.match(guard, /jsonAhead \|\| \(backupPresent && \(!reconciled \|\| !databaseHasRows\)\)/);
+assert.match(guard, /val preflight: Boolean get\(\) = preflightNeeded\(state\.jsonAhead, state\.reconciled, state\.backup != null, databaseHasRows\)/);
+assert.match(guard, /\.also \{ ok -> hasRows = ok && hasDataRows\(copy\) \}/, 'the reconciled skip needs a row in a table boot counts, read from the copy the integrity check opens');
+{
+    const kotlinTables = JSON.parse(`[${guard.match(/private val DATA_TABLES = listOf\(([^)]*)\)/)[1]}]`);
+    const coreTables = JSON.parse(`[${readFileSync(resolve(app, '../../packages/core/src/legacy-json-import.ts'), 'utf8').match(/LEGACY_JSON_IMPORT_DATA_TABLES = \[([^\]]*)\]/)[1].replaceAll("'", '"').replace(/,\s*$/, '')}]`);
+    assert.deepEqual(kotlinTables, coreTables, 'the legacy guard counts the same tables as core sqliteHasAnyData');
+}
 
 
 assert.match(hostEntry, /contract\.saveTaskDraft\(\{ \.\.\.JSON\.parse\(json\), mergeSyncedChanges: globalThis\.__mindwtrHostPlatform !== 'ios' \}\)/);
