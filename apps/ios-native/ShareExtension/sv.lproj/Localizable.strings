@@ -3,3 +3,4 @@
 "share.openLater" = "Delat innehåll i kön kan granskas nästa gång du öppnar Mindwtr.";
 "share.preparing" = "Förbereder delning…";
 "share.queueFailed" = "Det gick inte att bekräfta att delningen lades i kö. Försök igen, eller stäng det här fönstret och kontrollera i Mindwtr.";
+"share.readFailed" = "Mindwtr kunde inte läsa text eller en URL från den delade posten.";

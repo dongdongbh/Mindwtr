@@ -285,6 +285,26 @@ final class NativeShareFilesTests: XCTestCase {
         XCTAssertEqual(envelope.skippedFiles, 4)
     }
 
+    func testShareInputJoinsDifferingTextsAndOnlyUnreadableInputRefusesRetry() throws {
+        var input = NativeShareInput()
+        try input.addText("Title"); try input.addText("Title"); try input.addText("Summary")
+        XCTAssertEqual(input.text, "Title\nSummary")
+        XCTAssertThrowsError(try input.addText(String(repeating: "a", count: NativeShareEnvelope.textLimit)))
+        XCTAssertEqual(input.text, "Title\nSummary")
+        try input.addSubject("Subject"); try input.addSubject("Subject")
+        XCTAssertThrowsError(try input.addSubject("Other subject"))
+        try input.addWebURL("https://example.com/a")
+        XCTAssertThrowsError(try input.addWebURL("https://example.com/b"))
+        XCTAssertEqual(input.webUrl, "https://example.com/a")
+        let envelope = try NativeShareEnvelope(subject: input.subject, text: input.text, webUrl: input.webUrl)
+        XCTAssertEqual(envelope.text, "Title\nSummary")
+        XCTAssertFalse(NativeShareInput.offersRetry(after: NativeShareError.invalidInput, readingInput: true))
+        XCTAssertTrue(NativeShareInput.offersRetry(after: NativeShareError.invalidInput, readingInput: false))
+        XCTAssertTrue(NativeShareInput.offersRetry(after: NativeShareError.unavailable, readingInput: true))
+        XCTAssertTrue(NativeShareInput.offersRetry(after: NativeShareError.full, readingInput: false))
+        XCTAssertTrue(NativeShareInput.offersRetry(after: CancellationError(), readingInput: true))
+    }
+
     func testSharedItemTypeChoiceAndNameFollowRNsOrder() throws {
         XCTAssertEqual(NativeSharedFileRule.fileType(["public.heic", "public.file-url"])?.identifier, "public.heic")
         XCTAssertEqual(NativeSharedFileRule.fileType(["com.apple.quicktime-movie"])?.identifier, "com.apple.quicktime-movie")

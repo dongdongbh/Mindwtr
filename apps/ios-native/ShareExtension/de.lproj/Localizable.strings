@@ -3,3 +3,4 @@
 "share.openLater" = "Geteilte Inhalte in der Warteschlange kannst du beim nächsten Öffnen von Mindwtr prüfen.";
 "share.preparing" = "Teilen wird vorbereitet…";
 "share.queueFailed" = "Es konnte nicht bestätigt werden, ob der Inhalt in die Warteschlange aufgenommen wurde. Versuche es erneut oder schließe dieses Fenster und prüfe Mindwtr.";
+"share.readFailed" = "Mindwtr konnte keinen Text oder keine URL aus dem geteilten Element lesen.";

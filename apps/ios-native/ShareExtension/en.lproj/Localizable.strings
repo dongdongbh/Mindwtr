@@ -3,3 +3,4 @@
 "share.openLater" = "Queued shares are ready to review the next time you open Mindwtr.";
 "share.preparing" = "Preparing share…";
 "share.queueFailed" = "Couldn’t confirm that the share was queued. Retry, or close and check Mindwtr.";
+"share.readFailed" = "Mindwtr could not read text or a URL from the shared item.";

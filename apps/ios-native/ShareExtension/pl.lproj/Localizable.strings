@@ -3,3 +3,4 @@
 "share.openLater" = "Treści dodane do kolejki udostępniania możesz przejrzeć przy następnym otwarciu Mindwtr.";
 "share.preparing" = "Przygotowywanie udostępniania…";
 "share.queueFailed" = "Nie udało się potwierdzić, czy udostępniona treść została dodana do kolejki. Spróbuj ponownie albo zamknij to okno i sprawdź w Mindwtr.";
+"share.readFailed" = "Mindwtr nie mógł odczytać tekstu ani URL z udostępnionego elementu.";

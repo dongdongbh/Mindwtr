@@ -98,29 +98,24 @@ final class ShareViewController: UIViewController {
                 self.extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
             } catch {
                 guard !self.finished else { return }
-                self.spinner.stopAnimating(); self.status.text = self.localized("share.queueFailed")
-                self.status.textColor = .systemRed; self.retry.isHidden = false; self.close.isEnabled = true
+                let retryable = NativeShareInput.offersRetry(after: error, readingInput: self.frozenEnvelope == nil)
+                self.spinner.stopAnimating(); self.status.text = self.localized(retryable ? "share.queueFailed" : "share.readFailed")
+                self.status.textColor = .systemRed; self.retry.isHidden = !retryable; self.close.isEnabled = true
             }
         }
     }
 
     private func readEnvelope(_ mailbox: NativeShareMailbox) async throws -> NativeShareEnvelope {
         guard let items = extensionContext?.inputItems as? [NSExtensionItem], (1...8).contains(items.count) else { throw NativeShareError.invalidInput }
-        var subject: String?, text: String?, webURL: String?, providers = 0
-        var input = NativeShareInput(), writer: NativeSharePayloadWriter?
-        func accept(_ value: String, into existing: inout String?, limit: Int) throws {
-            guard value.utf16.count <= limit else { throw NativeShareError.invalidInput }
-            if let existing, existing != value { throw NativeShareError.invalidInput }
-            existing = value
-        }
+        var input = NativeShareInput(), writer: NativeSharePayloadWriter?, providers = 0
         for item in items {
             if let title = item.attributedTitle, title.length > 0 {
                 guard title.length <= NativeShareEnvelope.subjectLimit else { throw NativeShareError.invalidInput }
-                try accept(title.string, into: &subject, limit: NativeShareEnvelope.subjectLimit)
+                try input.addSubject(title.string)
             }
             if let body = item.attributedContentText, body.length > 0 {
                 guard body.length <= NativeShareEnvelope.textLimit else { throw NativeShareError.invalidInput }
-                try accept(body.string, into: &text, limit: NativeShareEnvelope.textLimit)
+                try input.addText(body.string)
             }
             for provider in item.attachments ?? [] {
                 providers += 1; guard providers <= 32 else { throw NativeShareError.invalidInput }
@@ -132,17 +127,16 @@ final class ShareViewController: UIViewController {
                     catch is CancellationError { throw CancellationError() }
                     catch { input.skipFile() }
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                    guard webURL == nil else { throw NativeShareError.invalidInput }
+                    guard input.webUrl == nil else { throw NativeShareError.invalidInput }
                     let value = try await load(provider, type: UTType.url.identifier)
-                    if let url = value as? URL { webURL = url.absoluteString }
-                    else { webURL = try string(value, limit: NativeShareEnvelope.webURLLimit) }
+                    try input.addWebURL((value as? URL)?.absoluteString ?? string(value, limit: NativeShareEnvelope.webURLLimit))
                 } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
                     let value = try await load(provider, type: UTType.plainText.identifier)
-                    try accept(string(value, limit: NativeShareEnvelope.textLimit), into: &text, limit: NativeShareEnvelope.textLimit)
+                    try input.addText(string(value, limit: NativeShareEnvelope.textLimit))
                 } else { throw NativeShareError.invalidInput }
             }
         }
-        return try NativeShareEnvelope(id: requestID, receivedAt: receivedAt, subject: subject, text: text, webUrl: webURL,
+        return try NativeShareEnvelope(id: requestID, receivedAt: receivedAt, subject: input.subject, text: input.text, webUrl: input.webUrl,
             files: writer == nil ? nil : input.files, skippedFiles: writer == nil ? nil : input.skippedFiles)
     }
     private nonisolated static func copyImageItem(_ item: NSSecureCoding?, type: UTType, into writer: NativeSharePayloadWriter,
