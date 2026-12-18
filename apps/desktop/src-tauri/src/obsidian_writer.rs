@@ -7,7 +7,7 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
 use tempfile::{Builder, NamedTempFile};
-use time::{format_description, OffsetDateTime};
+use time::{format_description, OffsetDateTime, PrimitiveDateTime};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LineRecord {
@@ -367,9 +367,18 @@ fn remove_frontmatter_field(
 }
 
 fn current_yyyy_mm_dd() -> Result<String, String> {
+    local_yyyy_mm_dd(OffsetDateTime::now_utc(), crate::local_query::local_wall)
+}
+
+fn local_yyyy_mm_dd(
+    now: OffsetDateTime,
+    to_local_wall: impl Fn(OffsetDateTime) -> Option<PrimitiveDateTime>,
+) -> Result<String, String> {
     let format = format_description::parse("[year]-[month]-[day]")
         .map_err(|error| format!("Failed to prepare date formatter: {error}"))?;
-    OffsetDateTime::now_utc()
+    to_local_wall(now)
+        .ok_or("Failed to read the local date")?
+        .date()
         .format(&format)
         .map_err(|error| format!("Failed to format the completion date: {error}"))
 }
@@ -619,6 +628,34 @@ fn create_tasknotes_in_vault(
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    #[test]
+    fn tasknotes_completion_day_is_the_local_day_late_at_night_and_just_after_midnight() {
+        let in_offset = |hours: i8| {
+            move |instant: OffsetDateTime| {
+                let local = instant.to_offset(time::UtcOffset::from_hms(hours, 0, 0).unwrap());
+                Some(PrimitiveDateTime::new(local.date(), local.time()))
+            }
+        };
+        let los_angeles_late = OffsetDateTime::parse(
+            "2026-12-18T07:30:00Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
+        assert_eq!(
+            local_yyyy_mm_dd(los_angeles_late, in_offset(-8)).unwrap(),
+            "2026-12-17"
+        );
+        let shanghai_early = OffsetDateTime::parse(
+            "2026-12-17T16:30:00Z",
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap();
+        assert_eq!(
+            local_yyyy_mm_dd(shanghai_early, in_offset(8)).unwrap(),
+            "2026-12-18"
+        );
+    }
 
     #[cfg(target_os = "linux")]
     fn cross_device_temp_file(vault_dir: &Path, content: &str) -> Option<NamedTempFile> {
