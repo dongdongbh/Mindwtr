@@ -556,8 +556,6 @@ internal fun pickerClock(coreTime: String): Pair<Int, Int> =
     coreTime.split(":").mapNotNull { it.toIntOrNull() }.let { if (it.size == 2) it[0] to it[1] else 0 to 0 }
 
 
-private val STATUS_ICONS = mapOf("inbox" to Lucide.Inbox, "next" to Lucide.ArrowRight, "waiting" to Lucide.CirclePause,
-    "someday" to Lucide.CircleArrowUp, "reference" to Lucide.Book, "done" to Lucide.Check)
 private val ENERGY_ICONS = mapOf("low" to Lucide.BatteryLow, "medium" to Lucide.BatteryMedium, "high" to Lucide.BatteryFull)
 
 
@@ -1842,7 +1840,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
     }
     val valueIcon: (@Composable () -> Unit)? = when {
         value.tone == "danger" -> { { Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp)) } }
-        value.tone == "value" && id == "status" -> { { Icon(STATUS_ICONS[statusValue] ?: Lucide.CircleDot, null, tint = valueColor, modifier = Modifier.size(14.dp)) } }
+        value.tone == "value" && id == "status" -> { { Icon(statusIcon(statusValue), null, tint = valueColor, modifier = Modifier.size(14.dp)) } }
         value.tone == "value" && id == "priority" && priorityValue.isNotEmpty() -> { { Icon(Lucide.Flag, null, tint = theme.priority(priorityValue) ?: c.text, modifier = Modifier.size(13.dp)) } }
         else -> null
     }
@@ -1918,7 +1916,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                                 val statusTint = theme.status(status).text
                                 DropdownMenuItem(
                                     text = { Text(t("status.$status"), style = rnText(14, if (active) 600 else 400), color = c.text) },
-                                    leadingIcon = { Icon(STATUS_ICONS[status] ?: Lucide.CircleDot, null, tint = statusTint, modifier = Modifier.size(16.dp)) },
+                                    leadingIcon = { Icon(statusIcon(status), null, tint = statusTint, modifier = Modifier.size(16.dp)) },
                                     trailingIcon = if (active) { { Icon(Lucide.Check, null, tint = c.tint, modifier = Modifier.size(16.dp)) } } else null,
                                     onClick = {
                                         onMenuOpen(false)

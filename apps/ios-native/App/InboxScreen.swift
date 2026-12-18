@@ -3103,7 +3103,7 @@ struct TaskCard: View {
                 Button {
                     openRowStatusMenu(row)
                 } label: {
-                    AppIcon(name: "status", size: 20).foregroundStyle(statusColor).frame(width: 44, height: 44).contentShape(Rectangle())
+                    AppIcon(name: statusIconName(row.text("status")), size: 20).foregroundStyle(statusColor).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).modifier(ModelDisabled { [statusBlocked = row.flag("readOnly") || readOnly || onSelection != nil || statusOptionsTask != nil] in
                     model.busyShown || model.retryNeeded || model.taskStatusMenuPresented || statusBlocked

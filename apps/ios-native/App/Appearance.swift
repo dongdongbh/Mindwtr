@@ -182,6 +182,12 @@ struct AppIcon: View {
 }
 
 
+private let statusIconNames = ["inbox": "inbox", "next": "arrow-right", "waiting": "circle-pause", "someday": "circle-arrow-up",
+                                "reference": "book", "done": "check", "archived": "archive"]
+
+func statusIconName(_ status: String) -> String { statusIconNames[status] ?? "status" }
+
+
 struct AppFocusStar: View {
     let focused: Bool
     var disabled = false

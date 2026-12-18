@@ -43099,6 +43099,31 @@ extension FoundationUITests {
 
     func testSingleTaskScreenShotsLargestText() { singleTaskScreenShots(largest: true) }
 
+    func testTaskRowStatusSymbolsDifferPerStatusWithoutColor() {
+        let statuses = ["inbox", "next", "waiting", "someday"]
+        let tasks = statuses.map { seedTask("symbol-" + $0, "Symbol " + $0, status: $0, ["projectId": "symbol-project"]) }
+        for theme in ["eink", "light", "dark"] {
+            let (app, _) = seededApp(seedDocument(tasks: tasks, projects: [seedProject("symbol-project", "Symbols")], settings: ["theme": theme]))
+            app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects"); boardTap(app, "project-open-symbol-project")
+            let scroll = app.scrollViews["project-detail-scroll"]
+            var images: [String: Data] = [:]
+            for status in statuses {
+                let button = scroll.buttons["task-status-symbol-" + status]
+                revealPagedElement(app, button, in: scroll)
+                boardEnabled(button)
+                images[status] = button.screenshot().pngRepresentation
+            }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "status-symbols-" + theme; shot.lifetime = .keepAlways; add(shot)
+            if theme == "eink" {
+                XCTAssertEqual(Set(images.values).count, statuses.count, "every status needs its own row symbol when the theme gives all statuses one color")
+            }
+            app.terminate()
+        }
+    }
+
     func testTaskEditorFilledSectionsOpenOnceDraftLoads() {
         let filled: [String: Any] = ["startTime": "2026-01-04", "tags": ["#reno"], "description": "Compare samples",
                                      "checklist": [["id": "sections-step", "title": "Step", "isCompleted": false]]]

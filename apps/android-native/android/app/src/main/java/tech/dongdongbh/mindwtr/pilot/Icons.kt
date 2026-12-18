@@ -151,6 +151,7 @@ object Lucide {
         "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", "M9 18h6", "M10 22h4", stroke = 1.5f)
     private const val ARCHIVE_BOX = "M3 3h18a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
     val ArchiveThin = lucide("ArchiveThin", ARCHIVE_BOX, "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", "M10 12h4", stroke = 1.5f)
+    val Archive = lucide("Archive", ARCHIVE_BOX, "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", "M10 12h4")
 
     val MoreHorizontal = lucide("MoreHorizontal", circle(12, 12, 1), circle(19, 12, 1), circle(5, 12, 1))
     val ArrowUpDown = lucide("ArrowUpDown", "m21 16-4 4-4-4", "M17 20V4", "m3 8 4-4 4 4", "M7 4v16")

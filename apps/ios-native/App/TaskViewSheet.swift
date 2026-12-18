@@ -5028,6 +5028,7 @@ private struct TaskEditorRowContent: View {
     let field: String
     let label: String
     let value: TaskEditorRowValue
+    let status: String
     let statusColor: Color?
     let priorityColor: Color?
     let isMenu: Bool
@@ -5072,7 +5073,7 @@ private struct TaskEditorRowContent: View {
         if value.tone == .danger {
             Image(systemName: "exclamationmark.circle").font(.system(size: 13)).foregroundStyle(palette.danger).accessibilityHidden(true)
         } else if value.tone == .value && field == "status", let statusColor {
-            AppIcon(name: "status", size: 14).foregroundStyle(statusColor)
+            AppIcon(name: statusIconName(status), size: 14).foregroundStyle(statusColor)
         } else if value.tone == .value && field == "priority", let priorityColor {
             TaskEditorMetadataGlyph(kind: "flag", size: 13).foregroundStyle(priorityColor)
         }
@@ -5392,6 +5393,7 @@ private struct TaskEditorRowView: View {
             field: field,
             label: rowLabel,
             value: rowValue,
+            status: draft.text("status"),
             statusColor: statusColor,
             priorityColor: priorityColor,
             isMenu: isMenuField

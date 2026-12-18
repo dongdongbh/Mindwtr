@@ -103,6 +103,11 @@ import org.json.JSONObject
 
 enum class RowStatus { Hidden, Icon }
 
+private val STATUS_ICONS = mapOf("inbox" to Lucide.Inbox, "next" to Lucide.ArrowRight, "waiting" to Lucide.CirclePause,
+    "someday" to Lucide.CircleArrowUp, "reference" to Lucide.Book, "done" to Lucide.Check, "archived" to Lucide.Archive)
+
+internal fun statusIcon(status: String): ImageVector = STATUS_ICONS[status] ?: Lucide.CircleDot
+
 
 enum class RowStar { Hidden, Shown }
 
@@ -402,7 +407,7 @@ private fun StatusControl(model: InboxViewModel, task: TaskRow, editable: Boolea
     val tap = Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = t("task.aria.changeStatusHint")) { showStatusMenu(task) }
         .semantics { contentDescription = spoken }
     Box(Modifier.padding(start = 8.dp).size(44.dp).then(tap), contentAlignment = Alignment.Center) {
-        Icon(Lucide.CircleDot, null, tint = colors.text, modifier = Modifier.size(20.dp))
+        Icon(statusIcon(task.status), null, tint = colors.text, modifier = Modifier.size(20.dp))
     }
 }
 

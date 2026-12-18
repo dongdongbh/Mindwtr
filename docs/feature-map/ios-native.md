@@ -95,6 +95,14 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testInboxSort…, testInboxFilters…, testTask157InboxCompletion…)
 - Notes: Inbox filters last for the session only and reset on restart. The Group choice stays after a restart, on this device only (`mindwtr:view:inbox:groupBy:v1`, as on Android; RN forgets it). Swiping a task row shows Done and Focus on one side and Organize, Dates and Delete on the other; Done uses an empty circle, as in RN (#1480). While the app is open, the shown task list reads again at the first minute after a row's due colour or age changes (core `meta.validUntil`), so a timed due date turns overdue on time (#1360).
 
+## Task row status symbol
+
+- Reach: any task row with a status button at its right end: a project, Contexts, Review, saved searches, Waiting For, Someday and the Inbox. Tap it to open Change Status.
+- Selectors: `task-status-` followed by the task id
+- Code: `apps/ios-native/App/Appearance.swift` (statusIconName), `apps/ios-native/App/InboxScreen.swift`, `apps/ios-native/App/Assets.xcassets` (the Lucide icon-* image sets)
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTaskRowStatusSymbolsDifferPerStatusWithoutColor)
+- Notes: Each status has its own symbol in the status color, 20 pt in a 44 pt target, the same Lucide shapes as Android: Inbox a tray, Next an arrow, Waiting a pause circle, Someday an up-arrow circle, Done a check, Archived and Cancelled an archive box. So statuses differ without color, also in E-ink and for color-blind users (dd 2026-12-17, a planned difference from RN's text label). The task editor's Status value uses the same symbol. Reference rows have no status button. VoiceOver reads "Change status. Current status: <status>".
+
 ## Inbox bulk selection
 
 - Bulk organize keeps Cancel and Apply together on the right, as in RN; Cancel never wraps and Apply wraps at large text (testInboxBulkOrganizeFooter…).
