@@ -36,20 +36,7 @@ const EXCLUDED_DIR_NAMES = new Set([
 ]);
 
 
-const KNOWN_MISSING_KEYS = new Set([
-  'areas.newHint',
-  'people.edit',
-  'people.empty',
-  'people.namePlaceholder',
-  'people.newHint',
-  'people.notePlaceholder',
-  'people.openReference',
-  'people.openReferenceFailed',
-  'people.referencePlaceholder',
-  'savedFilters.defaultName',
-  'savedFilters.deleteTitle',
-  'savedFilters.label',
-  'savedFilters.save',
+const KNOWN_MISSING_KEYS = new Set<string>([
 ]);
 
 function collectSourceFiles(dir: string): string[] {

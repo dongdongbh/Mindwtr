@@ -281,6 +281,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'shareCard.styleMinimal',
         'os.intent.note',
         'os.reminderIntent.standardList',
+        'people.notePlaceholder',
     ],
     fr: [
         'calendar.date',
@@ -315,6 +316,7 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'os.intent.note',
         'os.reminderIntent.standardList',
         'os.widget.compact',
+        'people.notePlaceholder',
     ],
     hu: [
 

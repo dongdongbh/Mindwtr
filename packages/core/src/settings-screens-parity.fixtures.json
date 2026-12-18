@@ -50,6 +50,13 @@
     "observations": [
      "manage: someday sections"
     ]
+   },
+   {
+    "base": "6c72700bc",
+    "command": "cd apps/mobile && MINDWTR_CAPTURE_SETTINGS_SCREENS=1 TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with the area and people hint, placeholder and reference link keys added to en.ts and every locale; only the observation below was replaced, and every other observation matched the frozen one",
+    "observations": [
+     "manage: in German: the new-area hint, the new-person hint, the open-reference-link label and the person editor title and placeholders show German instead of their English fallback."
+    ]
    }
   ]
  },
@@ -24489,7 +24496,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -24514,7 +24521,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -24623,7 +24630,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -24639,7 +24646,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -24776,7 +24783,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -24801,7 +24808,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -24910,7 +24917,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -24926,7 +24933,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25072,7 +25079,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -25097,7 +25104,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -25206,7 +25213,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25222,7 +25229,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25353,7 +25360,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -25378,7 +25385,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -25487,7 +25494,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25503,7 +25510,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25617,21 +25624,21 @@
     ],
     "fields": [],
     "editor": {
-     "title": "Edit person",
+     "title": "Person bearbeiten",
      "inputs": [
       [
        "manage-person-name-input",
-       "Person name",
+       "Name der Person",
        "Alex"
       ],
       [
        "manage-person-note-input",
-       "Note",
+       "Notiz",
        "QA lead"
       ],
       [
        "manage-person-reference-input",
-       "Reference link, including obsidian://",
+       "Referenzlink, auch obsidian://",
        "obsidian://people/alex"
       ]
      ],
@@ -25661,7 +25668,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -25686,7 +25693,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -25795,7 +25802,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25811,7 +25818,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -25942,7 +25949,7 @@
      "Work",
      "Errands",
      "Neuer Bereich",
-     "Create an area for related projects and tasks.",
+     "Lege einen Bereich für zusammengehörige Projekte und Aufgaben an.",
      "Hinzufügen",
      "Irgendwann-Abschnitte",
      "3",
@@ -25967,7 +25974,7 @@
      "Dee",
      "1 Aufgabe",
      "Neue Person",
-     "Add someone you delegate or wait on.",
+     "Füge jemanden hinzu, an den Du delegierst oder auf den Du wartest.",
      "Hinzufügen",
      "Kontexte",
      "5",
@@ -26076,7 +26083,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [
@@ -26092,7 +26099,7 @@
       false
      ],
      [
-      "Open reference link",
+      "Referenzlink öffnen",
       false
      ],
      [

@@ -8,7 +8,8 @@
     "2026-10-25 (#1422 follow-up): edited by hand, not regenerated. The 28 project and area dots with no color changed from tint to the grey default #94a3b8, which SwipeableTaskItem now draws because core sends that color. Every other value is unchanged.",
     "2026-09-24 f28f81afa: selectively added UserRound/Sam to the ten t-upcoming Waiting observations for #1282. Verified the current React Native SwipeableTaskItem render with hideDetails true via components/swipeable-task-item.test.tsx; this amends the original capture only for that part, while all other rows remain frozen.",
     "2026-12-14 (time units follow the app language): edited by script, not regenerated. In the de, zh-ymd and fa-jalali rows, the estimate and time-spent chips changed from English units (30m, 2h, 1h 35m) to that language's units.minutesShort, units.hoursShort and units.hoursMinutesShort. React Native rendered English units because it called formatTimeEstimateLabel and formatTimeSpentLabel without the translator. Every other value is unchanged.",
-    "2026-12-16 (#1691): edited by script, not regenerated. The t-cancelled rows now show the language's task.cancelled word on the status badge and after the Status label in the spoken text, as the task view does. Every other value is unchanged."
+    "2026-12-16 (#1691): edited by script, not regenerated. The t-cancelled rows now show the language's task.cancelled word on the status badge and after the Status label in the spoken text, as the task view does. Every other value is unchanged.",
+    "2026-12-18 (agenda.focusUnavailableDeferred added to en.ts and every locale): edited by script, not regenerated. The zh followupSnapshot.upcoming row's focusBlockedLabel changed from the English fallback to the zh-Hans translation, which React Native also shows because it calls the same core getFocusStarBlockedText with the zh translator. Every other value is unchanged."
   ],
   "followupSnapshot": {
     "source": "React Native rules at HEAD a3526d518 before core-row-followups",
@@ -30,7 +31,7 @@
     ],
     "upcoming": [
       { "language": "en", "systemLocale": "en-US", "revealDate": "2026-09-24", "revealLabel": "09/24/2026", "focusBlockedLabel": "This task is deferred; change its start date before focusing it." },
-      { "language": "zh", "systemLocale": "zh-CN", "revealDate": "2026-09-24", "revealLabel": "26-09-24", "focusBlockedLabel": "This task is deferred; change its start date before focusing it." }
+      { "language": "zh", "systemLocale": "zh-CN", "revealDate": "2026-09-24", "revealLabel": "26-09-24", "focusBlockedLabel": "此任务已推迟；请先修改开始日期，再将其加入今日焦点。" }
     ]
   },
   "timeZone": "America/New_York",
