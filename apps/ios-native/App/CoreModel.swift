@@ -49109,7 +49109,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func moveFocusTask(from source: IndexSet, to destination: Int) async {
-        if heldWhileBusy({ [weak self] in await self?.moveFocusTask(from: source, to: destination) }) { return }
         guard focusOrderInputEnabled, source.count == 1, let index = source.first else { return }
         var ids = focusOrderView.objects("rows").map { $0.text("id") }
         guard ids.indices.contains(index), (0...ids.count).contains(destination),
