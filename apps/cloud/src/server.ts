@@ -116,7 +116,13 @@ import {
     writeCloudData,
 } from './server-data-cache';
 import { createRateLimiter } from './server-rate-limit';
-import { namespaceExists, normalizeRequestPathname, withNamespace, type ServerConfig } from './server-request';
+import {
+    canonicalCloudRoute,
+    namespaceExists,
+    normalizeRequestPathname,
+    withNamespace,
+    type ServerConfig,
+} from './server-request';
 import {
     CALENDAR_FEED_PATH_PREFIX,
     calendarFeedResponse,
@@ -163,36 +169,6 @@ export const shouldLogCloudRequest = (
     || completion.status >= 400
     || completion.elapsedMs >= slowRequestMs
 );
-
-const STATIC_CLOUD_ROUTES = new Set([
-    '/',
-    '/health',
-    '/ready',
-    '/v1/areas',
-    '/v1/attachments/orphans',
-    '/v1/calendar/feed',
-    '/v1/capture',
-    '/v1/capture-tokens',
-    '/v1/data',
-    '/v1/projects',
-    '/v1/search',
-    '/v1/sections',
-    '/v1/tasks',
-]);
-
-export function canonicalCloudRoute(pathname: string): string {
-    if (STATIC_CLOUD_ROUTES.has(pathname)) return pathname;
-    const taskActionMatch = pathname.match(/^\/v1\/tasks\/[^/]+\/(complete|archive)$/);
-    if (taskActionMatch) return `/v1/tasks/:id/${taskActionMatch[1]}`;
-    if (/^\/v1\/tasks\/[^/]+$/.test(pathname)) return '/v1/tasks/:id';
-    if (/^\/v1\/projects\/[^/]+$/.test(pathname)) return '/v1/projects/:id';
-    if (/^\/v1\/sections\/[^/]+$/.test(pathname)) return '/v1/sections/:id';
-    if (/^\/v1\/areas\/[^/]+$/.test(pathname)) return '/v1/areas/:id';
-    if (/^\/v1\/capture-tokens\/[^/]+$/.test(pathname)) return '/v1/capture-tokens/:id';
-    if (/^\/v1\/calendar\/[^/]+\.ics$/.test(pathname)) return '/v1/calendar/:token';
-    if (pathname.startsWith('/v1/attachments/')) return '/v1/attachments/:path';
-    return 'unmatched';
-}
 
 const attachRequestId = (response: Response, requestId: string): void => {
     response.headers.set('X-Request-Id', requestId);

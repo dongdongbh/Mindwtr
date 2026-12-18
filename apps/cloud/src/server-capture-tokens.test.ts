@@ -6,7 +6,7 @@ import { tmpdir } from 'os';
 import type { AppData } from '@mindwtr/core';
 import { BEARER_TOKEN_PATTERN } from './server-config';
 import { startCloudServer } from './server';
-import { toRateLimitRoute } from './server-auth';
+import { canonicalCloudRoute } from './server-request';
 import { CAPTURE_TOKENS_DIR_NAME, MAX_CAPTURE_TOKENS_PER_NAMESPACE } from './server-capture-tokens';
 
 const OWNER_TOKEN = 'capture-token-owner-test-token-1234567890';
@@ -245,8 +245,8 @@ describe('capture-only tokens (allowlist mode)', () => {
     });
 
     test('the delete route shares one rate-limit bucket regardless of id', () => {
-        expect(toRateLimitRoute('/v1/capture-tokens/private-id')).toBe('/v1/capture-tokens/:id');
-        expect(toRateLimitRoute('/v1/capture-tokens')).toBe('/v1/capture-tokens');
+        expect(canonicalCloudRoute('/v1/capture-tokens/private-id')).toBe('/v1/capture-tokens/:id');
+        expect(canonicalCloudRoute('/v1/capture-tokens')).toBe('/v1/capture-tokens');
     });
 
     test('unsupported methods and ids', async () => {

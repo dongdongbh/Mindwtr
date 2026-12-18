@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+import { mkdtempSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 import { createRateLimiter } from './server-rate-limit';
+import { startCloudServer } from './server';
 
 const makeClock = (start = 1_000_000) => {
     let current = start;
@@ -76,5 +80,34 @@ describe('createRateLimiter', () => {
         expect(limiter.check('old', 2)?.status).toBe(429);
 
         expect(limiter.check('newer', 1)).toBeNull();
+    });
+});
+
+describe('cloud request rate limit keys', () => {
+    test('distinct unknown sub-paths share one counter and reach 429', async () => {
+        const dataDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-unmatched-rate-'));
+        const token = 'unmatched-rate-token-1234567890';
+        const maxPerWindow = 3;
+        const server = await startCloudServer({
+            port: 0,
+            host: '127.0.0.1',
+            dataDir,
+            allowedAuthTokens: new Set([token]),
+            maxPerWindow,
+            windowMs: 60_000,
+        });
+        try {
+            const headers = { Authorization: `Bearer ${token}` };
+            const statuses: number[] = [];
+            for (let index = 0; index <= maxPerWindow; index += 1) {
+                const response = await fetch(`http://127.0.0.1:${server.port}/v1/tasks/a/b/${index}`, { headers });
+                statuses.push(response.status);
+            }
+            expect(statuses.slice(0, maxPerWindow).every((status) => status !== 429)).toBe(true);
+            expect(statuses.at(-1)).toBe(429);
+        } finally {
+            server.stop();
+            rmSync(dataDir, { recursive: true, force: true });
+        }
     });
 });

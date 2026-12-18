@@ -53,7 +53,6 @@ import {
     parseAllowedAuthTokens,
     parseTrustedProxyIps,
     resolveAllowedAuthTokensFromEnv,
-    toRateLimitRoute,
     tokenToKey,
 } from './server-auth';
 import {
@@ -98,8 +97,8 @@ import {
     validateAppData,
     validateEntityProps,
 } from './server-validation';
+import { canonicalCloudRoute } from './server-request';
 import {
-    canonicalCloudRoute,
     resolveServerMergeTimestamp,
     shouldLogCloudRequest,
     startCloudServer,
@@ -1062,9 +1061,9 @@ describe('cloud server utils', () => {
     });
 
     test('normalizes rate limit routes for task item endpoints', () => {
-        expect(toRateLimitRoute('/v1/tasks/abc')).toBe('/v1/tasks/:id');
-        expect(toRateLimitRoute('/v1/tasks/abc/complete')).toBe('/v1/tasks/:id/:action');
-        expect(toRateLimitRoute('/v1/tasks')).toBe('/v1/tasks');
+        expect(canonicalCloudRoute('/v1/tasks/abc')).toBe('/v1/tasks/:id');
+        expect(canonicalCloudRoute('/v1/tasks/abc/complete')).toBe('/v1/tasks/:id/complete');
+        expect(canonicalCloudRoute('/v1/tasks')).toBe('/v1/tasks');
     });
 
     test('enforces JSON body size limit without relying on content-length', async () => {
@@ -5348,10 +5347,10 @@ describe('cloud server api', () => {
         expect(movedTask?.sectionId).toBe(sec.id);
     });
 
-    test('toRateLimitRoute collapses entity IDs and unauthenticated traffic does not evict authenticated rate-limit buckets', async () => {
-        expect(toRateLimitRoute('/v1/projects/proj-123')).toBe('/v1/projects/:id');
-        expect(toRateLimitRoute('/v1/sections/sec-456')).toBe('/v1/sections/:id');
-        expect(toRateLimitRoute('/v1/areas/area-789')).toBe('/v1/areas/:id');
+    test('canonicalCloudRoute collapses entity IDs and unauthenticated traffic does not evict authenticated rate-limit buckets', async () => {
+        expect(canonicalCloudRoute('/v1/projects/proj-123')).toBe('/v1/projects/:id');
+        expect(canonicalCloudRoute('/v1/sections/sec-456')).toBe('/v1/sections/:id');
+        expect(canonicalCloudRoute('/v1/areas/area-789')).toBe('/v1/areas/:id');
 
         const isolatedDir = mkdtempSync(join(tmpdir(), 'mindwtr-cloud-rate-iso-'));
         const goodToken = 'rate-isolation-token-1234567890';
