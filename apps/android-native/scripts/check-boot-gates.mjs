@@ -4033,7 +4033,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     const intentRead = code(entryKt.slice(entryKt.indexOf('fun Intent.entryInput()'), entryKt.indexOf('fun Context.readPickedText')));
-    assert.match(intentRead, /= runCatching \{/);
+    assert.match(intentRead, /= if \(replayedFromRecents\(flags\)\) null else runCatching \{/, 'an intent Android replays when the app opens from Recents is not taken again');
     assert.match(intentRead, /Intent\.ACTION_VIEW -> dataString\?\.let \{ JSONObject\(\)\.put\("kind", "link"\)\.put\("url", it\)\.put\("scheme", BuildConfig\.URL_SCHEME\) \}/);
     assert.match(intentRead, /Intent\.ACTION_SEND -> when \{\s+type == null -> null\s+type!!\.startsWith\("text\/plain"\) -> JSONObject\(\)\.put\("kind", "share"\)/);
     assert.match(intentRead, /\.extra\("text", getStringExtra\(Intent\.EXTRA_TEXT\)\)\.extra\("title", getCharSequenceExtra\(Intent\.EXTRA_TITLE\)\?\.toString\(\)\)\s+\.extra\("subject", getStringExtra\(Intent\.EXTRA_SUBJECT\)\)/);

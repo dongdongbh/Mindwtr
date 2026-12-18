@@ -35,7 +35,8 @@ const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 
 const run = `${String(Date.now()).slice(-6)}${String(randomInt(1_000_000)).padStart(6, '0')}`;
 const titles = { shared: `77${run}1`, link: `77${run}2`, note: `77${run}3`, typed: `77${run}4`, first: `77${run}5`, second: `77${run}6`,
-    overDraft: `77${run}7`, killed: `77${run}8`, clean: `77${run}9` };
+    overDraft: `77${run}7`, killed: `77${run}8`, clean: `77${run}9`, replayed: `77${run}12`,
+    afterReplay: `77${run}13` };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
 const { sh, home, front, requireAppFront, pid, screen, waitFor, tapExpecting } = device;
@@ -307,6 +308,18 @@ try {
     await cancelModal(nodes);
     stored = core();
     check(stored.tasks.killed.length === 0 && entries('captureModal') >= 1, '(i) a share queued before a force-stop opens after the relaunch, once');
+
+
+    sh(`am force-stop ${PKG}`);
+    await sleep(1_000);
+    sh(`am start -W -f 0x00100000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${titles.replayed}' ${PKG}`);
+    await waitFor('the tabs after a share replayed from Recents', (current) => Boolean(tab(current, en['tab.inbox'])) && !tagged(current, 'capture-modal'), 60_000);
+    await holds((current) => !tagged(current, 'capture-modal'), 5_000, 'the tabs after a replayed share');
+    nodes = await send(`-a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT '${titles.afterReplay}'`, modal(titles.afterReplay), 'the next share\'s capture screen, with no replayed share before it');
+    await cancelModal(nodes);
+    stored = core();
+    check(stored.tasks.replayed.length === 0 && stored.tasks.afterReplay.length === 0,
+        '(j) a share that Android replays when Mindwtr opens from Recents does not open the capture screen again; the next share opens first');
     console.log('Entry points device check passed');
 } catch (error) {
     evidenced(error);

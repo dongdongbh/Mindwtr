@@ -47,7 +47,10 @@ internal fun settingsLinkOf(url: String?): SettingsLink? {
 }
 
 
-fun Intent.entryInput(): JSONObject? = runCatching {
+internal fun replayedFromRecents(flags: Int) = (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+
+
+fun Intent.entryInput(): JSONObject? = if (replayedFromRecents(flags)) null else runCatching {
     fun JSONObject.extra(name: String, value: String?) = put(name, value ?: JSONObject.NULL)
 
 
