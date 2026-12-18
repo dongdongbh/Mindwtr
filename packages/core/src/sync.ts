@@ -53,6 +53,7 @@ import {
     compactSectionsForPurgedProjects,
 } from './tombstone-compaction';
 import { hasValidArchiveClock } from './archive-retention';
+import { differsOnlyByOlderPeerFields, keepOlderPeerFields, olderPeerFieldsFor } from './sync-older-peer-fields';
 
 export type {
     ClockSkewDirection,
@@ -358,16 +359,6 @@ const preserveTaskBoardOrderFromStrippedPeer = (
     return Number.isFinite(boardOrder) ? { ...winner, boardOrder } : winner;
 };
 
-const keepWaitingSinceFromPeer = (winner: Task, other: Task): Task => (
-    winner.status !== 'waiting'
-    || winner.waitingSince
-    || winner.purgedAt
-    || other.status !== 'waiting'
-    || !other.waitingSince
-        ? winner
-        : { ...winner, waitingSince: other.waitingSince }
-);
-
 const preserveProjectCancellationFromStrippedPeer = (
     localProject: Project,
     incomingProject: Project,
@@ -432,6 +423,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
     let futureTimestampClampWarnings = 0;
     let archiveTwinMerges = 0;
     let strippedArchiveClockMerges = 0;
+    const olderPeerFields = olderPeerFieldsFor<T>(entityType);
     const nowTime = nowIso ? new Date(nowIso).getTime() : NaN;
     const maxAllowedMergeTime = Number.isFinite(nowTime) ? nowTime : Date.now();
     const getStringField = (item: T, field: string): string | undefined => {
@@ -565,7 +557,16 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
 
         const archiveTwin = shouldCheckContentDiff && !comparableContentMatches && !localDeleted
             && isArchiveClockTwin(normalizedLocalItem, normalizedIncomingItem, entityType, normalizeForComparison);
-        const contentDiff = shouldCheckContentDiff ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock : false;
+        const olderPeerFieldsOnly = shouldCheckContentDiff && !comparableContentMatches && !archiveTwin && !strippedArchiveClock
+            && differsOnlyByOlderPeerFields(
+                olderPeerFields,
+                normalizedLocalItem,
+                normalizedIncomingItem,
+                (item) => getMergeComparableSignature(item, normalizeForComparison),
+            );
+        const contentDiff = shouldCheckContentDiff
+            ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock && !olderPeerFieldsOnly
+            : false;
         const unresolvedDeleteStateDiff = localDeleted !== incomingDeleted && (!hasRevision || revDiff === 0);
         const conflictReasons: ConflictReason[] = [];
         if (unresolvedDeleteStateDiff) conflictReasons.push('deleteState');
@@ -842,6 +843,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         }
 
         let mergedItem = mergeConflict ? mergeConflict(normalizedLocalItem, normalizedIncomingItem, winner) : winner;
+        if (olderPeerFields.length > 0) {
+            mergedItem = keepOlderPeerFields(
+                olderPeerFields,
+                mergedItem,
+                winner === normalizedIncomingItem ? normalizedLocalItem : normalizedIncomingItem,
+            );
+        }
         if (archiveTwin) {
 
 
@@ -1243,7 +1251,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                     preserveTaskCancellationFromStrippedPeer(
                         localTask,
                         incomingTask,
-                        withMergedAttachments(keepWaitingSinceFromPeer(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), winner === localTask ? incomingTask : localTask), attachments),
+                        withMergedAttachments(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), attachments),
                     ),
                 ),
             );

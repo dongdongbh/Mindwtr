@@ -18,6 +18,7 @@ import { runStoreCommand } from './store-write-gate';
 import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle, syncUrlPathForLog } from './sync-run';
 import { buildDiagnosticsErrorEntry } from './diagnostics-log';
 import { normalizeAppData } from './sync-normalization';
+import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { cloneAppData } from './sync-runtime-utils';
 import { computeRemoteSyncDocumentFingerprint, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
 import { areSyncPayloadsEqual, toStableSyncJson } from './sync-helpers';
@@ -587,24 +588,82 @@ describe('runSharedSyncCycle', () => {
         expect(boardLines(webdav.harness.infos)).toEqual([]);
     });
 
-    it('keeps a waiting-since date that an older app dropped, uploads it once and logs the waiting count', async () => {
-        const waiting = { ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a' } as Task;
-        const stamped = { ...waiting, waitingSince: '2026-12-01T09:00:00.000Z' };
-        const { harness, io, run } = createHarness({ local: createData([stamped]), remote: createData([waiting]), backend: 'webdav' });
-
-        const waitingLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/waiting-since');
-
-        expect((await run()).success).toBe(true);
-        expect(harness.persisted.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
-        expect(harness.remote?.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
-        const linesAfterFirstRun = waitingLines().length;
+    it('gives a newer device the waiting-since date a newer peer uploaded, and then settles', async () => {
+        const withDate = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const { harness, io, run } = createHarness({ local: createData([withDate]), remote: createData([]), backend: 'webdav' });
         expect((await run()).success).toBe(true);
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        expect(harness.remote?.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+
+        harness.persisted = { ...harness.persisted, tasks: harness.persisted.tasks.map((copy) => ({ ...copy, waitingSince: undefined })) };
+        harness.inMemory = cloneAppData(harness.persisted);
+        harness.lastDataChangeAt += 1;
+        for (let round = 0; round < 2; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+            expect(harness.persisted.settings.lastSyncStats?.tasks.conflicts).toBe(0);
+        }
+    });
+
+    it.each([
+        { path: 'remote-write', enableReadCheckSkip: false },
+        { path: 'read-check', enableReadCheckSkip: true },
+    ])('settles against a 1.4.0 app that drops the waiting-since date: the next sync uploads nothing and counts no conflict ($path)', async ({ path, enableReadCheckSkip }) => {
+        const version140Fields = new Set<string>(TASK_SYNC_FIELD_SCHEMA.filter((field) => field.sinceVersion <= 7).map((field) => field.name));
+        const asVersion140Peer = (document: AppData): AppData => ({
+            ...document,
+            tasks: document.tasks.map((copy) => Object.fromEntries(
+                Object.entries(copy).filter(([name]) => version140Fields.has(name)),
+            ) as Task),
+        });
+        const waiting = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const done = {
+            ...createTask('t-done', 'Invoice paid'), status: 'done', completedAt: STAMP, rev: 2, revBy: 'device-a', waitingSince: '2026-11-20T09:00:00.000Z',
+        } as Task;
+        const { harness, io, run } = createHarness({
+            local: createData([waiting, done]), remote: createData([]), backend: 'webdav', policy: { enableReadCheckSkip },
+        });
+
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        harness.remote = asVersion140Peer(harness.remote as AppData);
+        expect(harness.remote.tasks.every((copy) => copy.waitingSince === undefined)).toBe(true);
+
+        const olderPeerLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/older-peer-fields');
+        for (let round = 0; round < 3; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.settings.lastSyncStats?.tasks.conflicts).toBe(0);
+        }
+        expect(harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(harness.persisted.tasks.find((copy) => copy.id === 't-done')?.waitingSince).toBe('2026-11-20T09:00:00.000Z');
+        expect(olderPeerLines()).toEqual([{
+            message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+            extra: expect.objectContaining({ backend: 'webdav', outcome: path, taskFields: '2' }),
+        }]);
+
+        const edited = { ...harness.persisted.tasks.find((copy) => copy.id === 't-waiting') as Task, title: 'Contract from Ana, signed', rev: 4, updatedAt: '2026-12-02T09:00:00.000Z' };
+        harness.persisted = { ...harness.persisted, tasks: harness.persisted.tasks.map((copy) => (copy.id === edited.id ? edited : copy)) };
+        harness.inMemory = cloneAppData(harness.persisted);
+        harness.lastDataChangeAt += 1;
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(2);
+        expect(harness.remote?.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+
+        const waitingLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/waiting-since');
+        const linesBeforeRead = waitingLines().length;
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(2);
         expect(waitingLines().at(-1)).toEqual({
             message: 'Sync read waiting tasks with a waiting-since date',
             extra: expect.objectContaining({ backend: 'webdav', waitingSinceCount: '1' }),
         });
-        expect(waitingLines().length).toBeLessThanOrEqual(linesAfterFirstRun + 1);
+        expect(waitingLines().length).toBeLessThanOrEqual(linesBeforeRead + 1);
     });
 
     it('holds a CloudKit file attachment out of the published records until its asset has uploaded', async () => {
