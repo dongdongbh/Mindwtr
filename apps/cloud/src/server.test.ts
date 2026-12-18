@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'child_process';
+import * as fs from 'fs';
 import { connect } from 'net';
 import {
     closeSync,
@@ -7307,6 +7308,64 @@ describe('cloud server calendar feed', () => {
         expect(await readFeed({})).toContain('DTEND:20260506T110000Z');
 
         expect(await readFeed({ features: { timeEstimates: false } })).toContain('DTEND:20260506T093000Z');
+    });
+
+    test('wrong feed links do not scan the data directory once per request', async () => {
+        const { dataDir, server, url } = await startFeedServer({ maxPerWindow: 1_000 });
+        try {
+            await seedData(url, [scheduledTask]);
+            const created = await fetch(`${url}/v1/calendar/feed`, { method: 'POST', headers: authHeaders });
+            const feed = (await created.json()).feed as { path: string };
+            expect((await fetch(`${url}${feed.path}`)).status).toBe(200);
+
+            const realReaddirSync = fs.readdirSync as (...args: unknown[]) => unknown;
+            let directoryScans = 0;
+            const readdirSpy = spyOn(fs, 'readdirSync').mockImplementation((...args) => {
+                directoryScans += 1;
+                return realReaddirSync(...args);
+            });
+            try {
+                for (let index = 0; index < 20; index += 1) {
+                    const unknownToken = index.toString(16).padStart(64, 'c');
+                    expect((await fetch(`${url}/v1/calendar/${unknownToken}.ics`)).status).toBe(404);
+                }
+                expect(directoryScans).toBe(0);
+            } finally {
+                readdirSpy.mockRestore();
+            }
+
+            const rotated = await fetch(`${url}/v1/calendar/feed`, { method: 'POST', headers: authHeaders });
+            const rotatedFeed = (await rotated.json()).feed as { path: string };
+            expect((await fetch(`${url}${feed.path}`)).status).toBe(404);
+            expect((await fetch(`${url}${rotatedFeed.path}`)).status).toBe(200);
+            expect((await fetch(`${url}/v1/calendar/feed`, { method: 'DELETE', headers: authHeaders })).status).toBe(200);
+            expect((await fetch(`${url}${rotatedFeed.path}`)).status).toBe(404);
+        } finally {
+            server.stop();
+            rmSync(dataDir, { recursive: true, force: true });
+        }
+    });
+
+    test('unknown feed tokens from a shared address do not block a valid feed subscriber', async () => {
+        const maxPerWindow = 5;
+        const { dataDir, server, url } = await startFeedServer({ maxPerWindow });
+        try {
+            await seedData(url, [scheduledTask]);
+            const created = await fetch(`${url}/v1/calendar/feed`, { method: 'POST', headers: authHeaders });
+            const feed = (await created.json()).feed as { path: string };
+
+            const floodStatuses: number[] = [];
+            for (let index = 0; index <= maxPerWindow; index += 1) {
+                const unknownToken = index.toString(16).padStart(64, 'b');
+                floodStatuses.push((await fetch(`${url}/v1/calendar/${unknownToken}.ics`)).status);
+            }
+            expect(floodStatuses.at(-1)).toBe(429);
+
+            expect((await fetch(`${url}${feed.path}`)).status).toBe(200);
+        } finally {
+            server.stop();
+            rmSync(dataDir, { recursive: true, force: true });
+        }
     });
 
     test('rejects an unknown feed token and a feed for a namespace that never synced', async () => {

@@ -1931,23 +1931,15 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                 const calendarFeedToken = parseCalendarFeedPathToken(pathname);
                 if (calendarFeedToken) {
                     if (req.method !== 'GET') return errorResponse('Method not allowed', 405);
-                    const feedClientRateKey = getAuthFailureRateKey(req, {
-                        trustProxyHeaders,
-                        trustedProxyIps,
-                        requestIpAddress: getRequestIpAddress(req),
-                    });
-                    const feedClientRateLimitResponse = unauthRateLimiter.check(
-                        `ics-client:${feedClientRateKey}`,
-                        maxPerWindow,
-                    );
-                    if (feedClientRateLimitResponse) return feedClientRateLimitResponse;
-
-
                     const feedNamespaceKey = findCalendarFeedNamespace(dataDir, calendarFeedToken);
-
-
                     if (!feedNamespaceKey || (allowedAuthTokens && !allowedAuthTokens.keys.has(feedNamespaceKey))) {
-                        return errorResponse('Not found', 404);
+                        const feedClientRateKey = getAuthFailureRateKey(req, {
+                            trustProxyHeaders,
+                            trustedProxyIps,
+                            requestIpAddress: getRequestIpAddress(req),
+                        });
+                        return unauthRateLimiter.check(`ics-client:${feedClientRateKey}`, maxPerWindow)
+                            ?? errorResponse('Not found', 404);
                     }
                     const feedRateLimitResponse = unauthRateLimiter.check(
                         `ics:${tokenToKey(calendarFeedToken)}`,

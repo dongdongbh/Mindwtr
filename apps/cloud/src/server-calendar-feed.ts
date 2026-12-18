@@ -1,8 +1,8 @@
 
 
 
-import { readFileSync, readdirSync } from 'fs';
-import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import { readFileSync, readdirSync, statSync } from 'fs';
+import { createHash, randomBytes } from 'crypto';
 import { join } from 'path';
 import { buildCalendarFeed, resolveFeatureFlags } from '@mindwtr/core';
 
@@ -49,7 +49,11 @@ export const rotateCalendarFeed = (
         token: randomBytes(32).toString('hex'),
         createdAt: new Date().toISOString(),
     };
-    writeData(feedFilePath(dataDir, key), record, { assertStorageRoot });
+    try {
+        writeData(feedFilePath(dataDir, key), record, { assertStorageRoot });
+    } finally {
+        feedTokenIndexes.delete(dataDir);
+    }
     return record;
 };
 
@@ -57,28 +61,53 @@ export const revokeCalendarFeed = (
     dataDir: string,
     key: string,
     removalFileSystem?: DurableRemovalFileSystem,
-): boolean => durablyRemoveFile(feedFilePath(dataDir, key), removalFileSystem);
+): boolean => {
+    try {
+        return durablyRemoveFile(feedFilePath(dataDir, key), removalFileSystem);
+    } finally {
+        feedTokenIndexes.delete(dataDir);
+    }
+};
 
-const digest = (value: string): Buffer => createHash('sha256').update(value).digest();
+const tokenDigest = (value: string): string => createHash('sha256').update(value).digest('hex');
 
-const isSameToken = (left: string, right: string): boolean => timingSafeEqual(digest(left), digest(right));
+type FeedTokenIndex = { directoryStamp: string; namespaceByTokenDigest: Map<string, string> };
 
+const feedTokenIndexes = new Map<string, FeedTokenIndex>();
 
-export const findCalendarFeedNamespace = (dataDir: string, token: string): string | null => {
-    if (!FEED_TOKEN_PATTERN.test(token)) return null;
+const readDirectoryStamp = (dataDir: string): string | null => {
+    try {
+        const stats = statSync(dataDir, { bigint: true });
+        return `${stats.ino}:${stats.mtimeNs}:${stats.ctimeNs}`;
+    } catch {
+        return null;
+    }
+};
+
+const loadFeedTokenIndex = (dataDir: string): Map<string, string> | null => {
+    const directoryStamp = readDirectoryStamp(dataDir);
+    if (!directoryStamp) return null;
+    const cached = feedTokenIndexes.get(dataDir);
+    if (cached?.directoryStamp === directoryStamp) return cached.namespaceByTokenDigest;
     let entries: string[];
     try {
         entries = readdirSync(dataDir);
     } catch {
         return null;
     }
+    const namespaceByTokenDigest = new Map<string, string>();
     for (const entry of entries) {
         if (!entry.endsWith(FEED_FILE_SUFFIX)) continue;
         const record = readFeedFile(join(dataDir, entry));
-        if (!record || !isSameToken(record.token, token)) continue;
-        return entry.slice(0, -FEED_FILE_SUFFIX.length);
+        if (record) namespaceByTokenDigest.set(tokenDigest(record.token), entry.slice(0, -FEED_FILE_SUFFIX.length));
     }
-    return null;
+    feedTokenIndexes.set(dataDir, { directoryStamp, namespaceByTokenDigest });
+    return namespaceByTokenDigest;
+};
+
+export const findCalendarFeedNamespace = (dataDir: string, token: string): string | null => {
+    if (!FEED_TOKEN_PATTERN.test(token)) return null;
+    return loadFeedTokenIndex(dataDir)?.get(tokenDigest(token)) ?? null;
 };
 
 
