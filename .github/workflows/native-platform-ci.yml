@@ -196,7 +196,7 @@ jobs:
                 ;;
             esac
             case "$path" in
-              apps/ios-native/*|apps/android-native/bundle/*|apps/mobile/modules/whisper-engine/*|apps/mobile/modules/*/Package.swift|apps/mobile/modules/*/tests/*|apps/mobile/modules/*/ios/*|apps/mobile/widgets-ios/*|apps/mobile/ios-app-intents/*|apps/mobile/targets/watch/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
+              apps/ios-native/*|apps/android-native/bundle/*|apps/android-native/scripts/lazy-chrono.mjs|apps/mobile/modules/whisper-engine/*|apps/mobile/modules/*/Package.swift|apps/mobile/modules/*/tests/*|apps/mobile/modules/*/ios/*|apps/mobile/widgets-ios/*|apps/mobile/ios-app-intents/*|apps/mobile/targets/watch/*|packages/core/src/*|packages/core/package.json|scripts/ci/select-apple-sdk.sh|scripts/ci/prepare-apple-cache.sh|scripts/ci/apple_ci_storage.py|scripts/ci/cleanup-apple-outputs.py|package.json|bun.lock|.github/workflows/native-platform-ci.yml)
                 ios_client=true
                 ;;
             esac
