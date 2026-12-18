@@ -7,6 +7,7 @@ import {
   normalizeInstallSource,
   UPDATE_RATE_LIMIT_MESSAGE,
   UpdateRateLimitedError,
+  verifyDownloadChecksum,
 } from "./update-service";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 
@@ -495,5 +496,53 @@ describe("update-service channel selection", () => {
         String(call[0]).includes("releases.atom"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("update download checksum", () => {
+  const base = "https://github.com/dongdongbh/Mindwtr/releases/download/v1.4.1";
+  const installer = "mindwtr_1.4.1_x64-setup.exe";
+  const installerBytes = new TextEncoder().encode("installer bytes");
+  const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
+    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+  const assets = [
+    { name: installer, url: `${base}/${installer}` },
+    { name: `${installer}.sig`, url: `${base}/${installer}.sig` },
+    { name: "SHA256SUMS", url: `${base}/SHA256SUMS` },
+    { name: "SHA256SUMS.asc", url: `${base}/SHA256SUMS.asc` },
+  ];
+  const serve = (manifest: string) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/SHA256SUMS")) return new Response(manifest);
+      if (url.endsWith(`/${installer}`)) return new Response(installerBytes);
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+  };
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it("checks the download against its line in the release SHA256SUMS manifest", async () => {
+    const digest = await sha256Hex(installerBytes);
+    serve(`${"0".repeat(64)}  ${installer}.sig\n${digest}  ${installer}\n`);
+
+    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("verified");
+  });
+
+  it("stops on a SHA256SUMS line that does not match the download", async () => {
+    const digest = await sha256Hex(installerBytes);
+    serve(`${digest}  ${installer}.sig\n${"a".repeat(64)}  ${installer}\n`);
+
+    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("mismatch");
+  });
+
+  it("reports unavailable when SHA256SUMS has no line for the download", async () => {
+    serve(`${"b".repeat(64)}  ${installer}.sig\n`);
+
+    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("unavailable");
   });
 });

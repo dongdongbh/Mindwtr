@@ -1,6 +1,7 @@
 
 
 
+import { logInfo } from "./app-log";
 import { reportError } from "./report-error";
 import { isFlatpakRuntime, isTauriRuntime } from "./runtime";
 import { invokeNative } from "./tauri-invoke";
@@ -142,23 +143,35 @@ export const findPortableZipAsset = <T extends { name: string }>(
   assets.find((asset) => isPortableZipAssetName(asset.name)) ??
   null;
 
+const CHECKSUM_MANIFEST_NAME = "SHA256SUMS";
+
 const findChecksumAsset = (
   assets: UpdateAsset[],
-  downloadUrl: string,
+  assetName: string,
 ): UpdateAsset | null => {
-  const baseName = getAssetNameFromUrl(downloadUrl);
-  if (!baseName) return null;
   const candidates = new Set([
-    `${baseName}.sha256`,
-    `${baseName}.sha256.txt`,
-    `${baseName}.sha256sum`,
+    `${assetName}.sha256`,
+    `${assetName}.sha256.txt`,
+    `${assetName}.sha256sum`,
   ]);
-  return assets.find((asset) => candidates.has(asset.name)) ?? null;
+  return (
+    assets.find((asset) => candidates.has(asset.name)) ??
+    assets.find((asset) => asset.name === CHECKSUM_MANIFEST_NAME) ??
+    null
+  );
 };
 
 const parseChecksum = (text: string): string | null => {
   const token = text.trim().split(/\s+/)[0];
   return token && token.length >= 32 ? token.toLowerCase() : null;
+};
+
+const parseManifestChecksum = (text: string, assetName: string): string | null => {
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(line.trim());
+    if (match && match[2] === assetName) return match[1].toLowerCase();
+  }
+  return null;
 };
 
 const bufferToHex = (buffer: ArrayBuffer): string => {
@@ -812,7 +825,8 @@ export async function verifyDownloadChecksum(
   downloadUrl: string,
   assets: UpdateAsset[],
 ): Promise<ChecksumVerificationResult> {
-  const checksumAsset = findChecksumAsset(assets, downloadUrl);
+  const assetName = getAssetNameFromUrl(downloadUrl);
+  const checksumAsset = assetName ? findChecksumAsset(assets, assetName) : null;
   if (!checksumAsset || typeof crypto === "undefined" || !crypto.subtle) {
     return "unavailable";
   }
@@ -827,11 +841,26 @@ export async function verifyDownloadChecksum(
     fileRes.arrayBuffer(),
     checksumRes.text(),
   ]);
-  const expected = parseChecksum(checksumText);
-  if (!expected) return "unavailable";
-  const digest = await crypto.subtle.digest("SHA-256", fileBuffer);
-  const actual = bufferToHex(digest);
-  return actual === expected ? "verified" : "mismatch";
+  const expected = checksumAsset.name === CHECKSUM_MANIFEST_NAME
+    ? parseManifestChecksum(checksumText, assetName)
+    : parseChecksum(checksumText);
+  const actual = expected
+    ? bufferToHex(await crypto.subtle.digest("SHA-256", fileBuffer))
+    : null;
+  const outcome: ChecksumVerificationResult = !expected
+    ? "unavailable"
+    : actual === expected
+      ? "verified"
+      : "mismatch";
+  void logInfo("Update download checksum checked", {
+    scope: "updates",
+    extra: {
+      releaseCheck: "v1.4.1/update-checksum-manifest",
+      source: checksumAsset.name === CHECKSUM_MANIFEST_NAME ? "manifest" : "asset",
+      outcome,
+    },
+  });
+  return outcome;
 }
 
 export {
