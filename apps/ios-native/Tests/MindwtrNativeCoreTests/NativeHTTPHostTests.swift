@@ -307,6 +307,26 @@ final class NativeHTTPHostTests: XCTestCase {
         }
     }
 
+    func testOversizedRequestBodyNamesTheUploadLimitAndSendsNothing() throws {
+        let faults = faults { $0.reply() }; faults.httpByteLimit = 4
+        let jobs = NativeHTTPJobs(registry: NativeAttachmentLocalRequests(), faults: faults)
+        defer { jobs.shutdown() }
+        let request: [String: Any] = ["url": base, "method": "PUT", "redirect": "follow", "headers": []]
+        for body: [String: Any] in [["text": "12345"], ["base64": Data([1, 2, 3, 4, 5]).base64EncodedString()]] {
+            XCTAssertThrowsError(try jobs.submit(json(request.merging(body) { $1 }))) { error in
+                XCTAssertEqual(error.localizedDescription, "Request exceeds the 4 byte upload limit")
+            }
+        }
+        XCTAssertThrowsError(try jobs.submit(String(repeating: " ", count: 12 * 1024 * 1024 + 1))) { error in
+            XCTAssertEqual(error.localizedDescription, "Request exceeds the 4 byte upload limit")
+        }
+        XCTAssertThrowsError(try jobs.submit(json(request.merging(["base64": "!!!!"]) { $1 }))) { error in
+            XCTAssertEqual(error.localizedDescription, "HTTP request is invalid")
+        }
+        XCTAssertEqual(state.count, 0)
+        XCTAssertEqual(jobs.counters.jobs, 0)
+    }
+
     func testAbortPreservesReasonAndLateAnswerDrainsBeforeNextFetch() async throws {
         let faults = faults { transport in
             if transport.request.url!.path == "/hold" { transport.reply(Data([1]), headers: ["Content-Length": "100"], finish: false) }

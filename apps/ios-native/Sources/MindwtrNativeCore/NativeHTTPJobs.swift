@@ -99,6 +99,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     func setReport(_ callback: ((String, [String: String]) -> Void)?) { condition.lock(); report = callback; condition.unlock() }
 
     private func failure(_ message: String = "HTTP request is invalid") -> HostFailure { HostFailure(message) }
+    private func requestTooLarge() -> HostFailure { HostFailure("Request exceeds the \(byteLimit) byte upload limit") }
     private func allowedURL(_ url: URL) -> Bool { Self.allowedURL(url) }
 
 
@@ -136,8 +137,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
     }
 
     func submit(_ json: String) throws -> String {
-        guard json.utf8.count <= 12 * 1024 * 1024,
-              let input = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
+        guard json.utf8.count <= 12 * 1024 * 1024 else { throw requestTooLarge() }
+        guard let input = try? NativeJSON.jsonObject(with: Data(json.utf8)) as? [String: Any],
               Set(input.keys).isSubset(of: Set(["url", "method", "redirect", "headers", "text", "base64"])),
               ["url", "method", "redirect", "headers"].allSatisfy({ input[$0] != nil }),
               !(input["text"] != nil && input["base64"] != nil),
@@ -162,12 +163,14 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         }
         if !names.contains("accept-encoding") { request.setValue("identity", forHTTPHeaderField: "Accept-Encoding") }
         if input["text"] != nil {
-            guard let text = input["text"] as? String, text.utf8.count <= byteLimit else { throw failure() }
+            guard let text = input["text"] as? String else { throw failure() }
+            guard text.utf8.count <= byteLimit else { throw requestTooLarge() }
             request.httpBody = Data(text.utf8)
         } else if input["base64"] != nil {
-            guard let encoded = input["base64"] as? String, encoded.utf8.count <= ((byteLimit + 2) / 3) * 4,
-                  let bytes = Data(base64Encoded: encoded), bytes.count <= byteLimit,
-                  bytes.base64EncodedString() == encoded else { throw failure() }
+            guard let encoded = input["base64"] as? String else { throw failure() }
+            guard encoded.utf8.count <= ((byteLimit + 2) / 3) * 4 else { throw requestTooLarge() }
+            guard let bytes = Data(base64Encoded: encoded), bytes.base64EncodedString() == encoded else { throw failure() }
+            guard bytes.count <= byteLimit else { throw requestTooLarge() }
             request.httpBody = bytes
         }
         guard !["GET", "HEAD"].contains(method) || request.httpBody == nil else { throw failure() }
