@@ -303,6 +303,7 @@ export type MobileSyncAttachmentsPort = {
     phase?: 'prepare' | 'post-merge';
     assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
     onTransferBatchDeferred?: () => void;
+    onDownloadBlocked?: () => void;
     material?: SyncKeyMaterial;
     transferAdmission?: AttachmentTransferAdmission;
   }): AttachmentPassResult;
@@ -310,6 +311,7 @@ export type MobileSyncAttachmentsPort = {
     activationProbe: boolean;
     assertCurrent: () => void;
     assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
+    onDownloadBlocked?: () => void;
     phase?: 'prepare' | 'post-merge';
     signal: AbortSignal;
     transferAdmission?: AttachmentTransferAdmission;
@@ -320,6 +322,7 @@ export type MobileSyncAttachmentsPort = {
     resolveAccessToken: (forceRefresh: boolean) => Promise<string>;
     signal: AbortSignal;
     assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
+    onDownloadBlocked?: () => void;
     material?: SyncKeyMaterial;
     transferAdmission?: AttachmentTransferAdmission;
   }): AttachmentPassResult;
@@ -2421,6 +2424,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             phase: helpers.phase,
             assertRemoteMutationFenceHeld: helpers.assertRemoteMutationFenceHeld,
             onTransferBatchDeferred: helpers.onTransferBatchDeferred,
+            onDownloadBlocked: helpers.onDownloadBlocked,
             transferAdmission: helpers.transferAdmission,
             ...(this.encryptionMaterial ? { material: this.encryptionMaterial } : {}),
           });
@@ -2436,6 +2440,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             activationProbe: helpers.activationProbe,
             assertCurrent: () => helpers.ensureLocalSnapshotFresh(),
             assertRemoteMutationFenceHeld: helpers.assertRemoteMutationFenceHeld,
+            onDownloadBlocked: helpers.onDownloadBlocked,
             phase: helpers.phase,
             signal: this.requestAbortController.signal,
             transferAdmission: helpers.transferAdmission,
@@ -2449,6 +2454,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             resolveAccessToken: (forceRefresh) => this.resolveDropboxAccessToken(forceRefresh),
             signal: this.requestAbortController.signal,
             assertRemoteMutationFenceHeld: helpers.assertRemoteMutationFenceHeld,
+            onDownloadBlocked: helpers.onDownloadBlocked,
             transferAdmission: helpers.transferAdmission,
             ...(this.encryptionMaterial ? { material: this.encryptionMaterial } : {}),
           });

@@ -1,5 +1,6 @@
 import type { AppData } from './types';
 import { mapPass, type CooperativePass } from './cooperative';
+import { isHostResponseTooLargeError } from './http-utils';
 
 const cloneValue = <T>(value: T): T => {
     if (typeof globalThis.structuredClone === 'function') {
@@ -104,8 +105,7 @@ export const createWebdavDownloadBackoff = (options: WebdavDownloadBackoffOption
             return blockedUntil;
         },
         setFromError(attachmentId: string, error: unknown): void {
-            const status = getErrorStatus(error);
-            if (status === 404) {
+            if (isHostResponseTooLargeError(error) || getErrorStatus(error) === 404) {
                 backoff.set(attachmentId, Date.now() + options.missingBackoffMs);
                 return;
             }

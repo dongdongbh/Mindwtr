@@ -3497,7 +3497,7 @@ describe('runSharedSyncCycle', () => {
     });
 
     it.each([
-        ['prepare presence', false], ['post-merge winner', false], ['activation candidate', false], ['activation candidate', true],
+        ['prepare presence', false], ['prepare presence', true],
     ] as const)('fails the real Cloud %s host response under warning policy (throwing diagnostic=%s)', async (site, throwingDiagnostic) => {
         const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
             code: 'response-too-large', limitBytes: 8,
@@ -3670,11 +3670,85 @@ describe('runSharedSyncCycle', () => {
         },
     );
 
-    it.each([
-        ['prepare', 'ordinary'], ['post-merge', 'ordinary'],
-        ['prepare', 'throwing'], ['post-merge', 'throwing'],
-    ] as const)(
-        'fails the real WebDAV host-response cap in %s with %s diagnostic under warning policy', async (phase, diagnostic) => {
+    it.each(['post-merge winner', 'activation candidate'] as const)(
+        'skips the real Cloud %s download over the host cap with an attachment warning, not a host-limit failure', async (site) => {
+            const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
+                code: 'response-too-large', limitBytes: 8,
+            });
+            const memory = createMemoryFileSystem();
+            const { log, lines } = createRecordingLog();
+            const files = createMobileAttachmentFiles({
+                fs: memory.fs, storage: createMemoryStorage().storage,
+                getSecureConfigValue: async () => null, log, core: { isSandboxMode: () => false },
+            });
+            const installer = {} as never;
+            const common = createMobileAttachmentCommon({
+                fs: memory.fs, files, installer, crypto: {} as never,
+                encryption: { logSyncEncryptionEvent: async () => undefined, getSyncEncryptionStatus: async () => ({ state: 'off' }) },
+                installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null },
+            });
+            const cloudGetFile = vi.fn(async (): Promise<ArrayBuffer> => { throw failure; });
+            const cloudPutFile = vi.fn(async () => undefined);
+            const backends = createMobileAttachmentBackends({
+                fs: memory.fs, files, common, installer, log,
+                core: { cloudGetFile, cloudPutFile, cloudAttachmentExists: async () => true },
+            });
+            const uri = `${MANAGED}response.txt`;
+            const source = new Uint8Array([1, 2, 3, 4]);
+            const activationProbe = site === 'activation candidate';
+            if (!activationProbe) memory.put(uri, source);
+            const local = createData([{
+                ...createTask('t-local', 'Local task'),
+                attachments: [{
+                    id: 'response', kind: 'file', title: 'private filename.txt', uri: activationProbe ? '' : uri,
+                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0,
+                    localStatus: activationProbe ? 'missing' : 'available', createdAt: STAMP, updatedAt: STAMP,
+                }],
+            }]);
+            const remoteTask = { ...createTask('t-remote', 'Remote task'), updatedAt: STAMP };
+            const remote = cloneAppData(local);
+            remote.tasks.push(remoteTask);
+            const syncAttachments = vi.fn(async (data: AppData, helpers: SyncRunAttachmentHelpers) => backends.syncCloudAttachments(
+                data, { url: 'https://cloud.example/v1/data', token: 'synthetic' }, 'https://cloud.example/v1',
+                { phase: helpers.phase, activationProbe: helpers.activationProbe, onDownloadBlocked: helpers.onDownloadBlocked },
+            ));
+            const bundle = createHarness({
+                backend: 'cloud', local, remote, activationProbe,
+                io: { syncAttachments },
+                hooks: { shouldRunAttachmentPhase: vi.fn(async (_data, selected) => selected === 'post-merge') },
+                policy: { postMergeAttachmentErrorPolicy: 'fail' },
+            });
+
+            const result = await bundle.run();
+
+            if (activationProbe) {
+                expect(result.success).toBe(false);
+                expect(result.error).toContain('Candidate attachment proof failed for response');
+            } else {
+                expect(result.success).toBe(true);
+            }
+            expect(result.hadAttachmentWarning).toBe(true);
+            expect(result.fileAttachmentUploadBlocked).toBeUndefined();
+            expect(cloudGetFile).toHaveBeenCalledTimes(1);
+            expect(cloudPutFile).not.toHaveBeenCalled();
+            if (!activationProbe) {
+                expect(bundle.harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote']);
+                expect(bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments).toEqual(local.tasks[0].attachments);
+                expect(memory.read(uri)).toEqual(source);
+                expect(files.getWebdavDownloadBackoff('response')).not.toBeNull();
+                await bundle.run();
+                expect(cloudGetFile).toHaveBeenCalledTimes(1);
+            }
+            expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-response-limit')[0]).toEqual({
+                level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+                extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'download', outcome: 'blocked', id: 'response' },
+            });
+        },
+    );
+
+    it.each(['prepare', 'post-merge'] as const)(
+        'finishes the sync with an attachment warning when the real WebDAV %s download is over the host cap, and does not ask again inside the backoff',
+        async (phase) => {
             const error = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
                 code: 'response-too-large', limitBytes: 8,
             });
@@ -3683,14 +3757,6 @@ describe('runSharedSyncCycle', () => {
             try {
                 const memory = createMemoryFileSystem();
                 const { log, lines } = createRecordingLog();
-                const warn = log.warn;
-                const logWarning = vi.spyOn(log, 'warn').mockImplementation((message, context) => {
-                    if (diagnostic === 'throwing'
-                        && context?.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit') {
-                        throw new Error('Diagnostic sink is unavailable');
-                    }
-                    warn(message, context);
-                });
                 const files = createMobileAttachmentFiles({
                     fs: memory.fs, storage: createMemoryStorage().storage,
                     getSecureConfigValue: async () => null, log,
@@ -3719,46 +3785,45 @@ describe('runSharedSyncCycle', () => {
                         size: 1, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
                     }],
                 }]);
-                const before = structuredClone(local);
+                const remote = cloneAppData(local);
+                remote.tasks.push({ ...createTask('t-remote', 'Remote task'), updatedAt: STAMP });
                 const syncAttachments = vi.fn(async (data: AppData, helpers: SyncRunAttachmentHelpers) => {
                     if (helpers.phase !== phase) return false;
                     return backends.syncWebdavAttachments(data, { url: 'https://dav.example/data.json' },
-                        'https://dav.example', undefined, { phase: helpers.phase });
+                        'https://dav.example', undefined, { phase: helpers.phase, onDownloadBlocked: helpers.onDownloadBlocked });
                 });
                 const bundle = createHarness({
-                    backend: 'webdav', local, remote: cloneAppData(local),
+                    backend: 'webdav', local, remote,
                     io: { syncAttachments },
                     hooks: { shouldRunAttachmentPhase: vi.fn(async (_data, selected) => selected === phase) },
-                    policy: { postMergeAttachmentErrorPolicy: 'warn' },
+                    policy: { postMergeAttachmentErrorPolicy: 'fail', preSyncAttachmentsBeforeFastCheck: true },
                 });
 
-                const result = await bundle.run();
+                const first = await bundle.run();
 
-                expect(result.success).toBe(false);
-                expect(result.error).toContain(error.message);
-                expect(result.error).not.toContain('Diagnostic sink is unavailable');
-                expect(result.fileAttachmentUploadBlocked).toBeUndefined();
-                expect(result.hadAttachmentWarning).not.toBe(true);
-                expect(bundle.harness.warnings.some((warning) => (
-                    warning.message === 'Attachment pre-sync warning' || warning.message === 'Attachment sync warning'
-                ))).toBe(false);
-                expect(syncAttachments.mock.calls.some((call) => call[1].phase === phase)).toBe(true);
-
+                expect(first.success).toBe(true);
+                expect(first.hadAttachmentWarning).toBe(true);
+                expect(first.fileAttachmentUploadBlocked).toBeUndefined();
                 expect(fetcher).toHaveBeenCalledTimes(1);
                 expect(fetcher).toHaveBeenCalledWith('https://dav.example/attachments/bounded.txt',
                     expect.objectContaining({ method: 'GET' }));
-                expect(local).toEqual(before);
-                expect(bundle.harness.persisted.tasks[0].attachments).toEqual(before.tasks[0].attachments);
+                expect(bundle.harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote']);
+                const kept = bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments?.[0];
+                expect(kept).toMatchObject({ id: 'bounded', cloudKey: 'attachments/bounded.txt', fileHash: 'a'.repeat(64) });
+                expect(kept?.deletedAt).toBeUndefined();
                 expect(open).not.toHaveBeenCalled();
                 expect(install).not.toHaveBeenCalled();
                 expect(installGeneration).not.toHaveBeenCalled();
                 expect(memory.files.size).toBe(0);
-                expect(memory.calls.filter((call) => /^(readBytes|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
-                expect(logWarning.mock.calls.filter((call) => call[1]?.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit'))
-                    .toHaveLength(1);
-                expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit'))
-                    .toHaveLength(diagnostic === 'throwing' ? 0 : 1);
-                if (phase === 'prepare') expect(bundle.io.writeRemote).not.toHaveBeenCalled();
+                expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit')).toEqual([{
+                    level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+                    extra: { releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'download', outcome: 'blocked', id: 'bounded' },
+                }]);
+
+                const second = await bundle.run();
+
+                expect(second.success).toBe(true);
+                expect(fetcher).toHaveBeenCalledTimes(1);
             } finally {
                 vi.unstubAllGlobals();
             }

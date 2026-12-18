@@ -936,6 +936,9 @@ class SharedSyncRunMachine {
             activationProbe: this.options.activationProbe === true,
             ...(activationContinuation ? { activationContinuation: true } : {}),
             onTransferBatchDeferred,
+            onDownloadBlocked: () => {
+                this.state.hadAttachmentWarning = true;
+            },
             phase,
             ...(this.options.activationProbe === true ? {} : { transferAdmission: this.transferAdmission }),
         };

@@ -284,6 +284,9 @@ export type SyncRunAttachmentHelpers = {
     onTransferBatchDeferred?: () => void;
 
 
+    onDownloadBlocked?: () => void;
+
+
     phase?: SyncRunAttachmentPhase;
 
 

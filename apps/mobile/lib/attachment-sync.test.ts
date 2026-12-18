@@ -3038,7 +3038,7 @@ describe('attachment sync', () => {
     });
   });
 
-  it.each(['candidate', 'winner'] as const)('forwards the real shared Cloud %s host response refusal without publishing through the RN binding', async (target) => {
+  it.each(['candidate', 'winner'] as const)('skips a real shared Cloud %s download over the host cap without publishing through the RN binding', async (target) => {
     const source = new Uint8Array([1, 2, 3]);
     const core = await import('@mindwtr/core');
     const failure = Object.assign(new Error('private response text'), { code: 'response-too-large', limitBytes: 8 });
@@ -3055,10 +3055,10 @@ describe('attachment sync', () => {
     const before = structuredClone(input);
     const { logWarn } = await import('./app-log');
 
-    await expect(attachmentSync.syncCloudAttachments(input,
+    await attachmentSync.syncCloudAttachments(input,
       { url: 'https://cloud.example/v1/data', token: 'private-token' }, 'https://cloud.example/v1',
       { phase: 'post-merge', activationProbe: target === 'candidate' },
-    )).rejects.toBe(failure);
+    );
 
     expect(input).toEqual(before);
     expect(core.cloudGetFile).toHaveBeenCalledTimes(1);
@@ -3069,9 +3069,10 @@ describe('attachment sync', () => {
     expect(fileSystemMock.copyAsync).not.toHaveBeenCalled();
     expect(fileSystemMock.moveAsync).not.toHaveBeenCalled();
     expect(fileSystemMock.deleteAsync).not.toHaveBeenCalled();
-    expect(logWarn).toHaveBeenCalledWith('Cloud host response limit refused', expect.objectContaining({
-      extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'response', outcome: 'refused' },
+    expect(logWarn).toHaveBeenCalledWith('Attachment download skipped on this device: the file is over the host size limit', expect.objectContaining({
+      extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'download', outcome: 'blocked', id: 'cloud-host-response' },
     }));
+    expect(logWarn).not.toHaveBeenCalledWith('Cloud host response limit refused', expect.anything());
   });
 
   it('defers missing pending Cloud bytes without reading or replacing the remote generation', async () => {
