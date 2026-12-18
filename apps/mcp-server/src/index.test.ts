@@ -170,6 +170,13 @@ describe('mcp server index', () => {
   });
 
 
+  test('--readonly=false never enables writes while the write switch is off', () => {
+    expect(resolveServerModeFlags(parseArgs(['--readonly=false']), {})).toMatchObject({ allowWrite: false, readonly: true });
+    expect(resolveServerModeFlags(parseArgs(['--write=false', '--readonly=false']), {})).toMatchObject({ allowWrite: false, readonly: true });
+    expect(resolveServerModeFlags(parseArgs(['--write=true', '--readonly=true']), {})).toMatchObject({ allowWrite: true, readonly: true });
+    expect(resolveServerModeFlags(parseArgs(['--write=true']), {})).toMatchObject({ allowWrite: true, readonly: false });
+  });
+
   test('rejects an unrecognized --write value at startup instead of silently enabling writes', () => {
     expect(() => resolveServerModeFlags(parseArgs(['--write=nope']))).toThrow(/--write/);
   });

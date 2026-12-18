@@ -239,7 +239,7 @@ export const resolveServerModeFlags = (flags: FlagMap, env: FlagEnv = process.en
   );
   return {
     allowWrite,
-    readonly: explicitReadonly ?? !allowWrite,
+    readonly: explicitReadonly === true || !allowWrite,
     keepAlive,
   };
 };
