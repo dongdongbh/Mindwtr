@@ -37,6 +37,7 @@ main() {
   run "Schema and release workflow governance checks" bun python3 -- bun run test:governance
   run "README heading parity check" bun -- bun run docs:check-readme
   run "Feature map check" bun -- bun run docs:check-feature-map
+  run "MCP version bump check" node git -- node scripts/ci/check-mcp-version-bump.mjs
   run "Store image asset check" file -- bash scripts/ci/validate-store-image-assets.sh
   run "AppStream metainfo locale check" python3 -- python3 scripts/ci/validate-appstream-locales.py
   run "Workflow JSON newline check" node -- node scripts/ci/validate-workflow-json-newlines.js
