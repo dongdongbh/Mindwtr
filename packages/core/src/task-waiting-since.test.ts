@@ -209,6 +209,23 @@ describe('waitingSince merge with a client that does not know the field', () => 
         expect(applyTaskUpdates(merged.tasks[0], { status: 'waiting' }, '2026-12-09T08:00:00.000Z').updatedTask.waitingSince).toBe(ENTERED);
     });
 
+    it('does not bring the date back to a task this device moved to Next and then finished before it synced', () => {
+        for (const finished of ['done', 'archived'] as const) {
+            const finishedHere = task({ status: finished, completedAt: EDITED, rev: 6, revBy: 'device-a', updatedAt: EDITED });
+            for (const [left, right] of [[local, finishedHere], [finishedHere, local]]) {
+                const merged = mergeAppData(mockAppData([left]), mockAppData([right]));
+                expect(merged.tasks[0].status).toBe(finished);
+                expect(merged.tasks[0].waitingSince).toBeUndefined();
+            }
+        }
+    });
+
+    it('keeps the date when a 1.4.0 app archives a finished task in one step', () => {
+        const done = task({ status: 'done', completedAt: EDITED, waitingSince: ENTERED, rev: 4, updatedAt: EDITED });
+        const archivedOnOldApp = asVersion140Peer({ ...done, status: 'archived', rev: 5, revBy: 'old', updatedAt: '2026-12-09T08:00:00.000Z' });
+        expect(mergeAppData(mockAppData([done]), mockAppData([archivedOnOldApp])).tasks[0].waitingSince).toBe(ENTERED);
+    });
+
     it('lets a newer app clear the date by moving the task out of Waiting at a higher revision', () => {
         const done = task({ status: 'done', completedAt: EDITED, waitingSince: ENTERED, rev: 4, updatedAt: EDITED });
         const reopenedToNext = applyTaskUpdates(done, { status: 'next' }, '2026-12-09T08:00:00.000Z').updatedTask;

@@ -14,8 +14,15 @@ export type OlderPeerField<T> = {
 
 const always = (): boolean => true;
 
+const wasStillWaiting = (winner: Task, other: Task): boolean => (
+    winner.status === 'waiting'
+    || winner.statusBeforeProjectArchive === 'waiting'
+    || hasSamePersistedOperationIdentity(winner, other)
+    || (canCarryWaitingSince(other.status, other) && (winner.rev ?? 0) === (other.rev ?? 0) + 1)
+);
+
 export const TASK_OLDER_PEER_FIELDS: readonly OlderPeerField<Task>[] = [
-    { field: 'waitingSince', keepWhen: (winner) => canCarryWaitingSince(winner.status, winner) },
+    { field: 'waitingSince', keepWhen: (winner, other) => canCarryWaitingSince(winner.status, winner) && wasStillWaiting(winner, other) },
     { field: 'dueReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
     { field: 'startReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
     { field: 'viewSectionIds', keepWhen: always, absence: 'missing-key', effects: ['keep'], keepOnPurged: true },
