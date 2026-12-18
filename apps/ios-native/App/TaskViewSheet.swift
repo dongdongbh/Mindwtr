@@ -5290,22 +5290,37 @@ private struct TaskEditorRowView: View {
             }
             .accessibilityIdentifier("task-editor-priority-none")
             let priorities = options["priorities"] as? [String] ?? []
+            let choices = model.taskEditor.objects("priorityChoices")
             ForEach(Array(priorities.enumerated()), id: \.offset) { _, priority in
                 let selected = current == priority
+                let choice = choices.first(where: { $0.text("value") == priority })
+                let title = choice.map { $0.text("label") } ?? strings.text("priority." + priority)
+                let hint = choice.map { $0.text("hint") } ?? ""
                 Button {
                     beforeAction()
                     Task { await model.editTaskMetadata("priority", value: priority) }
                 } label: {
                     if selected {
-                        Label(strings.text("priority." + priority), systemImage: "checkmark")
+                        Label {
+                            Text(title)
+                            if !hint.isEmpty { Text(hint) }
+                        } icon: {
+                            Image(systemName: "checkmark")
+                        }
                     } else if let flag = priorityMenuIcon(priority) {
                         Label {
-                            Text(strings.text("priority." + priority))
+                            Text(title)
+                            if !hint.isEmpty { Text(hint) }
                         } icon: {
                             Image(uiImage: flag)
                         }
                     } else {
-                        Label(strings.text("priority." + priority), systemImage: "flag.fill")
+                        Label {
+                            Text(title)
+                            if !hint.isEmpty { Text(hint) }
+                        } icon: {
+                            Image(systemName: "flag.fill")
+                        }
                     }
                 }
                 .accessibilityIdentifier("task-editor-priority-" + priority)

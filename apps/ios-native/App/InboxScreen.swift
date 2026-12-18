@@ -1324,17 +1324,26 @@ private struct FocusSurface: View {
 
     private func focusGroupHeader(_ group: CoreObject, section: String) -> some View {
         let collapsed = (model.collapsedFocusGroups[section] ?? []).contains(group.text("id"))
+        let description = group.text("description")
         return Button { model.toggleFocusGroup(section: section, id: group.text("id")) } label: {
-            HStack(spacing: 8) {
-                AppIcon(name: "chevron", size: 15).rotationEffect(.degrees(collapsed ? -90 : 0))
-                    .foregroundStyle(palette.secondary).accessibilityHidden(true)
-                Circle().fill(group.flag("muted") ? palette.secondary : palette.einkSafe(group.text("dotColor").isEmpty ? palette.tint : Color(hex: group.text("dotColor"))))
-                    .frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(group.text("title").uppercased()).rnFont(13, .bold).tracking(0.6).foregroundStyle(group.flag("muted") ? palette.secondary : palette.text)
-                    .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-                Text(String(group.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 8) {
+                    AppIcon(name: "chevron", size: 15).rotationEffect(.degrees(collapsed ? -90 : 0))
+                        .foregroundStyle(palette.secondary).accessibilityHidden(true)
+                    Circle().fill(group.flag("muted") ? palette.secondary : palette.einkSafe(group.text("dotColor").isEmpty ? palette.tint : Color(hex: group.text("dotColor"))))
+                        .frame(width: 8, height: 8).accessibilityHidden(true)
+                    Text(group.text("title").uppercased()).rnFont(13, .bold).tracking(0.6).foregroundStyle(group.flag("muted") ? palette.secondary : palette.text)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    Text(String(group.number("count"))).rnFont(12, .semibold).foregroundStyle(palette.secondary)
+                }
+                .frame(minHeight: 44)
+                if !description.isEmpty && !collapsed {
+                    Text(description).rnFont(12, .regular).foregroundStyle(palette.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 39)
+                }
             }
-            .frame(minHeight: 44).contentShape(Rectangle())
+            .contentShape(Rectangle())
             .padding(.horizontal, 4).padding(.top, 10).padding(.bottom, 8)
         }
         .buttonStyle(.plain).modifier(ModelDisabled { !model.focusControlsShown })

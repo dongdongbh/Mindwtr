@@ -1583,6 +1583,10 @@ struct SettingsScreen: View {
                 palette.border.frame(height: 0.5)
                 gtdToggle(model.gtdWorkflow.object("pomodoro"))
                 if model.gtdWorkflow["pomodoroSettings"] is CoreObject { gtdNavigationRow("pomodoroSettings") }
+                if model.gtdWorkflow["matrix"] is CoreObject {
+                    palette.border.frame(height: 0.5)
+                    gtdToggle(model.gtdWorkflow.object("matrix"), identifier: "settings-gtd-feature-matrix")
+                }
             }.padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
         })
     }
@@ -2049,14 +2053,14 @@ struct SettingsScreen: View {
             .interactiveDismissDisabled(model.busy || model.retryNeeded || model.gtdWorkflowPending)
     }
 
-    private func gtdToggle(_ row: CoreObject) -> some View {
+    private func gtdToggle(_ row: CoreObject, identifier: String? = nil) -> some View {
         Toggle(isOn: Binding(get: { row.flag("value") }, set: { _ in
             Task { await model.chooseGtdWorkflow(row.object("edit")) }
         })) { generalSettingLabel(row, description: "description") }
             .disabled(!model.gtdWorkflowEditEnabled(row.object("edit"))).frame(minHeight: 44)
             .tint(palette.tint)
-            .accessibilityIdentifier("gtd-" + row.object("edit").text("type")
-                + (row.object("edit").text("type") == "taskEditorSectionOpen" ? "-" + row.object("edit").text("section") : ""))
+            .accessibilityIdentifier(identifier ?? ("gtd-" + row.object("edit").text("type")
+                + (row.object("edit").text("type") == "taskEditorSectionOpen" ? "-" + row.object("edit").text("section") : "")))
     }
 
     @ViewBuilder private var gtdFeedback: some View {

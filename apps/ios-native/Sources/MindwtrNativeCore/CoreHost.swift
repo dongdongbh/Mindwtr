@@ -15445,13 +15445,13 @@ private final class Engine: @unchecked Sendable {
             if ["gtdWorkflowOptions", "gtdReviewOptions", "gtdInboxOptions"].contains(method) {
                 let reviewing = method == "gtdReviewOptions", inboxing = method == "gtdInboxOptions"
                 let contentKey = inboxing ? "inbox" : reviewing ? "review" : "hub"
-                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro"]
+                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]
                 guard value.utf8.count <= 65_536,
                       let options = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
                       Set(options.keys) == Set([contentKey, "expected"]),
                       let content = options[contentKey] as? [String: Any], content["title"] is String,
                       let expected = options["expected"] as? [String: Any], Set(expected.keys) == Set(fields),
-                      expected.allSatisfy({ ($0.key == "pomodoro" && $0.value is NSNull) || Self.validGtdWorkflowExpected($0.value, type: $0.key) }) else {
+                      expected.allSatisfy({ (["pomodoro", "matrix"].contains($0.key) && $0.value is NSNull) || Self.validGtdWorkflowExpected($0.value, type: $0.key) }) else {
                     throw HostFailure("Malformed GTD settings options")
                 }
                 if !reviewing && !inboxing {
@@ -15464,6 +15464,17 @@ private final class Engine: @unchecked Sendable {
                           let witness = expected["focusIncludeStartDates"] as? [String: Any],
                           Self.equalJSON(row["value"], witness["present"] as? Bool == true ? witness["value"] : true) else {
                         throw HostFailure("Malformed Focus start-date options")
+                    }
+                    if let row = content["matrix"] as? [String: Any] {
+                        guard Set(row.keys) == Set(["label", "description", "value", "edit"]),
+                              row["label"] is String, row["description"] is String || row["description"] is NSNull,
+                              Self.isBoolean(row["value"]), Self.validGtdWorkflowEdit(row["edit"]),
+                              let edit = row["edit"] as? [String: Any], edit["type"] as? String == "matrix",
+                              Self.equalJSON(edit["value"], !(row["value"] as? Bool ?? false)) else {
+                            throw HostFailure("Malformed Eisenhower matrix options")
+                        }
+                    } else if !(content["matrix"] is NSNull) || !(expected["matrix"] is NSNull) {
+                        throw HostFailure("Malformed Eisenhower matrix options")
                     }
                 }
             }
@@ -20113,7 +20124,7 @@ private final class Engine: @unchecked Sendable {
             $0.doubleValue.isFinite && $0.doubleValue.rounded() == $0.doubleValue && abs($0.doubleValue) <= 1_000_000
         } == true
         case "focusIncludeStartDates": return isBoolean(edit["value"])
-        case "pomodoro", "pomodoroLinkTask", "pomodoroAutoStartBreaks", "pomodoroAutoStartFocus", "pomodoroCompletionAlert": return isBoolean(edit["value"])
+        case "pomodoro", "matrix", "pomodoroLinkTask", "pomodoroAutoStartBreaks", "pomodoroAutoStartFocus", "pomodoroCompletionAlert": return isBoolean(edit["value"])
         case "pomodoroDurations": return validGtdPomodoroDurations(edit["value"], canonical: true)
         case "autoArchiveDays": return [0, 1, 3, 7, 14, 30, 60].contains { isInteger(edit["value"], equalTo: $0) }
         case "defaultProjectFlowMode": return ["parallel", "sequential"].contains(edit["value"] as? String ?? "")
@@ -20123,6 +20134,7 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static func validGtdWorkflowExpected(_ value: Any?, type: String) -> Bool {
+        if type == "matrix" { return validGtdPomodoroExpected(value, type: "pomodoro") }
         if gtdPomodoroFields.contains(type) { return validGtdPomodoroExpected(value, type: type) }
         if type == "taskEditorPreset" || type == "taskEditorReset" || type == "taskEditorFieldVisible" || type == "taskEditorFieldSection" || type == "taskEditorOrder" {
             let layout = ["order", "hidden", "sections", "sectionOpen"]

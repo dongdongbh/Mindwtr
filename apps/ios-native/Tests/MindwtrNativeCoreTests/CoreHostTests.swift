@@ -5754,8 +5754,17 @@ final class CoreHostTests: XCTestCase {
         ]) + "\n "])
     }
 
-    func testFocusGroupWriteAcceptsImportanceAndUrgency() async throws {
+    func testFocusGroupWriteAcceptsEisenhowerMatrixWhileItsSwitchIsOn() async throws {
         try await seedCalendarPreferenceTask()
+        let hidden = host()
+        _ = try await hidden.start()
+        let hiddenOptions = try await focusGroupOptions(hidden)
+        let hiddenChoices = try XCTUnwrap(hiddenOptions["choices"] as? [[String: Any]])
+        XCTAssertFalse(hiddenChoices.contains { $0["value"] as? String == "matrix" })
+        await hidden.close()
+        var settings = try calendarPreferenceSettings()
+        settings["features"] = ["matrix": true]
+        try writeCalendarPreferenceSettings(settings)
         let core = host()
         _ = try await core.start()
         let options = try await focusGroupOptions(core)

@@ -21148,7 +21148,10 @@ final class FoundationUITests: XCTestCase {
     func testFocusGroupingNormal() { focusGroupingFlow(largest: false) }
     func testFocusGroupingLargestText() { focusGroupingFlow(largest: true) }
 
-    func testFocusMatrixGroupingStacksTodayAndNextActions() {
+    func testFocusMatrixGroupingStacksTodayAndNextActions() { focusMatrixGroupingFlow() }
+    func testFocusMatrixGroupingLargestText() { focusMatrixGroupingFlow() }
+
+    private func focusMatrixGroupingFlow() {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -21159,8 +21162,9 @@ final class FoundationUITests: XCTestCase {
             seedTask("t1179-high-today", "T1179 high today", status: "next", ["priority": "high", "dueDate": today]),
             seedTask("t1179-high-later", "T1179 high later", status: "next", ["priority": "high"]),
             seedTask("t1179-plain-today", "T1179 plain today", status: "next", ["dueDate": today]),
+            seedTask("t1179-low-today", "T1179 low today", status: "next", ["priority": "low", "dueDate": today]),
             seedTask("t1179-plain", "T1179 plain", status: "next"),
-        ])
+        ], settings: ["features": ["matrix": true]])
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
@@ -21169,20 +21173,20 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-view-options")
         focusGroupChoice(app, "matrix")
         boardTap(app, "focus-controls-close")
-        let scroll = app.scrollViews.containing(.button, identifier: "focus-view-options").firstMatch
-        let placements = [("importantUrgent", ["t1179-high-today", "t1179-urgent"]), ("importantNotUrgent", ["t1179-high-later"]),
-                          ("urgentNotImportant", ["t1179-plain-today"]), ("other", ["t1179-plain"])]
+        let scroll = app.scrollViews["focus-scroll"]
+        let placements = [("importantUrgent", ["t1179-urgent"]), ("importantNotUrgent", ["t1179-high-today", "t1179-high-later"]),
+                          ("urgentNotImportant", ["t1179-plain-today"]), ("neither", ["t1179-low-today", "t1179-plain"])]
         for (quadrant, ids) in placements {
             let header = app.buttons["focus-group-header-matrix:" + quadrant]
             revealPagedElement(app, header, in: scroll)
             for id in ids {
                 XCTAssertTrue(app.descendants(matching: .any)["focus-group-item-matrix:" + quadrant + "-" + id].waitForExistence(timeout: 10), quadrant + " " + id)
             }
+            let shot = XCTAttachment(screenshot: app.screenshot())
+            shot.name = "Focus Eisenhower matrix " + quadrant
+            shot.lifetime = .keepAlways; add(shot)
         }
         XCTAssertFalse(app.buttons["focus-section-schedule"].exists)
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = "Focus importance and urgency groups"
-        shot.lifetime = .keepAlways; add(shot)
         app.terminate()
     }
 
@@ -45046,10 +45050,11 @@ extension FoundationUITests {
     private func launchEditorRowsSeededApp(
         title: String,
         project: String,
-        accessibilityXL: Bool = false
+        accessibilityXL: Bool = false,
+        seededSettings: [String: Any]? = nil
     ) -> XCUIApplication {
         let app = uiApp()
-        let library = UUID().uuidString.lowercased()
+        let library = seededSettings.map { seedLibrary(app, seedDocument(settings: $0)) } ?? UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if accessibilityXL {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
@@ -45144,6 +45149,29 @@ extension FoundationUITests {
         waitForExpectations(timeout: 10)
         editorRowPick(app, "priority", "urgent")
         expectation(for: NSPredicate(format: "value == %@", "Urgent"), evaluatedWith: priority)
+        waitForExpectations(timeout: 10)
+    }
+
+    func testTaskEditorPriorityShowsEisenhowerQuadrantsWhileMatrixIsOn() {
+        continueAfterFailure = false
+        let suffix = String(UUID().uuidString.prefix(8))
+        let app = launchEditorRowsSeededApp(title: "Row matrix " + suffix, project: "MatrixProj " + suffix,
+                                            seededSettings: ["features": ["matrix": true]])
+        defer { app.terminate() }
+        let priority = app.buttons["task-editor-row-priority"]
+        expectation(for: NSPredicate(format: "value == %@", "Important, not urgent"), evaluatedWith: priority)
+        waitForExpectations(timeout: 10)
+        let row = editorRow(app, "priority"), scroll = editorScroll(app)
+        if !row.isHittable, scroll.exists { revealPagedElement(app, row, in: scroll, outerEdge: true) }
+        boardEnabled(row)
+        row.tap()
+        boardEnabled(app.buttons["task-editor-priority-medium"].firstMatch)
+        let menuShot = XCTAttachment(screenshot: app.screenshot())
+        menuShot.name = "ios-editor-priority-matrix-menu"
+        menuShot.lifetime = .keepAlways
+        add(menuShot)
+        app.buttons["task-editor-priority-urgent"].firstMatch.tap()
+        expectation(for: NSPredicate(format: "value == %@", "Important and urgent"), evaluatedWith: priority)
         waitForExpectations(timeout: 10)
     }
 

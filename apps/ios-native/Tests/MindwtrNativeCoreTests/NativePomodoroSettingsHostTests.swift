@@ -234,8 +234,42 @@ final class NativePomodoroSettingsHostTests: XCTestCase {
         try await seed(); let core = host(); _ = try await core.start()
         let options = try await call(core, "gtdWorkflowOptions")
         let expected = try XCTUnwrap(options["expected"] as? [String: Any])
-        XCTAssertEqual(Set(expected.keys), Set(["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro"]))
+        XCTAssertEqual(Set(expected.keys), Set(["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]))
         XCTAssertEqual((expected["pomodoro"] as? [String: Any])?["value"] as? Bool, true)
+    }
+
+    func testHubMatrixSwitchWritesOnlyTheFeatureAndIsRefusedWithoutPriorities() async throws {
+        try await seed(); let core = host(); _ = try await core.start()
+        let options = try await call(core, "gtdWorkflowOptions")
+        let expected = try XCTUnwrap(options["expected"] as? [String: Any])
+        let row = try XCTUnwrap((options["hub"] as? [String: Any])?["matrix"] as? [String: Any])
+        XCTAssertEqual(row["value"] as? Bool, false)
+        XCTAssertEqual((row["edit"] as? [String: Any])?["value"] as? Bool, true)
+        let result = try await call(core, "gtdWorkflow", ["requestId": UUID().uuidString.lowercased(),
+            "edit": ["type": "matrix", "value": true], "expected": try XCTUnwrap(expected["matrix"])])
+        XCTAssertEqual(result["changed"] as? Bool, true)
+        let settings = try object(XCTUnwrap(rows("SELECT data FROM settings WHERE id=1").first?["data"] as? String))
+        let features = try XCTUnwrap(settings["features"] as? [String: Any])
+        XCTAssertEqual(features["matrix"] as? Bool, true)
+        XCTAssertEqual(features["pomodoro"] as? Bool, true)
+        XCTAssertEqual(features["priorities"] as? Bool, true)
+        XCTAssertEqual((settings["gtd"] as? [String: Any])?["retained548"] as? String, "keep")
+        await failure { _ = try await self.call(core, "gtdWorkflow", ["requestId": UUID().uuidString.lowercased(),
+            "edit": ["type": "matrix", "value": false], "expected": try XCTUnwrap(expected["matrix"])]) }
+        await core.close()
+
+        try rows("UPDATE settings SET data=json_set(data, '$.features.priorities', json('false')) WHERE id=1")
+        let reopened = host(); _ = try await reopened.start()
+        let off = try await call(reopened, "gtdWorkflowOptions")
+        XCTAssertTrue((off["hub"] as? [String: Any])?["matrix"] is NSNull)
+        XCTAssertTrue((off["expected"] as? [String: Any])?["matrix"] is NSNull)
+        let stamp = try XCTUnwrap((settings["syncPreferencesUpdatedAt"] as? [String: Any])?["gtd"] as? String)
+        let witness: [String: Any] = ["parentPresent": true, "present": true, "value": true, "stampPresent": true, "stamp": stamp]
+        let before = try json(rows("SELECT data FROM settings WHERE id=1"))
+        await failure { _ = try await self.call(reopened, "gtdWorkflow", ["requestId": UUID().uuidString.lowercased(),
+            "edit": ["type": "matrix", "value": false], "expected": witness]) }
+        XCTAssertEqual(try json(rows("SELECT data FROM settings WHERE id=1")), before)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
     private func exercise(_ type: String, _ value: Any) async throws {
