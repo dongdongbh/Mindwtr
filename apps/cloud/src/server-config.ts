@@ -45,6 +45,7 @@ export const CLOUD_LOG_MESSAGES = [
     'Cloud task Focus write policy applied',
     'Cloud task reopened archived project',
     'Cloud search tolerated malformed assignee text',
+    'Cloud skipped an empty task write',
     'Failed to clone cloud app data cache entry',
     'Failed to start server',
     'Legacy Cloud attachment data repaired',

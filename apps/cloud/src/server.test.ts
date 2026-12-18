@@ -5723,6 +5723,51 @@ describe('cloud server api', () => {
         expect(followUp?.pushCount).toBe(0);
     });
 
+    test('an empty task write keeps the revision, updatedAt and data ETag', async () => {
+        const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'Same Title' }),
+        });
+        expect(createResponse.status).toBe(201);
+        const created = (await createResponse.json()).task as Task;
+        const taskUrl = `${baseUrl}/v1/tasks/${encodeURIComponent(created.id)}`;
+        const dataEtag = async (): Promise<string | null> => (
+            (await fetch(`${baseUrl}/v1/data`, { method: 'HEAD', headers: authHeaders })).headers.get('etag')
+        );
+        const patchTitle = async (): Promise<Task> => {
+            const response = await fetch(taskUrl, {
+                method: 'PATCH',
+                headers: { ...authHeaders, 'content-type': 'application/json' },
+                body: JSON.stringify({ title: 'Edited Title' }),
+            });
+            expect(response.status).toBe(200);
+            return (await response.json()).task as Task;
+        };
+
+        const firstPatch = await patchTitle();
+        const etagAfterFirstPatch = await dataEtag();
+        const secondPatch = await patchTitle();
+        expect(secondPatch.rev).toBe(firstPatch.rev);
+        expect(secondPatch.revBy).toBe(firstPatch.revBy);
+        expect(secondPatch.updatedAt).toBe(firstPatch.updatedAt);
+        expect(await dataEtag()).toBe(etagAfterFirstPatch);
+
+        const complete = async (): Promise<Task> => {
+            const response = await fetch(`${taskUrl}/complete`, { method: 'POST', headers: authHeaders });
+            expect(response.status).toBe(200);
+            return (await response.json()).task as Task;
+        };
+        const firstComplete = await complete();
+        expect(firstComplete.status).toBe('done');
+        const etagAfterFirstComplete = await dataEtag();
+        const secondComplete = await complete();
+        expect(secondComplete.rev).toBe(firstComplete.rev);
+        expect(secondComplete.updatedAt).toBe(firstComplete.updatedAt);
+        expect(secondComplete.completedAt).toBe(firstComplete.completedAt);
+        expect(await dataEtag()).toBe(etagAfterFirstComplete);
+    });
+
     test('rejects reserved fields on task creation', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',

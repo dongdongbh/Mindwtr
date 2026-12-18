@@ -418,6 +418,7 @@ type EntityItemKey = 'task' | 'project' | 'section' | 'area';
 type WrappedEntityPatchResult<T extends CloudEntity> = {
     kind: 'entity-patch';
     entity: T;
+    unchanged?: boolean;
     afterDurableWrite?: () => void;
 };
 type EntityPatchResult<T extends CloudEntity> = T | WrappedEntityPatchResult<T>;
@@ -480,6 +481,10 @@ type EntityBodyResult =
     | { ok: false; response: Response };
 
 const isResponse = (value: unknown): value is Response => value instanceof Response;
+const logEmptyTaskWriteSkipped = (operation: string): void => logInfo('Cloud skipped an empty task write', {
+    releaseCheck: 'v1.4.1/cloud-empty-write-skipped',
+    operation,
+});
 const isWrappedEntityPatchResult = <T extends CloudEntity>(
     value: unknown,
 ): value is WrappedEntityPatchResult<T> => (
@@ -599,6 +604,10 @@ const handleEntityRoute = async <T extends CloudEntity>(
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
             if (isResponse(patchResult)) return patchResult;
             const wrappedPatchResult = isWrappedEntityPatchResult<T>(patchResult);
+            if (wrappedPatchResult && patchResult.unchanged) {
+                logEmptyTaskWriteSkipped('patch');
+                return entityJsonResponse(route, collection[idx]);
+            }
             const updated = wrappedPatchResult ? patchResult.entity : patchResult as T;
             collection[idx] = updated;
             const finalized = finalizeCloudDataForWrite(data, nowIso, route.finalizeOptions);
@@ -846,6 +855,7 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 }
                 return errorResponse(planned.error, planned.code === 'not_found' ? 404 : 400);
             }
+            if (planned.unchanged) return { kind: 'entity-patch', entity: existing, unchanged: true };
             if (planned.focusOutcome !== 'unchanged') {
                 logInfo('Cloud task Focus write policy applied', {
                     releaseCheck: planned.focusOutcome === 'queued' ? 'v1.3.3/scheduled-focus-cloud-write' : 'v1.3.0/cloud-focus-write-parity',
@@ -1601,6 +1611,10 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                                 ? 409
                                                 : 400,
                                     );
+                                }
+                                if (planned.unchanged) {
+                                    logEmptyTaskWriteSkipped(action);
+                                    return jsonResponse({ task: data.tasks.find((item) => item.id === taskId) });
                                 }
                                 data.tasks = planned.data.tasks;
                                 data.projects = planned.data.projects;
