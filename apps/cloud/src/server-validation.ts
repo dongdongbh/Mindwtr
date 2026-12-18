@@ -29,6 +29,8 @@ import {
 
 import { TASK_RECURRENCE_FIELD_KEYS } from '../../../packages/core/src/task-recurrence-fields';
 import { TASK_SYNC_FIELD_SCHEMA, type TaskCloudKitFieldKind } from '../../../packages/core/src/task-sync-schema';
+import { PROJECT_SYNC_FIELD_SCHEMA, PROJECT_SYNC_SCHEMA_FIXTURE } from '../../../packages/core/src/project-sync-schema';
+import { SECTION_SYNC_FIELD_SCHEMA, SECTION_SYNC_SCHEMA_FIXTURE } from '../../../packages/core/src/section-sync-schema';
 import {
     CLOUD_AREA_CREATION_ALLOWED_PROP_KEYS,
     CLOUD_AREA_PATCH_ALLOWED_PROP_KEYS,
@@ -200,7 +202,7 @@ function validateAttachments(value: Record<string, unknown>, entity: 'task' | 'p
     return null;
 }
 
-const TASK_FIELD_KIND_CHECKS: Partial<Record<TaskCloudKitFieldKind, (value: unknown) => boolean>> = {
+const FIELD_KIND_CHECKS: Partial<Record<TaskCloudKitFieldKind, (value: unknown) => boolean>> = {
     string: (value) => typeof value === 'string',
     date: (value) => typeof value === 'string',
     boolean: (value) => typeof value === 'boolean',
@@ -211,11 +213,47 @@ const TASK_FIELD_KIND_CHECKS: Partial<Record<TaskCloudKitFieldKind, (value: unkn
 function validateTaskFieldTypes(value: Record<string, unknown>): string | null {
     for (const field of TASK_SYNC_FIELD_SCHEMA) {
         const kind = field.cloudKit?.kind;
-        const matchesKind = kind ? TASK_FIELD_KIND_CHECKS[kind] : undefined;
+        const matchesKind = kind ? FIELD_KIND_CHECKS[kind] : undefined;
         if (!matchesKind || !hasOwnField(value, field.name)) continue;
         const fieldValue = value[field.name];
         if (fieldValue == null) continue;
         if (!matchesKind(fieldValue)) return `Invalid task ${field.name}: expected ${kind}`;
+    }
+    return null;
+}
+
+type FixtureFieldKind = Extract<TaskCloudKitFieldKind, 'string' | 'boolean' | 'integer' | 'string-array'>;
+
+function fixtureFieldKind(sample: unknown): FixtureFieldKind | null {
+    if (typeof sample === 'string') return 'string';
+    if (typeof sample === 'boolean') return 'boolean';
+    if (typeof sample === 'number') return 'integer';
+    if (Array.isArray(sample) && sample.every((item) => typeof item === 'string')) return 'string-array';
+    return null;
+}
+
+function fieldKindsFromSchemaFixture(
+    fields: readonly { name: string }[],
+    fixture: object,
+): ReadonlyMap<string, FixtureFieldKind> {
+    const samples = fixture as Record<string, unknown>;
+    return new Map(fields.flatMap((field) => {
+        const kind = fixtureFieldKind(samples[field.name]);
+        return kind ? [[field.name, kind] as const] : [];
+    }));
+}
+
+const PROJECT_FIELD_KINDS = fieldKindsFromSchemaFixture(PROJECT_SYNC_FIELD_SCHEMA, PROJECT_SYNC_SCHEMA_FIXTURE);
+const SECTION_FIELD_KINDS = fieldKindsFromSchemaFixture(SECTION_SYNC_FIELD_SCHEMA, SECTION_SYNC_SCHEMA_FIXTURE);
+
+function validateFieldKinds(
+    value: Record<string, unknown>,
+    kinds: ReadonlyMap<string, FixtureFieldKind>,
+    entity: 'project' | 'section',
+): string | null {
+    for (const [name, kind] of kinds) {
+        if (!hasOwnField(value, name) || value[name] == null) continue;
+        if (!FIELD_KIND_CHECKS[kind]?.(value[name])) return `Invalid ${entity} ${name}: expected ${kind}`;
     }
     return null;
 }
@@ -610,13 +648,14 @@ const ENTITY_PROPS_CONFIG: Record<EntityPropsKind, EntityPropsConfigEntry> = {
             create: CLOUD_PROJECT_CREATION_ALLOWED_PROP_KEYS as ReadonlySet<string>,
             patch: CLOUD_PROJECT_PATCH_ALLOWED_PROP_KEYS as ReadonlySet<string>,
         },
-        validateValues: validateProjectPropValues,
+        validateValues: (value) => validateFieldKinds(value, PROJECT_FIELD_KINDS, 'project') ?? validateProjectPropValues(value),
     },
     section: {
         allowedKeys: {
             create: CLOUD_SECTION_CREATION_ALLOWED_PROP_KEYS as ReadonlySet<string>,
             patch: CLOUD_SECTION_PATCH_ALLOWED_PROP_KEYS as ReadonlySet<string>,
         },
+        validateValues: (value) => validateFieldKinds(value, SECTION_FIELD_KINDS, 'section'),
     },
     area: {
         allowedKeys: {

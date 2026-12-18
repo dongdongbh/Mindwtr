@@ -5869,6 +5869,75 @@ describe('cloud server api', () => {
         expect(clearingPatch.status).toBe(200);
     });
 
+    test('rejects wrong-typed section and project values on REST writes', async () => {
+        const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+        const projectResponse = await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Typed Project' }),
+        });
+        expect(projectResponse.status).toBe(201);
+        const project = (await projectResponse.json()).project as Project;
+        const sectionResponse = await fetch(`${baseUrl}/v1/sections`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Typed Section', projectId: project.id }),
+        });
+        expect(sectionResponse.status).toBe(201);
+        const section = (await sectionResponse.json()).section as Section;
+
+        const wrongTypeSectionCreate = await fetch(`${baseUrl}/v1/sections`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Bad Section', projectId: project.id, props: { isCollapsed: 'yes' } }),
+        });
+        expect(wrongTypeSectionCreate.status).toBe(400);
+        expect((await wrongTypeSectionCreate.json()).error).toContain('isCollapsed');
+        const wrongTypeProjectCreate = await fetch(`${baseUrl}/v1/projects`, {
+            method: 'POST',
+            headers: jsonHeaders,
+            body: JSON.stringify({ title: 'Bad Project', props: { isSequential: 'yes' } }),
+        });
+        expect(wrongTypeProjectCreate.status).toBe(400);
+        expect((await wrongTypeProjectCreate.json()).error).toContain('isSequential');
+
+        const wrongTypePatches: Array<[string, string, unknown]> = [
+            [`/v1/sections/${encodeURIComponent(section.id)}`, 'order', 'x'],
+            [`/v1/sections/${encodeURIComponent(section.id)}`, 'isCollapsed', 'yes'],
+            [`/v1/sections/${encodeURIComponent(section.id)}`, 'description', 42],
+            [`/v1/sections/${encodeURIComponent(section.id)}`, 'title', 7],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'order', 'x'],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'isSequential', 'yes'],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'isFocused', 1],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'dueDate', 20260101],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'supportNotes', {}],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'tagIds', 'work'],
+            [`/v1/projects/${encodeURIComponent(project.id)}`, 'tagIds', [1]],
+        ];
+        for (const [path, field, value] of wrongTypePatches) {
+            const response = await fetch(`${baseUrl}${path}`, {
+                method: 'PATCH',
+                headers: jsonHeaders,
+                body: JSON.stringify({ [field]: value }),
+            });
+            expect(response.status).toBe(400);
+            expect((await response.json()).error).toContain(field);
+        }
+
+        const clearingSectionPatch = await fetch(`${baseUrl}/v1/sections/${encodeURIComponent(section.id)}`, {
+            method: 'PATCH',
+            headers: jsonHeaders,
+            body: JSON.stringify({ description: null, order: 3, isCollapsed: false }),
+        });
+        expect(clearingSectionPatch.status).toBe(200);
+        const clearingProjectPatch = await fetch(`${baseUrl}/v1/projects/${encodeURIComponent(project.id)}`, {
+            method: 'PATCH',
+            headers: jsonHeaders,
+            body: JSON.stringify({ dueDate: null, supportNotes: null, isSequential: false, tagIds: ['#ok'], order: 2 }),
+        });
+        expect(clearingProjectPatch.status).toBe(200);
+    });
+
     test('accepts quick-add input longer than the task title limit when the parsed title stays short', async () => {
         const input = `Cloud Task /note:${'x'.repeat(700)}`;
         expect(input.length).toBeGreaterThan(500);
