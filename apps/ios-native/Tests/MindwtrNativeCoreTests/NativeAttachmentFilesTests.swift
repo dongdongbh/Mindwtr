@@ -300,6 +300,53 @@ final class NativeAttachmentFilesTests: XCTestCase {
         assertError(.invalidRequest) { _ = try self.call(["op": "getInfo", "uri": ""]) }
     }
 
+    func testAttachmentPathUnderTheAppsOldContainerReadsTheSameFileInTheCurrentContainer() throws {
+        let currentID = UUID().uuidString, oldID = UUID().uuidString
+        let current = root.appendingPathComponent("Containers/Data/Application/" + currentID, isDirectory: true)
+        try FileManager.default.createDirectory(at: current, withIntermediateDirectories: true)
+        let port = try NativeAttachmentFiles(libraryRoot: current)
+        _ = try call(["op": "makeDirectory", "uri": port.managedRoot.absoluteString], on: port)
+        let bytes = Data("attachment saved before the container moved".utf8)
+        let file = port.managedRoot.appendingPathComponent("a.pdf")
+        _ = try call(["op": "writeBytes", "uri": file.absoluteString, "base64": bytes.base64EncodedString()], on: port)
+        func old(_ url: URL) -> String { url.absoluteString.replacingOccurrences(of: "/" + currentID + "/", with: "/" + oldID + "/") }
+        XCTAssertNotEqual(old(file), file.absoluteString)
+        XCTAssertEqual(port.takeMovedContainerReads(), 0)
+
+        let info = try XCTUnwrap(call(["op": "getInfo", "uri": old(file)], on: port).value as? [String: Any])
+        XCTAssertEqual(info["exists"] as? Bool, true)
+        XCTAssertEqual((info["size"] as? NSNumber)?.intValue, bytes.count)
+        XCTAssertEqual(try call(["op": "readBytes", "uri": old(file)], on: port).bytes, bytes)
+        XCTAssertEqual(try call(["op": "readBytesRange", "uri": old(file), "position": 0, "length": 4], on: port).bytes, Data(bytes.prefix(4)))
+        XCTAssertEqual(try call(["op": "sha256File", "uri": old(file)], on: port).value as? String, digest(bytes))
+        let copied = port.managedRoot.appendingPathComponent("copied.pdf")
+        _ = try call(["op": "copy", "uri": old(file), "to": copied.absoluteString], on: port)
+        XCTAssertEqual(try Data(contentsOf: copied), bytes)
+        XCTAssertEqual(try port.readManagedImage(old(file)), bytes)
+        XCTAssertEqual(port.takeMovedContainerReads(), 6)
+        XCTAssertEqual(port.takeMovedContainerReads(), 0)
+
+        let absent = old(port.managedRoot.appendingPathComponent("absent.pdf"))
+        for op in ["getInfo", "readBytes", "sha256File"] {
+            assertError(.invalidRequest) { _ = try self.call(["op": op, "uri": absent], on: port) }
+        }
+        let writes: [[String: Any]] = [["op": "delete", "uri": old(file)], ["op": "writeBytes", "uri": old(file), "base64": ""],
+                                       ["op": "move", "uri": old(file), "to": copied.absoluteString],
+                                       ["op": "copy", "uri": copied.absoluteString, "to": old(file)]]
+        for request in writes { assertError(.invalidRequest) { _ = try self.call(request, on: port) } }
+        assertError(.invalidRequest) { try port.deleteNow(old(file)) }
+        assertError(.invalidRequest) { _ = try port.readManagedImage(absent) }
+        XCTAssertEqual(try Data(contentsOf: file), bytes)
+        XCTAssertEqual(try Data(contentsOf: copied), bytes)
+        for uri in [old(file).replacingOccurrences(of: "/Application/", with: "/AppGroup/"),
+                    old(file).replacingOccurrences(of: "/Data/Application/", with: "/Shared/AppGroup/"),
+                    old(file).replacingOccurrences(of: "/attachment-files/", with: "/other-files/"),
+                    old(file).replacingOccurrences(of: "/a.pdf", with: "/nested/a.pdf")] {
+            assertError(.invalidRequest) { _ = try self.call(["op": "getInfo", "uri": uri], on: port) }
+        }
+        XCTAssertEqual(port.takeMovedContainerReads(), 0)
+    }
+
     func testConfiguredRootsCanBeReadButNeverRemovedMovedOrOverwritten() throws {
         let source = cache.appendingPathComponent("source")
         try write(source, Data("original".utf8))

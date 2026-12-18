@@ -126,6 +126,8 @@ final class NativeAttachmentFiles {
     private let cacheIdentity: Identity
     private var calendarDirectoryIdentity: Identity?
     private let calendarIdentityLock = NSLock()
+    private let movedContainerLock = NSLock()
+    private var movedContainerReads = 0
 
     var managedRoot: URL { documents.appendingPathComponent("attachments", isDirectory: true) }
     var cacheRoot: URL { cache }
@@ -258,10 +260,13 @@ final class NativeAttachmentFiles {
             try checkCancellation()
             return Reply(value: Self.digest(bytes), bytes: nil)
         }
-        if op == "getInfo", let uri = request["uri"] as? String, (try? reference(uri)) == nil, Self.outsideEveryAppContainer(uri) {
+        let foreignGetInfo = op == "getInfo" && (request["uri"] as? String).map({ Self.outsideEveryAppContainer($0) }) == true
+        let path: Reference
+        do {
+            path = try reference(request["uri"], followingMovedContainer: ["getInfo", "readBytes", "readBytesRange", "sha256File", "copy"].contains(op))
+        } catch NativeAttachmentFilesError.invalidRequest where foreignGetInfo {
             return Reply(value: ["exists": false], bytes: nil)
         }
-        let path = try reference(request["uri"])
         switch op {
         case "getInfo":
             let value = try info(path)
@@ -306,7 +311,7 @@ final class NativeAttachmentFiles {
     func deleteNow(_ uri: String) throws { try remove(reference(uri), directories: false, sync: false) }
 
     func readManagedImage(_ uri: String) throws -> Data {
-        let path = try reference(uri)
+        let path = try reference(uri, followingMovedContainer: true)
         guard !path.cache, path.components.count == 2, path.components[0] == "attachments" else { throw NativeAttachmentFilesError.invalidRequest }
         return try read(path, position: 0, length: nil, maximumReadBytes: Int(Self.maximumProviderBytes), checkCancellation: {})
     }
@@ -581,17 +586,8 @@ final class NativeAttachmentFiles {
             .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard old.count == current.count else { throw NativeAttachmentFilesError.invalidRequest }
         if !zip(old, current).allSatisfy({ Self.equalName($0.0, $0.1) }) {
-
-
-            func containerUUID(_ value: String) -> Bool {
-                value.utf8.count == 36 && UUID(uuidString: value)?.uuidString.lowercased() == value.lowercased()
-            }
-            let positions = current.indices.filter { index in
-                index >= 2 && Self.equalName(current[index], "Library")
-                    && Self.equalName(current[index - 2], "Application") && containerUUID(current[index - 1])
-            }
-            guard positions.count == 1, let library = positions.first, containerUUID(old[library - 1]),
-                  old.indices.allSatisfy({ $0 == library - 1 || Self.equalName(old[$0], current[$0]) }) else {
+            guard let container = Self.movedAppContainerIndex(old, current), container + 1 < current.count,
+                  Self.equalName(current[container + 1], "Library") else {
                 throw NativeAttachmentFilesError.invalidRequest
             }
         }
@@ -1383,6 +1379,44 @@ final class NativeAttachmentFiles {
             }
         }
         throw NativeAttachmentFilesError.invalidRequest
+    }
+
+    private func reference(_ value: Any?, followingMovedContainer: Bool) throws -> Reference {
+        do { return try reference(value) }
+        catch NativeAttachmentFilesError.invalidRequest where followingMovedContainer {
+            guard let text = value as? String, let moved = movedContainerReference(text) else { throw NativeAttachmentFilesError.invalidRequest }
+            movedContainerLock.lock(); movedContainerReads += 1; movedContainerLock.unlock()
+            return moved
+        }
+    }
+
+    private func movedContainerReference(_ text: String) -> Reference? {
+        guard text.utf8.count <= 16 * 1024, let path = try? Self.filePath(text) else { return nil }
+        let named = Self.parts(path), current = Self.parts(managedRoot.path)
+        guard named.count == current.count + 1, let leaf = named.last,
+              Self.movedAppContainerIndex(Array(named.dropLast()), current) != nil else { return nil }
+        let moved = Reference(cache: false, components: ["attachments", leaf])
+        guard (try? info(moved))?["isDirectory"] as? Bool == false else { return nil }
+        return moved
+    }
+
+    func takeMovedContainerReads() -> Int {
+        movedContainerLock.lock(); defer { movedContainerLock.unlock() }
+        let count = movedContainerReads
+        movedContainerReads = 0
+        return count
+    }
+
+    static func movedAppContainerIndex(_ old: [String], _ current: [String]) -> Int? {
+        func containerUUID(_ value: String) -> Bool {
+            value.utf8.count == 36 && UUID(uuidString: value)?.uuidString.lowercased() == value.lowercased()
+        }
+        let positions = current.indices.filter { index in
+            index >= 1 && equalName(current[index - 1], "Application") && containerUUID(current[index])
+        }
+        guard old.count == current.count, positions.count == 1, let container = positions.first, containerUUID(old[container]),
+              old.indices.allSatisfy({ $0 == container || equalName(old[$0], current[$0]) }) else { return nil }
+        return container
     }
 
     static func filePath(_ text: String) throws -> String {

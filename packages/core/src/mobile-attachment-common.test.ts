@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Attachment } from './types';
+import type { AppData, Attachment } from './types';
 import { computeSha256Hex } from './attachment-hash';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { SyncEncryptionPartlyEncryptedError } from './sync-encryption';
@@ -7,7 +7,9 @@ import { createMobileAttachmentCommon, type MobileAttachmentCommonHost, type Mob
 import { AttachmentFileInstallerUnavailableError, type AttachmentFileInstallResult } from './mobile-attachment-installer';
 import { defaultSyncCryptoPrimitives, SYNC_CRYPTO_DEFAULT_KDF_PARAMS, type SyncKeyMaterial } from './sync-crypto';
 import { WebDavRemoteWriteConflictError } from './webdav';
-import { AttachmentUploadTooLargeError } from './attachment-transfer';
+import { applyAttachmentPatches, AttachmentUploadTooLargeError } from './attachment-transfer';
+import { sanitizeAppDataForRemote } from './sync-helpers';
+import { getMergeComparableSignature } from './sync-signatures';
 import { CACHE, createMemoryFileSystem, createMemoryStorage, createRecordingLog, MANAGED } from './__fixtures__/mobile-attachment-fakes';
 import { createSyncEncryptionStateStore } from './sync-encryption-local-state';
 import { SYNC_ENCRYPTION_STATE_KEY } from './sync-storage-keys';
@@ -504,6 +506,30 @@ describe('mobile attachment common: pre-passes', () => {
     expect([...patches.keys()]).toEqual(['b', 'c', 'd']);
     expect(attachmentsById.has('a')).toBe(false);
     expect(attachmentsById.get('b')?.uri).toBe(`${MANAGED}b.txt`);
+  });
+
+  it('relinks an outside path to its managed file once, with no remote change and no merge conflict', async () => {
+    const { common, memory } = setup();
+    const outside = 'file:///var/mobile/Containers/Data/Application/old-container/Documents/attachments/att-1.txt';
+    memory.put(outside, bytes(1, 2));
+    memory.put(`${MANAGED}att-1.txt`, bytes(1, 2));
+    const original = attachment({ uri: outside, size: 2, cloudKey: 'attachments/att-1.txt', fileHash: 'a'.repeat(64) });
+    const data: AppData = {
+      tasks: [{ id: 'task-1', title: 'Task', status: 'next', tags: [], contexts: [], createdAt: now, updatedAt: now,
+        rev: 2, revBy: 'device-a', attachments: [original] }],
+      projects: [], sections: [], areas: [], people: [], settings: {},
+    };
+
+    const patches = await common.migrateAttachmentsLocallyBeforeSync(new Map([[original.id, original]]));
+    const relinked = applyAttachmentPatches(data, patches);
+
+    expect(relinked.tasks[0].attachments).toEqual([{ ...original, uri: `${MANAGED}att-1.txt` }]);
+    expect(memory.calls.filter((call) => /^(copy|writeBytes|move) /.test(call))).toEqual([]);
+    expect(relinked.tasks[0]).toMatchObject({ rev: 2, revBy: 'device-a', updatedAt: now });
+    expect(getMergeComparableSignature(relinked.tasks[0])).toBe(getMergeComparableSignature(data.tasks[0]));
+    expect(sanitizeAppDataForRemote(relinked)).toEqual(sanitizeAppDataForRemote(data));
+    const second = new Map((relinked.tasks[0].attachments ?? []).map((item) => [item.id, item] as const));
+    expect((await common.migrateAttachmentsLocallyBeforeSync(second)).size).toBe(0);
   });
 
   it('clears a cloud key only on a definitive not-found; an unanswered probe keeps the pass incomplete', async () => {

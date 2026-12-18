@@ -269,6 +269,7 @@ final class NativeAttachmentFileJobs: @unchecked Sendable {
         try files.verifyCandidateRoots()
     }
     var directoriesJSON: String { files.directoriesJSON }
+    func takeMovedContainerReads() -> Int { files.takeMovedContainerReads() }
     func setWake(_ callback: (@Sendable () -> Void)?) { lock.lock(); wake = callback; lock.unlock() }
 
     func submit(_ json: String, installer isInstaller: Bool = false, maximumReadBytes: Int? = nil,

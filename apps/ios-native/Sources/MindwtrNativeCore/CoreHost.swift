@@ -34506,8 +34506,16 @@ private final class Engine: @unchecked Sendable {
         _ = context.objectForKeyedSubscript("__pumpTimers")?.call(withArguments: [])
 
         if context.exception != nil { context.exception = nil }
+        logMovedContainerReads()
         reminderPostOperation()
         searchPostOperation()
+    }
+
+    private func logMovedContainerReads() {
+        guard let count = attachmentJobs?.takeMovedContainerReads(), count > 0 else { return }
+        if let diagnostic = try? Self.ownedJSON(["releaseCheck": "v1.4.1/ios-attachment-old-folder-resolved", "outcome": "resolved", "count": count]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS attachment under an old app folder read from its current folder", diagnostic])
+        }
     }
 
     private func checkException() throws {
