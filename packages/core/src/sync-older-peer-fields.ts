@@ -80,17 +80,63 @@ const withoutFieldsRemoteLacks = <T extends { id: string }>(
     return { items: dropped > 0 ? adjusted : items, dropped };
 };
 
+type SettingsPath = readonly ['gtd' | 'features', string];
+
+export type OlderPeerSettingsField = {
+    path: SettingsPath;
+    onlyValue?: unknown;
+    olderWriterLacks?: SettingsPath;
+};
+
+export const SETTINGS_OLDER_PEER_FIELDS: readonly OlderPeerSettingsField[] = [
+    { path: ['gtd', 'focusSortBy'] },
+    { path: ['features', 'matrix'] },
+    { path: ['gtd', 'focusGroupBy'], onlyValue: 'matrix', olderWriterLacks: ['features', 'matrix'] },
+];
+
+const settingAt = (settings: AppData['settings'] | undefined, [group, field]: SettingsPath): unknown => (
+    fieldOf(settings?.[group] ?? {}, field)
+);
+
+const withoutSettingsRemoteLacks = (
+    settings: AppData['settings'],
+    remoteSettings: AppData['settings'] | undefined,
+): { settings: AppData['settings']; dropped: number } => {
+    let adjusted: AppData['settings'] | undefined;
+    let dropped = 0;
+    for (const { path, onlyValue, olderWriterLacks } of SETTINGS_OLDER_PEER_FIELDS) {
+        const value = settingAt(settings, path);
+        if (isAbsent(value) || (onlyValue !== undefined && value !== onlyValue)) continue;
+        if (!isAbsent(settingAt(remoteSettings, olderWriterLacks ?? path))) continue;
+        const [group, field] = path;
+        adjusted = adjusted ?? { ...settings };
+        const groupValue: Record<string, unknown> = { ...adjusted[group] };
+        const remoteValue = settingAt(remoteSettings, path);
+        if (isAbsent(remoteValue)) delete groupValue[field];
+        else groupValue[field] = remoteValue;
+        (adjusted as Record<string, unknown>)[group] = groupValue;
+        dropped += 1;
+    }
+    return { settings: adjusted ?? settings, dropped };
+};
+
 export type OlderPeerRemoteForm<T extends AppData> = {
     document: T;
     taskFields: number;
+    settingsFields: number;
 };
 
 export const toOlderPeerRemoteForm = <T extends AppData>(
     document: T,
     remote: AppData | null | undefined,
 ): OlderPeerRemoteForm<T> => {
-    if (!remote) return { document, taskFields: 0 };
+    if (!remote) return { document, taskFields: 0, settingsFields: 0 };
     const tasks = withoutFieldsRemoteLacks(TASK_OLDER_PEER_FIELDS, document.tasks, remote.tasks);
-    if (tasks.dropped === 0) return { document, taskFields: 0 };
-    return { document: { ...document, tasks: tasks.items }, taskFields: tasks.dropped };
+    const settings = withoutSettingsRemoteLacks(document.settings, remote.settings);
+    if (tasks.dropped === 0 && settings.dropped === 0) return { document, taskFields: 0, settingsFields: 0 };
+    return {
+        document: { ...document, tasks: tasks.items, settings: settings.settings },
+        taskFields: tasks.dropped,
+        settingsFields: settings.dropped,
+    };
 };

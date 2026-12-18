@@ -1342,7 +1342,7 @@ class SharedSyncRunMachine {
     }
 
     private logOlderPeerFormMatch(form: OlderPeerRemoteForm<AppData> | null, outcome: 'remote-write' | 'read-check'): void {
-        const match = form ? `${this.backend}/${outcome}/${form.taskFields}` : undefined;
+        const match = form ? `${this.backend}/${outcome}/${form.taskFields}/${form.settingsFields}` : undefined;
         if (match === lastLoggedOlderPeerFormMatch) return;
         lastLoggedOlderPeerFormMatch = match;
         if (!form) return;
@@ -1351,6 +1351,7 @@ class SharedSyncRunMachine {
             backend: this.backend,
             outcome,
             taskFields: String(form.taskFields),
+            settingsFields: String(form.settingsFields),
         });
     }
 

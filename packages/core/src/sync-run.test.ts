@@ -588,6 +588,120 @@ describe('runSharedSyncCycle', () => {
         expect(boardLines(webdav.harness.infos)).toEqual([]);
     });
 
+    it('spreads a date and a Focus sort that a 1.4.0 app stripped once a newer device uploads an unrelated change', async () => {
+        const gtdStamp = '2026-12-18T10:00:00.000Z';
+        const waiting = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const other = { ...createTask('t-other', 'Call the bank'), status: 'next', rev: 1, revBy: 'device-a' } as Task;
+        const deviceA = createHarness({
+            local: createData([waiting, other], { gtd: { focusSortBy: 'due' }, syncPreferencesUpdatedAt: { gtd: gtdStamp } }),
+            remote: createData([]),
+            backend: 'webdav',
+        });
+        expect((await deviceA.run()).success).toBe(true);
+
+        const stripped = deviceA.harness.remote as AppData;
+        const strippedGtd = { ...stripped.settings.gtd };
+        delete strippedGtd.focusSortBy;
+        deviceA.harness.remote = {
+            ...stripped,
+            tasks: stripped.tasks.map((copy) => ({ ...copy, waitingSince: undefined })),
+            settings: { ...stripped.settings, gtd: strippedGtd },
+        };
+
+        const deviceB = createHarness({ local: createData([]), remote: cloneAppData(deviceA.harness.remote), backend: 'webdav' });
+        expect((await deviceB.run()).success).toBe(true);
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBeUndefined();
+        expect(deviceB.harness.persisted.settings.gtd?.focusSortBy).toBeUndefined();
+        deviceA.harness.remote = cloneAppData(deviceB.harness.remote as AppData);
+
+        expect((await deviceA.run()).success).toBe(true);
+        expect(deviceA.io.writeRemote).toHaveBeenCalledTimes(1);
+        const edited = { ...deviceA.harness.persisted.tasks.find((copy) => copy.id === 't-other') as Task, title: 'Call the bank today', rev: 2, updatedAt: '2026-12-02T09:00:00.000Z' };
+        deviceA.harness.persisted = { ...deviceA.harness.persisted, tasks: deviceA.harness.persisted.tasks.map((copy) => (copy.id === edited.id ? edited : copy)) };
+        deviceA.harness.inMemory = cloneAppData(deviceA.harness.persisted);
+        deviceA.harness.lastDataChangeAt += 1;
+        expect((await deviceA.run()).success).toBe(true);
+        expect(deviceA.io.writeRemote).toHaveBeenCalledTimes(2);
+        expect(deviceA.harness.remote?.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(deviceA.harness.remote?.settings.gtd?.focusSortBy).toBe('due');
+
+        deviceB.harness.remote = cloneAppData(deviceA.harness.remote as AppData);
+        expect((await deviceB.run()).success).toBe(true);
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-other')?.title).toBe('Call the bank today');
+        expect(deviceB.harness.persisted.settings.gtd?.focusSortBy).toBe('due');
+    });
+
+    describe('settles against a 1.4.0 app that does not know a newer GTD setting', () => {
+        const gtdStamp = '2026-12-18T10:00:00.000Z';
+        const asVersion140Peer = (document: AppData, ownFocusGroupBy: 'context'): AppData => {
+            const gtd = { ...document.settings.gtd };
+            delete gtd.focusSortBy;
+            if (gtd.focusGroupBy === 'matrix') gtd.focusGroupBy = ownFocusGroupBy;
+            const features = { ...document.settings.features };
+            delete features.matrix;
+            return { ...document, settings: { ...document.settings, gtd, features } };
+        };
+        const cases: { name: string; settings: AppData['settings']; changed: AppData['settings']; settingsFields: string }[] = [
+            {
+                name: 'Focus sort',
+                settings: { gtd: { focusGroupBy: 'context', focusSortBy: 'due' }, features: { priorities: true } },
+                changed: { gtd: { focusGroupBy: 'context', focusSortBy: 'priority' }, features: { priorities: true } },
+                settingsFields: '1',
+            },
+            {
+                name: 'the Eisenhower matrix switch',
+                settings: { gtd: { focusGroupBy: 'context' }, features: { priorities: true, matrix: true } },
+                changed: { gtd: { focusGroupBy: 'context' }, features: { priorities: true, matrix: false } },
+                settingsFields: '1',
+            },
+            {
+                name: 'Focus grouped by the matrix',
+                settings: { gtd: { focusGroupBy: 'matrix' }, features: { priorities: true, matrix: true } },
+                changed: { gtd: { focusGroupBy: 'project' }, features: { priorities: true, matrix: true } },
+                settingsFields: '2',
+            },
+        ];
+        for (const { name, settings, changed, settingsFields } of cases) {
+            it(`keeps ${name} with no upload on the next sync, and still uploads a real change`, async () => {
+                const local = createData([], { ...settings, syncPreferencesUpdatedAt: { gtd: gtdStamp } });
+                const { harness, io, run } = createHarness({ local, remote: createData([]), backend: 'webdav' });
+
+                expect((await run()).success).toBe(true);
+                expect(io.writeRemote).toHaveBeenCalledTimes(1);
+                harness.remote = asVersion140Peer(harness.remote as AppData, 'context');
+
+                for (let round = 0; round < 3; round += 1) {
+                    expect((await run()).success).toBe(true);
+                    expect(io.writeRemote).toHaveBeenCalledTimes(1);
+                }
+                expect(harness.persisted.settings.gtd).toEqual(expect.objectContaining(settings.gtd));
+                expect(harness.persisted.settings.features).toEqual(expect.objectContaining(settings.features));
+                expect(harness.infos).toContainEqual({
+                    message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+                    extra: expect.objectContaining({ releaseCheck: 'v1.4.1/older-peer-fields', taskFields: '0', settingsFields }),
+                });
+
+                harness.persisted = {
+                    ...harness.persisted,
+                    settings: {
+                        ...harness.persisted.settings,
+                        ...changed,
+                        syncPreferencesUpdatedAt: { ...harness.persisted.settings.syncPreferencesUpdatedAt, gtd: '2026-12-18T11:00:00.000Z' },
+                    },
+                };
+                harness.inMemory = cloneAppData(harness.persisted);
+                harness.lastDataChangeAt += 1;
+                expect((await run()).success).toBe(true);
+                expect(io.writeRemote).toHaveBeenCalledTimes(2);
+                expect(harness.remote?.settings.gtd).toEqual(expect.objectContaining(changed.gtd));
+                expect(harness.remote?.settings.features).toEqual(expect.objectContaining(changed.features));
+            });
+        }
+    });
+
     it('gives a newer device the waiting-since date a newer peer uploaded, and then settles', async () => {
         const withDate = {
             ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
@@ -644,7 +758,7 @@ describe('runSharedSyncCycle', () => {
         expect(harness.persisted.tasks.find((copy) => copy.id === 't-done')?.waitingSince).toBe('2026-11-20T09:00:00.000Z');
         expect(olderPeerLines()).toEqual([{
             message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
-            extra: expect.objectContaining({ backend: 'webdav', outcome: path, taskFields: '2' }),
+            extra: expect.objectContaining({ backend: 'webdav', outcome: path, taskFields: '2', settingsFields: '0' }),
         }]);
 
         const edited = { ...harness.persisted.tasks.find((copy) => copy.id === 't-waiting') as Task, title: 'Contract from Ana, signed', rev: 4, updatedAt: '2026-12-02T09:00:00.000Z' };
