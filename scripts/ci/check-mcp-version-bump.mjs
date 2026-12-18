@@ -30,15 +30,23 @@ const readReleasedVersion = (cwd, tag) => {
   }
 };
 
-const unverifiable = (env, message) => (
-  env.CI
-    ? {
-      status: 'fail',
-      message: `${message}. In CI the Governance step "Fetch the latest stable release tag" must provide it; `
-        + 'check that git ls-remote and the tag fetch succeeded.',
-    }
-    : { status: 'skip', message }
-);
+const MAIN_REPOSITORY = 'dongdongbh/Mindwtr';
+
+const unverifiable = (env, message) => {
+  if (!env.CI) return { status: 'skip', message };
+  if (env.GITHUB_REPOSITORY !== MAIN_REPOSITORY) {
+    return {
+      status: 'skip',
+      message: `${message}. Skipped in CI of ${env.GITHUB_REPOSITORY || 'an unknown repository'}; `
+        + `only ${MAIN_REPOSITORY} must provide a stable release tag.`,
+    };
+  }
+  return {
+    status: 'fail',
+    message: `${message}. In CI the Governance step "Fetch the latest stable release tag" must provide it; `
+      + 'check that git ls-remote and the tag fetch succeeded.',
+  };
+};
 
 export function checkMcpVersionBump(cwd = process.cwd(), env = process.env) {
   const tag = git(cwd, ['tag', '--list', 'v*', '--sort=-v:refname'])

@@ -83,12 +83,21 @@ describe('check-mcp-version-bump', () => {
     expect(checkMcpVersionBump(root, {}).status).toBe('skip');
   });
 
-  it('fails in CI when no stable tag is reachable, so a failed tag lookup cannot pass silently', () => {
+  it('fails in CI of the main repository when no stable tag is reachable, so a failed tag lookup cannot pass silently', () => {
     const root = createRepo();
     git(root, 'tag', 'v1.0.1-rc.1');
 
-    const result = checkMcpVersionBump(root, { CI: 'true' });
+    const result = checkMcpVersionBump(root, { CI: 'true', GITHUB_REPOSITORY: 'dongdongbh/Mindwtr' });
     expect(result.status).toBe('fail');
     expect(result.message).toContain('Fetch the latest stable release tag');
+  });
+
+  it('skips in CI of a fork that has no stable tag', () => {
+    const root = createRepo();
+    git(root, 'tag', 'v1.0.1-rc.1');
+
+    const result = checkMcpVersionBump(root, { CI: 'true', GITHUB_REPOSITORY: 'someone/Mindwtr' });
+    expect(result.status).toBe('skip');
+    expect(result.message).toContain('someone/Mindwtr');
   });
 });
