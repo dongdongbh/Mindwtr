@@ -15629,6 +15629,43 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-mode-month"].isSelected)
     }
 
+    func testNativeCalendarMinuteRefreshKeepsLoadedFeed() throws {
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let control = try XCTUnwrap(URL(string: base + "/control"))
+        continueAfterFailure = false
+        _ = try task465Control(control, "reset", method: "POST")
+        let initial = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        let app = uiApp()
+        let library = task465Library(app, [task465Subscription("task465-held", task465Feed(base, "held/events", day: eventDay))])
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate(); _ = try? task465Control(control, "release", method: "POST") }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
+        let calendar = app.buttons["menu-calendar"]
+        if !calendar.isHittable, app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch.exists {
+            task442Reveal(app, calendar, in: app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch)
+        }
+        boardTap(app, "menu-calendar"); task465Tap(app, "calendar-mode-month")
+        task465Tap(app, "calendar-day-" + calendarDayKey(eventDay))
+        _ = try task465HeldRead(app, control: control, after: initial)
+        let released = try task465Control(control, "release", method: "POST")
+        XCTAssertEqual(released["released"] as? Bool, true)
+        let loading = app.descendants(matching: .any).matching(identifier: "calendar-feed-loading").firstMatch
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: loading)
+        waitForExpectations(timeout: 30)
+        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "calendar-item-", "Task465 timed event")).firstMatch
+        XCTAssertTrue(event.waitForExistence(timeout: 30))
+        let loaded = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        let minutes = expectation(description: "Two of Calendar's real minute refreshes elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 125) { minutes.fulfill() }
+        wait(for: [minutes], timeout: 135)
+        XCTAssertTrue(event.exists)
+        XCTAssertFalse(loading.exists)
+        let after = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        XCTAssertEqual(after, loaded, "The minute refresh must not download the subscribed calendars again")
+    }
+
     private func task468OpenEventSheet(_ app: XCUIApplication, event: XCUIElement, title: String) {
         boardEnabled(event, timeout: 20)
         event.tap()

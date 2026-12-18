@@ -12285,7 +12285,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func pullToRefresh() async {
         if let running = syncChangeTask { await running.value }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
-        guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else { await refresh(); return }
+        guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else {
+            await refresh(refetchCalendarFeeds: true); return
+        }
         guard !Task.isCancelled, let currentHost = host, let token = completedStartupToken,
               startupSyncCompletedHost === currentHost, ready, !busy, !retryNeeded,
               !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive,
@@ -12587,13 +12589,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         Task { await refresh(quiet: !navigationReadPending) }
     }
 
-    func refresh(keepsPreferences: Bool = false, quiet: Bool = false, navigation: Bool = false) async {
+    func refresh(keepsPreferences: Bool = false, quiet: Bool = false, navigation: Bool = false,
+                 refetchCalendarFeeds: Bool = false) async {
+        if refetchCalendarFeeds && selectedSurface == .calendar { calendarFeedRefreshRequested = true }
         guard workspaceAdmissionsOpen else { return }
         if let owner = reviewProjectTaskOwner, !reviewProjectTaskOwned(owner) {
             reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
         }
         guard reminderCaptureHandoverOwner == nil else { refreshRequested = true; return }
-        if selectedSurface == .calendar { calendarFeedRefreshRequested = true }
 
 
         guard selectedSurface != .trash || trashPurgeConfirmation == nil else { return }
