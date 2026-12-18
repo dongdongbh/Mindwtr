@@ -760,6 +760,90 @@ describe('calendar push behind the host ports', () => {
         }
     });
 
+    describe('push target', () => {
+        const personal: DeviceCalendar = { id: 'personal', title: 'Personal', name: 'alex@gmail.com', accessLevel: 'owner', allowsModifications: true, source: google };
+        const chosen = (calendars: DeviceCalendar[], os = 'android') => {
+            const phone = device({
+                os,
+                calendars,
+                storage: { [CALENDAR_PUSH_ENABLED_KEY]: '1', [CALENDAR_PUSH_TARGET_ID_KEY]: 'personal' },
+                tasks: [task('t1', { dueDate: '2026-09-10' })],
+            });
+            const logged: unknown[][] = [];
+            phone.host.log.warn = (message, context) => { logged.push(['warn', message, context.extra]); };
+            phone.host.log.error = (error, context) => { logged.push(['error', error instanceof Error ? error.message : String(error), context.extra]); };
+            return { phone, logged };
+        };
+
+        it.each(['android', 'ios'])('pushes into the chosen writable calendar and keeps the choice on %s', async (os) => {
+            const { phone, logged } = chosen([PRIMARY, personal], os);
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.entries.get('t1')?.calendarId).toBe('personal');
+            expect(phone.storage.get(CALENDAR_PUSH_TARGET_ID_KEY)).toBe('personal');
+            expect(phone.writes.some(([name]) => name === 'createCalendar')).toBe(false);
+            expect(logged).toEqual([]);
+        });
+
+        it.each([
+            ['gone', [PRIMARY]],
+            ['read-only', [PRIMARY, { ...personal, accessLevel: 'read', allowsModifications: false }]],
+        ] as const)('clears a chosen calendar that is %s and falls back to the Mindwtr calendar', async (_case, calendars) => {
+            const { phone, logged } = chosen([...calendars]);
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.storage.has(CALENDAR_PUSH_TARGET_ID_KEY)).toBe(false);
+            expect(phone.entries.get('t1')?.calendarId).toBe('created-1');
+            expect(logged).toEqual([['warn', 'Selected calendar push target is unavailable; falling back to Mindwtr calendar', { calendarId: 'personal' }]]);
+        });
+
+        it('pushes nothing when the Mindwtr calendar cannot be made', async () => {
+            const phone = device({ storage: { [CALENDAR_PUSH_ENABLED_KEY]: '1' }, tasks: [task('t1', { dueDate: '2026-09-10' })] });
+            phone.life.failList = true;
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.writes).toEqual([]);
+            expect(phone.entries.size).toBe(0);
+        });
+
+        it('falls back to the Mindwtr calendar without clearing when the stored choice cannot be cleared', async () => {
+            const { phone, logged } = chosen([PRIMARY]);
+            const removeItem = phone.host.storage.removeItem;
+            phone.host.storage.removeItem = async (key) => {
+                if (key === CALENDAR_PUSH_TARGET_ID_KEY) throw new Error('Storage is read-only');
+                return removeItem(key);
+            };
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.storage.get(CALENDAR_PUSH_TARGET_ID_KEY)).toBe('personal');
+            expect(phone.entries.get('t1')?.calendarId).toBe('created-1');
+            expect(logged).toEqual([['error', 'Storage is read-only', { operation: 'resolveCalendarPushTargetId' }]]);
+        });
+
+        it('on Android pushes nothing and keeps the choice when the rows of a lost saved calendar cannot be forgotten', async () => {
+            const reused: DeviceCalendar = { id: 'saved', title: 'Work', name: 'alex@work.com', accessLevel: 'owner', allowsModifications: true, source: google };
+            const { phone } = chosen([PRIMARY, personal, reused]);
+            phone.storage.set(CALENDAR_PUSH_CALENDAR_ID_KEY, 'saved');
+            phone.entries.set('t1', { taskId: 't1', calendarEventId: 'e70', calendarId: 'saved', platform: 'android', lastSyncedAt: '' });
+            phone.host.syncEntries.delete = async () => { throw new Error('Database is locked'); };
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.writes).toEqual([]);
+            expect(phone.storage.get(CALENDAR_PUSH_TARGET_ID_KEY)).toBe('personal');
+            expect(phone.entries.get('t1')?.calendarId).toBe('saved');
+        });
+
+        it('uses the Mindwtr calendar for one run and keeps the choice when one calendar list read fails', async () => {
+            const { phone, logged } = chosen([PRIMARY, personal]);
+            const getCalendars = phone.host.calendars.getCalendars;
+            let reads = 0;
+            phone.host.calendars.getCalendars = async () => {
+                reads += 1;
+                if (reads === 1) throw new Error('Calendar provider unavailable');
+                return getCalendars();
+            };
+            await createCalendarPushService(phone.host).runFullCalendarSync();
+            expect(phone.storage.get(CALENDAR_PUSH_TARGET_ID_KEY)).toBe('personal');
+            expect(phone.entries.get('t1')?.calendarId).toBe('created-1');
+            expect(logged).toEqual([['error', 'Calendar provider unavailable', { operation: 'resolveCalendarPushTargetId' }]]);
+        });
+    });
+
     it('recolors only the calendar it saved', async () => {
         const phone = device({
             calendars: [PRIMARY, { id: 'other-install', title: 'Mindwtr', name: 'mindwtr', color: '#3B82F6', accessLevel: 'owner', allowsModifications: true, source: google }],

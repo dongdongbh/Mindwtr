@@ -225,6 +225,30 @@ describe('desktop calendar push sync', () => {
         }));
     });
 
+    it('does not prefix titles in a chosen calendar named Mindwtr', async () => {
+        getTargetCalendarId.mockResolvedValue('cal-own');
+        getTargets.mockResolvedValue([{ id: 'cal-own', name: ' mindwtr ', isMindwtrDedicated: false }]);
+        setStoreTasks([makeTask({ startTime: '2026-01-10T09:00:00' })]);
+
+        await runFullDesktopCalendarPushSync();
+
+        expect(ensureMindwtrCalendar).not.toHaveBeenCalled();
+        expect(createEvent).toHaveBeenCalledWith(expect.objectContaining({ calendarId: 'cal-own', title: 'Plan review' }));
+    });
+
+    it('pushes nothing when the Mindwtr calendar cannot be made', async () => {
+        const removeManagedCalendarId = vi.fn(async () => undefined);
+        __desktopCalendarPushSyncTestUtils.setDependenciesForTests({ removeManagedCalendarId });
+        ensureMindwtrCalendar.mockResolvedValue(null);
+        setStoreTasks([makeTask({ startTime: '2026-01-10T09:00:00' })]);
+
+        await runFullDesktopCalendarPushSync();
+
+        expect(getTargets).not.toHaveBeenCalled();
+        expect(removeManagedCalendarId).toHaveBeenCalledTimes(1);
+        expect(createEvent).not.toHaveBeenCalled();
+    });
+
     it('keeps the chosen calendar and pushes nothing when the calendar list cannot be read', async () => {
         const setTargetCalendarId = vi.fn(async (_id: string | null) => undefined);
         __desktopCalendarPushSyncTestUtils.setDependenciesForTests({ setTargetCalendarId });
