@@ -21151,6 +21151,32 @@ final class FoundationUITests: XCTestCase {
     func testFocusMatrixGroupingStacksTodayAndNextActions() { focusMatrixGroupingFlow() }
     func testFocusMatrixGroupingLargestText() { focusMatrixGroupingFlow() }
 
+    func testGtdMatrixSwitchOffersFocusMatrixGroupingWithoutRelaunch() {
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("t1179-switch", "T1179 switch", status: "next", ["priority": "high"])])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        boardTap(app, "tab-focus"); boardTap(app, "focus-view-options")
+        XCTAssertFalse(app.buttons["focus-group-matrix"].waitForExistence(timeout: 3))
+        boardTap(app, "focus-controls-close")
+        task103Open(app)
+        let toggle = app.switches["settings-gtd-feature-matrix"]
+        revealPagedElement(app, toggle, in: app.scrollViews["gtd-scroll"])
+        boardEnabled(toggle)
+        XCTAssertEqual(toggle.value as? String, "0")
+        toggle.tap()
+        expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "1"), evaluatedWith: toggle)
+        waitForExpectations(timeout: 30)
+        if app.buttons["gtd-back"].exists { boardTap(app, "gtd-back") }
+        if app.buttons["settings-back"].exists { boardTap(app, "settings-back") }
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
+        boardTap(app, "focus-view-options")
+        focusGroupChoice(app, "matrix")
+        boardTap(app, "focus-controls-close")
+        XCTAssertTrue(app.descendants(matching: .any)["focus-group-item-matrix:importantNotUrgent-t1179-switch"].waitForExistence(timeout: 15))
+        app.terminate()
+    }
+
     private func focusMatrixGroupingFlow() {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
