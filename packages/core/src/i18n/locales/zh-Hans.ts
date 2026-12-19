@@ -3020,7 +3020,7 @@ export const zhHans: Record<string, string> = {
         'settings.importDataDesc': '导入 Todoist、TickTick、DGT GTD、OmniFocus 与 Mindwtr CSV 导出文件。',
         'settings.exportBackupDesc': '将当前本地数据保存为 JSON 备份文件。',
         'settings.exportCsv': '导出 CSV',
-        'settings.exportCsvDesc': '将当前任务保存为 Mindwtr CSV 文件，可在电子表格中编辑后再导入回来。',
+        'settings.exportCsvDesc': '将当前任务保存为 Mindwtr CSV 文件。导入时只添加新任务，已存在的任务会被跳过。',
         'settings.exportCsvSuccess': 'CSV 导出成功！',
         'settings.exportCsvFailed': '导出 CSV 失败',
         'settings.exportTaskNotes': '导出为 TaskNotes',

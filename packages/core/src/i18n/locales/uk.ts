@@ -3023,7 +3023,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.importDataDesc": "Імпорт файлів CSV Todoist, TickTick, DGT GTD, OmniFocus і Mindwtr.",
     "settings.exportBackupDesc": "Збережіть поточні локальні дані у файл резервної копії JSON.",
     "settings.exportCsv": "Експорт CSV",
-    "settings.exportCsvDesc": "Збережіть поточні завдання як файл Mindwtr CSV, який можна редагувати в електронній таблиці та імпортувати назад.",
+    "settings.exportCsvDesc": "Збережіть поточні завдання як файл Mindwtr CSV. Під час імпорту нові завдання додаються, а наявні пропускаються.",
     "settings.exportCsvSuccess": "CSV успішно експортовано!",
     "settings.exportCsvFailed": "Не вдалося експортувати CSV",
     "settings.exportTaskNotes": "Експортувати як нотатки завдань",

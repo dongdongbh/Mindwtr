@@ -1726,7 +1726,7 @@ export const itOverrides: Record<string, string> = {
         'settings.importDataDesc': 'Importa esportazioni da Todoist, TickTick, DGT GTD, OmniFocus e Mindwtr CSV.',
     "settings.exportBackupDesc": "Salva i dati locali attuali come file di backup JSON.",
     "settings.exportCsv": "Esporta CSV",
-    "settings.exportCsvDesc": "Salva le tue attività attive come file CSV di Mindwtr, che puoi modificare in un foglio di calcolo e importare di nuovo.",
+    "settings.exportCsvDesc": "Salva le tue attività attive come file CSV di Mindwtr. L'importazione di un CSV aggiunge le nuove attività e salta quelle già presenti.",
     "settings.exportCsvSuccess": "CSV esportato correttamente!",
     "settings.exportCsvFailed": "Impossibile esportare il CSV",
     "settings.exportTaskNotes": "Esporta come TaskNotes",

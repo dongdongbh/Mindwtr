@@ -3061,7 +3061,7 @@ export const idOverrides: Record<string, string> = {
     'settings.importDataDesc': 'Impor ekspor Todoist, TickTick, DGT GTD, OmniFocus, dan CSV Mindwtr.',
     'settings.exportBackupDesc': 'Simpan data lokal saat ini sebagai file cadangan JSON.',
     'settings.exportCsv': 'Ekspor CSV',
-    'settings.exportCsvDesc': 'Simpan tugas aktif Anda sebagai file CSV Mindwtr yang dapat diedit di spreadsheet lalu diimpor kembali.',
+    'settings.exportCsvDesc': 'Simpan tugas aktif Anda sebagai file CSV Mindwtr. Saat diimpor, tugas baru ditambahkan dan tugas yang sudah ada dilewati.',
     'settings.exportCsvSuccess': 'CSV berhasil diekspor!',
     'settings.exportCsvFailed': 'Gagal mengekspor CSV',
     'settings.exportTaskNotes': 'Ekspor sebagai TaskNotes',

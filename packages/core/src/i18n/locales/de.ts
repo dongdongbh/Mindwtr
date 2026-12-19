@@ -2511,7 +2511,7 @@ export const deOverrides: Record<string, string> = {
         'settings.exportBackup': 'Sicherung exportieren',
         'settings.exportBackupDesc': 'Speichert die aktuellen lokalen Daten als JSON-Sicherungsdatei.',
         'settings.exportCsv': 'CSV exportieren',
-        'settings.exportCsvDesc': 'Speichert Deine aktiven Aufgaben als Mindwtr-CSV-Datei, die Du in einer Tabellenkalkulation bearbeiten und wieder importieren kannst.',
+        'settings.exportCsvDesc': 'Speichert Deine aktiven Aufgaben als Mindwtr-CSV-Datei. Beim Import werden neue Aufgaben hinzugefügt, bereits vorhandene werden übersprungen.',
         'settings.exportCsvFailed': 'CSV konnte nicht exportiert werden',
         'settings.exportCsvSuccess': 'CSV erfolgreich exportiert!',
         'settings.exportTaskNotes': 'Als TaskNotes exportieren',

@@ -3070,7 +3070,7 @@ export const faOverrides: Record<string, string> = {
         'settings.importDataDesc': 'برون‌بری‌های Todoist، TickTick، DGT GTD، OmniFocus و Mindwtr CSV را وارد کنید.',
         'settings.exportBackupDesc': 'داده محلی فعلی را به‌عنوان یک فایل پشتیبان JSON ذخیره کنید.',
         'settings.exportCsv': 'برون‌ریزی CSV',
-        'settings.exportCsvDesc': 'کارهای فعلی را به‌عنوان یک فایل CSV مایندواتر ذخیره کنید تا در صفحه‌گسترده ویرایش و دوباره درون‌ریزی شود.',
+        'settings.exportCsvDesc': 'کارهای فعلی را به‌عنوان یک فایل CSV مایندواتر ذخیره کنید. هنگام درون‌ریزی، کارهای تازه افزوده می‌شوند و کارهای موجود نادیده گرفته می‌شوند.',
         'settings.exportCsvSuccess': 'برون‌ریزی CSV با موفقیت انجام شد!',
         'settings.exportCsvFailed': 'برون‌ریزی CSV ناموفق بود',
         'settings.exportTaskNotes': 'برون‌ریزی به TaskNotes',

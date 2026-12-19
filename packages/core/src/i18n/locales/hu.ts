@@ -3022,7 +3022,7 @@ export const huOverrides: Record<string, string> = {
     'settings.importDataDesc': 'Importáljon Todoist, TickTick, DGT GTD, OmniFocus és Mindwtr CSV exportokat.',
     'settings.exportBackupDesc': 'Mentse el a jelenlegi helyi adatokat JSON biztonsági mentés fájlként.',
     'settings.exportCsv': 'CSV exportálása',
-    'settings.exportCsvDesc': 'Mentse el az élő feladatait Mindwtr CSV fájlként, amit szerkeszthet egy táblázatkezelőben, majd visszaimportálhat.',
+    'settings.exportCsvDesc': 'Mentse el az élő feladatait Mindwtr CSV fájlként. Importáláskor az új feladatok bekerülnek, a már meglévők kimaradnak.',
     'settings.exportCsvSuccess': 'A CSV sikeresen exportálva!',
     'settings.exportCsvFailed': 'Nem sikerült exportálni a CSV-t',
     'settings.exportTaskNotes': 'Exportálás TaskNotes formátumban',

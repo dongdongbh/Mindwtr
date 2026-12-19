@@ -3104,7 +3104,7 @@ export const en: Record<string, string> = {
         'settings.importDataDesc': 'Import Todoist, TickTick, DGT GTD, OmniFocus, and Mindwtr CSV exports.',
         'settings.exportBackupDesc': 'Save the current local data as a JSON backup file.',
         'settings.exportCsv': 'Export CSV',
-        'settings.exportCsvDesc': 'Save your live tasks as a Mindwtr CSV file you can edit in a spreadsheet and import back.',
+        'settings.exportCsvDesc': 'Save your live tasks as a Mindwtr CSV file. Importing a CSV adds new tasks and skips tasks that already exist.',
         'settings.exportCsvSuccess': 'CSV exported successfully!',
         'settings.exportCsvFailed': 'Failed to export CSV',
         'settings.exportTaskNotes': 'Export as TaskNotes',

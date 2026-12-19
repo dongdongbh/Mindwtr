@@ -3101,7 +3101,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.importDataDesc': 'Todoist・TickTick・DGT GTD・OmniFocus・Mindwtr CSV の書き出しデータを読み込めます。',
         'settings.exportBackupDesc': '今この端末にあるデータを、JSON のバックアップファイルとして保存します。',
         'settings.exportCsv': 'CSV を書き出す',
-        'settings.exportCsvDesc': '現在のタスクを Mindwtr 形式の CSV として保存します。表計算ソフトで編集してから読み込み直せます。',
+        'settings.exportCsvDesc': '現在のタスクを Mindwtr 形式の CSV として保存します。読み込むと新しいタスクだけが追加され、既にあるタスクはスキップされます。',
         'settings.exportCsvSuccess': 'CSV を書き出しました。',
         'settings.exportCsvFailed': 'CSV を書き出せませんでした',
         'settings.exportTaskNotes': 'TaskNotes 形式で書き出す',

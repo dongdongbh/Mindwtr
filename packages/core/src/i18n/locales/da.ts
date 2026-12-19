@@ -3278,7 +3278,7 @@ export const daOverrides: Record<string, string> = {
     'settings.exportBackupDesc': 'Gem de aktuelle lokale data som en JSON-sikkerhedskopi.',
     'settings.exportCsv': 'Eksporter CSV',
     'settings.exportCsvDesc':
-        'Gem dine live-opgaver som en Mindwtr CSV-fil, du kan redigere i et regneark og importere tilbage.',
+        'Gem dine live-opgaver som en Mindwtr CSV-fil. Ved import tilføjes nye opgaver, og opgaver, der allerede findes, springes over.',
     'settings.exportCsvSuccess': 'CSV eksporteret med succes!',
     'settings.exportCsvFailed': 'Kunne ikke eksportere CSV',
     'settings.exportTaskNotes': 'Eksporter som opgavenoter',
