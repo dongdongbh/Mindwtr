@@ -1514,7 +1514,7 @@ export const frOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Moyen',
         'settings.aiEffortHigh': 'Élevé',
         'settings.aiCopilotModel': 'Modèle Copilot',
-        'settings.aiCopilotHint': 'Utilisé pour les suggestions de saisie semi-automatique rapides.',
+        'settings.aiCopilotHint': 'Propose des contextes, des étiquettes et une estimation de durée pendant que vous tapez le titre d’une tâche. Le titre est envoyé à votre fournisseur d’IA au fil de la saisie.',
         'settings.aiThinkingBudget': 'Budget de réflexion',
         'settings.aiThinkingHint': 'Claude/Gemini seulement. 0 désactive la réflexion étendue.',
         'settings.aiThinkingEnable': 'Activer la réflexion',

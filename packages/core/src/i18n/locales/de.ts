@@ -1298,7 +1298,7 @@ export const deOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Mittel',
         'settings.aiEffortHigh': 'Hoch',
         'settings.aiCopilotModel': 'Copilot‑Modell',
-        'settings.aiCopilotHint': 'Für schnelle Autovervollständigung.',
+        'settings.aiCopilotHint': 'Schlägt beim Tippen eines Aufgabentitels Kontexte, Tags und eine Zeitschätzung vor. Der Titel wird schon beim Tippen an deinen KI-Anbieter gesendet.',
         'settings.aiThinkingBudget': 'Thinking‑Budget',
         'settings.aiThinkingHint': 'Nur Claude/Gemini. 0 deaktiviert erweitertes Denken.',
         'settings.aiThinkingEnable': 'Erweitertes Denken aktivieren',

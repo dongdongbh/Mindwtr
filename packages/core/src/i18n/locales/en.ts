@@ -1869,7 +1869,7 @@ export const en: Record<string, string> = {
         'settings.aiEffortMedium': 'Medium',
         'settings.aiEffortHigh': 'High',
         'settings.aiCopilotModel': 'Copilot model',
-        'settings.aiCopilotHint': 'Used for fast autocomplete suggestions.',
+        'settings.aiCopilotHint': 'Suggests contexts, tags and a time estimate while you type a task title. The title is sent to your AI provider as you type.',
         'settings.aiThinkingBudget': 'Thinking budget',
         'settings.aiThinkingHint': 'Claude/Gemini only. 0 disables extended thinking.',
         'settings.aiThinkingEnable': 'Enable thinking',

@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsAiPage } from './SettingsAiPage';
+import { getEnglishSettingsLabels } from './labels';
 import { expandSettingsSection } from './settings-search';
 
 const t = {
@@ -27,7 +28,7 @@ const t = {
     aiExtraBodyParamsInvalid: 'Enter a valid JSON object.',
     aiExtraBodyParamsSave: 'Save parameters',
     aiCopilotModel: 'Copilot model',
-    aiCopilotHint: 'Used for fast autocomplete suggestions.',
+    aiCopilotHint: 'Suggests contexts, tags and a time estimate while you type a task title. The title is sent to your AI provider as you type.',
     aiAdvanced: 'Advanced',
     aiRequestTimeout: 'Request timeout',
     aiRequestTimeoutDesc: 'How long to wait for an AI response.',
@@ -179,6 +180,14 @@ describe('SettingsAiPage', () => {
             expect(expandSettingsSection('aiRequestTimeout')).toBe(true);
         });
         expect(getByLabelText('Request timeout')).toHaveValue('120');
+    });
+
+    it('says under the Copilot model that the typed title is sent to the AI provider', () => {
+        const { getByRole, getByText } = render(<SettingsAiPage {...baseProps} t={{ ...t, ...getEnglishSettingsLabels() }} />);
+
+        fireEvent.click(getByRole('button', { name: /Enable AI assistant/i }));
+
+        expect(getByText(/while you type a task title\. The title is sent to your AI provider as you type\./)).toBeInTheDocument();
     });
 
     it('offers OpenAI, Gemini, Claude and OpenAI-compatible in that order', () => {

@@ -56,7 +56,7 @@ private struct AITextConfigurationCard: View {
                     }
                     modelEditor("settings.aiCopilotModel", draft: $copilotDraft,
                                 choices: model.settingsAITextModelChoices?.copilotModelOptions ?? options.copilotModelOptions,
-                                field: .copilot, id: "copilot-model") {
+                                field: .copilot, id: "copilot-model", hint: "settings.aiCopilotHint") {
                         model.saveAITextConfiguration(.copilotModel(copilotDraft))
                     }
                     if options.provider == .anthropic { anthropicThinkingEditor }
@@ -326,7 +326,7 @@ private struct AITextConfigurationCard: View {
     }
 
     private func modelEditor(_ label: String, draft: Binding<String>, choices: [String], field: Field,
-                             id: String, save: @escaping () -> Void) -> some View {
+                             id: String, hint: String? = nil, save: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             heading(label)
             let available = draft.wrappedValue.isEmpty || choices.contains(draft.wrappedValue) ? choices : [draft.wrappedValue] + choices
@@ -344,6 +344,10 @@ private struct AITextConfigurationCard: View {
                     Image(systemName: "chevron.down").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }.accessibilityLabel(model.label(label)).accessibilityIdentifier("ai-text-" + id + "-choices")
             }.disabled(!model.settingsAITextCanEdit)
+            if let hint {
+                Text(model.label(hint)).rnFont(13).foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai-text-" + id + "-hint")
+            }
             action("common.save", id: id + "-save") { dismissKeyboard(); save() }
         }
     }

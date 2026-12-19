@@ -1278,7 +1278,7 @@ export const arOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'واسطة',
         'settings.aiEffortHigh': 'عالي',
         'settings.aiCopilotModel': 'نموذج مساعد الطيار',
-        'settings.aiCopilotHint': 'يستخدم لاقتراحات الإكمال التلقائي السريع.',
+        'settings.aiCopilotHint': 'يقترح السياقات والوسوم والوقت المتوقع أثناء كتابة عنوان المهمة. يُرسَل العنوان إلى مزوّد الذكاء الاصطناعي أثناء الكتابة.',
         'settings.aiThinkingBudget': 'ميزانية التفكير',
         'settings.aiThinkingHint': 'كلود/الجوزاء فقط. 0 يعطل التفكير الممتد.',
         'settings.aiThinkingEnable': 'تمكين التفكير',

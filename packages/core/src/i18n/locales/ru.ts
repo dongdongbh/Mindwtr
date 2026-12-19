@@ -1223,7 +1223,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Середина',
         'settings.aiEffortHigh': 'Высокий',
         'settings.aiCopilotModel': 'Модель второго пилота',
-        'settings.aiCopilotHint': 'Используется для быстрого автозаполнения предложений.',
+        'settings.aiCopilotHint': 'Пока вы вводите название задачи, предлагает контексты, теги и оценку времени. Название отправляется вашему ИИ-провайдеру прямо во время ввода.',
         'settings.aiThinkingBudget': 'Думая о бюджете',
         'settings.aiThinkingHint': 'Только Клод/Близнецы. 0 отключает расширенное мышление.',
         'settings.aiThinkingEnable': 'Включите мышление',

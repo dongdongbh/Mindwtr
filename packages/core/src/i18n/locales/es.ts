@@ -1810,7 +1810,7 @@ export const esOverrides: Record<string, string> = {
 'settings.aiEffortMedium': "Medio",
 'settings.aiEffortHigh': "Alto",
 'settings.aiCopilotModel': "Modelo Copilot",
-'settings.aiCopilotHint': "Usado para sugerencias rápidas de autocompletado.",
+'settings.aiCopilotHint': "Sugiere contextos, etiquetas y una estimación de tiempo mientras escribes el título de una tarea. El título se envía a tu proveedor de IA a medida que escribes.",
 'settings.aiThinkingBudget': "Presupuesto de pensamiento",
 'settings.aiThinkingHint': "Solo Claude/Gemini. 0 desactiva el pensamiento extendido.",
 'settings.aiThinkingEnable': "Habilitar pensamiento",

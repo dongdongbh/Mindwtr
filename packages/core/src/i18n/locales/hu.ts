@@ -1818,7 +1818,7 @@ export const huOverrides: Record<string, string> = {
     'settings.aiEffortMedium': 'Közepes',
     'settings.aiEffortHigh': 'Magas',
     'settings.aiCopilotModel': 'Copilot modell',
-    'settings.aiCopilotHint': 'Gyors automatikus kiegészítési javaslatokhoz használatos.',
+    'settings.aiCopilotHint': 'Feladatcím gépelése közben kontextusokat, címkéket és időbecslést javasol. A címet gépelés közben elküldi az AI-szolgáltatónak.',
     'settings.aiThinkingBudget': 'Gondolkodási keret',
     'settings.aiThinkingHint': 'Csak Claude/Gemini esetén. A 0 kikapcsolja a kibővített gondolkodást.',
     'settings.aiThinkingEnable': 'Gondolkodás engedélyezése',

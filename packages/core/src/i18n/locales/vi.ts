@@ -1543,7 +1543,7 @@ export const viOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Trung bình',
         'settings.aiEffortHigh': 'Cao',
         'settings.aiCopilotModel': 'Mô hình Copilot',
-        'settings.aiCopilotHint': 'Dùng cho gợi ý tự động hoàn thành nhanh.',
+        'settings.aiCopilotHint': 'Gợi ý ngữ cảnh, thẻ và thời gian ước tính khi bạn gõ tiêu đề việc. Tiêu đề được gửi tới nhà cung cấp AI của bạn ngay khi bạn gõ.',
         'settings.aiThinkingBudget': 'Ngân sách suy nghĩ',
         'settings.aiThinkingHint': 'Chỉ Claude/Gemini. 0 vô hiệu hóa suy nghĩ mở rộng.',
         'settings.aiThinkingEnable': 'Bật suy nghĩ',

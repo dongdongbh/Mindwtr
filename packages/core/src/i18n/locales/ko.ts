@@ -1659,7 +1659,7 @@ export const koOverrides: Record<string, string> = {
         'settings.aiEffortMedium': '중간',
         'settings.aiEffortHigh': '높은',
         'settings.aiCopilotModel': 'Copilot 모델',
-        'settings.aiCopilotHint': '빠른 자동 완성 제안에 사용됩니다.',
+        'settings.aiCopilotHint': '할 일 제목을 입력하는 동안 컨텍스트, 태그, 예상 시간을 제안합니다. 입력하는 제목은 AI 제공업체로 전송됩니다.',
         'settings.aiThinkingBudget': '사고 예산',
         'settings.aiThinkingHint': 'Claude/Gemini 전용. 0은 확장된 사고를 비활성화합니다.',
         'settings.aiThinkingEnable': '사고 기능 켜기',

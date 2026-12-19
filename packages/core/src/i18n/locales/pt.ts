@@ -1281,7 +1281,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Médio',
         'settings.aiEffortHigh': 'Alto',
         'settings.aiCopilotModel': 'Modelo copiloto',
-        'settings.aiCopilotHint': 'Usado para sugestões de preenchimento automático rápido.',
+        'settings.aiCopilotHint': 'Sugere contextos, etiquetas e uma estimativa de tempo enquanto você digita o título de uma tarefa. O título é enviado ao seu provedor de IA à medida que você digita.',
         'settings.aiThinkingBudget': 'Pensando no orçamento',
         'settings.aiThinkingHint': 'Apenas Claude/Gêmeos. 0 desativa o pensamento estendido.',
         'settings.aiThinkingEnable': 'Habilite o pensamento',

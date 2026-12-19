@@ -1833,7 +1833,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.aiEffortMedium": "Середній",
     "settings.aiEffortHigh": "Високий",
     "settings.aiCopilotModel": "Модель Copilot",
-    "settings.aiCopilotHint": "Використовується для швидких пропозицій автозаповнення.",
+    "settings.aiCopilotHint": "Поки ви вводите назву завдання, пропонує контексти, теги й оцінку часу. Назва надсилається вашому постачальнику ШІ під час введення.",
     "settings.aiThinkingBudget": "Продуманий бюджет",
     "settings.aiThinkingHint": "Тільки Клод/Близнюки. 0 вимикає розширене мислення.",
     "settings.aiThinkingEnable": "Увімкнути мислення",

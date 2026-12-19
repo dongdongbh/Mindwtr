@@ -1219,7 +1219,7 @@ export const plOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Średni',
         'settings.aiEffortHigh': 'Wysoki',
         'settings.aiCopilotModel': 'Model Copilot',
-        'settings.aiCopilotHint': 'Używany do szybkich podpowiedzi autouzupełniania.',
+        'settings.aiCopilotHint': 'Podczas wpisywania tytułu zadania podpowiada konteksty, tagi i szacowany czas. Tytuł jest wysyłany do Twojego dostawcy AI w trakcie pisania.',
         'settings.aiThinkingBudget': 'Budżet myślenia',
         'settings.aiThinkingHint': 'Tylko dla Claude/Gemini. Wartość 0 wyłącza rozszerzone myślenie.',
         'settings.aiThinkingEnable': 'Włącz myślenie',

@@ -1908,7 +1908,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiEffortMedium': 'Medium',
     'settings.aiEffortHigh': 'Høj',
     'settings.aiCopilotModel': 'Copilot-model',
-    'settings.aiCopilotHint': 'Bruges til hurtige autofuldførelsesforslag.',
+    'settings.aiCopilotHint': 'Foreslår kontekster, tags og et tidsestimat, mens du skriver en opgavetitel. Titlen sendes til din AI-udbyder, mens du skriver.',
     'settings.aiThinkingBudget': 'Tænke budget',
     'settings.aiThinkingHint': 'Kun Claude/Gemini. 0 deaktiverer udvidet tænkning.',
     'settings.aiThinkingEnable': 'Aktiver tænkning',

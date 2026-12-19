@@ -1843,7 +1843,7 @@ export const svOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Medel',
         'settings.aiEffortHigh': 'Hög',
         'settings.aiCopilotModel': 'Copilot-modell',
-        'settings.aiCopilotHint': 'Används för snabba autokompletteringsförslag.',
+        'settings.aiCopilotHint': 'Föreslår kontexter, taggar och en tidsuppskattning medan du skriver en uppgiftstitel. Titeln skickas till din AI-leverantör medan du skriver.',
         'settings.aiThinkingBudget': 'Tankebudget',
         'settings.aiThinkingHint': 'Endast Claude/Gemini. 0 inaktiverar utökat resonemang.',
         'settings.aiThinkingEnable': 'Aktivera tänkande',

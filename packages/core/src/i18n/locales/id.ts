@@ -1840,7 +1840,7 @@ export const idOverrides: Record<string, string> = {
     'settings.aiEffortMedium': 'Sedang',
     'settings.aiEffortHigh': 'Tinggi',
     'settings.aiCopilotModel': 'Model Copilot',
-    'settings.aiCopilotHint': 'Digunakan untuk saran pelengkapan otomatis yang cepat.',
+    'settings.aiCopilotHint': 'Menyarankan konteks, tag, dan perkiraan waktu saat Anda mengetik judul tugas. Judul dikirim ke penyedia AI Anda selagi Anda mengetik.',
     'settings.aiThinkingBudget': 'Anggaran berpikir',
     'settings.aiThinkingHint': 'Khusus Claude/Gemini. 0 menonaktifkan pemikiran lanjutan.',
     'settings.aiThinkingEnable': 'Aktifkan pemikiran lanjutan',

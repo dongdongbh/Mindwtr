@@ -1807,7 +1807,7 @@ export const zhHans: Record<string, string> = {
         'settings.aiEffortMedium': '中',
         'settings.aiEffortHigh': '高',
         'settings.aiCopilotModel': '助手模型',
-        'settings.aiCopilotHint': '用于快速补全建议。',
+        'settings.aiCopilotHint': '输入任务标题时，会建议情境、标签和预计用时。标题会在输入过程中发送给你的 AI 服务商。',
         'settings.aiThinkingBudget': '思考预算',
         'settings.aiThinkingHint': '仅用于 Claude/Gemini。0 代表关闭深度思考。',
         'settings.aiThinkingEnable': '启用思考',

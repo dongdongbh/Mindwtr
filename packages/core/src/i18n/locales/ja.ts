@@ -1868,7 +1868,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.aiEffortMedium': '中',
         'settings.aiEffortHigh': '高',
         'settings.aiCopilotModel': '入力補助のモデル',
-        'settings.aiCopilotHint': '入力中に素早く候補を出すために使われます。',
+        'settings.aiCopilotHint': 'タスク名の入力中に、コンテキスト・タグ・所要時間の候補を表示します。入力中のタスク名は AI プロバイダーに送信されます。',
         'settings.aiThinkingBudget': '思考量',
         'settings.aiThinkingHint': 'Claude と Gemini のみ。0 にすると拡張思考を使いません。',
         'settings.aiThinkingEnable': '拡張思考を使う',

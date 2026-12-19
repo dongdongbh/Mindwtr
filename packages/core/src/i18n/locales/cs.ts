@@ -1511,7 +1511,7 @@ export const csOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Střední',
         'settings.aiEffortHigh': 'Vysoké',
         'settings.aiCopilotModel': 'Model kopilota',
-        'settings.aiCopilotHint': 'Používá se pro rychlé našeptávání.',
+        'settings.aiCopilotHint': 'Během psaní názvu úkolu navrhuje kontexty, štítky a odhad času. Název se při psaní odesílá vašemu poskytovateli AI.',
         'settings.aiThinkingBudget': 'Rozpočet přemýšlení',
         'settings.aiThinkingHint': 'Jen Claude/Gemini. 0 vypne rozšířené přemýšlení.',
         'settings.aiThinkingEnable': 'Zapnout přemýšlení',

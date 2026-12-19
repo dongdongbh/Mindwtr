@@ -1848,7 +1848,7 @@ export const faOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'متوسط',
         'settings.aiEffortHigh': 'زیاد',
         'settings.aiCopilotModel': 'مدل کوپایلوت',
-        'settings.aiCopilotHint': 'برای پیشنهادهای تکمیل خودکار سریع استفاده می‌شود.',
+        'settings.aiCopilotHint': 'هنگام نوشتن عنوان کار، زمینه‌ها، برچسب‌ها و زمان تخمینی را پیشنهاد می‌کند. عنوان در حین نوشتن برای ارائه‌دهندهٔ هوش مصنوعی شما فرستاده می‌شود.',
         'settings.aiThinkingBudget': 'بودجه تفکر',
         'settings.aiThinkingHint': 'فقط Claude/Gemini. مقدار ۰ تفکر گسترده را غیرفعال می‌کند.',
         'settings.aiThinkingEnable': 'فعال‌سازی تفکر',

@@ -1232,7 +1232,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'मध्यम',
         'settings.aiEffortHigh': 'उच्च',
         'settings.aiCopilotModel': 'सहपायलट मॉडल',
-        'settings.aiCopilotHint': 'तेजी से स्वत: पूर्ण सुझावों के लिए उपयोग किया जाता है।',
+        'settings.aiCopilotHint': 'काम का शीर्षक लिखते समय संदर्भ, टैग और समय का अनुमान सुझाता है। लिखते-लिखते शीर्षक आपके AI प्रदाता को भेजा जाता है।',
         'settings.aiThinkingBudget': 'सोच बजट',
         'settings.aiThinkingHint': 'केवल क्लाउड/मिथुन। 0 विस्तारित सोच को अक्षम करता है।',
         'settings.aiThinkingEnable': 'सोचने को सक्षम करें',

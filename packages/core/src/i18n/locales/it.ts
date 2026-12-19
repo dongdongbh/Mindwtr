@@ -1888,7 +1888,7 @@ export const itOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Medio',
         'settings.aiEffortHigh': 'Alto',
         'settings.aiCopilotModel': 'Modello Copilot',
-        'settings.aiCopilotHint': 'Usato per suggerimenti di completamento rapido.',
+        'settings.aiCopilotHint': 'Suggerisce contesti, tag e una stima del tempo mentre scrivi il titolo di un\'attività. Il titolo viene inviato al tuo provider di IA mentre scrivi.',
         'settings.aiThinkingBudget': 'Budget di ragionamento',
         'settings.aiThinkingHint': 'Solo Claude/Gemini. 0 disabilita il ragionamento esteso.',
         'settings.aiThinkingEnable': 'Abilita ragionamento',

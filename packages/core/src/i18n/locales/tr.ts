@@ -1239,7 +1239,7 @@ export const trOverrides: Record<string, string> = {
         'settings.aiEffortMedium': 'Orta',
         'settings.aiEffortHigh': 'Yüksek',
         'settings.aiCopilotModel': 'Yardımcı pilot modeli',
-        'settings.aiCopilotHint': 'Hızlı otomatik tamamlama önerileri için kullanılır.',
+        'settings.aiCopilotHint': 'Görev başlığını yazarken bağlam, etiket ve süre tahmini önerir. Başlık, siz yazarken yapay zekâ sağlayıcınıza gönderilir.',
         'settings.aiThinkingBudget': 'Düşünme bütçesi',
         'settings.aiThinkingHint': 'Yalnızca Claude/İkizler. 0 genişletilmiş düşünmeyi devre dışı bırakır.',
         'settings.aiThinkingEnable': 'Düşünmeyi etkinleştir',
