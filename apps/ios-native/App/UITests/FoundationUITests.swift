@@ -40061,7 +40061,7 @@ extension FoundationUITests {
         app.launchArguments = task191LaunchArguments(library)
         let chip = app.buttons["task-inline-checklist-" + taskID]
         let original = app.buttons["task-inline-checklist-toggle-" + taskID + "-check-" + taskID]
-        let input = app.textFields["task-inline-checklist-input-" + taskID]
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
         let title = "Inline checklist UI appended item"
         let appended = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
             "task-inline-checklist-toggle-" + taskID + "-", title)).firstMatch
@@ -40106,6 +40106,46 @@ extension FoundationUITests {
         boardEnabled(appended, timeout: 30)
         XCTAssertFalse(appended.isSelected)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+}
+
+extension FoundationUITests {
+    func testInlineChecklistReturnKeepsTheKeyboardUpBetweenItems() throws {
+        continueAfterFailure = false
+        let taskID = "inline-return-keyboard"
+        let checklist: [[String: Any]] = [["id": "check-" + taskID, "title": "First step", "isCompleted": false]]
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Inline return keyboard", status: "waiting", ["checklist": checklist])]))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-ui-test-editor-scroll-probe"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+        let chip = app.buttons["task-inline-checklist-" + taskID]
+        revealPagedElement(app, chip, in: app.scrollViews["waiting-scroll"], more: "waiting-more")
+        boardEnabled(chip); chip.tap()
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        revealPagedElement(app, input, in: app.scrollViews["waiting-scroll"])
+        boardEnabled(input); input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        let probe = app.staticTexts["keyboard-hide-probe"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 10))
+        func hides() -> Int { Int(probe.label.dropFirst("hides=".count)) ?? -1 }
+        var returnHides = 0
+        for title in ["Passport", "Charger", "Tickets"] {
+            input.typeText(title)
+            let before = hides()
+            pressKeyboardReturn(app)
+            let added = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                "task-inline-checklist-toggle-" + taskID + "-", title)).firstMatch
+            boardEnabled(added, timeout: 30)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            returnHides += hides() - before
+            XCTAssertTrue(app.keyboards.firstMatch.exists)
+        }
+        XCTAssertEqual(returnHides, 0, "Return in the row checklist + Add Item never hides the keyboard between items")
+        let left = input.value as? String ?? ""
+        XCTAssertTrue(left.isEmpty || left == input.placeholderValue, "+ Add Item is empty again after Return, not \(left.debugDescription)")
     }
 }
 

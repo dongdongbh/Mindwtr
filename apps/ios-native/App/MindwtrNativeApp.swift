@@ -1584,6 +1584,9 @@ private struct AppLockRoot: View {
                 }.font(.caption2).padding(4).background(palette.card).frame(maxWidth: 320)
             }
         }
+        .overlay(alignment: .bottomLeading) {
+            if EditorScrollProbe.enabled { KeyboardHideProbeLabel() }
+        }
         .overlay(alignment: .topTrailing) {
             if model.pomodoroAlarmTestEnabled {
                 VStack(spacing: 4) {

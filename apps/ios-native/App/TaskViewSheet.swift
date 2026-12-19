@@ -4186,6 +4186,17 @@ final class EditorScrollProbe: ObservableObject {
     }
 }
 
+struct KeyboardHideProbeLabel: View {
+    @State private var hides = 0
+
+    var body: some View {
+        Text("hides=\(hides)").font(.system(size: 1))
+            .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
+            .accessibilityIdentifier("keyboard-hide-probe")
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in hides += 1 }
+    }
+}
+
 private struct EditorScrollProbeLabel: View {
     @ObservedObject var probe: EditorScrollProbe
 

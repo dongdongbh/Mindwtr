@@ -3226,8 +3226,7 @@ struct TaskCard: View {
         .onChange(of: displayedContext + ":" + row.text("id")) { _ in resetInlineChecklist(); retireDefaultStatusMenu() }
         .onChange(of: InlineChecklistRevision(row: row)) { current in
             retireDefaultStatusMenu()
-            if checklistInputFocused { checklistRefocus = true }
-            checklistView = [:]
+            if checklistInputFocused { checklistRefocus = true } else { checklistView = [:] }
             if checklistExpanded { loadInlineChecklist(displayed: current.row) }
         }
         .onChange(of: onSelection != nil) { selecting in
@@ -3420,10 +3419,11 @@ struct TaskCard: View {
             }
             if !readOnly && !row.flag("readOnly") && !checklistView.flag("readOnly"), !checklistSection.object("add").isEmpty {
                 let add = checklistSection.object("add")
-                TextField("+ " + add.text("label"), text: $checklistInput)
+                TextField("+ " + add.text("label"), text: ReturnKeySubmit.binding(
+                    get: { checklistInput }, set: { checklistInput = $0 }, submit: submitInlineChecklistInput), axis: .vertical)
+                    .lineLimit(1)
                     .rnFont(14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .focused($checklistInputFocused).submitLabel(.done)
-                    .onSubmit { submitInlineChecklistInput() }
                     .accessibilityLabel(add.text("label"))
                     .onChange(of: checklistInputFocused) { focused in if focused { checklistRefocus = false } }
                     .onAppear { if checklistRefocus { Task { checklistInputFocused = true } } }
