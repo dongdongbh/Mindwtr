@@ -263,7 +263,8 @@ final class LegacyRNUpgradeTests: XCTestCase {
     }
 
     private func jsonAheadImportRetainsDataAfterInterruptedMarkerAcknowledgment(candidate: Bool) async throws {
-        let at = "2026-09-20T10:00:00.000Z"
+        let stamp = ISO8601DateFormatter(); stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let at = stamp.string(from: Date().addingTimeInterval(-86_400))
 
         let live: [String: Any] = ["id": "rn-live", "title": "Unsynced RN task ü 😀", "description": "Keep notes\nline two",
             "status": "next", "tags": ["#tag"], "contexts": ["@home"], "dueDate": "2099-10-01",
