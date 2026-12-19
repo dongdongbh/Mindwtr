@@ -1,4 +1,8 @@
-import { MINDWTR_CSV_COLUMNS, MINDWTR_CSV_FLUID_RECURRENCE_TOKEN } from './mindwtr-csv-columns';
+import {
+    MINDWTR_CSV_COLUMNS,
+    MINDWTR_CSV_FLUID_RECURRENCE_TOKEN,
+    guardMindwtrCsvCell,
+} from './mindwtr-csv-columns';
 import { buildRRuleString, normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
 import type { AppData, Task } from './types';
 
@@ -90,7 +94,9 @@ export function serializeMindwtrCsv(data: AppData, options: MindwtrCsvExportOpti
         .filter(isLive)
         .map((task) => {
             const cells = cellsFor(task);
-            return MINDWTR_CSV_COLUMNS.map((column) => escapeCell(cells[column] ?? '', delimiter)).join(delimiter);
+            return MINDWTR_CSV_COLUMNS
+                .map((column) => escapeCell(guardMindwtrCsvCell(column, cells[column] ?? ''), delimiter))
+                .join(delimiter);
         });
 
     return [MINDWTR_CSV_COLUMNS.join(delimiter), ...rows].join('\n');

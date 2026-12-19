@@ -2,7 +2,12 @@
 
 
 import { safeParseDate } from './date';
-import { MINDWTR_CSV_FLUID_RECURRENCE_TOKEN, MINDWTR_CSV_KNOWN_COLUMNS } from './mindwtr-csv-columns';
+import {
+    MINDWTR_CSV_FLUID_RECURRENCE_TOKEN,
+    MINDWTR_CSV_KNOWN_COLUMNS,
+    MINDWTR_CSV_TEXT_COLUMNS,
+    unguardSpreadsheetFormula,
+} from './mindwtr-csv-columns';
 import { applyImport, type ImportExecutionResult, type ImportParseResult } from './import-apply';
 import {
     appendWarning,
@@ -15,7 +20,6 @@ import {
     detectDelimiter,
     formatLocalDate,
     formatLocalDateTime,
-    getCell,
     ImportSourceLimitError,
     normalizeContextName,
     normalizeHeaderCell,
@@ -393,8 +397,12 @@ const normalizeEntityTimestamp = (value: string): string | undefined => {
 };
 
 
+const TEXT_HEADERS: ReadonlySet<string> = new Set([...MINDWTR_CSV_TEXT_COLUMNS].map((column) => column.toUpperCase()));
+
 const readCell = (row: string[], headerIndex: Map<string, number>, key: string): string => {
-    const value = getCell(row, headerIndex, key);
+    const index = headerIndex.get(key);
+    const raw = index === undefined ? '' : String(row[index] ?? '');
+    const value = (TEXT_HEADERS.has(key) ? unguardSpreadsheetFormula(raw) : raw).trim();
     return /^null$/iu.test(value) ? '' : value;
 };
 

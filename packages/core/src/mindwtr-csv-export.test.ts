@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { serializeMindwtrCsv } from './mindwtr-csv-export';
 import { MINDWTR_CSV_COLUMNS, MINDWTR_CSV_KNOWN_COLUMNS } from './mindwtr-csv-columns';
 import { applyMindwtrCsvImport, parseMindwtrCsvImportSource } from './mindwtr-csv-import';
+import { normalizeContextName } from './import-source-reader';
 import type { AppData, Project, Recurrence, Section, Task } from './types';
 
 const task = (overrides: Partial<Task> = {}): Task => ({
@@ -468,5 +469,111 @@ describe('serializeMindwtrCsv with a task subset', () => {
 
         expect(serializeMindwtrCsv(data, {})).toBe(serializeMindwtrCsv(data));
         expect(titles(serializeMindwtrCsv(data))).toEqual(['Kept', 'Dropped']);
+    });
+});
+
+describe('spreadsheet formula guard', () => {
+    const cellsOf = (csv: string): Record<string, string> => {
+        const [header, row] = csv.split('\n');
+        const columns = header.split('\t');
+        const values = row.split('\t');
+        return Object.fromEntries(columns.map((column, index) => [column, values[index] ?? '']));
+    };
+
+    it('writes a formula-like title behind a leading apostrophe', () => {
+        const csv = serializeMindwtrCsv(appData({ tasks: [task({ title: '=HYPERLINK("http://x","y")' })] }));
+
+        expect(csv.split('\n')[1].startsWith('"\'=HYPERLINK(""http://x"",""y"")"')).toBe(true);
+    });
+
+    it('returns every title unchanged after export and import', () => {
+        const titles = ['=1+1', '-buy milk', '+1 call', '@home', '\'=kept', '\'\'-twice', '\'plain', 'Normal title'];
+        const data = appData({ tasks: titles.map((title, index) => task({ id: `task-${index}`, title })) });
+
+        const parsed = reimport(serializeMindwtrCsv(data));
+
+        expect(parsed.tasks.map((item) => item.title)).toEqual(titles);
+    });
+
+    it('guards description, checklist, contexts, assignee, location, project, section and area cells', () => {
+        const data = appData({
+            areas: [{ id: 'area-1', name: '+Work', createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-01T00:00:00.000Z' }] as AppData['areas'],
+            projects: [project({ title: '-Personal', areaId: 'area-1' })],
+            sections: [{ id: 'section-1', projectId: 'project-1', title: '@Later', order: 0, createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-01T00:00:00.000Z' }] as Section[],
+            tasks: [task({
+                projectId: 'project-1',
+                sectionId: 'section-1',
+                description: '=SUM(A1:A2)',
+                contexts: ['@phone', '@home'],
+                tags: ['#urgent'],
+                assignedTo: '+Alex',
+                location: '-Office',
+                order: -3,
+                checklist: [
+                    { id: 'c1', title: '=step one', isCompleted: true },
+                    { id: 'c2', title: '-step two', isCompleted: false },
+                ],
+            })],
+        });
+
+        const csv = serializeMindwtrCsv(data, { delimiter: '\t' });
+        const cells = cellsOf(csv);
+
+        expect(cells).toMatchObject({
+            'Description': '\'=SUM(A1:A2)',
+            'Contexts': '@phone, @home',
+            'Tags': '#urgent',
+            'Assigned To': '\'+Alex',
+            'Location': '\'-Office',
+            'Project': '\'-Personal',
+            'Section': '\'@Later',
+            'Area': '\'+Work',
+            'Checklist': '[x] =step one|[ ] -step two',
+            'Order': '-3',
+        });
+
+        const parsed = reimport(csv);
+        expect(parsed.areas).toMatchObject([{ name: '+Work' }]);
+        expect(parsed.projects).toMatchObject([{ name: '-Personal' }]);
+        expect(parsed.sections).toMatchObject([{ name: '@Later' }]);
+        expect(parsed.tasks[0]).toMatchObject({
+            description: '=SUM(A1:A2)',
+            contexts: ['@phone', '@home'],
+            tags: ['#urgent'],
+            assignedTo: '+Alex',
+            location: '-Office',
+            order: -3,
+        });
+        expect(parsed.tasks[0].checklist).toMatchObject([
+            { title: '=step one', isCompleted: true },
+            { title: '-step two', isCompleted: false },
+        ]);
+    });
+
+    it('guards a cell that starts with a tab or carriage return', () => {
+        const csv = serializeMindwtrCsv(appData({ tasks: [task({ title: 'Tabbed', description: '\tindented' })] }));
+
+        expect(csv.split('\n')[1].startsWith('Tabbed,\'\tindented,')).toBe(true);
+        expect(reimport(csv).tasks[0].description).toBe('indented');
+    });
+
+    it('leaves plain contexts and tags unguarded and guards ones that could be a formula', () => {
+        const contextsCell = (contexts: string[], tags: string[] = []): Record<string, string> => cellsOf(
+            serializeMindwtrCsv(appData({ tasks: [task({ contexts, tags })] }), { delimiter: '\t' }),
+        );
+
+        expect(contextsCell(['@home', '@work'], ['#urgent', '#a/b'])).toMatchObject({ 'Contexts': '@home, @work', 'Tags': '#urgent, #a/b' });
+        expect(contextsCell(['@SUM(1+1)'])['Contexts']).toBe('\'@SUM(1+1)');
+        expect(contextsCell(['@cmd|\'/c calc\'!A0'])['Contexts']).toBe('\'@cmd|\'/c calc\'!A0');
+        expect(contextsCell(['@home'], ['-x+1'])['Tags']).toBe('\'-x+1');
+    });
+
+    it('hands the importer the exact context text for plain and guarded cells', () => {
+        const cases = [['@home'], ['\'@home'], ['@SUM(1)'], ['-@x'], ['@home', '@work', '@deep_focus']];
+        const data = appData({ tasks: cases.map((contexts, index) => task({ id: `task-${index}`, title: `Task ${index}`, contexts })) });
+
+        const parsed = reimport(serializeMindwtrCsv(data));
+
+        expect(parsed.tasks.map((item) => item.contexts)).toEqual(cases.map((contexts) => contexts.map(normalizeContextName)));
     });
 });
