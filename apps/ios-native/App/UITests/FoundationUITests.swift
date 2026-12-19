@@ -38824,7 +38824,9 @@ extension FoundationUITests {
         boardTap(app, "task-view-close")
         app.terminate(); app.launch(); boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardTap(app, "tab-inbox")
-        let saved = app.buttons[title]; boardEnabled(saved, timeout: 30); saved.tap()
+        let saved = app.buttons[title]
+        revealPagedElement(app, saved, in: app.descendants(matching: .any)["inbox-scroll"].firstMatch, more: "inbox-more", ready: app.buttons["inbox-filters-open"])
+        boardEnabled(saved, timeout: 30); saved.tap()
         showTaskForm(app)
         captureCopilotEditorFields(app, title: title)
         boardTap(app, "task-view-close")
