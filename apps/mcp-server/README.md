@@ -95,6 +95,17 @@ Or let an MCP client launch it through npx:
 
 The npm package is read-only by default. Add `--write` (or set `MINDWTR_MCP_WRITE=true`) only when you explicitly want add/update/complete/delete tools enabled. The `--write` flag wins when both are set.
 
+#### Inbox-only writes
+
+Use `--write=inbox` (or `MINDWTR_MCP_WRITE=inbox`) when an assistant should only capture tasks for you to process later. In this scope:
+
+- The server lists the read tools and `mindwtr_add_task` only. Every other write tool is not listed, and a call to it is refused.
+- `mindwtr_add_task` takes a `title` and these fields: `dueDate`, `startTime`, `reviewAt`, `recurrence`, `contexts`, `tags`, `description`, `priority`, `energyLevel`, `assignedTo`, `timeEstimate`, `attachments`, `taskMode`, `relativeStartOffset`, `checklist`, `textDirection`, `location`, and the reminder fields. In Local API mode it also takes `idempotencyKey`.
+- A call that passes `status`, `projectId`, `sectionId`, `areaId`, `viewSectionIds`, `cancelledAt`, `isFocusedToday` or `quickAdd` is rejected, and nothing is written. Quick-add text is refused because it can create a project or set a status.
+- The task is always created with status `inbox`.
+
+The scope works the same in direct database, Local API and Cloud mode, because the server enforces it before it calls the backend. The backend's own token still has full write access, so keep it private. `--readonly` turns the scope off. The startup log shows `writeScope: "inbox"`.
+
 ### Container (Cloud/API only)
 
 Use `ghcr.io/dongdongbh/mindwtr-mcp:1.1.17`. Image tags follow the **MCP helper version**, not the desktop version. The image supports Linux amd64 and arm64, runs as a non-root user, and needs no writable volume. It omits the optional SQLite addon: direct database mode is unsupported. Connect to Cloud through its API; never mount the Cloud data directory into this container.
@@ -537,7 +548,7 @@ Any MCP-compatible client can work as long as it can launch a **stdio** server w
   - Input: `{ id, includeDeleted? }`
 - `mindwtr_get_task`
   - Input: `{ id, includeDeleted? }`
-- `mindwtr_add_task` **(requires `--write`)**
+- `mindwtr_add_task` **(requires `--write` or `--write=inbox`; see [Inbox-only writes](#inbox-only-writes) for the inbox field list)**
   - Input: `{ title? | quickAdd?, status?, projectId?, sectionId?, viewSectionIds?, areaId?, dueDate?, startTime?, cancelledAt?, reviewAt?, recurrence?, contexts?, tags?, description?, priority?, energyLevel?, assignedTo?, timeEstimate?, taskMode?, relativeStartOffset?, showFutureRecurrence?, pushCount?, checklist?, textDirection?, location?, isFocusedToday?, timeSpentMinutes?, suppressMindwtrReminders?, reminderPolicy?, repeatReminderMinutes?, dueReminderLeadMinutes?, startReminderLeadMinutes?, attachments? }`
 - `mindwtr_update_task` **(requires `--write`)**
   - Input: `{ id, title?, status?, projectId?, sectionId?, viewSectionIds?, areaId?, dueDate?, startTime?, cancelledAt?, reviewAt?, recurrence?, contexts?, tags?, description?, priority?, energyLevel?, assignedTo?, timeEstimate?, taskMode?, relativeStartOffset?, showFutureRecurrence?, pushCount?, checklist?, textDirection?, location?, isFocusedToday?, timeSpentMinutes?, suppressMindwtrReminders?, reminderPolicy?, repeatReminderMinutes?, dueReminderLeadMinutes?, startReminderLeadMinutes?, order?, boardOrder?, focusOrder?, attachments? }`
@@ -662,7 +673,7 @@ The SQLite details below apply to direct database mode. Local API mode uses the 
 
 - The server uses **SQLite WAL mode**. Read-only tools can run while the desktop app is open.
 - Write tools fail fast on SQLite writer locks, then retry the whole Mindwtr write operation. Each retry reloads current data before applying the requested change, so a delayed MCP write does not keep working from a stale pre-lock snapshot.
-- Writes are **disabled by default**. Use `--write` to enable edits.
+- Writes are **disabled by default**. Use `--write` to enable edits, or `--write=inbox` to allow only new Inbox tasks.
 - Write operations go through the shared **@mindwtr/core** store to enforce business rules (both Bun and Node).
 - SQL is reserved for read-heavy paths (list/search) where performance matters.
 - Do not point a separate container/server deployment at the same local storage or sync data while the desktop app is also writing. That creates independent writers outside the local SQLite coordination path and is unsupported.

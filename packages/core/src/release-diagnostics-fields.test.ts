@@ -21,7 +21,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'version',
     'target',
-    'completionSource', 'scope',
+    'completionSource', 'scope', 'writeScope',
     'originalViewport', 'currentViewport', 'originalArea', 'currentArea', 'originalRow', 'currentRow',
     'rebaseReason', 'columnOrdinal', 'originalColumn', 'currentColumn',
     'validity', 'x', 'y', 'height',
