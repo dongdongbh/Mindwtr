@@ -35909,12 +35909,12 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["pomodoro-error"].exists)
     }
 
-    private func task586App(_ suffix: String, flags: [String] = []) throws -> XCUIApplication {
+    private func task586App(_ suffix: String, flags: [String] = [], tasks: [[String: Any]] = []) throws -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
         let library = try ["OFF_CORRUPT", "DENIED_CORRUPT"].contains(suffix)
             ? task371Library(suffix, prefix: "MINDWTR_POMODORO_ALARMS_UI_")
-            : pomodoroStagedLibrary(app, arguments: ["--native-pomodoro-alarm-fixture"], running: suffix != "CONTROLS")
+            : pomodoroStagedLibrary(app, arguments: ["--native-pomodoro-alarm-fixture"], running: !["CONTROLS", "IDLE"].contains(suffix), tasks: tasks)
         app.launchArguments = ["--native-ui-test-library", library, "--native-pomodoro-alarm-fixture"] + flags
         task586Application = app
         app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 40)
@@ -35973,6 +35973,33 @@ extension FoundationUITests {
         let off = task586Wait(app) { $0["removePending"] as? Int == 2 && $0["outcome"] as? String == "cancelled"
             && $0["alarmDirty"] as? Bool == false }
         XCTAssertEqual(off["addAttempts"] as? Int, 2)
+    }
+
+    func testIdleTimerTaskWorkSkipsTheAlarmCheckAndARunningTimerKeepsIt() throws {
+        let tasks = (1...3).map { seedTask("alarm-idle-\($0)", "Alarm idle task \($0)") }
+        let app = try task586App("IDLE", tasks: tasks); defer { app.terminate() }
+        let idle = task586Wait(app) { $0["outcome"] as? String == "retained" && $0["alarmDirty"] as? Bool == false }
+        let idleReads = try XCTUnwrap(idle["pendingReads"] as? Int)
+        func complete(_ index: Int) {
+            boardTap(app, "task-status-alarm-idle-\(index)"); boardTap(app, "task-complete")
+            XCTAssertTrue(app.buttons["task-status-alarm-idle-\(index)"].waitForNonExistence(timeout: 10))
+        }
+        boardTap(app, "tab-inbox")
+        complete(1); complete(2)
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        let quiet = task586Wait(app) { $0["alarmDirty"] as? Bool == false }
+        XCTAssertEqual(quiet["pendingReads"] as? Int, idleReads, "Task work with the timer stopped runs no alarm check")
+        XCTAssertEqual(quiet["permissionReads"] as? Int, idle["permissionReads"] as? Int)
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        task583Tap(app, "pomodoro-toggle")
+        let running = task586Wait(app) { $0["addAttempts"] as? Int == 1 && $0["alarmDirty"] as? Bool == false }
+        let runningReads = try XCTUnwrap(running["pendingReads"] as? Int)
+        boardTap(app, "tab-inbox")
+        complete(3)
+        task586Wait(app) { ($0["pendingReads"] as? Int ?? 0) > runningReads && $0["alarmDirty"] as? Bool == false }
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        task583Tap(app, "pomodoro-toggle")
+        task586Wait(app) { $0["removePending"] as? Int == 1 && $0["outcome"] as? String == "cancelled" && $0["alarmDirty"] as? Bool == false }
     }
 
     func testTask586BackgroundDrainsHeldCallbackAndActivationReconcilesWithoutDuplicateAdd() throws {

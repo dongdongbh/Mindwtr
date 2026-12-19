@@ -2708,6 +2708,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var pomodoroAlarmWakeTicket: UInt64 = 0
     @ObservationIgnored private var pomodoroAlarmAttemptedTicket: UInt64 = 0
     @ObservationIgnored private var pomodoroAlarmConfirmedTicket: UInt64 = 0
+    @ObservationIgnored private var pomodoroAlarmQuietSkipLogged = false
     private var reminderDebounceReady = true
     private var reminderDrainLease: UIBackgroundTaskIdentifier = .invalid
     private var reminderDrainOwner: UUID?
@@ -10536,14 +10537,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         case .sourceChanged(let revision):
             guard revision > reminderRevision else { return }
             reminderRevision = revision; reminderWakeTicket &+= 1
-            pomodoroAlarmWakeTicket &+= 1
+            wakePomodoroAlarmAfterQuietWork()
             pomodoroNeedsRead = true; admitPomodoroRuntime()
             reminderTopUpTask?.cancel(); reminderTopUpTask = nil
             debounceReminderLifecycle()
         case .admissionReady(let revision):
             reminderRevision = max(reminderRevision, revision)
             reminderWakeTicket &+= 1
-            pomodoroAlarmWakeTicket &+= 1
+            wakePomodoroAlarmAfterQuietWork()
             admitPomodoroRuntime()
             admitReminderLifecycle()
         }
@@ -49204,6 +49205,22 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private func wakePomodoroAlarmAfterQuietWork() {
+        if PomodoroAlarmWake.afterQuietWork(panelKind: pomodoroPanel.text("kind"), timerRunning: pomodoroPanel.flag("isRunning"),
+                                            lastWakeConfirmed: pomodoroAlarmWakeTicket == pomodoroAlarmConfirmedTicket) {
+            pomodoroAlarmWakeTicket &+= 1
+            return
+        }
+        guard !pomodoroAlarmQuietSkipLogged, let observed = host else { return }
+        pomodoroAlarmQuietSkipLogged = true
+        Task {
+            _ = try? await observed.call("logLine", argumentsJSON: self.json([
+                "Native iOS Pomodoro alarm check skipped with no timer running",
+                #"{"releaseCheck":"v1.4.1/ios-pomodoro-alarm-idle-skip","outcome":"skipped"}"#,
+            ]))
+        }
+    }
+
     private func armPomodoroDeadline() {
         pomodoroWake?.cancel(); pomodoroWake = nil
         guard !retryNeeded, pomodoroError == nil, UIApplication.shared.applicationState == .active,
@@ -49239,9 +49256,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var holdsBusy = requestedAction != nil
         if holdsBusy { busy = true }
         pomodoroWorkHost = owner; pomodoroNeedsRead = false; pomodoroError = nil
+        var plainRead = false
         defer {
             if host === owner, pomodoroWorkHost === owner {
-                pomodoroAlarmWakeTicket &+= 1
+                if plainRead { wakePomodoroAlarmAfterQuietWork() } else { pomodoroAlarmWakeTicket &+= 1 }
                 if holdsBusy { finishOperation() }
                 pomodoroWorkHost = nil; armPomodoroDeadline()
                 admitPomodoroRuntime()
@@ -49272,7 +49290,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
                     pomodoroCommand = command
                     try await settlePomodoroCommand(command)
-                }
+                } else { plainRead = true }
                 return
             } catch {
                 guard host === owner else { return }
@@ -50458,7 +50476,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
 
             if !["ready", "uninitialized"].contains(pomodoroPanel.text("kind")) || pomodoroPanel.flag("visible") { pomodoroNeedsRead = true }
-            pomodoroAlarmWakeTicket &+= 1
+            wakePomodoroAlarmAfterQuietWork()
         }
         defer {
             admitPomodoroRuntime()

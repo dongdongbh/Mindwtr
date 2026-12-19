@@ -27108,6 +27108,8 @@ private final class Engine: @unchecked Sendable {
                 && faults?.secretService == "mindwtr.native-keychain.fixture." + identifier
                 && Self.equalJSON(context, ["outcome": "injected"])
         #endif
+        case "Native iOS Pomodoro alarm check skipped with no timer running":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-pomodoro-alarm-idle-skip", "outcome": "skipped"])
         case "Native iOS owed task view read loaded":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"])
         case "Native iOS Process Inbox editor reloaded":
