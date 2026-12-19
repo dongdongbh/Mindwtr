@@ -651,8 +651,9 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
 
                 const sourceTask = prepared.version === 1
                     ? { ...before, checklist: before.checklist?.map((item) => ({ ...item, isCompleted: false })) } : before;
-                expected = buildDuplicateTask({ sourceTask, copyId: request.requestId, now: after.createdAt, deviceId: after.revBy,
+                const duplicate = buildDuplicateTask({ sourceTask, copyId: request.requestId, now: after.createdAt, deviceId: after.revBy,
                     projectOrder: after.order, boardOrder: after.boardOrder, generateId: () => ids[index++] });
+                expected = after.pushCount === before.pushCount ? { ...duplicate, pushCount: before.pushCount } : duplicate;
                 if (index !== ids.length) return null;
                 result = { changed: true, open: { taskId: after.id, projectId: after.projectId ?? null, tab: 'task' } };
             }

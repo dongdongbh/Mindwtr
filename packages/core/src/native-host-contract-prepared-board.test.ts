@@ -201,6 +201,30 @@ describe('native prepared Board actions', () => {
         expect(useTaskStore.getState()._allTasks).toEqual(landed);
     });
 
+    it.each([4, undefined])('recovers a retained duplicate journal that kept the source push count %s', async (pushCount) => {
+        await open();
+        const source = useTaskStore.getState()._tasksById.get('n-draft')!;
+        const { pushCount: _ignored, ...withoutCount } = source;
+        const seeded = pushCount === undefined ? withoutCount : { ...source, pushCount };
+        useTaskStore.setState({ _allTasks: useTaskStore.getState()._allTasks.map((task) => (task.id === source.id ? seeded : task)),
+            _tasksById: new Map(useTaskStore.getState()._allTasks.map((task) => [task.id, task.id === source.id ? seeded : task])) });
+        const host = createNativeHostContract();
+        value(await host.activate({ writeSafetyReady: true }));
+        const current = prepare(host, 'duplicateTask');
+        expect(current.after.pushCount).toBe(0);
+        const { pushCount: _reset, ...afterWithoutCount } = current.after;
+        const legacy: NativePreparedBoardAction = { ...clone(current),
+            after: pushCount === undefined ? afterWithoutCount : { ...clone(current.after), pushCount } };
+        const cold = createNativeHostContract();
+        expect(value(cold.validatePreparedBoardAction({ request: current.request, prepared: current }))).toEqual(current.result);
+        expect(value(cold.validatePreparedBoardAction({ request: legacy.request, prepared: legacy }))).toEqual(legacy.result);
+        const forged = { ...clone(current), after: { ...clone(current.after), pushCount: 7 } };
+        expect(cold.validatePreparedBoardAction({ request: forged.request, prepared: forged }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(value(await commit(host, legacy))).toEqual(legacy.result);
+        expect(useTaskStore.getState()._tasksById.get(requestId)?.pushCount).toBe(pushCount);
+    });
+
     it('keeps Trash on version 1 and refuses a version 2 Trash envelope', async () => {
         const { host } = await open();
         const prepared = prepare(host, 'trashTask');

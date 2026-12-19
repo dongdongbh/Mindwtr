@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop, iOS and Android: a duplicated task starts with no postponements. Before, the copy kept the postponement count of the task it came from, so desktop showed the hourglass badge on a brand-new task.
 - iOS and Android: turning sync on no longer fails when more than 3 attachments point outside the app's attachments folder, for example attachments saved before iOS moved the app's data folder. Turning sync on now copies all of them into the app in one go. A normal sync still copies at most 3 per run.
 - Desktop, iOS and Android: sync no longer counts a conflict when a newer app version adds a field to a project, section, area or person. This changes only whether sync reports a conflict. Your data merges as before.
 - Focus deadline labels, the reasons a task cannot be starred, the saved-filter buttons, the People settings and the context automation notifications now follow the app language. Before, they showed in English in every language.
