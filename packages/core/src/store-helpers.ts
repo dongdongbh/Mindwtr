@@ -88,7 +88,7 @@ const completedOccurrencesOf = (recurrence: Task['recurrence']): number | undefi
     typeof recurrence === 'object' && recurrence ? recurrence.completedOccurrences : undefined
 );
 
-export const withoutCompletedOccurrences = (recurrence: Task['recurrence']): Task['recurrence'] => {
+const withoutCompletedOccurrences = (recurrence: Task['recurrence']): Task['recurrence'] => {
     if (typeof recurrence !== 'object' || !recurrence || recurrence.completedOccurrences === undefined) return recurrence;
     const { completedOccurrences: _completedOccurrences, ...rule } = recurrence;
     return rule;

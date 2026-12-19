@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { formatProcessInboxCommitMessage } from './process-inbox-model';
 import { formatSomedaySectionMoved } from './someday-sections-model';
 import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from './store';
 import { mockAppData } from './sync-test-utils';
 import { runSyncStoreSave } from './store-write-gate';
-import type { Task } from './types';
+import type { AppData, Task } from './types';
 import { formatTaskMarkedDoneMessage, formatTaskMovedMessage, restoreTaskSnapshot, undoTaskCompletion } from './undo-task-completion';
 
 
@@ -108,5 +108,38 @@ describe('undo of a recurring completion', () => {
         expect(state._tasksById.get(task.id)?.status).toBe('next');
         expect(state._allTasks.find((row) => row.id === next.id)).toMatchObject({ title: 'Water the plants and herbs' });
         expect(state._allTasks.find((row) => row.id === next.id)?.deletedAt).toBeFalsy();
+    });
+});
+
+describe('undo of a completed task copied with its project', () => {
+    afterEach(async () => { await flushPendingSave(); resetForTests(); vi.useRealTimers(); });
+
+    it('removes only the copy\'s next task when the original was completed at the same moment', async () => {
+        setStorageAdapter({ getData: async () => ({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }) as unknown as AppData,
+            saveData: async () => undefined });
+        useTaskStore.setState({ tasks: [], _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], settings: {} } as never);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-03-02T09:00:00.000Z'));
+        const project = (await useTaskStore.getState().addProject('Routine', '#123456'))!;
+        const first = await useTaskStore.getState().addTask('Water plants', { projectId: project.id, status: 'next',
+            dueDate: '2026-03-02', recurrence: { rule: 'daily' } });
+        await useTaskStore.getState().updateTask(first.id!, { status: 'done' });
+        const original = useTaskStore.getState()._allTasks.find((task) => task.projectId === project.id && task.status === 'next')!;
+        await useTaskStore.getState().deleteTask(first.id!);
+        vi.setSystemTime(new Date('2026-03-02T10:00:00.000Z'));
+        const copyProject = (await useTaskStore.getState().duplicateProject(project.id))!;
+        const [copy] = useTaskStore.getState()._allTasks.filter((task) => task.projectId === copyProject.id);
+        vi.setSystemTime(new Date('2026-03-02T18:00:00.000Z'));
+        await useTaskStore.getState().updateTask(original.id, { status: 'done' });
+        await useTaskStore.getState().updateTask(copy.id, { status: 'done' });
+        const openIn = (projectId: string) => useTaskStore.getState()._allTasks
+            .filter((task) => task.projectId === projectId && !task.deletedAt && task.status !== 'done').map((task) => task.id);
+        const originalNext = openIn(project.id);
+        expect(originalNext).toHaveLength(1);
+        await undoTaskCompletion(copy.id, 'next', false);
+        expect(openIn(project.id)).toEqual(originalNext);
+        expect(useTaskStore.getState()._tasksById.get(copy.id)?.status).toBe('next');
+        expect(openIn(copyProject.id).filter((id) => id !== copy.id
+            && useTaskStore.getState()._tasksById.get(id)?.createdAt === '2026-03-02T18:00:00.000Z')).toEqual([]);
     });
 });

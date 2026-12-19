@@ -124,16 +124,18 @@ describe('prepared Project Duplicate', () => {
         expect(fresh.timeSpentMinutes).toBeUndefined();
         expect(fresh.waitingSince).toBeUndefined();
         expect(fresh.recurrence).not.toHaveProperty('completedOccurrences');
+        expect(fresh.recurrence).toMatchObject({ rule: 'daily', count: 5, seriesId: fresh.id });
         const earlier = (row: Partial<Task>) => {
             const legacy = copy(envelope);
             legacy.prepared.effect.tasks[index] = { ...fresh, timeSpentMinutes: 45, waitingSince: '2026-01-05T10:00:00.000Z',
-                recurrence: { ...(fresh.recurrence as object), completedOccurrences: 2 } as Task['recurrence'], ...row };
+                recurrence: { rule: 'daily', count: 5, completedOccurrences: 2 }, ...row };
             return legacy;
         };
         const legacy = earlier({});
         expect(value(env.host.validatePreparedProjectDuplicate(legacy))).toEqual(legacy.prepared.result);
-        expect(env.host.validatePreparedProjectDuplicate(earlier({ timeSpentMinutes: 7 })))
-            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        for (const forged of [earlier({ timeSpentMinutes: 7 }), earlier({ recurrence: { rule: 'daily', count: 5, seriesId: 'other-series' } })]) {
+            expect(env.host.validatePreparedProjectDuplicate(forged)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
         expect(value(await env.host.commitPreparedProjectDuplicate(legacy))).toEqual(legacy.prepared.result);
         expect(env.data().tasks.find((row) => row.id === fresh.id)).toMatchObject({ timeSpentMinutes: 45 });
     });

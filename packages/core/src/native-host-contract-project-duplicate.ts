@@ -126,8 +126,13 @@ const readEnvelope = (input: unknown): NativeProjectDuplicateEnvelope | null => 
                 return id;
             });
         const sources = scope.tasks.filter((row) => !row.deletedAt);
-        const accepted = { ...projected, tasks: projected.tasks.map((row, taskIndex) => (
-            effect.tasks[taskIndex] ? withEarlierDuplicateHistory(sources[taskIndex], effect.tasks[taskIndex], row) : row)) };
+        const accepted = { ...projected, tasks: projected.tasks.map((row, taskIndex) => {
+            const copied = effect.tasks[taskIndex];
+            if (!copied) return row;
+            const source = sources[taskIndex];
+            const earlierRecurrence = same(copied.recurrence, source.recurrence) ? { recurrence: source.recurrence } : {};
+            return withEarlierDuplicateHistory(source, copied, { ...row, ...earlierRecurrence });
+        }) };
         return index === ids.length && same(accepted, effect)
             ? envelope as NativeProjectDuplicateEnvelope : null;
     } catch { return null; }
