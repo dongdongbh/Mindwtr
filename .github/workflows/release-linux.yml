@@ -106,7 +106,36 @@ jobs:
           VITE_ANALYTICS_HEARTBEAT_URL: ${{ secrets.ANALYTICS_HEARTBEAT_URL }}
           VITE_ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
 
+      - name: Resolve AppImage update information for stable releases
+        id: appimage_update
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.tag || github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG_INPUT:-${GITHUB_REF#refs/tags/}}"
+          ARCH="$(uname -m)"
+          case "$ARCH" in
+            amd64) ARCH="x86_64" ;;
+            arm64) ARCH="aarch64" ;;
+          esac
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            VERSION="${TAG#v}"
+            {
+              echo "version=${VERSION}"
+              echo "appimage_name=Mindwtr-${VERSION}-${ARCH}.AppImage"
+              echo "update_information=gh-releases-zsync|dongdongbh|Mindwtr|latest|Mindwtr-*-${ARCH}.AppImage.zsync"
+            } >> "$GITHUB_OUTPUT"
+            echo "Stable release ${TAG}: the AppImage embeds update information and ships a .zsync file."
+          else
+            echo "Tag '${TAG}' is not a stable release: the AppImage carries no update information."
+          fi
+        shell: bash
+
       - name: Repair AppImage metadata
+        env:
+          STABLE_APPIMAGE_VERSION: ${{ steps.appimage_update.outputs.version }}
+          RELEASE_APPIMAGE_NAME: ${{ steps.appimage_update.outputs.appimage_name }}
+          UPDATE_INFORMATION: ${{ steps.appimage_update.outputs.update_information }}
         run: |
           set -euo pipefail
 
@@ -220,13 +249,48 @@ jobs:
                 chmod 0755 appdir/AppRun.wrapped
               fi
 
-              ARCH="$RUNNER_ARCH" "$APPIMAGETOOL" \
-                --runtime-file "$RUNTIME_PATH" \
-                appdir fixed.AppImage
+              if [ -n "$UPDATE_INFORMATION" ]; then
+                VERSION="$STABLE_APPIMAGE_VERSION" ARCH="$RUNNER_ARCH" "$APPIMAGETOOL" \
+                  --runtime-file "$RUNTIME_PATH" \
+                  -u "$UPDATE_INFORMATION" \
+                  --file-url "$RELEASE_APPIMAGE_NAME" \
+                  appdir "$RELEASE_APPIMAGE_NAME"
+                chmod +x "$RELEASE_APPIMAGE_NAME"
+
+                EMBEDDED_UPDATE_INFORMATION="$(./"$RELEASE_APPIMAGE_NAME" --appimage-updateinformation)"
+                if [ "$EMBEDDED_UPDATE_INFORMATION" != "$UPDATE_INFORMATION" ]; then
+                  echo "::error::AppImage update information is '${EMBEDDED_UPDATE_INFORMATION}', expected '${UPDATE_INFORMATION}'."
+                  exit 1
+                fi
+                if [ ! -s "$RELEASE_APPIMAGE_NAME.zsync" ]; then
+                  echo "::error::appimagetool did not write $RELEASE_APPIMAGE_NAME.zsync."
+                  exit 1
+                fi
+                sed '/^$/q' "$RELEASE_APPIMAGE_NAME.zsync" > zsync-header.txt
+                RELEASE_APPIMAGE_SHA1="$(sha1sum "$RELEASE_APPIMAGE_NAME" | cut -d' ' -f1)"
+                if ! grep -qxF "Filename: $RELEASE_APPIMAGE_NAME" zsync-header.txt \
+                  || ! grep -qxF "URL: $RELEASE_APPIMAGE_NAME" zsync-header.txt \
+                  || ! grep -qxF "SHA-1: $RELEASE_APPIMAGE_SHA1" zsync-header.txt; then
+                  echo "::error::$RELEASE_APPIMAGE_NAME.zsync does not describe $RELEASE_APPIMAGE_NAME:"
+                  cat zsync-header.txt
+                  exit 1
+                fi
+                echo "Embedded update information: $EMBEDDED_UPDATE_INFORMATION"
+
+                mv "$RELEASE_APPIMAGE_NAME" fixed.AppImage
+                mv "$RELEASE_APPIMAGE_NAME.zsync" fixed.AppImage.zsync
+              else
+                ARCH="$RUNNER_ARCH" "$APPIMAGETOOL" \
+                  --runtime-file "$RUNTIME_PATH" \
+                  appdir fixed.AppImage
+              fi
             )
 
             cp "$APP_WORKDIR/fixed.AppImage" "$APPIMAGE_PATH"
             chmod +x "$APPIMAGE_PATH"
+            if [ -f "$APP_WORKDIR/fixed.AppImage.zsync" ]; then
+              cp "$APP_WORKDIR/fixed.AppImage.zsync" "$APPIMAGE_PATH.zsync"
+            fi
             rm -rf "$APP_WORKDIR"
           done
 
@@ -247,6 +311,8 @@ jobs:
         shell: bash
 
       - name: Collect Linux artifacts
+        env:
+          RELEASE_APPIMAGE_NAME: ${{ steps.appimage_update.outputs.appimage_name }}
         run: |
           set -euo pipefail
           mkdir -p release-artifacts
@@ -282,6 +348,18 @@ jobs:
             esac
 
             cp "$APPIMAGE_PATH" "release-artifacts/Mindwtr-${VERSION}-${ARCH}.AppImage"
+            if [ -f "${APPIMAGE_PATH}.zsync" ]; then
+              cp "${APPIMAGE_PATH}.zsync" "release-artifacts/Mindwtr-${VERSION}-${ARCH}.AppImage.zsync"
+            fi
+          fi
+
+          if [ -n "$RELEASE_APPIMAGE_NAME" ]; then
+            for STABLE_APPIMAGE_ASSET in "release-artifacts/$RELEASE_APPIMAGE_NAME" "release-artifacts/$RELEASE_APPIMAGE_NAME.zsync"; do
+              if [ ! -s "$STABLE_APPIMAGE_ASSET" ]; then
+                echo "::error::Stable release is missing $STABLE_APPIMAGE_ASSET."
+                exit 1
+              fi
+            done
           fi
 
           find apps/desktop/src-tauri/target -type f \( -name "*.deb" -o -name "*.rpm" \) -print0 | while IFS= read -r -d '' f; do
