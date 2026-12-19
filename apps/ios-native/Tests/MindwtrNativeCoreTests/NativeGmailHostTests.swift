@@ -216,6 +216,33 @@ final class NativeGmailCaptureModelTests: XCTestCase {
         XCTAssertFalse(host.calls.contains("clearReceiptsReset"))
     }
 
+    func testSectionStaysHiddenWithoutAConnectedAccountUntilReleased() async {
+        let host = Host(), gmail = model()
+        host.replies["config"] = ["value": ["available": true, "connected": false, "account": NSNull(), "accountId": NSNull(), "labelId": NSNull(), "enabled": false]]
+        XCTAssertFalse(NativeGmail.captureReleased)
+        gmail.bind(host.port)
+        XCTAssertFalse(gmail.showsSection)
+        await gmail.mount()
+        XCTAssertFalse(gmail.showsSection)
+        XCTAssertTrue(NativeGmailCaptureModel(released: true).showsSection)
+    }
+
+    func testConnectedAccountKeepsTheSectionThroughDisconnectUntilLeave() async {
+        let host = Host(), gmail = model()
+        host.replies["config"] = ["value": ["available": true, "connected": true, "account": "a@b.c", "accountId": "x", "labelId": "L1", "enabled": true]]
+        host.replies["labels"] = ["value": [["id": "L1", "name": "Mindwtr"]]]
+        host.replies["disconnect"] = ["value": ["revoked": false]]
+        gmail.bind(host.port)
+        await gmail.mount()
+        XCTAssertTrue(gmail.showsSection)
+        gmail.disconnect(); await settle()
+        XCTAssertFalse(gmail.connected)
+        XCTAssertEqual(gmail.notice, "settings.gmailCaptureRevokeManually")
+        XCTAssertTrue(gmail.showsSection)
+        gmail.leave()
+        XCTAssertFalse(gmail.showsSection)
+    }
+
     func testRebindingRetiresEveryOldAnswer() async {
         let host = Host(), gmail = model()
         host.replies["config"] = ["value": ["available": false, "connected": false, "enabled": false]]

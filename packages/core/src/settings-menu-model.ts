@@ -267,13 +267,17 @@ const withLabel = <Id extends string>(row: Omit<SettingsMenuRow<Id>, 'accessibil
 });
 
 
+const withoutGmailCaptureLabels = (t: Translate): Translate => (key) => (key.startsWith('settings.gmailCapture') ? key : t(key));
+
 export function buildSettingsMenu(input: {
     t: Translate;
     query: string;
     sync?: { color?: string; accessibilityLabel?: string; icon?: SettingsSyncBadgeIcon };
     updateAvailable: boolean;
+    gmailCaptureSearchable?: boolean;
 }): SettingsMenuModel {
     const { t, query, sync, updateAvailable } = input;
+    const searchT = input.gmailCaptureSearchable === false ? withoutGmailCaptureLabels(t) : t;
     const indicators: Partial<Record<SettingsMenuRowId, Pick<SettingsMenuRow, 'showIndicator' | 'indicatorColor' | 'indicatorAccessibilityLabel' | 'indicatorIcon'>>> = {
         sync: { showIndicator: Boolean(sync?.color), indicatorColor: sync?.color, indicatorAccessibilityLabel: sync?.accessibilityLabel,
             ...(sync?.icon ? { indicatorIcon: sync.icon } : {}) },
@@ -282,11 +286,11 @@ export function buildSettingsMenu(input: {
     const groups = SETTINGS_MENU_GROUPS
         .map((group) => group
             .map((row) => ({ id: row.id, title: t(row.titleKey), description: t(row.descriptionKey), icon: row.icon, ...indicators[row.id] }))
-            .filter((row) => settingsMenuMatchesQuery(buildSettingsMenuSearchText(row.id, row.title, row.description, t), query))
+            .filter((row) => settingsMenuMatchesQuery(buildSettingsMenuSearchText(row.id, row.title, row.description, searchT), query))
 
 
             .map((row) => {
-                const match = findSettingsMenuMatch(row.id, row.title, t, query);
+                const match = findSettingsMenuMatch(row.id, row.title, searchT, query);
                 return withLabel(match ? { ...row, description: `${match.title} · ${match.path}` } : row);
             }))
         .filter((group) => group.length > 0);

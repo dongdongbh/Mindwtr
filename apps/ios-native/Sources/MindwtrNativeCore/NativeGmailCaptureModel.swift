@@ -24,7 +24,8 @@ public final class NativeGmailCaptureModel: ObservableObject {
     public static let receiptsResetKey = "settings.gmailCaptureReceiptsReset"
 
     @Published public private(set) var bound = false
-    @Published public private(set) var config: [String: Any]?
+    @Published public private(set) var config: [String: Any]? { didSet { if connected { accountSeen = true } } }
+    @Published public private(set) var accountSeen = false
     @Published public private(set) var labels: [Label] = []
     @Published public private(set) var labelId = ""
     @Published public var pickerOpen = false
@@ -44,13 +45,17 @@ public final class NativeGmailCaptureModel: ObservableObject {
     private var cycleTask: Task<Void, Never>?
     private var wake: Task<Void, Never>?
     private let sleep: (TimeInterval) async throws -> Void
+    private let released: Bool
 
-    public init(sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
+    public init(released: Bool = NativeGmail.captureReleased,
+                sleep: @escaping (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }) {
+        self.released = released
         self.sleep = sleep
     }
 
     public var pendingTask: Task<Void, Never>? { cycleTask }
     public var busy: Bool { operation != nil }
+    public var showsSection: Bool { released || accountSeen }
     public var connected: Bool { (config?["connected"] as? Bool) == true }
     public var available: Bool { bound && (config.map { ($0["available"] as? Bool) == true } ?? true) }
     public var enabled: Bool { (config?["enabled"] as? Bool) == true }
@@ -68,7 +73,7 @@ public final class NativeGmailCaptureModel: ObservableObject {
         wake?.cancel(); wake = nil
         port = next; bound = next != nil
         lifecycleSent = nil; cycleDue = false
-        config = nil; labels = []; labelId = ""; pickerOpen = false
+        config = nil; accountSeen = false; labels = []; labelId = ""; pickerOpen = false
         operation = nil; error = nil; notice = nil; receiptsReset = false; status = [:]
         if active, next != nil { schedule(after: 1) }
     }
@@ -166,7 +171,7 @@ public final class NativeGmailCaptureModel: ObservableObject {
 
     public func leave() {
         settingsGeneration += 1
-        open = false; config = nil; labels = []; labelId = ""; pickerOpen = false
+        open = false; config = nil; accountSeen = false; labels = []; labelId = ""; pickerOpen = false
         operation = nil; error = nil; notice = nil; receiptsReset = false
         admit()
     }

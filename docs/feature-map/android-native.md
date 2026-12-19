@@ -545,10 +545,10 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Gmail capture
 
-- Reach: Settings › GTD › Capture defaults › Gmail section. It has the enabled status, the label picker, and the error and notice lines.
+- Reach: Settings › GTD › Capture defaults › Gmail section. It has the enabled status, the label picker, and the error and notice lines. Until Google approves the Gmail sign-in, the section is hidden (#1326). It shows only when `GMAIL_CAPTURE_RELEASED` in `GmailCapture.kt` is `true`, or when this device already has a connected Gmail account; that device keeps the section until you leave the screen, so a disconnect can finish and show its notice. The settings search finds Gmail only when `GMAIL_CAPTURE_RELEASED` in `packages/core/src/gmail-capture.ts` is `true`. To reach the section in a test, set both switches to `true`.
 - Selectors: `gmail-capture-section`, `gmail-enabled-status`, `gmail-expand`, `gmail-label-picker`, `gmail-label-sheet`, `gmail-notice`, `gmail-error`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/GmailCapture.kt`, `apps/android-native/android/app/src/play/java/tech/dongdongbh/mindwtr/pilot/GmailAuthorization.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceipts.kt`, `apps/android-native/bundle/host-gmail.ts`
-- Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/GmailCycleTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceiptsTest.kt`, `apps/android-native/android/app/src/testPlay/java/tech/dongdongbh/mindwtr/pilot/GmailFailureCodeTest.kt`
+- Checks: `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/GmailCycleTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/GmailSectionTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostGmailReceiptsTest.kt`, `apps/android-native/android/app/src/testPlay/java/tech/dongdongbh/mindwtr/pilot/GmailFailureCodeTest.kt`
 - Notes: Only the play flavor can sign in to Gmail; the foss flavor has a stub. No device check covers this feature.
 
 ## About and feedback

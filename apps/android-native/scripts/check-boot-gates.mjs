@@ -10904,6 +10904,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const settingsKt = source('SettingsScreen.kt');
     assert.match(settingsKt, /capture\.optJSONObject\("captureIntent"\)\?\.let \{ CaptureIntentCard\(model, it\) \}\s*GmailCaptureSection\(model\)/);
     assert.match(settingsKt, /if \(settings\.screen == "gtd-capture"\) GmailLabelPicker\(model\)/);
+    assert.match(gmailKt, /LaunchedEffect\(Unit\) \{ gmail\.mount\(\) \}\s*val config = gmail\.config\s*if \(!gmailSectionShown\(GMAIL_CAPTURE_RELEASED, gmail\.accountSeen, config\)\) return/, 'the Gmail section mounts, then hides until released or connected (#1326)');
+    assert.match(gmailKt, /private fun retireAccount\(\) \{\s*accountSeen = accountSeen \|\| config\?\.optBoolean\("connected"\) == true/, 'a connected account keeps the section through disconnect (#1326)');
 
     assert.match(source('SettingsModel.kt'), /if \(screen == "gtd-capture"\) gmail\.leave\(\)/);
 }

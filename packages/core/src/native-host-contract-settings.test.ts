@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { buildGeneralSettingsModel, resolveGeneralThemeMode, type GeneralSettingsEdit } from './general-settings-model';
 import { getSystemWeekStart, createDateFormatter } from './date';
 import { loadTranslations } from './i18n/i18n-loader';
+import { GMAIL_CAPTURE_RELEASED } from './gmail-capture';
 import { getTranslator } from './i18n';
 import { buildManagePersonRow, isManageAreaNameTaken, isManageEditorSaveDisabled, sortManageAreas, sortManagePeople } from './manage-settings-model';
 import { createNativeHostContract, type NativeHostResult } from './native-host-contract';
@@ -549,6 +550,18 @@ describe('native host contract: Settings', () => {
             }
         }
         expect(getSettingsSyncBadge('hidden', t, 'eink')).toBeNull();
+    });
+
+    it('keeps Gmail out of the native settings search until Gmail capture is released', async () => {
+        await seed({ data: 'manage', settings: 'stored' });
+        const host = await openHost({ language: 'en' });
+        const t = getTranslator('en');
+        const rowIds = (menu: { groups: readonly (readonly { id: string }[])[] }) => menu.groups.flat().map((row) => row.id);
+
+        expect(GMAIL_CAPTURE_RELEASED).toBe(false);
+        expect(rowIds(value(host.getSettingsMenu({ query: 'Gmail' })))).toEqual([]);
+        expect(rowIds(buildSettingsMenu({ t, query: 'Gmail', updateAvailable: false }))).toContain('gtd');
+        expect(rowIds(buildSettingsMenu({ t, query: 'Gmail', updateAvailable: false, gmailCaptureSearchable: true }))).toContain('gtd');
     });
 
     it('returns what core\'s settings models return when called directly', async () => {

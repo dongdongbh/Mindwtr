@@ -1,6 +1,7 @@
 import Foundation
 
 public enum NativeGmail {
+    public static let captureReleased = false
     private static let lock = NSLock()
     private static var prepared: NativeGmailAuthorizing?
 

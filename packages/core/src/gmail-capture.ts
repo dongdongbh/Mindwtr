@@ -3,6 +3,8 @@ import { generateDeterministicUUID } from './uuid';
 import { runStoreCommand } from './store-write-gate';
 import type { Task } from './types';
 
+export const GMAIL_CAPTURE_RELEASED = false;
+
 export type GmailCaptureConfig = {
     available: boolean;
     connected: boolean;

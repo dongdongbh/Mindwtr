@@ -2041,6 +2041,8 @@ struct SettingsScreen: View {
                 if !model.gtdCaptureAreaPicker { gtdFeedback }
             }.padding(16).padding(.bottom, 24)
         }.accessibilityIdentifier("gtd-capture-scroll")
+            .task { await model.openGmailSettings() }
+            .onDisappear { model.gmailCapture.leave() }
     }
 
     private var gtdCaptureAreaSheet: some View {
@@ -5260,6 +5262,10 @@ private struct GmailCaptureCard: View {
     let palette: AppPalette
 
     var body: some View {
+        if gmail.showsSection { card }
+    }
+
+    private var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { gmail.toggle() } label: {
                 HStack(alignment: .top, spacing: 12) {
@@ -5277,8 +5283,6 @@ private struct GmailCaptureCard: View {
         }
         .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityIdentifier("gmail-capture-section")
-        .task { await model.openGmailSettings() }
-        .onDisappear { gmail.leave() }
         .sheet(isPresented: $gmail.pickerOpen) { labelSheet }
     }
 

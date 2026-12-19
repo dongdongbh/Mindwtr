@@ -26446,6 +26446,17 @@ final class FoundationUITests: XCTestCase {
     }
 
     func testGtdCaptureAreaNormal() { task106Normal() }
+
+    func testGmailSectionHiddenWithoutConnectedAccount() {
+        continueAfterFailure = false
+        let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, task106Seed())]
+        app.launch(); task106Open(app)
+        boardEnabled(app.buttons["gtd-default-area"])
+        XCTAssertFalse(app.buttons["gmail-expand"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any)["gmail-capture-section"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Capture without Gmail"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
     func testGtdCaptureAreaLargest() { task106Normal() }
 
     func testGtdCaptureAreaAcknowledgedReadRetry() {

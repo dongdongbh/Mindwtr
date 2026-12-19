@@ -377,6 +377,13 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testGtdWorkflow…, testGtdInbox…, testGtdReview…, testGtdCapture…, testGtdTaskEditor…, testAutoArchive…)
 - Notes: The "Open tasks in" choice was removed with the one task screen (#1562). The More fields state is device-local (`mindwtr:view:taskMoreFields:v1`); it is not saved to SQLite or synced.
 
+## Gmail capture
+
+- Reach: Settings › GTD › Capture › Gmail section. It has the account, the label picker, the enabled status, and the error and notice lines. Until Google approves the Gmail sign-in, the section is hidden (#1326). It shows only when `NativeGmail.captureReleased` in `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailJobs.swift` is `true`, or when this device already has a connected Gmail account; that device keeps the section until you leave the screen, so a disconnect can finish and show its notice. The settings search finds Gmail only when `GMAIL_CAPTURE_RELEASED` in `packages/core/src/gmail-capture.ts` is `true`. Unit tests reach the section with `NativeGmailCaptureModel(released: true)`; a UI test needs both switches set to `true`.
+- Selectors: `gmail-capture-section`, `gmail-expand`, `gmail-label-picker`, `gmail-enabled-status`, `gmail-unavailable`, `gmail-error`, `gmail-notice`
+- Code: `apps/ios-native/App/SettingsScreen.swift` (GmailCaptureCard), `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailCaptureModel.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailJobs.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeGmailAuthorization.swift`
+- Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeGmailHostTests.swift` (NativeGmailCaptureModelTests), `apps/ios-native/Tests/MindwtrNativeCoreTests/NativeGmailAuthorizationTests.swift`, `apps/ios-native/App/UITests/FoundationUITests.swift` (testGmailSectionHiddenWithoutConnectedAccount)
+
 ## Notifications and reminders
 
 - Reach: Settings › Notifications. Reminder notifications offer Open, Complete, Snooze and Dismiss. Dismiss, Complete and Snooze run without opening Mindwtr, as in RN (#1386). App icon badge counts tasks due today and overdue (#1387).

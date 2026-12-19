@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { safeFormatDate } from '@mindwtr/core';
+import { GMAIL_CAPTURE_RELEASED, safeFormatDate } from '@mindwtr/core';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { useLanguage } from '../../../contexts/language-context';
@@ -19,12 +19,12 @@ import {
     type GmailCaptureLabel,
 } from '../../../lib/gmail-capture';
 
-type Props = { isTauri: boolean; showSaved: () => void };
+type Props = { isTauri: boolean; showSaved: () => void; released?: boolean };
 type Operation = 'connect' | 'save' | 'disconnect' | 'check' | 'cancel' | null;
 
 const buttonClass = 'px-4 py-2 rounded-md text-sm font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-not-allowed';
 
-export function SettingsGmailCaptureSection({ isTauri, showSaved }: Props) {
+export function SettingsGmailCaptureSection({ isTauri, showSaved, released = GMAIL_CAPTURE_RELEASED }: Props) {
     const { t } = useLanguage();
     const [open, setOpen] = useState(false);
     const [config, setConfig] = useState<GmailCaptureConfig | null>(null);
@@ -34,10 +34,12 @@ export function SettingsGmailCaptureSection({ isTauri, showSaved }: Props) {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [status, setStatus] = useState(getGmailCaptureStatus);
+    const [accountSeen, setAccountSeen] = useState(false);
     const generation = useRef(0);
     const busy = operation !== null;
 
     useEffect(() => subscribeGmailCaptureStatus(setStatus), []);
+    useEffect(() => { if (config?.connected) setAccountSeen(true); }, [config?.connected]);
     useEffect(() => {
         const current = ++generation.current;
         if (isTauri) {
@@ -118,6 +120,8 @@ export function SettingsGmailCaptureSection({ isTauri, showSaved }: Props) {
         ? safeFormatDate(status.lastPollAt, 'PPpp', status.lastPollAt)
         : t('settings.gmailCaptureNeverChecked');
     const displayedError = error ?? (status.lastError ? gmailCaptureErrorTranslation(status.lastError) : null);
+
+    if (!released && !accountSeen && !config?.connected) return null;
 
     return (
         <div className="bg-card border border-border rounded-lg">
