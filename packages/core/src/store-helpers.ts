@@ -89,7 +89,7 @@ export const matchesDuplicateSource = (source: Task, copy: Task, asNextAction = 
         || copy.rev !== 1 || copy.createdAt !== copy.updatedAt
         || copy.status !== (asNextAction ? 'next' : isTaskFinished(source) ? 'inbox' : source.status)
         || copy.completedAt !== undefined || copy.cancelledAt !== undefined || copy.isFocusedToday !== false
-        || (copy.pushCount ?? 0) !== 0
+        || ((copy.pushCount ?? 0) !== 0 && copy.pushCount !== source.pushCount)
         || copy.focusOrder !== undefined || copy.statusBeforeProjectArchive !== undefined
         || copy.completedAtBeforeProjectArchive !== undefined || copy.isFocusedTodayBeforeProjectArchive !== undefined
         || copy.projectArchivedAt !== undefined) return false;

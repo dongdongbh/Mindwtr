@@ -880,6 +880,19 @@ describe('TaskStore', () => {
         expect(useTaskStore.getState()._allTasks).toEqual(beforeReplay);
     });
 
+    it.each([{ copyCount: 4, success: true }, { copyCount: 2, success: false }])(
+        'replays a duplicate whose copy has push count $copyCount from an earlier version', async ({ copyCount, success }) => {
+            const { addTask, duplicateTask } = useTaskStore.getState();
+            const added = await addTask('Postponed task', { status: 'next', dueDate: '2026-02-10', pushCount: 4 });
+            const copyId = generateUUID();
+            expect(await duplicateTask(added.id!, false, copyId)).toMatchObject({ success: true, id: copyId });
+            const earlierCopy = { ...useTaskStore.getState()._tasksById.get(copyId)!, pushCount: copyCount };
+            const tasks = useTaskStore.getState()._allTasks.map((task) => (task.id === copyId ? earlierCopy : task));
+            useTaskStore.setState({ _allTasks: tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])) });
+            expect(await duplicateTask(added.id!, false, copyId)).toMatchObject(success
+                ? { success: true, id: copyId } : { success: false, error: 'Duplicate id does not match source' });
+        });
+
     it.each([
         { status: 'next', asNextAction: false },
         { status: 'reference', asNextAction: false },
