@@ -2,7 +2,6 @@
 
 Changes collected since the latest stable release.
 
-- iOS and Android: the Calendar's top controls take much less room. The view switch is one row, Today sits beside the month title, and Completed is a small check button.
 - Desktop, iOS and Android: a duplicated task starts with no postponements. Before, the copy kept the postponement count of the task it came from, so desktop showed the hourglass badge on a brand-new task.
 - Settings › Data: the Export CSV description no longer says you can edit the file in a spreadsheet and import it back. Importing a Mindwtr CSV adds new tasks and skips tasks that already exist, so edits to existing tasks were never applied. The description now says this.
 - Export CSV: a text cell that starts with `=`, `+`, `-`, `@`, a tab or a line break now starts with an apostrophe (`'`), so a spreadsheet shows it as text and does not run it as a formula. This covers titles, descriptions, checklists, contexts, tags, people, locations, and project, section and area names. Importing the file into Mindwtr removes the apostrophe, so your text comes back unchanged. Plain contexts and tags such as `@home, @work` stay as they are.
@@ -173,3 +172,4 @@ Changes collected since the latest stable release.
 - Desktop: the task age label ("3w") stays grey on Inbox and Next Actions rows, as it already did on Someday and as it does on the phones. Before, it turned amber and then red as a task got older. Overdue due dates stay red. (#1302)
 - Desktop: the global Quick Add window opens higher on the screen, a quarter of the way down instead of a third, closer to where Spotlight sits. It still opens on the display under the mouse pointer and stays fully on screen. (#1302)
 - Desktop, iOS and Android: the Gmail connect section in Settings is hidden until Google approves the Gmail sign-in, and settings search no longer finds it. A device that already has a Gmail account connected keeps the section, so you can still disconnect, and its capture keeps running as before.
+- iOS and Android: the Calendar's top controls take much less room. The view switch is one row, Today sits beside the month title, and Completed is a small check button.

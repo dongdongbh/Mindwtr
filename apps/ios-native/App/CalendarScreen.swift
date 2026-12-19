@@ -112,41 +112,58 @@ struct CalendarScreen: View {
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
-            HStack(alignment: .center, spacing: 8) {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
                 periodButton("previous", symbol: "chevron.left")
-                VStack(spacing: 0) {
-                    Text(view.object("header").text("title")).rnFont(17, .bold)
-                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar-period-title")
-                    CalendarAction(title: view.object("header").object("today").text("label"),
-                        enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-today") {
-                        navigate(view.object("header").object("today").object("state"))
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) {
+                        todayPill.hidden().accessibilityHidden(true)
+                        periodTitle.fixedSize()
+                        todayButton
                     }
-                }.frame(maxWidth: .infinity)
-                periodButton("next", symbol: "chevron.right")
-            }
-            AppChipFlow {
-                let modes = view.objects("modes")
-                ForEach(modes.indices, id: \.self) { index in
-                    let mode = modes[index]
-                    CalendarAction(title: mode.text("label"), selected: mode.flag("selected"),
-                        enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-mode-" + mode.text("mode")) {
-                        queryFocused = false
-                        Task { await model.selectCalendarMode(mode.text("mode")) }
+                    HStack(spacing: 6) {
+                        periodTitle.minimumScaleFactor(0.8).layoutPriority(1)
+                        todayButton
                     }
                 }
-            }.frame(maxWidth: .infinity, alignment: .center)
-            let completed = view.object("showCompleted")
-            CalendarAction(title: completed.text("label"), selected: completed.flag("on"),
-                enabled: model.calendarNavigationEnabled, palette: palette, id: "calendar-show-completed") {
-                queryFocused = false
-                Task { await model.setCalendarShowCompleted(!completed.flag("on")) }
+                .frame(maxWidth: .infinity)
+                periodButton("next", symbol: "chevron.right")
             }
-            .accessibilityHint(completed.text("hint"))
+            .frame(minHeight: 44)
+            CalendarViewSwitch(modes: view.objects("modes"), completed: view.object("showCompleted"),
+                enabled: model.calendarNavigationEnabled, palette: palette,
+                select: { mode in
+                    queryFocused = false
+                    Task { await model.selectCalendarMode(mode) }
+                },
+                setCompleted: { on in
+                    queryFocused = false
+                    Task { await model.setCalendarShowCompleted(on) }
+                })
         }
-        .padding(.horizontal, 12).padding(.vertical, 8).background(palette.card)
+        .padding(.horizontal, 12).padding(.top, 6).background(palette.card)
         .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
+    }
+
+    private var periodTitle: some View {
+        Text(view.object("header").text("title")).rnFont(17, .bold, maxScale: 1.5)
+            .lineLimit(1).multilineTextAlignment(.center).truncationMode(.tail)
+            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("calendar-period-title")
+    }
+
+    private var todayPill: some View {
+        Text(view.object("header").object("today").text("label")).rnFont(11, .bold, maxScale: 1.3).lineLimit(1)
+            .foregroundStyle(palette.tint).padding(.horizontal, 10).padding(.vertical, 3)
+            .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
+            .frame(minWidth: 44)
+    }
+
+    private var todayButton: some View {
+        Button { navigate(view.object("header").object("today").object("state")) } label: {
+            todayPill.frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).fixedSize().disabled(!model.calendarNavigationEnabled)
+        .accessibilityIdentifier("calendar-today").accessibilityShowsLargeContentViewer()
     }
 
     @ViewBuilder private func periodButton(_ direction: String, symbol: String) -> some View {
@@ -868,6 +885,69 @@ private struct CalendarItemLabel: View {
         .overlay(RoundedRectangle(cornerRadius: 6).stroke(tones.flag("dashed") ? palette.tint.opacity(0.6) : .clear,
             style: StrokeStyle(lineWidth: 1, dash: tones.flag("dashed") ? [3, 3] : [])))
         .opacity(tones.flag("faded") ? 0.65 : 1)
+    }
+}
+
+private struct CalendarViewSwitch: View {
+    let modes: [CoreObject]
+    let completed: CoreObject
+    let enabled: Bool
+    let palette: AppPalette
+    let select: (String) -> Void
+    let setCompleted: (Bool) -> Void
+    private let controlHeight: CGFloat = 32
+    private let hitHeight: CGFloat = 44
+    private var overhang: CGFloat { (hitHeight - controlHeight) / 2 }
+
+    var body: some View {
+        HStack(spacing: 8 - overhang) {
+            segments.frame(maxWidth: 420)
+            completedToggle
+        }
+        .padding(.trailing, -overhang)
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6 - overhang).padding(.bottom, 8 - overhang)
+    }
+
+    private var segments: some View {
+        HStack(spacing: 2) {
+            ForEach(modes.indices, id: \.self) { index in
+                let mode = modes[index]
+                let selected = mode.flag("selected")
+                Button { select(mode.text("mode")) } label: {
+                    Text(mode.text("label")).rnFont(12, .heavy, maxScale: 1.3).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(selected ? palette.onTint : palette.secondary).padding(.horizontal, 4)
+                        .frame(maxWidth: .infinity, minHeight: controlHeight - 4, maxHeight: controlHeight - 4)
+                        .background(selected ? palette.tint : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+                        .frame(height: hitHeight).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).disabled(!enabled)
+                .accessibilityIdentifier("calendar-mode-" + mode.text("mode"))
+                .accessibilityAddTraits(selected ? .isSelected : []).accessibilityShowsLargeContentViewer()
+            }
+        }
+        .padding(.horizontal, 2)
+        .background {
+            RoundedRectangle(cornerRadius: 10).fill(palette.input)
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(palette.border, lineWidth: 1))
+                .padding(.vertical, overhang)
+        }
+    }
+
+    private var completedToggle: some View {
+        let on = completed.flag("on")
+        return Button { setCompleted(!on) } label: {
+            Image(systemName: "checkmark.circle").font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(on ? palette.tint : palette.secondary).accessibilityHidden(true)
+                .frame(width: controlHeight, height: controlHeight)
+                .background(on ? palette.tint.opacity(palette.dark ? 0.24 : 0.14) : palette.input, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(on ? palette.tint : palette.border, lineWidth: 1))
+                .frame(width: hitHeight, height: hitHeight).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(!enabled)
+        .accessibilityLabel(completed.text("label")).accessibilityHint(completed.text("hint"))
+        .accessibilityIdentifier("calendar-show-completed").accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityShowsLargeContentViewer()
     }
 }
 

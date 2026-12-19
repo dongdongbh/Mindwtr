@@ -324,10 +324,10 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 ## Calendar
 
 - Reach: Menu › Calendar (or the Quick Access tab when it is set to Calendar). Views are Month, Week, Day and Schedule. Tap a task for Remove from calendar or Delete.
-- Selectors: `calendar-period-title`, `calendar-month-grid`, `calendar-query`, `calendar-selected-date`, `calendar-composer-query`, `calendar-composer-save`, `calendar-details-close`, `calendar-feed-message`
+- Selectors: `calendar-period-title`, `calendar-previous`, `calendar-next`, `calendar-today`, `calendar-mode-month`, `calendar-mode-day`, `calendar-mode-week`, `calendar-mode-schedule`, `calendar-show-completed`, `calendar-month-grid`, `calendar-query`, `calendar-selected-date`, `calendar-composer-query`, `calendar-composer-save`, `calendar-details-close`, `calendar-feed-message`
 - Code: `apps/ios-native/App/CalendarScreen.swift`, `apps/ios-native/App/NativeCalendarEventEditor.swift`, `apps/ios-native/Sources/MindwtrNativeCore/NativeCalendarReader.swift`
-- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testCalendarUnschedule…, testCalendarDelete…, testNativeCalendar…), `apps/ios-native/App/UITests/CalendarEventEditorUITests.swift`, `apps/ios-native/Tests/AppLifecycle/CalendarEventEditorLifetimeChecks.swift`
-- Notes: External events show in all views and count as busy time. A failed feed shows a warning, so the view cannot suggest false free time.
+- Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testCalendarHeaderIsTwoCompactRows, testCalendarUnschedule…, testCalendarDelete…, testNativeCalendar…), `apps/ios-native/App/UITests/CalendarEventEditorUITests.swift`, `apps/ios-native/Tests/AppLifecycle/CalendarEventEditorLifetimeChecks.swift`
+- Notes: The header has two rows. The first row holds the previous and next arrows, the period title and a small Today button beside the title. The second row holds the Month, Day, Week and Schedule switch and the Completed toggle, a check button at the end of the row. External events show in all views and count as busy time. A failed feed shows a warning, so the view cannot suggest false free time.
 
 ## History
 

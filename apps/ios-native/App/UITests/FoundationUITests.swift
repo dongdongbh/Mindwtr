@@ -42057,6 +42057,70 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["calendar-error"].exists)
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
+
+    func testCalendarHeaderIsTwoCompactRows() {
+        continueAfterFailure = false
+        let orientation = XCUIDevice.shared.orientation
+        defer { XCUIDevice.shared.orientation = orientation }
+        XCUIDevice.shared.orientation = .portrait
+        let (app, _) = seededApp(seedDocument(settings: ["language": "en"]),
+            arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch(); defer { app.terminate() }
+        calendarHeaderOpen(app)
+        func waitSelected(_ id: String, _ value: Bool = true) {
+            expectation(for: NSPredicate(format: "selected == %@", NSNumber(value: value)), evaluatedWith: app.buttons[id])
+            waitForExpectations(timeout: 20)
+        }
+        boardTap(app, "calendar-mode-month"); waitSelected("calendar-mode-month")
+        let title = app.staticTexts["calendar-period-title"], today = app.buttons["calendar-today"]
+        let previous = app.buttons["calendar-previous"], next = app.buttons["calendar-next"]
+        let completed = app.buttons["calendar-show-completed"]
+        let modes = ["month", "day", "week", "schedule"].map { app.buttons["calendar-mode-" + $0] }
+        boardEnabled(previous); boardEnabled(next); boardEnabled(completed)
+        let periodRow = [title, today, previous, next].map(\.frame)
+        let switchRow = (modes + [completed]).map(\.frame)
+        let height = switchRow.map(\.maxY).max()! - periodRow.map(\.minY).min()!
+        XCTAssertLessThanOrEqual(height, 96, "The Calendar header must fit two compact rows, measured \(height) pt")
+        for (frame, id) in zip(switchRow, modes.map(\.identifier)) {
+            XCTAssertEqual(frame.midY, completed.frame.midY, accuracy: 2, id + " must share the Completed row")
+        }
+        XCTAssertEqual(today.frame.midY, title.frame.midY, accuracy: 2, "Today must sit in the title row")
+        XCTAssertEqual(title.frame.midX, (previous.frame.minX + next.frame.maxX) / 2, accuracy: 2, "The title must stay centered")
+        for control in [today, previous, next, completed] + modes {
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.5, control.identifier + " needs a 44 pt hit area")
+        }
+        boardEnabled(modes[1])
+        modes[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        waitSelected("calendar-mode-day")
+        for mode in ["week", "schedule", "month"] {
+            boardTap(app, "calendar-mode-" + mode); waitSelected("calendar-mode-" + mode)
+        }
+        boardEnabled(next)
+        let monthTitle = title.label
+        boardTap(app, "calendar-next")
+        expectation(for: NSPredicate(format: "label != %@", monthTitle), evaluatedWith: title)
+        waitForExpectations(timeout: 20)
+        boardTap(app, "calendar-today")
+        expectation(for: NSPredicate(format: "label == %@", monthTitle), evaluatedWith: title)
+        waitForExpectations(timeout: 20)
+        let shown = completed.isSelected
+        boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", !shown)
+        boardTap(app, "calendar-show-completed"); waitSelected("calendar-show-completed", shown)
+    }
+
+    private func calendarHeaderOpen(_ app: XCUIApplication) {
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        if app.buttons["tab-calendar"].exists { boardTap(app, "tab-calendar") }
+        else {
+            boardTap(app, "tab-menu")
+            let calendar = app.buttons["menu-calendar"]
+            boardEnabled(calendar, timeout: 30)
+            let menuScroll = app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch
+            if menuScroll.exists { task467Reveal(app, calendar, in: menuScroll, requireHittable: false) }
+            boardTap(app, "menu-calendar")
+        }
+        boardEnabled(app.buttons["calendar-today"], timeout: 30)
+    }
 }
 
 
