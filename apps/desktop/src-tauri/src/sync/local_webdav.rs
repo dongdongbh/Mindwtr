@@ -1,5 +1,4 @@
 use super::{normalize_webdav_url, NATIVE_HTTP_TIMEOUT_SECS, WEBDAV_USER_AGENT};
-use crate::config::read_config;
 use reqwest::{Method, Url};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -112,7 +111,6 @@ impl Resource for LocalWebdavTransfer {
 
 #[tauri::command]
 pub(crate) fn local_webdav_prepare(
-    app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     request: LocalWebdavRequest,
 ) -> Result<u32, String> {
@@ -137,17 +135,7 @@ pub(crate) fn local_webdav_prepare(
     if request.body.len() > limit {
         return Err("WebDAV upload exceeds the size limit".into());
     }
-    let config = read_config(&app);
-    let mut client = reqwest::Client::builder()
-        .user_agent(WEBDAV_USER_AGENT)
-        .timeout(Duration::from_secs(NATIVE_HTTP_TIMEOUT_SECS))
-        .redirect(reqwest::redirect::Policy::none());
-    if let Some(proxy) = config.proxy_url.as_deref().filter(|p| !p.trim().is_empty()) {
-        client = client.proxy(reqwest::Proxy::all(proxy).map_err(|_| "Invalid WebDAV proxy")?);
-    }
-    let mut builder = client
-        .build()
-        .map_err(|_| "Unable to initialize WebDAV client")?
+    let mut builder = loopback_webdav_client()?
         .request(method, url)
         .header("Authorization", request.authorization);
     for (name, value) in request.headers {
@@ -247,9 +235,66 @@ pub(crate) async fn local_webdav_send(
     }
 }
 
+fn loopback_webdav_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .user_agent(WEBDAV_USER_AGENT)
+        .timeout(Duration::from_secs(NATIVE_HTTP_TIMEOUT_SECS))
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
+        .map_err(|_| "Unable to initialize WebDAV client".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loopback_client_reaches_the_local_server_even_when_a_proxy_is_configured() {
+        const MARKER: &str = "MINDWTR_LOOPBACK_WEBDAV_PROXY_CHILD";
+        if std::env::var_os(MARKER).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "sync::local_webdav::tests::loopback_client_reaches_the_local_server_even_when_a_proxy_is_configured",
+                    "--exact",
+                    "--nocapture",
+                ])
+                .env(MARKER, "1")
+                .env("ALL_PROXY", "http://127.0.0.1:9")
+                .env("HTTP_PROXY", "http://127.0.0.1:9")
+                .env("http_proxy", "http://127.0.0.1:9")
+                .env_remove("NO_PROXY")
+                .env_remove("no_proxy")
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            use std::io::{Read, Write};
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 1024];
+            let _ = stream.read(&mut request);
+            let _ = stream.write_all(
+                b"HTTP/1.1 207 Multi-Status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            );
+        });
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let status = runtime.block_on(async {
+            loopback_webdav_client()
+                .unwrap()
+                .get(format!("http://127.0.0.1:{port}/webdav/mindwtr/data.json"))
+                .send()
+                .await
+                .map(|response| response.status().as_u16())
+        });
+        assert_eq!(status.ok(), Some(207));
+    }
     fn check(folder: &str, url: &str, method: &str) -> bool {
         validate_request(&LocalWebdavRequest {
             folder: folder.into(),

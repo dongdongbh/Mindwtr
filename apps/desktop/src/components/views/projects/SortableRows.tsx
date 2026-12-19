@@ -9,10 +9,12 @@ import type { ProjectAreaSection } from './project-area-collapse';
 export function SortableProjectRow({
     projectId,
     section,
+    dragLabel,
     children,
 }: {
     projectId: string;
     section: ProjectAreaSection;
+    dragLabel: string;
     children: (props: { handle: React.ReactNode; isDragging: boolean; isTaskOver: boolean }) => React.ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active } = useSortable({
@@ -33,11 +35,11 @@ export function SortableProjectRow({
             type="button"
             {...attributes}
             {...listeners}
-            aria-label="Drag"
+            aria-label={dragLabel}
             data-project-selection-ignore="true"
             onClick={(event) => event.stopPropagation()}
             className="flex h-8 w-8 items-center justify-center rounded-md border border-transparent text-muted-foreground/80 transition-colors hover:border-border/70 hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-            title="Drag"
+            title={dragLabel}
         >
             <GripVertical className="w-3 h-3" />
         </button>

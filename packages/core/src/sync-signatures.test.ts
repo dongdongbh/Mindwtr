@@ -3,6 +3,8 @@ import {
     chooseDeterministicWinner,
     canonicalizeStringMapForComparison,
     normalizeAreaForContentComparison,
+    normalizeAttachmentsForContentComparison,
+    normalizePersonForContentComparison,
     normalizeProjectForContentComparison,
     normalizeSectionForContentComparison,
     normalizeTaskForContentComparison,
@@ -11,7 +13,14 @@ import {
     toComparableSignature,
     toComparableValue,
 } from './sync-signatures';
-import type { Area, Project, Section, Task } from './types';
+import { normalizeProjectCalendarReference } from './project-calendar-reference-schema';
+import { normalizeProjectRepeatFields } from './project-sync-schema';
+import { normalizeProjectSequentialScope, normalizeProjectTaskSortBy } from './project-utils';
+import areaSchema from './area-sync-schema.fixture.json';
+import personSchema from './person-sync-schema.fixture.json';
+import projectSchema from './project-sync-schema.fixture.json';
+import sectionSchema from './section-sync-schema.fixture.json';
+import type { Area, Person, Project, Section, Task } from './types';
 
 const area = (updates: Partial<Area> = {}): Area => ({
     id: 'area-1',
@@ -44,6 +53,14 @@ const section = (updates: Partial<Section> = {}): Section => ({
     updatedAt: '2026-01-01T00:00:00.000Z',
     rev: 2,
     revBy: 'device-a',
+    ...updates,
+});
+
+const person = (updates: Partial<Person> = {}): Person => ({
+    id: 'person-1',
+    name: 'Alex',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
     ...updates,
 });
 
@@ -165,6 +182,15 @@ describe('sync signatures', () => {
 
         expect(toComparableSignature(withLegacyField)).toBe(toComparableSignature(base));
         expect(withLegacyField).not.toHaveProperty('removedLegacyField');
+    });
+
+    it.each([
+        ['project', () => toComparableSignature(normalizeProjectForContentComparison({ ...project(), futureField: 1 } as Project)), () => toComparableSignature(normalizeProjectForContentComparison(project()))],
+        ['section', () => toComparableSignature(normalizeSectionForContentComparison({ ...section(), futureField: 1 } as Section)), () => toComparableSignature(normalizeSectionForContentComparison(section()))],
+        ['area', () => toComparableSignature(normalizeAreaForContentComparison({ ...area(), futureField: 1 } as Area)), () => toComparableSignature(normalizeAreaForContentComparison(area()))],
+        ['person', () => toComparableSignature(normalizePersonForContentComparison({ ...person(), futureField: 1 } as Person)), () => toComparableSignature(normalizePersonForContentComparison(person()))],
+    ])('ignores a field from a newer app version in the %s signature', (_entity, withFuture, plain) => {
+        expect(withFuture()).toBe(plain());
     });
 
     it('normalizes area default color and ordering for content comparison', () => {
@@ -289,5 +315,114 @@ describe('sync signatures', () => {
         }));
 
         expect(toComparableSignature(local)).toBe(toComparableSignature(incoming));
+    });
+});
+
+const spreadProjectSignature = (value: Project): Record<string, unknown> => {
+    const comparable: Record<string, unknown> = {
+        ...normalizeProjectRepeatFields(value),
+        colorOverride: value.colorOverride ?? undefined,
+        calendarReference: normalizeProjectCalendarReference(value.calendarReference) ?? undefined,
+        tagIds: Array.isArray(value.tagIds) && value.tagIds.length > 0 ? value.tagIds : undefined,
+        attachments: value.deletedAt ? undefined : normalizeAttachmentsForContentComparison(value.attachments),
+        isSequential: value.isSequential ? true : undefined,
+        sequentialScope: value.isSequential && normalizeProjectSequentialScope(value.sequentialScope) === 'section'
+            ? 'section'
+            : undefined,
+        perSectionFlow: value.perSectionFlow === true ? true : undefined,
+        taskSortBy: normalizeProjectTaskSortBy(value.taskSortBy),
+        isFocused: value.isFocused ? true : undefined,
+        viewSectionIds: canonicalizeStringMapForComparison(value.viewSectionIds),
+    };
+    if (value.status === 'active') delete comparable.status;
+    if (value.color === '#6B7280') delete comparable.color;
+    return comparable;
+};
+const spreadSectionSignature = (value: Section): Record<string, unknown> => ({
+    ...value,
+    isCollapsed: value.isCollapsed ? true : undefined,
+});
+const spreadAreaSignature = (value: Area): Record<string, unknown> => ({
+    ...value,
+    color: value.color === '#6B7280' ? undefined : value.color,
+    order: undefined,
+});
+const spreadPersonSignature = (value: Person): Record<string, unknown> => ({
+    ...value,
+    note: value.note?.trim() || undefined,
+    referenceLink: value.referenceLink?.trim() || undefined,
+});
+
+const STAMPS = { rev: 3, revBy: 'device-b', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' };
+const fullProject: Project = {
+    id: 'project-full', title: ' Launch ', status: 'waiting', color: '#123456', colorOverride: '#abcdef',
+    calendarReference: {
+        sourceId: 'source-1', uid: 'event-1', sourceName: 'Work', title: 'Planning',
+        start: '2026-12-20T09:00:00.000Z', end: '2026-12-20T10:00:00.000Z', allDay: false,
+    },
+    order: 4, tagIds: ['tag-1'], isSequential: true, sequentialScope: 'section', perSectionFlow: true, taskSortBy: 'due',
+    isFocused: true, supportNotes: 'Notes', attachments: [{
+        id: 'attachment-1', kind: 'link', title: 'Spec', uri: 'https://example.com/spec',
+        createdAt: STAMPS.createdAt, updatedAt: STAMPS.updatedAt,
+    }],
+    startDate: '2026-12-01', dueDate: '2026-12-31', reviewAt: '2026-12-15', repeatAfterCount: 2, repeatAfterUnit: 'week',
+    cancelledAt: '2026-12-10T00:00:00.000Z', archivedAt: '2026-12-11T00:00:00.000Z', areaId: 'area-1', areaTitle: 'Work',
+    viewSectionIds: { waiting: 'section-w', someday: 'section-s' }, deletedAt: '2026-12-12T00:00:00.000Z',
+    purgedAt: '2026-12-13T00:00:00.000Z', ...STAMPS,
+};
+const fullSection: Section = {
+    id: 'section-full', projectId: 'project-full', title: 'Phase', description: 'First phase', order: 2, isCollapsed: true,
+    isSequential: false, deletedAt: '2026-12-12T00:00:00.000Z', deletedAtBeforeProjectArchive: null,
+    projectArchivedAt: '2026-12-11T00:00:00.000Z', ...STAMPS,
+};
+const fullArea: Area = {
+    id: 'area-full', name: 'Home', color: '#123456', icon: 'house', order: 3, deletedAt: '2026-12-12T00:00:00.000Z', ...STAMPS,
+};
+const fullPerson: Person = {
+    id: 'person-full', name: 'Sam', note: '  Neighbour  ', referenceLink: ' https://example.com/sam ',
+    deletedAt: '2026-12-12T00:00:00.000Z', ...STAMPS,
+};
+
+describe('project, section, area and person signatures list their fields', () => {
+    it.each([
+        ['project', fullProject, projectSchema],
+        ['section', fullSection, sectionSchema],
+        ['area', fullArea, areaSchema],
+        ['person', fullPerson, personSchema],
+    ] as const)('the full %s sample sets every field of its schema fixture', (_entity, sample, schema) => {
+        expect(Object.keys(sample).sort()).toEqual(schema.fields.map((field: { name: string }) => field.name).sort());
+    });
+
+    const projectCases: Project[] = [
+        fullProject,
+        project(),
+        project({ color: '#6B7280', status: 'active', tagIds: [] }),
+        project({ status: 'archived', color: '#6B7280', colorOverride: null, calendarReference: null }),
+        { ...project({ title: 'Monthly' }), repeatAfterMonths: 3 } as Project,
+        { ...fullProject, purgedAt: undefined, attachments: [...fullProject.attachments!] },
+        { ...fullProject, deletedAt: undefined, purgedAt: undefined },
+        project({ isSequential: false, sequentialScope: 'section', perSectionFlow: false, isFocused: false, viewSectionIds: {} }),
+    ];
+    it.each(projectCases.map((value, index) => [index, value] as const))('keeps project case %i byte for byte', (_index, value) => {
+        expect(toComparableSignature(normalizeProjectForContentComparison(value)))
+            .toBe(toComparableSignature(spreadProjectSignature(value)));
+    });
+
+    const sectionCases: Section[] = [fullSection, section(), section({ isCollapsed: false, isSequential: true, description: '' })];
+    it.each(sectionCases.map((value, index) => [index, value] as const))('keeps section case %i byte for byte', (_index, value) => {
+        expect(toComparableSignature(normalizeSectionForContentComparison(value)))
+            .toBe(toComparableSignature(spreadSectionSignature(value)));
+    });
+
+    const areaCases: Area[] = [fullArea, area(), area({ color: '#6B7280', icon: '' })];
+    it.each(areaCases.map((value, index) => [index, value] as const))('keeps area case %i byte for byte', (_index, value) => {
+        expect(toComparableSignature(normalizeAreaForContentComparison(value)))
+            .toBe(toComparableSignature(spreadAreaSignature(value)));
+    });
+
+    const personCases: Person[] = [fullPerson, person(), person({ note: '   ', referenceLink: '' })];
+    it.each(personCases.map((value, index) => [index, value] as const))('keeps person case %i byte for byte', (_index, value) => {
+        expect(toComparableSignature(normalizePersonForContentComparison(value)))
+            .toBe(toComparableSignature(spreadPersonSignature(value)));
     });
 });

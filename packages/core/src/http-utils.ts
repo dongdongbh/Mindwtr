@@ -392,6 +392,7 @@ export const readResponseText = async (
     res: Response,
     limitBytes: number,
     signal?: AbortSignal,
+    replaceInvalidBytes = false,
 ): Promise<string> => {
     const declared = Number(res.headers?.get('content-length') || 0);
     if (Number.isFinite(declared) && declared > limitBytes) {
@@ -401,7 +402,8 @@ export const readResponseText = async (
     const decoded = await readDecodedResponseText(res, limitBytes, signal);
     if (decoded !== null) return decoded;
     if (res.body || typeof res.arrayBuffer === 'function') {
-        return new TextDecoder().decode(await readResponseBody(res, undefined, limitBytes, signal));
+        const decoder = replaceInvalidBytes ? new TextDecoder('utf-8', { fatal: false }) : new TextDecoder();
+        return decoder.decode(await readResponseBody(res, undefined, limitBytes, signal));
     }
     const text = await waitForAbort(res.text(), signal);
     if (text.length > limitBytes) throw new ResponseTooLargeError(limitBytes);

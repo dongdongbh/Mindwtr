@@ -296,9 +296,23 @@ const validateSectionTitle = (title: string): string => {
   return trimmed;
 };
 
+export type BackendOptionalTool =
+  | 'mindwtr_restore_task'
+  | 'mindwtr_list_view_sections'
+  | 'mindwtr_get_section'
+  | 'mindwtr_add_section'
+  | 'mindwtr_update_section'
+  | 'mindwtr_delete_section'
+  | 'mindwtr_update_area'
+  | 'mindwtr_delete_area'
+  | 'mindwtr_get_person'
+  | 'mindwtr_add_person'
+  | 'mindwtr_update_person'
+  | 'mindwtr_rename_person'
+  | 'mindwtr_delete_person';
+
 export type MindwtrService = {
-
-
+  unsupportedTools?: ReadonlySet<BackendOptionalTool>;
   listTasks: (input: ListTasksInput) => Promise<TaskRow[]>;
   listProjects: () => Promise<Project[]>;
   listViewSections: (input?: ListViewSectionsInput) => Promise<ViewSectionEntry[]>;

@@ -764,6 +764,19 @@ jobs:
              | .autoupdate.architecture."64bit".url = "https://github.com/dongdongbh/Mindwtr/releases/download/v\($v)/mindwtr_\($v)_x64-setup.exe#/dl.7z"' \
              "$FILE" > "$FILE.tmp" && mv "$FILE.tmp" "$FILE"
 
+      - name: Commit and push Scoop manifest
+        run: |
+          cd packages-repo
+          git config --local user.name "GitHub Actions"
+          git config --local user.email "actions@github.com"
+          git add bucket/mindwtr.json
+          if git diff --cached --quiet; then
+            echo "No package changes to commit."
+            exit 0
+          fi
+          git commit -m "update: Mindwtr ${{ steps.version.outputs.version }}"
+          git push
+
       - name: Check Winget package exists
         id: winget_check
         run: |
@@ -919,27 +932,29 @@ jobs:
           git add manifests/d/dongdongbh/Mindwtr/"$VERSION"
           git config --local user.name "GitHub Actions"
           git config --local user.email "actions@github.com"
+          if git diff --cached --quiet; then
+            echo "The fork already holds the Mindwtr ${VERSION} manifests; nothing to submit."
+            exit 0
+          fi
           git commit -m "New version: Mindwtr ${VERSION}"
-          git push -u origin "$BRANCH"
+          REMOTE_SHA="$(git ls-remote origin "refs/heads/${BRANCH}" | cut -f1)"
+          git push --force-with-lease="refs/heads/${BRANCH}:${REMOTE_SHA}" origin "HEAD:refs/heads/${BRANCH}"
+          EXISTING_PR="$(gh pr list \
+            --repo microsoft/winget-pkgs \
+            --head "$BRANCH" \
+            --state all \
+            --json url,state,headRepositoryOwner \
+            --jq '.[] | select(.headRepositoryOwner.login == "dongdongbh" and (.state == "OPEN" or .state == "MERGED")) | .url' | head -n 1)"
+          if [ -n "$EXISTING_PR" ]; then
+            echo "Winget pull request already exists: ${EXISTING_PR}; the fork branch now holds the new manifests."
+            exit 0
+          fi
           gh pr create \
             --repo microsoft/winget-pkgs \
             --head "dongdongbh:${BRANCH}" \
             --base master \
             --title "New version: Mindwtr ${VERSION}" \
             --body "Automated manifest update for Mindwtr ${VERSION}."
-
-      - name: Commit and push
-        run: |
-          cd packages-repo
-          git config --local user.name "GitHub Actions"
-          git config --local user.email "actions@github.com"
-          git add bucket/mindwtr.json
-          if git diff --cached --quiet; then
-            echo "No package changes to commit."
-            exit 0
-          fi
-          git commit -m "update: Mindwtr ${{ steps.version.outputs.version }}"
-          git push
 
   update-flathub:
     needs: [validate, release]

@@ -259,7 +259,7 @@ describe('useSyncSettings cloud token validation', () => {
         languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
         const showToast = vi.fn();
         useUiStore.setState({ showToast } as never);
-        vi.spyOn(dataTransfer, 'exportDesktopBackup').mockResolvedValue(undefined);
+        vi.spyOn(dataTransfer, 'exportDesktopBackup').mockResolvedValue(true);
 
         const { result } = setup();
         await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
@@ -379,6 +379,38 @@ describe('useSyncSettings cloud token validation', () => {
         });
 
         expect(exportCsv).toHaveBeenCalledTimes(1);
+        expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('does not report backup success when the save dialog is cancelled', async () => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const exportBackup = vi.spyOn(dataTransfer, 'exportDesktopBackup').mockResolvedValue(false);
+
+        const { result } = setup();
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await act(async () => {
+            await result.current.dataTransferProps.onExportBackup();
+        });
+
+        expect(exportBackup).toHaveBeenCalledTimes(1);
+        expect(showToast).not.toHaveBeenCalled();
+    });
+
+    it('does not report TaskNotes success when the save dialog is cancelled', async () => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const exportTaskNotes = vi.spyOn(dataTransfer, 'exportDesktopTaskNotes').mockResolvedValue(false);
+
+        const { result } = setup();
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await act(async () => {
+            await result.current.dataTransferProps.onExportTaskNotes();
+        });
+
+        expect(exportTaskNotes).toHaveBeenCalledTimes(1);
         expect(showToast).not.toHaveBeenCalled();
     });
 

@@ -6,6 +6,7 @@ import {
     hasTimeComponent,
     isProjectedRecurringTask,
     resolveCalendarPushTaskDate,
+    resolvePushTarget,
     runCalendarPushFullSync,
     runCalendarPushPartialSync,
     safeFormatDate,
@@ -215,25 +216,29 @@ async function ensureDesktopMindwtrCalendar(): Promise<SystemCalendarPushTarget 
 }
 
 async function resolveCalendarPushTarget(): Promise<CalendarPushTarget | null> {
-    const selectedId = await dependencies.getTargetCalendarId();
-    if (selectedId) {
-        const targets = await dependencies.getTargets();
-        const selected = targets.find((target) => target.id === selectedId);
-        if (selected) {
-            return {
-                id: selected.id,
-                shouldPrefixTitles: !isMindwtrDedicatedTarget(selected),
-            };
-        }
-        await dependencies.setTargetCalendarId(null);
-        void logWarn('Selected system calendar push target is unavailable; falling back to Mindwtr calendar', {
-            scope: 'calendar-push',
-            extra: { calendarId: selectedId },
-        });
-    }
-
-    const managed = await ensureDesktopMindwtrCalendar();
-    return managed ? { id: managed.id, shouldPrefixTitles: false } : null;
+    const target = await resolvePushTarget({
+        getSelectedId: dependencies.getTargetCalendarId,
+        clearSelectedId: () => dependencies.setTargetCalendarId(null),
+        listTargets: async () => (await dependencies.getTargets()).map((calendar) => ({ ...calendar, usable: true })),
+        ensureManaged: async () => (await ensureDesktopMindwtrCalendar())?.id ?? null,
+        onUnavailable: (selectedId) => {
+            void logWarn('Selected system calendar push target is unavailable; falling back to Mindwtr calendar', {
+                scope: 'calendar-push',
+                extra: { calendarId: selectedId },
+            });
+        },
+        onListUnreadable: () => {
+            void logWarn('System calendar list unreadable; kept the chosen push calendar and skipped this push', {
+                scope: 'calendar-push',
+                extra: { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' },
+            });
+        },
+    });
+    if (!target) return null;
+    return {
+        id: target.id,
+        shouldPrefixTitles: target.source === 'selected' && !isMindwtrDedicatedTarget(target.candidate),
+    };
 }
 
 function buildAllDayBoundary(date: Date, dayOffset = 0): Date {
@@ -455,7 +460,7 @@ export const scheduleDesktopCalendarPushSyncDebounced = (taskIds: string[]): voi
     calendarPushScheduler.scheduleDebounced(taskIds);
 };
 
-const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promise<void> => {
+const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promise<string[] | void> => {
     if (!isTauriRuntime()) return;
     const enabled = await dependencies.getPushEnabled();
     if (!enabled) return;
@@ -463,7 +468,7 @@ const runPartialDesktopCalendarPushSyncUnsafe = async (taskIds: string[]): Promi
     if (permission !== 'granted') return;
 
     const target = await resolveCalendarPushTarget();
-    if (!target) return;
+    if (!target) return taskIds;
 
     const includeStartDates = await dependencies.getIncludeStartDates();
     const { _tasksById } = dependencies.getStoreState();

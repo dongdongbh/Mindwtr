@@ -225,6 +225,7 @@ export { countLiveProjectsByArea } from './area-project-usage';
 export * from './calendar-scheduling';
 export * from './calendar-push-run';
 export * from './calendar-push-service';
+export * from './calendar-push-target';
 export * from './calendar-settings-model';
 export * from './external-calendar-ingestion';
 export * from './external-calendar-feeds';

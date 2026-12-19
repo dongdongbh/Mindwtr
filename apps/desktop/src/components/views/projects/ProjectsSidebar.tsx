@@ -691,7 +691,7 @@ export function ProjectsSidebar({
                                             const showFocusedWarning = isFocusedProjectMissingNextAction(project, summary);
 
                                             return (
-                                                <SortableProjectRow key={project.id} projectId={project.id} section="active">
+                                                <SortableProjectRow key={project.id} projectId={project.id} section="active" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                     {({ handle, isDragging, isTaskOver }) => (
                                                 <div
                                                     className={cn(
@@ -819,7 +819,7 @@ export function ProjectsSidebar({
                                                 {!isCollapsed && (
                                                         <SortableContext items={areaProjects.map((project) => project.id)} strategy={verticalListSortingStrategy}>
                                                             {areaProjects.map((project) => (
-                                                            <SortableProjectRow key={project.id} projectId={project.id} section="deferred">
+                                                            <SortableProjectRow key={project.id} projectId={project.id} section="deferred" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                                 {({ handle, isDragging, isTaskOver }) => (
                                                                     <div
                                                                     className={cn(
@@ -922,7 +922,7 @@ export function ProjectsSidebar({
                                                 {!isCollapsed && (
                                                         <SortableContext items={areaProjects.map((project) => project.id)} strategy={verticalListSortingStrategy}>
                                                             {areaProjects.map((project) => (
-                                                                <SortableProjectRow key={project.id} projectId={project.id} section="archived">
+                                                                <SortableProjectRow key={project.id} projectId={project.id} section="archived" dragLabel={t('taskEdit.dragChecklistItem')}>
                                                                     {({ handle, isDragging }) => (
                                                                         <div
                                                                             className={cn(

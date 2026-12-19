@@ -3,3 +3,4 @@
 "share.openLater" = "キューに追加された共有内容は、次にMindwtrを開いたときに確認できます。";
 "share.preparing" = "共有の準備中…";
 "share.queueFailed" = "共有内容がキューに追加されたことを確認できませんでした。再試行するか、この画面を閉じてMindwtrを確認してください。";
+"share.readFailed" = "共有された項目から、テキストや URL を読み取れませんでした。";

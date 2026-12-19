@@ -78,6 +78,21 @@ describe('sync-runtime-utils', () => {
         nowSpy.mockRestore();
     });
 
+    it('backs off a download over the host size limit as long as a missing file, whatever status it carries', () => {
+        const backoff = createWebdavDownloadBackoff({ missingBackoffMs: 1_000, errorBackoffMs: 2_000 });
+        const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+        const capped = (status?: number) => Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
+            code: 'response-too-large', limitBytes: 8, status,
+        });
+
+        backoff.setFromError('plain', capped());
+        backoff.setFromError('busy', capped(500));
+        expect(backoff.getBlockedUntil('plain')).toBe(2_000);
+        expect(backoff.getBlockedUntil('busy')).toBe(2_000);
+
+        nowSpy.mockRestore();
+    });
+
     it('reads the delay CloudKit asked for out of a bridge error (#948)', () => {
         expect(parseCloudKitRetryAfterMs('CloudKit error: Service Unavailable [retryAfter=42]')).toBe(42_000);
         expect(parseCloudKitRetryAfterMs(new Error('rate limited [retryAfter=3.5]'))).toBe(3_500);

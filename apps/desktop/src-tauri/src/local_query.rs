@@ -623,7 +623,7 @@ pub(crate) fn local_wall(date: OffsetDateTime) -> Option<PrimitiveDateTime> {
 }
 
 #[cfg(unix)]
-fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
+pub(crate) fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
     let mut local: libc::tm = unsafe { std::mem::zeroed() };
     local.tm_year = date.year() - 1900;
     local.tm_mon = i32::from(u8::from(date.month())) - 1;
@@ -674,7 +674,7 @@ fn wall_from_system_time(
 }
 #[cfg(windows)]
 pub(crate) fn local_wall(date: OffsetDateTime) -> Option<PrimitiveDateTime> {
-    let date = date.to_offset(time::UtcOffset::UTC);
+    let date = date.checked_to_offset(time::UtcOffset::UTC)?;
     let input = system_time(PrimitiveDateTime::new(date.date(), date.time()));
     let mut output = unsafe { std::mem::zeroed() };
     if unsafe {
@@ -690,7 +690,7 @@ pub(crate) fn local_wall(date: OffsetDateTime) -> Option<PrimitiveDateTime> {
     wall_from_system_time(output)
 }
 #[cfg(windows)]
-fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
+pub(crate) fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
     let input = system_time(date);
     let mut output = unsafe { std::mem::zeroed() };
     if unsafe {
@@ -710,6 +710,16 @@ fn local_instant(date: PrimitiveDateTime) -> Option<OffsetDateTime> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn local_wall_answers_without_panicking_for_an_instant_past_year_9999_in_utc() {
+        let instant = PrimitiveDateTime::new(
+            Date::from_calendar_date(9999, Month::December, 31).unwrap(),
+            Time::from_hms(23, 30, 0).unwrap(),
+        )
+        .assume_offset(time::UtcOffset::from_hms(-5, 0, 0).unwrap());
+        assert!(local_wall(instant).is_none_or(|wall| wall.year() == 9999));
+    }
 
     #[cfg(unix)]
     #[test]

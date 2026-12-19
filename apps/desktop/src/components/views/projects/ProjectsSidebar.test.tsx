@@ -508,7 +508,7 @@ describe('ProjectsSidebar', () => {
         const idle = buildProject('idle', 'Idle', 1);
         renderSidebarWithSpy(vi.fn(), [focused, idle]);
 
-        const dragControl = screen.getAllByTitle('Drag')[0].parentElement;
+        const dragControl = screen.getAllByTitle('taskEdit.dragChecklistItem')[0].parentElement;
         const idleStar = screen.getByLabelText('Add to focus');
         const focusedStar = screen.getByLabelText('Remove from focus');
 
@@ -585,7 +585,7 @@ describe('ProjectsSidebar', () => {
     it('does not select a project when clicking its drag handle', () => {
         const { onSelectProject } = renderSidebarWithSpy();
 
-        fireEvent.click(screen.getAllByTitle('Drag')[0]);
+        fireEvent.click(screen.getAllByTitle('taskEdit.dragChecklistItem')[0]);
 
         expect(onSelectProject).not.toHaveBeenCalled();
     });

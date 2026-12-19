@@ -162,6 +162,7 @@ export type MobileAttachmentBackendsHost = {
 
 export type CloudAttachmentSyncOptions = {
   activationProbe?: boolean;
+  onDownloadBlocked?: () => void;
 
   transferAdmission?: AttachmentTransferAdmission;
   assertCurrent?: () => void;
@@ -172,6 +173,7 @@ export type CloudAttachmentSyncOptions = {
 
 export type DropboxAttachmentSyncOptions = {
   activationProbe?: boolean;
+  onDownloadBlocked?: () => void;
 
   transferAdmission?: AttachmentTransferAdmission;
   phase?: 'prepare' | 'post-merge';
@@ -265,6 +267,23 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       attempts: String(ATTACHMENT_UPLOAD_REFUSAL_MAX_ATTEMPTS),
     });
   };
+  const skipDownloadOverHostLimit = (
+    attachment: Attachment,
+    error: Error,
+    options: { activationProbe?: boolean; onDownloadBlocked?: () => void },
+    logBlocked: (message: string, fields: { operation: string; outcome: string; id: string }) => void,
+  ): void => {
+    if (!options.activationProbe) files.setWebdavDownloadBackoff(attachment.id, error);
+    options.onDownloadBlocked?.();
+    reportProgress(attachment.id, 'download', 0, attachment.size ?? 0, 'failed', error.message);
+    try {
+      logBlocked('Attachment download skipped on this device: the file is over the host size limit', {
+        operation: 'download', outcome: 'blocked', id: attachment.id,
+      });
+    } catch {
+
+    }
+  };
   const maxWebdavBufferedUploadBytes = host.maxWebdavBufferedUploadBytes;
   const maxCloudBufferedUploadBytes = host.maxCloudBufferedUploadBytes;
   const maxDropboxBufferedUploadBytes = host.maxDropboxBufferedUploadBytes;
@@ -292,6 +311,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       material?: SyncKeyMaterial | null;
       assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
       onTransferBatchDeferred?: () => void;
+      onDownloadBlocked?: () => void;
 
       transferAdmission?: AttachmentTransferAdmission;
     } = {}
@@ -375,7 +395,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
 
 
     const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
-      attachmentsById, signal, maxBufferedPlaintextBytes, assertUploadStat,
+      attachmentsById, signal, maxBufferedPlaintextBytes, assertUploadStat, options.activationProbe,
     );
 
     let abortedByRateLimit = false;
@@ -780,7 +800,12 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           }, WEBDAV_ATTACHMENT_RETRY_OPTIONS);
         } catch (error) {
           if (isAttachmentSyncAbortError(error, signal)) throw error;
-          if (isHostResponseTooLargeError(error)) throw error;
+          if (isHostResponseTooLargeError(error)) {
+            skipDownloadOverHostLimit(attachment, error, options, (message, fields) => (
+              files.logAttachmentWarn(message, undefined, { releaseCheck: 'v1.3.5/webdav-host-download-limit', ...fields })
+            ));
+            return false;
+          }
           if (handleRateLimit(error)) {
             abortedByRateLimit = true;
             return false;
@@ -872,8 +897,8 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     } catch (error) {
       if (isHostResponseTooLargeError(error)) {
         try {
-          files.logAttachmentWarn('WebDAV host download limit refused', undefined, {
-            releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'download', outcome: 'refused',
+          files.logAttachmentWarn('WebDAV host response limit refused', undefined, {
+            releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'response', outcome: 'refused',
           });
         } catch {
 
@@ -906,7 +931,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
     const attachmentsById = collectAttachmentsById(appData);
 
 
-    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(attachmentsById, options.signal, maxCloudBufferedUploadBytes);
+    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
+      attachmentsById, options.signal, maxCloudBufferedUploadBytes, undefined, options.activationProbe,
+    );
     const recordPatch = (attachment: Attachment): void => {
       allPatches.set(attachment.id, attachment);
       attachmentsById.set(attachment.id, attachment);
@@ -1046,8 +1073,13 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           recordPatch(attachment);
           reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
         } catch (error) {
-          if (isHostResponseTooLargeError(error)) throw error;
           if (isAbortLikeError(error, options.signal)) throw error;
+          if (isHostResponseTooLargeError(error)) {
+            skipDownloadOverHostLimit(attachment, error, options, (message, fields) => (
+              files.logAttachmentWarn(message, undefined, { releaseCheck: 'v1.3.5/cloud-host-response-limit', ...fields })
+            ));
+            continue;
+          }
           reportProgress(
             attachment.id,
             'download',
@@ -1063,6 +1095,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
 
 
       if (remoteWinnerExpectation && attachmentsDir && attachment.cloudKey) {
+        if (files.getWebdavDownloadBackoff(attachment.id)) continue;
         try {
           assertCloudNotAborted(options.signal);
           reportProgress(attachment.id, 'download', 0, attachment.size ?? 0, 'active');
@@ -1092,8 +1125,13 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
           recordPatch(attachment);
           reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
         } catch (error) {
-          if (isHostResponseTooLargeError(error)) throw error;
           if (isAbortLikeError(error, options.signal)) throw error;
+          if (isHostResponseTooLargeError(error)) {
+            skipDownloadOverHostLimit(attachment, error, options, (message, fields) => (
+              files.logAttachmentWarn(message, undefined, { releaseCheck: 'v1.3.5/cloud-host-response-limit', ...fields })
+            ));
+            continue;
+          }
           reportProgress(
             attachment.id,
             'download',
@@ -1308,7 +1346,9 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       : Math.max(0, maxDropboxBufferedUploadBytes - (options.material ? encryptedSyncArtifactByteLength(0) : 0));
     const attachmentsDir = await files.getAttachmentsDir();
     const attachmentsById = collectAttachmentsById(appData);
-    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(attachmentsById, options.signal, plaintextLimit);
+    const allPatches = await common.migrateAttachmentsLocallyBeforeSync(
+      attachmentsById, options.signal, plaintextLimit, undefined, options.activationProbe,
+    );
     const recordPatch = (attachment: Attachment): void => {
       allPatches.set(attachment.id, attachment);
       attachmentsById.set(attachment.id, attachment);
@@ -1627,6 +1667,12 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
       } catch (error) {
         if (isAbortLikeError(error, options.signal)) {
           throw error;
+        }
+        if (isHostResponseTooLargeError(error)) {
+          skipDownloadOverHostLimit(attachment, error, options, (message, fields) => (
+            files.logAttachmentWarn(message, undefined, { releaseCheck: 'v1.4.1/dropbox-host-download-limit', ...fields })
+          ));
+          continue;
         }
         const notFound = core.isDropboxFileNotFoundError(error);
         if (!options.activationProbe) files.setWebdavDownloadBackoff(attachment.id, notFound ? { status: 404 } : error);

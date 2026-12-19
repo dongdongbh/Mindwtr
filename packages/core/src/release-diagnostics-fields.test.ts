@@ -44,6 +44,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'held', 'attempts', 'attempt',
     'tasksWithBoardOrder',
     'waitingSinceCount',
+    'taskFields', 'projectFields', 'settingsFields',
 
     'job', 'reminders',
 
@@ -334,6 +335,8 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'errorName',
     'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed', 'queuedMs',
     'side',
+    'strategy',
+    'ask',
 ];
 
 describe('release diagnostics field names', () => {

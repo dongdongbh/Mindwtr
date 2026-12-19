@@ -1269,9 +1269,16 @@ assert.match(decision, /state\.backup == null && hasRnState\(dataDir, asyncStora
 assert.doesNotMatch(guard, /"json-ahead"/);
 assert(guard.indexOf('check(blocked == null)') < guard.indexOf('database.parentFile!!.mkdirs()'));
 
-assert(guard.indexOf('check(blocked == null)') < guard.indexOf('val preflight = preflightNeeded(state.jsonAhead, state.reconciled, state.backup != null, database.exists())')
-    && guard.indexOf('val preflight = preflightNeeded(') < guard.indexOf('database.parentFile!!.mkdirs()'));
-assert.match(guard, /jsonAhead \|\| \(backupPresent && \(!reconciled \|\| !databaseExists\)\)/);
+assert(guard.indexOf('check(blocked == null)') < guard.indexOf('val preflight = inspection.preflight')
+    && guard.indexOf('val preflight = inspection.preflight') < guard.indexOf('database.parentFile!!.mkdirs()'));
+assert.match(guard, /jsonAhead \|\| \(backupPresent && \(!reconciled \|\| !databaseHasRows\)\)/);
+assert.match(guard, /val preflight: Boolean get\(\) = preflightNeeded\(state\.jsonAhead, state\.reconciled, state\.backup != null, databaseHasRows\)/);
+assert.match(guard, /\.also \{ ok -> hasRows = ok && hasDataRows\(copy\) \}/, 'the reconciled skip needs a row in a table boot counts, read from the copy the integrity check opens');
+{
+    const kotlinTables = JSON.parse(`[${guard.match(/private val DATA_TABLES = listOf\(([^)]*)\)/)[1]}]`);
+    const coreTables = JSON.parse(`[${readFileSync(resolve(app, '../../packages/core/src/legacy-json-import.ts'), 'utf8').match(/LEGACY_JSON_IMPORT_DATA_TABLES = \[([^\]]*)\]/)[1].replaceAll("'", '"').replace(/,\s*$/, '')}]`);
+    assert.deepEqual(kotlinTables, coreTables, 'the legacy guard counts the same tables as core sqliteHasAnyData');
+}
 
 
 assert.match(hostEntry, /contract\.saveTaskDraft\(\{ \.\.\.JSON\.parse\(json\), mergeSyncedChanges: globalThis\.__mindwtrHostPlatform !== 'ios' \}\)/);
@@ -1333,7 +1340,7 @@ assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> ui \{ ho
 assert.match(model, /runtime\.completeTask\(id, taskRevision\)\s+acknowledged\(action\)/);
 const sendDraftFn = model.slice(model.indexOf('private fun sendDraft('), model.indexOf('\n    fun reloadEditor('));
 assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+if \(UPDATE_REFUSALS\.any \{ failure\.message\?\.startsWith\(it\) == true \}\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+throw failure\s+\}\s+acknowledged\(action\)\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) \{/);
-assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let\(::followTaskTarget\)\s+\}\s+\}/);
+assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let \{ target -> menu\.whenIdle \{[\s\S]{0,200}?followTaskTarget\(target\)\s+\} \}\s+\}\s+\}/);
 
 for (const [call, fn] of [
     ['runtime\\.setTaskFocus\\(id, focused, taskRevision\\)', 'fun setTaskFocus('], ['runtime\\.setProjectFocus\\(id, focused, projectRevision\\)', 'fun setProjectFocus('],
@@ -2425,7 +2432,7 @@ assert.match(owner, /\.put\("error", message\.substringBefore\(':'\)\)\)\s+Start
 assert.match(owner, /runtime\.logLine\("Native Android queue drain", JSONObject\(\)\.put\("outcome", "drained"\)\.put\("ingested", ingested\)\)/);
 assert.match(owner, /runtime\.logLine\("Native Android queue drain", JSONObject\(\)\.put\("outcome", "failed"\)\.put\("error", message\.substringBefore\(':'\)\)\)/);
 assert.match(coreHost, /fun logLine\(message: String, context: JSONObject\) \{\s+runCatching \{ callAsync\("logLine", message, context\.toString\(\)\) \}\.onFailure \{ Log\.i\(TAG, "\$message \$context"\) \}/);
-assert.match(hostEntry, /logLine\(message: string, contextJson: string\): string \{\s+return submit\(async \(\) => \{\s+try \{\s+const warning = \['Native iOS reminder response settled', 'Native iOS personal intake check failed'\]\.includes\(message\);\s+\(warning \? logWarn : logInfo\)\(message, \{ scope: globalThis\.__mindwtrHostPlatform === 'ios' \? 'native-ios' : 'native-android',\s+\.\.\.\(warning \|\| \['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS tap during sync', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'\]\.includes\(message\) \? \{ force: true \} : \{\}\), context: JSON\.parse\(contextJson\) as Record<string, unknown> \}\);/);
+assert.match(hostEntry, /logLine\(message: string, contextJson: string\): string \{\s+return submit\(async \(\) => \{\s+try \{\s+const warning = \['Native iOS reminder response settled', 'Native iOS personal intake check failed'\]\.includes\(message\);\s+\(warning \? logWarn : logInfo\)\(message, \{ scope: globalThis\.__mindwtrHostPlatform === 'ios' \? 'native-ios' : 'native-android',\s+\.\.\.\(warning \|\| \['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS tap during sync', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'\]\.includes\(message\) \? \{ force: true \} : \{\}\), context: JSON\.parse\(contextJson\) as Record<string, unknown> \}\);/);
 assert.match(coreHost, /fun ingestPendingCaptures\(requestId: String\): JSONObject = callAsync\("ingest", requestId\)/);
 assert.equal(kotlinFiles.join('\n').match(/runtime\.language\(|runtime\.strings\(/g).length, 2);
 
@@ -2675,6 +2682,7 @@ assert.match(projectsUi, /BackHandler\(enabled = failedAction == null\) \{ backF
 assert.match(projectsUi, /IconButton\(onClick = model::backFromProject, enabled = failedAction == null,/, 'the header Back returns where the project was opened from');
 assert.match(menuModel, /fun openProjects\(projectId: String\?, search: SearchState\? = null\) \{\s+val back = projectId\?\.let \{ projectReturnFrom\(shell\.screen, screen, quickView == "projects", shell\.openProjectId, shell\.projectReturn, search\) \}[\s\S]{0,300}?shell\.keepProjectReturn\(back\)/, 'a project opened from Someday, Search or any other screen remembers that screen');
 assert.match(source('InboxViewModel.kt'), /fun backFromProject\(\) \{\s+val back = projectReturn\s+closeProject\(\)\s+back\?\.let\(menu::returnTo\)\s+back\?\.search\?\.let\(::openSearch\)\s+\}/, 'Back from a project opened from Search reopens the search with its query, as RN pops back to it');
+assert.match(source('InboxViewModel.kt'), /fun followTaskTarget\(target: JSONObject\) \{\s+closeEditor\(\)\s+when \(target\.getString\("kind"\)\) \{\s+"project" -> openFromSearch\(Screen\.Projects, target\.getString\("id"\)\)\s+"task" -> openEditor\(target\.getString\("id"\), "view"\)\s+else -> \{ closeSearch\(\); menu\.openContexts\(target\.getString\("value"\)\) \}/, 'a project or context link from a task opened in search closes the search so the target shows');
 assert.match(source('InboxViewModel.kt'), /fun openFromSearch\(target: Screen, projectId: String\?\) \{\s+val below = search\s+closeSearch\(\)\s+if \(target == Screen\.Projects\) return menu\.openProjects\(projectId, below\)/, 'a project opened from the search results keeps the search beneath it');
 assert.match(menuModel, /search != null -> ProjectReturn\(tab, menu, search\)/, 'a project opened from Search returns to Search even over the Projects list');
 assert.match(menuModel, /listOfNotNull\(it\.tab\.name, it\.menu\?\.name\.orEmpty\(\), it\.search\?\.state\(\)\?\.toString\(\)\)\.joinToString\("\|"\)/, 'the search beneath a project survives process restore');
@@ -3567,7 +3575,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /\.combinedClickable\(enabled = !locked, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onRowClick\)/);
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, selected, follow\), id\) \{ press ->/, 'a long-press on a selected context or tag chip shows a one-item menu that opens its list, as on iOS (#1562)');
     assert.match(editorUi, /if \(link != null\) saveEditorThenOpening\(link\) else saveEditor\(\)/, 'Save in the link prompt saves, then opens the link (#1562)');
-    assert.match(model, /val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let\(::followTaskTarget\)/);
+    assert.match(model, /val link = linkAfterSave\(owner, editor, previewCompletion\)\s+editorMenu\.saved\(action\.id\)\s+closeEditor\(settle = false\)\s+link\?\.let \{ target -> menu\.whenIdle \{[\s\S]{0,200}?followTaskTarget\(target\)/, 'the link chosen before a save opens once the save has finished');
+    assert.match(source('EditorMenu.kt'), /whenIdle \{ readRevision \{ revision -> whenIdle \{ send\(revision\) \} \} \}/, 'the editor action chosen before a save runs once the save has finished');
     assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 
     const checklistKinds = [...(/export type TaskChecklistEdit =([\s\S]*?);\n\n/.exec(coreFile('task-checklist-model.ts'))?.[1] ?? '').matchAll(/kind: '(\w+)'/g)].map(([, kind]) => kind);
@@ -4031,7 +4040,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
 
     const intentRead = code(entryKt.slice(entryKt.indexOf('fun Intent.entryInput()'), entryKt.indexOf('fun Context.readPickedText')));
-    assert.match(intentRead, /= runCatching \{/);
+    assert.match(intentRead, /= if \(replayedFromRecents\(flags\)\) null else runCatching \{/, 'an intent Android replays when the app opens from Recents is not taken again');
     assert.match(intentRead, /Intent\.ACTION_VIEW -> dataString\?\.let \{ JSONObject\(\)\.put\("kind", "link"\)\.put\("url", it\)\.put\("scheme", BuildConfig\.URL_SCHEME\) \}/);
     assert.match(intentRead, /Intent\.ACTION_SEND -> when \{\s+type == null -> null\s+type!!\.startsWith\("text\/plain"\) -> JSONObject\(\)\.put\("kind", "share"\)/);
     assert.match(intentRead, /\.extra\("text", getStringExtra\(Intent\.EXTRA_TEXT\)\)\.extra\("title", getCharSequenceExtra\(Intent\.EXTRA_TITLE\)\?\.toString\(\)\)\s+\.extra\("subject", getStringExtra\(Intent\.EXTRA_SUBJECT\)\)/);
@@ -4043,7 +4052,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(code(entryKt), /\.put\("uris", JSONArray\(uris\.take\(SharedFileStager\.MAX_FILES\)\.map \{ it\.toString\(\) \}\)\)/);
     assert.equal(code(entryKt).match(/getParcelable/g).length, 2, 'only the two EXTRA_STREAM reads');
 
-    assert.match(code(entryKt), /private fun fileShare\(uris: List<Uri>\): JSONObject = JSONObject\(\)\.put\("kind", "files"\)\s+\.put\("uris", [^\n]*\n(?!\s+\.put)/);
+    assert.match(code(entryKt), /private fun fileShare\(uris: List<Uri>\): JSONObject = JSONObject\(\)\.put\("kind", "files"\)\s+\.put\("uris", [^\n]*\n\s+\.put\("skippedFiles", [^\n]*\n(?!\s+\.put)/, 'a file share carries only its URIs and the count of files past the limit');
     assert.match(entryKt, /\.put\("files", staged\)\.put\("text", JSONObject\.NULL\)\.put\("subject", JSONObject\.NULL\)/);
     assert.doesNotMatch(code(entryKt), /getSerializable|getBundleExtra/);
 
@@ -4077,6 +4086,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(entryKt, /\|\| \(menu\.screen == MenuScreen\.Settings && menu\.settings\.uncommitted\)\s+\|\| \(projectDraft\.isNotBlank\(\) && openProjectId == null && \(menu\.screen == MenuScreen\.Projects\s+\|\| \(menu\.screen == null && screen == Screen\.Projects && menu\.quickView == "projects"\)\)\)/);
     assert.match(source('SettingsModel.kt'), /val uncommitted: Boolean get\(\) = local\.has\("renaming"\) \|\| local\.keys\(\)\.asSequence\(\)\.any \{ it\.startsWith\("typed:"\) \}/);
     assert.match(entryKt, /val reply = if \(staged == null\) runtime\.menuRead\("entryPoint", entry\.input\) else runtime\.attachmentRequest\("prepareSharedFiles",/);
+    assert.match(entryKt, /\.put\("skippedFiles", \(uris\.size - SharedFileStager\.MAX_FILES\)\.coerceIn\(0, SharedFileStager\.MAX_SKIPPED_FILES\)\)/, 'a share over the file limit records how many files it left out');
+    assert.match(entryKt, /\.put\("skippedFiles", input\.optInt\("skippedFiles"\)\)\.toString\(\)\)/, 'the left-out files reach core, which counts them in the skipped-files notice');
 
 
     assert.match(entryKt, /if \(!queue\.add\(input\.toString\(\)\)\) [^\n]*\s+else if \(input\.optString\("kind"\) == "files"\) queue\.all\(\)\.lastOrNull\(\)\?\.let \{ stage\(it\) \}/);
@@ -11193,5 +11204,10 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     const { liveIndexForEachSites } = await import('../../ios-native/scripts/check-foreach-snapshots.mjs');
     assert.deepEqual(liveIndexForEachSites(resolve(app, '../ios-native/App')), [], 'no iOS ForEach may index a live model array');
     console.log('No iOS ForEach indexes a live model array');
+}
+{
+    const { heldPositionalTapSites } = await import('../../ios-native/scripts/check-held-tap-positions.mjs');
+    assert.deepEqual(heldPositionalTapSites(resolve(app, '../ios-native/App')), [], 'no iOS held tap may replay a row position');
+    console.log('No iOS held tap replays a row position');
 }
 console.log('Boot gates, second-read failure, failed-save refresh and editor read, and diagnostic acknowledgment passed');

@@ -7,8 +7,10 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 import type { AppData } from '@mindwtr/core';
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 
 import { createCloudService } from './cloud-service.js';
+import { registerMindwtrTools } from './index.js';
 import { createLocalApiService } from './local-api-service.js';
 import type { ListTasksInput, Task } from './queries.js';
 import { createService, type MindwtrService } from './service.js';
@@ -169,6 +171,34 @@ describe('MindwtrService conformance: local SQLite vs cloud REST vs desktop Loca
       expect((await localApi.listTasks(input)).map((task) => task.id)).toEqual(expected);
     });
   }
+
+  test('each backend advertises only the tools it can serve', () => {
+    const registeredToolNames = (service: MindwtrService, localApiMode = false): string[] => {
+      const names: string[] = [];
+      const server = { registerTool: (name: string) => { names.push(name); } } as unknown as McpServer;
+      registerMindwtrTools(server, service, false, { localApi: localApiMode });
+      return names.sort();
+    };
+    const sharedTools = [
+      'mindwtr_add_area', 'mindwtr_add_project', 'mindwtr_add_task', 'mindwtr_complete_task',
+      'mindwtr_delete_project', 'mindwtr_delete_task', 'mindwtr_get_project', 'mindwtr_get_task',
+      'mindwtr_list_areas', 'mindwtr_list_people', 'mindwtr_list_projects', 'mindwtr_list_sections',
+      'mindwtr_list_tasks', 'mindwtr_update_project', 'mindwtr_update_task',
+    ];
+    const sectionAndAreaTools = [
+      'mindwtr_add_section', 'mindwtr_delete_area', 'mindwtr_delete_section', 'mindwtr_get_person',
+      'mindwtr_get_section', 'mindwtr_list_view_sections', 'mindwtr_update_area', 'mindwtr_update_section',
+    ];
+    const personWriteTools = ['mindwtr_add_person', 'mindwtr_delete_person', 'mindwtr_rename_person', 'mindwtr_update_person'];
+
+    expect(registeredToolNames(local)).toEqual(
+      [...sharedTools, ...sectionAndAreaTools, ...personWriteTools, 'mindwtr_restore_task'].sort(),
+    );
+    expect(registeredToolNames(cloud)).toEqual([...sharedTools, ...sectionAndAreaTools].sort());
+    expect(registeredToolNames(localApi, true)).toEqual(
+      [...sharedTools, 'mindwtr_reopen_task', 'mindwtr_restore_task'].sort(),
+    );
+  });
 
   test('regression guard: priority desc must not fall back to lexicographic order on the raw TEXT column', async () => {
 

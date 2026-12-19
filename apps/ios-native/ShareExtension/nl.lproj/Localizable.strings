@@ -3,3 +3,4 @@
 "share.openLater" = "Gedeelde inhoud in de wachtrij kun je bekijken wanneer je Mindwtr de volgende keer opent.";
 "share.preparing" = "Delen voorbereiden…";
 "share.queueFailed" = "We konden niet bevestigen of de gedeelde inhoud aan de wachtrij is toegevoegd. Probeer het opnieuw, of sluit dit venster en kijk in Mindwtr.";
+"share.readFailed" = "Mindwtr kon geen tekst of URL uit het gedeelde item lezen.";

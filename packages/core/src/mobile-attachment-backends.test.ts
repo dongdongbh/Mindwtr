@@ -965,7 +965,7 @@ describe('WebDAV attachment pass', () => {
   it.each([
     ['missing local', undefined], ['missing local', 404], ['missing local', 429],
     ['remote winner', undefined], ['remote winner', 404], ['remote winner', 429],
-  ] as const)('aborts a host cap for %s without treating status %s as absence/backoff', async (target, status) => {
+  ] as const)('skips a %s download over the host cap on this device and keeps the row, even with status %s', async (target, status) => {
     const error = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
       code: 'response-too-large', limitBytes: 8, status,
     });
@@ -982,23 +982,31 @@ describe('WebDAV attachment pass', () => {
     const open = vi.spyOn(common, 'openAttachmentBytesFromDownload');
     const install = vi.spyOn(common, 'installAttachmentDownloadBytes');
     const backoff = vi.spyOn(files, 'setWebdavDownloadBackoff');
+    const onDownloadBlocked = vi.fn();
+    const options = { phase: 'post-merge' as const, onDownloadBlocked };
 
-    await expect(backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, {
-      phase: 'post-merge',
-    })).rejects.toBe(error);
+    const first = await backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, options);
+    const second = await backends.syncWebdavAttachments(input, webdavConfig, BASE_URL, undefined, options);
 
     expect(webdavGetFile).toHaveBeenCalledTimes(1);
+    expect(onDownloadBlocked).toHaveBeenCalledTimes(1);
+    expect(backoff).toHaveBeenCalledExactlyOnceWith('att-1', error);
+    expect(files.getWebdavDownloadBackoff('att-1')).toBeGreaterThan(Date.now() + 10 * 60_000);
     expect(input).toEqual(before);
+    for (const result of [first, second]) {
+      const row = attachmentOf(result) ?? before.tasks[0].attachments![0]!;
+      expect(row).toMatchObject({ cloudKey: 'attachments/att-1.txt', fileHash: before.tasks[0].attachments![0]!.fileHash });
+      expect(row.deletedAt).toBeUndefined();
+    }
     if (target === 'remote winner') expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
     else expect(memory.files.has(LOCAL_URI)).toBe(false);
     expect(open).not.toHaveBeenCalled();
     expect(install).not.toHaveBeenCalled();
     expect(installer.installAttachmentFileGeneration).not.toHaveBeenCalled();
-    expect(backoff).not.toHaveBeenCalled();
     expect(memory.calls.filter((call) => /^(writeBytes|copy|move|delete) /.test(call))).toEqual([]);
     expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit')).toEqual([{
-      level: 'warn', message: 'WebDAV host download limit refused',
-      extra: { releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'download', outcome: 'refused' },
+      level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+      extra: { releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'download', outcome: 'blocked', id: 'att-1' },
     }]);
   });
 
@@ -1313,20 +1321,34 @@ describe('self-hosted cloud attachment pass', () => {
     expect(attachmentOf(result)?.cloudKey).toBe('attachments/att-1.txt');
   });
 
+  it.each([true, false])('moves every outside file during the activation probe (%s) and at most three in a normal pass', async (activationProbe) => {
+    const cloudPutFile = vi.fn(async () => undefined);
+    const { backends, memory } = setup({ core: { cloudAttachmentExists: async () => false, cloudPutFile } });
+    const ids = ['att-1', 'att-2', 'att-3', 'att-4', 'att-5'];
+    const outside = (id: string) => `file:///var/mobile/Containers/Data/Application/old-container/Documents/attachments/${id}.txt`;
+    for (const id of ids) memory.put(outside(id), LOCAL);
+    const input = withAttachment(fileAttachment());
+    input.tasks[0]!.attachments = ids.map((id) => fileAttachment({ id, title: `${id}.txt`, uri: outside(id) }));
+
+    const result = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, { activationProbe, phase: 'post-merge' });
+
+    const attachments = result === false ? [] : result.tasks[0]!.attachments ?? [];
+    const moved = attachments.filter((attachment) => attachment.uri === `${MANAGED}${attachment.id}.txt`);
+    expect(moved.map((attachment) => attachment.id)).toEqual(activationProbe ? ids : ids.slice(0, 3));
+    expect(moved.every((attachment) => attachment.cloudKey === `attachments/${attachment.id}.txt` && attachment.localStatus === 'available')).toBe(true);
+    expect(cloudPutFile).toHaveBeenCalledTimes(moved.length);
+  });
+
   it.each([
     ['candidate', undefined], ['candidate', 404], ['candidate', 429],
     ['winner', undefined], ['winner', 404], ['winner', 429],
-  ] as const)('preserves a coded host response refusal from the Cloud %s GET ahead of status %s', async (target, status) => {
+  ] as const)('skips a Cloud %s GET over the host cap on this device and keeps the row, even with status %s', async (target, status) => {
     const failure = Object.assign(new TypeError('network failed at private URL with token and filename'), {
       code: 'response-too-large', limitBytes: 8, status,
     });
-    let callsAtRefusal = 0;
-    const cloudGetFile = vi.fn(async (): Promise<ArrayBuffer> => {
-      callsAtRefusal = memory.calls.length;
-      throw failure;
-    });
+    const cloudGetFile = vi.fn(async (): Promise<ArrayBuffer> => { throw failure; });
     const cloudPutFile = vi.fn(async () => undefined);
-    const { backends, memory, common, installer, lines } = setup({
+    const { backends, memory, files, common, installer, lines } = setup({
       core: { cloudAttachmentExists: async () => true, cloudGetFile, cloudPutFile },
     });
     if (target === 'winner') memory.put(LOCAL_URI, LOCAL);
@@ -1336,39 +1358,48 @@ describe('self-hosted cloud attachment pass', () => {
     }));
     const before = structuredClone(input);
     const install = vi.spyOn(common, 'installAttachmentDownloadBytes');
+    const onDownloadBlocked = vi.fn();
+    const options = { phase: 'post-merge' as const, activationProbe: target === 'candidate', onDownloadBlocked };
 
-    await expect(backends.syncCloudAttachments(input, cloudConfig, BASE_URL, {
-      phase: 'post-merge', activationProbe: target === 'candidate',
-    })).rejects.toBe(failure);
+    const first = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, options);
+    const second = await backends.syncCloudAttachments(input, cloudConfig, BASE_URL, options);
 
-    expect(cloudGetFile).toHaveBeenCalledTimes(1);
+    expect(cloudGetFile).toHaveBeenCalledTimes(target === 'winner' ? 1 : 2);
+    expect(onDownloadBlocked).toHaveBeenCalledTimes(target === 'winner' ? 1 : 2);
+    expect(files.getWebdavDownloadBackoff('att-1') !== null).toBe(target === 'winner');
     expect(cloudPutFile).not.toHaveBeenCalled();
     expect(input).toEqual(before);
+    for (const result of [first, second]) {
+      const row = attachmentOf(result) ?? before.tasks[0].attachments![0]!;
+      expect(row).toMatchObject({ cloudKey: 'attachments/att-1.txt', fileHash: before.tasks[0].attachments![0]!.fileHash });
+      expect(row.deletedAt).toBeUndefined();
+    }
     expect([...memory.files.keys()]).toEqual(target === 'winner' ? [LOCAL_URI] : []);
     if (target === 'winner') expect(memory.read(LOCAL_URI)).toEqual(LOCAL);
-    expect(memory.calls.slice(callsAtRefusal)).toEqual([]);
     expect(install).not.toHaveBeenCalled();
     expect(installer.installAttachmentFileGeneration).not.toHaveBeenCalled();
-    expect(lines.filter((line) => line.level === 'warn')).toEqual([{
-      level: 'warn', message: 'Cloud host response limit refused',
-      extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'response', outcome: 'refused' },
-    }]);
+    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-response-limit')[0]).toEqual({
+      level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+      extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'download', outcome: 'blocked', id: 'att-1' },
+    });
   });
 
-  it('preserves a Cloud response refusal when the diagnostic sink throws', async () => {
+  it('skips a capped Cloud download when the diagnostic sink throws', async () => {
     const failure = Object.assign(new Error('private transport text'), { code: 'response-too-large', limitBytes: 8 });
     const { backends, files } = setup({ core: {
       cloudAttachmentExists: async () => true,
       cloudGetFile: async () => { throw failure; },
     } });
     const diagnostic = vi.spyOn(files, 'logAttachmentWarn').mockImplementation(() => { throw new Error('sink unavailable'); });
+    const onDownloadBlocked = vi.fn();
 
     await expect(backends.syncCloudAttachments(withAttachment(fileAttachment({
       uri: '', localStatus: 'missing', cloudKey: 'attachments/att-1.txt',
-    })), cloudConfig, BASE_URL, { activationProbe: true, phase: 'post-merge' })).rejects.toBe(failure);
+    })), cloudConfig, BASE_URL, { activationProbe: true, phase: 'post-merge', onDownloadBlocked })).resolves.toBe(false);
 
-    expect(diagnostic).toHaveBeenCalledExactlyOnceWith('Cloud host response limit refused', undefined, {
-      releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'response', outcome: 'refused',
+    expect(onDownloadBlocked).toHaveBeenCalledTimes(1);
+    expect(diagnostic).toHaveBeenCalledWith('Attachment download skipped on this device: the file is over the host size limit', undefined, {
+      releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'download', outcome: 'blocked', id: 'att-1',
     });
   });
 
@@ -1782,6 +1813,30 @@ describe('Dropbox attachment pass', () => {
     expect(recovered?.deletedAt).toBeUndefined();
     expect(memory.read(LOCAL_URI)).toEqual(REMOTE);
     expect(files.getWebdavDownloadBackoff(original.id)).not.toBeNull();
+  });
+
+  it('skips a Dropbox download over the host cap on this device, keeps the row, and does not ask again inside the backoff', async () => {
+    const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), { code: 'response-too-large', limitBytes: 8 });
+    const downloadDropboxFile = vi.fn<MobileAttachmentBackendsCoreFunctions['downloadDropboxFile']>().mockRejectedValue(failure);
+    const { backends, files, lines } = setup({ core: { downloadDropboxFile } });
+    const original = fileAttachment({ cloudKey: 'attachments/att-1.txt', fileHash: (await computeSha256Hex(REMOTE))! });
+    const fetcher = vi.fn() as unknown as typeof fetch;
+    const onDownloadBlocked = vi.fn();
+    const options = { resolveAccessToken, onDownloadBlocked };
+
+    const first = attachmentOf(await backends.syncDropboxAttachments(withAttachment(original), 'app-key', fetcher, options));
+    const second = await backends.syncDropboxAttachments(withAttachment(first ?? original), 'app-key', fetcher, options);
+
+    expect(downloadDropboxFile).toHaveBeenCalledTimes(1);
+    expect(onDownloadBlocked).toHaveBeenCalledTimes(1);
+    expect(files.getWebdavDownloadBackoff(original.id)).toBeGreaterThan(Date.now() + 10 * 60_000);
+    expect(second).toBe(false);
+    expect(first).toMatchObject({ cloudKey: original.cloudKey, fileHash: original.fileHash });
+    expect(first?.deletedAt).toBeUndefined();
+    expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.4.1/dropbox-host-download-limit')).toEqual([{
+      level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+      extra: { releaseCheck: 'v1.4.1/dropbox-host-download-limit', operation: 'download', outcome: 'blocked', id: 'att-1' },
+    }]);
   });
 
   it('pending Dropbox recovery backs off not-found while retaining its pending remote identity', async () => {

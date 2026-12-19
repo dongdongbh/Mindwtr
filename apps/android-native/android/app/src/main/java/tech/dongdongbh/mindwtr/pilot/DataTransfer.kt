@@ -132,7 +132,12 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
 
 
     fun folderPicked(tree: Uri?) {
-        val made = exportFile ?: run { action = null; return }
+        val made = exportFile ?: run {
+            Log.w(CoreHost.TAG, "Export folder picked with no export file")
+            action = null
+            words()?.let { shell.showToast(it.getString("errorTitle"), it.getString("failed"), "error", durationMs = 4_200) }
+            return
+        }
         exportFile = null
         val words = words()
         shell.anyTime({ runtime ->

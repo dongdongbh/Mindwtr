@@ -79,14 +79,15 @@ it('gives the project reorder handle an explicit accessible name', () => {
     render(
         <DndContext>
             <SortableContext items={[project.id]}>
-                <SortableProjectRow projectId={project.id} section="active">
+                <SortableProjectRow projectId={project.id} section="active" dragLabel="Zum Neuordnen ziehen">
                     {({ handle }) => <div>{handle}</div>}
                 </SortableProjectRow>
             </SortableContext>
         </DndContext>
     );
 
-    expect(screen.getByRole('button', { name: 'Drag' })).toBeInTheDocument();
+    const handle = screen.getByRole('button', { name: 'Zum Neuordnen ziehen' });
+    expect(handle).toHaveAttribute('title', 'Zum Neuordnen ziehen');
 });
 
 it.each(['active', 'deferred', 'archived'] as const)('highlights a hovered %s project only when it accepts a task move', (section) => {
@@ -94,7 +95,7 @@ it.each(['active', 'deferred', 'archived'] as const)('highlights a hovered %s pr
     render(
         <DndContext>
             <SortableContext items={[project.id]}>
-                <SortableProjectRow projectId={project.id} section={section}>
+                <SortableProjectRow projectId={project.id} section={section} dragLabel="Drag to reorder">
                     {({ isTaskOver }) => <span data-testid="task-drop-highlight">{String(isTaskOver)}</span>}
                 </SortableProjectRow>
             </SortableContext>

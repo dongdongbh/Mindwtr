@@ -37,6 +37,8 @@ import { buildShareIntentFileCaptureParams, SHARE_INTENT_MAX_FILES } from './sha
 import type { Attachment } from './types';
 import { useTaskStore } from './store';
 
+const SHARE_SKIPPED_FILES_LIMIT = 64;
+
 type EntryPointDeps = {
     readiness: () => NativeHostResult<null>;
     t: () => TranslateFn;
@@ -258,7 +260,7 @@ export function createEntryPointMethods(deps: EntryPointDeps) {
         },
 
 
-        async prepareSharedFiles(input: { requestId: string; files: NativeSharedFile[]; text: string | null; subject: string | null }): Promise<NativeHostResult<NativeEntryPoint>> {
+        async prepareSharedFiles(input: { requestId: string; files: NativeSharedFile[]; text: string | null; subject: string | null; skippedFiles?: number }): Promise<NativeHostResult<NativeEntryPoint>> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const isFile = (file: unknown): file is NativeSharedFile => isObjectRecord(file) && isOptionalString(file.path)
@@ -266,8 +268,9 @@ export function createEntryPointMethods(deps: EntryPointDeps) {
             if (!isObjectRecord(input) || typeof input.requestId !== 'string' || !deps.requestIdPattern.test(input.requestId)
                 || !Array.isArray(input.files) || input.files.length > SHARE_INTENT_MAX_FILES || !input.files.every(isFile)
                 || !isOptionalString(input.text) || !isOptionalString(input.subject)
-                || longerThan(input.text, TEXT_LIMIT * 5) || longerThan(input.subject, TEXT_LIMIT)) {
-                return fail('INVALID_INPUT', `A request UUID, at most ${SHARE_INTENT_MAX_FILES} staged files, and the share's text and subject (text or null) are required`);
+                || longerThan(input.text, TEXT_LIMIT * 5) || longerThan(input.subject, TEXT_LIMIT)
+                || (input.skippedFiles !== undefined && !(Number.isSafeInteger(input.skippedFiles) && input.skippedFiles >= 0 && input.skippedFiles <= SHARE_SKIPPED_FILES_LIMIT))) {
+                return fail('INVALID_INPUT', `A request UUID, at most ${SHARE_INTENT_MAX_FILES} staged files, the share's text and subject (text or null), and an optional count of 0 to ${SHARE_SKIPPED_FILES_LIMIT} skipped files are required`);
             }
             const host = deps.attachments();
             const persist = host?.persistAttachmentLocallyDetailed;
@@ -300,7 +303,7 @@ export function createEntryPointMethods(deps: EntryPointDeps) {
 
 
             const unreadable = input.files.filter((file) => !file.path?.trim()).length;
-            const skipped = result.candidateCount - result.attachedCount + (result.attachedCount > 0 ? unreadable : 0);
+            const skipped = result.candidateCount - result.attachedCount + (result.attachedCount > 0 ? unreadable : 0) + (input.skippedFiles ?? 0);
             try {
                 logInfo('Native file share prepared', { scope: 'share-intent', context: {
                     releaseCheck: 'v1.3.7/native-share-files', candidates: result.candidateCount, attached: result.attachedCount, skipped, unreadable,

@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/ios-native/**"
       - "apps/android-native/bundle/**"
+      - "apps/android-native/scripts/lazy-chrono.mjs"
       - "apps/mobile/modules/whisper-engine/**"
       - "apps/mobile/modules/*/Package.swift"
       - "apps/mobile/modules/*/tests/**"
@@ -27,6 +28,7 @@ on:
     paths:
       - "apps/ios-native/**"
       - "apps/android-native/bundle/**"
+      - "apps/android-native/scripts/lazy-chrono.mjs"
       - "apps/mobile/modules/whisper-engine/**"
       - "apps/mobile/modules/*/Package.swift"
       - "apps/mobile/modules/*/tests/**"

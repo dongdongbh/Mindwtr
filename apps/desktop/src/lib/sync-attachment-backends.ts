@@ -383,6 +383,43 @@ const stageAndInstallAttachmentDownload = async (
     );
 };
 
+const finishAttachmentDownload = async (
+    attachment: Attachment,
+    backend: 'webdav' | 'cloud' | 'dropbox' | 'file',
+    bytes: Uint8Array,
+    cloudKey: string,
+    expectation: AttachmentInstallExpectation,
+    managedAttachmentsDir: string,
+    ops: AttachmentDownloadStageOps,
+    deps: AttachmentBackendDeps,
+): Promise<boolean> => {
+    const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, bytes);
+    const filename = cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
+    const targetPath = await resolveAttachmentDownloadTarget(
+        attachment,
+        expectation,
+        managedAttachmentsDir,
+        filename,
+        ops.join,
+    );
+    const installed = await stageAndInstallAttachmentDownload(
+        attachment,
+        backend,
+        bytes,
+        targetPath,
+        expectation,
+        expectedDownloadSha256,
+        managedAttachmentsDir,
+        ops,
+        deps,
+    );
+    if (!installed) return false;
+    attachment.uri = targetPath;
+    attachment.localStatus = 'available';
+    attachment.fileHash = expectedDownloadSha256;
+    return true;
+};
+
 const webdavDownloadBackoff = createWebdavDownloadBackoff({
     missingBackoffMs: WEBDAV_ATTACHMENT_MISSING_BACKOFF_MS,
     errorBackoffMs: WEBDAV_ATTACHMENT_ERROR_BACKOFF_MS,
@@ -474,6 +511,21 @@ const remoteAttachmentNotFound = (attachment: Attachment, helpers?: SyncRunAttac
     const activationProbe = helpers?.activationProbe === true;
     if (!activationProbe) setWebdavDownloadBackoff(attachment.id, { status: 404 });
     return handleRemoteAttachmentNotFound(attachment, activationProbe);
+};
+
+const pauseFailedAttachmentDownload = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncInfo'>,
+    helpers: SyncRunAttachmentHelpers | undefined,
+    attachment: Attachment,
+    error: unknown,
+    backend: 'cloud' | 'dropbox' | 'cloudkit' | 'file',
+): void => {
+    if (helpers?.activationProbe === true) return;
+    setWebdavDownloadBackoff(attachment.id, error);
+    deps.logSyncInfo('Attachment download paused after an error', {
+        releaseCheck: 'v1.4.1/desktop-download-error-backoff',
+        backend,
+    });
 };
 
 const downloadsOutsideBackoff = (helpers?: SyncRunAttachmentHelpers) => (attachment: Attachment): boolean => (
@@ -935,34 +987,17 @@ export async function syncWebdavAttachments(
                 fileData instanceof ArrayBuffer ? new Uint8Array(fileData) : new Uint8Array(fileData as ArrayBuffer),
                 cloudKey,
             );
-            const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, bytes);
-            const filename = cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
-            const targetPath = await resolveAttachmentDownloadTarget(
-                attachment,
-                expectation,
-                managedAttachmentsDir,
-                filename,
-                join,
-            );
-            const installed = await stageAndInstallAttachmentDownload(
+            const installed = await finishAttachmentDownload(
                 attachment,
                 'webdav',
                 bytes,
-                targetPath,
+                cloudKey,
                 expectation,
-                expectedDownloadSha256,
                 managedAttachmentsDir,
-                {
-                    join,
-                    writeFile,
-                    remove,
-                },
+                { join, writeFile, remove },
                 deps,
             );
             if (!installed) return false;
-            attachment.uri = targetPath;
-            attachment.localStatus = 'available';
-            attachment.fileHash = expectedDownloadSha256;
             webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
@@ -1183,35 +1218,23 @@ export async function syncCloudAttachments(
             }
             const bytes =
                 fileData instanceof ArrayBuffer ? new Uint8Array(fileData) : new Uint8Array(fileData as ArrayBuffer);
-            const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, bytes);
-            const filename =
-                attachment.cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
-            const targetPath = await resolveAttachmentDownloadTarget(
-                attachment,
-                expectation,
-                managedAttachmentsDir,
-                filename,
-                join,
-            );
-            const installed = await stageAndInstallAttachmentDownload(
+            const installed = await finishAttachmentDownload(
                 attachment,
                 'cloud',
                 bytes,
-                targetPath,
+                attachment.cloudKey,
                 expectation,
-                expectedDownloadSha256,
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
             );
             if (!installed) return false;
-            attachment.uri = targetPath;
-            attachment.localStatus = 'available';
-            attachment.fileHash = expectedDownloadSha256;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'cloud');
             reportProgress(
                 attachment.id,
                 'download',
@@ -1414,35 +1437,23 @@ export async function syncDropboxAttachments(
                 fileData instanceof ArrayBuffer ? new Uint8Array(fileData) : new Uint8Array(fileData as ArrayBuffer),
                 attachment.cloudKey,
             );
-            const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, bytes);
-            const filename =
-                attachment.cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
-            const targetPath = await resolveAttachmentDownloadTarget(
-                attachment,
-                expectation,
-                managedAttachmentsDir,
-                filename,
-                join,
-            );
-            const installed = await stageAndInstallAttachmentDownload(
+            const installed = await finishAttachmentDownload(
                 attachment,
                 'dropbox',
                 bytes,
-                targetPath,
+                attachment.cloudKey,
                 expectation,
-                expectedDownloadSha256,
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
             );
             if (!installed) return false;
-            attachment.uri = targetPath;
-            attachment.localStatus = 'available';
-            attachment.fileHash = expectedDownloadSha256;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'dropbox');
             reportProgress(
                 attachment.id,
                 'download',
@@ -1622,10 +1633,12 @@ export async function syncCloudKitAttachments(
             attachment.localStatus = 'available';
             applyCloudKitAttachmentMetadata(attachment, metadata, bytes.length);
             attachment.fileHash = expectedDownloadSha256;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             reportProgress(attachment.id, 'download', bytes.length, bytes.length, 'completed');
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'cloudkit');
             reportProgress(
                 attachment.id,
                 'download',
@@ -2032,6 +2045,7 @@ export async function syncFileAttachments(
         createUploadSnapshot,
         maxBufferedUploadBytes: MAX_FILE_SYNC_BUFFERED_PLAINTEXT_BYTES,
         contentChangePhase: helpers?.phase,
+        policy: { shouldDownload: downloadsOutsideBackoff(helpers) },
         isFatalError: isAttachmentUploadAdmissionError,
         onUpload: async (attachment, _localPath, snapshot) => {
             if (!attachmentUploadFailures.mayUpload(attachment, helpers)) return false;
@@ -2083,31 +2097,18 @@ export async function syncFileAttachments(
                 await readFileSyncWireData(sourcePath),
                 attachment.cloudKey,
             );
-            const expectedDownloadSha256 = await validateAndHashAttachmentDownload(attachment, fileData);
-            const filename =
-                attachment.cloudKey.split('/').pop() || `${attachment.id}${extractExtension(attachment.uri)}`;
-            const targetPath = await resolveAttachmentDownloadTarget(
-                attachment,
-                expectation,
-                managedAttachmentsDir,
-                filename,
-                join,
-            );
-            const installed = await stageAndInstallAttachmentDownload(
+            const installed = await finishAttachmentDownload(
                 attachment,
                 'file',
                 fileData,
-                targetPath,
+                attachment.cloudKey,
                 expectation,
-                expectedDownloadSha256,
                 managedAttachmentsDir,
                 { join, writeFile, remove },
                 deps,
             );
             if (!installed) return false;
-            attachment.uri = targetPath;
-            attachment.localStatus = 'available';
-            attachment.fileHash = expectedDownloadSha256;
+            webdavDownloadBackoff.deleteEntry(attachment.id);
             deps.logSyncInfo('File Sync attachment transfer completed', {
                 releaseCheck: 'v1.3.0/file-sync-streaming-permissions',
                 operation: 'download',
@@ -2115,6 +2116,7 @@ export async function syncFileAttachments(
             return true;
         },
         onDownloadError: (attachment, error) => {
+            pauseFailedAttachmentDownload(deps, helpers, attachment, error, 'file');
             logAttachmentWarning(deps, `Failed to copy attachment ${attachment.id} from sync folder`, error);
         },
     });

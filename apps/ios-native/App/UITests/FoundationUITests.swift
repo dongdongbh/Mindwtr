@@ -15629,6 +15629,43 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["calendar-mode-month"].isSelected)
     }
 
+    func testNativeCalendarMinuteRefreshKeepsLoadedFeed() throws {
+        let base = try localCalendarFixture(), eventDay = task465EventDay()
+        let control = try XCTUnwrap(URL(string: base + "/control"))
+        continueAfterFailure = false
+        _ = try task465Control(control, "reset", method: "POST")
+        let initial = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        let app = uiApp()
+        let library = task465Library(app, [task465Subscription("task465-held", task465Feed(base, "held/events", day: eventDay))])
+        app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate(); _ = try? task465Control(control, "release", method: "POST") }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
+        let calendar = app.buttons["menu-calendar"]
+        if !calendar.isHittable, app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch.exists {
+            task442Reveal(app, calendar, in: app.scrollViews.containing(.button, identifier: "menu-calendar").firstMatch)
+        }
+        boardTap(app, "menu-calendar"); task465Tap(app, "calendar-mode-month")
+        task465Tap(app, "calendar-day-" + calendarDayKey(eventDay))
+        _ = try task465HeldRead(app, control: control, after: initial)
+        let released = try task465Control(control, "release", method: "POST")
+        XCTAssertEqual(released["released"] as? Bool, true)
+        let loading = app.descendants(matching: .any).matching(identifier: "calendar-feed-loading").firstMatch
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: loading)
+        waitForExpectations(timeout: 30)
+        let event = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@",
+            "calendar-item-", "Task465 timed event")).firstMatch
+        XCTAssertTrue(event.waitForExistence(timeout: 30))
+        let loaded = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        let minutes = expectation(description: "Two of Calendar's real minute refreshes elapsed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 125) { minutes.fulfill() }
+        wait(for: [minutes], timeout: 135)
+        XCTAssertTrue(event.exists)
+        XCTAssertFalse(loading.exists)
+        let after = (try task465Control(control, "status")["requests"] as? NSNumber)?.intValue ?? 0
+        XCTAssertEqual(after, loaded, "The minute refresh must not download the subscribed calendars again")
+    }
+
     private func task468OpenEventSheet(_ app: XCUIApplication, event: XCUIElement, title: String) {
         boardEnabled(event, timeout: 20)
         event.tap()
@@ -21044,6 +21081,19 @@ final class FoundationUITests: XCTestCase {
 
     func testFocusOrderNormal() { focusOrderFlow() }
     func testFocusOrderLargestText() { focusOrderFlow() }
+
+    func testFocusOrderStaysUsableThroughMinuteRefresh() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, focusOrderSeed()), "--native-refresh-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 30)
+        let opened = Date()
+        openFocusOrderTest(app)
+        minuteRefreshNeverDisables(app, app.buttons["focus-reorder-done"], until: opened.addingTimeInterval(80))
+        XCTAssertFalse(app.staticTexts["focus-reorder-error"].exists)
+        boardTap(app, "focus-reorder-done")
+    }
 
     private func openFocusOrderTest(_ app: XCUIApplication) {
         boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
@@ -37138,6 +37188,44 @@ extension FoundationUITests {
         boardTap(app, "waiting-bulk-tag-save")
         XCTAssertTrue(app.staticTexts["waiting-bulk-count"].waitForNonExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["task-statusListBulkTag-notice"].waitForExistence(timeout: 30))
+    }
+
+    func testStatusListBulkWaitingTagDialogStaysUsableThroughMinuteRefresh() throws {
+        continueAfterFailure = false
+        let app = uiApp(), library = seedLibrary(app, statusListBulkSeed())
+        app.launchArguments = ["--native-ui-test-library", library, "--native-refresh-busy-hold",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        let opened = Date()
+        let title = task192Reveal(app, "task-title-status-bulk-waiting-01", buttons: true, scrollID: "waiting-scroll", scans: 60)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.8)
+        statusListBulkCount(app, "waiting", 1)
+        let open = task192Reveal(app, "waiting-bulk-tag-open", buttons: true, scrollID: "waiting-bulk-actions-scroll", horizontal: true, scans: 12)
+        boardEnabled(open, timeout: 20); open.tap()
+        let input = app.textFields["waiting-bulk-tag-input"], cancel = app.buttons["waiting-bulk-tag-cancel"]
+        XCTAssertTrue(input.waitForExistence(timeout: 20))
+        boardEnabled(cancel, timeout: 20)
+        input.tap(); input.typeText("#phone")
+        minuteRefreshNeverDisables(app, cancel, until: opened.addingTimeInterval(75))
+        XCTAssertEqual(input.value as? String, "#phone")
+        boardEnabled(app.buttons["waiting-bulk-tag-save"], timeout: 20)
+        boardTap(app, "waiting-bulk-tag-save")
+        XCTAssertTrue(app.staticTexts["waiting-bulk-count"].waitForNonExistence(timeout: 30))
+    }
+
+    private func minuteRefreshNeverDisables(_ app: XCUIApplication, _ control: XCUIElement, until deadline: Date) {
+        var samples = 0, disabled = 0
+        withoutIdleWait(app, reason: "A 3 s busy spell from the minute refresh must be seen; the idle wait would hide it.") {
+            while Date() < deadline {
+                samples += 1
+                if !control.isEnabled { disabled += 1 }
+                usleep(250_000)
+            }
+        }
+        XCTAssertGreaterThan(samples, 20)
+        XCTAssertEqual(disabled, 0, "The minute refresh must not run, and take busy, under an open dialog or the reorder screen")
     }
 
     func testStatusListBulkSomedayMoveToSectionNewSectionUndoAndChoice() throws {

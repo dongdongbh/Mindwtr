@@ -265,6 +265,39 @@ describe('sync normalization', () => {
         expect(again.data.projects[0]).toEqual(forward.data.projects[0]);
     });
 
+    describe('project repeat interval against a 1.3.x copy without the fields', () => {
+        const repeating: Project = {
+            ...createMockProject('project-repeat', '2026-01-01T00:00:00.000Z'),
+            rev: 3,
+            revBy: 'new-client',
+            repeatAfterCount: 2,
+            repeatAfterUnit: 'week',
+        };
+        const { repeatAfterCount: _count, repeatAfterUnit: _unit, ...restartedOnOldApp } = repeating;
+        const json = (data: AppData): AppData => JSON.parse(JSON.stringify(data)) as AppData;
+
+        it('keeps the repeat with no conflict when the 1.3.x copy has the same revision, writer and edit time', () => {
+            for (const [left, right] of [[repeating, restartedOnOldApp], [restartedOnOldApp, repeating]] as Project[][]) {
+                const merged = mergeAppDataWithStats(json(mockAppData([], [left])), json(mockAppData([], [right])), { nowIso: NOW });
+                expect(merged.stats.projects.conflicts).toBe(0);
+                expect(merged.data.projects[0]).toMatchObject({ repeatAfterCount: 2, repeatAfterUnit: 'week' });
+                const again = mergeAppDataWithStats(merged.data, json(merged.data), { nowIso: NOW });
+                expect(again.stats.projects.conflicts).toBe(0);
+                expect(again.data.projects[0]).toEqual(merged.data.projects[0]);
+            }
+        });
+
+        it('lets a newer app turn the repeat off at a higher revision', () => {
+            const turnedOff: Project = { ...restartedOnOldApp, rev: 4, updatedAt: '2026-01-01T00:05:00.000Z' } as Project;
+            for (const [left, right] of [[repeating, turnedOff], [turnedOff, repeating]] as Project[][]) {
+                const merged = mergeAppData(json(mockAppData([], [left])), json(mockAppData([], [right])), { nowIso: NOW });
+                expect(merged.projects[0].rev).toBe(4);
+                expect(merged.projects[0].repeatAfterCount).toBeUndefined();
+                expect(merged.projects[0].repeatAfterUnit).toBeUndefined();
+            }
+        });
+    });
+
     it('keeps Per section flow fields when an old client edits the project and section (#1429)', () => {
         const project: Project = {
             ...createMockProject('trip', '2026-01-01T00:00:00.000Z'),

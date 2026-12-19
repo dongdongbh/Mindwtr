@@ -183,7 +183,16 @@ try {
 
     nodes = await share({ action: 'SEND_MULTIPLE', type: 'application/pdf', uris: [1, 2, 3, 4, 5, 6, 7].map((n) => `file/${name(`5-${n}`, 'pdf')}`) },
         modal(title('5-1')), 'the capture screen with seven files');
+    const overLimit = en['share.filesSkipped'].replace('{{count}}', '1');
+    check(hasText(nodes, overLimit) || Boolean(await waitFor('the over-limit notice', (current) => hasText(current, overLimit), 5_000)), '(c) core\'s notice counts the seventh file as skipped');
+    nodes = await waitFor('the over-limit notice to close', (current) => modal(title('5-1'))(current) && !hasText(current, overLimit), 20_000);
     check(rows(nodes).length === 6 && !rows(nodes).includes(name('5-7', 'pdf')), `(c) six of seven files are listed (${rows(nodes)})`);
+    if (/mInputShown=true/.test(sh('dumpsys input_method'))) {
+        requireAppFront();
+        sh('input keyevent KEYCODE_BACK');
+        await sleep(800);
+    }
+    nodes = await waitFor('the capture screen with the keyboard down', modal(title('5-1')), 10_000);
     await cancel(nodes);
     check(stored([title('5-1')])[title('5-1')].length === 0, '(c) Cancel stored nothing');
     await noStaged('(c)');

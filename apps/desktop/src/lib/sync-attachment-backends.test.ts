@@ -283,6 +283,7 @@ describe('desktop sync attachment backends', () => {
         backend: DownloadBackend,
         appData: AppData,
         deps: AttachmentBackendDeps,
+        helpers?: ReturnType<typeof activationHelpers>,
     ): Promise<AppData | false | null> => {
         switch (backend) {
             case 'webdav':
@@ -291,6 +292,7 @@ describe('desktop sync attachment backends', () => {
                     { url: 'https://dav.example/mindwtr', username: 'alice' },
                     'https://dav.example/mindwtr',
                     deps,
+                    helpers,
                 );
             case 'cloud':
                 return syncCloudAttachments(
@@ -298,13 +300,14 @@ describe('desktop sync attachment backends', () => {
                     { url: 'https://cloud.example/v1/data', token: 'token' },
                     'https://cloud.example/v1',
                     deps,
+                    helpers,
                 );
             case 'dropbox':
-                return syncDropboxAttachments(appData, async () => 'dropbox-token', deps);
+                return syncDropboxAttachments(appData, async () => 'dropbox-token', deps, helpers);
             case 'cloudkit':
-                return syncCloudKitAttachments(appData, deps);
+                return syncCloudKitAttachments(appData, deps, helpers);
             case 'file':
-                return syncFileAttachments(appData, '/sync-root', deps);
+                return syncFileAttachments(appData, '/sync-root', deps, helpers);
         }
     };
 
@@ -335,6 +338,70 @@ describe('desktop sync attachment backends', () => {
             await runDownload(backend, appData, deps);
 
             expect(asked()).toBe(first);
+        },
+    );
+
+    const failingDownload = (backend: DownloadBackend) => {
+        const fetcher = vi.fn(async () => errorResponse(403, 'Forbidden'));
+        const logSyncInfo = vi.fn();
+        const deps: AttachmentBackendDeps = {
+            getTauriFetch: async () => fetcher as unknown as typeof fetch,
+            isTauriRuntimeEnv: () => true,
+            logSyncInfo,
+            logSyncWarning: vi.fn(),
+            resolveWebdavPassword: vi.fn(async () => 'secret'),
+        };
+        dropboxMocks.downloadDropboxFile.mockRejectedValue(Object.assign(new Error('forbidden'), { status: 403 }));
+        cloudKitMocks.fetchCloudKitAttachmentAsset.mockRejectedValue(new Error('asset fetch failed'));
+        syncFsMocks.exists.mockResolvedValue(true);
+        fsMocks.readFile.mockRejectedValue(new Error('sync folder read failed'));
+        const asked = () => {
+            if (backend === 'cloud') {
+                return fetcher.mock.calls.filter((call) => String((call as unknown[])[0]).endsWith('attachments/attachment-1.txt')).length;
+            }
+            if (backend === 'dropbox') return dropboxMocks.downloadDropboxFile.mock.calls.length;
+            if (backend === 'file') return fsMocks.readFile.mock.calls.length;
+            return cloudKitMocks.fetchCloudKitAttachmentAsset.mock.calls.length;
+        };
+        return { deps, asked, logSyncInfo };
+    };
+
+    it.each<DownloadBackend>(['cloud', 'dropbox', 'cloudkit', 'file'])(
+        'asks %s nothing on the next pass for a file whose download failed, until its backoff ends',
+        async (backend) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-12-18T12:00:00.000Z'));
+            const { deps, asked, logSyncInfo } = failingDownload(backend);
+            const appData = createDownloadData(backend);
+
+            await runDownload(backend, appData, deps);
+            const first = asked();
+            expect(first).toBeGreaterThan(0);
+            expect(logSyncInfo).toHaveBeenCalledWith('Attachment download paused after an error', {
+                releaseCheck: 'v1.4.1/desktop-download-error-backoff',
+                backend,
+            });
+            await runDownload(backend, appData, deps);
+            await runDownload(backend, appData, deps);
+            expect(asked()).toBe(first);
+
+            vi.setSystemTime(new Date('2026-12-18T12:02:01.000Z'));
+            await runDownload(backend, appData, deps);
+            expect(asked()).toBeGreaterThan(first);
+        },
+    );
+
+    it.each<DownloadBackend>(['cloud', 'dropbox', 'cloudkit', 'file'])(
+        'never lets a failed %s download in an activation probe set the backoff',
+        async (backend) => {
+            const { deps, asked } = failingDownload(backend);
+            const appData = createDownloadData(backend);
+
+            await runDownload(backend, appData, deps, activationHelpers());
+            const first = asked();
+            expect(first).toBeGreaterThan(0);
+            await runDownload(backend, appData, deps);
+            expect(asked()).toBeGreaterThan(first);
         },
     );
 

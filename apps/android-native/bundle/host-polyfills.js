@@ -392,7 +392,7 @@
 
     if (typeof global.URL !== 'function') {
 
-        var URL_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(?:([^/?#]*)@)?([^:/?#]*)(?::(\d+))?([^?#]*)(\?[^#]*)?(#.*)?$/;
+        var URL_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/(?:([^/?#]*)@)?(\[[^\]/?#]*\]|[^:/?#]*)(?::(\d+))?([^?#]*)(\?[^#]*)?(#.*)?$/;
         var OPAQUE_URL_RE = /^([a-zA-Z][a-zA-Z0-9+.-]*):([^?#]*)(\?[^#]*)?(#.*)?$/;
         var SPECIAL_SCHEMES = ['http', 'https', 'ws', 'wss', 'ftp', 'file'];
         global.URL = function URL(input, base) {
@@ -871,6 +871,20 @@
         };
     }
 
+    var REQUEST_TOO_LARGE = /^Request exceeds the (\d+) byte upload limit$/;
+    var startFetch = function (payload) {
+        try {
+            return hostCall(native().netFetch(JSON.stringify(payload)));
+        } catch (error) {
+            var limit = error instanceof TypeError ? REQUEST_TOO_LARGE.exec(error.message) : null;
+            if (limit && Number.isSafeInteger(Number(limit[1])) && Number(limit[1]) > 0) {
+                error.code = 'request-too-large';
+                error.limitBytes = Number(limit[1]);
+            }
+            throw error;
+        }
+    };
+
     if (typeof global.fetch !== 'function') {
         global.fetch = function (input, init) {
             mark('fetch');
@@ -911,7 +925,7 @@
                     reject(reason);
                 };
                 var onAbort = function () { cancel(signal.reason); };
-                var id = startIo(traced('io:fetchStart', function () { return hostCall(native().netFetch(JSON.stringify(payload))); }), function (answer) {
+                var id = startIo(traced('io:fetchStart', function () { return startFetch(payload); }), function (answer) {
                     signal.removeEventListener('abort', onAbort);
                     try {
                         if (answer.error !== undefined) {

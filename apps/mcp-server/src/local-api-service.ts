@@ -11,7 +11,7 @@ import {
 } from './input-validation.js';
 import { linkAttachmentsCreateSchema } from './link-attachments.js';
 import type { AddTaskInput, Area, GetTaskInput, ListTasksInput, Person, Project, Section, Task, TaskStatus, UpdateTaskInput } from './queries.js';
-import type { MindwtrService } from './service.js';
+import type { BackendOptionalTool, MindwtrService } from './service.js';
 import {
   evaluateMcpTaskListQuery,
   normalizeMcpAddTaskInput,
@@ -193,6 +193,21 @@ class LocalApiRequestError extends Error {
   }
 }
 
+export const LOCAL_API_UNSUPPORTED_TOOLS: ReadonlySet<BackendOptionalTool> = new Set([
+  'mindwtr_list_view_sections',
+  'mindwtr_get_section',
+  'mindwtr_add_section',
+  'mindwtr_update_section',
+  'mindwtr_delete_section',
+  'mindwtr_update_area',
+  'mindwtr_delete_area',
+  'mindwtr_get_person',
+  'mindwtr_add_person',
+  'mindwtr_update_person',
+  'mindwtr_rename_person',
+  'mindwtr_delete_person',
+]);
+
 export const createLocalApiService = (options: LocalApiServiceOptions): LocalApiService => {
   const baseUrl = validateLocalApiUrl(options.url);
   if (typeof options.token !== 'string' || !options.token.trim() || /\s/.test(options.token.trim())) {
@@ -321,6 +336,7 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
   };
 
   return {
+    unsupportedTools: LOCAL_API_UNSUPPORTED_TOOLS,
     listTasks: async (input) => {
       if (asRecord(input) && Object.hasOwn(input, 'view')) return unsupported('availability views because section and settings data are unavailable');
       parseInput(listTasksSchema, input, 'task list');

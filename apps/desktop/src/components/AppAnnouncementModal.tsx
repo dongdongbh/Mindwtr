@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { ExternalLink, Megaphone, MessageSquare, X } from 'lucide-react';
 
 import type { AppAnnouncement, AppAnnouncementAction } from '@mindwtr/core';
+import { useLanguage } from '../contexts/language-context';
 import { Button } from './ui/Button';
 import { Dialog, DialogBody, DialogFooter } from './ui/Dialog';
 
@@ -25,6 +26,7 @@ export function AppAnnouncementModal({
     onDismiss,
     onShown,
 }: AppAnnouncementModalProps) {
+    const { t } = useLanguage();
     const primaryButtonRef = useRef<HTMLButtonElement>(null);
     const dismissButtonRef = useRef<HTMLButtonElement>(null);
     const titleId = useId();
@@ -72,7 +74,7 @@ export function AppAnnouncementModal({
                 <button
                     type="button"
                     className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label="Dismiss announcement"
+                    aria-label={t('announcement.dismiss')}
                     onClick={onDismiss}
                 >
                     <X className="h-4 w-4" aria-hidden="true" />

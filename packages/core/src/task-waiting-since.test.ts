@@ -6,6 +6,7 @@ import { applyTaskUpdates } from './store-helpers';
 import { mergeAppData, mergeAppDataWithStats } from './sync';
 import { createMockTask, mockAppData } from './sync-test-utils';
 import { normalizeTaskForLoad, normalizeTaskLifecycleFields } from './task-status';
+import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { createNextRecurringTask } from './recurrence';
 import { undoTaskCompletion } from './undo-task-completion';
 import type { Task } from './types';
@@ -181,5 +182,59 @@ describe('waitingSince merge with a client that does not know the field', () => 
         const twice = mergeAppDataWithStats(once, mockAppData([once.tasks[0]]));
         expect(twice.data.tasks[0]).toEqual(once.tasks[0]);
         expect(twice.stats.tasks.conflicts).toBe(0);
+    });
+
+    const asVersion140Peer = (copy: Task): Task => Object.fromEntries(
+        Object.entries(copy).filter(([name]) => TASK_SYNC_FIELD_SCHEMA.some((field) => field.name === name && field.sinceVersion <= 7)),
+    ) as Task;
+
+    it('counts no conflict when a 1.4.0 copy of the same revision only lacks the date', () => {
+        for (const status of ['waiting', 'done', 'archived'] as const) {
+            const ours = task({ status, waitingSince: ENTERED, rev: 4, updatedAt: ENTERED, ...(status === 'waiting' ? {} : { completedAt: EDITED }) });
+            const peer = asVersion140Peer(ours);
+            expect(peer.waitingSince).toBeUndefined();
+            for (const [left, right] of [[ours, peer], [peer, ours]]) {
+                const merged = mergeAppDataWithStats(mockAppData([left]), mockAppData([right]));
+                expect(merged.stats.tasks.conflicts).toBe(0);
+                expect(merged.data.tasks[0].waitingSince).toBe(ENTERED);
+            }
+        }
+    });
+
+    it('keeps the date when a 1.4.0 app completes the waiting task at a higher revision', () => {
+        const completedOnOldApp = asVersion140Peer({ ...local, status: 'done', completedAt: EDITED, rev: 5, revBy: 'old', updatedAt: EDITED });
+        const merged = mergeAppData(mockAppData([local]), mockAppData([completedOnOldApp]));
+        expect(merged.tasks[0].status).toBe('done');
+        expect(merged.tasks[0].waitingSince).toBe(ENTERED);
+        expect(applyTaskUpdates(merged.tasks[0], { status: 'waiting' }, '2026-12-09T08:00:00.000Z').updatedTask.waitingSince).toBe(ENTERED);
+    });
+
+    it('does not bring the date back to a task this device moved to Next and then finished before it synced', () => {
+        for (const finished of ['done', 'archived'] as const) {
+            const finishedHere = task({ status: finished, completedAt: EDITED, rev: 6, revBy: 'device-a', updatedAt: EDITED });
+            for (const [left, right] of [[local, finishedHere], [finishedHere, local]]) {
+                const merged = mergeAppData(mockAppData([left]), mockAppData([right]));
+                expect(merged.tasks[0].status).toBe(finished);
+                expect(merged.tasks[0].waitingSince).toBeUndefined();
+            }
+        }
+    });
+
+    it('keeps the date when a 1.4.0 app archives a finished task in one step', () => {
+        const done = task({ status: 'done', completedAt: EDITED, waitingSince: ENTERED, rev: 4, updatedAt: EDITED });
+        const archivedOnOldApp = asVersion140Peer({ ...done, status: 'archived', rev: 5, revBy: 'old', updatedAt: '2026-12-09T08:00:00.000Z' });
+        expect(mergeAppData(mockAppData([done]), mockAppData([archivedOnOldApp])).tasks[0].waitingSince).toBe(ENTERED);
+    });
+
+    it('lets a newer app clear the date by moving the task out of Waiting at a higher revision', () => {
+        const done = task({ status: 'done', completedAt: EDITED, waitingSince: ENTERED, rev: 4, updatedAt: EDITED });
+        const reopenedToNext = applyTaskUpdates(done, { status: 'next' }, '2026-12-09T08:00:00.000Z').updatedTask;
+        expect(reopenedToNext.waitingSince).toBeUndefined();
+        const newerCopy: Task = { ...reopenedToNext, rev: 5, revBy: 'device-b' };
+        for (const [left, right] of [[done, newerCopy], [newerCopy, done]]) {
+            const merged = mergeAppDataWithStats(mockAppData([left]), mockAppData([right]));
+            expect(merged.data.tasks[0].status).toBe('next');
+            expect(merged.data.tasks[0].waitingSince).toBeUndefined();
+        }
     });
 });

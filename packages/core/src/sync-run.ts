@@ -9,6 +9,7 @@ import {
 } from './sync-service-utils';
 import type { FastSyncState } from './sync-fast-sync';
 import { keepRemoteAIProviderForm } from './ai-openai-compatible';
+import { toOlderPeerRemoteForm, type OlderPeerRemoteForm } from './sync-older-peer-fields';
 import { PREPARED_UNCHANGED, type SyncCycleIO, type SyncCycleResult, type SyncHistoryEntry } from './sync-types';
 import type {
     SyncBackendIO,
@@ -180,6 +181,7 @@ const computeAttachmentIdentityDigest = (data: AppData): string => {
 let idleCycleSnapshot: { scope: string; changeAt: number; data: AppData; fingerprint: string; token?: SqliteReadToken } | null = null;
 let lastLoggedCloudKitBoardOrderCount: number | undefined;
 let lastLoggedWaitingSinceCount: number | undefined;
+let lastLoggedOlderPeerFormMatch: string | undefined;
 
 
 const takeIdleCycleSnapshot = (): typeof idleCycleSnapshot => {
@@ -934,6 +936,9 @@ class SharedSyncRunMachine {
             activationProbe: this.options.activationProbe === true,
             ...(activationContinuation ? { activationContinuation: true } : {}),
             onTransferBatchDeferred,
+            onDownloadBlocked: () => {
+                this.state.hadAttachmentWarning = true;
+            },
             phase,
             ...(this.options.activationProbe === true ? {} : { transferAdmission: this.transferAdmission }),
         };
@@ -1339,6 +1344,21 @@ class SharedSyncRunMachine {
         });
     }
 
+    private logOlderPeerFormMatch(form: OlderPeerRemoteForm<AppData> | null, outcome: 'remote-write' | 'read-check'): void {
+        const match = form ? `${this.backend}/${outcome}/${form.taskFields}/${form.projectFields}/${form.settingsFields}` : undefined;
+        if (match === lastLoggedOlderPeerFormMatch) return;
+        lastLoggedOlderPeerFormMatch = match;
+        if (!form) return;
+        this.notifier.logInfo('Sync upload skipped: the remote copy lacks only fields an older app version drops', {
+            releaseCheck: 'v1.4.1/older-peer-fields',
+            backend: this.backend,
+            outcome,
+            taskFields: String(form.taskFields),
+            projectFields: String(form.projectFields),
+            settingsFields: String(form.settingsFields),
+        });
+    }
+
     private async writeRemoteForCycle(data: AppData): Promise<void> {
         this.assertLocalOnlyUploadIsCanonical(data);
         await this.ensureRemoteMutationFence();
@@ -1384,6 +1404,14 @@ class SharedSyncRunMachine {
                 this.stableDocuments.set(remoteDocument, outgoingEntry);
             }
             outgoingMatchesPrevious = previousEntry.json === outgoingEntry.json;
+            if (!outgoingMatchesPrevious) {
+                const olderPeerForm = toOlderPeerRemoteForm(outgoingForStable, previousRemoteData);
+                outgoingMatchesPrevious = olderPeerForm.document !== outgoingForStable
+                    && (await this.stableDocument(olderPeerForm.document)).json === previousEntry.json;
+                this.logOlderPeerFormMatch(outgoingMatchesPrevious ? olderPeerForm : null, 'remote-write');
+            } else {
+                this.logOlderPeerFormMatch(null, 'remote-write');
+            }
         }
         if (outgoingMatchesPrevious) {
             if (this.backend !== 'cloudkit') {
@@ -1592,12 +1620,16 @@ class SharedSyncRunMachine {
         const localEntry = await this.stableDocument(localData);
         const remoteEntry = await this.stableDocument(remoteData);
         let matched = localEntry.json === remoteEntry.json;
+        let olderPeerMatch: OlderPeerRemoteForm<AppData> | null = null;
         if (!matched) {
             const aiAdjustedLocal = keepRemoteAIProviderForm(localData, remoteData);
-            if (aiAdjustedLocal !== localData) {
-                matched = (await this.stableDocument(aiAdjustedLocal)).json === remoteEntry.json;
+            const olderPeerForm = toOlderPeerRemoteForm(aiAdjustedLocal, remoteData);
+            if (olderPeerForm.document !== localData) {
+                matched = (await this.stableDocument(olderPeerForm.document)).json === remoteEntry.json;
+                if (matched && olderPeerForm.document !== aiAdjustedLocal) olderPeerMatch = olderPeerForm;
             }
         }
+        if (matched) this.logOlderPeerFormMatch(olderPeerMatch, 'read-check');
         if (!matched) {
             this.notifier.logInfo('Sync read check compared stable JSON directly', {
                 releaseCheck: 'v1.4.1/sync-read-check-json-compare',

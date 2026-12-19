@@ -467,7 +467,7 @@ export function createExternalCalendarFeeds(host: ExternalCalendarFeedsHost) {
             if (!res.ok) {
                 throw new Error(`HTTP ${res.status}`);
             }
-            return await readResponseText(res, EXTERNAL_CALENDAR_FEED_MAX_BYTES, controller?.signal ?? signal);
+            return await readResponseText(res, EXTERNAL_CALENDAR_FEED_MAX_BYTES, controller?.signal ?? signal, true);
         } finally {
             if (timeout) clearTimeout(timeout);
             if (signal && onAbort) {

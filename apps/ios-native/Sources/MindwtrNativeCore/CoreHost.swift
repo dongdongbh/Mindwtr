@@ -5577,8 +5577,13 @@ private final class Engine: @unchecked Sendable {
                 NSLog("Native iOS startup validation phase completed releaseCheck=v1.3.9/ios-startup-validation-frame outcome=checked")
             }
             var legacy = cleanupRecovery ? nil : try legacyStorage?.bootState()
+            var legacyCheckDeferred = false
             if let legacy {
-                _ = try invoke("legacyCheck", arguments: [legacy.stateJSON, legacy.backupJSON])
+                if !FileManager.default.fileExists(atPath: databaseURL.path) || Self.legacyCheckNeeded(stateJSON: legacy.stateJSON) {
+                    _ = try invoke("legacyCheck", arguments: [legacy.stateJSON, legacy.backupJSON])
+                } else {
+                    legacyCheckDeferred = true
+                }
                 if !FileManager.default.fileExists(atPath: databaseURL.path), legacyStorage?.hasStoredValues == true {
                     let state = try NativeJSON.jsonObject(with: Data(legacy.stateJSON.utf8)) as? [String: Any]
                     let hadSQLite = state?["jsonAhead"] as? Bool == true || state?["reconciled"] as? Bool == true
@@ -5597,6 +5602,14 @@ private final class Engine: @unchecked Sendable {
             let sqlite = try SQLiteBridge(url: databaseURL)
             database = sqlite
             calendarPushDatabaseBinding = try? Self.bindingIdentity(databaseURL)
+            var legacyCheckSkipped = false
+            if legacyCheckDeferred, let legacy {
+                if Self.libraryHasRows(sqlite) {
+                    legacyCheckSkipped = true
+                } else {
+                    _ = try invoke("legacyCheck", arguments: [legacy.stateJSON, legacy.backupJSON])
+                }
+            }
             #if DEBUG
             let guardedFaults = HostIOFaults()
             guardedFaults.beforeSQL = { [unowned self] sql in
@@ -5651,6 +5664,9 @@ private final class Engine: @unchecked Sendable {
             _ = try invoke(recoveryActivationPending ? "bootRecovery" : "boot", arguments: [legacy?.stateJSON ?? "", legacy?.backupJSON ?? ""])
             try requireProjectFileAddTurn()
         try requireProjectDownloadTurn()
+            if legacyCheckSkipped {
+                _ = try? invoke("logLine", arguments: ["Native iOS settled legacy library check skipped", #"{"releaseCheck":"v1.4.1/ios-legacy-check-skipped","outcome":"skipped"}"#])
+            }
             if rnAdoptionContainerURL != nil {
                 guard let location = deviceStorageLocation else { throw Self.rnAdoptionFailure }
                 try verifyRNAdoptionDirectories()
@@ -5671,6 +5687,21 @@ private final class Engine: @unchecked Sendable {
         } catch {
             if !(error is CoreHostAppLockRecovery) && !(error is CoreHostProjectFileAddRecovery) && !(error is CoreHostProjectFileAvailabilityRecovery) { releaseRuntime() }
             throw error
+        }
+    }
+
+    private static func legacyCheckNeeded(stateJSON: String) -> Bool {
+        guard let state = try? NativeJSON.jsonObject(with: Data(stateJSON.utf8)) as? [String: Any],
+              let jsonAhead = state["jsonAhead"] as? Bool, let reconciled = state["reconciled"] as? Bool,
+              let backupPresent = state["backupPresent"] as? Bool else { return true }
+        return jsonAhead || (backupPresent && !reconciled)
+    }
+
+    private static func libraryHasRows(_ sqlite: SQLiteBridge) -> Bool {
+        ["tasks", "projects", "sections", "areas", "people", "saved_filters", "settings"].contains { table in
+            guard let raw = try? sqlite.execute("SELECT 1 AS present FROM \(table) LIMIT 1", readOnly: true),
+                  let rows = try? NativeJSON.jsonObject(with: Data(raw.utf8)) as? [[String: Any]] else { return false }
+            return !rows.isEmpty
         }
     }
 
@@ -34506,8 +34537,16 @@ private final class Engine: @unchecked Sendable {
         _ = context.objectForKeyedSubscript("__pumpTimers")?.call(withArguments: [])
 
         if context.exception != nil { context.exception = nil }
+        logMovedContainerReads()
         reminderPostOperation()
         searchPostOperation()
+    }
+
+    private func logMovedContainerReads() {
+        guard let count = attachmentJobs?.takeMovedContainerReads(), count > 0 else { return }
+        if let diagnostic = try? Self.ownedJSON(["releaseCheck": "v1.4.1/ios-attachment-old-folder-resolved", "outcome": "resolved", "count": count]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS attachment under an old app folder read from its current folder", diagnostic])
+        }
     }
 
     private func checkException() throws {

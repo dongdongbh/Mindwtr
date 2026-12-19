@@ -9,6 +9,7 @@ import {
     type CalendarPushRunPorts,
 } from './calendar-push-run';
 import { buildCalendarPushEventFields, timeEstimateToMinutes } from './calendar-scheduling';
+import { resolvePushTarget } from './calendar-push-target';
 import { hasTimeComponent, safeFormatDate, safeParseDate } from './date';
 import type { CalendarLogContext, DeviceCalendar, DeviceCalendarReader } from './external-calendar-feeds';
 import { isProjectedRecurringTask } from './recurrence';
@@ -699,33 +700,52 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
         return run;
     };
 
+    const logTargetResolutionError = (error: unknown): void => {
+        void log.error(error, { scope: 'calendar-push', extra: { operation: 'resolveCalendarPushTargetId' } });
+    };
+
     const resolveCalendarPushTarget = async (): Promise<CalendarPushTarget | null> => {
         const selectedId = await getCalendarPushTargetCalendarId();
-        if (selectedId) {
-            try {
-                const calendars = await device.getCalendars();
-                const selected = calendars.find((calendar) => calendar.id === selectedId);
-                const storedId = host.os() === 'android' ? await getStoredCalendarId() : null;
-                const lostStoredId = storedId && !savedIsOwned(calendars, storedId) ? storedId : null;
-                if (selected && isWritableCalendar(selected) && selectedId !== lostStoredId) {
-                    if (lostStoredId) {
-                        const forgotten = await forgetCalendarRows(lostStoredId).then(() => true, () => false);
-                        if (!forgotten) return null;
-                    }
-                    return { id: selectedId };
-                }
-                await setCalendarPushTargetCalendarId(null);
-                void log.warn('Selected calendar push target is unavailable; falling back to Mindwtr calendar', {
-                    scope: 'calendar-push',
-                    extra: { calendarId: selectedId },
-                });
-            } catch (error) {
-                void log.error(error, { scope: 'calendar-push', extra: { operation: 'resolveCalendarPushTargetId' } });
-            }
+        try {
+            const target = await resolvePushTarget({
+                getSelectedId: async () => selectedId,
+                clearSelectedId: () => setCalendarPushTargetCalendarId(null),
+                listTargets: async () => (await device.getCalendars()).map((calendar) => ({
+                    id: calendar.id,
+                    usable: isWritableCalendar(calendar),
+                    calendar,
+                })),
+                ensureManaged: () => ensureMindwtrCalendar(),
+                admitSelected: async (targets, chosenId) => {
+                    if (host.os() !== 'android') return 'use';
+                    const storedId = await getStoredCalendarId();
+                    const calendars = targets.map((target) => target.calendar);
+                    const lostStoredId = storedId && !savedIsOwned(calendars, storedId) ? storedId : null;
+                    if (!lostStoredId) return 'use';
+                    if (chosenId === lostStoredId) return 'fall-back';
+                    if (!targets.find((target) => target.id === chosenId)?.usable) return 'fall-back';
+                    return forgetCalendarRows(lostStoredId).then(() => 'use' as const, () => 'stop' as const);
+                },
+                onUnavailable: (unavailableId) => {
+                    void log.warn('Selected calendar push target is unavailable; falling back to Mindwtr calendar', {
+                        scope: 'calendar-push',
+                        extra: { calendarId: unavailableId },
+                    });
+                },
+                onListUnreadable: (error) => {
+                    logTargetResolutionError(error);
+                    void log.warn('System calendar list unreadable; kept the chosen push calendar and skipped this push', {
+                        scope: 'calendar-push',
+                        extra: { releaseCheck: 'v1.4.1/calendar-push-target-kept', outcome: 'skipped' },
+                    });
+                },
+            });
+            return target ? { id: target.id } : null;
+        } catch (error) {
+            logTargetResolutionError(error);
+            const managedId = await ensureMindwtrCalendar();
+            return managedId ? { id: managedId } : null;
         }
-
-        const managedId = await ensureMindwtrCalendar();
-        return managedId ? { id: managedId } : null;
     };
 
 
@@ -991,13 +1011,13 @@ export function createCalendarPushService(host: CalendarPushServiceHost) {
     };
 
 
-    const runPartialCalendarSyncUnsafe = async (taskIds: string[]): Promise<void> => {
+    const runPartialCalendarSyncUnsafe = async (taskIds: string[]): Promise<string[] | void> => {
         const enabled = await getCalendarPushEnabled();
         if (!enabled) return;
         if (!await canUseCalendarSyncStorage()) return;
 
         const target = await resolveCalendarPushTarget();
-        if (!target) return;
+        if (!target) return taskIds;
 
         const includeStartDates = await getCalendarPushIncludeStartDates();
         const { _tasksById } = host.store.getState();

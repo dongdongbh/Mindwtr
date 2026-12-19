@@ -730,7 +730,7 @@ export function SettingsView({ initialPage, onboardingHintPage, onResumeOnboardi
                       type="button"
                       onClick={dismissOnboardingHint}
                       className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-                      aria-label="Dismiss onboarding hint"
+                      aria-label={translate("common.dismiss")}
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
                     </button>

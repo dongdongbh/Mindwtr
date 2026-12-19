@@ -18,6 +18,7 @@ import { runStoreCommand } from './store-write-gate';
 import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle, syncUrlPathForLog } from './sync-run';
 import { buildDiagnosticsErrorEntry } from './diagnostics-log';
 import { normalizeAppData } from './sync-normalization';
+import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { cloneAppData } from './sync-runtime-utils';
 import { computeRemoteSyncDocumentFingerprint, parseSyncDocument, toRemoteSyncDocument } from './sync-document';
 import { areSyncPayloadsEqual, toStableSyncJson } from './sync-helpers';
@@ -587,24 +588,223 @@ describe('runSharedSyncCycle', () => {
         expect(boardLines(webdav.harness.infos)).toEqual([]);
     });
 
-    it('keeps a waiting-since date that an older app dropped, uploads it once and logs the waiting count', async () => {
-        const waiting = { ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a' } as Task;
-        const stamped = { ...waiting, waitingSince: '2026-12-01T09:00:00.000Z' };
-        const { harness, io, run } = createHarness({ local: createData([stamped]), remote: createData([waiting]), backend: 'webdav' });
-
-        const waitingLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/waiting-since');
-
-        expect((await run()).success).toBe(true);
-        expect(harness.persisted.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
-        expect(harness.remote?.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
-        const linesAfterFirstRun = waitingLines().length;
+    it('keeps a project repeat that a restarted 1.3.x app dropped at the same revision, with no upload', async () => {
+        const repeating = {
+            id: 'p-repeat', title: 'Quarterly review', status: 'active', color: '#6B7280', order: 0, tagIds: [],
+            createdAt: STAMP, updatedAt: STAMP, rev: 3, revBy: 'device-a', repeatAfterCount: 2, repeatAfterUnit: 'week',
+        } as Project;
+        const local = { ...createData(), projects: [repeating] };
+        const { harness, io, run } = createHarness({ local, remote: createData(), backend: 'webdav' });
         expect((await run()).success).toBe(true);
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
+
+        const remote = harness.remote as AppData;
+        harness.remote = {
+            ...remote,
+            projects: remote.projects.map(({ repeatAfterCount: _count, repeatAfterUnit: _unit, ...project }) => project as Project),
+        };
+        for (let round = 0; round < 2; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.projects[0]).toMatchObject({ repeatAfterCount: 2, repeatAfterUnit: 'week' });
+            expect(harness.persisted.settings.lastSyncStats?.projects.conflicts).toBe(0);
+        }
+        expect(harness.infos).toContainEqual({
+            message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+            extra: expect.objectContaining({ releaseCheck: 'v1.4.1/older-peer-fields', taskFields: '0', projectFields: '1', settingsFields: '0' }),
+        });
+    });
+
+    it('spreads a date and a Focus sort that a 1.4.0 app stripped once a newer device uploads an unrelated change', async () => {
+        const gtdStamp = '2026-12-18T10:00:00.000Z';
+        const waiting = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const other = { ...createTask('t-other', 'Call the bank'), status: 'next', rev: 1, revBy: 'device-a' } as Task;
+        const deviceA = createHarness({
+            local: createData([waiting, other], { gtd: { focusSortBy: 'due' }, syncPreferencesUpdatedAt: { gtd: gtdStamp } }),
+            remote: createData([]),
+            backend: 'webdav',
+        });
+        expect((await deviceA.run()).success).toBe(true);
+
+        const stripped = deviceA.harness.remote as AppData;
+        const strippedGtd = { ...stripped.settings.gtd };
+        delete strippedGtd.focusSortBy;
+        deviceA.harness.remote = {
+            ...stripped,
+            tasks: stripped.tasks.map((copy) => ({ ...copy, waitingSince: undefined })),
+            settings: { ...stripped.settings, gtd: strippedGtd },
+        };
+
+        const deviceB = createHarness({ local: createData([]), remote: cloneAppData(deviceA.harness.remote), backend: 'webdav' });
+        expect((await deviceB.run()).success).toBe(true);
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBeUndefined();
+        expect(deviceB.harness.persisted.settings.gtd?.focusSortBy).toBeUndefined();
+        deviceA.harness.remote = cloneAppData(deviceB.harness.remote as AppData);
+
+        expect((await deviceA.run()).success).toBe(true);
+        expect(deviceA.io.writeRemote).toHaveBeenCalledTimes(1);
+        const edited = { ...deviceA.harness.persisted.tasks.find((copy) => copy.id === 't-other') as Task, title: 'Call the bank today', rev: 2, updatedAt: '2026-12-02T09:00:00.000Z' };
+        deviceA.harness.persisted = { ...deviceA.harness.persisted, tasks: deviceA.harness.persisted.tasks.map((copy) => (copy.id === edited.id ? edited : copy)) };
+        deviceA.harness.inMemory = cloneAppData(deviceA.harness.persisted);
+        deviceA.harness.lastDataChangeAt += 1;
+        expect((await deviceA.run()).success).toBe(true);
+        expect(deviceA.io.writeRemote).toHaveBeenCalledTimes(2);
+        expect(deviceA.harness.remote?.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(deviceA.harness.remote?.settings.gtd?.focusSortBy).toBe('due');
+
+        deviceB.harness.remote = cloneAppData(deviceA.harness.remote as AppData);
+        expect((await deviceB.run()).success).toBe(true);
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-other')?.title).toBe('Call the bank today');
+        expect(deviceB.harness.persisted.settings.gtd?.focusSortBy).toBe('due');
+    });
+
+    describe('settles against a 1.4.0 app that does not know a newer GTD setting', () => {
+        const gtdStamp = '2026-12-18T10:00:00.000Z';
+        const asVersion140Peer = (document: AppData, ownFocusGroupBy: 'context'): AppData => {
+            const gtd = { ...document.settings.gtd };
+            delete gtd.focusSortBy;
+            if (gtd.focusGroupBy === 'matrix') gtd.focusGroupBy = ownFocusGroupBy;
+            const features = { ...document.settings.features };
+            delete features.matrix;
+            return { ...document, settings: { ...document.settings, gtd, features } };
+        };
+        const cases: { name: string; settings: AppData['settings']; changed: AppData['settings']; settingsFields: string }[] = [
+            {
+                name: 'Focus sort',
+                settings: { gtd: { focusGroupBy: 'context', focusSortBy: 'due' }, features: { priorities: true } },
+                changed: { gtd: { focusGroupBy: 'context', focusSortBy: 'priority' }, features: { priorities: true } },
+                settingsFields: '1',
+            },
+            {
+                name: 'the Eisenhower matrix switch',
+                settings: { gtd: { focusGroupBy: 'context' }, features: { priorities: true, matrix: true } },
+                changed: { gtd: { focusGroupBy: 'context' }, features: { priorities: true, matrix: false } },
+                settingsFields: '1',
+            },
+            {
+                name: 'Focus grouped by the matrix',
+                settings: { gtd: { focusGroupBy: 'matrix' }, features: { priorities: true, matrix: true } },
+                changed: { gtd: { focusGroupBy: 'project' }, features: { priorities: true, matrix: true } },
+                settingsFields: '2',
+            },
+        ];
+        for (const { name, settings, changed, settingsFields } of cases) {
+            it(`keeps ${name} with no upload on the next sync, and still uploads a real change`, async () => {
+                const local = createData([], { ...settings, syncPreferencesUpdatedAt: { gtd: gtdStamp } });
+                const { harness, io, run } = createHarness({ local, remote: createData([]), backend: 'webdav' });
+
+                expect((await run()).success).toBe(true);
+                expect(io.writeRemote).toHaveBeenCalledTimes(1);
+                harness.remote = asVersion140Peer(harness.remote as AppData, 'context');
+
+                for (let round = 0; round < 3; round += 1) {
+                    expect((await run()).success).toBe(true);
+                    expect(io.writeRemote).toHaveBeenCalledTimes(1);
+                }
+                expect(harness.persisted.settings.gtd).toEqual(expect.objectContaining(settings.gtd));
+                expect(harness.persisted.settings.features).toEqual(expect.objectContaining(settings.features));
+                expect(harness.infos).toContainEqual({
+                    message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+                    extra: expect.objectContaining({ releaseCheck: 'v1.4.1/older-peer-fields', taskFields: '0', settingsFields }),
+                });
+
+                harness.persisted = {
+                    ...harness.persisted,
+                    settings: {
+                        ...harness.persisted.settings,
+                        ...changed,
+                        syncPreferencesUpdatedAt: { ...harness.persisted.settings.syncPreferencesUpdatedAt, gtd: '2026-12-18T11:00:00.000Z' },
+                    },
+                };
+                harness.inMemory = cloneAppData(harness.persisted);
+                harness.lastDataChangeAt += 1;
+                expect((await run()).success).toBe(true);
+                expect(io.writeRemote).toHaveBeenCalledTimes(2);
+                expect(harness.remote?.settings.gtd).toEqual(expect.objectContaining(changed.gtd));
+                expect(harness.remote?.settings.features).toEqual(expect.objectContaining(changed.features));
+            });
+        }
+    });
+
+    it('gives a newer device the waiting-since date a newer peer uploaded, and then settles', async () => {
+        const withDate = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const { harness, io, run } = createHarness({ local: createData([withDate]), remote: createData([]), backend: 'webdav' });
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        expect(harness.remote?.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+
+        harness.persisted = { ...harness.persisted, tasks: harness.persisted.tasks.map((copy) => ({ ...copy, waitingSince: undefined })) };
+        harness.inMemory = cloneAppData(harness.persisted);
+        harness.lastDataChangeAt += 1;
+        for (let round = 0; round < 2; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.tasks[0]?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+            expect(harness.persisted.settings.lastSyncStats?.tasks.conflicts).toBe(0);
+        }
+    });
+
+    it.each([
+        { path: 'remote-write', enableReadCheckSkip: false },
+        { path: 'read-check', enableReadCheckSkip: true },
+    ])('settles against a 1.4.0 app that drops the waiting-since date: the next sync uploads nothing and counts no conflict ($path)', async ({ path, enableReadCheckSkip }) => {
+        const version140Fields = new Set<string>(TASK_SYNC_FIELD_SCHEMA.filter((field) => field.sinceVersion <= 7).map((field) => field.name));
+        const asVersion140Peer = (document: AppData): AppData => ({
+            ...document,
+            tasks: document.tasks.map((copy) => Object.fromEntries(
+                Object.entries(copy).filter(([name]) => version140Fields.has(name)),
+            ) as Task),
+        });
+        const waiting = {
+            ...createTask('t-waiting', 'Contract from Ana'), status: 'waiting', rev: 3, revBy: 'device-a', waitingSince: '2026-12-01T09:00:00.000Z',
+        } as Task;
+        const done = {
+            ...createTask('t-done', 'Invoice paid'), status: 'done', completedAt: STAMP, rev: 2, revBy: 'device-a', waitingSince: '2026-11-20T09:00:00.000Z',
+        } as Task;
+        const { harness, io, run } = createHarness({
+            local: createData([waiting, done]), remote: createData([]), backend: 'webdav', policy: { enableReadCheckSkip },
+        });
+
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        harness.remote = asVersion140Peer(harness.remote as AppData);
+        expect(harness.remote.tasks.every((copy) => copy.waitingSince === undefined)).toBe(true);
+
+        const olderPeerLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/older-peer-fields');
+        for (let round = 0; round < 3; round += 1) {
+            expect((await run()).success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.persisted.settings.lastSyncStats?.tasks.conflicts).toBe(0);
+        }
+        expect(harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+        expect(harness.persisted.tasks.find((copy) => copy.id === 't-done')?.waitingSince).toBe('2026-11-20T09:00:00.000Z');
+        expect(olderPeerLines()).toEqual([{
+            message: 'Sync upload skipped: the remote copy lacks only fields an older app version drops',
+            extra: expect.objectContaining({ backend: 'webdav', outcome: path, taskFields: '2', settingsFields: '0' }),
+        }]);
+
+        const edited = { ...harness.persisted.tasks.find((copy) => copy.id === 't-waiting') as Task, title: 'Contract from Ana, signed', rev: 4, updatedAt: '2026-12-02T09:00:00.000Z' };
+        harness.persisted = { ...harness.persisted, tasks: harness.persisted.tasks.map((copy) => (copy.id === edited.id ? edited : copy)) };
+        harness.inMemory = cloneAppData(harness.persisted);
+        harness.lastDataChangeAt += 1;
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(2);
+        expect(harness.remote?.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
+
+        const waitingLines = () => harness.infos.filter((entry) => entry.extra?.releaseCheck === 'v1.4.1/waiting-since');
+        const linesBeforeRead = waitingLines().length;
+        expect((await run()).success).toBe(true);
+        expect(io.writeRemote).toHaveBeenCalledTimes(2);
         expect(waitingLines().at(-1)).toEqual({
             message: 'Sync read waiting tasks with a waiting-since date',
             extra: expect.objectContaining({ backend: 'webdav', waitingSinceCount: '1' }),
         });
-        expect(waitingLines().length).toBeLessThanOrEqual(linesAfterFirstRun + 1);
+        expect(waitingLines().length).toBeLessThanOrEqual(linesBeforeRead + 1);
     });
 
     it('holds a CloudKit file attachment out of the published records until its asset has uploaded', async () => {
@@ -3297,7 +3497,7 @@ describe('runSharedSyncCycle', () => {
     });
 
     it.each([
-        ['prepare presence', false], ['post-merge winner', false], ['activation candidate', false], ['activation candidate', true],
+        ['prepare presence', false], ['prepare presence', true],
     ] as const)('fails the real Cloud %s host response under warning policy (throwing diagnostic=%s)', async (site, throwingDiagnostic) => {
         const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
             code: 'response-too-large', limitBytes: 8,
@@ -3470,11 +3670,85 @@ describe('runSharedSyncCycle', () => {
         },
     );
 
-    it.each([
-        ['prepare', 'ordinary'], ['post-merge', 'ordinary'],
-        ['prepare', 'throwing'], ['post-merge', 'throwing'],
-    ] as const)(
-        'fails the real WebDAV host-response cap in %s with %s diagnostic under warning policy', async (phase, diagnostic) => {
+    it.each(['post-merge winner', 'activation candidate'] as const)(
+        'skips the real Cloud %s download over the host cap with an attachment warning, not a host-limit failure', async (site) => {
+            const failure = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
+                code: 'response-too-large', limitBytes: 8,
+            });
+            const memory = createMemoryFileSystem();
+            const { log, lines } = createRecordingLog();
+            const files = createMobileAttachmentFiles({
+                fs: memory.fs, storage: createMemoryStorage().storage,
+                getSecureConfigValue: async () => null, log, core: { isSandboxMode: () => false },
+            });
+            const installer = {} as never;
+            const common = createMobileAttachmentCommon({
+                fs: memory.fs, files, installer, crypto: {} as never,
+                encryption: { logSyncEncryptionEvent: async () => undefined, getSyncEncryptionStatus: async () => ({ state: 'off' }) },
+                installerMayBeMissing: () => false, timersPaused: () => true, uploads: { createUploadTask: () => null },
+            });
+            const cloudGetFile = vi.fn(async (): Promise<ArrayBuffer> => { throw failure; });
+            const cloudPutFile = vi.fn(async () => undefined);
+            const backends = createMobileAttachmentBackends({
+                fs: memory.fs, files, common, installer, log,
+                core: { cloudGetFile, cloudPutFile, cloudAttachmentExists: async () => true },
+            });
+            const uri = `${MANAGED}response.txt`;
+            const source = new Uint8Array([1, 2, 3, 4]);
+            const activationProbe = site === 'activation candidate';
+            if (!activationProbe) memory.put(uri, source);
+            const local = createData([{
+                ...createTask('t-local', 'Local task'),
+                attachments: [{
+                    id: 'response', kind: 'file', title: 'private filename.txt', uri: activationProbe ? '' : uri,
+                    cloudKey: 'attachments/response.txt', fileHash: 'a'.repeat(64), contentSize: 1, contentMtimeMs: 0,
+                    localStatus: activationProbe ? 'missing' : 'available', createdAt: STAMP, updatedAt: STAMP,
+                }],
+            }]);
+            const remoteTask = { ...createTask('t-remote', 'Remote task'), updatedAt: STAMP };
+            const remote = cloneAppData(local);
+            remote.tasks.push(remoteTask);
+            const syncAttachments = vi.fn(async (data: AppData, helpers: SyncRunAttachmentHelpers) => backends.syncCloudAttachments(
+                data, { url: 'https://cloud.example/v1/data', token: 'synthetic' }, 'https://cloud.example/v1',
+                { phase: helpers.phase, activationProbe: helpers.activationProbe, onDownloadBlocked: helpers.onDownloadBlocked },
+            ));
+            const bundle = createHarness({
+                backend: 'cloud', local, remote, activationProbe,
+                io: { syncAttachments },
+                hooks: { shouldRunAttachmentPhase: vi.fn(async (_data, selected) => selected === 'post-merge') },
+                policy: { postMergeAttachmentErrorPolicy: 'fail' },
+            });
+
+            const result = await bundle.run();
+
+            if (activationProbe) {
+                expect(result.success).toBe(false);
+                expect(result.error).toContain('Candidate attachment proof failed for response');
+            } else {
+                expect(result.success).toBe(true);
+            }
+            expect(result.hadAttachmentWarning).toBe(true);
+            expect(result.fileAttachmentUploadBlocked).toBeUndefined();
+            expect(cloudGetFile).toHaveBeenCalledTimes(1);
+            expect(cloudPutFile).not.toHaveBeenCalled();
+            if (!activationProbe) {
+                expect(bundle.harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote']);
+                expect(bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments).toEqual(local.tasks[0].attachments);
+                expect(memory.read(uri)).toEqual(source);
+                expect(files.getWebdavDownloadBackoff('response')).not.toBeNull();
+                await bundle.run();
+                expect(cloudGetFile).toHaveBeenCalledTimes(1);
+            }
+            expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/cloud-host-response-limit')[0]).toEqual({
+                level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+                extra: { releaseCheck: 'v1.3.5/cloud-host-response-limit', operation: 'download', outcome: 'blocked', id: 'response' },
+            });
+        },
+    );
+
+    it.each(['prepare', 'post-merge'] as const)(
+        'finishes the sync with an attachment warning when the real WebDAV %s download is over the host cap, and does not ask again inside the backoff',
+        async (phase) => {
             const error = Object.assign(new TypeError('Response exceeds the 8 byte download limit'), {
                 code: 'response-too-large', limitBytes: 8,
             });
@@ -3483,14 +3757,6 @@ describe('runSharedSyncCycle', () => {
             try {
                 const memory = createMemoryFileSystem();
                 const { log, lines } = createRecordingLog();
-                const warn = log.warn;
-                const logWarning = vi.spyOn(log, 'warn').mockImplementation((message, context) => {
-                    if (diagnostic === 'throwing'
-                        && context?.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit') {
-                        throw new Error('Diagnostic sink is unavailable');
-                    }
-                    warn(message, context);
-                });
                 const files = createMobileAttachmentFiles({
                     fs: memory.fs, storage: createMemoryStorage().storage,
                     getSecureConfigValue: async () => null, log,
@@ -3519,46 +3785,45 @@ describe('runSharedSyncCycle', () => {
                         size: 1, localStatus: 'available', createdAt: STAMP, updatedAt: STAMP,
                     }],
                 }]);
-                const before = structuredClone(local);
+                const remote = cloneAppData(local);
+                remote.tasks.push({ ...createTask('t-remote', 'Remote task'), updatedAt: STAMP });
                 const syncAttachments = vi.fn(async (data: AppData, helpers: SyncRunAttachmentHelpers) => {
                     if (helpers.phase !== phase) return false;
                     return backends.syncWebdavAttachments(data, { url: 'https://dav.example/data.json' },
-                        'https://dav.example', undefined, { phase: helpers.phase });
+                        'https://dav.example', undefined, { phase: helpers.phase, onDownloadBlocked: helpers.onDownloadBlocked });
                 });
                 const bundle = createHarness({
-                    backend: 'webdav', local, remote: cloneAppData(local),
+                    backend: 'webdav', local, remote,
                     io: { syncAttachments },
                     hooks: { shouldRunAttachmentPhase: vi.fn(async (_data, selected) => selected === phase) },
-                    policy: { postMergeAttachmentErrorPolicy: 'warn' },
+                    policy: { postMergeAttachmentErrorPolicy: 'fail', preSyncAttachmentsBeforeFastCheck: true },
                 });
 
-                const result = await bundle.run();
+                const first = await bundle.run();
 
-                expect(result.success).toBe(false);
-                expect(result.error).toContain(error.message);
-                expect(result.error).not.toContain('Diagnostic sink is unavailable');
-                expect(result.fileAttachmentUploadBlocked).toBeUndefined();
-                expect(result.hadAttachmentWarning).not.toBe(true);
-                expect(bundle.harness.warnings.some((warning) => (
-                    warning.message === 'Attachment pre-sync warning' || warning.message === 'Attachment sync warning'
-                ))).toBe(false);
-                expect(syncAttachments.mock.calls.some((call) => call[1].phase === phase)).toBe(true);
-
+                expect(first.success).toBe(true);
+                expect(first.hadAttachmentWarning).toBe(true);
+                expect(first.fileAttachmentUploadBlocked).toBeUndefined();
                 expect(fetcher).toHaveBeenCalledTimes(1);
                 expect(fetcher).toHaveBeenCalledWith('https://dav.example/attachments/bounded.txt',
                     expect.objectContaining({ method: 'GET' }));
-                expect(local).toEqual(before);
-                expect(bundle.harness.persisted.tasks[0].attachments).toEqual(before.tasks[0].attachments);
+                expect(bundle.harness.persisted.tasks.map((task) => task.id).sort()).toEqual(['t-local', 't-remote']);
+                const kept = bundle.harness.persisted.tasks.find((task) => task.id === 't-local')?.attachments?.[0];
+                expect(kept).toMatchObject({ id: 'bounded', cloudKey: 'attachments/bounded.txt', fileHash: 'a'.repeat(64) });
+                expect(kept?.deletedAt).toBeUndefined();
                 expect(open).not.toHaveBeenCalled();
                 expect(install).not.toHaveBeenCalled();
                 expect(installGeneration).not.toHaveBeenCalled();
                 expect(memory.files.size).toBe(0);
-                expect(memory.calls.filter((call) => /^(readBytes|copy|sha256|writeBytes|move|delete) /.test(call))).toEqual([]);
-                expect(logWarning.mock.calls.filter((call) => call[1]?.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit'))
-                    .toHaveLength(1);
-                expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit'))
-                    .toHaveLength(diagnostic === 'throwing' ? 0 : 1);
-                if (phase === 'prepare') expect(bundle.io.writeRemote).not.toHaveBeenCalled();
+                expect(lines.filter((line) => line.extra?.releaseCheck === 'v1.3.5/webdav-host-download-limit')).toEqual([{
+                    level: 'warn', message: 'Attachment download skipped on this device: the file is over the host size limit',
+                    extra: { releaseCheck: 'v1.3.5/webdav-host-download-limit', operation: 'download', outcome: 'blocked', id: 'bounded' },
+                }]);
+
+                const second = await bundle.run();
+
+                expect(second.success).toBe(true);
+                expect(fetcher).toHaveBeenCalledTimes(1);
             } finally {
                 vi.unstubAllGlobals();
             }

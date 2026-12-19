@@ -65,10 +65,12 @@ export function resolveWaitingSince(
     return (isTaskFinished(previous?.status) ? normalizeZonedTimestamp(previous?.waitingSince) : undefined) ?? now;
 }
 
-const keptWaitingSince = (status: TaskStatus, task: Pick<Task, 'statusBeforeProjectArchive' | 'waitingSince'>): string | undefined => (
+export const canCarryWaitingSince = (status: TaskStatus, task: Pick<Task, 'statusBeforeProjectArchive'>): boolean => (
     status === 'waiting' || isTaskFinished(status) || task.statusBeforeProjectArchive === 'waiting'
-        ? normalizeZonedTimestamp(task.waitingSince)
-        : undefined
+);
+
+const keptWaitingSince = (status: TaskStatus, task: Pick<Task, 'statusBeforeProjectArchive' | 'waitingSince'>): string | undefined => (
+    canCarryWaitingSince(status, task) ? normalizeZonedTimestamp(task.waitingSince) : undefined
 );
 
 const writeWaitingSince = (task: Task, waitingSince: string | undefined): void => {

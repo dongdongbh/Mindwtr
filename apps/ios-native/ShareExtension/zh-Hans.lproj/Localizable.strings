@@ -3,3 +3,4 @@
 "share.openLater" = "已加入队列的分享内容可在下次打开 Mindwtr 时查看。";
 "share.preparing" = "正在准备分享…";
 "share.queueFailed" = "无法确认分享内容是否已加入队列。请重试，或关闭此窗口后到 Mindwtr 中查看。";
+"share.readFailed" = "Mindwtr 无法从分享内容中读取文本或链接。";

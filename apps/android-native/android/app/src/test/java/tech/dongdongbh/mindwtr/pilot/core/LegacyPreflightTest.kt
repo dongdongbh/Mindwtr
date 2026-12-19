@@ -6,8 +6,8 @@ import org.junit.Test
 
 
 class LegacyPreflightTest {
-    private fun needed(jsonAhead: Boolean = false, reconciled: Boolean = false, backup: Boolean = false, database: Boolean = true) =
-        LegacyRnStoreGuard.preflightNeeded(jsonAhead, reconciled, backup, database)
+    private fun needed(jsonAhead: Boolean = false, reconciled: Boolean = false, backup: Boolean = false, rows: Boolean = true) =
+        LegacyRnStoreGuard.preflightNeeded(jsonAhead, reconciled, backup, rows)
 
     @Test fun theJsonAheadMarkerAlwaysNeedsIt() {
         assertTrue(needed(jsonAhead = true))
@@ -18,13 +18,13 @@ class LegacyPreflightTest {
 
     @Test fun aBackupTheImportStillReadsNeedsIt() {
         assertTrue(needed(backup = true))
-        assertTrue(needed(backup = true, reconciled = true, database = false))
+        assertTrue(needed(backup = true, reconciled = true, rows = false))
     }
 
     @Test fun aFinishedImportOrNoBackupOpensAtOnce() {
         assertFalse(needed(backup = true, reconciled = true))
         assertFalse(needed())
-        assertFalse(needed(database = false))
+        assertFalse(needed(rows = false))
         assertFalse(needed(reconciled = true))
     }
 }

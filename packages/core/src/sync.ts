@@ -1,4 +1,4 @@
-import type { AppData, Attachment, Area, Person, Project, Section, Task } from './types';
+import type { AppData, Attachment, Area, Person, Project, Task } from './types';
 import { logInfo, logWarn } from './logger';
 import { parseCloudKitRetryAfterMs, resolveSyncFailureCooldownMs } from './sync-runtime-utils';
 import {
@@ -53,6 +53,12 @@ import {
     compactSectionsForPurgedProjects,
 } from './tombstone-compaction';
 import { hasValidArchiveClock } from './archive-retention';
+import {
+    differsOnlyByOlderPeerFields,
+    hasSamePersistedOperationIdentity,
+    keepOlderPeerFields,
+    olderPeerFieldsFor,
+} from './sync-older-peer-fields';
 
 export type {
     ClockSkewDirection,
@@ -321,11 +327,6 @@ const repairTaskRecurrenceSeriesIdentity = (
     };
 };
 
-const hasSamePersistedOperationIdentity = (left: MergeableEntity, right: MergeableEntity): boolean => (
-    (left.rev ?? 0) === (right.rev ?? 0)
-    && (left.revBy ?? '') === (right.revBy ?? '')
-    && left.updatedAt === right.updatedAt
-);
 
 
 const preserveTaskCancellationFromStrippedPeer = (
@@ -357,16 +358,6 @@ const preserveTaskBoardOrderFromStrippedPeer = (
     const boardOrder = Number.isFinite(localTask.boardOrder) ? localTask.boardOrder : incomingTask.boardOrder;
     return Number.isFinite(boardOrder) ? { ...winner, boardOrder } : winner;
 };
-
-const keepWaitingSinceFromPeer = (winner: Task, other: Task): Task => (
-    winner.status !== 'waiting'
-    || winner.waitingSince
-    || winner.purgedAt
-    || other.status !== 'waiting'
-    || !other.waitingSince
-        ? winner
-        : { ...winner, waitingSince: other.waitingSince }
-);
 
 const preserveProjectCancellationFromStrippedPeer = (
     localProject: Project,
@@ -432,6 +423,7 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
     let futureTimestampClampWarnings = 0;
     let archiveTwinMerges = 0;
     let strippedArchiveClockMerges = 0;
+    const olderPeerFields = olderPeerFieldsFor<T>(entityType);
     const nowTime = nowIso ? new Date(nowIso).getTime() : NaN;
     const maxAllowedMergeTime = Number.isFinite(nowTime) ? nowTime : Date.now();
     const getStringField = (item: T, field: string): string | undefined => {
@@ -565,7 +557,16 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
 
         const archiveTwin = shouldCheckContentDiff && !comparableContentMatches && !localDeleted
             && isArchiveClockTwin(normalizedLocalItem, normalizedIncomingItem, entityType, normalizeForComparison);
-        const contentDiff = shouldCheckContentDiff ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock : false;
+        const olderPeerFieldsOnly = shouldCheckContentDiff && !comparableContentMatches && !archiveTwin && !strippedArchiveClock
+            && differsOnlyByOlderPeerFields(
+                olderPeerFields,
+                normalizedLocalItem,
+                normalizedIncomingItem,
+                (item) => getMergeComparableSignature(item, normalizeForComparison),
+            );
+        const contentDiff = shouldCheckContentDiff
+            ? !comparableContentMatches && !archiveTwin && !strippedArchiveClock && !olderPeerFieldsOnly
+            : false;
         const unresolvedDeleteStateDiff = localDeleted !== incomingDeleted && (!hasRevision || revDiff === 0);
         const conflictReasons: ConflictReason[] = [];
         if (unresolvedDeleteStateDiff) conflictReasons.push('deleteState');
@@ -842,6 +843,13 @@ function* mergeEntitiesPass<T extends MergeableEntity>(
         }
 
         let mergedItem = mergeConflict ? mergeConflict(normalizedLocalItem, normalizedIncomingItem, winner) : winner;
+        if (olderPeerFields.length > 0) {
+            mergedItem = keepOlderPeerFields(
+                olderPeerFields,
+                mergedItem,
+                winner === normalizedIncomingItem ? normalizedLocalItem : normalizedIncomingItem,
+            );
+        }
         if (archiveTwin) {
 
 
@@ -1182,35 +1190,6 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     let unchangedAttachmentCopiesSkipped = 0;
 
 
-    const keepViewSectionIdsFromPeer = <T extends Task | Project>(winner: T, other: T): T => (
-        Object.prototype.hasOwnProperty.call(winner, 'viewSectionIds')
-            || !Object.prototype.hasOwnProperty.call(other, 'viewSectionIds')
-            ? winner
-            : { ...winner, viewSectionIds: other.viewSectionIds }
-    );
-
-
-    const keepProjectCalendarReferenceFromPeer = (winner: Project, other: Project): Project => (
-        winner.calendarReference !== undefined || other.calendarReference === undefined || winner.purgedAt
-            ? winner
-            : { ...winner, calendarReference: other.calendarReference }
-    );
-
-    const keepProjectFlowFromPeer = (winner: Project, other: Project): Project => (
-        winner.perSectionFlow !== undefined || other.perSectionFlow === undefined || winner.purgedAt
-            ? winner
-            : { ...winner, perSectionFlow: other.perSectionFlow }
-    );
-
-    const keepReminderLeadsFromPeer = (winner: Task, other: Task): Task => {
-        let preserved = winner;
-        for (const field of ['dueReminderLeadMinutes', 'startReminderLeadMinutes'] as const) {
-            if (preserved[field] === undefined && other[field] !== undefined && !preserved.purgedAt) {
-                preserved = { ...preserved, [field]: other[field] };
-            }
-        }
-        return preserved;
-    };
     const withMergedAttachments = <T extends Task | Project>(winner: T, attachments: Attachment[] | undefined): T => {
 
 
@@ -1230,21 +1209,13 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
                     localTask.purgedAt ? undefined : localTask.attachments,
                     incomingTask.purgedAt ? undefined : incomingTask.attachments,
                 );
-            const winnerWithForwardCompatibleViewSections = keepViewSectionIdsFromPeer(
-                winner,
-                winner === localTask ? incomingTask : localTask,
-            );
             return repairTaskRecurrenceSeriesIdentity(
                 localTask,
                 incomingTask,
                 preserveTaskBoardOrderFromStrippedPeer(
                     localTask,
                     incomingTask,
-                    preserveTaskCancellationFromStrippedPeer(
-                        localTask,
-                        incomingTask,
-                        withMergedAttachments(keepWaitingSinceFromPeer(keepReminderLeadsFromPeer(winnerWithForwardCompatibleViewSections, winner === localTask ? incomingTask : localTask), winner === localTask ? incomingTask : localTask), attachments),
-                    ),
+                    preserveTaskCancellationFromStrippedPeer(localTask, incomingTask, withMergedAttachments(winner, attachments)),
                 ),
             );
         },
@@ -1266,16 +1237,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
             return preserveProjectCancellationFromStrippedPeer(
                 localProject,
                 incomingProject,
-                withMergedAttachments(
-                    keepProjectFlowFromPeer(
-                        keepProjectCalendarReferenceFromPeer(
-                            keepViewSectionIdsFromPeer(winner, winner === localProject ? incomingProject : localProject),
-                            winner === localProject ? incomingProject : localProject,
-                        ),
-                        winner === localProject ? incomingProject : localProject,
-                    ),
-                    attachments,
-                ),
+                withMergedAttachments(winner, attachments),
             );
         },
         normalizeProjectForContentComparison,
@@ -1286,15 +1248,7 @@ export function* mergeAppDataWithStatsPass(local: AppData, incoming: AppData, op
     const sectionsResult = mergeEntitiesWithStats(
         localNormalized.sections,
         incomingNormalized.sections,
-
-
-        (localSection: Section, incomingSection: Section, winner: Section) => {
-            const other = winner === localSection ? incomingSection : localSection;
-            return winner.isSequential !== undefined || other.isSequential === undefined
-                || (winner.deletedAt && !winner.projectArchivedAt)
-                ? winner
-                : { ...winner, isSequential: other.isSequential };
-        },
+        undefined,
         normalizeSectionForContentComparison,
         'section',
         nowIso

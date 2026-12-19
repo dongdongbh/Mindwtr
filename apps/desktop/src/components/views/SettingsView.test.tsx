@@ -375,7 +375,7 @@ describe('SettingsView', () => {
         fireEvent.click(getByText('Continue setup'));
         expect(onResumeOnboarding).toHaveBeenCalledTimes(1);
 
-        fireEvent.click(getByLabelText('Dismiss onboarding hint'));
+        fireEvent.click(getByLabelText('Dismiss'));
 
         expect(queryByText('Recommended sync path')).not.toBeInTheDocument();
         expect(isDesktopOnboardingHintDismissed('sync')).toBe(true);

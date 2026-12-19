@@ -1,21 +1,50 @@
 use fs2::FileExt;
 use oo7::{file::Keyring, Secret};
 use std::{
-    collections::HashMap, fs::OpenOptions, os::unix::fs::OpenOptionsExt, path::Path, sync::OnceLock,
+    collections::HashMap,
+    fs::OpenOptions,
+    os::unix::fs::OpenOptionsExt,
+    path::Path,
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
 };
 
 const PORTAL_TIMED_OUT: &str = "Secret portal timed out";
+const PORTAL_TIMEOUT_RETRY_AFTER: Duration = Duration::from_secs(300);
 
-static PORTAL_SECRET: OnceLock<Result<Vec<u8>, String>> = OnceLock::new();
-
-fn once_per_process(
-    cell: &OnceLock<Result<Vec<u8>, String>>,
-    retrieve: impl FnOnce() -> Result<Vec<u8>, String>,
-) -> Result<Secret, String> {
-    cell.get_or_init(retrieve).clone().map(Secret::from)
+enum PortalAnswer {
+    Settled(Result<Vec<u8>, String>),
+    TimedOut(Instant),
 }
 
-async fn retrieve_portal_secret() -> Result<Vec<u8>, String> {
+static PORTAL_SECRET: Mutex<Option<PortalAnswer>> = Mutex::new(None);
+
+fn portal_secret_from(
+    cell: &Mutex<Option<PortalAnswer>>,
+    now: Instant,
+    retrieve: impl FnOnce(bool) -> Result<Vec<u8>, String>,
+) -> Result<Secret, String> {
+    let mut answer = cell.lock().unwrap_or_else(PoisonError::into_inner);
+    let retry = match &*answer {
+        None => Some(false),
+        Some(PortalAnswer::Settled(_)) => None,
+        Some(PortalAnswer::TimedOut(asked_at)) => {
+            (now.saturating_duration_since(*asked_at) >= PORTAL_TIMEOUT_RETRY_AFTER).then_some(true)
+        }
+    };
+    if let Some(retry) = retry {
+        *answer = Some(match retrieve(retry) {
+            Err(error) if error == PORTAL_TIMED_OUT => PortalAnswer::TimedOut(now),
+            result => PortalAnswer::Settled(result),
+        });
+    }
+    match answer.as_ref() {
+        Some(PortalAnswer::Settled(result)) => result.clone().map(Secret::from),
+        _ => Err(PORTAL_TIMED_OUT.to_owned()),
+    }
+}
+
+async fn retrieve_portal_secret(retry: bool) -> Result<Vec<u8>, String> {
     let started = std::time::Instant::now();
     let result = tokio::time::timeout(
         std::time::Duration::from_secs(30),
@@ -26,17 +55,18 @@ async fn retrieve_portal_secret() -> Result<Vec<u8>, String> {
     .and_then(|answer| {
         answer.map_err(|_| "Secret portal is unavailable or access was declined".to_owned())
     });
-    log_portal_outcome(&result, started.elapsed().as_millis());
+    log_portal_outcome(&result, retry, started.elapsed().as_millis());
     result
 }
 
-fn log_portal_outcome(result: &Result<Vec<u8>, String>, elapsed_ms: u128) -> String {
+fn log_portal_outcome(result: &Result<Vec<u8>, String>, retry: bool, elapsed_ms: u128) -> String {
     let outcome = match result {
         Ok(_) => "answered",
         Err(error) if error == PORTAL_TIMED_OUT => "timed-out",
         Err(_) => "unavailable",
     };
-    let line = format!("Secret portal asked once for this session extra.releaseCheck=v1.4.1/flatpak-portal-outcome outcome={outcome} elapsedMs={elapsed_ms}");
+    let ask = if retry { "retry" } else { "first" };
+    let line = format!("Secret portal asked extra.releaseCheck=v1.4.1/flatpak-portal-outcome outcome={outcome} ask={ask} elapsedMs={elapsed_ms}");
     log::info!("{line}");
     line
 }
@@ -76,8 +106,8 @@ fn run(
                     .build()
                     .map_err(|_| "Cannot start credential runtime")?;
 
-                let secret = once_per_process(&PORTAL_SECRET, || {
-                    runtime.block_on(retrieve_portal_secret())
+                let secret = portal_secret_from(&PORTAL_SECRET, Instant::now(), |retry| {
+                    runtime.block_on(retrieve_portal_secret(retry))
                 })?;
                 let parent = path.parent().ok_or("Credential directory is missing")?;
                 std::fs::create_dir_all(parent)
@@ -158,19 +188,57 @@ mod tests {
 
     #[test]
     fn a_portal_answer_is_asked_once_and_reused_even_when_it_failed() {
-        let cell = OnceLock::new();
+        let cell = Mutex::new(None);
+        let start = Instant::now();
         let mut asked = 0;
-        assert!(once_per_process(&cell, || {
+        assert!(portal_secret_from(&cell, start, |_| {
             asked += 1;
-            Err("Secret portal timed out".to_owned())
+            Err("Secret portal is unavailable or access was declined".to_owned())
         })
         .is_err());
-        assert!(once_per_process(&cell, || {
-            asked += 1;
-            Ok(vec![1; 64])
-        })
-        .is_err());
+        assert!(
+            portal_secret_from(&cell, start + PORTAL_TIMEOUT_RETRY_AFTER * 10, |_| {
+                asked += 1;
+                Ok(vec![1; 64])
+            })
+            .is_err()
+        );
         assert_eq!(asked, 1);
+    }
+
+    #[test]
+    fn a_portal_timeout_is_asked_again_only_after_the_retry_delay() {
+        let cell = Mutex::new(None);
+        let start = Instant::now();
+        let mut retries = Vec::new();
+        assert!(portal_secret_from(&cell, start, |retry| {
+            retries.push(retry);
+            Err(PORTAL_TIMED_OUT.to_owned())
+        })
+        .is_err());
+        assert!(
+            portal_secret_from(&cell, start + Duration::from_secs(60), |retry| {
+                retries.push(retry);
+                Ok(vec![1; 64])
+            })
+            .is_err()
+        );
+        assert_eq!(retries, [false]);
+        assert!(
+            portal_secret_from(&cell, start + PORTAL_TIMEOUT_RETRY_AFTER, |retry| {
+                retries.push(retry);
+                Ok(vec![1; 64])
+            })
+            .is_ok()
+        );
+        assert!(
+            portal_secret_from(&cell, start + PORTAL_TIMEOUT_RETRY_AFTER * 2, |retry| {
+                retries.push(retry);
+                Err(PORTAL_TIMED_OUT.to_owned())
+            })
+            .is_ok()
+        );
+        assert_eq!(retries, [false, true]);
     }
 
     #[test]
@@ -184,10 +252,11 @@ mod tests {
                 "outcome=unavailable",
             ),
         ] {
-            let line = log_portal_outcome(&result, 30_000);
+            let line = log_portal_outcome(&result, true, 30_000);
             assert!(line.contains("extra.releaseCheck=v1.4.1/flatpak-portal-outcome"));
             assert!(line.contains(outcome), "{line}");
             assert!(line.contains("elapsedMs=30000"));
+            assert!(line.contains("ask=retry"));
             assert!(!line.contains("zzzz"));
         }
     }

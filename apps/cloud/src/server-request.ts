@@ -3,13 +3,42 @@ import { join } from 'path';
 import {
     getToken,
     resolveAccountKey,
-    toRateLimitRoute,
     type AllowedAuthTokens,
 } from './server-auth';
 import { isGeneratedCaptureTokenShape, lookupCaptureToken, type TokenScope } from './server-capture-tokens';
 import { errorResponse, logInfo } from './server-config';
 import type { RateLimiter } from './server-rate-limit';
 import { createRequestAbortError } from './server-storage';
+
+const STATIC_CLOUD_ROUTES = new Set([
+    '/',
+    '/health',
+    '/ready',
+    '/v1/areas',
+    '/v1/attachments/orphans',
+    '/v1/calendar/feed',
+    '/v1/capture',
+    '/v1/capture-tokens',
+    '/v1/data',
+    '/v1/projects',
+    '/v1/search',
+    '/v1/sections',
+    '/v1/tasks',
+]);
+
+export function canonicalCloudRoute(pathname: string): string {
+    if (STATIC_CLOUD_ROUTES.has(pathname)) return pathname;
+    const taskActionMatch = pathname.match(/^\/v1\/tasks\/[^/]+\/(complete|archive)$/);
+    if (taskActionMatch) return `/v1/tasks/:id/${taskActionMatch[1]}`;
+    if (/^\/v1\/tasks\/[^/]+$/.test(pathname)) return '/v1/tasks/:id';
+    if (/^\/v1\/projects\/[^/]+$/.test(pathname)) return '/v1/projects/:id';
+    if (/^\/v1\/sections\/[^/]+$/.test(pathname)) return '/v1/sections/:id';
+    if (/^\/v1\/areas\/[^/]+$/.test(pathname)) return '/v1/areas/:id';
+    if (/^\/v1\/capture-tokens\/[^/]+$/.test(pathname)) return '/v1/capture-tokens/:id';
+    if (/^\/v1\/calendar\/[^/]+\.ics$/.test(pathname)) return '/v1/calendar/:token';
+    if (pathname.startsWith('/v1/attachments/')) return '/v1/attachments/:path';
+    return 'unmatched';
+}
 
 const TOKEN_NAMESPACE_FILE_PATTERN = /^([a-f0-9]{64})\.json$/;
 const TOKEN_NAMESPACE_DIR_PATTERN = /^[a-f0-9]{64}$/;
@@ -112,7 +141,7 @@ export async function withNamespace(
         scope = 'full';
     }
     const pathname = normalizeRequestPathname(url);
-    const rateKey = `${key}:${req.method}:${toRateLimitRoute(pathname)}`;
+    const rateKey = `${key}:${req.method}:${canonicalCloudRoute(pathname)}`;
     const rateLimitResponse = cfg.rateLimiter.check(rateKey, cfg.maxPerWindow);
     if (rateLimitResponse) return rateLimitResponse;
     const bodyAbort = new AbortController();

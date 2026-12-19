@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { invoke, logInfo } = vi.hoisted(() => ({ invoke: vi.fn(), logInfo: vi.fn() }));
+const { invoke, logInfo, logError } = vi.hoisted(() => ({ invoke: vi.fn(), logInfo: vi.fn(), logError: vi.fn() }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
-vi.mock('./app-log', () => ({ logInfo }));
+vi.mock('./app-log', () => ({ logInfo, logError }));
 
 import {
     createSystemCalendarEventResult,
@@ -63,6 +63,12 @@ describe('system calendar adapter', () => {
         });
         expect(invoke).toHaveBeenCalledWith('get_linux_writable_calendars');
         expect(invoke).toHaveBeenCalledWith('create_linux_calendar_event', expect.any(Object));
+    });
+
+    it('reports a failed writable calendar read instead of an empty list', async () => {
+        invoke.mockRejectedValue(new Error('Evolution Data Server is not ready'));
+
+        await expect(getSystemCalendarPushTargets()).rejects.toThrow('Evolution Data Server is not ready');
     });
 
     it('logs privacy-safe aggregate date and color diagnostics for macOS reads', async () => {

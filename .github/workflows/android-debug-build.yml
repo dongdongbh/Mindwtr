@@ -80,8 +80,9 @@ jobs:
 
       - name: Build native debug APK
         working-directory: apps/android-native/android
-        run: ./gradlew :app:assemblePlayDebug --no-daemon
+        run: ./gradlew --no-daemon "-Pmindwtr.abis=${MINDWTR_ABIS}" :app:assemblePlayDebug
         env:
+          MINDWTR_ABIS: ${{ inputs.archs }}
           DONATION_PROMPT_ENABLED: "true"
           FEEDBACK_ENDPOINT_URL: ${{ vars.FEEDBACK_ENDPOINT_URL || vars.VITE_FEEDBACK_ENDPOINT_URL || 'https://feedback.mindwtr.app' }}
 

@@ -100,6 +100,42 @@ public struct NativeShareEnvelope: Codable, Equatable, Sendable {
     }
 }
 
+public struct NativeShareInput: Sendable {
+    public private(set) var subject: String?
+    public private(set) var text: String?
+    public private(set) var webUrl: String?
+    public private(set) var files: [NativeShareEnvelope.File] = []
+    public private(set) var skippedFiles = 0
+
+    public init() {}
+
+    public static func offersRetry(after failure: Error, readingInput: Bool) -> Bool {
+        !(readingInput && (failure as? NativeShareError) == .invalidInput)
+    }
+    public mutating func addSubject(_ value: String) throws {
+        guard value.utf16.count <= NativeShareEnvelope.subjectLimit, subject == nil || subject == value else {
+            throw NativeShareError.invalidInput
+        }
+        subject = value
+    }
+    public mutating func addText(_ value: String) throws {
+        let joined = text.map { $0 == value ? $0 : $0 + "\n" + value } ?? value
+        guard joined.utf16.count <= NativeShareEnvelope.textLimit else { throw NativeShareError.invalidInput }
+        text = joined
+    }
+    public mutating func addWebURL(_ value: String) throws {
+        guard webUrl == nil, value.utf16.count <= NativeShareEnvelope.webURLLimit else { throw NativeShareError.invalidInput }
+        webUrl = value
+    }
+
+    public mutating func admitFile() -> Bool {
+        guard files.count < NativeShareEnvelope.fileLimit else { skippedFiles += 1; return false }
+        return true
+    }
+    public mutating func add(_ file: NativeShareEnvelope.File) { files.append(file) }
+    public mutating func skipFile() { skippedFiles += 1 }
+}
+
 public enum NativeSharedFileRule {
     public static func fileType(_ registered: [String]) -> UTType? {
         let types = registered.compactMap { UTType($0) }

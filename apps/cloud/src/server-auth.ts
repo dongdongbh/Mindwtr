@@ -259,28 +259,3 @@ export function resolveAccountKey(token: string, allowedTokens: AllowedAuthToken
 export function isAuthorizedToken(token: string, allowedTokens: AllowedAuthTokens | null): boolean {
     return resolveAccountKey(token, allowedTokens) !== null;
 }
-
-export function toRateLimitRoute(pathname: string): string {
-    if (/^\/v1\/attachments\/.+/.test(pathname)) {
-        return '/v1/attachments/:path';
-    }
-    if (/^\/v1\/tasks\/[^/]+\/(complete|archive)$/.test(pathname)) {
-        return '/v1/tasks/:id/:action';
-    }
-    if (/^\/v1\/tasks\/[^/]+$/.test(pathname)) {
-        return '/v1/tasks/:id';
-    }
-    if (/^\/v1\/projects\/[^/]+$/.test(pathname)) {
-        return '/v1/projects/:id';
-    }
-    if (/^\/v1\/sections\/[^/]+$/.test(pathname)) {
-        return '/v1/sections/:id';
-    }
-    if (/^\/v1\/areas\/[^/]+$/.test(pathname)) {
-        return '/v1/areas/:id';
-    }
-    if (/^\/v1\/capture-tokens\/[^/]+$/.test(pathname)) {
-        return '/v1/capture-tokens/:id';
-    }
-    return pathname;
-}

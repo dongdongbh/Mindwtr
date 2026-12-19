@@ -60,7 +60,7 @@ const normalizeAttachmentForContentComparison = (attachment: Attachment): Record
     };
 };
 
-const normalizeAttachmentsForContentComparison = (
+export const normalizeAttachmentsForContentComparison = (
     attachments: Attachment[] | undefined
 ): Record<string, unknown>[] | undefined => {
     if (!Array.isArray(attachments) || attachments.length === 0) {
@@ -137,48 +137,87 @@ export const normalizeTaskForContentComparison = (task: Task): Record<string, un
     return comparable;
 };
 
+type ProjectContentComparisonExcludedKey = keyof Pick<Project, 'rev' | 'revBy' | 'createdAt' | 'updatedAt' | 'purgedAt' | 'order'>;
+
 export const normalizeProjectForContentComparison = (project: Project): Record<string, unknown> => {
-    const comparable: Record<string, unknown> = {
-        ...normalizeProjectRepeatFields(project),
+    const repeat = normalizeProjectRepeatFields(project);
+    const comparable = {
+        id: project.id,
+        title: project.title,
+        status: project.status === 'active' ? undefined : project.status,
+        color: project.color === '#6B7280' ? undefined : project.color,
         colorOverride: project.colorOverride ?? undefined,
         calendarReference: normalizeProjectCalendarReference(project.calendarReference) ?? undefined,
         tagIds: normalizeOptionalArrayForComparison(project.tagIds),
-        attachments: project.deletedAt ? undefined : normalizeAttachmentsForContentComparison(project.attachments),
         isSequential: project.isSequential ? true : undefined,
         sequentialScope: project.isSequential && normalizeProjectSequentialScope(project.sequentialScope) === 'section'
             ? 'section'
             : undefined,
-
         perSectionFlow: project.perSectionFlow === true ? true : undefined,
         taskSortBy: normalizeProjectTaskSortBy(project.taskSortBy),
         isFocused: project.isFocused ? true : undefined,
+        supportNotes: project.supportNotes,
+        attachments: project.deletedAt ? undefined : normalizeAttachmentsForContentComparison(project.attachments),
+        startDate: project.startDate,
+        dueDate: project.dueDate,
+        reviewAt: project.reviewAt,
+        repeatAfterCount: repeat.repeatAfterCount,
+        repeatAfterUnit: repeat.repeatAfterUnit,
+        cancelledAt: project.cancelledAt,
+        archivedAt: project.archivedAt,
+        areaId: project.areaId,
+        areaTitle: project.areaTitle,
         viewSectionIds: canonicalizeStringMapForComparison(project.viewSectionIds),
-    };
-    if (project.status === 'active') delete comparable.status;
-    if (project.color === '#6B7280') delete comparable.color;
+        deletedAt: project.deletedAt,
+    } satisfies Record<Exclude<keyof Project, ProjectContentComparisonExcludedKey>, unknown>;
     return comparable;
 };
 
-export const normalizeSectionForContentComparison = (section: Section): Record<string, unknown> => ({
-    ...section,
-    isCollapsed: section.isCollapsed ? true : undefined,
-});
+type SectionContentComparisonExcludedKey = keyof Pick<Section, 'rev' | 'revBy' | 'createdAt' | 'updatedAt' | 'order' | 'deletedAtBeforeProjectArchive' | 'projectArchivedAt'>;
+
+export const normalizeSectionForContentComparison = (section: Section): Record<string, unknown> => {
+    const comparable = {
+        id: section.id,
+        projectId: section.projectId,
+        title: section.title,
+        description: section.description,
+        isCollapsed: section.isCollapsed ? true : undefined,
+        isSequential: section.isSequential,
+        deletedAt: section.deletedAt,
+    } satisfies Record<Exclude<keyof Section, SectionContentComparisonExcludedKey>, unknown>;
+    return comparable;
+};
 
 type AreaContentComparisonInput = Omit<Area, 'order'> & {
     order?: number;
 };
 
-export const normalizeAreaForContentComparison = (area: AreaContentComparisonInput): Record<string, unknown> => ({
-    ...area,
-    color: area.color === '#6B7280' ? undefined : area.color,
-    order: undefined,
-});
+type AreaContentComparisonExcludedKey = keyof Pick<Area, 'rev' | 'revBy' | 'createdAt' | 'updatedAt'>;
 
-export const normalizePersonForContentComparison = (person: Person): Record<string, unknown> => ({
-    ...person,
-    note: person.note?.trim() || undefined,
-    referenceLink: person.referenceLink?.trim() || undefined,
-});
+export const normalizeAreaForContentComparison = (area: AreaContentComparisonInput): Record<string, unknown> => {
+    const comparable = {
+        id: area.id,
+        name: area.name,
+        color: area.color === '#6B7280' ? undefined : area.color,
+        icon: area.icon,
+        order: undefined,
+        deletedAt: area.deletedAt,
+    } satisfies Record<Exclude<keyof Area, AreaContentComparisonExcludedKey>, unknown>;
+    return comparable;
+};
+
+type PersonContentComparisonExcludedKey = keyof Pick<Person, 'rev' | 'revBy' | 'createdAt' | 'updatedAt'>;
+
+export const normalizePersonForContentComparison = (person: Person): Record<string, unknown> => {
+    const comparable = {
+        id: person.id,
+        name: person.name,
+        note: person.note?.trim() || undefined,
+        referenceLink: person.referenceLink?.trim() || undefined,
+        deletedAt: person.deletedAt,
+    } satisfies Record<Exclude<keyof Person, PersonContentComparisonExcludedKey>, unknown>;
+    return comparable;
+};
 
 export const toComparableValue = (value: unknown, options?: { includeIgnoredKeys?: boolean }): unknown => {
     const includeIgnoredKeys = options?.includeIgnoredKeys === true;

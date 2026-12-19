@@ -2261,6 +2261,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTap = NativeHeldTap<HeldTapContext, HeldTapAction>()
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
+    @ObservationIgnored private var refreshTestBusyHold = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
@@ -8203,6 +8204,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     textInputTestBusyHoldOnce = arguments.contains("--native-text-input-busy-hold-once")
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
+                    refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
@@ -12279,13 +12281,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !somedaySectionDeleteActive && !somedaySectionOrderActive && !settingsAreaDeleteActive &&
               !unassignedAreaColorActive && !settingsPersonCreatePresented && !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive && !settingsPersonDeleteActive && !settingsAreaCreatePresented && !settingsAreaEditActive
             && (selectedSurface != .trash || trashPurgeConfirmation == nil)
-            && calendarSettingsCloseTask == nil
+            && calendarSettingsCloseTask == nil && !bulkDialogOpen && !focusOrderPresented
     }
 
     func pullToRefresh() async {
         if let running = syncChangeTask { await running.value }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
-        guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else { await refresh(); return }
+        guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else {
+            await refresh(refetchCalendarFeeds: true); return
+        }
         guard !Task.isCancelled, let currentHost = host, let token = completedStartupToken,
               startupSyncCompletedHost === currentHost, ready, !busy, !retryNeeded,
               !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive,
@@ -12587,13 +12591,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         Task { await refresh(quiet: !navigationReadPending) }
     }
 
-    func refresh(keepsPreferences: Bool = false, quiet: Bool = false, navigation: Bool = false) async {
+    func refresh(keepsPreferences: Bool = false, quiet: Bool = false, navigation: Bool = false,
+                 refetchCalendarFeeds: Bool = false) async {
+        if refetchCalendarFeeds && selectedSurface == .calendar { calendarFeedRefreshRequested = true }
         guard workspaceAdmissionsOpen else { return }
         if let owner = reviewProjectTaskOwner, !reviewProjectTaskOwned(owner) {
             reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
         }
         guard reminderCaptureHandoverOwner == nil else { refreshRequested = true; return }
-        if selectedSurface == .calendar { calendarFeedRefreshRequested = true }
 
 
         guard selectedSurface != .trash || trashPurgeConfirmation == nil else { return }
@@ -12624,6 +12629,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             heldTapTestBusyHoldOnce = false
             try? await Task.sleep(nanoseconds: heldTapTestSession ? 900_000_000 : 2_500_000_000)
         }
+        if refreshTestBusyHold { try? await Task.sleep(nanoseconds: 3_000_000_000) }
         if historyRefreshTestHoldOnce, selectedSurface == .history {
             historyRefreshTestHoldOnce = false
             for _ in 0..<60 where !historyRefreshTestConfirmArrived { try? await Task.sleep(nanoseconds: 100_000_000) }
@@ -12670,6 +12676,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               somedayMoveCreatedSectionID == nil else { return }
         if morePresented { morePresented = false }
         if surface == .focus, selectedSurface == .focus, focusMainControls != nil {
+            if focusOrderPresented { focusOrderPresented = false }
+            if focusOrderCurrent { focusOrderCurrent = false }
             returnToMainFocusControls()
             await refresh(keepsPreferences: true)
             return
@@ -19529,6 +19537,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             rows = savedSearch.objects("rows")
         case .widgetList:
             rows = widgetList.objects("rows")
+        case .reference:
+            rows = reference.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         case .history:
             guard !historyArchived else { return [] }
             rows = history.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
@@ -19689,12 +19699,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func taskRowSwipeRowListed(_ row: CoreObject, surface: Surface? = nil) -> Bool {
         let surface = surface ?? selectedSurface
         guard surface == .reference else { return taskCardCurrentRow(row, surface: surface) }
-        return referenceCurrent && !referenceSelectionMode && reference.objects("items").contains {
-            let current = $0.object("row")
-            return $0.text("type") == "task" && current.text("id").utf8.elementsEqual(row.text("id").utf8)
-                && current.text("taskRevision").utf8.elementsEqual(row.text("taskRevision").utf8)
-                && current.text("status") == row.text("status") && current.flag("readOnly") == row.flag("readOnly")
-        }
+        return referenceCurrent && !referenceSelectionMode && taskCardCurrentRow(row, surface: surface)
     }
     func taskRowSwipeActionsEnabled(_ row: CoreObject) -> Bool { taskRowSwipeActionsAdmitted && taskRowSwipeRowEligible(row) }
     var taskRowSwipeActionsAdmitted: Bool { taskRowSwipeAdmission(shown: false) }
@@ -49101,7 +49106,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func moveFocusTask(from source: IndexSet, to destination: Int) async {
-        if heldWhileBusy({ [weak self] in await self?.moveFocusTask(from: source, to: destination) }) { return }
         guard focusOrderInputEnabled, source.count == 1, let index = source.first else { return }
         var ids = focusOrderView.objects("rows").map { $0.text("id") }
         guard ids.indices.contains(index), (0...ids.count).contains(destination),
