@@ -342,33 +342,9 @@ struct CaptureSheet: View {
 
     @ViewBuilder private var captureCopilot: some View {
         let labels = model.captureCopilotOptions.object("labels")
-        if !model.captureCopilotOptions.object("request").isEmpty || model.captureCopilotWorking
-            || !model.captureCopilotView.objects("chips").isEmpty
+        if !model.captureCopilotView.objects("chips").isEmpty
             || !model.captureCopilotView.text("appliedLabel").isEmpty || model.captureCopilotError != nil {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    if model.captureCopilotWorking {
-                        ProgressView().accessibilityHidden(true)
-                        Text(labels.text("working")).rnFont(12, .medium).foregroundStyle(palette.secondary)
-                            .accessibilityIdentifier("capture-copilot-working")
-                        Spacer(minLength: 0)
-                        Button { model.cancelCaptureCopilot() } label: {
-                            Text(model.label("common.cancel")).rnFont(12, .semibold)
-                                .padding(.horizontal, 12).frame(minHeight: 44)
-                        }
-                        .buttonStyle(.plain).accessibilityIdentifier("capture-copilot-cancel")
-                    } else if !model.captureCopilotOptions.object("request").isEmpty {
-                        Button { Task { await model.suggestCaptureCopilot() } } label: {
-                            Label(labels.text("suggest"), systemImage: "sparkles").rnFont(12, .semibold)
-                                .padding(.horizontal, 12).frame(minHeight: 44)
-                                .background(palette.filter, in: Capsule())
-                                .overlay(Capsule().stroke(palette.border, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain).modifier(ModelDisabled { !model.captureCopilotCanSuggest })
-                        .accessibilityIdentifier("capture-copilot-suggest")
-                        Spacer(minLength: 0)
-                    }
-                }
                 if !model.captureCopilotView.objects("chips").isEmpty {
                     Text(labels.text("hint")).rnFont(11).foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -3347,6 +3347,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var captureCopilotTaskID: UUID?
     @ObservationIgnored private var captureCopilotGeneration = 0
     private var captureCopilotEditing = false
+    @ObservationIgnored private var captureCopilotAnswer: (question: CoreObject, language: String, suggestion: CoreObject?)?
     private var capturePresentationID = UUID()
     private var captureNavigationID = UUID()
     private var captureSubmission: CaptureSubmission?
@@ -45762,7 +45763,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         else { throw CocoaError(.coderReadCorrupt) }
     }
 
-    var captureCopilotCanSuggest: Bool {
+    private var captureCopilotCanSuggest: Bool {
         canSave && voiceCaptureOwner == nil && !captureCopilotEditing && !captureCopilotWorking
             && !captureCopilotOptions.object("request").isEmpty
     }
@@ -45777,14 +45778,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         captureCopilotWorking = false
         captureCopilotSuggestion = nil; captureCopilotQuestion = nil
         captureCopilotView = [:]; captureCopilotOptions = [:]; captureCopilotError = nil
-        if clearApplied { captureCopilotApplied = ["tags": captureLinkTags] }
+        if clearApplied { captureCopilotApplied = ["tags": captureLinkTags]; captureCopilotAnswer = nil }
     }
 
-    func cancelCaptureCopilot() {
-        let options = captureCopilotOptions, appliedLabel = captureCopilotView.text("appliedLabel")
-        retireCaptureCopilot(clearApplied: false)
-        captureCopilotOptions = options
-        if !appliedLabel.isEmpty { captureCopilotView = ["appliedLabel": appliedLabel] }
+    private var captureCopilotAnswered: Bool {
+        guard let answer = captureCopilotAnswer, answer.language == currentLanguage else { return false }
+        return sameCaptureCopilotQuestion(answer.question, captureCopilotOptions.object("request"))
     }
 
     private func drainCaptureCopilot() async {
@@ -45870,11 +45869,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       !offered.object("request").isEmpty else { return }
                 captureCopilotOptions = offered
                 let question = offered.object("request")
-                let raw = try await owner.requestCaptureCopilot(requestJSON: json([
-                    "revision": offered.text("revision"), "request": question]))
-                let response = try decodeCaptureCopilot(raw)
-                guard Set(response.keys) == Set(["suggestion"]), validCaptureCopilotSuggestion(response["suggestion"]) else {
-                    throw CocoaError(.coderReadCorrupt)
+                let suggestion: CoreObject?
+                if let answer = captureCopilotAnswer, answer.language == language, sameCaptureCopilotQuestion(answer.question, question) {
+                    suggestion = answer.suggestion
+                } else {
+                    let raw = try await owner.requestCaptureCopilot(requestJSON: json([
+                        "revision": offered.text("revision"), "request": question]))
+                    let response = try decodeCaptureCopilot(raw)
+                    guard Set(response.keys) == Set(["suggestion"]), validCaptureCopilotSuggestion(response["suggestion"]) else {
+                        throw CocoaError(.coderReadCorrupt)
+                    }
+                    suggestion = response["suggestion"] as? CoreObject
                 }
                 guard generation == captureCopilotGeneration,
                       captureCopilotCurrent(owner, presentation: presentation, identifier: identifier,
@@ -45884,8 +45889,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                       captureCopilotCurrent(owner, presentation: presentation, identifier: identifier,
                                             text: text, options: frozenOptions, language: language),
                       sameCaptureCopilotQuestion(question, fresh.object("request")) else { return }
-                let suggestion = response["suggestion"] as? CoreObject
                 guard suggestion == nil || suggestion?.text("language") == language else { return }
+                captureCopilotAnswer = (question, language, suggestion)
                 let view = try await projectCaptureCopilot(owner, options: fresh, suggestion: suggestion, edit: nil)
                 guard generation == captureCopilotGeneration,
                       captureCopilotCurrent(owner, presentation: presentation, identifier: identifier,
@@ -45894,12 +45899,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 captureCopilotSuggestion = view["suggestion"] as? CoreObject
                 captureCopilotQuestion = question; captureCopilotLanguage = language
                 captureCopilotApplied = view.object("applied")
-            } catch {
-                guard generation == captureCopilotGeneration,
-                      captureCopilotCurrent(owner, presentation: presentation, identifier: identifier,
-                                            text: text, options: frozenOptions, language: language) else { return }
-                captureCopilotError = captureCopilotOptions.object("labels").text("errorBody").nilIfEmpty
-            }
+            } catch {}
         }
         captureCopilotEditing = false
     }
@@ -46056,6 +46056,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     captureAutocomplete = autocomplete ?? [:]
                 }
                 await refreshCaptureCopilotOptions()
+                guard !Task.isCancelled, generation == previewGeneration else { return }
+                if !captureCopilotAnswered {
+                    do { try await Task.sleep(nanoseconds: 680_000_000) } catch { return }
+                    guard !Task.isCancelled, generation == previewGeneration else { return }
+                }
+                await suggestCaptureCopilot()
             } catch {
                 guard !Task.isCancelled, generation == previewGeneration else { return }
                 notice = self.userMessage(error)
