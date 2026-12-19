@@ -31,7 +31,7 @@
     "tar": "7.5.24",
     "undici": "6.29.1",
     "uuid": "14.0.0",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "ws": "8.23.1",
     "yaml": "2.8.3",
     "decode-uri-component": "0.5.1",
@@ -54,7 +54,9 @@
     "source-map-js": "1.2.2",
     "proxy-addr": "2.0.8",
     "cross-spawn": "7.1.2",
-    "terser": "5.51.4"
+    "terser": "5.51.4",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   },
   "resolutions": {
     "@babel/core": "7.29.7",
@@ -85,7 +87,7 @@
     "tar": "7.5.24",
     "undici": "6.29.1",
     "uuid": "14.0.0",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "ws": "8.23.1",
     "yaml": "2.8.3",
     "decode-uri-component": "0.5.1",
@@ -97,7 +99,9 @@
     "source-map-js": "1.2.2",
     "proxy-addr": "2.0.8",
     "cross-spawn": "7.1.2",
-    "terser": "5.51.4"
+    "terser": "5.51.4",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   },
   "scripts": {
     "desktop:dev": "bun run --filter mindwtr dev",
@@ -211,7 +215,7 @@
     "regenerator-runtime": "^0.14.1",
     "remark-gfm": "^4.0.1",
     "scheduler": "^0.27.0",
-    "semver": "^7.7.3",
+    "semver": "7.8.6",
     "split-on-first": "^4.0.0",
     "stacktrace-parser": "^0.1.11",
     "styleq": "^0.2.1",
