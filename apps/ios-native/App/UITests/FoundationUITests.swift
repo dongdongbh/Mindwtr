@@ -7791,6 +7791,147 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-1"].label, "Charger")
     }
 
+    private func editorTextInput(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND elementType IN %@", identifier,
+            [XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue])).firstMatch
+    }
+
+    private func pressKeyboardReturn(_ app: XCUIApplication) {
+        let key = app.keyboards.buttons.matching(NSPredicate(format: "identifier == 'Return' OR label IN %@",
+            ["return", "Return", "done", "Done", "next", "Next"])).firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "The keyboard shows its Return key")
+        key.tap()
+    }
+
+    private func editorScrollProbe(_ app: XCUIApplication) -> (hides: Int, reversals: Int, events: Int) {
+        let label = app.staticTexts["task-editor-scroll-probe"].label
+        func count(_ name: String) -> Int {
+            label.split(separator: " ").first { $0.hasPrefix(name + "=") }.flatMap { Int($0.dropFirst(name.count + 1)) } ?? -1
+        }
+        return (count("hides"), count("reversals"), count("events"))
+    }
+
+    private func settleEditorScroll(_ field: XCUIElement) {
+        waitForFrameToSettle(field)
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+    }
+
+    private func bringEditorElementIntoView(_ app: XCUIApplication, _ element: XCUIElement) {
+        let scroll = app.scrollViews["task-editor-scroll"]
+        for _ in 0..<8 {
+            let keyboard = app.keyboards.firstMatch
+            let bottom = keyboard.exists ? min(scroll.frame.maxY, keyboard.frame.minY) - 60 : scroll.frame.maxY - 20
+            let frame = element.frame
+            if !frame.minY.isFinite || frame.minY < scroll.frame.minY + 20 { scroll.swipeDown() }
+            else if frame.maxY > bottom { scroll.swipeUp() }
+            else { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+        settleEditorScroll(element)
+    }
+
+    private func scrollEditorToBottom(_ app: XCUIApplication) {
+        let scroll = app.scrollViews["task-editor-scroll"]
+        for _ in 0..<4 { scroll.swipeUp() }
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+    }
+
+    func testChecklistAfterSaveAndEditKeepsTheKeyboardUpAndTheEditorStill() {
+        continueAfterFailure = true
+        executionTimeAllowance = 600
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-editor-scroll-probe",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        captureCopilotCapture(app, title: "Pack for the trip")
+        captureCopilotTap(app, "capture-save-edit")
+        boardEnabled(editorTextInput(app, "task-editor-title"), timeout: 30)
+        let scroll = app.scrollViews["task-editor-scroll"]
+        XCTAssertTrue(app.staticTexts["task-editor-scroll-probe"].waitForExistence(timeout: 10))
+        let control = editorScrollProbe(app)
+        scroll.swipeUp(); scroll.swipeDown()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let controlled = editorScrollProbe(app)
+        XCTAssertGreaterThan(controlled.events, control.events, "The probe sees the editor scroll")
+        XCTAssertGreaterThan(controlled.reversals, control.reversals, "The probe counts a scroll up and back down")
+
+        let append = editorTextInput(app, "task-view-checklist-append")
+        revealPagedElement(app, append, in: scroll)
+        boardEnabled(append); append.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        settleEditorScroll(append)
+        let titles = ["Passport", "Charger", "Tickets", "Adapter", "Sunscreen", "Book", "Headphones"]
+        let typing = editorScrollProbe(app)
+        var returnHides = 0
+        for (index, title) in titles.enumerated() {
+            append.typeText(title)
+            let beforeKey = editorScrollProbe(app)
+            pressKeyboardReturn(app)
+            boardEnabled(app.buttons["task-view-checklist-toggle-\(index)"])
+            returnHides += editorScrollProbe(app).hides - beforeKey.hides
+            XCTAssertEqual(app.buttons["task-view-checklist-toggle-\(index)"].label, title)
+            let left = append.value as? String ?? ""
+            XCTAssertTrue(left.isEmpty || left == append.placeholderValue, "+ Add Item is empty again after Return, not \(left.debugDescription)")
+        }
+        settleEditorScroll(append)
+        let typed = editorScrollProbe(app)
+        XCTAssertEqual(returnHides, 0, "Return in + Add Item never hides the keyboard between items")
+        XCTAssertEqual(typed.reversals, typing.reversals, "The editor never scrolls down and back up while items are added")
+
+        openChecklistEditor(app)
+        let last = editorTextInput(app, "task-checklist-input-6")
+        boardEnabled(last)
+        bringEditorElementIntoView(app, last)
+        last.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: last)], timeout: 10), .completed)
+        settleEditorScroll(last)
+        let beforeReturn = editorScrollProbe(app)
+        pressKeyboardReturn(app)
+        let inserted = editorTextInput(app, "task-checklist-input-7")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: inserted)], timeout: 10), .completed,
+                       "Return in a checklist row starts a new row below it")
+        settleEditorScroll(inserted)
+        let afterReturn = editorScrollProbe(app)
+        XCTAssertEqual(afterReturn.hides, beforeReturn.hides, "Return in a checklist row keeps the keyboard up")
+        XCTAssertEqual(last.value as? String, "Headphones")
+
+        for index in [5, 1, 7, 3] {
+            let field = editorTextInput(app, "task-checklist-input-\(index)")
+            boardEnabled(field)
+            for mode in ["keyboard-up", "keyboard-down-bottom"] {
+                if mode == "keyboard-down-bottom" {
+                    if app.keyboards.firstMatch.exists { scroll.swipeDown(); XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10)) }
+                    scrollEditorToBottom(app)
+                }
+                bringEditorElementIntoView(app, field)
+                let before = editorScrollProbe(app)
+                field.tap()
+                XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)], timeout: 10), .completed)
+                settleEditorScroll(field)
+                let after = editorScrollProbe(app)
+                XCTAssertEqual(after.reversals, before.reversals, "A tap on checklist item \(index) (\(mode)) moves the editor at most one way")
+            }
+        }
+
+        bringEditorElementIntoView(app, app.buttons["task-checklist-done"])
+        boardTap(app, "task-checklist-done")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        for index in [0, 1, 2, 5] {
+            scrollEditorToBottom(app)
+            let toggle = app.buttons["task-view-checklist-toggle-\(index)"]
+            boardEnabled(toggle)
+            bringEditorElementIntoView(app, toggle)
+            let before = editorScrollProbe(app)
+            toggle.tap()
+            expectation(for: NSPredicate(format: "value == %@", "Done"), evaluatedWith: toggle)
+            waitForExpectations(timeout: 10)
+            settleEditorScroll(toggle)
+            let after = editorScrollProbe(app)
+            XCTAssertEqual(after.reversals, before.reversals, "Ticking checklist item \(index) does not move the editor back and forth")
+        }
+    }
+
     func testReferenceChecklistTogglesResetsAndPersists() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()

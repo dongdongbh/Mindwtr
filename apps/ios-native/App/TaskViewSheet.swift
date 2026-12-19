@@ -145,6 +145,9 @@ struct TaskViewSheet: View {
             if let ownerID = model.taskAIAnswerID, !model.taskAIAnswer.isEmpty {
                 taskAIDialog(ownerID: ownerID)
             }
+            #if DEBUG
+            if EditorScrollProbe.enabled { EditorScrollProbeLabel(probe: editorScrollBox.probe) }
+            #endif
             #if DEBUG && targetEnvironment(simulator)
             if model.entityLinkTestReadEnabled {
                 Text("Entity link read test state").font(.system(size: 1)).frame(width: 1, height: 1)
@@ -482,6 +485,9 @@ struct TaskViewSheet: View {
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
                     keyboardHeight = 0
+                    #if DEBUG
+                    if EditorScrollProbe.enabled { editorScrollBox.probe.keyboardHid() }
+                    #endif
                 }
                 .accessibilityIdentifier("task-editor-scroll")
             }
@@ -1329,19 +1335,16 @@ struct TaskViewSheet: View {
                 .accessibilityValue(strings.text(item.flag("completed") ? "common.done" : "status.active"))
                 .accessibilityIdentifier("task-checklist-toggle-\(index)")
             }
-            TextField(placeholder, text: Binding(
+            TextField(placeholder, text: ReturnKeySubmit.binding(
                 get: { model.taskChecklistInputs[index] ?? item.text("title") },
-                set: { model.setTaskChecklistInput(index, text: $0) }))
+                set: { model.setTaskChecklistInput(index, text: $0) },
+                submit: { Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) } }), axis: .vertical)
+                .lineLimit(1)
                 .rnFont(16).padding(.horizontal, 10).frame(minHeight: 44)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                 .focused($focusedChecklistIndex, equals: index)
                 .submitLabel(.next)
-                .onSubmit {
-                    focusedChecklistIndex = index
-                    DispatchQueue.main.async { if focusedChecklistIndex == nil { focusedChecklistIndex = index } }
-                    Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) }
-                }
                 .accessibilityLabel(item.text("inputLabel"))
                 .accessibilityIdentifier("task-checklist-input-\(index)")
                 .disabled(focusedChecklistIndex == index ? frozenBeyondBusy : frozen)
@@ -1555,26 +1558,30 @@ struct TaskViewSheet: View {
             }
             if !item.object("add").isEmpty {
                 let add = item.object("add")
-                TextField(add.text("placeholder"), text: Binding(
-                    get: { model.taskChecklistAppendInput }, set: { model.setTaskChecklistAppendInput($0) }))
+                TextField(add.text("placeholder"), text: ReturnKeySubmit.binding(
+                    get: { model.taskChecklistAppendInput }, set: { model.setTaskChecklistAppendInput($0) },
+                    submit: submitChecklistAppend), axis: .vertical)
+                    .lineLimit(1)
                     .rnFont(16).padding(12).frame(minHeight: 44)
                     .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
                     .submitLabel(.done)
                     .focused($checklistAppendFocused)
-                    .onSubmit {
-                        guard !model.taskChecklistAppendInput.isEmpty else { return }
-                        checklistAppendRefocus = true
-                        Task {
-                            await model.appendTaskChecklist()
-                            checklistAppendFocused = true
-                        }
-                    }
                     .onChange(of: checklistAppendFocused) { _, focused in if focused { checklistAppendRefocus = false } }
                     .accessibilityLabel(add.text("label"))
                     .accessibilityIdentifier("task-view-checklist-append")
                     .disabled(checklistAppendFocused || checklistAppendRefocus ? frozenBeyondBusy : frozen)
             }
+        }
+    }
+
+    private func submitChecklistAppend() {
+        guard !model.taskChecklistAppendInput.isEmpty else { return }
+        checklistAppendRefocus = true
+        Task {
+            await model.appendTaskChecklist()
+            checklistAppendFocused = true
+            checklistAppendRefocus = false
         }
     }
 
@@ -4130,8 +4137,76 @@ private struct ChecklistSessionRow {
 }
 
 final class EnclosingScrollViewBox {
-    weak var view: UIScrollView?
+    weak var view: UIScrollView? {
+        didSet {
+            #if DEBUG
+            if EditorScrollProbe.enabled, view !== oldValue { probe.watch(view) }
+            #endif
+        }
+    }
     weak var anchor: UIView?
+    #if DEBUG
+    let probe = EditorScrollProbe()
+    #endif
+}
+
+#if DEBUG
+final class EditorScrollProbe: ObservableObject {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-editor-scroll-probe")
+    @Published private(set) var keyboardHides = 0
+    @Published private(set) var reversals = 0
+    @Published private(set) var events = 0
+    private var observation: NSKeyValueObservation?
+    private var extreme: CGFloat?
+    private var direction: CGFloat = 0
+    private var lastMove = Date.distantPast
+
+    func watch(_ scrollView: UIScrollView?) {
+        extreme = nil; direction = 0; lastMove = .distantPast
+        observation = scrollView?.observe(\.contentOffset, options: [.initial, .new]) { [weak self] view, _ in
+            let offset = view.contentOffset.y
+            DispatchQueue.main.async { self?.record(offset) }
+        }
+    }
+
+    func keyboardHid() { keyboardHides += 1 }
+
+    private func record(_ offset: CGFloat) {
+        events += 1
+        guard let last = extreme else { extreme = offset; return }
+        let delta = offset - last
+        guard abs(delta) > 0.5 else { return }
+        if Date().timeIntervalSince(lastMove) > 1 { direction = 0 }
+        lastMove = Date()
+        if delta * direction > 0 { extreme = offset; return }
+        guard abs(delta) > 4 else { return }
+        if direction != 0 { reversals += 1 }
+        direction = delta > 0 ? 1 : -1
+        extreme = offset
+    }
+}
+
+private struct EditorScrollProbeLabel: View {
+    @ObservedObject var probe: EditorScrollProbe
+
+    var body: some View {
+        Text("hides=\(probe.keyboardHides) reversals=\(probe.reversals) events=\(probe.events)").font(.system(size: 1))
+            .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
+            .accessibilityIdentifier("task-editor-scroll-probe")
+    }
+}
+#endif
+
+enum ReturnKeySubmit {
+    static func binding(get: @escaping () -> String, set: @escaping (String) -> Void,
+                        submit: @escaping () -> Void) -> Binding<String> {
+        Binding(get: get, set: { text in
+            switch SingleLineReturnKey.classify(text, current: get()) {
+            case .returnKey: submit()
+            case .text(let value): set(value)
+            }
+        })
+    }
 }
 
 private enum ChecklistScrollOutcome {
