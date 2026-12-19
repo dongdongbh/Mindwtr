@@ -225,6 +225,34 @@ describe('native prepared Board actions', () => {
         expect(useTaskStore.getState()._tasksById.get(requestId)?.pushCount).toBe(pushCount);
     });
 
+    it('resets duplicate history in the journal and recovers one frozen by an earlier version', async () => {
+        await open();
+        const source = { ...useTaskStore.getState()._tasksById.get('n-draft')!, status: 'waiting' as const,
+            waitingSince: '2026-01-05T10:00:00.000Z', timeSpentMinutes: 45,
+            recurrence: { rule: 'daily' as const, count: 5, completedOccurrences: 2 } };
+        useTaskStore.setState({ _allTasks: useTaskStore.getState()._allTasks.map((task) => (task.id === source.id ? source : task)),
+            _tasksById: new Map(useTaskStore.getState()._allTasks.map((task) => [task.id, task.id === source.id ? source : task])) });
+        const host = createNativeHostContract();
+        value(await host.activate({ writeSafetyReady: true }));
+        const current = prepare(host, 'duplicateTask');
+        expect(current.after.timeSpentMinutes).toBeUndefined();
+        expect(current.after.waitingSince).toBe(current.after.createdAt);
+        expect(current.after.recurrence).not.toHaveProperty('completedOccurrences');
+        const earlier = (after: Partial<NativePreparedBoardAction['after']>): NativePreparedBoardAction => ({ ...clone(current),
+            after: { ...clone(current.after), timeSpentMinutes: 45, waitingSince: '2026-01-05T10:00:00.000Z',
+                recurrence: { ...(current.after.recurrence as object), completedOccurrences: 2 } as NativePreparedBoardAction['after']['recurrence'], ...after } });
+        const legacy = earlier({});
+        const cold = createNativeHostContract();
+        expect(value(cold.validatePreparedBoardAction({ request: current.request, prepared: current }))).toEqual(current.result);
+        expect(value(cold.validatePreparedBoardAction({ request: legacy.request, prepared: legacy }))).toEqual(legacy.result);
+        for (const forged of [earlier({ timeSpentMinutes: 7 }), earlier({ waitingSince: '2026-01-06T10:00:00.000Z' })]) {
+            expect(cold.validatePreparedBoardAction({ request: forged.request, prepared: forged }))
+                .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
+        expect(value(await commit(host, legacy))).toEqual(legacy.result);
+        expect(useTaskStore.getState()._tasksById.get(requestId)).toMatchObject({ timeSpentMinutes: 45, waitingSince: '2026-01-05T10:00:00.000Z' });
+    });
+
     it('keeps Trash on version 1 and refuses a version 2 Trash envelope', async () => {
         const { host } = await open();
         const prepared = prepare(host, 'trashTask');

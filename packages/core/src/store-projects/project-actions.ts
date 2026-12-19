@@ -13,6 +13,7 @@ import {
     normalizeTaskUpdate,
     persist,
     replaceEntitiesInArray,
+    withoutCompletedOccurrences,
 } from '../store-helpers';
 import {
     isProjectCancelled,
@@ -119,6 +120,9 @@ export const projectDuplicateEffect = (scope: PreparedProjectDuplicate['scope'],
             archivedAt: undefined,
             isFocusedToday: false,
             pushCount: 0,
+            timeSpentMinutes: undefined,
+            waitingSince: undefined,
+            recurrence: withoutCompletedOccurrences(task.recurrence),
             checklist,
             attachments: attachments.length > 0 ? attachments : undefined,
             createdAt: now,

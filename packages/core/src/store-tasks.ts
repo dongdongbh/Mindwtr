@@ -55,6 +55,7 @@ import {
     isTaskCancelled,
     isTaskFinished,
     normalizeCancellationTimestamp,
+    resolveWaitingSince,
 } from './task-status';
 import { beginNotifyProfile, endNotifyProfile, type NotifyProfile } from './store-notify-profiler';
 import { generateUUID as uuidv4 } from './uuid';
@@ -1055,19 +1056,15 @@ export function buildDuplicateTask({ sourceTask, asNextAction, copyId, now, devi
         }];
     });
     const newTaskId = copyId ?? generateId();
+    const status = asNextAction ? 'next' : isTaskFinished(sourceTask) ? 'inbox' : sourceTask.status;
 
     const newTask: Task = {
         ...sourceTask,
         id: newTaskId,
         title: sourceTask.title,
-        status: asNextAction
-            ? 'next'
-            : isTaskFinished(sourceTask)
-                ? 'inbox'
-                : sourceTask.status,
-
+        status,
         recurrence: typeof sourceTask.recurrence === 'object'
-            ? normalizeRecurrenceForLoad({ ...sourceTask.recurrence, seriesId: newTaskId })
+            ? normalizeRecurrenceForLoad({ ...sourceTask.recurrence, seriesId: newTaskId, completedOccurrences: undefined })
             : sourceTask.recurrence,
         checklist: duplicatedChecklist.length > 0 ? duplicatedChecklist : undefined,
         attachments: duplicatedAttachments.length > 0 ? duplicatedAttachments : undefined,
@@ -1076,6 +1073,8 @@ export function buildDuplicateTask({ sourceTask, asNextAction, copyId, now, devi
         archivedAt: undefined,
         isFocusedToday: false,
         pushCount: 0,
+        timeSpentMinutes: undefined,
+        waitingSince: resolveWaitingSince(status, undefined, undefined, now),
 
 
         focusOrder: undefined,

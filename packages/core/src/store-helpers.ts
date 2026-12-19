@@ -84,25 +84,58 @@ export const ensureAnalyticsProfileId = (settings: AppData['settings']): { setti
 };
 
 
+const completedOccurrencesOf = (recurrence: Task['recurrence']): number | undefined => (
+    typeof recurrence === 'object' && recurrence ? recurrence.completedOccurrences : undefined
+);
+
+export const withoutCompletedOccurrences = (recurrence: Task['recurrence']): Task['recurrence'] => {
+    if (typeof recurrence !== 'object' || !recurrence || recurrence.completedOccurrences === undefined) return recurrence;
+    const { completedOccurrences: _completedOccurrences, ...rule } = recurrence;
+    return rule;
+};
+
+export const withEarlierDuplicateHistory = (source: Task, copy: Task, expected: Task): Task => {
+    const accepted: Task = {
+        ...expected,
+        ...(copy.pushCount === source.pushCount ? { pushCount: source.pushCount } : {}),
+        ...(copy.timeSpentMinutes === source.timeSpentMinutes ? { timeSpentMinutes: source.timeSpentMinutes } : {}),
+        ...(copy.waitingSince === source.waitingSince ? { waitingSince: source.waitingSince } : {}),
+    };
+    const sourceOccurrences = completedOccurrencesOf(source.recurrence);
+    if (sourceOccurrences !== undefined && completedOccurrencesOf(copy.recurrence) === sourceOccurrences
+        && typeof expected.recurrence === 'object' && expected.recurrence) {
+        accepted.recurrence = { ...expected.recurrence, completedOccurrences: sourceOccurrences };
+    }
+    return accepted;
+};
+
+const canonicalRecurrenceJson = (recurrence: Task['recurrence']): string | undefined => JSON.stringify(
+    typeof recurrence === 'object' && recurrence ? normalizeRecurrenceForLoad(recurrence) : recurrence,
+);
+
 export const matchesDuplicateSource = (source: Task, copy: Task, asNextAction = false): boolean => {
     if (source.id === copy.id || source.deletedAt || copy.deletedAt || copy.purgedAt
         || copy.rev !== 1 || copy.createdAt !== copy.updatedAt
         || copy.status !== (asNextAction ? 'next' : isTaskFinished(source) ? 'inbox' : source.status)
         || copy.completedAt !== undefined || copy.cancelledAt !== undefined || copy.isFocusedToday !== false
         || ((copy.pushCount ?? 0) !== 0 && copy.pushCount !== source.pushCount)
+        || (copy.timeSpentMinutes !== undefined && copy.timeSpentMinutes !== source.timeSpentMinutes)
+        || (copy.waitingSince !== resolveWaitingSince(copy.status, undefined, undefined, copy.createdAt)
+            && copy.waitingSince !== source.waitingSince)
         || copy.focusOrder !== undefined || copy.statusBeforeProjectArchive !== undefined
         || copy.completedAtBeforeProjectArchive !== undefined || copy.isFocusedTodayBeforeProjectArchive !== undefined
         || copy.projectArchivedAt !== undefined) return false;
     const ignored = new Set(['id', 'status', 'recurrence', 'checklist', 'attachments', 'completedAt', 'cancelledAt',
-        'isFocusedToday', 'pushCount', 'focusOrder', 'statusBeforeProjectArchive', 'completedAtBeforeProjectArchive',
-        'isFocusedTodayBeforeProjectArchive', 'projectArchivedAt', 'deletedAt', 'purgedAt',
+        'isFocusedToday', 'pushCount', 'timeSpentMinutes', 'waitingSince', 'focusOrder', 'statusBeforeProjectArchive',
+        'completedAtBeforeProjectArchive', 'isFocusedTodayBeforeProjectArchive', 'projectArchivedAt', 'deletedAt', 'purgedAt',
         'createdAt', 'updatedAt', 'rev', 'revBy', 'order', 'orderNum', 'boardOrder']);
     for (const key of new Set([...Object.keys(source), ...Object.keys(copy)])) {
         if (!ignored.has(key) && JSON.stringify(source[key as keyof Task]) !== JSON.stringify(copy[key as keyof Task])) return false;
     }
-    const recurrence = typeof source.recurrence === 'object' && source.recurrence
-        ? normalizeRecurrenceForLoad({ ...source.recurrence, seriesId: copy.id }) : source.recurrence;
-    if (JSON.stringify(recurrence) !== JSON.stringify(copy.recurrence)) return false;
+    const copyRecurrence = canonicalRecurrenceJson(copy.recurrence);
+    const sourceRule = typeof source.recurrence === 'object' && source.recurrence ? { ...source.recurrence, seriesId: copy.id } : source.recurrence;
+    if (copyRecurrence !== canonicalRecurrenceJson(withoutCompletedOccurrences(sourceRule))
+        && copyRecurrence !== canonicalRecurrenceJson(sourceRule)) return false;
     const checklist = (source.checklist ?? []).map((item) => ({ ...item, id: '' }));
     if (JSON.stringify(checklist) !== JSON.stringify((copy.checklist ?? []).map((item) => ({ ...item, id: '' })))) return false;
     const links = (source.attachments ?? []).filter((item) => item.kind !== 'file').map((item) => ({

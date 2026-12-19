@@ -7,7 +7,7 @@ import { validSection } from './native-host-contract-project-section-rename';
 import { validRawTask } from './native-host-contract-task-save';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { createNativeRequestReceipts, revisionOf } from './native-request-receipts';
-import { ensureDeviceId } from './store-helpers';
+import { ensureDeviceId, withEarlierDuplicateHistory } from './store-helpers';
 import { useTaskStore } from './store';
 import { generateDeterministicUUID } from './uuid';
 
@@ -125,7 +125,10 @@ const readEnvelope = (input: unknown): NativeProjectDuplicateEnvelope | null => 
                 if (!id) throw new Error('Missing frozen copy ID');
                 return id;
             });
-        return index === ids.length && same(projected, effect)
+        const sources = scope.tasks.filter((row) => !row.deletedAt);
+        const accepted = { ...projected, tasks: projected.tasks.map((row, taskIndex) => (
+            effect.tasks[taskIndex] ? withEarlierDuplicateHistory(sources[taskIndex], effect.tasks[taskIndex], row) : row)) };
+        return index === ids.length && same(accepted, effect)
             ? envelope as NativeProjectDuplicateEnvelope : null;
     } catch { return null; }
 };

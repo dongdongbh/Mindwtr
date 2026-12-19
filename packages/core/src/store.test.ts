@@ -20,7 +20,7 @@ import { mockAppData } from './sync-test-utils';
 import { shouldShowTaskForStart, sortTasksByBoardOrder } from './task-utils';
 import { generateUUID } from './uuid';
 import type { StorageAdapter } from './storage';
-import type { AppData, Area, Project, Section, Task } from './types';
+import type { AppData, Area, Project, Recurrence, Section, Task } from './types';
 import { runDataTransferTransaction, runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
 import { collectProjectTaskLinks, undoProjectDelete } from './undo-project-delete';
 
@@ -887,6 +887,52 @@ describe('TaskStore', () => {
             const copyId = generateUUID();
             expect(await duplicateTask(added.id!, false, copyId)).toMatchObject({ success: true, id: copyId });
             const earlierCopy = { ...useTaskStore.getState()._tasksById.get(copyId)!, pushCount: copyCount };
+            const tasks = useTaskStore.getState()._allTasks.map((task) => (task.id === copyId ? earlierCopy : task));
+            useTaskStore.setState({ _allTasks: tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])) });
+            expect(await duplicateTask(added.id!, false, copyId)).toMatchObject(success
+                ? { success: true, id: copyId } : { success: false, error: 'Duplicate id does not match source' });
+        });
+
+    it('starts a duplicated task with no time spent, no finished occurrences and its own waiting date', async () => {
+        const { addTask, duplicateTask } = useTaskStore.getState();
+        const added = await addTask('Call back', { status: 'waiting', waitingSince: '2026-01-05T10:00:00.000Z',
+            timeSpentMinutes: 45, dueDate: '2026-02-10', recurrence: { rule: 'daily', count: 5, completedOccurrences: 2 } });
+        const waitingCopyId = generateUUID();
+        expect(await duplicateTask(added.id!, false, waitingCopyId)).toMatchObject({ success: true, id: waitingCopyId });
+        const nextCopyId = generateUUID();
+        expect(await duplicateTask(added.id!, true, nextCopyId)).toMatchObject({ success: true, id: nextCopyId });
+        const state = useTaskStore.getState();
+        expect(state._tasksById.get(added.id!)).toMatchObject({ timeSpentMinutes: 45,
+            waitingSince: '2026-01-05T10:00:00.000Z', recurrence: { completedOccurrences: 2 } });
+        const waitingCopy = state._tasksById.get(waitingCopyId)!;
+        const nextCopy = state._tasksById.get(nextCopyId)!;
+        expect(waitingCopy).toMatchObject({ status: 'waiting', dueDate: '2026-02-10', recurrence: { rule: 'daily', count: 5 } });
+        expect(waitingCopy.waitingSince).toBe(waitingCopy.createdAt);
+        expect(nextCopy.status).toBe('next');
+        expect(nextCopy.waitingSince).toBeUndefined();
+        for (const copy of [waitingCopy, nextCopy]) {
+            expect(copy.timeSpentMinutes).toBeUndefined();
+            expect((copy.recurrence as Recurrence).completedOccurrences).toBeUndefined();
+        }
+    });
+
+    it.each([
+        { name: 'kept every source value', change: {}, success: true },
+        { name: 'a different time spent', change: { timeSpentMinutes: 10 }, success: false },
+        { name: 'a different waiting date', change: { waitingSince: '2026-01-06T10:00:00.000Z' }, success: false },
+        { name: 'a different finished-occurrence count', change: { completedOccurrences: 1 }, success: false },
+    ] as { name: string; change: Partial<Task> & { completedOccurrences?: number }; success: boolean }[])(
+        'replays a duplicate whose earlier-version copy has $name', async ({ change, success }) => {
+            const { addTask, duplicateTask } = useTaskStore.getState();
+            const added = await addTask('Call back', { status: 'waiting', waitingSince: '2026-01-05T10:00:00.000Z',
+                timeSpentMinutes: 45, pushCount: 3, recurrence: { rule: 'daily', count: 5, completedOccurrences: 2 } });
+            const source = useTaskStore.getState()._tasksById.get(added.id!)!;
+            const copyId = generateUUID();
+            expect(await duplicateTask(added.id!, false, copyId)).toMatchObject({ success: true, id: copyId });
+            const { completedOccurrences = 2, ...fields } = change;
+            const copy = useTaskStore.getState()._tasksById.get(copyId)!;
+            const earlierCopy = { ...copy, pushCount: source.pushCount, timeSpentMinutes: source.timeSpentMinutes,
+                waitingSince: source.waitingSince, recurrence: { ...(copy.recurrence as Recurrence), completedOccurrences }, ...fields };
             const tasks = useTaskStore.getState()._allTasks.map((task) => (task.id === copyId ? earlierCopy : task));
             useTaskStore.setState({ _allTasks: tasks, _tasksById: new Map(tasks.map((task) => [task.id, task])) });
             expect(await duplicateTask(added.id!, false, copyId)).toMatchObject(success

@@ -26,7 +26,7 @@ import {
 } from './board-view-model';
 import { canCompleteNativeBoardTask } from './native-host-contract-task-checklist';
 import { isFilterDateRange, matchesPickerQuery } from './native-host-contract-menu-views';
-import { createProjectOrderReserver, ensureDeviceId, matchesDuplicateSource, nextRevision } from './store-helpers';
+import { createProjectOrderReserver, ensureDeviceId, matchesDuplicateSource, nextRevision, withEarlierDuplicateHistory } from './store-helpers';
 import { boardMoveEffect, boardMoveScope, boardReactivationContainerAllowed, samePreparedTask, buildDuplicateTask, sanitizeRestoredTaskContainerReferences, taskEditValuesEqual } from './store-tasks';
 import { TASK_SYNC_FIELD_SCHEMA } from './task-sync-schema';
 import { boardOrderForDuplicate, projectFocusDateValues } from './task-utils';
@@ -653,7 +653,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
                     ? { ...before, checklist: before.checklist?.map((item) => ({ ...item, isCompleted: false })) } : before;
                 const duplicate = buildDuplicateTask({ sourceTask, copyId: request.requestId, now: after.createdAt, deviceId: after.revBy,
                     projectOrder: after.order, boardOrder: after.boardOrder, generateId: () => ids[index++] });
-                expected = after.pushCount === before.pushCount ? { ...duplicate, pushCount: before.pushCount } : duplicate;
+                expected = withEarlierDuplicateHistory(before, after, duplicate);
                 if (index !== ids.length) return null;
                 result = { changed: true, open: { taskId: after.id, projectId: after.projectId ?? null, tab: 'task' } };
             }

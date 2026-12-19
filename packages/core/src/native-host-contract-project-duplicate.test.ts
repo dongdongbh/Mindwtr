@@ -112,6 +112,32 @@ describe('prepared Project Duplicate', () => {
         expect(env.saves()).toBe(1);
     });
 
+    it('starts copied tasks with no time spent, no waiting date and no finished occurrences, and recovers an earlier journal', async () => {
+        const start = initial();
+        start.tasks.push(task('history', { status: 'waiting', waitingSince: '2026-01-05T10:00:00.000Z', timeSpentMinutes: 45,
+            recurrence: { rule: 'daily', count: 5, completedOccurrences: 2 } }));
+        const env = await open(start);
+        const envelope = env.prepare();
+        const index = envelope.prepared.effect.tasks.findIndex((row) => row.title === 'history');
+        const fresh = envelope.prepared.effect.tasks[index];
+        expect(fresh.status).toBe('next');
+        expect(fresh.timeSpentMinutes).toBeUndefined();
+        expect(fresh.waitingSince).toBeUndefined();
+        expect(fresh.recurrence).not.toHaveProperty('completedOccurrences');
+        const earlier = (row: Partial<Task>) => {
+            const legacy = copy(envelope);
+            legacy.prepared.effect.tasks[index] = { ...fresh, timeSpentMinutes: 45, waitingSince: '2026-01-05T10:00:00.000Z',
+                recurrence: { ...(fresh.recurrence as object), completedOccurrences: 2 } as Task['recurrence'], ...row };
+            return legacy;
+        };
+        const legacy = earlier({});
+        expect(value(env.host.validatePreparedProjectDuplicate(legacy))).toEqual(legacy.prepared.result);
+        expect(env.host.validatePreparedProjectDuplicate(earlier({ timeSpentMinutes: 7 })))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(value(await env.host.commitPreparedProjectDuplicate(legacy))).toEqual(legacy.prepared.result);
+        expect(env.data().tasks.find((row) => row.id === fresh.id)).toMatchObject({ timeSpentMinutes: 45 });
+    });
+
     it('cold exact-after replay reuses one copy and refuses a later source or copy edit', async () => {
         const env = await open();
         const envelope = env.prepare();
