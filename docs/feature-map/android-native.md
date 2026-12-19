@@ -35,11 +35,11 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 ## Task row swipe actions
 
 - Reach: Any task list row.
-- Shortcuts: Swipe right on an open task: Done, Focus (or Remove from focus). Long press Done in that tray to pick a past completion time. Swipe left: Organize, Dates…, Delete. A done task swipes right to Restore to Inbox. A reference task swipes right to Next. Tap the open row to shut the tray.
+- Shortcuts: Swipe right on an open task: Done, Focus (or Remove from focus). A row that shows its star button (Focus and the Daily Review focus step) swipes right to Done only; its star is the Focus action. Long press Done in that tray to pick a past completion time. Swipe left: Organize, Dates…, Delete. A done task swipes right to Restore to Inbox. A reference task swipes right to Next. Tap the open row to shut the tray.
 - Selectors: `swipe-done`, `swipe-focus`, `dates-sheet`, `dates-startTime`, `dates-dueDate`, `dates-save`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/InboxViewModel.kt`, `packages/core/src/native-host-contract-task-swipe.ts`, `packages/core/src/task-row-swipe-actions.ts`
 - Checks: `apps/android-native/scripts/check-swipe-tray-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SwipeTrayTest.kt`, `packages/core/src/native-host-contract-task-swipe.test.ts`
-- Notes: Core builds each tray, the same table RN reads. Each tray button's test tag is `swipe-<action id>` (done, focus, organize, dates, delete, restore, next). Organize opens the status and Move menu. Dates… opens the Task dates sheet; Save writes once. Swipes are off during bulk selection.
+- Notes: Core builds each tray, the same table RN reads. A row that shows its star reads the `<status>:rowStar` tray (`SwipeTrays.of(..., rowShowsFocusStar)`), which has no Focus (SwipeTrayTest). Each tray button's test tag is `swipe-<action id>` (done, focus, organize, dates, delete, restore, next). Organize opens the status and Move menu. Dates… opens the Task dates sheet; Save writes once. Swipes are off during bulk selection.
 
 ## Add to checklist
 

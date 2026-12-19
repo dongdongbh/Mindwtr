@@ -181,7 +181,8 @@ object SwipeTrays {
         return all.keys().asSequence().associateWith { key -> all.getJSONObject(key).let { Tray(side(it, "swipeRight"), side(it, "swipeLeft")) } }
     }
 
-    fun of(status: String, focused: Boolean): Tray? = trays[if (focused) "$status:focused" else status]
+    fun of(status: String, focused: Boolean, rowShowsFocusStar: Boolean): Tray? =
+        trays[listOfNotNull(status, "focused".takeIf { focused }, "rowStar".takeIf { rowShowsFocusStar }).joinToString(":")]
 }
 
 fun loadLabels(runtime: CoreHost) {

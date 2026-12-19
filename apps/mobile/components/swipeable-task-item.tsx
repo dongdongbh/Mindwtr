@@ -342,7 +342,8 @@ function SwipeableTaskItemInner({
         t,
         selectionMode,
         interactionDisabled,
-    }), [interactionDisabled, selectionMode, t, task.isFocusedToday, task.status]);
+        rowShowsFocusStar: canShowFocusToggle,
+    }), [canShowFocusToggle, interactionDisabled, selectionMode, t, task.isFocusedToday, task.status]);
     const [showStatusMenu, setShowStatusMenu] = useState(false);
     const [showDatesSheet, setShowDatesSheet] = useState(false);
     const [showDestinationPicker, setShowDestinationPicker] = useState(false);

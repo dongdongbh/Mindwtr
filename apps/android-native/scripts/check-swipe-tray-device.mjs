@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, button, check, connect, EDGE_SAFE_X, evidenced, fail, hasText, inEditor, Stopped, tab, tabSelected, tagged, taskRow, withDescription } from './device.mjs';
+import { besideRow, box, button, check, connect, EDGE_SAFE_X, evidenced, fail, hasText, inEditor, Stopped, tab, tabSelected, tagged, taskRow, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -189,11 +189,14 @@ try {
 
     await showTab('Focus');
     nodes = await device.reveal(T.focus);
-    await device.revealAction(nodes, T.focus, 'focus');
+    await device.revealAction(nodes, T.focus, 'done');
     nodes = await screen();
-    check(hasText(nodes, en['agenda.removeFromFocus']), '(c) a starred row\'s Focus reads Remove from focus');
+    check(trayButtons(nodes).join(',') === 'done' && !tagged(nodes, 'swipe-focus'),
+        `(c) a Focus row keeps its star button and its swipe right shows only Done (got ${trayButtons(nodes).join(',')})`);
     await shoot('swipe-tray-focused-light');
-    await tap(nodes.find((node) => (node['resource-id'] ?? '').endsWith('swipe-focus')) ?? fail('no Focus button'));
+    await shut(T.focus, 'right');
+    nodes = await screen();
+    await tap(besideRow(nodes, T.focus, en['agenda.removeFromFocus']) ?? fail(`no "${en['agenda.removeFromFocus']}" star beside ${T.focus}`));
     const unfocused = await storedWhen(T.focus, (row) => !row.isFocusedToday);
     check(!unfocused.isFocusedToday && unfocused.status === 'next' && unfocused.rev === focused.rev + 1, `(c) Remove from focus unstarred it in one write`);
     await showTab('Inbox');

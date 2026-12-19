@@ -138,8 +138,12 @@ export function createTaskSwipeMethods(deps: {
             const t = deps.t();
             const trays: Record<string, TaskRowSwipeActions> = {};
             for (const status of STATUSES) {
-                trays[status] = buildTaskRowSwipeActions({ task: { status, isFocusedToday: false }, t });
-                trays[`${status}:focused`] = buildTaskRowSwipeActions({ task: { status, isFocusedToday: true }, t });
+                for (const isFocusedToday of [false, true]) {
+                    for (const rowShowsFocusStar of [false, true]) {
+                        const key = [status, isFocusedToday && 'focused', rowShowsFocusStar && 'rowStar'].filter(Boolean).join(':');
+                        trays[key] = buildTaskRowSwipeActions({ task: { status, isFocusedToday }, t, rowShowsFocusStar });
+                    }
+                }
             }
             return { ok: true, value: { trays } };
         },

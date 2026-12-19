@@ -2963,14 +2963,15 @@ struct TaskCard: View {
         !readOnly && onSelection == nil && !swipeInteractionDisabled && model.taskRowSwipeRowEligible(row, surface: listSurface)
     }
     private var swipeEnabled: Bool { model.taskRowSwipeActionsAdmitted && swipeCandidate }
-    private var swipeActions: CoreObject { swipeCandidate ? model.taskRowSwipeActions(row) : [:] }
+    private var swipeActions: CoreObject { swipeCandidate ? model.taskRowSwipeActions(row, rowShowsFocusStar: focusStarShown) : [:] }
+    private var focusStarShown: Bool { showFocusToggle && meta.flag("canFocus") && !readOnly && !row.flag("readOnly") }
     private var swipeReadIdentity: String { swipeIdentity(context: listSurface.map { model.taskCardListContext($0) } ?? model.taskCardPresentationContext) }
     private var displayedSwipeIdentity: String { swipeIdentity(context: displayedContext) }
     private func swipeIdentity(context: String) -> String {
         NativeTaskRowSwipeRead.identity(context: context, taskID: row.text("id"),
             taskRevision: row.text("taskRevision"), status: row.text("status"), focusedToday: row.flag("isFocusedToday"),
             selectionMode: onSelection != nil, readOnly: readOnly || row.flag("readOnly"), interactionDisabled: swipeInteractionDisabled,
-            languageGeneration: model.taskRowSwipeLanguageGeneration, ready: model.ready)
+            rowShowsFocusStar: focusStarShown, languageGeneration: model.taskRowSwipeLanguageGeneration, ready: model.ready)
     }
     private var statusColor: Color {
         Color(hex: model.theme.object("status").object(palette.dark ? "dark" : "light").object(row.text("status")).text("text"))
@@ -3550,7 +3551,7 @@ struct TaskCard: View {
                     .accessibilityLabel(model.label("taskEdit.recurrenceLabel")).accessibilityValue(recurrence.text("text"))
                     .accessibilityIdentifier("task-recurrence-cue-" + row.text("id"))
             }
-            if showFocusToggle, meta.flag("canFocus"), !readOnly, !row.flag("readOnly") {
+            if focusStarShown {
                 Button {
                     beforeAction?()
                     Task { await model.setTaskFocus(row) }

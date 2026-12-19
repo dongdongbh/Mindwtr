@@ -566,6 +566,47 @@ it('uses the shared rounded star treatment for focused tasks', () => {
   expect(star.props.strokeWidth).toBe(2);
 });
 
+it('drops the swipe Focus only where the row shows its star button', () => {
+  const actionNames = (showFocusToggle: boolean) => {
+    let tree!: renderer.ReactTestRenderer;
+    renderer.act(() => {
+      tree = renderer.create(
+        <SwipeableTaskItem
+          task={{
+            id: 'task-star-tray',
+            title: 'Call the bank',
+            status: 'next',
+            createdAt: '2026-01-01T00:00:00.000Z',
+            updatedAt: '2026-01-01T00:00:00.000Z',
+          } as any}
+          isDark={false}
+          tc={{
+            taskItemBg: '#111111',
+            border: '#222222',
+            text: '#ffffff',
+            secondaryText: '#999999',
+            tint: '#3b82f6',
+            warning: '#f59e0b',
+          } as any}
+          onPress={vi.fn()}
+          onStatusChange={vi.fn()}
+          onDelete={vi.fn()}
+          showFocusToggle={showFocusToggle}
+        />
+      );
+    });
+    const row = tree.root.find((node) => (
+      node.props.accessibilityLabel === 'Call the bank. Status: Next'
+      && Array.isArray(node.props.accessibilityActions)
+    ));
+    return row.props.accessibilityActions.map((action: { name: string }) => action.name);
+  };
+
+  expect(actionNames(true)).toContain('done');
+  expect(actionNames(true)).not.toContain('focus');
+  expect(actionNames(false)).toEqual(expect.arrayContaining(['done', 'focus']));
+});
+
 it('renders the focus star disabled with its reason when the caller blocks it', () => {
   let tree!: renderer.ReactTestRenderer;
   renderer.act(() => {

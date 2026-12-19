@@ -40611,7 +40611,12 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["task-title-row-swipe-ui-inbox"].waitForNonExistence(timeout: 30), "Tray Focus promotes Inbox atomically")
         XCTAssertFalse(app.buttons["task-completion-undo"].exists)
         app.terminate(); app.launch(); focus()
-        reveal("row-swipe-ui-inbox", left: false, action: "focus", scroll: "focus-scroll").tap()
+        _ = reveal("row-swipe-ui-inbox", left: false, action: "done", scroll: "focus-scroll")
+        XCTAssertFalse(app.buttons["task-swipe-focus-row-swipe-ui-inbox"].exists, "A Focus row keeps its star button and has no swipe Focus")
+        app.terminate(); app.launch(); focus()
+        _ = task192Reveal(app, "task-title-row-swipe-ui-inbox", buttons: true, scrollID: "focus-scroll", scans: 60)
+        let rowStar = app.buttons["task-focus-row-swipe-ui-inbox"]
+        boardEnabled(rowStar, timeout: 30); rowStar.tap()
         XCTAssertTrue(app.buttons["task-title-row-swipe-ui-inbox"].waitForExistence(timeout: 30), "Removing Focus preserves Next")
         reveal("row-swipe-ui-inbox", left: true, action: "delete", scroll: "focus-scroll").tap()
         let undo = app.buttons["task-delete-undo"]; boardEnabled(undo, timeout: 30); undo.tap()
@@ -40751,7 +40756,8 @@ extension FoundationUITests {
         }
         func reveal(_ id: String, left: Bool, scroll: String) {
             if scroll == "focus-scroll" { closeLocalTray(id) }
-            let title = row(id, scroll: scroll), actions = left ? ["organize", "dates", "delete"] : ["done", "focus"]
+            let starRow = scroll == "focus-scroll"
+            let title = row(id, scroll: scroll), actions = left ? ["organize", "dates", "delete"] : starRow ? ["done"] : ["done", "focus"]
             for _ in 0..<4 {
                 if left { title.swipeLeft() } else { title.swipeRight() }
                 if button(actions[0], id).waitForExistence(timeout: 2), button(actions[0], id).isHittable { break }
@@ -40768,6 +40774,7 @@ extension FoundationUITests {
                 if let previous { XCTAssertLessThanOrEqual(previous.frame.maxX, value.frame.minX + 1) }
                 previous = value
             }
+            if !left && starRow { XCTAssertFalse(button("focus", id).exists, "A Focus row keeps its star button and has no swipe Focus") }
             XCTAssertTrue(title.exists, "A full swipe release only reveals; submission requires a button tap")
             XCTAssertFalse(app.buttons["task-completion-undo"].exists)
             XCTAssertFalse(app.buttons["task-delete-undo"].exists)

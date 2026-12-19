@@ -3,7 +3,7 @@ import { buildTaskRowSwipeActions } from './task-row-swipe-actions';
 import type { TaskStatus } from './types';
 
 const t = (key: string) => `[${key}]`;
-const ids = (status: TaskStatus, extra: { isFocusedToday?: boolean; selectionMode?: boolean; interactionDisabled?: boolean } = {}) => {
+const ids = (status: TaskStatus, extra: { isFocusedToday?: boolean; selectionMode?: boolean; interactionDisabled?: boolean; rowShowsFocusStar?: boolean } = {}) => {
     const actions = buildTaskRowSwipeActions({ task: { status, isFocusedToday: extra.isFocusedToday }, t, ...extra });
     return { swipeRight: actions.swipeRight.map((action) => action.id), swipeLeft: actions.swipeLeft.map((action) => action.id) };
 };
@@ -25,6 +25,18 @@ describe('buildTaskRowSwipeActions (#1464)', () => {
     it('turns Focus into Remove from focus on a starred task', () => {
         const focus = buildTaskRowSwipeActions({ task: { status: 'next', isFocusedToday: true }, t }).swipeRight[1];
         expect(focus).toMatchObject({ id: 'focus', label: '[agenda.removeFromFocus]', focused: true });
+    });
+
+    it.each(['inbox', 'next', 'waiting', 'someday'] as const)('drops the swipe Focus where the %s row already shows its star button', (status) => {
+        expect(ids(status, { rowShowsFocusStar: true })).toEqual({ swipeRight: ['done'], swipeLeft: ['organize', 'dates', 'delete'] });
+        expect(ids(status, { rowShowsFocusStar: true, isFocusedToday: true }).swipeRight).toEqual(['done']);
+        expect(ids(status, { rowShowsFocusStar: false }).swipeRight).toEqual(['done', 'focus']);
+    });
+
+    it('keeps the single status action of rows without Focus when the row shows a star', () => {
+        expect(ids('done', { rowShowsFocusStar: true })).toEqual(ids('done'));
+        expect(ids('reference', { rowShowsFocusStar: true })).toEqual(ids('reference'));
+        expect(ids('archived', { rowShowsFocusStar: true })).toEqual(ids('archived'));
     });
 
     it('keeps Restore on a done task, with Organize and Delete', () => {

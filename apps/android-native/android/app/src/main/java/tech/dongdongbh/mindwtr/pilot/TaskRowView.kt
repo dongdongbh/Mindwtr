@@ -134,7 +134,8 @@ fun TaskRowItem(
     val canEdit = writable && !busy && failedAction == null
     val selecting = actions?.selecting == true
     val listed = actions?.status
-    val tray = SwipeTrays.of(task.status, task.isFocusedToday)?.takeIf { completable && !selecting }
+    val showStar = star != RowStar.Hidden && meta.canFocus
+    val tray = SwipeTrays.of(task.status, task.isFocusedToday, rowShowsFocusStar = showStar)?.takeIf { completable && !selecting }
     val trayEnabled = { action: TrayAction ->
         when (action.id) {
             "done" -> canComplete
@@ -162,7 +163,6 @@ fun TaskRowItem(
     val currentLongPress by rememberUpdatedState(longPress)
     val shape = RoundedCornerShape(theme.rowRadius)
     val strip = theme.priority(meta.priority)
-    val showStar = star != RowStar.Hidden && meta.canFocus
     val showStatus = status != RowStatus.Hidden && meta.statusControl != null
 
 

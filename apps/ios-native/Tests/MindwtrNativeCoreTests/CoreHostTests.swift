@@ -42788,7 +42788,7 @@ extension CoreHostTests {
         _ = try await core.start()
         var sql = 0, journals = 0
         faults.beforeSQL = { _ in sql += 1 }; faults.journalWrite = { journals += 1 }
-        let input: [String: Any] = ["status": "inbox", "isFocusedToday": true, "selectionMode": false, "interactionDisabled": false]
+        let input: [String: Any] = ["status": "inbox", "isFocusedToday": true, "selectionMode": false, "interactionDisabled": false, "rowShowsFocusStar": false]
         let actions = try object(await core.call("taskRowSwipeActions", argumentsJSON: json([json(input)])))
         XCTAssertEqual(Set(actions.keys), Set(["swipeRight", "swipeLeft"]))
         let right = try XCTUnwrap(actions["swipeRight"] as? [[String: Any]]), left = try XCTUnwrap(actions["swipeLeft"] as? [[String: Any]])
@@ -42800,7 +42800,12 @@ extension CoreHostTests {
         XCTAssertTrue((try XCTUnwrap(selection["swipeRight"] as? [[String: Any]]) + XCTUnwrap(selection["swipeLeft"] as? [[String: Any]])).allSatisfy { ($0["enabled"] as? Bool) == false })
         let disabled = try object(await core.call("taskRowSwipeActions", argumentsJSON: json([json(input.merging(["interactionDisabled": true]) { _, new in new })])))
         XCTAssertEqual((disabled["swipeRight"] as? [Any])?.count, 0); XCTAssertEqual((disabled["swipeLeft"] as? [Any])?.count, 0)
-        for bad in [input.merging(["status": "invalid"]) { _, new in new }, input.merging(["isFocusedToday": 1]) { _, new in new }, input.merging(["extra": true]) { _, new in new }] {
+        let starRow = try object(await core.call("taskRowSwipeActions", argumentsJSON: json([json(input.merging(["rowShowsFocusStar": true]) { _, new in new })])))
+        XCTAssertEqual(try XCTUnwrap(starRow["swipeRight"] as? [[String: Any]]).compactMap { $0["id"] as? String }, ["done"])
+        XCTAssertEqual(try XCTUnwrap(starRow["swipeLeft"] as? [[String: Any]]).compactMap { $0["id"] as? String }, ["organize", "dates", "delete"])
+        var withoutStarFlag = input; withoutStarFlag.removeValue(forKey: "rowShowsFocusStar")
+        for bad in [input.merging(["status": "invalid"]) { _, new in new }, input.merging(["isFocusedToday": 1]) { _, new in new }, input.merging(["extra": true]) { _, new in new },
+                    input.merging(["rowShowsFocusStar": 1]) { _, new in new }, withoutStarFlag] {
             await expectFailure("INVALID_INPUT") { _ = try await core.call("taskRowSwipeActions", argumentsJSON: json([json(bad)])) }
         }
         XCTAssertEqual(sql, 0); XCTAssertEqual(journals, 0)

@@ -49,6 +49,30 @@ describe('native host contract: swipe tray', () => {
         expect(trays.next.swipeLeft.map((a) => a.label)).toEqual(['Organize', 'Dates…', 'Delete']);
     });
 
+    it('gives a row that shows its star button a tray without the swipe Focus', async () => {
+        const host = await openHost({});
+        const { trays } = value(host.getTaskRowSwipeTrays());
+        for (const status of ['inbox', 'next', 'waiting', 'someday']) {
+            for (const key of [`${status}:rowStar`, `${status}:focused:rowStar`]) {
+                expect(trays[key].swipeRight.map((a) => a.id)).toEqual(['done']);
+                expect(trays[key].swipeLeft).toEqual(trays[status].swipeLeft);
+            }
+            expect(trays[status].swipeRight.map((a) => a.id)).toEqual(['done', 'focus']);
+        }
+        for (const status of ['done', 'reference', 'archived']) expect(trays[`${status}:rowStar`]).toEqual(trays[status]);
+    });
+
+    it('reads one iOS row tray without the swipe Focus when the row shows its star button', async () => {
+        const host = await openHost({});
+        const flags = { status: 'next' as const, isFocusedToday: true, selectionMode: false, interactionDisabled: false };
+        expect(value(host.getTaskRowSwipeActions({ ...flags, rowShowsFocusStar: true })).swipeRight.map((a) => a.id)).toEqual(['done']);
+        expect(value(host.getTaskRowSwipeActions({ ...flags, rowShowsFocusStar: false })).swipeRight.map((a) => a.id)).toEqual(['done', 'focus']);
+        const missing = host.getTaskRowSwipeActions(flags as Parameters<typeof host.getTaskRowSwipeActions>[0]);
+        expect(missing.ok ? '' : missing.error.code).toBe('INVALID_INPUT');
+        const wrongType = host.getTaskRowSwipeActions({ ...flags, rowShowsFocusStar: 1 as unknown as boolean });
+        expect(wrongType.ok ? '' : wrongType.error.code).toBe('INVALID_INPUT');
+    });
+
     it('Focus on an Inbox task stars it and makes it Next in one write; a second Focus unstars (RN toggleFocus(true))', async () => {
         const host = await openHost({ tasks: [task('a', 'inbox')] });
         expect(value(await host.setTaskSwipeFocus({ requestId: generateUUID(), taskId: 'a', taskRevision: taskRevisionOf(stored('a')) })))

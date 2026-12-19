@@ -23,6 +23,21 @@ class SwipeTrayTest {
         assertEquals("next", trays.getValue("reference").swipeRight[0].status)
     }
 
+    @Test fun aRowShowingItsStarButtonReadsCoresTrayWithoutSwipeFocus() {
+        fun tray(vararg right: JSONObject) = JSONObject().put("swipeRight", JSONArray().apply { right.forEach { put(it) } })
+            .put("swipeLeft", JSONArray().put(action("delete", "Delete")))
+        val done = action("done", "Done", "done")
+        SwipeTrays.load(JSONObject().put("trays", JSONObject()
+            .put("next", tray(done, action("focus", "Focus", focused = false)))
+            .put("next:focused", tray(done, action("focus", "Remove from focus", focused = true)))
+            .put("next:rowStar", tray(done))
+            .put("next:focused:rowStar", tray(done))))
+        assertEquals(listOf("done", "focus"), SwipeTrays.of("next", focused = false, rowShowsFocusStar = false)?.swipeRight?.map { it.id })
+        assertEquals(listOf("done", "focus"), SwipeTrays.of("next", focused = true, rowShowsFocusStar = false)?.swipeRight?.map { it.id })
+        assertEquals(listOf("done"), SwipeTrays.of("next", focused = false, rowShowsFocusStar = true)?.swipeRight?.map { it.id })
+        assertEquals(listOf("done"), SwipeTrays.of("next", focused = true, rowShowsFocusStar = true)?.swipeRight?.map { it.id })
+    }
+
     @Test fun trayWidthsAreRnsButtonsGapsAndMargin() {
         assertEquals(0, trayWidthDp(0))
         assertEquals(84, trayWidthDp(1))

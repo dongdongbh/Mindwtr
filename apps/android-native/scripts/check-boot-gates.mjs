@@ -915,7 +915,7 @@ for (const [name, text] of Object.entries({ rowUi, model, focusUi, projectsUi, a
 }
 assert.doesNotMatch(code(rowUi), /swipeTarget|archived\.restoreToInbox/);
 assert.doesNotMatch(code(rowUi), /meta\.swipe/, 'the tray is core\'s, not the single meta.swipe action');
-assert.match(rowUi, /val tray = SwipeTrays\.of\(task\.status, task\.isFocusedToday\)\?\.takeIf \{ completable && !selecting \}/);
+assert.match(rowUi, /val showStar = star != RowStar\.Hidden && meta\.canFocus\s+val tray = SwipeTrays\.of\(task\.status, task\.isFocusedToday, rowShowsFocusStar = showStar\)\?\.takeIf \{ completable && !selecting \}/);
 assert.match(source('Labels.kt'), /fun loadLabels\(runtime: CoreHost\) \{\s+Labels\.load\(runtime\.strings\(LABEL_KEYS\)\)\s+runCatching \{ SwipeTrays\.load\(runtime\.swipeTrays\(\)\) \}/);
 assert.match(rowUi, /"done" -> complete\(task\.id, task\.taskRevision, askNext = true\)\s+"focus" -> swipeFocus\(task\)\s+"organize" -> showStatusMenu\(task\)\s+"dates" -> openDates\(task\)\s+"delete" -> actions\?\.delete\?\.invoke\(\) \?: editorMenu\.deleteRow\(task\.id, task\.taskRevision\)\s+else -> action\.status\?\.let \{ target -> listed\?\.invoke\(target\) \?: changeStatus\(task, target\) \}/);
 assert.match(rowUi, /"done" -> canComplete\s+"restore", "next" -> if \(listed != null\) canEdit else writable && !busy && \(failedAction == null \|\| failedAction == statusAction\(task, action\.status\.orEmpty\(\)\)\)\s+else -> canEdit/);

@@ -35,11 +35,12 @@ final class NativeTabSwitchRefreshTests: XCTestCase {
 
     private func swipeIdentity(context: String = "inbox:4:[]", taskID: String = "t1", taskRevision: String = "r1",
                                status: String = "next", focusedToday: Bool = false, selectionMode: Bool = false,
-                               readOnly: Bool = false, interactionDisabled: Bool = false,
+                               readOnly: Bool = false, interactionDisabled: Bool = false, rowShowsFocusStar: Bool = false,
                                languageGeneration: Int = 2, ready: Bool = true) -> String {
         NativeTaskRowSwipeRead.identity(context: context, taskID: taskID, taskRevision: taskRevision, status: status,
                                         focusedToday: focusedToday, selectionMode: selectionMode, readOnly: readOnly,
-                                        interactionDisabled: interactionDisabled, languageGeneration: languageGeneration,
+                                        interactionDisabled: interactionDisabled, rowShowsFocusStar: rowShowsFocusStar,
+                                        languageGeneration: languageGeneration,
                                         ready: ready)
     }
 
@@ -53,7 +54,7 @@ final class NativeTabSwitchRefreshTests: XCTestCase {
             swipeIdentity(context: "inbox:5:[]"), swipeIdentity(context: "focus:4:[]"), swipeIdentity(taskID: "t2"),
             swipeIdentity(taskRevision: "r2"), swipeIdentity(status: "done"), swipeIdentity(focusedToday: true),
             swipeIdentity(selectionMode: true), swipeIdentity(readOnly: true), swipeIdentity(interactionDisabled: true),
-            swipeIdentity(languageGeneration: 3), swipeIdentity(ready: false),
+            swipeIdentity(rowShowsFocusStar: true), swipeIdentity(languageGeneration: 3), swipeIdentity(ready: false),
         ]
         for identity in changed { XCTAssertNotEqual(identity, base) }
         XCTAssertEqual(Set(changed).count, changed.count)

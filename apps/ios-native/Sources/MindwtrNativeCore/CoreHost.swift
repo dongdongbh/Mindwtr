@@ -24464,10 +24464,10 @@ private final class Engine: @unchecked Sendable {
         guard raw.utf8.count <= 4_096, try NativeJSON.hasUniqueObjectKeys(raw),
               referenceTasksMoveJSONIsLossless(try NativeJSON.jsonObject(with: Data(raw.utf8))),
               let request = try NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any],
-              Set(request.keys) == Set(["status", "isFocusedToday", "selectionMode", "interactionDisabled"]),
+              Set(request.keys) == Set(["status", "isFocusedToday", "selectionMode", "interactionDisabled", "rowShowsFocusStar"]),
               let status = request["status"] as? String,
               ["inbox", "next", "waiting", "someday", "reference", "done", "archived"].contains(status),
-              ["isFocusedToday", "selectionMode", "interactionDisabled"].allSatisfy({ isBoolean(request[$0]) }) else {
+              ["isFocusedToday", "selectionMode", "interactionDisabled", "rowShowsFocusStar"].allSatisfy({ isBoolean(request[$0]) }) else {
             throw HostFailure("INVALID_INPUT: Task row swipe actions need exact status and boolean flags")
         }
         return request

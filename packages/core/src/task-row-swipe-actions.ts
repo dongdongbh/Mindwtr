@@ -27,6 +27,7 @@ export type TaskRowSwipeActionsInput = {
     selectionMode?: boolean;
 
     interactionDisabled?: boolean;
+    rowShowsFocusStar?: boolean;
 };
 
 export function buildTaskRowSwipeActions(input: TaskRowSwipeActionsInput): TaskRowSwipeActions {
@@ -45,13 +46,11 @@ export function buildTaskRowSwipeActions(input: TaskRowSwipeActionsInput): TaskR
         case 'waiting':
         case 'someday': {
             const focused = task.isFocusedToday === true;
+            const focus = action('focus', focused
+                ? tFallback(t, 'agenda.removeFromFocus', 'Remove from focus')
+                : tFallback(t, 'digest.focus', 'Focus'), { focused });
             return {
-                swipeRight: [
-                    done,
-                    action('focus', focused
-                        ? tFallback(t, 'agenda.removeFromFocus', 'Remove from focus')
-                        : tFallback(t, 'digest.focus', 'Focus'), { focused }),
-                ],
+                swipeRight: input.rowShowsFocusStar ? [done] : [done, focus],
                 swipeLeft: [organize, action('dates', tFallback(t, 'task.dates', 'Dates…')), remove],
             };
         }

@@ -19748,8 +19748,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard rowSwipeWarm(context), taskRowSwipeActivationCurrent(activation, row: row) else { return }
         await complete(row.text("id"), taskRevision: row.text("taskRevision"))
     }
-    func taskRowSwipeActions(_ row: CoreObject) -> CoreObject {
-        let input = TaskRowSwipeInput(status: row.text("status"), focused: row.flag("isFocusedToday"))
+    func taskRowSwipeActions(_ row: CoreObject, rowShowsFocusStar: Bool) -> CoreObject {
+        let input = TaskRowSwipeInput(status: row.text("status"), focused: row.flag("isFocusedToday"), rowShowsFocusStar: rowShowsFocusStar)
         let sets = taskRowSwipeActionSets
         if let value = sets[input], let stamp = taskRowSwipeActionStamp, taskRowSwipeActionStampCurrent(stamp) { return value }
         taskRowSwipeActionWanted.insert(input)
@@ -19785,7 +19785,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         do {
             let value = try await query("taskRowSwipeActions", [try json(["status": input.status,
-                "isFocusedToday": input.focused, "selectionMode": false, "interactionDisabled": false])], beforeDispatch: current)
+                "isFocusedToday": input.focused, "selectionMode": false, "interactionDisabled": false,
+                "rowShowsFocusStar": input.rowShowsFocusStar])], beforeDispatch: current)
             guard current(), Set(value.keys) == Set(["swipeRight", "swipeLeft"]), try json(value).utf8.count <= 16_384 else { return nil }
             var identities = Set<String>()
             for side in ["swipeRight", "swipeLeft"] {
@@ -50692,6 +50693,7 @@ private struct TaskCardRowKey: Hashable {
 struct TaskRowSwipeInput: Hashable {
     let status: String
     let focused: Bool
+    let rowShowsFocusStar: Bool
 }
 
 extension CoreModel {
