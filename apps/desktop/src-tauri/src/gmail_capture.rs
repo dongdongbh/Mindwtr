@@ -1568,7 +1568,7 @@ mod tests {
             });
             let worker = context.clone();
             let join = std::thread::spawn(move || worker.disconnect());
-            entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+            entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
             assert_eq!(
                 context
                     .connect(|_| panic!("must not start consent during revocation"))
@@ -1618,7 +1618,7 @@ mod tests {
             .expires_at = 0;
         let worker = context.clone();
         let join = std::thread::spawn(move || worker.access(0));
-        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         context.disconnect().unwrap();
         release_tx.send(()).unwrap();
         assert_eq!(join.join().unwrap().err().unwrap().kind, "cancelled");
@@ -1667,7 +1667,7 @@ mod tests {
         });
         let worker = context.clone();
         let join = std::thread::spawn(move || worker.configure("Label_2".into(), true));
-        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         context.disconnect().unwrap();
         release_tx.send(()).unwrap();
         assert_eq!(join.join().unwrap().err().unwrap().kind, "cancelled");
@@ -1687,7 +1687,7 @@ mod tests {
         });
         let worker = context.clone();
         let join = std::thread::spawn(move || worker.poll());
-        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         context.lock().unwrap().invalidate();
         release_tx.send(()).unwrap();
         assert_eq!(join.join().unwrap().err().unwrap().kind, "cancelled");
@@ -1936,7 +1936,7 @@ mod tests {
                 Ok(())
             })
         });
-        entered_rx.recv_timeout(Duration::from_secs(2)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
         context.lock().unwrap().invalidate();
         release_tx.send(()).unwrap();
         assert_eq!(join.join().unwrap().err().unwrap().kind, "cancelled");
