@@ -316,11 +316,11 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Calendar
 
-- Reach: Menu › Calendar (or the quick-access tab). Modes: month, week, day, and schedule. The header has ‹, Today, and ›.
+- Reach: Menu › Calendar (or the quick-access tab). Modes: month, week, day, and schedule. The header has two rows: ‹, the title with a Today pill beside it, and ›; then the Month / Day / Week / Schedule switch and a check-in-circle icon button for Completed (described by its hint, selected when on).
 - Shortcuts: Swipe sideways on the month or day to move one period. Tap the day timeline to open the composer at that time. Link `mindwtr-native-dev:///calendar`.
-- Selectors: `calendar`, `calendar-title`, `calendar-add`, `calendar-composer`, `calendar-composer-query`, `calendar-composer-save`, `calendar-sheet`, `calendar-block`, `calendar-timeline`, `calendar-search`, `calendar-schedule`, `calendar-all-day-more`
+- Selectors: `calendar`, `calendar-title`, `calendar-previous`, `calendar-next`, `calendar-today`, `calendar-mode-` (plus the mode: `month`, `day`, `week`, `schedule`), `calendar-show-completed`, `calendar-add`, `calendar-composer`, `calendar-composer-query`, `calendar-composer-save`, `calendar-sheet`, `calendar-block`, `calendar-timeline`, `calendar-search`, `calendar-schedule`, `calendar-all-day-more`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CalendarScreen.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CalendarModel.kt`
-- Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CalendarVisitTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WeekStartScrollTest.kt`
+- Checks: `apps/android-native/scripts/check-calendar-board-device.mjs`, `apps/android-native/scripts/check-calendar-header-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CalendarVisitTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/WeekStartScrollTest.kt`
 - Notes: The Calendar's place, sheet, and composer draft survive rotation and process death.
 
 ## External calendars

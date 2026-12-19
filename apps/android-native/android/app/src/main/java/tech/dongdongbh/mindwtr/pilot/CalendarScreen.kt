@@ -41,8 +41,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -70,6 +73,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -91,13 +95,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -212,60 +219,84 @@ fun CalendarSheets(model: InboxViewModel) = with(model.menu.calendar) {
 @Composable
 private fun CalendarHeader(model: InboxViewModel, view: JSONObject) {
     val c = LocalTheme.current.colors
-    val header = view.getJSONObject("header")
-    val day = header.getString("titleVariant") == "day"
-    Column(Modifier.fillMaxWidth().background(c.cardBg).edge(c.border, bottom = true)
-        .padding(horizontal = if (day) 12.dp else 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodNavigation(model, header, day)
-        ModeToggle(model, view)
-        ShowCompleted(model, view.getJSONObject("showCompleted"))
+    Column(Modifier.fillMaxWidth().background(c.cardBg).edge(c.border, bottom = true).padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PeriodNavigation(model, view.getJSONObject("header"))
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            ModeToggle(model, view, Modifier.weight(1f, fill = false).widthIn(max = 420.dp))
+            ShowCompleted(model, view.getJSONObject("showCompleted"))
+        }
     }
 }
 
 
 @Composable
-private fun PeriodNavigation(model: InboxViewModel, header: JSONObject, day: Boolean) = with(model.menu) {
+private fun TextStyle.capped(maxScale: Float) = copy(fontSize = fontSize * compactFontFactor(LocalDensity.current.fontScale, maxScale))
+
+
+@Composable
+private fun PeriodNavigation(model: InboxViewModel, header: JSONObject) = with(model.menu) {
     val c = LocalTheme.current.colors
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        header.optJSONObject("previous")?.let { NavArrow(model, "‹", it) }
-        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(header.getString("title"), style = if (day) rnText(16, 800) else rnText(17, 700), color = c.text, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.testTag("calendar-title").semantics { heading() })
+    val titleStyle = rnText(17, 700).capped(1.5f).copy(color = c.text)
+    val pillStyle = rnText(11, 700).capped(1.3f)
+    val measurer = rememberTextMeasurer()
+    Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        header.optJSONObject("previous")?.let { NavArrow(model, "‹", it, "calendar-previous") }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val title = header.getString("title")
             val today = header.getJSONObject("today")
             val label = today.getString("label")
             val todayState = today.getJSONObject("state")
-            Text(label, style = rnText(11, 700), color = c.tint, modifier = Modifier.clip(CircleShape).rnBorder(1.dp, c.border, CircleShape)
-                .clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { if (idle) calendar.go(todayState); idle } }
-                .clickable(enabled = idle) { calendar.go(todayState) }.padding(horizontal = 10.dp, vertical = 3.dp))
+            val spare = constraints.maxWidth - measurer.measure(title, titleStyle, maxLines = 1).size.width - measurer.measure(label, pillStyle, maxLines = 1).size.width
+            val pad = ((with(LocalDensity.current) { spare.toDp() } - 8.dp) / 2).coerceIn(4.dp, 10.dp)
+            Layout({
+                BasicText(title, style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = titleStyle.fontSize * 0.8f, maxFontSize = titleStyle.fontSize, stepSize = 0.2.sp),
+                    modifier = Modifier.testTag("calendar-title").semantics { heading() })
+                Text(label, style = pillStyle, color = c.tint, maxLines = 1, modifier = Modifier.clip(CircleShape).rnBorder(1.dp, c.border, CircleShape).testTag("calendar-today")
+                    .clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { if (idle) calendar.go(todayState); idle } }
+                    .clickable(enabled = idle) { calendar.go(todayState) }.padding(horizontal = pad, vertical = 3.dp))
+            }, Modifier.fillMaxSize()) { (text, button), box ->
+                val gap = 6.dp.roundToPx()
+                val pill = button.measure(Constraints(maxWidth = box.maxWidth))
+                val heading = text.measure(Constraints(maxWidth = (box.maxWidth - pill.width - gap).coerceAtLeast(0)))
+                val x = minOf((box.maxWidth - heading.width) / 2, box.maxWidth - pill.width - gap - heading.width).coerceAtLeast(0)
+                layout(box.maxWidth, box.maxHeight) {
+                    heading.place(x, (box.maxHeight - heading.height) / 2)
+                    pill.place(x + heading.width + gap, (box.maxHeight - pill.height) / 2)
+                }
+            }
         }
-        header.optJSONObject("next")?.let { NavArrow(model, "›", it) }
+        header.optJSONObject("next")?.let { NavArrow(model, "›", it, "calendar-next") }
     }
 }
 
 @Composable
-private fun NavArrow(model: InboxViewModel, glyph: String, target: JSONObject) = with(model.menu) {
+private fun NavArrow(model: InboxViewModel, glyph: String, target: JSONObject, tag: String) = with(model.menu) {
     val label = target.getString("label")
     val state = target.getJSONObject("state")
-    Box(Modifier.heightIn(min = 44.dp).clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { if (idle) calendar.go(state); idle } }
-        .clickable(enabled = idle) { calendar.go(state) }.padding(horizontal = 10.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).testTag(tag).clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { if (idle) calendar.go(state); idle } }
+        .clickable(enabled = idle) { calendar.go(state) }, contentAlignment = Alignment.Center) {
         Text(glyph, style = rnText(26, 700), color = LocalTheme.current.colors.text)
     }
 }
 
 
 @Composable
-private fun ModeToggle(model: InboxViewModel, view: JSONObject) = with(model.menu) {
+private fun ModeToggle(model: InboxViewModel, view: JSONObject, modifier: Modifier) = with(model.menu) {
     val c = LocalTheme.current.colors
+    val segmentStyle = rnText(12, 800).capped(1.3f)
     val shape = RoundedCornerShape(10.dp)
-    Row(Modifier.fillMaxWidth().clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape).padding(2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for (option in view.menuObjects("modes")) {
             val active = option.getBoolean("selected")
             val label = option.getString("label")
             val pick = { if (!active) calendar.mode(option) }
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (active) c.tint else Color.Transparent)
+            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(if (active) c.tint else Color.Transparent).testTag("calendar-mode-${option.getString("mode")}")
                 .clearAndSetSemantics { contentDescription = label; role = Role.Button; selected = active; onClick { if (idle) pick(); idle } }
-                .clickable(enabled = idle) { pick() }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = rnText(12, 800), color = if (active) c.onTint else c.secondaryText, maxLines = 1)
+                .clickable(enabled = idle) { pick() }.padding(horizontal = 2.dp, vertical = 5.dp), contentAlignment = Alignment.Center) {
+                BasicText(label, style = segmentStyle.copy(color = if (active) c.onTint else c.secondaryText), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = segmentStyle.fontSize * 0.8f, maxFontSize = segmentStyle.fontSize, stepSize = 0.2.sp))
             }
         }
     }
@@ -279,11 +310,12 @@ private fun ShowCompleted(model: InboxViewModel, toggle: JSONObject) = with(mode
     val on = toggle.getBoolean("on")
     val shape = RoundedCornerShape(10.dp)
     val hint = toggle.getString("hint")
-    Text(toggle.getString("label"), style = rnText(12, 800), color = if (on) c.tint else c.secondaryText,
-        modifier = Modifier.padding(top = 8.dp).clip(shape).background(if (on) theme.wash(c.tint, 0.14f, 0.24f) else c.inputBg)
-            .rnBorder(1.dp, if (on) c.tint else c.border, shape)
-            .clearAndSetSemantics { contentDescription = hint; role = Role.Button; selected = on; onClick { if (idle) calendar.showCompleted(!on); idle } }
-            .clickable(enabled = idle) { calendar.showCompleted(!on) }.padding(horizontal = 10.dp, vertical = 6.dp))
+    Box(Modifier.heightIn(min = 32.dp).fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).clip(shape).background(if (on) theme.wash(c.tint, 0.14f, 0.24f) else c.inputBg).rnBorder(1.dp, if (on) c.tint else c.border, shape)
+        .testTag("calendar-show-completed")
+        .clearAndSetSemantics { contentDescription = hint; role = Role.Button; selected = on; onClick { if (idle) calendar.showCompleted(!on); idle } }
+        .clickable(enabled = idle) { calendar.showCompleted(!on) }, contentAlignment = Alignment.Center) {
+        Icon(Lucide.CheckCircle2, null, tint = if (on) c.tint else c.secondaryText, modifier = Modifier.size(18.dp))
+    }
 }
 
 
