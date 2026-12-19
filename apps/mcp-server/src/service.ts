@@ -24,6 +24,7 @@ import {
   getProject,
   getSection,
   getPerson,
+  listAllTasks,
   listAreas,
   listPeople,
   listProjects,
@@ -48,6 +49,7 @@ import {
 import { applyLinkAttachmentsWithResult, buildLinkAttachments, type LinkAttachmentInput } from './link-attachments.js';
 import { closeCoreAdapter, runCoreService, type AreaWriteResult } from './core-adapter.js';
 import { normalizeMcpAddTaskInput, normalizeMcpUpdateTaskPatch } from './task-domain.js';
+import type { ReviewSnapshot } from './review-summary.js';
 
 import { listViewSectionsFromSettings, logViewSectionWrite, normalizeViewSectionIds, type ListViewSectionsInput, type ViewSectionEntry } from './view-sections.js';
 
@@ -148,6 +150,11 @@ const createDbAccessor = (options: DbOptions, deps: ServiceDeps) => {
     }
   };
   return { withDb, close };
+};
+
+const readSettings = (db: Awaited<ReturnType<typeof openMindwtrDb>>['db']): AppSettings => {
+  const row = db.prepare('SELECT data FROM settings WHERE id = 1').get<{ data: string }>();
+  return row?.data ? JSON.parse(row.data) : {};
 };
 
 const parseInputStatus = (value: string | undefined): Task['status'] | undefined => {
@@ -323,6 +330,7 @@ export type MindwtrService = {
   getProject: (input: GetProjectInput) => Promise<Project>;
   getSection: (input: GetSectionInput) => Promise<Section>;
   getPerson: (input: GetPersonInput) => Promise<Person>;
+  getReviewSnapshot: () => Promise<ReviewSnapshot>;
   addTask: (input: AddTaskInput) => Promise<Task>;
   updateTask: (input: UpdateTaskInput) => Promise<Task>;
   completeTask: (id: string, controls?: { expectedVersion?: string }) => Promise<Task>;
@@ -371,11 +379,7 @@ export const createService = (
   return {
     listTasks: async (input) => withDb((db) => deps.listTasks(db, input)),
     listProjects: async () => withDb((db) => deps.listProjects(db)),
-    listViewSections: async (input = {}) => withDb((db) => {
-      const row = db.prepare('SELECT data FROM settings WHERE id = 1').get<{ data: string }>();
-      const settings: AppSettings = row?.data ? JSON.parse(row.data) : {};
-      return listViewSectionsFromSettings(settings, input);
-    }),
+    listViewSections: async (input = {}) => withDb((db) => listViewSectionsFromSettings(readSettings(db), input)),
     listSections: async (input = {}) => withDb((db) => deps.listSections(db, input)),
     listAreas: async () => withDb((db) => deps.listAreas(db)),
     listPeople: async (input = {}) => withDb((db) => deps.listPeople(db, input)),
@@ -383,6 +387,12 @@ export const createService = (
     getProject: async (input) => withDb((db) => deps.getProject(db, input)),
     getSection: async (input) => withDb((db) => deps.getSection(db, input)),
     getPerson: async (input) => withDb((db) => deps.getPerson(db, input)),
+    getReviewSnapshot: async () => withDb((db) => ({
+      tasks: listAllTasks(db),
+      projects: deps.listProjects(db),
+      sections: deps.listSections(db),
+      settings: readSettings(db),
+    })),
     addTask: async (input) => {
       const normalized = normalizeMcpAddTaskInput(input, {
         attachmentsMode: 'build',

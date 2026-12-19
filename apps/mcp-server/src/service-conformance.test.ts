@@ -181,7 +181,7 @@ describe('MindwtrService conformance: local SQLite vs cloud REST vs desktop Loca
     };
     const sharedTools = [
       'mindwtr_add_area', 'mindwtr_add_project', 'mindwtr_add_task', 'mindwtr_complete_task',
-      'mindwtr_delete_project', 'mindwtr_delete_task', 'mindwtr_get_project', 'mindwtr_get_task',
+      'mindwtr_delete_project', 'mindwtr_delete_task', 'mindwtr_get_project', 'mindwtr_get_review_summary', 'mindwtr_get_task',
       'mindwtr_list_areas', 'mindwtr_list_people', 'mindwtr_list_projects', 'mindwtr_list_sections',
       'mindwtr_list_tasks', 'mindwtr_update_project', 'mindwtr_update_task',
     ];

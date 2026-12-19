@@ -351,6 +351,19 @@ export const createLocalApiService = (options: LocalApiServiceOptions): LocalApi
       return evaluateMcpTaskListQuery({ tasks, projects }, input, { dueDateCalendar: 'local' });
     },
     listProjects: async () => (await entities<Project>('/projects', 'projects', 'project')).filter((project) => !project.deletedAt).map(normalizeMcpProjectRow),
+    getReviewSnapshot: async () => {
+      const [tasks, projects, sections] = await Promise.all([
+        entities<Task>('/tasks?all=1', 'tasks', 'task'),
+        entities<Project>('/projects', 'projects', 'project'),
+        entities<Section>('/sections', 'sections', 'section'),
+      ]);
+      return {
+        tasks: tasks.map(({ version: _version, ...task }: LocalApiTask) => task),
+        projects: projects.filter((project) => !project.deletedAt).map(normalizeMcpProjectRow),
+        sections: sections.filter((section) => !section.deletedAt),
+        settings: null,
+      };
+    },
     listAreas: async () => sortMcpAreas(await entities<Area>('/areas', 'areas', 'area')),
     getTask: async (input) => {
       parseInput(getEntitySchema, input, 'task');

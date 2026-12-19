@@ -253,13 +253,7 @@ export function listTasks(db: DbClient, input: ListTasksInput): TaskRow[] {
     const projects = listProjects(db) as unknown as CoreProject[];
     const rows = db.prepare(selectSql).all<TaskSqliteRow>(...params).map(mapTaskRow) as unknown as CoreTask[];
     const allTasksForEligibility = input.view
-      ? (() => {
-          const allWhere = buildTaskWhere({ includeDeleted: input.includeDeleted, includeArchived: true });
-          return db
-            .prepare(`SELECT ${selectColumns.join(', ')} FROM tasks${allWhere.sql ? ` WHERE ${allWhere.sql}` : ''}`)
-            .all<TaskSqliteRow>(...allWhere.params)
-            .map(mapTaskRow) as unknown as CoreTask[];
-        })()
+      ? listAllTasks(db, { includeDeleted: input.includeDeleted }) as unknown as CoreTask[]
       : undefined;
     const matched = applyMcpTaskSearchAndView(rows, {
       projects,
@@ -271,6 +265,15 @@ export function listTasks(db: DbClient, input: ListTasksInput): TaskRow[] {
 
   const rows = db.prepare(`${selectSql} LIMIT ? OFFSET ?`).all<TaskSqliteRow>(...params, limit, offset);
   return rows.map(mapTaskRow);
+}
+
+export function listAllTasks(db: DbClient, input: { includeDeleted?: boolean } = {}): TaskRow[] {
+  const { selectColumns } = getTaskColumns(db);
+  const allWhere = buildTaskWhere({ includeDeleted: input.includeDeleted, includeArchived: true });
+  return db
+    .prepare(`SELECT ${selectColumns.join(', ')} FROM tasks${allWhere.sql ? ` WHERE ${allWhere.sql}` : ''}`)
+    .all<TaskSqliteRow>(...allWhere.params)
+    .map(mapTaskRow);
 }
 
 export type GetTaskInput = { id: string; includeDeleted?: boolean };

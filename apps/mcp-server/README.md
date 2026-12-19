@@ -548,6 +548,15 @@ Any MCP-compatible client can work as long as it can launch a **stdio** server w
   - Input: `{ id, includeDeleted? }`
 - `mindwtr_get_task`
   - Input: `{ id, includeDeleted? }`
+- `mindwtr_get_review_summary` — a weekly review digest. Read-only; works in every backend and write scope.
+  - Input: `{ limit? }` (most items per list, 1 to 1000, default 200)
+  - Returns five lists. Each list has `count` (every match) and `items` (capped by `limit`). Each item has `id`, `title` and the date that explains why it is listed.
+  - `completedThisWeek`: tasks completed since `since`, the start of this week by the app's **Week starts on** setting (the Weekly Review recap rule). Items carry `completedAt`.
+  - `overdue`: open tasks due before today (the Daily Review rule). Items carry `dueDate`.
+  - `staleWaiting`: Waiting For tasks not changed for more than 14 days (the Weekly Review stale rule). Items carry `daysStale` and `updatedAt`, the last change the rule measures from.
+  - `projectsWithoutNextAction`: active projects with no available next action and no waiting task (the Weekly Review project rule).
+  - `upcoming`: due dates and start dates from the start of today through the next 6 days (the Weekly Review calendar rule). Items carry `kind` (`due` or `start`) and `date`.
+  - Deleted tasks, projects and sections are left out. Day boundaries use the server's local time zone. Desktop Local API mode cannot read settings, so there `completedThisWeek` starts on the server's system week start (the app default) and the result has a `notes` line that says so.
 - `mindwtr_add_task` **(requires `--write` or `--write=inbox`; see [Inbox-only writes](#inbox-only-writes) for the inbox field list)**
   - Input: `{ title? | quickAdd?, status?, projectId?, sectionId?, viewSectionIds?, areaId?, dueDate?, startTime?, cancelledAt?, reviewAt?, recurrence?, contexts?, tags?, description?, priority?, energyLevel?, assignedTo?, timeEstimate?, taskMode?, relativeStartOffset?, showFutureRecurrence?, pushCount?, checklist?, textDirection?, location?, isFocusedToday?, timeSpentMinutes?, suppressMindwtrReminders?, reminderPolicy?, repeatReminderMinutes?, dueReminderLeadMinutes?, startReminderLeadMinutes?, attachments? }`
 - `mindwtr_update_task` **(requires `--write`)**

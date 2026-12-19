@@ -311,6 +311,15 @@ export const createCloudService = (options: CloudServiceOptions): MindwtrService
         .map(mapPerson);
     },
     getTask: findTask,
+    getReviewSnapshot: async () => {
+      const data = await readData();
+      return {
+        tasks: data.tasks.filter(isLive).map(mapTask),
+        projects: data.projects.filter(isLive).map(normalizeMcpProjectRow),
+        sections: data.sections.filter(isLive).map(mapSection),
+        settings: data.settings,
+      };
+    },
     getProject: findProject,
     getSection: findSection,
     getPerson: findPerson,

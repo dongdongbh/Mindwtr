@@ -57,6 +57,7 @@ import type {
   UpdateTaskInput,
 } from './queries.js';
 import { linkAttachmentsCreateSchema, linkAttachmentsUpdateSchema } from './link-attachments.js';
+import { buildReviewSummary } from './review-summary.js';
 import { buildTaskCreateFieldsShape, buildTaskUpdateFieldsShape, nullableOptional } from './task-field-schemas.js';
 
 export { parseArgs, parseBooleanFlag } from './flags.js';
@@ -558,6 +559,10 @@ const restoreTaskSchema = z.object({
   id: z.string(),
 });
 
+const reviewSummarySchema = z.object({
+  limit: z.number().int().min(1).max(MAX_TASK_LIST_LIMIT).optional().describe('Most items returned in each list; each count still reports every match'),
+});
+
 const listProjectsSchema = z.object({});
 const listAreasSchema = z.object({});
 const listPeopleSchema = z.object({
@@ -889,6 +894,17 @@ export const registerMindwtrTools = (
       const task = await service.getTask({ id: input.id, includeDeleted: input.includeDeleted });
       return taskResponse(task);
     }),
+  );
+
+  server.registerTool(
+    'mindwtr_get_review_summary',
+    {
+      description: "Weekly review digest using the app's Weekly and Daily Review rules: tasks completed since the start of this week (the Week starts on setting), overdue open tasks, Waiting For tasks unchanged for more than 14 days, active projects with no next or waiting step, and due or start dates from today through the next 6 days. Read-only; dates use the server's local time zone.",
+      inputSchema: options.localApi ? reviewSummarySchema.strict() : reviewSummarySchema,
+    },
+    withMcpErrorHandling('mindwtr_get_review_summary', async (input) => (
+      createMcpTextResponse(buildReviewSummary(await service.getReviewSnapshot(), { limit: input.limit }))
+    )),
   );
 
   if (supports('mindwtr_restore_task')) {

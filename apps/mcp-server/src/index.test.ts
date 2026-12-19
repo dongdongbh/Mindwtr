@@ -101,6 +101,7 @@ const createMockService = (): MindwtrService => ({
   getProject: async () => mockProject(),
   getSection: async () => mockSection(),
   getPerson: async () => mockPerson(),
+  getReviewSnapshot: async () => ({ tasks: [], projects: [], sections: [], settings: {} }),
   addTask: async () => mockTask(),
   updateTask: async () => mockTask(),
   completeTask: async () => mockTask(),
@@ -237,7 +238,7 @@ describe('mcp server index', () => {
     const { server, tools } = createMockServer();
     let writes = 0;
     registerMindwtrTools(server, { ...createMockService(), unsupportedTools: LOCAL_API_UNSUPPORTED_TOOLS, addTask: async () => { writes++; return mockTask(); } }, true, { localApi: true });
-    expect(tools.size).toBe(17);
+    expect(tools.size).toBe(18);
     expect(tools.has('mindwtr_list_areas')).toBe(true);
     expect(tools.has('mindwtr_add_area')).toBe(true);
     expect(tools.has('mindwtr_reopen_task')).toBe(true);
@@ -390,7 +391,8 @@ describe('mcp server index', () => {
   test('registers all mindwtr tools', () => {
     const { server, tools } = createMockServer();
     registerMindwtrTools(server, createMockService(), false);
-    expect(tools.size).toBe(28);
+    expect(tools.size).toBe(29);
+    expect(tools.has('mindwtr_get_review_summary')).toBe(true);
     expect(tools.has('mindwtr_list_tasks')).toBe(true);
     expect(tools.has('mindwtr_add_task')).toBe(true);
     expect(tools.has('mindwtr_restore_task')).toBe(true);
