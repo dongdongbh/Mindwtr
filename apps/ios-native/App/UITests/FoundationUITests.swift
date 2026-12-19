@@ -1241,6 +1241,44 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(second.exists)
     }
 
+    private func remindersAutoOn(_ app: XCUIApplication) {
+        task578Choose(app); boardEnabled(app.switches["apple-reminders-auto"])
+        app.switches["apple-reminders-auto"].tap()
+        expectation(for: NSPredicate { _, _ in app.switches["apple-reminders-auto"].value as? String == "1" && app.switches["apple-reminders-auto"].isEnabled }, evaluatedWith: app)
+        waitForExpectations(timeout: 30)
+        app.terminate()
+    }
+
+    private func remindersStartCaptureDelay(_ app: XCUIApplication) -> TimeInterval {
+        app.launchArguments += ["--native-ui-test-visible-busy-probe", "--native-apple-reminders-slow-fetch"]
+        app.launch()
+        let capture = app.buttons["capture-open"], input = app.textViews["capture-input"], probe = app.staticTexts["visible-busy-probe"]
+        var opened: TimeInterval = -1
+        withoutIdleWait(app, reason: "The Reminders read runs for 2 s after start; the idle wait would hide whether capture waits for it.") {
+            XCTAssertTrue(capture.waitForExistence(timeout: 40))
+            let ready = Date().addingTimeInterval(20)
+            while Date() < ready, !(probe.exists && probe.label.hasPrefix("ready=1")) { usleep(50_000) }
+            XCTAssertTrue(probe.label.hasPrefix("ready=1"), "The Inbox is ready before capture is tapped")
+            usleep(300_000)
+            let tapped = Date()
+            capture.tap()
+            if input.waitForExistence(timeout: 15) { opened = Date().timeIntervalSince(tapped) }
+        }
+        return opened
+    }
+
+    func testRemindersImportAtStartLeavesCaptureUsableWhileRemindersAreRead() throws {
+        let app = try task578App("AUTO_SLOW")
+        remindersAutoOn(app)
+        let opened = remindersStartCaptureDelay(app)
+        XCTAssertGreaterThanOrEqual(opened, 0, "Capture opens")
+        XCTAssertLessThan(opened, 3.0, "Capture opens no later than the end of the start-up Reminders import")
+        XCTAssertEqual(app.staticTexts["visible-busy-probe"].label, "ready=1 visible-busy-after-ready=0", "The Reminders import at start never shows the busy state")
+        captureClose(app)
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "task-title-", "Literal @home /due:tomorrow")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "The import still adds the reminders")
+    }
+
     private func task496App(_ suffix: String, largest: Bool = false) throws -> XCUIApplication {
         let library = UUID().uuidString.lowercased()
         continueAfterFailure = false

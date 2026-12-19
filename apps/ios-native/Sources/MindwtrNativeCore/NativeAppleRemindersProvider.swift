@@ -357,6 +357,8 @@ private final class NativeAppleRemindersSystemSDK: NativeAppleRemindersSDK {
 #if DEBUG && targetEnvironment(simulator)
 final class NativeAppleRemindersFixtureSDK: NativeAppleRemindersSDK {
     private var removed = Set<String>()
+    private let fetchDelay: TimeInterval
+    init(fetchDelay: TimeInterval = 0) { self.fetchDelay = fetchDelay }
     func requestPermission(_ completion: @escaping (Result<Void, NativeAppleRemindersError>) -> Void) { completion(.success(())) }
     func lists() throws -> [NativeAppleReminderListDTO] {
         [.init(identity: .init(id: "fixture-capture", sourceID: "fixture-account"), title: "Capture List", color: nil),
@@ -369,7 +371,10 @@ final class NativeAppleRemindersFixtureSDK: NativeAppleRemindersSDK {
             .map { id, title, completed in NativeAppleReminderSDKRow(list: list,
                 source: .init(id: id, title: title, notes: "Native Reminders fixture notes", completed: completed,
                     creationDate: nil, startDate: nil, dueDate: nil, revision: "fixture-1")) }
-        receive { rows }; return UUID()
+        if fetchDelay > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + fetchDelay) { receive { rows } }
+        } else { receive { rows } }
+        return UUID()
     }
     func remove(list: NativeAppleReminderListIdentity, source: NativeAppleReminderSourceDTO, cancellation: NativeAttachmentCancellation) throws {
         try NativeAppleRemindersValidation.removal(source)

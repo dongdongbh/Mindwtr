@@ -2807,10 +2807,10 @@ public final class CoreHost: @unchecked Sendable {
     #endif
     #if DEBUG && os(iOS) && targetEnvironment(simulator)
     #if targetEnvironment(simulator)
-    public func configureIsolatedAppleRemindersFixture(denied: Bool, failPreferenceOnce: Bool) async throws {
+    public func configureIsolatedAppleRemindersFixture(denied: Bool, failPreferenceOnce: Bool, fetchDelay: TimeInterval = 0) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.configureIsolatedAppleRemindersFixture(denied: denied, failPreferenceOnce: failPreferenceOnce) }
+        return try await perform { try $0.configureIsolatedAppleRemindersFixture(denied: denied, failPreferenceOnce: failPreferenceOnce, fetchDelay: fetchDelay) }
     }
     #endif
     public func configureIsolatedCaptureTerminalFailureOnce(pomodoroOnly: Bool = false) async throws {
@@ -32441,14 +32441,14 @@ private final class Engine: @unchecked Sendable {
     }
 
     #if targetEnvironment(simulator)
-    func configureIsolatedAppleRemindersFixture(denied: Bool, failPreferenceOnce: Bool) throws {
+    func configureIsolatedAppleRemindersFixture(denied: Bool, failPreferenceOnce: Bool, fetchDelay: TimeInterval = 0) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, let faults, faults.appleRemindersProviderFactory == nil, faults.configureDeviceStorage == nil,
               databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
               Self.ownedDiscardUUID(identifier) == identifier,
               faults.secretService == "mindwtr.native-keychain.fixture." + identifier else { throw HostFailure("Isolated Reminders fixture is unavailable") }
         faults.appleRemindersProviderFactory = {
-            .init(status: { denied ? .denied : .granted }, sdkFactory: { NativeAppleRemindersFixtureSDK() })
+            .init(status: { denied ? .denied : .granted }, sdkFactory: { NativeAppleRemindersFixtureSDK(fetchDelay: fetchDelay) })
         }
         if failPreferenceOnce {
             var fired = false

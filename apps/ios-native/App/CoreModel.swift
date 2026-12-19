@@ -2445,7 +2445,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if capturePresented { retireReviewAI(); foregroundSyncIntent = nil }
             else if voiceCaptureOwner?.saved != true { retireCaptureVoice() }
-            if !capturePresented && oldValue { Task { [weak self] in self?.admitCapturePreread() } }
+            if !capturePresented && oldValue { Task { [weak self] in self?.admitCapturePreread(); self?.admitRequestedRefresh() } }
         }
     }
     private(set) var areaPickerPresented = false {
@@ -8288,7 +8288,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if arguments.contains("--native-apple-reminders-fixture") {
                         try await host!.configureIsolatedAppleRemindersFixture(
                             denied: arguments.contains("--native-apple-reminders-denied"),
-                            failPreferenceOnce: arguments.contains("--native-apple-reminders-preference-failure-once"))
+                            failPreferenceOnce: arguments.contains("--native-apple-reminders-preference-failure-once"),
+                            fetchDelay: arguments.contains("--native-apple-reminders-slow-fetch") ? 2 : 0)
                     }
                     if arguments.contains("--native-trash-bulk-fixture") || arguments.contains("--native-trash-purge-fixture") {
                         trashBulkFixtureEnabled = true
@@ -12586,7 +12587,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func admitRequestedRefresh() {
         guard refreshRequested, reminderCaptureHandoverOwner == nil,
-              workspaceAdmissionsOpen, ready, !busy, !retryNeeded else { return }
+              workspaceAdmissionsOpen, ready, !busy, !retryNeeded, surfaceRefreshAllowed else { return }
         refreshRequested = false
         Task { await refresh(quiet: !navigationReadPending) }
     }
@@ -14567,13 +14568,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         appleRemindersAutoWaitedForSync = false
         guard ProcessInfo.processInfo.systemUptime - appleRemindersAutoLastRun >= 30 else { return }
         appleRemindersAutoLastRun = ProcessInfo.processInfo.systemUptime
-        let owner = UUID(); appleRemindersAutoOwner = owner; busy = true
+        let owner = UUID(); appleRemindersAutoOwner = owner
         appleRemindersAutoTask = Task { [weak self] in
             guard let self else { return }
             defer {
                 if self.appleRemindersAutoOwner == owner {
                     self.appleRemindersAutoOwner = nil; self.appleRemindersAutoTask = nil
-                    if self.host === currentHost { self.finishOperation() }
+                    if self.host === currentHost, !self.busy { self.finishOperation() }
                 }
             }
             guard self.host === currentHost, self.appleRemindersAutoOwner == owner else { return }
