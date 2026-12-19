@@ -38865,6 +38865,54 @@ extension FoundationUITests {
     private func voiceSettingsClose(_ app: XCUIApplication) {
         for id in ["voice-settings-back", "ai-summary-back", "advanced-back", "settings-back"] { boardTap(app, id) }
     }
+    private func voiceConsentAnswer(_ app: XCUIApplication, agree: Bool, mentioning provider: String? = nil) {
+        let button = app.buttons.matching(identifier: agree ? "voice-settings-consent-agree" : "voice-settings-consent-cancel").firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Turning on a cloud speech provider must ask first")
+        if let provider {
+            XCTAssertTrue(app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", provider)).firstMatch.exists)
+        }
+        button.tap()
+        XCTAssertTrue(button.waitForNonExistence(timeout: 10))
+    }
+    private func voiceSettingValue(_ element: XCUIElement, _ value: String) {
+        expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)
+        waitForExpectations(timeout: 30)
+    }
+    private func voiceSettingsChooseProvider(_ app: XCUIApplication, _ id: String) {
+        boardEnabled(app.buttons["voice-settings-provider"], timeout: 30)
+        app.buttons["voice-settings-provider"].tap()
+        let choice = app.buttons[id]
+        XCTAssertTrue(choice.waitForExistence(timeout: 10)); choice.tap()
+    }
+    func testNativeVoiceSettingsCloudProviderAsksConsent() throws {
+        continueAfterFailure = false
+        let app = try captureCopilotFixtureApp(voice: true); defer { app.terminate() }
+        voiceSettingsOpen(app)
+        let provider = app.buttons["voice-settings-provider"], enabled = app.switches["voice-settings-enabled"]
+        boardEnabled(provider)
+        XCTAssertEqual(provider.value as? String, "Gemini")
+        if enabled.value as? String == "1" { enabled.tap(); voiceSettingValue(enabled, "0") }
+        boardEnabled(enabled, timeout: 30); enabled.tap()
+        voiceConsentAnswer(app, agree: false, mentioning: "Gemini")
+        XCTAssertEqual(enabled.value as? String, "0")
+        boardEnabled(enabled, timeout: 30); enabled.tap()
+        voiceConsentAnswer(app, agree: true, mentioning: "Gemini")
+        voiceSettingValue(enabled, "1")
+
+        voiceSettingsChooseProvider(app, "voice-settings-use-whisper")
+        voiceSettingValue(provider, "On-device (Whisper)")
+        XCTAssertFalse(app.buttons["voice-settings-consent-agree"].exists, "On-device speech must not ask")
+        voiceSettingsChooseProvider(app, "voice-settings-use-openai")
+        voiceConsentAnswer(app, agree: true, mentioning: "OpenAI")
+        voiceSettingValue(provider, "OpenAI")
+        voiceSettingsChooseProvider(app, "voice-settings-use-gemini")
+        voiceConsentAnswer(app, agree: true, mentioning: "Gemini")
+        voiceSettingValue(provider, "Gemini")
+        boardEnabled(enabled, timeout: 30); enabled.tap()
+        voiceSettingValue(enabled, "0")
+        XCTAssertFalse(app.buttons["voice-settings-consent-agree"].exists, "Turning speech off must not ask")
+        voiceSettingsClose(app)
+    }
     func testNativeVoiceSettingsRecordSaveAndAddAnother() throws {
         continueAfterFailure = false
         let app = try captureCopilotFixtureApp(lines: true, voice: true); defer { app.terminate() }
@@ -38872,7 +38920,7 @@ extension FoundationUITests {
         let provider = app.buttons["voice-settings-provider"]; boardEnabled(provider)
         XCTAssertEqual(provider.value as? String, "Gemini")
         let enabled = app.switches["voice-settings-enabled"]
-        if enabled.value as? String != "1" { enabled.tap() }
+        if enabled.value as? String != "1" { enabled.tap(); voiceConsentAnswer(app, agree: true) }
         voiceCredentialStatus(app, "No API key saved")
         print("VOICE_UI_EMPTY_CREDENTIAL_CONFIRMED")
         let credential = app.secureTextFields["voice-settings-credential-input"]

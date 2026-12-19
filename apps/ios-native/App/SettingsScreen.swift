@@ -377,6 +377,8 @@ private struct SpeechSettingsCard: View {
     @State private var credentialDraft = ""
     @State private var endpointDraft = ""
     @State private var endpointEditing = false
+    @State private var consent: VoiceConsent?
+    private struct VoiceConsent: Equatable { let change: NativeVoiceSettingsChange; let provider: NativeVoiceProvider }
     private enum Field: Hashable { case model, language, credential, endpoint }
     @FocusState private var focused: Field?
 
@@ -387,11 +389,11 @@ private struct SpeechSettingsCard: View {
                     heading("settings.speechProvider")
                     Menu {
                         Button(model.label("settings.aiProviderGemini")) {
-                            clearSensitiveDrafts(); dismissKeyboard(); model.saveVoiceSetting(.useGemini)
+                            clearSensitiveDrafts(); dismissKeyboard(); saveAsking(.useGemini, options)
                         }.accessibilityAddTraits(options.provider == .gemini ? .isSelected : [])
                             .accessibilityIdentifier("voice-settings-use-gemini")
                         Button(model.label("settings.aiProviderOpenAI")) {
-                            clearSensitiveDrafts(); dismissKeyboard(); model.saveVoiceSetting(.useOpenAI)
+                            clearSensitiveDrafts(); dismissKeyboard(); saveAsking(.useOpenAI, options)
                         }.accessibilityAddTraits(options.provider == .openai ? .isSelected : [])
                             .accessibilityIdentifier("voice-settings-use-openai")
                         Button(model.label("settings.speechProviderOffline")) {
@@ -409,7 +411,7 @@ private struct SpeechSettingsCard: View {
                         .accessibilityIdentifier("voice-settings-provider")
                     Toggle(model.label("settings.speechEnable"), isOn: Binding(get: { options.enabled }, set: { value in
                         guard options.supported || !value else { return }
-                        dismissKeyboard(); model.saveVoiceSetting(.enabled(value))
+                        dismissKeyboard(); saveAsking(.enabled(value), options)
                     })).tint(palette.tint)
                         .disabled(!model.settingsVoiceCanEdit || (!options.supported && !options.enabled))
                         .accessibilityIdentifier("voice-settings-enabled")
@@ -500,6 +502,27 @@ private struct SpeechSettingsCard: View {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
                 modelDraft = ""; languageDraft = ""; clearSensitiveDrafts(); model.closeVoiceSettings()
             }
+            .alert(model.label("settings.speechEnable"), isPresented: Binding(
+                get: { consent != nil },
+                set: { presented in if !presented { DispatchQueue.main.async { consent = nil } } }
+            )) {
+                Button(model.label("common.cancel"), role: .cancel) { consent = nil }
+                    .accessibilityIdentifier("voice-settings-consent-cancel")
+                Button(model.label("settings.aiConsentAgree")) {
+                    let agreed = consent; consent = nil
+                    if let agreed { model.saveVoiceSetting(agreed.change) }
+                }
+                    .accessibilityIdentifier("voice-settings-consent-agree")
+            } message: {
+                Text(model.label(consent?.provider == .gemini ? "settings.speechGeminiDisclosure" : "settings.speechOpenAIDisclosure"))
+            }
+    }
+    private func saveAsking(_ change: NativeVoiceSettingsChange, _ options: NativeVoiceSettingsOptions) {
+        if let provider = change.cloudConsentProvider(enabled: options.enabled, provider: options.provider) {
+            consent = VoiceConsent(change: change, provider: provider)
+        } else {
+            model.saveVoiceSetting(change)
+        }
     }
     private func modelEditor(_ options: NativeVoiceSettingsOptions) -> some View {
         VStack(alignment: .leading, spacing: 8) {

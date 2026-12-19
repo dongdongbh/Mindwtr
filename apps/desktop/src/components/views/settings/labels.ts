@@ -299,6 +299,8 @@ export const SETTINGS_LABEL_KEYS = [
     'speechProvider',
     'speechProviderOffline',
     'speechProviderParakeet',
+    'speechGeminiDisclosure',
+    'speechOpenAIDisclosure',
     'speechModel',
     'speechBaseUrl',
     'speechBaseUrlHint',

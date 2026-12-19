@@ -3,6 +3,7 @@ import {
     AI_REQUEST_TIMEOUT_OPTIONS,
     formatOpenAIExtraBodyParams,
     parseOpenAIExtraBodyParamsInput,
+    speechConsentFor,
 } from '@mindwtr/core';
 
 import { useEffect, useState } from 'react';
@@ -67,6 +68,8 @@ type Labels = {
     speechProvider: string;
     speechProviderOffline: string;
     speechProviderParakeet: string;
+    speechGeminiDisclosure: string;
+    speechOpenAIDisclosure: string;
     speechModel: string;
     speechBaseUrl: string;
     speechBaseUrlHint: string;
@@ -289,6 +292,22 @@ export function SettingsAiPage({
             if (confirmed) {
                 onUpdateAISettings({ enabled: true });
             }
+        });
+    };
+
+    const confirmSpeechTurnOn = (next: { enabled: boolean; provider: SpeechProvider }, apply: () => void) => {
+        const cloud = speechConsentFor({ enabled: speechEnabled, provider: speechProvider }, next);
+        if (!cloud) {
+            apply();
+            return;
+        }
+        void requestConfirmation({
+            title: t.speechEnable,
+            description: cloud === 'gemini' ? t.speechGeminiDisclosure : t.speechOpenAIDisclosure,
+            confirmLabel: t.aiConsentAgree,
+            cancelLabel: t.aiConsentCancel,
+        }).then((confirmed) => {
+            if (confirmed) apply();
         });
     };
 
@@ -608,7 +627,8 @@ export function SettingsAiPage({
                     <Switch
                         aria-label={t.speechTitle}
                         checked={speechEnabled}
-                        onCheckedChange={(checked) => onUpdateSpeechSettings({ enabled: checked })}
+                        onCheckedChange={(checked) => confirmSpeechTurnOn({ enabled: checked, provider: speechProvider },
+                            () => onUpdateSpeechSettings({ enabled: checked }))}
                     />
                 </div>
 
@@ -617,7 +637,10 @@ export function SettingsAiPage({
                         <SettingRow settingsKey="speechProvider" title={t.speechProvider}>
                             <select
                                 value={speechProvider}
-                                onChange={(e) => onSpeechProviderChange(e.target.value as SpeechProvider)}
+                                onChange={(e) => {
+                                    const provider = e.target.value as SpeechProvider;
+                                    confirmSpeechTurnOn({ enabled: speechEnabled, provider }, () => onSpeechProviderChange(provider));
+                                }}
                                 className="text-sm bg-muted/50 text-foreground border border-border rounded px-2 py-1 hover:bg-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
                             >
                                 <option value="openai">{t.aiProviderOpenAI}</option>

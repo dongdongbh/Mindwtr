@@ -41,6 +41,16 @@ public enum NativeVoiceSettingsChange: Sendable, Equatable {
         case .fieldStrategy(let value): return ["type": "fieldStrategy", "value": value.rawValue]
         }
     }
+    public func cloudConsentProvider(enabled: Bool, provider: NativeVoiceProvider) -> NativeVoiceProvider? {
+        let target: NativeVoiceProvider
+        switch self {
+        case .enabled(true) where !enabled: target = provider
+        case .useOpenAI where enabled && provider != .openai: target = .openai
+        case .useGemini where enabled && provider != .gemini: target = .gemini
+        default: return nil
+        }
+        return target == .openai || target == .gemini ? target : nil
+    }
 }
 public struct NativeVoiceSettingsRequest: Sendable, Equatable {
     let requestId: String

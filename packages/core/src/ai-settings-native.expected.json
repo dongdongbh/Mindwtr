@@ -9811,15 +9811,16 @@
      "▾",
      "Enable speech to text",
      "Speech provider",
-     "Gemini",
+     "OpenAI",
      "OpenAI",
      "Gemini",
      "On-device (Whisper)",
      "Speech model",
-     "gemini-3.8-flash",
-     "▾",
+     "Suggestions",
      "API key",
      "Stored locally on this device. Never synced. Official OpenAI requires a key. Custom OpenAI-compatible endpoints may also require one; leave it blank only if your endpoint allows unauthenticated requests.",
+     "Transcription server URL",
+     "Leave blank for official OpenAI. Set this for a self-hosted OpenAI-compatible transcription server. API key is optional.",
      "Audio language",
      "Use a language name or code, or leave blank to auto-detect.",
      "Processing mode",
@@ -9843,18 +9844,18 @@
      ],
      [
       "OpenAI",
-      false
+      true
      ],
      [
       "Gemini",
-      true
+      false
      ],
      [
       "On-device (Whisper)",
       false
      ],
      [
-      "gemini-3.8-flash|▾",
+      "Suggestions",
       false
      ],
      [
@@ -9883,9 +9884,19 @@
     ],
     "inputs": [
      [
+      null,
+      "gpt-transcribe",
+      false
+     ],
+     [
       "Paste your API key",
-      "",
+      "•••••••••",
       true
+     ],
+     [
+      "http://localhost:8000/v1",
+      "http://stt.local:9000/v1",
+      false
      ],
      [
       "Auto (detect language)",
@@ -9893,29 +9904,20 @@
       false
      ]
     ],
-    "writes": [
-     [
-      "updateSettings",
-      {
-       "ai": {
-        "speechToText": {
-         "enabled": true,
-         "provider": "gemini",
-         "model": "gemini-3.8-flash",
-         "baseUrl": "http://stt.local:9000/v1",
-         "language": "auto",
-         "mode": "smart_parse",
-         "fieldStrategy": "description_only",
-         "offlineModelPath": "<undefined>"
-        }
-       }
-      }
-     ]
-    ],
+    "writes": [],
     "device": [],
     "toasts": [],
     "calls": [],
-    "alerts": [],
+    "alerts": [
+     [
+      "Enable speech to text",
+      "Recordings are sent directly to Gemini for transcription. Mindwtr does not collect them.",
+      [
+       "Cancel",
+       "Agree"
+      ]
+     ]
+    ],
     "hidden": []
    },
    {
@@ -10011,7 +10013,25 @@
       false
      ]
     ],
-    "writes": [],
+    "writes": [
+     [
+      "updateSettings",
+      {
+       "ai": {
+        "speechToText": {
+         "enabled": true,
+         "provider": "gemini",
+         "model": "gemini-3.8-flash",
+         "baseUrl": "http://stt.local:9000/v1",
+         "language": "auto",
+         "mode": "smart_parse",
+         "fieldStrategy": "description_only",
+         "offlineModelPath": "<undefined>"
+        }
+       }
+      }
+     ]
+    ],
     "device": [
      [
       "setSecret",
@@ -10037,7 +10057,9 @@
      ]
     ],
     "alerts": [],
-    "hidden": []
+    "hidden": [
+     "agree speechProvider"
+    ]
    },
    {
     "texts": [
@@ -10785,16 +10807,17 @@
      "▾",
      "Enable speech to text",
      "Speech provider",
-     "OpenAI",
+     "On-device (Whisper)",
      "OpenAI",
      "Gemini",
      "On-device (Whisper)",
      "Speech model",
-     "Suggestions",
-     "API key",
-     "Stored locally on this device. Never synced. Official OpenAI requires a key. Custom OpenAI-compatible endpoints may also require one; leave it blank only if your endpoint allows unauthenticated requests.",
-     "Transcription server URL",
-     "Leave blank for official OpenAI. Set this for a self-hosted OpenAI-compatible transcription server. API key is optional.",
+     "whisper-tiny.en",
+     "▾",
+     "Offline model",
+     "Download once to transcribe fully offline.",
+     "Model not downloaded",
+     "Download",
      "Audio language",
      "Use a language name or code, or leave blank to auto-detect.",
      "Processing mode",
@@ -10818,7 +10841,7 @@
      ],
      [
       "OpenAI",
-      true
+      false
      ],
      [
       "Gemini",
@@ -10826,10 +10849,14 @@
      ],
      [
       "On-device (Whisper)",
+      true
+     ],
+     [
+      "whisper-tiny.en|▾",
       false
      ],
      [
-      "Suggestions",
+      "Download",
       false
      ],
      [
@@ -10858,45 +10885,25 @@
     ],
     "inputs": [
      [
-      null,
-      "gpt-transcribe",
-      false
-     ],
-     [
-      "Paste your API key",
-      "",
-      true
-     ],
-     [
-      "http://localhost:8000/v1",
-      "",
-      false
-     ],
-     [
       "Auto (detect language)",
       "",
       false
      ]
     ],
-    "writes": [
-     [
-      "updateSettings",
-      {
-       "ai": {
-        "speechToText": {
-         "enabled": true,
-         "provider": "openai",
-         "model": "gpt-transcribe",
-         "offlineModelPath": "<undefined>"
-        }
-       }
-      }
-     ]
-    ],
+    "writes": [],
     "device": [],
     "toasts": [],
     "calls": [],
-    "alerts": [],
+    "alerts": [
+     [
+      "Enable speech to text",
+      "Recordings are sent directly to OpenAI or your configured transcription server. In smart mode, the transcript is also sent to OpenAI when an API key is available. Mindwtr does not collect this data.",
+      [
+       "Cancel",
+       "Agree"
+      ]
+     ]
+    ],
     "hidden": []
    },
    {
@@ -11000,6 +11007,19 @@
        "ai": {
         "speechToText": {
          "enabled": true,
+         "provider": "openai",
+         "model": "gpt-transcribe",
+         "offlineModelPath": "<undefined>"
+        }
+       }
+      }
+     ],
+     [
+      "updateSettings",
+      {
+       "ai": {
+        "speechToText": {
+         "enabled": true,
          "provider": "whisper",
          "model": "whisper-tiny",
          "offlineModelPath": "file:///whisper/whisper-tiny.bin"
@@ -11012,7 +11032,9 @@
     "toasts": [],
     "calls": [],
     "alerts": [],
-    "hidden": []
+    "hidden": [
+     "agree speechProvider"
+    ]
    }
   ],
   "foss: the local provider and Whisper only": [

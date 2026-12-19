@@ -9,11 +9,13 @@ import {
     getAIProviderPolicyUrl,
     getFossAIProviderCorrection,
     getFossSpeechCorrection,
+    getSpeechConsentPrompt,
     getSpeechModelListKind,
     needsFossAIProviderReset,
     readAIProviderConsent,
     recordAIProviderConsent,
     resolveAISettingsScreenState,
+    speechConsentFor,
 } from './ai-settings-model';
 import { createSyncSecretVault } from './sync-secret-storage';
 
@@ -151,5 +153,26 @@ describe('speech-to-text model lineup', () => {
         expect(model.GEMINI_STT_MODEL_OPTIONS).toEqual(['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']);
         expect(model.DEFAULT_OPENAI_STT_MODEL).toBe('gpt-transcribe');
         expect(model.OPENAI_STT_MODEL_OPTIONS).toEqual(['gpt-transcribe']);
+    });
+});
+
+
+describe('speech consent', () => {
+    it('asks only when a change turns on speech to a cloud provider that was not already on', () => {
+        expect(speechConsentFor({ enabled: false, provider: 'gemini' }, { enabled: true, provider: 'gemini' })).toBe('gemini');
+        expect(speechConsentFor({ enabled: true, provider: 'whisper' }, { enabled: true, provider: 'openai' })).toBe('openai');
+        expect(speechConsentFor({ enabled: true, provider: 'parakeet' }, { enabled: true, provider: 'gemini' })).toBe('gemini');
+        expect(speechConsentFor({ enabled: true, provider: 'openai' }, { enabled: true, provider: 'openai' })).toBeNull();
+        expect(speechConsentFor({ enabled: false, provider: 'whisper' }, { enabled: false, provider: 'openai' })).toBeNull();
+        expect(speechConsentFor({ enabled: false, provider: 'whisper' }, { enabled: true, provider: 'whisper' })).toBeNull();
+        expect(speechConsentFor({ enabled: true, provider: 'gemini' }, { enabled: true, provider: 'parakeet' })).toBeNull();
+        expect(speechConsentFor({ enabled: true, provider: 'gemini' }, { enabled: false, provider: 'gemini' })).toBeNull();
+    });
+
+    it('says where the recordings go, with the assistant consent buttons', () => {
+        const t = (key: string) => key;
+        expect(getSpeechConsentPrompt('gemini', { t, tr: t })).toEqual({ title: 'settings.speechEnable', message: 'settings.speechGeminiDisclosure',
+            cancel: 'common.cancel', agree: 'settings.aiConsentAgree' });
+        expect(getSpeechConsentPrompt('openai', { t, tr: t }).message).toBe('settings.speechOpenAIDisclosure');
     });
 });

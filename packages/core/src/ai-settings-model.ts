@@ -147,6 +147,25 @@ export function getAIConsentPrompt(provider: AIProviderId, isFossBuild: boolean,
     };
 }
 
+export type CloudSpeechProvider = 'openai' | 'gemini';
+type SpeechTurnOn = { enabled: boolean; provider: NonNullable<NonNullable<NonNullable<AppSettings['ai']>['speechToText']>['provider']> };
+
+
+export function speechConsentFor(before: SpeechTurnOn, after: SpeechTurnOn): CloudSpeechProvider | null {
+    if (!after.enabled || (after.provider !== 'openai' && after.provider !== 'gemini')) return null;
+    return before.enabled && before.provider === after.provider ? null : after.provider;
+}
+
+
+export function getSpeechConsentPrompt(provider: CloudSpeechProvider, { tr }: AISettingsTranslators): AIConsentPrompt {
+    return {
+        title: tr('settings.speechEnable'),
+        message: tr(provider === 'gemini' ? 'settings.speechGeminiDisclosure' : 'settings.speechOpenAIDisclosure'),
+        cancel: tr('common.cancel'),
+        agree: tr('settings.aiConsentAgree'),
+    };
+}
+
 type ConsentStorage = {
     getItem(key: string): Promise<string | null>;
     setItem(key: string, value: string): Promise<void>;
