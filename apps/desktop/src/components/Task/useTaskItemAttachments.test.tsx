@@ -295,6 +295,28 @@ describe('useTaskItemAttachments audio transcription', () => {
 
         expect(useTaskStore.getState()._tasksById.get(stored.id)?.tags).toEqual(['#a', '#remote', '#spoken']);
     });
+
+    it.each([
+        { spoken: 'Garden', projectId: undefined, description: '+Garden' },
+        { spoken: 'house', projectId: 'p-house', description: undefined },
+    ])('joins only an existing project and keeps the unknown spoken name "$spoken" as text', async ({ spoken, projectId, description }) => {
+        const stored = { ...task, tags: [], contexts: [], rev: 1 } as Task;
+        const house = { id: 'p-house', title: 'House', color: '#123456', status: 'active', createdAt: stored.createdAt, updatedAt: stored.updatedAt };
+        act(() => useTaskStore.setState({ _allTasks: [stored], tasks: [stored], _allProjects: [house], projects: [house] } as never));
+        vi.mocked(readFile).mockResolvedValue(new Uint8Array([1]));
+        vi.mocked(resolveSpeechCapture).mockResolvedValueOnce({ ready: true, config: { provider: 'gemini', model: '' } } as never);
+        vi.mocked(processAudioCapture).mockResolvedValueOnce({ transcript: 'Paint the fence', title: 'Paint the fence', projectTitle: spoken } as never);
+        const audio = { id: 'audio-1', kind: 'file', title: 'memo.wav', uri: '/data/mindwtr/audio/memo.wav', mimeType: 'audio/wav', createdAt: stored.createdAt, updatedAt: stored.updatedAt } as Attachment;
+        const { result } = renderHook(() => useTaskItemAttachments({ task: stored, t }));
+        act(() => result.current.openAttachment(audio));
+        await act(async () => { await result.current.retryAudioTranscription(); });
+
+        const saved = useTaskStore.getState()._tasksById.get(stored.id);
+        expect(saved?.title).toBe('Paint the fence');
+        expect(saved?.projectId).toBe(projectId);
+        expect(saved?.description).toBe(description);
+        expect(useTaskStore.getState()._allProjects.map((project) => project.id)).toEqual(['p-house']);
+    });
 });
 
 describe('useTaskItemAttachments resetAttachmentState orphan cleanup', () => {

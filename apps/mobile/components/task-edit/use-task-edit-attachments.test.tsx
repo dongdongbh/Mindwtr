@@ -521,7 +521,6 @@ describe('useTaskEditAttachments transcription ownership', () => {
     });
     speechMocks.buildTaskUpdatesFromSpeechResult.mockReturnValue({
       updates: { title: 'Transcribed title' },
-      suggestedProjectTitle: undefined,
     });
     availabilityMock.ensureAttachmentAvailableDetailed.mockImplementation(async (attachment: Attachment) => ({
       status: 'available',

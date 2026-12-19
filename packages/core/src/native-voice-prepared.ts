@@ -10,13 +10,9 @@ import { validRawTask } from './native-host-contract-task-save';
 import { buildTaskUpdatesFromSpeechResult } from './task-speech';
 import type { SpeechToTaskResult } from './speech-to-task';
 import { NATIVE_VOICE_MAX_AUDIO_BYTES } from './speech-to-task';
-import { buildNewProject } from './store-projects/project-actions';
 import { applyTaskUpdates, createProjectOrderReserver, nextRevision } from './store-helpers';
 import { prepareTaskUpdatesForStore } from './store-tasks';
-import { findSelectableProjectByTitleAndArea } from './project-utils';
 import { isStatusListTaskReadOnly } from './menu-views-model';
-import { DEFAULT_PROJECT_COLOR } from './color-constants';
-import { requestRowId } from './native-request-receipts';
 import { rawReadTaskSnapshot } from './sqlite-raw-snapshot';
 import { sameTaskSqliteRow } from './store-projects/section-actions';
 import { nativeVoiceISO, NATIVE_VOICE_UUID, readNativeVoiceSettingsRequest, nativeVoiceSettingsWitness,
@@ -102,41 +98,24 @@ export function planNativeVoiceSpeechResult(request: NativeVoiceResultRequest, i
     basis: NativeVoiceBasis): { taskAfter: Task; project: Project | null; outcome: 'applied' | 'discarded' } | { outcome: 'empty' | 'skipped' } {
     if (initial.taskId !== request.capture.requestId || taskBefore.id !== initial.taskId || taskBefore.deletedAt || taskBefore.purgedAt
         || taskBefore.status === 'reference' || isStatusListTaskReadOnly(taskBefore, basis.projects)) return { outcome: 'skipped' };
-    const plan = buildTaskUpdatesFromSpeechResult(taskBefore, request.result, basis.settings);
-    if (request.capture.options.audioDestination) {
-        delete plan.updates.projectId;
-        delete plan.updates.areaId;
-        delete plan.updates.sectionId;
-        plan.suggestedProjectTitle = undefined;
-    }
+    const plan = buildTaskUpdatesFromSpeechResult(taskBefore, request.result, basis.settings,
+        { projects: basis.projects, keepDestination: Boolean(request.capture.options.audioDestination) });
     if (taskBefore.title !== initial.titleAtSave) delete plan.updates.title;
-    if (!Object.keys(plan.updates).length && !plan.suggestedProjectTitle) {
+    if (!Object.keys(plan.updates).length) {
         if (!initial.generated || !safeGenerated(request.capture) || !sameTaskSqliteRow(taskBefore, initial.taskAtSave)) return { outcome: 'empty' };
         return { taskAfter: { ...taskBefore, deletedAt: request.at, updatedAt: request.at, rev: nextRevision(taskBefore.rev),
             revBy: basis.settings.deviceId }, project: null, outcome: 'discarded' };
     }
     const deviceId = basis.settings.deviceId; if (!deviceId) throw new Error('Voice result needs the saved capture device');
-    let project: Project | null = null;
-    if (plan.suggestedProjectTitle && !taskBefore.projectId) {
-        const targetAreaId = plan.updates.areaId ?? taskBefore.areaId;
-        const match = findSelectableProjectByTitleAndArea(basis.projects, plan.suggestedProjectTitle, targetAreaId);
-        if (match) plan.updates.projectId = match.id;
-        else {
-            project = buildNewProject({ title: plan.suggestedProjectTitle, color: DEFAULT_PROJECT_COLOR,
-                id: requestRowId(request.requestId, 'speech-project'), initialProps: targetAreaId ? { areaId: targetAreaId } : undefined,
-                existingProjects: basis.projects, existingAreas: basis.areas ?? [], settings: basis.settings, deviceId, now: request.at });
-            plan.updates.projectId = project.id;
-        }
-    }
     const normalized = prepareTaskUpdatesForStore({ task: taskBefore, updates: plan.updates,
-        allProjects: project ? [...basis.projects, project] : basis.projects, allSections: basis.sections, allAreas: basis.areas,
+        allProjects: basis.projects, allSections: basis.sections, allAreas: basis.areas,
         settings: basis.settings, nowMs: Date.parse(request.at),
         projectOrderReserver: createProjectOrderReserver(basis.tasks.map(row => ({ ...row, projectId: row.projectId ?? undefined,
             order: row.order ?? undefined, orderNum: row.orderNum ?? undefined })) as Task[]) });
     if (!normalized.ok) throw new Error('Voice result destination changed');
     const { updatedTask, nextRecurringTask } = applyTaskUpdates(taskBefore, normalized.updates, request.at);
     if (nextRecurringTask) throw new Error('Voice result cannot create a recurrence');
-    return { taskAfter: { ...updatedTask, rev: nextRevision(taskBefore.rev), revBy: deviceId }, project, outcome: 'applied' };
+    return { taskAfter: { ...updatedTask, rev: nextRevision(taskBefore.rev), revBy: deviceId }, project: null, outcome: 'applied' };
 }
 
 export function readNativeVoicePrepared(value: unknown): NativeVoicePrepared | null {

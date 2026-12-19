@@ -146,6 +146,7 @@ describe('native voice capture', () => {
         expect(h.state.projects).toEqual([]);
         expect(h.state.tasks[0]?.projectId).toBeUndefined();
         expect(h.state.tasks[0]?.title).toBe('Keep my destination');
+        expect(h.state.tasks[0]?.description).toBe('+Transcript project');
         expect(diagnostics.some(line => line.context?.releaseCheck === 'v1.3.9/native-capture-destination'
             && line.context.kind === 'audio-transcript' && line.context.outcome === 'preserved')).toBe(true);
     });
@@ -172,7 +173,9 @@ describe('native voice capture', () => {
         expect(task.title).toBe('Buy milk');
 
         expect(task.tags).toEqual(expect.arrayContaining(['#synced', '#later', '#errand']));
-        expect(task.projectId).toBe('p-Errands');
+        expect(task.projectId).toBeUndefined();
+        expect(task.description).toBe('+Errands');
+        expect(h.state.projects).toEqual([]);
 
         expect(h.deleted).toEqual([`${DOCS}voice-captures/rec-1.m4a`]);
         expect(h.lines.map((line) => `${line.kind}:${line.outcome}`)).toEqual(['capture:saved', 'transcribe:applied']);

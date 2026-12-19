@@ -1,6 +1,6 @@
 import { isUpNoteHref, showExternalLinkFailure } from '../../lib/external-link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Attachment, DEFAULT_PROJECT_COLOR, areDraftAttachmentsDirty, buildTaskUpdatesFromSpeechResult, enrichAttachmentLinkTitle, findLiveAttachmentResourceReferences, findSelectableProjectByTitleAndArea, generateUUID, getBareHttpUrl, isAttachmentLocalResourceReferenced, isSandboxMode, normalizeAttachmentCleanupUri, normalizeLinkAttachmentInput, parseAttachmentLinkBatch, planAttachmentDraftSettlement, translateWithFallback, updateTaskFromLatest, useTaskStore, type Task } from '@mindwtr/core';
+import { Attachment, areDraftAttachmentsDirty, buildTaskUpdatesFromSpeechResult, enrichAttachmentLinkTitle, findLiveAttachmentResourceReferences, generateUUID, getBareHttpUrl, isAttachmentLocalResourceReferenced, isSandboxMode, normalizeAttachmentCleanupUri, normalizeLinkAttachmentInput, parseAttachmentLinkBatch, planAttachmentDraftSettlement, translateWithFallback, updateTaskFromLatest, useTaskStore, type Task } from '@mindwtr/core';
 import { dataDir } from '@tauri-apps/api/path';
 import { BaseDirectory, readFile, readTextFile } from '@tauri-apps/plugin-fs';
 import { importDroppedFileAttachment, importPickedFileAttachment, pickFolderLinkAttachment } from '../../lib/attachment-import';
@@ -265,12 +265,7 @@ export function useTaskItemAttachments({ task, t }: UseTaskItemAttachmentsProps)
         setAudioTranscribing(true);
         setAudioTranscriptionError(null);
         try {
-            const {
-                tasks: currentTasks,
-                projects: currentProjects,
-                addProject: addProjectNow,
-                settings: currentSettings,
-            } = useTaskStore.getState();
+            const { tasks: currentTasks, settings: currentSettings } = useTaskStore.getState();
             const existing = currentTasks.find((item) => item.id === task.id);
             if (!existing) {
                 throw new Error(resolveText('attachments.transcriptionFailed', 'Transcription failed. Please try again.'));
@@ -299,31 +294,10 @@ export function useTaskItemAttachments({ task, t }: UseTaskItemAttachmentsProps)
                 },
             );
 
-            const { updates, suggestedProjectTitle } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings);
-            if (suggestedProjectTitle && !existing.projectId) {
-                const targetAreaId = updates.areaId ?? existing.areaId;
-                const match = findSelectableProjectByTitleAndArea(currentProjects, suggestedProjectTitle, targetAreaId);
-                if (match) {
-                    updates.projectId = match.id;
-                } else {
-                    const created = await addProjectNow(
-                        suggestedProjectTitle,
-                        DEFAULT_PROJECT_COLOR,
-                        targetAreaId ? { areaId: targetAreaId } : undefined
-                    );
-                    if (!created) {
-                        throw new Error(resolveText('attachments.transcriptionFailed', 'Transcription failed. Please try again.'));
-                    }
-                    updates.projectId = created.id;
-                }
-            }
-
-
-            const projectId = updates.projectId;
             await updateTaskFromLatest(task.id, (latest) => {
-                const { updates: latestUpdates } = buildTaskUpdatesFromSpeechResult(latest, result, currentSettings);
-                if (projectId && !latest.projectId) latestUpdates.projectId = projectId;
-                return Object.keys(latestUpdates).length > 0 ? latestUpdates : null;
+                const { updates } = buildTaskUpdatesFromSpeechResult(latest, result, currentSettings,
+                    { projects: useTaskStore.getState().projects });
+                return Object.keys(updates).length > 0 ? updates : null;
             });
             closeAudio();
         } catch (error) {

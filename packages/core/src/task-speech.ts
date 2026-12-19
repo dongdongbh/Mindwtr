@@ -3,7 +3,8 @@
 
 import { hasTimeComponent, safeParseDate } from './date';
 import { formatLocalDate } from './import-source-reader';
-import type { AppData, Task } from './types';
+import { findSelectableProjectByTitleAndArea } from './project-utils';
+import type { AppData, Project, Task } from './types';
 
 export type SpeechResultLike = {
     transcript?: string | null;
@@ -18,7 +19,11 @@ export type SpeechResultLike = {
 
 export type SpeechUpdatePlan = {
     updates: Partial<Task>;
-    suggestedProjectTitle?: string;
+};
+
+export type SpeechProjectChoices = {
+    projects: readonly Project[];
+    keepDestination?: boolean;
 };
 
 const normalizeSpeechTranscriptForTask = (transcript: string | null | undefined): string | undefined => {
@@ -56,10 +61,34 @@ const normalizeSpeechTranscriptForTask = (transcript: string | null | undefined)
     return trimmed;
 };
 
+const spokenProjectLine = (title: string) => `+${title}`;
+
+function placeSpokenProject(
+    updates: Partial<Task>,
+    existing: Pick<Task, 'description' | 'projectId' | 'areaId'>,
+    spokenTitle: string,
+    choices: SpeechProjectChoices,
+): void {
+    const current = existing.projectId ? choices.projects.find((project) => project.id === existing.projectId) : undefined;
+    if (current && current.title.trim().toLowerCase() === spokenTitle.toLowerCase()) return;
+    if (!existing.projectId && !choices.keepDestination) {
+        const match = findSelectableProjectByTitleAndArea(choices.projects, spokenTitle, existing.areaId);
+        if (match) {
+            updates.projectId = match.id;
+            return;
+        }
+    }
+    const line = spokenProjectLine(spokenTitle);
+    const description = ('description' in updates ? updates.description : existing.description) ?? '';
+    if (description.split('\n').some((entry) => entry.trim() === line)) return;
+    updates.description = description.trim() ? `${description.trimEnd()}\n\n${line}` : line;
+}
+
 export function buildTaskUpdatesFromSpeechResult(
-    existing: Pick<Task, 'title' | 'description' | 'dueDate' | 'startTime' | 'tags' | 'contexts' | 'projectId'>,
+    existing: Pick<Task, 'title' | 'description' | 'dueDate' | 'startTime' | 'tags' | 'contexts' | 'projectId' | 'areaId'>,
     result: SpeechResultLike,
-    settings?: AppData['settings'],
+    settings: AppData['settings'] | undefined,
+    choices: SpeechProjectChoices,
 ): SpeechUpdatePlan {
     const updates: Partial<Task> = {};
     const mode = settings?.ai?.speechToText?.mode ?? 'smart_parse';
@@ -134,12 +163,8 @@ export function buildTaskUpdatesFromSpeechResult(
         updates.contexts = Array.from(new Set([...(existing.contexts ?? []), ...nextContexts]));
     }
 
-    const suggestedProjectTitle = result.projectTitle && !existing.projectId
-        ? result.projectTitle.trim()
-        : '';
+    const spokenProject = result.projectTitle?.trim();
+    if (spokenProject) placeSpokenProject(updates, existing, spokenProject, choices);
 
-    return {
-        updates,
-        suggestedProjectTitle: suggestedProjectTitle || undefined,
-    };
+    return { updates };
 }

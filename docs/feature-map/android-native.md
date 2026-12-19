@@ -123,6 +123,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CaptureVoice.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/VoiceRecorder.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostVoice.kt`, `apps/android-native/bundle/host-voice.ts`
 - Checks: `apps/android-native/scripts/check-voice-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CaptureVoiceTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/VoiceRecorderTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/HostVoiceTest.kt`
 - Notes: Closing the popup while recording saves nothing and leaves no file. A refused microphone permission shows an alert and records nothing.
+- Notes: Smart parse never creates a project: a spoken project name joins an existing active project only when the task has no project and no destination was chosen; any other spoken project name is added to the description as `+Name`, and the task gets no project (`buildTaskUpdatesFromSpeechResult` in `packages/core/src/task-speech.ts`).
 
 ## Local Whisper
 

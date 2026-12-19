@@ -93,6 +93,7 @@ Source: `apps/mobile`. Routes live in `apps/mobile/app` (expo-router). Labels be
 - Code: `apps/mobile/components/use-quick-capture-audio.ts`, `apps/mobile/lib/speech-to-text.ts`, `apps/mobile/lib/whisper-model-store.ts`
 - Checks: `apps/mobile/components/use-quick-capture-audio.test.tsx`, `apps/mobile/lib/speech-to-text.test.ts`
 - Notes: Transcription runs only when Settings › Advanced › AI assistant › Enable speech to text is on. The provider is local Whisper or a cloud provider. The recording can also be kept as an audio attachment.
+- Notes: Smart parse never creates a project: a spoken project name joins an existing active project only when the task has no project and no destination was chosen; any other spoken project name is added to the description as `+Name`, and the task gets no project (`buildTaskUpdatesFromSpeechResult` in `packages/core/src/task-speech.ts`).
 
 ## Queued Android capture
 

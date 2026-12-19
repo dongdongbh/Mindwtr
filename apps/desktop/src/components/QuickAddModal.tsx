@@ -460,16 +460,15 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
     const applySpeechResult = useCallback(async (taskId: string, result: SpeechToTextResult): Promise<boolean> => {
         const {
             tasks: currentTasks,
+            projects: currentProjects,
             updateTask: updateTaskNow,
             settings: currentSettings,
         } = useTaskStore.getState();
         const existing = currentTasks.find((task) => task.id === taskId);
         if (!existing) return false;
 
-        const { updates } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings);
-        delete updates.projectId;
-        delete updates.areaId;
-        delete updates.sectionId;
+        const { updates } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings,
+            { projects: currentProjects, keepDestination: true });
         if (!Object.keys(updates).length) return false;
         const applied = await updateTaskNow(taskId, updates);
         return applied?.success !== false;

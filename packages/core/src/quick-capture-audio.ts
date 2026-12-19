@@ -1,8 +1,6 @@
 import type { AudioCaptureMode, AudioFieldStrategy } from './ai/types';
 import { DEFAULT_GEMINI_STT_MODEL, DEFAULT_OPENAI_STT_MODEL } from './ai-settings-model';
-import { DEFAULT_PROJECT_COLOR } from './color-constants';
 import { safeFormatDate } from './date';
-import { findSelectableProjectByTitleAndArea } from './project-utils';
 import {
     resolveOpenAIParseModel,
     runRemoteSpeechToTaskCapture,
@@ -14,7 +12,7 @@ import {
 import { runStoreCommand } from './store-write-gate';
 import { buildTaskUpdatesFromSpeechResult } from './task-speech';
 import type { TaskStore } from './store-types';
-import type { AppSettings, Attachment, SpeechToTextSettings, Task } from './types';
+import type { AppSettings, Attachment, Project, SpeechToTextSettings, Task } from './types';
 import { generateUUID } from './uuid';
 
 
@@ -243,7 +241,7 @@ export const buildQuickCaptureAudioAttachment = (input: {
 
 
 export type QuickCaptureAudioStore = {
-    getState: () => Pick<TaskStore, 'tasks' | 'projects' | 'settings' | 'addProject' | 'updateTask' | 'deleteTask'>;
+    getState: () => Pick<TaskStore, 'tasks' | 'projects' | 'settings' | 'updateTask' | 'deleteTask'>;
 };
 
 export type SpeechApplyResult = 'applied' | 'empty' | 'skipped';
@@ -259,49 +257,20 @@ export async function applySpeechResult(
     const existing = currentTasks.find((task) => task.id === taskId);
     if (!existing) return 'skipped';
 
-    const speechPlan = (task: Task, settings: AppSettings) => {
-        const plan = buildTaskUpdatesFromSpeechResult(task, result, settings);
-        if (options.preserveDestination) {
-            delete plan.updates.projectId;
-            delete plan.updates.areaId;
-            delete plan.updates.sectionId;
-            plan.suggestedProjectTitle = undefined;
-        }
-        return plan;
-    };
-    const { updates, suggestedProjectTitle } = speechPlan(existing, currentSettings);
-    if (!Object.keys(updates).length && !suggestedProjectTitle) return 'empty';
-    let outcome: SpeechApplyResult = 'applied';
+    const speechUpdates = (task: Task, settings: AppSettings, projects: readonly Project[]) => buildTaskUpdatesFromSpeechResult(
+        task, result, settings, { projects, keepDestination: options.preserveDestination }).updates;
+    if (!Object.keys(speechUpdates(existing, currentSettings, store.getState().projects)).length) return 'empty';
 
 
     await runStoreCommand(async () => {
         const state = store.getState();
         const latest = state.tasks.find((task) => task.id === taskId);
         if (!latest) return;
-        const plan = speechPlan(latest, state.settings);
-        const rebuilt = plan.updates;
+        const rebuilt = speechUpdates(latest, state.settings, state.projects);
         if (options.titleAtSave !== undefined && latest.title !== options.titleAtSave) delete rebuilt.title;
-        if (plan.suggestedProjectTitle && !latest.projectId) {
-            const targetAreaId = rebuilt.areaId ?? latest.areaId;
-            const match = findSelectableProjectByTitleAndArea(state.projects, plan.suggestedProjectTitle, targetAreaId);
-            if (match) {
-                rebuilt.projectId = match.id;
-            } else {
-                const created = await state.addProject(
-                    plan.suggestedProjectTitle,
-                    DEFAULT_PROJECT_COLOR,
-                    targetAreaId ? { areaId: targetAreaId } : undefined
-                );
-                if (!created) {
-                    outcome = 'skipped';
-                    return;
-                }
-                rebuilt.projectId = created.id;
-            }
-        }
         if (Object.keys(rebuilt).length) await state.updateTask(taskId, rebuilt);
     });
-    return outcome;
+    return 'applied';
 }
 
 

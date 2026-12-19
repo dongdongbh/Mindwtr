@@ -186,13 +186,16 @@ describe('quick-capture audio rules', () => {
         expect(state.tasks[0]?.areaId).toBe('admitted-area');
         expect(state.tasks[0]?.projectId).toBeUndefined();
         expect(state.tasks[0]?.title).toBe('Paint');
+        expect(state.tasks[0]?.description).toBe('+Garage');
     });
 
-    it('makes the suggested project when none matches, skips a task that is gone, and reports an empty result', async () => {
+    it('makes no project when none matches and keeps the spoken name as text, skips a task that is gone, and reports an empty result', async () => {
         const { state, store } = fakeStore([task()]);
         await expect(applySpeechResult('t1', { transcript: 'Paint', title: 'Paint', projectTitle: 'Garage' }, store)).resolves.toBe('applied');
-        expect(state.addProject).toHaveBeenCalledWith('Garage', expect.any(String), undefined);
-        expect(state.tasks[0]?.projectId).toBe('p-Garage');
+        expect(state.addProject).not.toHaveBeenCalled();
+        expect(state.projects).toEqual([]);
+        expect(state.tasks[0]?.projectId).toBeUndefined();
+        expect(state.tasks[0]?.description).toBe('+Garage');
         await expect(applySpeechResult('gone', { transcript: 'x', title: 'x' }, store)).resolves.toBe('skipped');
         const empty = fakeStore([task()]);
         await expect(applySpeechResult('t1', { transcript: '   ' }, empty.store)).resolves.toBe('empty');
@@ -249,6 +252,7 @@ describe('a late transcript on the task as stored', () => {
         expect(state.addProject).not.toHaveBeenCalled();
         expect(state.tasks[0]?.projectId).toBe('p-synced');
         expect(state.tasks[0]?.title).toBe('Paint');
+        expect(state.tasks[0]?.description).toBe('+Garage');
     });
 
     it('keeps a title the user typed after the save, and still applies the rest', async () => {

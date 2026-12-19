@@ -1,10 +1,8 @@
 import React from 'react';
 import { Alert, Platform } from 'react-native';
 import {
-    DEFAULT_PROJECT_COLOR,
     addPickedAttachment,
     buildTaskUpdatesFromSpeechResult,
-    findSelectableProjectByTitleAndArea,
     findTaskDraftAttachmentForIdentity,
     formatTaskTokenInput,
     generateUUID,
@@ -499,27 +497,8 @@ export function useTaskEditAttachments({
             existing = currentMutableTask();
             if (!existing) return;
 
-            const { updates, suggestedProjectTitle } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings);
-            if (suggestedProjectTitle && !existing.projectId) {
-                const currentState = useTaskStore.getState();
-                const targetAreaId = updates.areaId ?? existing.areaId;
-                const match = findSelectableProjectByTitleAndArea(currentState.projects, suggestedProjectTitle, targetAreaId);
-                if (match) {
-                    updates.projectId = match.id;
-                } else {
-                    if (!currentMutableTask()) return;
-                    const created = await currentState.addProject(
-                        suggestedProjectTitle,
-                        DEFAULT_PROJECT_COLOR,
-                        targetAreaId ? { areaId: targetAreaId } : undefined
-                    );
-                    if (!currentMutableTask()) return;
-                    if (!created) {
-                        throw new Error(resolveText('attachments.transcriptionFailed', 'Transcription failed. Please try again.'));
-                    }
-                    updates.projectId = created.id;
-                }
-            }
+            const { updates } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings,
+                { projects: useTaskStore.getState().projects });
 
             if (Object.keys(updates).length > 0) {
                 if (!currentMutableTask()) return;
