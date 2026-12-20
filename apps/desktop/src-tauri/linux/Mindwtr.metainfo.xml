@@ -88,6 +88,25 @@
   <url type="bugtracker">https://github.com/dongdongbh/Mindwtr/issues</url>
   <url type="vcs-browser">https://github.com/dongdongbh/Mindwtr</url>
   <releases>
+    <release version="1.4.1-rc.1" date="2026-12-20">
+      <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.1-rc.1</url>
+      <description>
+        <p>Mindwtr 1.4.1-rc.1 brings a side editor pane, keyboard selection and an Eisenhower matrix for Linux testers.</p>
+        <p xml:lang="de">Mindwtr 1.4.1-rc.1 bringt einen seitlichen Editorbereich, Auswahl per Tastatur und eine Eisenhower-Matrix für Linux-Testende.</p>
+        <ul>
+          <li>Edit a task in a pane beside the list on a wide window, and keep formatting and pictures when you paste from an email or web page.</li>
+          <li xml:lang="de">Eine Aufgabe in einem breiten Fenster in einem Bereich neben der Liste bearbeiten und beim Einfügen aus einer E-Mail oder Webseite Formatierung und Bilder behalten.</li>
+          <li>Select tasks from the keyboard, redo an undone change, and move tasks up and down.</li>
+          <li xml:lang="de">Aufgaben per Tastatur auswählen, eine rückgängig gemachte Änderung wiederholen und Aufgaben nach oben und unten verschieben.</li>
+          <li>Sort priorities into Eisenhower quadrants, limit repeats to chosen months, and hide done checklist items.</li>
+          <li xml:lang="de">Prioritäten in Eisenhower-Quadranten ordnen, Wiederholungen auf ausgewählte Monate beschränken und erledigte Checklistenpunkte ausblenden.</li>
+          <li>Keep changes from MCP and the Local API during a sync, and finish an interrupted sync encryption upgrade.</li>
+          <li xml:lang="de">Änderungen aus MCP und der lokalen API während eines Syncs behalten und ein unterbrochenes Upgrade der Sync-Verschlüsselung abschließen.</li>
+          <li>Download the Parakeet speech model again, and retry the Flatpak Secret portal after a timeout at login.</li>
+          <li xml:lang="de">Das Parakeet-Sprachmodell wieder herunterladen und das Flatpak-Secret-Portal nach einer Zeitüberschreitung bei der Anmeldung erneut abfragen.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.4.0" date="2026-12-13">
       <url type="details">https://github.com/dongdongbh/Mindwtr/releases/tag/v1.4.0</url>
       <description>

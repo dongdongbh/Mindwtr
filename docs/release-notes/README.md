@@ -5,6 +5,7 @@ Versioned notes for desktop/mobile/core/cloud releases live in this folder.
 ## Versions
 
 - [Unreleased](./unreleased.md)
+- [1.4.1-rc.1](./1.4.1-rc.1.md)
 - [1.4.0](./1.4.0.md)
 - [1.4.0-rc.2](./1.4.0-rc.2.md)
 - [1.4.0-rc.1](./1.4.0-rc.1.md)
