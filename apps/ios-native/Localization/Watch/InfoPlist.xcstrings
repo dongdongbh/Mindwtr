@@ -4,6 +4,12 @@
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr records a short voice capture that your iPhone transcribes into an Inbox task."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",

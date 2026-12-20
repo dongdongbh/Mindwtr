@@ -295,8 +295,9 @@ function renderCatalog(catalog: Catalog, translations: ReadonlyMap<string, Dicti
         const [catalogKey, coreKey] = entry;
         checkEnglish(catalog, entry);
         if (catalogKey in strings) throw new Error(`os-strings: ${catalog.path} lists "${catalogKey}" twice`);
-        const localizations: Record<string, unknown> = isExplicitKey(catalogKey)
-            ? { en: { stringUnit: { state: 'translated', value: toAppleFormat(entry, englishOf(coreKey)) } } }
+        const english = toAppleFormat(entry, englishOf(coreKey));
+        const localizations: Record<string, unknown> = isExplicitKey(catalogKey) || (catalog.kind === 'infoPlist' && english !== catalogKey)
+            ? { en: { stringUnit: { state: 'translated', value: english } } }
             : {};
         for (const [locale, dictionary] of [...translations].sort(([a], [b]) => (a < b ? -1 : 1))) {
             const translated = dictionary[coreKey];

@@ -570,6 +570,12 @@
     "NSCalendarsFullAccessUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr needs calendar access to show your events alongside tasks."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
@@ -713,6 +719,12 @@
     "NSCalendarsUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr needs calendar access to show your events alongside tasks."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
@@ -856,6 +868,12 @@
     "NSFaceIDUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr uses Face ID to unlock the app when app lock is enabled."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
@@ -999,6 +1017,12 @@
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr uses the microphone to capture voice notes."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1142,6 +1166,12 @@
     "NSRemindersFullAccessUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr needs reminders access to import your chosen Apple Reminders capture list into Inbox."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
@@ -1285,6 +1315,12 @@
     "NSRemindersUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindwtr needs reminders access to import your chosen Apple Reminders capture list into Inbox."
+          }
+        },
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
