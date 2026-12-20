@@ -40,6 +40,7 @@ import { AgendaHeader } from './agenda/AgendaHeader';
 import { AgendaCollapsibleSection, AgendaProjectSection } from './agenda/AgendaSections';
 import { SortableStoreTaskRow } from './list/SortableStoreTaskRow';
 import { StoreTaskItem, type StoreTaskItemProps } from './list/StoreTaskItem';
+import { TaskGroupShowsContext } from '../Task/task-group-shows-context';
 import { DraggableStoreTaskRow } from './list/DraggableStoreTaskRow';
 import { useRecentlyCompletedRows } from './list/useRecentlyCompletedRows';
 import { useTaskSelection } from './list/useTaskSelection';
@@ -1389,19 +1390,21 @@ export function AgendaView() {
                         data-fold-member={controlsId}
                         className={cn('ml-4 border-l border-border/40 pl-3', quadrant && '[@container_(min-width:44rem)]:max-h-[26rem] [@container_(min-width:44rem)]:overflow-y-auto')}
                     >
-                        <AgendaTaskList
-                            recentlyCompleted={recentlyCompletedById}
-                            tasks={group.tasks}
-                            buildFocusToggle={buildFocusToggle}
-                            getProjectDeadlineLabel={getProjectDeadlineLabel}
-                            getAppearsAtLabel={quadrant ? getScheduleAppearsAtLabel : undefined}
-                            dragAriaLabel={quadrant ? matrixDragAriaLabel : undefined}
-                            showListDetails={showListDetails}
-                            highlightTaskId={highlightTaskId}
-                            selectionMode={selectionMode}
-                            multiSelectedIds={multiSelectedIds}
-                            onToggleSelect={toggleMultiSelect}
-                        />
+                        <TaskGroupShowsContext.Provider value={group.shows}>
+                            <AgendaTaskList
+                                recentlyCompleted={recentlyCompletedById}
+                                tasks={group.tasks}
+                                buildFocusToggle={buildFocusToggle}
+                                getProjectDeadlineLabel={getProjectDeadlineLabel}
+                                getAppearsAtLabel={quadrant ? getScheduleAppearsAtLabel : undefined}
+                                dragAriaLabel={quadrant ? matrixDragAriaLabel : undefined}
+                                showListDetails={showListDetails}
+                                highlightTaskId={highlightTaskId}
+                                selectionMode={selectionMode}
+                                multiSelectedIds={multiSelectedIds}
+                                onToggleSelect={toggleMultiSelect}
+                            />
+                        </TaskGroupShowsContext.Provider>
                     </div>
                 )}
             </>

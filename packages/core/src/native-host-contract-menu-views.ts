@@ -29,6 +29,7 @@ import {
     REFERENCE_LIST_DEFAULT_GROUP_BY,
     selectSomedayTasks,
     selectStatusListTasks,
+    SOMEDAY_ATTRIBUTE_GROUP_PREFIX,
     SOMEDAY_GROUP_OPTIONS,
     TASK_LIST_GROUP_OPTIONS,
     type DeferredProjectsSection,
@@ -81,7 +82,7 @@ import { useTaskStore } from './store';
 import { buildTaskMovePatch, type TaskMoveDestination } from './task-container-rules';
 import { compareAreasByOrder } from './task-utils';
 import { TASK_EDITOR_ENERGY_LEVEL_OPTIONS, TASK_EDITOR_PRIORITY_OPTIONS } from './task-editor-model';
-import type { TaskGroupBy } from './task-group-sections';
+import { taskGroupShows, type TaskGroupBy, type TaskGroupShows } from './task-group-sections';
 import { DONE_TASK_LIST_SORT_OPTIONS, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import { tFallback } from './i18n';
 import type { MultiValueFilterMatchMode, Task, TaskEnergyLevel, TaskPriority, TaskSortBy, TaskStatus, TimeEstimate, TimeEstimateFilterValue, ViewSectionDefinition } from './types';
@@ -98,7 +99,7 @@ export type MenuViewDeps = {
 
     formatDate: () => DateFormatter;
 
-    rows: (tasks: readonly Task[], now: Date) => NativeTaskRow[];
+    rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[]) => NativeTaskRow[];
     requestIdPattern: RegExp;
 };
 
@@ -784,7 +785,8 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
         const { data, now } = built;
         const { model } = data;
         const windowItems = page(model.items, input as PageInput);
-        const rows = deps.rows(windowItems.flatMap((item) => (item.type === 'task' ? [item.task] : [])), now);
+        const taskItems = windowItems.flatMap((item) => (item.type === 'task' ? [item] : []));
+        const rows = deps.rows(taskItems.map((item) => item.task), now, taskItems.map((item) => taskGroupShows(params.groupBy, item.groupId)));
         let rowIndex = 0;
         return {
             ok: true,
@@ -908,7 +910,8 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
             const { model, resolved, options } = built.data;
             const { labels } = model;
             const windowItems = page(built.data.items, input);
-            const rows = deps.rows(windowItems.flatMap((item) => (item.type === 'task' ? [item.task] : [])), built.now);
+            const taskItems = windowItems.flatMap((item) => (item.type === 'task' ? [item] : []));
+            const rows = deps.rows(taskItems.map((item) => item.task), built.now, taskItems.map((item) => taskGroupShows(params.groupBy, item.groupId?.slice(SOMEDAY_ATTRIBUTE_GROUP_PREFIX.length))));
             let rowIndex = 0;
             const moveText = getSomedaySectionMoveText(t);
             const { title: _title, ...addTaskText } = getSomedaySectionTaskText(t, '');

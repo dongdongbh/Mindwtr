@@ -105,6 +105,13 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTaskRowStatusSymbolsDifferPerStatusWithoutColor)
 - Notes: Each status has its own symbol in the status color, 20 pt in a 44 pt target, the same Lucide shapes as Android: Inbox a tray, Next an arrow, Waiting a pause circle, Someday an up-arrow circle, Done a check, Archived and Cancelled an archive box. So statuses differ without color, also in E-ink and for color-blind users (dd 2026-12-17, a planned difference from RN's text label). The task editor's Status value uses the same symbol. Reference rows have no status button. VoiceOver reads "Change status. Current status: <status>".
 
+## Grouped list chips
+
+- Reach: Inbox, Someday/Maybe, Reference, History (Done and Archived) or Focus › Group › Project, Area, Context or Tags.
+- Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/ios-native/App/InboxScreen.swift`
+- Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testGroupedRowsDropOnlyTheChipTheirGroupShowsAndUngroupedRowsKeepEveryChip), `packages/core/src/native-host-contract-grouped-row-chips.test.ts`
+- Notes: Core leaves out the row part that repeats the group heading: the project under its project, the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. The row shape is unchanged; the app draws whatever parts core sends.
+
 ## Inbox bulk selection
 
 - Bulk organize keeps Cancel and Apply together on the right, as in RN; Cancel never wraps and Apply wraps at large text (testInboxBulkOrganizeFooter…).

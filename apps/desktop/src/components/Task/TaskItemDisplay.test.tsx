@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import type { Area, Project, Task } from '@mindwtr/core';
+import type { Area, Project, Task, TaskGroupShows } from '@mindwtr/core';
 import { configureDateFormatting, formatTimeEstimateLabel, getDateFormattingConfig, getTaskAgeLabel, hasTimeComponent, safeFormatDate, useTaskStore } from '@mindwtr/core';
 
 import { LanguageProvider } from '../../contexts/language-context';
 import { TaskItemDisplay } from './TaskItemDisplay';
+import { TaskGroupShowsContext } from './task-group-shows-context';
 
 const initialTaskState = useTaskStore.getState();
 
@@ -101,6 +102,49 @@ describe('TaskItemDisplay', () => {
         expect(view.container.querySelector('.metadata-badge__dot')).toHaveStyle({
             backgroundColor: theme === 'eink' ? '#000000' : baseArea.color,
         });
+    });
+
+    it.each([false, true])('hides only the chip its group already shows, and shows every chip outside a group (open: %s) (#1703)', (isViewOpen) => {
+        const task: Task = { ...baseTask, status: 'next', projectId: baseProject.id,
+            contexts: ['@home', '@phone', '@desk'], tags: ['#fun', '#quick'] };
+        const props: ComponentProps<typeof TaskItemDisplay> = {
+            task, language: 'en', selectionMode: false, isViewOpen, project: baseProject, projectColor: baseProject.color,
+            actions: { onToggleView: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn(),
+                onDuplicate: vi.fn(), onStatusChange: vi.fn(), openAttachment: vi.fn() },
+            visibleAttachments: [], recurrenceRule: '', recurrenceStrategy: 'strict',
+            prioritiesEnabled: false, timeEstimatesEnabled: false, isStagnant: false,
+            showQuickDone: false, readOnly: false, t: (key) => key,
+        };
+        const row = (shows?: TaskGroupShows, extra: Partial<ComponentProps<typeof TaskItemDisplay>> = {}) => (
+            <LanguageProvider><TaskGroupShowsContext.Provider value={shows}><TaskItemDisplay {...props} {...extra} /></TaskGroupShowsContext.Provider></LanguageProvider>
+        );
+        const labels = (variant: string) => Array.from(view.container.querySelectorAll(`.metadata-badge--${variant}`), (badge) => badge.textContent?.trim());
+        const view = render(row());
+        const plainProjects = labels('project');
+        const plainContexts = labels('context');
+        const plainTags = labels('tag');
+        expect(plainProjects).toContain('Project Alpha');
+        expect(plainContexts).toEqual(['@home', '@phone', '@desk']);
+        expect(plainTags.join(' ')).toContain('fun');
+
+        view.rerender(row({ kind: 'project', value: baseProject.id }));
+        expect(labels('project')).toEqual([]);
+        expect(labels('context')).toEqual(plainContexts);
+        view.rerender(row({ kind: 'project', value: 'other' }));
+        expect(labels('project')).toEqual(plainProjects);
+
+        view.rerender(row({ kind: 'context', value: '@phone' }));
+        expect(labels('context')).toEqual(['@home', '@desk']);
+        expect(labels('project')).toEqual(plainProjects);
+
+        view.rerender(row({ kind: 'tag', value: '#fun' }));
+        expect(labels('tag').join(' ')).not.toContain('fun');
+        expect(labels('tag').join(' ')).toContain('quick');
+
+        view.rerender(row({ kind: 'area', value: baseArea.id }, { project: undefined, task: { ...task, projectId: undefined, areaId: baseArea.id }, area: baseArea }));
+        expect(labels('project')).toEqual([]);
+        view.rerender(row(undefined, { project: undefined, task: { ...task, projectId: undefined, areaId: baseArea.id }, area: baseArea }));
+        expect(labels('project')).toEqual([baseArea.name]);
     });
 
     it.each([

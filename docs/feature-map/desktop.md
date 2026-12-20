@@ -267,6 +267,13 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Code: `apps/desktop/src/components/views/list/ViewHeaderActions.tsx`, `apps/desktop/src/lib/density.ts`
 - Checks: `e2e/desktop-direct-controls.spec.ts`, `e2e/list-density-layout.spec.ts`, `apps/desktop/src/components/views/list/ViewHeaderActions.test.tsx`
 
+## Grouped list chips
+
+- Reach: Inbox, Next Actions, Waiting For, Someday/Maybe, Reference, Done, Archived, Focus, Contexts or Review › Group › Project, Area, Context or Tags.
+- Code: `apps/desktop/src/components/views/list/next-grouping.ts`, `apps/desktop/src/components/views/list/GroupedTaskSections.tsx`, `apps/desktop/src/components/Task/task-group-shows-context.ts`, `apps/desktop/src/components/Task/TaskItemDisplay.tsx`, `apps/desktop/src/components/views/AgendaView.tsx`, `packages/core/src/task-group-sections.ts`
+- Checks: `apps/desktop/src/components/Task/TaskItemDisplay.test.tsx`, `apps/desktop/src/components/views/list/GroupedTaskList.test.tsx`, `apps/desktop/src/components/views/list/next-grouping.test.ts`, `apps/desktop/src/components/views/AgendaView.test.tsx`
+- Notes: A row hides only the chip its group heading already shows: the project chip under its project, the area chip under its area, and only that group's context or tag under a context or tag group, so the task's other contexts and tags stay (#1703). Rows in No project, No area, No context or No tags groups, ungrouped lists and lists grouped another way show every chip. Grouping by Status keeps the status picker, because it is a control.
+
 ## Completed tasks stay until you leave
 
 - Reach: Complete a task in Focus, Inbox, Next, Waiting, Someday, a project, a context, or a saved search. Every completion path counts: the circle, `x`/`e`/`Ctrl+T`, the status keys, the task menu, the editor, bulk complete, and the sidebar drop on Done.

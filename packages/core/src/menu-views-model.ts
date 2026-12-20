@@ -277,12 +277,14 @@ function getSomedaySortOptions(settings: AppSettings | undefined): TaskSortBy[] 
     return getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings);
 }
 
+export const SOMEDAY_ATTRIBUTE_GROUP_PREFIX = 'attribute-group:';
+
 const toTaskListViewGroups = (items: readonly TaskGroupItem[]): ViewSectionTaskGroup[] => {
     const groups: ViewSectionTaskGroup[] = [];
     let current: ViewSectionTaskGroup | null = null;
     items.forEach((item) => {
         if (item.type === 'section') {
-            current = { id: `attribute-group:${item.id}`, title: item.title, muted: item.muted, tasks: [] };
+            current = { id: `${SOMEDAY_ATTRIBUTE_GROUP_PREFIX}${item.id}`, title: item.title, muted: item.muted, tasks: [] };
             groups.push(current);
             return;
         }

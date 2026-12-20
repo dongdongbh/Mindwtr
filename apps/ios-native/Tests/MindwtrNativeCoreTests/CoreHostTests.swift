@@ -5203,6 +5203,65 @@ final class CoreHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+    func testGroupedRowsDropOnlyTheChipTheirGroupShowsAndUngroupedRowsKeepEveryChip() async throws {
+        let source = try dateBundle(at: "2026-09-27T12:00:00.000Z")
+        let initializer = host(bundleURL: source)
+        _ = try await initializer.start()
+        await initializer.close()
+        let sqlite = try SQLiteBridge(url: database)
+        let at = "2026-09-26T12:00:00.000Z"
+        _ = try sqlite.execute("INSERT INTO projects (id, title, status, color, orderNum, isSequential, isFocused, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["chip-project", "Chip project", "active", "#94a3b8", 0, 0, 0, at, at, 1]))
+        for (id, status) in [("chip-next", "next"), ("chip-reference", "reference")] {
+            _ = try sqlite.execute("INSERT INTO tasks (id, title, status, taskMode, projectId, contexts, tags, orderNum, isFocusedToday, showFutureRecurrence, suppressMindwtrReminders, pushCount, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                   parametersJSON: json([id, id, status, "task", "chip-project", json(["@alpha", "@beta"]), json(["#one", "#two"]), 0, 0, 0, 0, 0, at, at, 1]))
+        }
+        let settingsRows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sqlite.execute("SELECT data FROM settings WHERE id = 1").utf8)) as? [[String: Any]])
+        var settings = try object(XCTUnwrap(settingsRows.first?["data"] as? String))
+        var gtd = settings["gtd"] as? [String: Any] ?? [:]
+        gtd["focusGroupBy"] = "context"; settings["gtd"] = gtd
+        _ = try sqlite.execute("UPDATE settings SET data = ? WHERE id = 1", parametersJSON: json([json(settings)]))
+        sqlite.close()
+        let core = host(bundleURL: source)
+        _ = try await core.start()
+        func read(_ name: String, _ input: [String: Any]) async throws -> [String: Any] {
+            try object(await core.call("menuRead", argumentsJSON: json([name, json(input)])))
+        }
+        func chips(_ row: [String: Any], _ kind: String) -> [String] {
+            ((row["meta"] as? [String: Any])?["parts"] as? [[String: Any]] ?? [])
+                .filter { $0["kind"] as? String == kind }
+                .map { ($0["text"] as? String ?? "") + ((($0["overflowCount"] as? Int) ?? 0) > 0 ? " +\($0["overflowCount"] as? Int ?? 0)" : "") }
+        }
+        func nextRows(_ view: [String: Any]) throws -> [[String: Any]] {
+            try XCTUnwrap(try XCTUnwrap((view["sections"] as? [[String: Any]])?.first { $0["key"] as? String == "next" })["rows"] as? [[String: Any]])
+        }
+
+        let groupedView = try await read("focus", ["limit": 50, "controls": [:]])
+        let grouped = try nextRows(groupedView).filter { $0["id"] as? String == "chip-next" }
+        XCTAssertEqual(grouped.map { chips($0, "context") }, [["@beta"], ["@alpha"]])
+        XCTAssertEqual(grouped.map { chips($0, "project") }, [["Chip project"], ["Chip project"]])
+        let flatView = try object(await core.call("focus", argumentsJSON: "[50]"))
+        let flat = try nextRows(flatView).filter { $0["id"] as? String == "chip-next" }
+        XCTAssertEqual(flat.map { chips($0, "context") }, [["@alpha +1"]])
+
+        func referenceRows(_ groupBy: String) async throws -> [(group: String, row: [String: Any])] {
+            let view = try await read("reference", ["groupBy": groupBy, "offset": 0, "limit": 50])
+            return try XCTUnwrap(view["items"] as? [[String: Any]]).compactMap { item in
+                guard item["type"] as? String == "task", let row = item["row"] as? [String: Any], row["id"] as? String == "chip-reference" else { return nil }
+                return (item["groupId"] as? String ?? "", row)
+            }
+        }
+        let ungrouped = try await referenceRows("none")
+        XCTAssertEqual(ungrouped.map { chips($0.row, "project") + chips($0.row, "tag") }, [["Chip project", "#one +1"]])
+        let byProject = try await referenceRows("project")
+        XCTAssertEqual(byProject.map { chips($0.row, "project") }, [[]])
+        let byTag = try await referenceRows("tag")
+        XCTAssertEqual(byTag.map { $0.group }, ["tag:#one", "tag:#two"])
+        XCTAssertEqual(byTag.map { chips($0.row, "tag") }, [["#two"], ["#one"]])
+        XCTAssertEqual(byTag.map { chips($0.row, "project") }, [["Chip project"], ["Chip project"]])
+        await core.close()
+    }
+
     func testFocusControlsPickerQueriesReachPastFirstHundredAndRejectInvalidReads() async throws {
         let source = try dateBundle(at: "2026-09-27T12:00:00.000Z")
         let initializer = host(bundleURL: source)

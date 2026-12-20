@@ -264,7 +264,7 @@ import {
 import { createMarkdownLinkLookup, resolveMarkdownBlocks, resolveMarkdownInline, type MarkdownInline, type ResolvedMarkdownBlock } from './markdown-blocks';
 import { resolveAutoTextDirection } from './text-direction';
 import { taskMatchesFilterSelections } from './task-filter-selections';
-import type { TaskGroupItem } from './task-group-sections';
+import { taskGroupShows, type TaskGroupItem, type TaskGroupShows } from './task-group-sections';
 import { DONE_TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import { getTaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
 import { buildTrashTimeline, resolveTrashClearScope } from './task-utils';
@@ -1508,12 +1508,22 @@ export function createNativeHostContract(options: {
         const blockedLabel = section.key === 'upcoming'
             ? getFocusStarBlockedText(translate, { blockedReason: 'deferred' }, normalizeFocusTaskLimit(useTaskStore.getState().settings.gtd?.focusTaskLimit))
             : null;
-        return section.items.slice(offset, offset + limit).map((task) => {
+        const groupAt = (index: number) => {
+            let found: NativeFocusGroup | undefined;
+            for (const group of section.groups ?? []) {
+                if (group.start > index) break;
+                found = group;
+            }
+            return found;
+        };
+        return section.items.slice(offset, offset + limit).map((task, index) => {
             const appearsAt = section.key === 'upcoming' ? cachedRevealDates.get(task.id) : undefined;
             const laterToday = section.key === 'schedule' && cachedLaterTodayIds.has(task.id);
+            const group = groupAt(offset + index);
             return {
                 ...toNativeTaskRow(task, cachedFocusProjectTitles, rowMeta(task, now, {
                     relativeScheduleDates: true,
+                    groupShows: group && taskGroupShows(group.axis, group.id),
                     projectDeadlineLabel: getProjectDeadlineBoostLabel(
                         cachedDeadlineBoosts.get(task.id),
                         (key, fallback) => tFallback(translate, key, fallback),
@@ -1831,9 +1841,9 @@ export function createNativeHostContract(options: {
         t: () => translate,
         formatDate: () => createDateFormatter(dateFormatting()),
         revision: (now) => `${revision()}:${displayRevision(now)}`,
-        rows: (tasks, now) => {
+        rows: (tasks, now, groupShows) => {
             const titles = new Map(useTaskStore.getState().projects.map((project) => [project.id, project.title]));
-            return tasks.map((task) => toNativeTaskRow(task, titles, rowMeta(task, now)));
+            return tasks.map((task, index) => toNativeTaskRow(task, titles, rowMeta(task, now, { groupShows: groupShows?.[index] })));
         },
         requestIdPattern: CAPTURE_ID_PATTERN,
     });
@@ -1842,9 +1852,9 @@ export function createNativeHostContract(options: {
         t: () => translate,
         revision: (now) => `${revision()}:${displayRevision(now)}`,
 
-        rows: (tasks, now) => {
+        rows: (tasks, now, groupShows) => {
             const titles = new Map(useTaskStore.getState().projects.map((project) => [project.id, project.title]));
-            return tasks.map((task) => toNativeTaskRow(task, titles, rowMeta(task, now, { hideChecklistProgress: true })));
+            return tasks.map((task, index) => toNativeTaskRow(task, titles, rowMeta(task, now, { hideChecklistProgress: true, groupShows: groupShows?.[index] })));
         },
     });
 
@@ -1918,7 +1928,7 @@ export function createNativeHostContract(options: {
             readiness, save, t: () => translate, formatDate: () => createDateFormatter(dateFormatting()),
             revision: (now) => `${revision()}:${displayRevision(now)}`,
             dataRevision: () => `${revision()}:${settingsRevision()}`,
-            rowMeta: (task, now) => rowMeta(task, now),
+            rowMeta: (task, now, groupShows) => rowMeta(task, now, { groupShows }),
         }),
 
         ...menuViewMethods,
@@ -4810,7 +4820,7 @@ type ListViewDeps = {
     revision: (now: Date) => string;
 
     dataRevision: () => string;
-    rowMeta: (task: Task, now: Date) => NativeTaskRowMeta;
+    rowMeta: (task: Task, now: Date, groupShows?: TaskGroupShows) => NativeTaskRowMeta;
     t: () => (key: string) => string;
     formatDate: () => DateFormatter;
 };
@@ -5336,7 +5346,7 @@ function createListViewMethods(deps: ListViewDeps) {
                 return {
                     type: 'task',
                     groupId: entry.groupId ?? null,
-                    row: toNativeTaskRow(entry.task, view.titles, deps.rowMeta(entry.task, now)),
+                    row: toNativeTaskRow(entry.task, view.titles, deps.rowMeta(entry.task, now, taskGroupShows(groupBy, entry.groupId))),
                     cancelled: row.cancelled,
                     struck: !row.cancelled,
                     dateLabel: `${row.cancelled ? labels.taskCancelled : labels.completed}: ${row.dateLabel}`,

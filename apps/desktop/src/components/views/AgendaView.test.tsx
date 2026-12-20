@@ -2332,6 +2332,25 @@ describe('AgendaView', () => {
         expect(getByRole('combobox', { name: 'Group' })).toHaveTextContent('Context');
     });
 
+    it('hides only the context a Focus group already shows, and shows it again without grouping (#1703)', () => {
+        const errand: Task = {
+            id: 'errand-task', title: 'Errand', status: 'next', contexts: ['@home', '@phone'], tags: [],
+            createdAt: nowIso, updatedAt: nowIso,
+        };
+        useTaskStore.setState({ tasks: [errand], _allTasks: [errand], projects: [], _allProjects: [], areas: [], _allAreas: [], settings: {}, highlightTaskId: null });
+        useUiStore.setState((state) => ({ listOptions: { ...state.listOptions, showDetails: true, focusGroupBy: 'context' } }));
+        const contextsByRow = (container: HTMLElement) => Array.from(container.querySelectorAll<HTMLElement>('[data-task-id="errand-task"]'),
+            (row) => Array.from(row.querySelectorAll('.metadata-badge--context'), (badge) => badge.textContent?.trim()));
+
+        const grouped = renderAgenda();
+        expect(contextsByRow(grouped.container)).toEqual([['@phone'], ['@home']]);
+        grouped.unmount();
+
+        useUiStore.setState((state) => ({ listOptions: { ...state.listOptions, focusGroupBy: 'none' } }));
+        const flat = renderAgenda();
+        expect(contextsByRow(flat.container)).toEqual([['@home', '@phone']]);
+    });
+
     it('cancels and confirms saved Focus filter deletion from its menu', async () => {
         const deskTask: Task = {
             id: 'desk-task',

@@ -39,7 +39,7 @@ import {
     type NativeTaskRow,
 } from './native-host-contract';
 import { useTaskStore } from './store';
-import type { TaskGroupBy } from './task-group-sections';
+import { taskGroupShows, type TaskGroupBy, type TaskGroupShows } from './task-group-sections';
 import type { Task, TaskSortBy } from './types';
 
 export type InboxViewDeps = {
@@ -48,7 +48,7 @@ export type InboxViewDeps = {
     revision: (now: Date) => string;
     t: () => (key: string) => string;
 
-    rows: (tasks: readonly Task[], now: Date) => NativeTaskRow[];
+    rows: (tasks: readonly Task[], now: Date, groupShows?: readonly (TaskGroupShows | undefined)[]) => NativeTaskRow[];
 };
 
 export type NativeInboxItem =
@@ -222,7 +222,8 @@ export function createInboxViewMethods(deps: InboxViewDeps) {
             const t = deps.t();
             const { model, resolved, options, summary, screen, header } = built.data;
             const windowItems = page(model.items, input);
-            const rows = deps.rows(windowItems.flatMap((item) => (item.type === 'task' ? [item.task] : [])), built.now);
+            const taskItems = windowItems.flatMap((item) => (item.type === 'task' ? [item] : []));
+            const rows = deps.rows(taskItems.map((item) => item.task), built.now, taskItems.map((item) => taskGroupShows(params.groupBy, item.groupId)));
             let rowIndex = 0;
             return {
                 ok: true,

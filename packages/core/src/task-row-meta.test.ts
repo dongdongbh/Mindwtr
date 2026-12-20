@@ -3,7 +3,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { configureDateFormatting } from './date';
 import { loadTranslations } from './i18n/i18n-loader';
 import type { Language } from './i18n/i18n-types';
-import { buildTaskRowMeta, getTaskRowMetaValidUntil, resolveTaskRowFeatures, resolveTaskRowLookup, type TaskRowMeta, type TaskRowMetaPart } from './task-row-meta';
+import { buildTaskRowMeta, getTaskRowMetaValidUntil, resolveTaskRowFeatures, resolveTaskRowLookup, type TaskRowLookup, type TaskRowMeta, type TaskRowMetaPart } from './task-row-meta';
+import { taskGroupShows, type TaskGroupShows } from './task-group-sections';
 import { getProjectRowStatus } from './project-row-meta';
 import { DEFAULT_AREA_COLOR, TASK_PRIORITY_COLORS } from './color-constants';
 import type { Area, Project, Section, Task } from './types';
@@ -280,6 +281,36 @@ describe('buildTaskRowMeta', () => {
         expect(cancelled.statusLabel).toBe('Cancelled');
         expect(cancelled.accessibilityLabel).toContain('Status: Cancelled');
         expect(meta({}).statusLabel).toBe('status.archived');
+    });
+
+    it('drops only the chip that repeats the group the row sits in (#1703)', () => {
+        const project: Project = { id: 'p', title: 'Project', status: 'active', order: 0, tagIds: [], createdAt: '', updatedAt: '' };
+        const area = { id: 'a', name: 'Area', order: 0, createdAt: '', updatedAt: '' };
+        const row = task({ projectId: 'p', contexts: ['@home', '@phone', '@desk'], tags: ['#fun', '#quick'] });
+        const parts = (groupShows?: TaskGroupShows, patch: Partial<Task> = {}, lookup: TaskRowLookup = { project }) => buildTaskRowMeta({
+            ...base, task: { ...row, ...patch }, lookup, groupShows,
+        }).parts.map(({ kind, text, ...rest }) => ({ kind, text, overflow: 'overflowCount' in rest ? rest.overflowCount : undefined }))
+            .filter((part) => ['project', 'area', 'context', 'tag'].includes(part.kind));
+
+        expect(parts()).toEqual([
+            { kind: 'project', text: 'Project', overflow: undefined },
+            { kind: 'context', text: '@home', overflow: 2 },
+            { kind: 'tag', text: '#fun', overflow: 1 },
+        ]);
+        expect(parts(taskGroupShows('project', 'project:p'))).toEqual(parts().filter((part) => part.kind !== 'project'));
+        expect(parts(taskGroupShows('project', 'project:other'))).toEqual(parts());
+        expect(parts(taskGroupShows('context', 'context:@home'))).toContainEqual({ kind: 'context', text: '@phone', overflow: 1 });
+        expect(parts(taskGroupShows('context', 'context:@phone'))).toContainEqual({ kind: 'context', text: '@home', overflow: 1 });
+        expect(parts(taskGroupShows('tag', 'tag:#fun'))).toContainEqual({ kind: 'tag', text: '#quick', overflow: 0 });
+        expect(parts(taskGroupShows('tag', 'tag:#fun'), { tags: ['#fun'] }).some((part) => part.kind === 'tag')).toBe(false);
+        expect(parts(taskGroupShows('area', 'a'), { projectId: undefined, areaId: 'a' }, { taskArea: area })
+            .some((part) => part.kind === 'area')).toBe(false);
+        expect(parts(taskGroupShows('area', 'area:a'), { projectId: undefined, areaId: 'a' }, { taskArea: area })
+            .some((part) => part.kind === 'area')).toBe(false);
+        expect(parts(taskGroupShows('area', 'general'), { projectId: undefined, areaId: 'a' }, { taskArea: area }))
+            .toContainEqual({ kind: 'area', text: 'Area', overflow: undefined });
+        expect(taskGroupShows('priority', 'priority:high')).toBeUndefined();
+        expect(taskGroupShows('project', null)).toBeUndefined();
     });
 
     it('flags the status control hidden while the editor layout hides Status, as React Native and desktop rows do (#1405)', () => {

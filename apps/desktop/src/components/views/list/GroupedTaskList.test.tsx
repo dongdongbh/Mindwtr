@@ -1,8 +1,10 @@
+import { useContext } from 'react';
 import { render, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { Project, Task } from '@mindwtr/core';
-import { buildGroupedVirtualRows, GroupedTaskList } from './GroupedTaskSections';
+import { buildGroupedVirtualRows, GroupedTaskList, GroupedTaskSections } from './GroupedTaskSections';
+import { TaskGroupShowsContext } from '../../Task/task-group-shows-context';
 import type { TaskGroup } from './next-grouping';
 import { buildSectionDomId } from './useTaskGroupCollapse';
 
@@ -71,6 +73,37 @@ const renderGrouped = (collapsedGroupIds: Set<string>, virtualized: boolean) => 
 };
 
 describe('GroupedTaskList', () => {
+    it.each([false, true])('tells each row which value its group already shows, so the row can hide that chip (virtualized: %s) (#1703)', (virtualized) => {
+        const shown: TaskGroup[] = [
+            { ...groups[0], shows: { kind: 'context', value: '@home' } },
+            { ...groups[1], shows: { kind: 'context', value: '@work' } },
+            { id: 'context:none', title: 'No context', tasks: [task('t4', 'Loose end')], muted: true },
+        ];
+        const Row = ({ item }: { item: Task }) => {
+            const shows = useContext(TaskGroupShowsContext);
+            return <div data-task-id={item.id}>{shows ? `${shows.kind}=${shows.value}` : 'none'}</div>;
+        };
+        const read = (container: HTMLElement) => Array.from(container.querySelectorAll('[data-task-id]'), (row) => `${row.getAttribute('data-task-id')}:${row.textContent}`);
+        const virtualRows = buildGroupedVirtualRows(shown, new Set(), getSectionDomId);
+        const list = render(
+            <GroupedTaskList
+                groups={shown}
+                tasks={shown.flatMap((group) => group.tasks)}
+                virtualRows={virtualRows}
+                virtualizer={virtualized ? fakeVirtualizer(virtualRows.length) : null}
+                collapsedGroupIds={new Set()}
+                onToggleGroup={() => {}}
+                getSectionDomId={getSectionDomId}
+                renderTask={(item) => <Row key={item.id} item={item} />}
+            />,
+        );
+        const expected = ['t1:context=@home', 't2:context=@home', 't3:context=@work', 't4:none'];
+        expect(read(list.container)).toEqual(expected);
+        list.unmount();
+        const sections = render(<GroupedTaskSections groups={shown} renderTask={(item) => <Row key={item.id} item={item} />} />);
+        expect(read(sections.container)).toEqual(expected);
+    });
+
 
 
     it('renders the same groups, cards and section ids virtualized or not', () => {

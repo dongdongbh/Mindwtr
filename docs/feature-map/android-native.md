@@ -41,6 +41,13 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Checks: `apps/android-native/scripts/check-swipe-tray-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/SwipeTrayTest.kt`, `packages/core/src/native-host-contract-task-swipe.test.ts`
 - Notes: Core builds each tray, the same table RN reads. A row that shows its star reads the `<status>:rowStar` tray (`SwipeTrays.of(..., rowShowsFocusStar)`), which has no Focus (SwipeTrayTest). Each tray button's test tag is `swipe-<action id>` (done, focus, organize, dates, delete, restore, next). Organize opens the status and Move menu. Dates… opens the Task dates sheet; Save writes once. Swipes are off during bulk selection.
 
+## Grouped list chips
+
+- Reach: Inbox, Someday/Maybe, Reference, Done, Archived or Focus › Group › Project, Area, Context or Tags.
+- Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/TaskRowView.kt`
+- Checks: `packages/core/src/native-host-contract-grouped-row-chips.test.ts`, `packages/core/src/native-host-contract-focus-controls.test.ts`
+- Notes: Core leaves out the row part that repeats the group heading: the project under its project, the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. `TaskRowItem` draws whatever parts core sends, so the Kotlin code did not change.
+
 ## Add to checklist
 
 - Reach: An Inbox row whose task is only a title › its status control › Destination › Add to checklist…. Pick an open task; the search narrows by title.

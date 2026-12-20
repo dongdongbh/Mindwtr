@@ -370,6 +370,42 @@ describe('native host contract: Focus controls', () => {
         expect(grouped.revision).not.toBe(after.revision);
     });
 
+    it('drops the chip each grouped row repeats from its group, on the first read and on a later page (#1703)', async () => {
+        freezeClock();
+        const host = await openHost('base');
+        const chips = (row: { meta: { parts: { kind: string; text: string }[] } }, kind: string) => row.meta.parts.filter((part) => part.kind === kind).map((part) => part.text);
+        const rowsByGroup = (section: { rows: { id: string; meta: { parts: { kind: string; text: string }[] } }[]; groups?: { id: string; start: number }[] | null }, offset = 0) => (
+            section.groups ?? []).map((group, index, groups) => ({
+            id: group.id, rows: section.rows.slice(group.start - offset, (groups[index + 1]?.start ?? section.rows.length + offset) - offset),
+        }));
+
+        const flat = value(host.getFocus({ limit: 100 })).sections.find((section) => section.key === 'next')!;
+        const flatProjects = new Map(flat.rows.map((row) => [row.id, chips(row, 'project')]));
+        expect([...flatProjects.values()].some((projects) => projects.length > 0)).toBe(true);
+
+        value(await host.setFocusGroupBy({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, groupBy: 'project' }));
+        const byProject = value(host.getFocus({ limit: 100, controls: DEFAULT_FOCUS_CONTROL_STATE })).sections.find((section) => section.key === 'next')!;
+        for (const group of rowsByGroup(byProject)) {
+            for (const row of group.rows) {
+                expect(chips(row, 'project')).toEqual(group.id === 'project:none' ? flatProjects.get(row.id) : []);
+            }
+        }
+
+        value(await host.setFocusGroupBy({ requestId: generateUUID(), controls: DEFAULT_FOCUS_CONTROL_STATE, groupBy: 'context' }));
+        const byContext = value(host.getFocus({ limit: 100, controls: DEFAULT_FOCUS_CONTROL_STATE }));
+        const next = byContext.sections.find((section) => section.key === 'next')!;
+        const n2 = rowsByGroup(next).flatMap((group) => group.rows.filter((row) => row.id === 'n2').map((row) => ({ group: group.id, contexts: chips(row, 'context') })));
+        expect(n2).toHaveLength(2);
+        for (const { group, contexts } of n2) expect(contexts.join(' ')).not.toContain(group.slice('context:'.length));
+        expect(n2[0].contexts).not.toEqual(n2[1].contexts);
+
+        const page = value(host.getFocusSectionWindow({ key: 'next', offset: 1, limit: 100, revision: byContext.revision, controls: DEFAULT_FOCUS_CONTROL_STATE }));
+        const pageGroups = next.groups!.filter((group) => group.start >= 1);
+        for (const group of rowsByGroup({ rows: page.rows, groups: pageGroups }, 1)) {
+            for (const row of group.rows) expect(chips(row, 'context').join(' ')).not.toContain(group.id.slice('context:'.length));
+        }
+    });
+
     it('sends the grey default dot for a Project with no Area and no color, which the native headers paint (#1422)', async () => {
         freezeClock();
         const host = await openHost('base');

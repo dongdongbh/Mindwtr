@@ -1,6 +1,6 @@
 import { AlertTriangle, AlignLeft, Folder, Calendar as CalendarIcon, Tag, Trash2, ArrowRight, Repeat, Check, Circle, CheckCircle2, Clock, Timer, Link2, ListChecks, Paperclip, RotateCcw, Copy, MapPin, History, Hourglass, Play, Zap, MoreHorizontal, X, XCircle } from 'lucide-react';
 import type { AppTheme, Area, Attachment, Project, RangeSelectionOptions, Section, Task, TaskStatus, RecurrenceRule, RecurrenceStrategy, Language } from '@mindwtr/core';
-import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback } from '@mindwtr/core';
+import { DEFAULT_AREA_COLOR, getTaskPriorityColors, resolveThemeStatusPreset, themeAccentDisplayColor, formatRecurrenceLabel, formatTimeEstimateLabel, formatTimeSpentLabel, getChecklistProgress, getContextColor, getInlineMarkdownPreview, getRecurringTaskPreviewDate, getTaskAgeLabel, getTaskDateCoherenceIssues, getTaskUrgency, getWaitingSinceLabel, hasTimeComponent, formatTaskScheduleDisplay, getDateFormattingConfig, isTaskActionable, isTaskCancelled, isTaskCompleted, isTaskFinished, isNeverUploadedAttachmentRefusedHere, safeFormatDate, resolveTaskTextDirection, tFallback, isShownByGroup, valuesNotShownByGroup } from '@mindwtr/core';
 import { cn } from '../../lib/utils';
 import { isImeComposing } from '../../lib/ime';
 import { STATUS_PILL_CLASSES } from '../../lib/status-colors';
@@ -11,7 +11,7 @@ import { AttachmentProgressIndicator } from '../AttachmentProgressIndicator';
 import { RichMarkdown } from '../RichMarkdown';
 import { InlineMarkdown } from '../Markdown';
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { isImageAttachment } from './task-item-attachment-utils';
 import { AttachmentImage } from './AttachmentImage';
 import { FocusStarIcon } from '../FocusStarIcon';
@@ -19,6 +19,7 @@ import { ToolbarSelect } from '../views/list/ToolbarSelect';
 import { useTaskDisplayClock } from '../../hooks/useTaskDisplayClock';
 import { copyTaskReference } from '../../lib/task-clipboard';
 import { useUiStore } from '../../store/ui-store';
+import { TaskGroupShowsContext } from './task-group-shows-context';
 
 interface TaskItemDisplayActions {
     onToggleSelect?: (options?: RangeSelectionOptions) => void;
@@ -113,9 +114,9 @@ const IS_MAC_PLATFORM = typeof navigator !== 'undefined' && /mac/i.test(navigato
 export const TaskItemDisplay = memo(function TaskItemDisplay({
     task,
     language,
-    project,
+    project: taskProject,
     section,
-    area,
+    area: taskArea,
     projectColor,
     selectionMode,
     isViewOpen,
@@ -227,6 +228,11 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                 : '')
         : '';
     const isReference = task.status === 'reference';
+    const groupShows = useContext(TaskGroupShowsContext);
+    const project = isShownByGroup(groupShows, 'project', taskProject?.id) ? undefined : taskProject;
+    const area = (isReference || !taskProject) && !isShownByGroup(groupShows, 'area', taskArea?.id) ? taskArea : undefined;
+    const contexts = valuesNotShownByGroup(task.contexts, groupShows, 'context');
+    const tags = valuesNotShownByGroup(task.tags, groupShows, 'tag');
     const assignedTo = task.assignedTo?.trim();
     const waitingAssignee = task.status === 'waiting' ? assignedTo : undefined;
     const checklistProgress = isReference ? null : getChecklistProgress(task);
@@ -278,7 +284,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
 
     const hasTimedStart = Boolean(task.startTime && hasTimeComponent(task.startTime));
     const hasMetadata = isReference
-        ? Boolean((showProjectBadgeInMetadata && project) || area || assignedTo || task.tags.length > 0)
+        ? Boolean((showProjectBadgeInMetadata && project) || area || assignedTo || tags.length > 0)
         : Boolean(
             (showProjectBadgeInMetadata && project)
             || area
@@ -293,8 +299,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             || (prioritiesEnabled && task.priority)
             || task.energyLevel
             || assignedTo
-            || (task.contexts?.length ?? 0) > 0
-            || task.tags.length > 0
+            || contexts.length > 0
+            || tags.length > 0
             || checklistProgress
             || showAgeBadge
             || waitingSince
@@ -313,7 +319,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             || dateIssueLabel
             || recurrencePreviewLabel
             || (prioritiesEnabled && task.priority)
-            || (task.contexts?.length ?? 0) > 0
+            || contexts.length > 0
             || checklistProgress
             || waitingAssignee
             || waitingSince
@@ -604,7 +610,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             {showProjectBadgeInMetadata && renderProjectBadge()}
             {!isReference && !appearsAtDuplicatesStart && renderAppearsAtMetadataBadge()}
             {!isReference && renderProjectDeadlineMetadataBadge()}
-            {(isReference || !project) && area && (
+            {area && (
                 <MetadataBadge
                     variant="project"
                     label={area.name}
@@ -677,21 +683,21 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
             )}
             {(expanded || waitingAssignee) && renderAssignedToBadge()}
             {renderWaitingSinceBadge()}
-            {task.contexts?.length > 0 && (
+            {contexts.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                    {(expanded ? task.contexts : task.contexts.slice(0, 3)).map((ctx) => renderContextBadge(ctx))}
-                    {!expanded && task.contexts.length > 3 && (
+                    {(expanded ? contexts : contexts.slice(0, 3)).map((ctx) => renderContextBadge(ctx))}
+                    {!expanded && contexts.length > 3 && (
                         <MetadataBadge
                             variant="context"
-                            label={`+${task.contexts.length - 3}`}
-                            ariaLabel={`${task.contexts.length - 3} ${tFallback(t, 'common.more', 'more')}`}
+                            label={`+${contexts.length - 3}`}
+                            ariaLabel={`${contexts.length - 3} ${tFallback(t, 'common.more', 'more')}`}
                         />
                     )}
                 </div>
             )}
-            {expanded && task.tags.length > 0 && (
+            {expanded && tags.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                    {task.tags.map((tag) => renderTagBadge(tag))}
+                    {tags.map((tag) => renderTagBadge(tag))}
                 </div>
             )}
             {expanded && checklistProgress && (
@@ -745,7 +751,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     const overlayDragHandle = actionsOverlay && !!dragHandle;
     const overlayQuickDone = actionsOverlay && (showQuickDoneButton || showCompletedIndicator);
     const inlineLeftControls = !actionsOverlay && (showQuickDoneButton || showCompletedIndicator || dragHandle);
-    const showActionTags = !isReference && !actionsOverlay && !isViewOpen && task.tags.length > 0;
+    const showActionTags = !isReference && !actionsOverlay && !isViewOpen && tags.length > 0;
 
 
     const quickActionIsPromote = task.status === 'someday';
@@ -968,17 +974,17 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
                             >
                                 {showActionTags && (
                                     <div className="flex items-center gap-1 max-w-[240px] overflow-hidden">
-                                        {task.tags.slice(0, 2).map((tag) => (
+                                        {tags.slice(0, 2).map((tag) => (
                                             <MetadataBadge
                                                 key={tag}
                                                 variant="tag"
                                                 label={tag.replace(/^#/, '')}
                                             />
                                         ))}
-                                        {task.tags.length > 2 && (
+                                        {tags.length > 2 && (
                                             <MetadataBadge
                                                 variant="tag"
-                                                label={`+${task.tags.length - 2}`}
+                                                label={`+${tags.length - 2}`}
                                             />
                                         )}
                                     </div>

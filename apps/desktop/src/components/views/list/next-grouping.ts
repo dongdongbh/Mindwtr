@@ -11,8 +11,9 @@ import {
     groupTasksByViewSection,
     tFallback,
     baseTextCollator,
+    taskGroupShows,
 } from '@mindwtr/core';
-import type { Area, FocusMatrixClock, Project, Task, TaskEnergyLevel, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
+import type { Area, FocusMatrixClock, Project, Task, TaskEnergyLevel, TaskGroupShows, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
 
 
 export const FOCUS_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'person'] as const;
@@ -52,6 +53,7 @@ export interface TaskGroup {
     muted?: boolean;
     dotColor?: string;
     description?: string;
+    shows?: TaskGroupShows;
 }
 
 interface GroupByAreaParams {
@@ -399,7 +401,15 @@ export type GroupTasksInputs = {
 };
 
 
-export function groupTasks(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix }: GroupTasksInputs): TaskGroup[] {
+export function groupTasks(axis: TaskGroupAxis, inputs: GroupTasksInputs): TaskGroup[] {
+    const groups = groupTasksOnAxis(axis, inputs);
+    return groups.map((group) => {
+        const shows = taskGroupShows(axis, group.id);
+        return shows ? { ...group, shows } : group;
+    });
+}
+
+function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, theme, viewSectionDefinitions, matrix }: GroupTasksInputs): TaskGroup[] {
     switch (axis) {
         case 'none':
             return [];

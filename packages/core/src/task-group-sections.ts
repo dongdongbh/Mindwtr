@@ -7,6 +7,25 @@ import type { Area, Project, Task } from './types';
 
 export type TaskGroupBy = 'none' | 'context' | 'area' | 'project' | 'tag' | 'completedDate';
 
+export type TaskGroupShows = { kind: 'project' | 'area' | 'context' | 'tag'; value: string };
+
+const SHOWN_GROUP_KINDS: readonly string[] = ['project', 'area', 'context', 'tag'];
+
+export function taskGroupShows(groupBy: string, groupId: string | null | undefined): TaskGroupShows | undefined {
+  if (!groupId || !SHOWN_GROUP_KINDS.includes(groupBy)) return undefined;
+  const prefix = `${groupBy}:`;
+  return { kind: groupBy as TaskGroupShows['kind'], value: groupId.startsWith(prefix) ? groupId.slice(prefix.length) : groupId };
+}
+
+export function isShownByGroup(shows: TaskGroupShows | undefined, kind: TaskGroupShows['kind'], value: string | undefined): boolean {
+  return shows !== undefined && value !== undefined && shows.kind === kind && shows.value === value.trim();
+}
+
+export function valuesNotShownByGroup(values: readonly string[] | undefined, shows: TaskGroupShows | undefined, kind: 'context' | 'tag'): readonly string[] {
+  if (!values || shows?.kind !== kind) return values ?? [];
+  return values.filter((value) => !isShownByGroup(shows, kind, value));
+}
+
 export type TaskGroupSectionItem = {
   type: 'section';
   id: string;

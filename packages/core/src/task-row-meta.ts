@@ -13,6 +13,7 @@ import { formatTaskScheduleDisplay } from './task-schedule-display';
 import { isTaskActionable, isTaskCancelled, isTaskCompleted } from './task-status';
 import { getChecklistProgress, getTaskAgeLabel, getTaskUrgency } from './task-utils';
 import { resolveTaskTextDirection } from './text-direction';
+import { isShownByGroup, valuesNotShownByGroup, type TaskGroupShows } from './task-group-sections';
 import { formatTimeSpentLabel } from './time-spent';
 import type { AppSettings, Area, Project, Section, Task, TaskPriority, TaskStatus } from './types';
 import { TASK_REOPEN_FALLBACK_STATUS } from './task-reopen-snapshots';
@@ -118,6 +119,7 @@ export type TaskRowMetaInput = {
     now?: Date;
     hideProjectMeta?: boolean;
     hideContexts?: boolean;
+    groupShows?: TaskGroupShows;
     hideChecklistProgress?: boolean;
     projectDeadlineLabel?: string;
     sequenceCue?: ProjectSequenceTaskCue;
@@ -212,7 +214,7 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         parts.push({ ...part, detail: DETAIL_PART_KINDS.has(part.kind) && (part.kind !== 'assignedTo' || task.status !== 'waiting') } as TaskRowMetaPart);
     };
 
-    if (!input.hideProjectMeta && project) {
+    if (!input.hideProjectMeta && project && !isShownByGroup(input.groupShows, 'project', project.id)) {
         add({
             kind: 'project',
             text: section ? `${project.title} · ${section.title}` : project.title,
@@ -222,20 +224,22 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
     }
 
 
-    if ((isReference || !project) && area) {
+    if ((isReference || !project) && area && !isShownByGroup(input.groupShows, 'area', area.id)) {
         add({ kind: 'area', text: area.name, dotColor: themeAccentDisplayColor(area.color || DEFAULT_AREA_COLOR, input.themePreset) });
     }
     if (!isReference && input.projectDeadlineLabel) {
         add({ kind: 'projectDeadline', text: input.projectDeadlineLabel });
     }
-    if (!input.hideContexts && task.contexts?.length) {
-        add({ kind: 'context', text: task.contexts[0], overflowCount: task.contexts.length - 1 });
+    const contexts = valuesNotShownByGroup(task.contexts, input.groupShows, 'context');
+    if (!input.hideContexts && contexts.length) {
+        add({ kind: 'context', text: contexts[0], overflowCount: contexts.length - 1 });
     }
     if ((isReference || task.status === 'waiting') && task.assignedTo?.trim()) {
         add({ kind: 'assignedTo', text: task.assignedTo.trim() });
     }
-    if (task.tags?.length) {
-        add({ kind: 'tag', text: task.tags[0], overflowCount: task.tags.length - 1 });
+    const tags = valuesNotShownByGroup(task.tags, input.groupShows, 'tag');
+    if (tags.length) {
+        add({ kind: 'tag', text: tags[0], overflowCount: tags.length - 1 });
     }
     if (!isReference) {
         if (isTaskCancelled(task)) {

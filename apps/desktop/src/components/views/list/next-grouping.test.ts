@@ -395,6 +395,25 @@ describe.each(ROSTERS)('%s', (_name, axes) => {
     });
 });
 
+describe('groupTasks group values (#1703)', () => {
+    it('marks the value each project, area, context and tag group shows, and nothing for other axes', () => {
+        const areas: Area[] = [{ id: 'a1', name: 'Work', order: 0, createdAt: '', updatedAt: '' }];
+        const project = { id: 'p1', title: 'Launch', status: 'active', color: '#000', order: 0, tagIds: [], areaId: 'a1', createdAt: '', updatedAt: '' } as Project;
+        const tasks = [
+            baseTask({ id: 't1', projectId: 'p1', contexts: ['@home'], tags: ['#fun'], priority: 'high' }),
+            baseTask({ id: 't2' }),
+        ];
+        const inputs = { tasks, areas, projectMap: new Map([[project.id, project]]), t: (key: string) => key };
+        const shows = (axis: TaskGroupAxis) => groupTasks(axis, inputs).map((group) => [group.id, group.shows ?? null]);
+        expect(shows('project')).toEqual([['project:p1', { kind: 'project', value: 'p1' }], ['project:none', { kind: 'project', value: 'none' }]]);
+        expect(shows('area')).toEqual([['area:a1', { kind: 'area', value: 'a1' }], ['general', { kind: 'area', value: 'general' }]]);
+        expect(shows('context')).toEqual([['context:@home', { kind: 'context', value: '@home' }], ['context:none', { kind: 'context', value: 'none' }]]);
+        expect(shows('tag')).toEqual([['tag:#fun', { kind: 'tag', value: '#fun' }], ['tag:none', { kind: 'tag', value: 'none' }]]);
+        expect(shows('priority').every(([, value]) => value === null)).toBe(true);
+        expect(shows('status').every(([, value]) => value === null)).toBe(true);
+    });
+});
+
 describe('sanitizeAxis', () => {
     it('falls back for anything the roster does not offer', () => {
         expect(sanitizeAxis(REFERENCE_AXES, 'energy', 'none')).toBe('none');

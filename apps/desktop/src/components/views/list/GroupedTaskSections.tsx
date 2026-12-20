@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, type LucideIcon } from 'lucide-react';
 import type { Project, Task } from '@mindwtr/core';
 import { cn } from '../../../lib/utils';
 import type { TaskGroup } from './next-grouping';
+import { TaskGroupShowsContext } from '../../Task/task-group-shows-context';
 
 export type GroupHeaderAction = {
     label: string;
@@ -298,7 +299,9 @@ export function GroupedTaskList({
                                     ]
                                     : flatRowClassName)}
                             >
-                                {renderTask(task, row?.group)}
+                                <TaskGroupShowsContext.Provider value={row?.group.shows}>
+                                    {renderTask(task, row?.group)}
+                                </TaskGroupShowsContext.Provider>
                                 {!row && <div className="mx-3 mt-1 h-px bg-border/30" />}
                             </div>
                         </div>
@@ -357,7 +360,9 @@ export function GroupedTaskSections({
                         {!collapsed && (
                             <div id={controlsId} data-fold-member={controlsId} className="divide-y divide-border/30">
                                 <GroupProjects group={group} renderProject={renderProject} />
-                                {group.tasks.map((task) => renderTask(task, group))}
+                                <TaskGroupShowsContext.Provider value={group.shows}>
+                                    {group.tasks.map((task) => renderTask(task, group))}
+                                </TaskGroupShowsContext.Provider>
                             </div>
                         )}
                     </div>
