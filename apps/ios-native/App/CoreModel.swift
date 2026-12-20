@@ -11546,15 +11546,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func updateWatchMinuteRefresh(watchAppAbsent: Bool, intakeOwed: Bool, host observed: CoreHost) {
         watchMinuteRefreshNeeded = NativeWatchSelection.minuteRefresh(watchAppAbsent: watchAppAbsent, intakeOwed: intakeOwed)
-        guard !watchMinuteRefreshNeeded, !watchMinuteRefreshOffLogged else { return }
-        watchMinuteRefreshOffLogged = true
+        guard watchMinuteRefreshNeeded == watchMinuteRefreshOffLogged else { return }
+        let on = watchMinuteRefreshNeeded
+        watchMinuteRefreshOffLogged = !on
         Task {
             await settleReminderLifecycle()
             let logged = (try? await observed.call("logLine", argumentsJSON: self.json([
-                "Native iOS Watch minute refresh off without a Watch app",
-                #"{"releaseCheck":"v1.4.1/ios-watch-minute-refresh-off","outcome":"off"}"#,
+                on ? "Native iOS Watch minute refresh back on for a Watch app" : "Native iOS Watch minute refresh off without a Watch app",
+                on ? #"{"releaseCheck":"v1.4.1/ios-watch-minute-refresh-on","outcome":"on"}"#
+                    : #"{"releaseCheck":"v1.4.1/ios-watch-minute-refresh-off","outcome":"off"}"#,
             ]))) != nil
-            if !logged { watchMinuteRefreshOffLogged = false }
+            if !logged { watchMinuteRefreshOffLogged = on }
         }
     }
 

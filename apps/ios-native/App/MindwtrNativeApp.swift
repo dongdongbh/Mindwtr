@@ -1622,6 +1622,9 @@ private struct AppLockRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: MindwtrWatchConnectivityReceiver.pendingCaptureNotification)) { _ in
             model.watchCommandsChanged()
         }
+        .onReceive(NotificationCenter.default.publisher(for: MindwtrWatchConnectivityReceiver.watchStateNotification)) { _ in
+            model.watchCommandsChanged()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NativeNotificationResponses.changed)) { _ in
             model.requestNotificationResponses()
         }

@@ -68,6 +68,9 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
     public static let pendingCaptureNotification = Notification.Name(
         "tech.dongdongbh.mindwtr.watchConnectivity.pendingCapture"
     )
+    public static let watchStateNotification = Notification.Name(
+        "tech.dongdongbh.mindwtr.watchConnectivity.watchState"
+    )
 
     private static let featureFlag = "MindwtrWatchEnabled"
     private static let pendingDirectoryName = "pending-captures"
@@ -429,6 +432,10 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
     }
 
     public func sessionDidBecomeInactive(_ session: WCSession) {
+    }
+
+    public func sessionWatchStateDidChange(_ session: WCSession) {
+        NotificationCenter.default.post(name: Self.watchStateNotification, object: nil)
     }
 
     public func sessionDidDeactivate(_ session: WCSession) {
