@@ -1198,6 +1198,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Загрузка завершена',
         'settings.speechOfflineDelete': 'Удалить',
         'settings.speechOfflineDownloadError': 'Не удалось загрузить офлайн-модель.',
+        'settings.speechOfflineDownloadMismatch': 'Загруженная модель не совпадает с ожидаемым файлом. Повторите попытку позже или обновите Mindwtr.',
         'settings.speechOfflineDeleteError': 'Не удалось удалить автономную модель.',
         'settings.speechOfflineDeleteErrorBody': 'Пожалуйста, попробуйте еще раз.',
         'settings.speechLanguage': 'Язык аудио',

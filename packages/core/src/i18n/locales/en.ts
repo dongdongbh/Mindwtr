@@ -1843,6 +1843,7 @@ export const en: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Download complete',
         'settings.speechOfflineDelete': 'Delete',
         'settings.speechOfflineDownloadError': 'Offline model download failed',
+        'settings.speechOfflineDownloadMismatch': 'The downloaded model did not match the expected file. Try again later, or update Mindwtr.',
         'settings.speechOfflineDeleteError': 'Offline model delete failed',
         'settings.speechOfflineDeleteErrorBody': 'Please try again.',
         'settings.speechLanguage': 'Audio language',

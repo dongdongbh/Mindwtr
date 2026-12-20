@@ -500,8 +500,15 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
             setSpeechDownloadState('success');
             setTimeout(() => setSpeechDownloadState('idle'), 2000);
         } catch (error) {
-            const message = resolveFeedback('settings.speechOfflineDownloadError', 'Offline model download failed');
-            setSpeechDownloadError(message);
+            const title = resolveFeedback('settings.speechOfflineDownloadError', 'Offline model download failed');
+            const detail = String(error).includes('SHA-256 mismatch')
+                ? resolveFeedback(
+                    'settings.speechOfflineDownloadMismatch',
+                    'The downloaded model did not match the expected file. Try again later, or update Mindwtr.',
+                )
+                : resolveFeedback('settings.speechOfflineDeleteErrorBody', 'Please try again.');
+            const message = `${title}: ${detail}`;
+            setSpeechDownloadError(detail);
             setSpeechDownloadProgress(null);
             setSpeechDownloadState('error');
             reportSettingsFailure('Offline model download failed', error, message, { toast: false });

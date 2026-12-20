@@ -1253,6 +1253,7 @@ export const arOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'اكتمل التنزيل',
         'settings.speechOfflineDelete': 'حذف',
         'settings.speechOfflineDownloadError': 'فشل تنزيل النموذج غير المتصل',
+        'settings.speechOfflineDownloadMismatch': 'النموذج الذي تم تنزيله لا يطابق الملف المتوقع. حاول مرة أخرى لاحقًا، أو حدّث Mindwtr.',
         'settings.speechOfflineDeleteError': 'فشل حذف النموذج غير المتصل',
         'settings.speechOfflineDeleteErrorBody': 'يرجى المحاولة مرة أخرى.',
         'settings.speechLanguage': 'لغة صوتية',

@@ -73,8 +73,8 @@ describe('native local Whisper', () => {
         await whisper.remove('whisper-base.en');
         expect(requests).toEqual([
             { op: 'whisperDownload', fileName: 'ggml-base.en.bin', sizeBytes: baseEn.sizeBytes, sha256: baseEn.sha256, urls: [
-                'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin',
-                'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin',
+                'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin',
+                'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin',
             ] },
             { op: 'whisperDelete', fileName: 'ggml-base.en.bin' },
         ]);

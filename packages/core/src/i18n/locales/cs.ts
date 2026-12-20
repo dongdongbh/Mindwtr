@@ -1485,6 +1485,7 @@ export const csOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Stahování dokončeno',
         'settings.speechOfflineDelete': 'Smazat',
         'settings.speechOfflineDownloadError': 'Stažení offline modelu selhalo',
+        'settings.speechOfflineDownloadMismatch': 'Stažený model neodpovídá očekávanému souboru. Zkuste to později znovu nebo aktualizujte Mindwtr.',
         'settings.speechOfflineDeleteError': 'Smazání offline modelu selhalo',
         'settings.speechOfflineDeleteErrorBody': 'Zkuste to prosím znovu.',
         'settings.speechLanguage': 'Jazyk zvuku',

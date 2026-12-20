@@ -1822,6 +1822,7 @@ export const faOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'دانلود کامل شد',
         'settings.speechOfflineDelete': 'حذف',
         'settings.speechOfflineDownloadError': 'دانلود مدل آفلاین ناموفق بود',
+        'settings.speechOfflineDownloadMismatch': 'مدل دانلودشده با فایل مورد انتظار مطابقت ندارد. بعداً دوباره امتحان کنید یا Mindwtr را به‌روزرسانی کنید.',
         'settings.speechOfflineDeleteError': 'حذف مدل آفلاین ناموفق بود',
         'settings.speechOfflineDeleteErrorBody': 'لطفاً دوباره امتحان کنید.',
         'settings.speechLanguage': 'زبان صدا',

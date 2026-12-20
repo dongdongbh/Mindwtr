@@ -491,6 +491,44 @@ describe('useAiSettings speech provider changes', () => {
         });
         expect(showSaved).toHaveBeenCalled();
     });
+
+    it('says the downloaded model did not match when the checksum check fails', async () => {
+        let result: HookResult | null = null;
+        tauriCoreMocks.invoke.mockImplementation(async (command: string) => {
+            if (command === 'download_parakeet_model') {
+                throw 'Parakeet model SHA-256 mismatch: expected 5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf, got a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1';
+            }
+            return null;
+        });
+        const settings = settingsWithSpeech({
+            provider: 'parakeet',
+            model: 'parakeet-tdt-0.6b-v3-int8',
+        });
+        useTaskStore.setState({ settings });
+
+        function Probe() {
+            result = useAiSettings({
+                isTauri: true,
+                settings,
+                updateSettings: vi.fn(async () => undefined),
+                showSaved: vi.fn(),
+            });
+            return null;
+        }
+
+        render(<Probe />);
+
+        await act(async () => {
+            await result?.onDownloadWhisperModel();
+        });
+
+        await waitFor(() => {
+            expect(result?.speechDownloadState).toBe('error');
+            expect(result?.speechDownloadError).toBe(
+                'The downloaded model did not match the expected file. Try again later, or update Mindwtr.',
+            );
+        });
+    });
 });
 
 describe('useAiSettings live model lists', () => {

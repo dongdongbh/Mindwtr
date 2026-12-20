@@ -1207,6 +1207,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'डाउनलोड पूर्ण',
         'settings.speechOfflineDelete': 'हटाएँ',
         'settings.speechOfflineDownloadError': 'ऑफ़लाइन मॉडल डाउनलोड विफल रहा',
+        'settings.speechOfflineDownloadMismatch': 'डाउनलोड किया गया मॉडल अपेक्षित फ़ाइल से मेल नहीं खाता। बाद में फिर से प्रयास करें, या Mindwtr अपडेट करें।',
         'settings.speechOfflineDeleteError': 'ऑफ़लाइन मॉडल हटाना विफल रहा',
         'settings.speechOfflineDeleteErrorBody': 'कृपया पुन: प्रयास करें।',
         'settings.speechLanguage': 'ऑडियो भाषा',

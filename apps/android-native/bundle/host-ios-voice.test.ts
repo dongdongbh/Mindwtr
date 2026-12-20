@@ -400,8 +400,8 @@ describe('private Whisper model catalog bridge', () => {
         const result = await f.call('iosVoiceWhisperModel');
         expect(result).toEqual({ ok: true, value: { version: 1, id: 'whisper-base.en', fileName: 'ggml-base.en.bin',
             sizeBytes: 147964211, sha256: 'a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002',
-            urls: ['https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin',
-                'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin'] } });
+            urls: ['https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin',
+                'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin'] } });
         expect(Object.keys(result.value).sort()).toEqual(['version', 'id', 'fileName', 'sizeBytes', 'sha256', 'urls'].sort());
         expect((await f.call('iosVoiceRuntimeOptions')).value.supported).toBe(true);
         expect(JSON.stringify(result)).not.toContain(PRIVATE);

@@ -1213,6 +1213,7 @@ export const trOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'İndirme tamamlandı',
         'settings.speechOfflineDelete': 'Sil',
         'settings.speechOfflineDownloadError': 'Çevrimdışı model indirilemedi',
+        'settings.speechOfflineDownloadMismatch': 'İndirilen model beklenen dosyayla eşleşmiyor. Daha sonra tekrar deneyin veya Mindwtr\'ı güncelleyin.',
         'settings.speechOfflineDeleteError': 'Çevrimdışı model silinemedi',
         'settings.speechOfflineDeleteErrorBody': 'Lütfen tekrar deneyin.',
         'settings.speechLanguage': 'Ses dili',

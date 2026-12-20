@@ -1194,6 +1194,7 @@ export const plOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Pobieranie zakończone',
         'settings.speechOfflineDelete': 'Usuń',
         'settings.speechOfflineDownloadError': 'Pobieranie modelu offline nie powiodło się',
+        'settings.speechOfflineDownloadMismatch': 'Pobrany model nie zgadza się z oczekiwanym plikiem. Spróbuj ponownie później lub zaktualizuj Mindwtr.',
         'settings.speechOfflineDeleteError': 'Nie udało się usunąć modelu offline',
         'settings.speechOfflineDeleteErrorBody': 'Spróbuj ponownie.',
         'settings.speechLanguage': 'Język dźwięku',

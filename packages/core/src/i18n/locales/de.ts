@@ -1275,6 +1275,7 @@ export const deOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Herunterladen abgeschlossen',
         'settings.speechOfflineDelete': 'Löschen',
         'settings.speechOfflineDownloadError': 'Das Herunterladen des Offline-Modells ist fehlgeschlagen',
+        'settings.speechOfflineDownloadMismatch': 'Das heruntergeladene Modell stimmt nicht mit der erwarteten Datei überein. Bitte später erneut versuchen oder Mindwtr aktualisieren.',
         'settings.speechOfflineDeleteError': 'Offline-Modell löschen ist fehlgeschlagen',
         'settings.speechOfflineDeleteErrorBody': 'Bitte nochmals versuchen.',
         'settings.speechLanguage': 'Audio-Sprache',

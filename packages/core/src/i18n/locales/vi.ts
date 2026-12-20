@@ -1517,6 +1517,7 @@ export const viOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Tải xuống hoàn thành',
         'settings.speechOfflineDelete': 'Xóa',
         'settings.speechOfflineDownloadError': 'Tải xuống mô hình ngoại tuyến thất bại',
+        'settings.speechOfflineDownloadMismatch': 'Mô hình đã tải xuống không khớp với tệp dự kiến. Hãy thử lại sau hoặc cập nhật Mindwtr.',
         'settings.speechOfflineDeleteError': 'Xóa mô hình ngoại tuyến thất bại',
         'settings.speechOfflineDeleteErrorBody': 'Vui lòng thử lại.',
         'settings.speechLanguage': 'Ngôn ngữ âm thanh',

@@ -35,15 +35,34 @@ pub(crate) struct AudioCaptureResult {
 }
 
 const PARAKEET_MODEL_ID: &str = "parakeet-tdt-0.6b-v3-int8";
-const PARAKEET_ARCHIVE_ROOT: &str = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8";
-const PARAKEET_MODEL_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2";
-const PARAKEET_MODEL_ARCHIVE_SHA256: &str =
-    "5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf";
+const PARAKEET_MODEL_REVISION: &str = "2bda32ec70b097a55adaa07d9a7173915b43cc78";
+const PARAKEET_MODEL_BASE_URLS: [&str; 2] = [
+    "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
+    "https://hf-mirror.com/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/2bda32ec70b097a55adaa07d9a7173915b43cc78",
+];
+const PARAKEET_MODEL_FILES: [(&str, &str); 4] = [
+    (
+        "tokens.txt",
+        "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+    ),
+    (
+        "decoder.int8.onnx",
+        "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e",
+    ),
+    (
+        "joiner.int8.onnx",
+        "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3",
+    ),
+    (
+        "encoder.int8.onnx",
+        "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247",
+    ),
+];
 const PARAKEET_INSTALL_DIR_NAME: &str = "parakeet-model";
 
 const WHISPER_MODEL_BASE_URLS: [&str; 2] = [
-    "https://huggingface.co/ggerganov/whisper.cpp/resolve/main",
-    "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main",
+    "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1",
+    "https://hf-mirror.com/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1",
 ];
 const WHISPER_INSTALL_DIR_NAME: &str = "whisper-models";
 const WHISPER_MODEL_IDS: [&str; 5] = [
@@ -59,12 +78,6 @@ const SHERPA_INSTALL_DIR_NAME: &str = "sherpa-onnx";
 const SHERPA_BINARY_NAME: &str = "sherpa-onnx-offline.exe";
 #[cfg(not(windows))]
 const SHERPA_BINARY_NAME: &str = "sherpa-onnx-offline";
-const PARAKEET_REQUIRED_FILES: [&str; 4] = [
-    "encoder.int8.onnx",
-    "decoder.int8.onnx",
-    "joiner.int8.onnx",
-    "tokens.txt",
-];
 const PARAKEET_PROGRESS_EVENT: &str = "parakeet-model-download-progress";
 const WHISPER_PROGRESS_EVENT: &str = "whisper-model-download-progress";
 const DOWNLOAD_PROGRESS_CHUNK_BYTES: u64 = 1024 * 1024;
@@ -109,13 +122,6 @@ fn whisper_model_sha256(model: &str) -> Option<&'static str> {
         "whisper-large-v3-turbo" => {
             Some("1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69")
         }
-        _ => None,
-    }
-}
-
-fn parakeet_model_archive_sha256(model: &str) -> Option<&'static str> {
-    match model {
-        PARAKEET_MODEL_ID => Some(PARAKEET_MODEL_ARCHIVE_SHA256),
         _ => None,
     }
 }
@@ -209,9 +215,9 @@ fn validate_managed_parakeet_model_dir(
 
 fn parakeet_model_ready(model_dir: &Path) -> bool {
     model_dir.is_dir()
-        && PARAKEET_REQUIRED_FILES
+        && PARAKEET_MODEL_FILES
             .iter()
-            .all(|file_name| model_dir.join(file_name).is_file())
+            .all(|(file_name, _)| model_dir.join(file_name).is_file())
 }
 
 fn sherpa_sidecar_dir(data_dir: &Path) -> PathBuf {
@@ -448,6 +454,31 @@ fn download_to_file(
     validate_download_size(label, total, loaded)?;
     emit_download_progress(app, event_name, stage, loaded, total);
     Ok(())
+}
+
+fn download_verified_from_mirrors(
+    app: &tauri::AppHandle,
+    event_name: &'static str,
+    base_urls: &[&str],
+    file_name: &str,
+    destination: &Path,
+    label: &str,
+    expected_sha256: &str,
+) -> Result<(), String> {
+    let mut first_error: Option<String> = None;
+    for base_url in base_urls {
+        let url = format!("{base_url}/{file_name}");
+        let attempt = download_to_file(app, event_name, "model_download", &url, destination, label)
+            .and_then(|_| verify_file_sha256(destination, label, expected_sha256));
+        match attempt {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                let _ = fs::remove_file(destination);
+                first_error.get_or_insert(error);
+            }
+        }
+    }
+    Err(first_error.unwrap_or_else(|| format!("{label} download failed")))
 }
 
 fn ensure_sherpa_sidecar(data_dir: &Path, app: &tauri::AppHandle) -> Result<PathBuf, String> {
@@ -963,28 +994,22 @@ fn download_parakeet_model_blocking(
         .prefix("parakeet-model-")
         .tempdir_in(&data_dir)
         .map_err(|error| error.to_string())?;
-    let archive_path = temp_dir.path().join("model.tar.bz2");
-    let extract_dir = temp_dir.path().join("extract");
-    fs::create_dir_all(&extract_dir).map_err(|error| error.to_string())?;
+    let downloaded_model_dir = temp_dir.path().join("model");
+    fs::create_dir_all(&downloaded_model_dir).map_err(|error| error.to_string())?;
 
-    download_to_file(
-        &app,
-        PARAKEET_PROGRESS_EVENT,
-        "model_download",
-        PARAKEET_MODEL_URL,
-        &archive_path,
-        "Parakeet model",
-    )?;
-    let expected_sha256 = parakeet_model_archive_sha256(&model)
-        .ok_or_else(|| format!("No pinned SHA-256 digest for Parakeet model {model}"))?;
-    verify_file_sha256(&archive_path, "Parakeet model", expected_sha256)?;
+    for (file_name, expected_sha256) in PARAKEET_MODEL_FILES {
+        download_verified_from_mirrors(
+            &app,
+            PARAKEET_PROGRESS_EVENT,
+            &PARAKEET_MODEL_BASE_URLS,
+            file_name,
+            &downloaded_model_dir.join(file_name),
+            "Parakeet model",
+            expected_sha256,
+        )?;
+    }
 
     emit_download_progress(&app, PARAKEET_PROGRESS_EVENT, "install", 0, None);
-    unpack_tar_bz2(&archive_path, &extract_dir)?;
-    let extracted_model_dir = extract_dir.join(PARAKEET_ARCHIVE_ROOT);
-    if !parakeet_model_ready(&extracted_model_dir) {
-        return Err("Downloaded Parakeet archive is missing required model files".into());
-    }
 
     if target_dir.exists() {
         if target_dir.is_dir() {
@@ -993,8 +1018,11 @@ fn download_parakeet_model_blocking(
             fs::remove_file(&target_dir).map_err(|error| error.to_string())?;
         }
     }
-    fs::rename(&extracted_model_dir, &target_dir).map_err(|error| error.to_string())?;
+    fs::rename(&downloaded_model_dir, &target_dir).map_err(|error| error.to_string())?;
     emit_download_progress(&app, PARAKEET_PROGRESS_EVENT, "install", 100, Some(100));
+    log::info!(
+        "Parakeet model installed from a fixed revision extra.releaseCheck=v1.4.1/parakeet-fixed-revision revision={PARAKEET_MODEL_REVISION}"
+    );
 
     Ok(target_dir.to_string_lossy().to_string())
 }
@@ -1032,30 +1060,17 @@ fn download_whisper_model_blocking(app: tauri::AppHandle, model: String) -> Resu
         .map_err(|error| error.to_string())?;
     let temp_path = temp_dir.path().join(file_name);
 
-    let mut first_error: Option<String> = None;
-    for base_url in WHISPER_MODEL_BASE_URLS {
-        let url = format!("{base_url}/{file_name}");
-        let attempt = download_to_file(
-            &app,
-            WHISPER_PROGRESS_EVENT,
-            "model_download",
-            &url,
-            &temp_path,
-            "Whisper model",
-        )
-        .and_then(|_| verify_file_sha256(&temp_path, "Whisper model", expected_sha256));
-        match attempt {
-            Ok(_) => {
-                fs::rename(&temp_path, &target_path).map_err(|error| error.to_string())?;
-                return Ok(target_path.to_string_lossy().to_string());
-            }
-            Err(error) => {
-                let _ = fs::remove_file(&temp_path);
-                first_error.get_or_insert(error);
-            }
-        }
-    }
-    Err(first_error.unwrap_or_else(|| "Whisper model download failed".to_string()))
+    download_verified_from_mirrors(
+        &app,
+        WHISPER_PROGRESS_EVENT,
+        &WHISPER_MODEL_BASE_URLS,
+        file_name,
+        &temp_path,
+        "Whisper model",
+        expected_sha256,
+    )?;
+    fs::rename(&temp_path, &target_path).map_err(|error| error.to_string())?;
+    Ok(target_path.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -1264,7 +1279,7 @@ mod tests {
 
         assert!(!parakeet_model_ready(&model_dir));
 
-        for file_name in PARAKEET_REQUIRED_FILES {
+        for (file_name, _) in PARAKEET_MODEL_FILES {
             File::create(model_dir.join(file_name)).expect("should create required model file");
         }
 
@@ -1470,11 +1485,51 @@ mod tests {
     }
 
     #[test]
-    fn parakeet_model_archive_hash_is_pinned() {
+    fn parakeet_model_files_are_pinned() {
         assert_eq!(
-            parakeet_model_archive_sha256(PARAKEET_MODEL_ID),
-            Some("5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf")
+            PARAKEET_MODEL_FILES,
+            [
+                (
+                    "tokens.txt",
+                    "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"
+                ),
+                (
+                    "decoder.int8.onnx",
+                    "179e50c43d1a9de79c8a24149a2f9bac6eb5981823f2a2ed88d655b24248db4e"
+                ),
+                (
+                    "joiner.int8.onnx",
+                    "3164c13fc2821009440d20fcb5fdc78bff28b4db2f8d0f0b329101719c0948b3"
+                ),
+                (
+                    "encoder.int8.onnx",
+                    "acfc2b4456377e15d04f0243af540b7fe7c992f8d898d751cf134c3a55fd2247"
+                ),
+            ]
         );
+    }
+
+    fn is_pinned_hub_revision_url(url: &str) -> bool {
+        url.starts_with("https://")
+            && url.rsplit_once("/resolve/").is_some_and(|(_, revision)| {
+                revision.len() == 40
+                    && revision
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+            })
+    }
+
+    #[test]
+    fn model_downloads_use_a_fixed_repository_revision() {
+        for base_url in WHISPER_MODEL_BASE_URLS
+            .iter()
+            .chain(PARAKEET_MODEL_BASE_URLS.iter())
+        {
+            assert!(is_pinned_hub_revision_url(base_url), "{base_url}");
+        }
+        for base_url in PARAKEET_MODEL_BASE_URLS {
+            assert!(base_url.ends_with(PARAKEET_MODEL_REVISION), "{base_url}");
+        }
     }
 
     #[test]

@@ -1784,6 +1784,7 @@ export const esOverrides: Record<string, string> = {
 'settings.speechOfflineDownloadSuccess': "Descarga completada",
 'settings.speechOfflineDelete': "Eliminar",
 'settings.speechOfflineDownloadError': "Falló la descarga del modelo sin conexión",
+'settings.speechOfflineDownloadMismatch': "El modelo descargado no coincide con el archivo esperado. Inténtalo más tarde o actualiza Mindwtr.",
 'settings.speechOfflineDeleteError': "Falló la eliminación del modelo sin conexión",
 'settings.speechOfflineDeleteErrorBody': "Por favor, inténtalo de nuevo.",
 'settings.speechLanguage': "Idioma del audio",

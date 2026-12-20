@@ -1781,6 +1781,7 @@ export const zhHant: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': '下載完成',
         'settings.speechOfflineDelete': '刪除',
         'settings.speechOfflineDownloadError': '離線模型下載失敗',
+        'settings.speechOfflineDownloadMismatch': '下載的模型與預期檔案不一致。請稍後重試，或更新 Mindwtr。',
         'settings.speechOfflineDeleteError': '離線模型刪除失敗',
         'settings.speechOfflineDeleteErrorBody': '請稍後重試。',
         'settings.speechLanguage': '語音語言',

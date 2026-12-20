@@ -1633,6 +1633,7 @@ export const koOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': '다운로드 완료',
         'settings.speechOfflineDelete': '삭제',
         'settings.speechOfflineDownloadError': '오프라인 모델 다운로드 실패',
+        'settings.speechOfflineDownloadMismatch': '다운로드한 모델이 예상한 파일과 일치하지 않습니다. 나중에 다시 시도하거나 Mindwtr를 업데이트하세요.',
         'settings.speechOfflineDeleteError': '오프라인 모델 삭제 실패',
         'settings.speechOfflineDeleteErrorBody': '다시 시도해 주세요.',
         'settings.speechLanguage': '오디오 언어',

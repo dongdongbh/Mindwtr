@@ -1814,6 +1814,7 @@ export const idOverrides: Record<string, string> = {
     'settings.speechOfflineDownloadSuccess': 'Unduhan selesai',
     'settings.speechOfflineDelete': 'Hapus',
     'settings.speechOfflineDownloadError': 'Gagal mengunduh model luring',
+    'settings.speechOfflineDownloadMismatch': 'Model yang diunduh tidak cocok dengan file yang diharapkan. Coba lagi nanti, atau perbarui Mindwtr.',
     'settings.speechOfflineDeleteError': 'Gagal menghapus model luring',
     'settings.speechOfflineDeleteErrorBody': 'Silakan coba lagi.',
     'settings.speechLanguage': 'Bahasa audio',

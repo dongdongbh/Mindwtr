@@ -1842,6 +1842,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'ダウンロードが完了しました',
         'settings.speechOfflineDelete': '削除',
         'settings.speechOfflineDownloadError': 'オフライン用モデルのダウンロードに失敗しました',
+        'settings.speechOfflineDownloadMismatch': 'ダウンロードしたモデルが想定のファイルと一致しません。しばらくしてから再試行するか、Mindwtr を更新してください。',
         'settings.speechOfflineDeleteError': 'オフライン用モデルの削除に失敗しました',
         'settings.speechOfflineDeleteErrorBody': 'もう一度お試しください。',
         'settings.speechLanguage': '音声の言語',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_WHISPER_MODEL, getWhisperModelDescriptor, WHISPER_MODELS } from './whisper-models';
+import { DEFAULT_WHISPER_MODEL, getWhisperModelDescriptor, WHISPER_MODEL_BASE_URLS, WHISPER_MODELS } from './whisper-models';
 
 
 const EXPECTED_MODELS: Record<string, { fileName: string; sha256: string; sizeBytes: number }> = {
@@ -23,6 +23,13 @@ describe('whisper model catalogue', () => {
             expect(model.sha256).toBe(EXPECTED_MODELS[model.id]?.sha256);
 
             expect(model.minBytes).toBeGreaterThan(0);
+        }
+    });
+
+    it('downloads from one fixed repository revision on every host', () => {
+        expect(WHISPER_MODEL_BASE_URLS.length).toBeGreaterThan(0);
+        for (const baseUrl of WHISPER_MODEL_BASE_URLS) {
+            expect(baseUrl).toMatch(/^https:\/\/[a-z.-]+\/ggerganov\/whisper\.cpp\/resolve\/[0-9a-f]{40}$/);
         }
     });
 

@@ -1792,6 +1792,7 @@ export const huOverrides: Record<string, string> = {
     'settings.speechOfflineDownloadSuccess': 'A letöltés befejeződött',
     'settings.speechOfflineDelete': 'Törlés',
     'settings.speechOfflineDownloadError': 'Az offline modell letöltése sikertelen',
+    'settings.speechOfflineDownloadMismatch': 'A letöltött modell nem egyezik a várt fájllal. Próbálja újra később, vagy frissítse a Mindwtr-t.',
     'settings.speechOfflineDeleteError': 'Az offline modell törlése sikertelen',
     'settings.speechOfflineDeleteErrorBody': 'Próbálja meg újra.',
     'settings.speechLanguage': 'Hang nyelve',

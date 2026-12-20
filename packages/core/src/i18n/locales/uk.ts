@@ -1807,6 +1807,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.speechOfflineDownloadSuccess": "Завантаження завершено",
     "settings.speechOfflineDelete": "Видалити",
     "settings.speechOfflineDownloadError": "Не вдалося завантажити офлайн-модель",
+    "settings.speechOfflineDownloadMismatch": "Завантажена модель не збігається з очікуваним файлом. Спробуйте пізніше або оновіть Mindwtr.",
     "settings.speechOfflineDeleteError": "Не вдалося видалити офлайн-модель",
     "settings.speechOfflineDeleteErrorBody": "Спробуйте ще раз.",
     "settings.speechLanguage": "Мова аудіо",

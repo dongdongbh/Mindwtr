@@ -10,12 +10,13 @@ export type WhisperModelDescriptor = {
     sizeBytes: number;
 };
 
-export const WHISPER_MODEL_BASE_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
+const WHISPER_MODEL_REVISION = '5359861c739e955e79d9a303bcbc70fb988958b1';
 
+export const WHISPER_MODEL_BASE_URL = `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_MODEL_REVISION}`;
 
 export const WHISPER_MODEL_BASE_URLS: readonly string[] = [
     WHISPER_MODEL_BASE_URL,
-    'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main',
+    `https://hf-mirror.com/ggerganov/whisper.cpp/resolve/${WHISPER_MODEL_REVISION}`,
 ];
 
 export const WHISPER_MODELS: WhisperModelDescriptor[] = [

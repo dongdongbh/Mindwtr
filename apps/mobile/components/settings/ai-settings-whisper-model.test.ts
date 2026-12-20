@@ -117,7 +117,7 @@ describe('ai settings whisper model helpers', () => {
         const calls: Array<{ url: string; init: { method?: string; redirect?: string } }> = [];
         const logs: Array<{ event: string; details?: Record<string, unknown> }> = [];
         const resolved = await resolveWhisperModelDownloadUrl(
-            'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin',
+            'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny.bin',
             async (url, init) => {
                 calls.push({ url: String(url), init: init as { method?: string; redirect?: string } });
                 return {

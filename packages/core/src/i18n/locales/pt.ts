@@ -1255,6 +1255,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Download concluído',
         'settings.speechOfflineDelete': 'Excluir',
         'settings.speechOfflineDownloadError': 'Falha no download do modelo off-line',
+        'settings.speechOfflineDownloadMismatch': 'O modelo baixado não corresponde ao arquivo esperado. Tente novamente mais tarde ou atualize o Mindwtr.',
         'settings.speechOfflineDeleteError': 'Falha na exclusão do modelo off-line',
         'settings.speechOfflineDeleteErrorBody': 'Por favor, tente novamente.',
         'settings.speechLanguage': 'Idioma de áudio',

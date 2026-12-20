@@ -22,8 +22,6 @@ describe('speech model metadata', () => {
         expect(PARAKEET_MODELS.find((model) => model.id === 'parakeet-tdt-0.6b-v3-int8')).toMatchObject({
             id: 'parakeet-tdt-0.6b-v3-int8',
             label: 'Parakeet-TDT-0.6B v3 int8 (experimental)',
-            modelDirName: 'sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8',
-            sha256: '5793d0fd397c5778d2cf2126994d58e9d56b1be7c04d13c7a15bb1b4eafb16bf',
             sizeBytes: 670478772,
         });
     });

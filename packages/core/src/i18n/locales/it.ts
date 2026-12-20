@@ -1862,6 +1862,7 @@ export const itOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Download completato',
         'settings.speechOfflineDelete': 'Elimina',
         'settings.speechOfflineDownloadError': 'Download del modello offline non riuscito',
+        'settings.speechOfflineDownloadMismatch': 'Il modello scaricato non corrisponde al file previsto. Riprova più tardi o aggiorna Mindwtr.',
         'settings.speechOfflineDeleteError': 'Eliminazione del modello offline non riuscita',
         'settings.speechOfflineDeleteErrorBody': 'Riprova.',
         'settings.speechLanguage': 'Lingua audio',

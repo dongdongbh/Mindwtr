@@ -1817,6 +1817,7 @@ export const svOverrides: Record<string, string> = {
         'settings.speechOfflineDownloadSuccess': 'Nedladdning klar',
         'settings.speechOfflineDelete': 'Ta bort',
         'settings.speechOfflineDownloadError': 'Det gick inte att ladda ned offlinemodellen',
+        'settings.speechOfflineDownloadMismatch': 'Den nedladdade modellen stämmer inte med den förväntade filen. Försök igen senare eller uppdatera Mindwtr.',
         'settings.speechOfflineDeleteError': 'Det gick inte att ta bort offlinemodellen',
         'settings.speechOfflineDeleteErrorBody': 'Försök igen.',
         'settings.speechLanguage': 'Ljudspråk',

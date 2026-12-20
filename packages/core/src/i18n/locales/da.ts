@@ -1881,6 +1881,7 @@ export const daOverrides: Record<string, string> = {
     'settings.speechOfflineDownloadSuccess': 'Download fuldført',
     'settings.speechOfflineDelete': 'Slet',
     'settings.speechOfflineDownloadError': 'Download af offlinemodel mislykkedes',
+    'settings.speechOfflineDownloadMismatch': 'Den downloadede model svarer ikke til den forventede fil. Prøv igen senere, eller opdater Mindwtr.',
     'settings.speechOfflineDeleteError': 'Sletning af offlinemodel mislykkedes',
     'settings.speechOfflineDeleteErrorBody': 'Prøv venligst igen.',
     'settings.speechLanguage': 'Lydsprog',
