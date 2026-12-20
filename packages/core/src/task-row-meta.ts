@@ -214,10 +214,11 @@ export function buildTaskRowMeta(input: TaskRowMetaInput): TaskRowMeta {
         parts.push({ ...part, detail: DETAIL_PART_KINDS.has(part.kind) && (part.kind !== 'assignedTo' || task.status !== 'waiting') } as TaskRowMetaPart);
     };
 
-    if (!input.hideProjectMeta && project && !isShownByGroup(input.groupShows, 'project', project.id)) {
+    const projectShownByGroup = isShownByGroup(input.groupShows, 'project', project?.id);
+    if (!input.hideProjectMeta && project && (!projectShownByGroup || section)) {
         add({
             kind: 'project',
-            text: section ? `${project.title} · ${section.title}` : project.title,
+            text: projectShownByGroup && section ? section.title : section ? `${project.title} · ${section.title}` : project.title,
             projectId: project.id,
             dotColor: themeAccentDisplayColor(getProjectAccentColor(project, new Map(projectArea ? [[projectArea.id, projectArea]] : []), input.themePreset) ?? DEFAULT_AREA_COLOR, input.themePreset),
         });

@@ -229,7 +229,8 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
         : '';
     const isReference = task.status === 'reference';
     const groupShows = useContext(TaskGroupShowsContext);
-    const project = isShownByGroup(groupShows, 'project', taskProject?.id) ? undefined : taskProject;
+    const projectShownByGroup = isShownByGroup(groupShows, 'project', taskProject?.id);
+    const project = projectShownByGroup && !section ? undefined : taskProject;
     const area = (isReference || !taskProject) && !isShownByGroup(groupShows, 'area', taskArea?.id) ? taskArea : undefined;
     const contexts = valuesNotShownByGroup(task.contexts, groupShows, 'context');
     const tags = valuesNotShownByGroup(task.tags, groupShows, 'tag');
@@ -431,7 +432,7 @@ export const TaskItemDisplay = memo(function TaskItemDisplay({
     };
     const renderProjectBadge = () => {
         if (!project) return null;
-        const label = section ? `${project.title} · ${section.title}` : project.title;
+        const label = projectShownByGroup && section ? section.title : section ? `${project.title} · ${section.title}` : project.title;
         if (!onOpenProject) {
             return (
                 <MetadataBadge

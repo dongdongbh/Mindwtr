@@ -133,6 +133,14 @@ describe('TaskItemDisplay', () => {
         view.rerender(row({ kind: 'project', value: 'other' }));
         expect(labels('project')).toEqual(plainProjects);
 
+        const section = { id: 'section-1', projectId: baseProject.id, title: 'Phase 1', order: 0, createdAt: '', updatedAt: '' };
+        view.rerender(row(undefined, { section }));
+        expect(labels('project')).toContain('Project Alpha · Phase 1');
+        view.rerender(row({ kind: 'project', value: baseProject.id }, { section }));
+        expect(labels('project')).toEqual(plainProjects.map(() => 'Phase 1'));
+        view.rerender(row({ kind: 'context', value: '@phone' }, { section }));
+        expect(labels('project')).toEqual(plainProjects.map(() => 'Project Alpha · Phase 1'));
+
         view.rerender(row({ kind: 'context', value: '@phone' }));
         expect(labels('context')).toEqual(['@home', '@desk']);
         expect(labels('project')).toEqual(plainProjects);

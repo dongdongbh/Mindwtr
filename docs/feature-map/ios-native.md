@@ -110,7 +110,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Reach: Inbox, Someday/Maybe, Reference, History (Done and Archived) or Focus › Group › Project, Area, Context or Tags.
 - Code: `packages/core/src/task-row-meta.ts`, `packages/core/src/task-group-sections.ts`, `packages/core/src/native-host-contract.ts`, `packages/core/src/native-host-contract-menu-views.ts`, `packages/core/src/native-host-contract-inbox-view.ts`, `apps/ios-native/App/InboxScreen.swift`
 - Checks: `apps/ios-native/Tests/MindwtrNativeCoreTests/CoreHostTests.swift` (testGroupedRowsDropOnlyTheChipTheirGroupShowsAndUngroupedRowsKeepEveryChip), `packages/core/src/native-host-contract-grouped-row-chips.test.ts`
-- Notes: Core leaves out the row part that repeats the group heading: the project under its project, the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. The row shape is unchanged; the app draws whatever parts core sends.
+- Notes: Core leaves out the row part that repeats the group heading: the project under its project (a task in a section keeps a section-only part in the same style), the area under its area, and only that group's context or tag, so the next context or tag moves up and its +N count drops by one (#1703). Rows in "No …" groups and ungrouped lists keep every part. The row shape is unchanged; the app draws whatever parts core sends.
 
 ## Inbox bulk selection
 

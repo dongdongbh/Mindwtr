@@ -47,6 +47,19 @@ describe('native host contract: grouped list rows drop the chip their group repe
     };
     const kinds = (parts: Part[], kind: string) => parts.filter((part) => part.kind === kind);
 
+    it('keeps the section name on a row grouped under its project, and the full Project · Section chip otherwise', async () => {
+        const { host, project } = await openHost();
+        const section = await useTaskStore.getState().addSection(project.id, 'Phase 1');
+        if (!section) throw new Error('Expected a section');
+        const added = await useTaskStore.getState().addTask('Chip sectioned', { status: 'inbox', projectId: project.id, sectionId: section.id });
+        if (!added.success) throw new Error('Expected a task');
+        const projectChips = (groupBy: string) => rows(host.getInboxView({ groupBy, offset: 0, limit: 100 } as never) as Result, added.id!)
+            .map((row) => kinds(row.parts, 'project').map((part) => part.text));
+        expect(projectChips('none')).toEqual([[`${project.title} · Phase 1`]]);
+        expect(projectChips('project')).toEqual([['Phase 1']]);
+        expect(projectChips('area')).toEqual([[`${project.title} · Phase 1`]]);
+    });
+
     it('drops the project, area, context and tag chip under that grouping in every grouped list, and keeps them ungrouped', async () => {
         const { host, area, project, ids } = await openHost();
         const read = (status: string, groupBy: string): Result => {

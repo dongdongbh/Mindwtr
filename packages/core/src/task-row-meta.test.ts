@@ -309,6 +309,13 @@ describe('buildTaskRowMeta', () => {
             .some((part) => part.kind === 'area')).toBe(false);
         expect(parts(taskGroupShows('area', 'general'), { projectId: undefined, areaId: 'a' }, { taskArea: area }))
             .toContainEqual({ kind: 'area', text: 'Area', overflow: undefined });
+        const section = { id: 's', projectId: 'p', title: 'Phase 1', order: 0, createdAt: '', updatedAt: '' };
+        const sectioned = (groupShows?: TaskGroupShows) => buildTaskRowMeta({
+            ...base, task: { ...row, sectionId: 's' }, lookup: { project, section }, groupShows,
+        }).parts.filter((part) => part.kind === 'project').map(({ kind, text, ...rest }) => ({ kind, text, projectId: 'projectId' in rest ? rest.projectId : undefined }));
+        expect(sectioned()).toEqual([{ kind: 'project', text: 'Project · Phase 1', projectId: 'p' }]);
+        expect(sectioned(taskGroupShows('project', 'project:p'))).toEqual([{ kind: 'project', text: 'Phase 1', projectId: 'p' }]);
+        expect(sectioned(taskGroupShows('context', 'context:@home'))).toEqual(sectioned());
         expect(taskGroupShows('priority', 'priority:high')).toBeUndefined();
         expect(taskGroupShows('project', null)).toBeUndefined();
     });

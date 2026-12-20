@@ -5216,6 +5216,10 @@ final class CoreHostTests: XCTestCase {
             _ = try sqlite.execute("INSERT INTO tasks (id, title, status, taskMode, projectId, contexts, tags, orderNum, isFocusedToday, showFutureRecurrence, suppressMindwtrReminders, pushCount, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                    parametersJSON: json([id, id, status, "task", "chip-project", json(["@alpha", "@beta"]), json(["#one", "#two"]), 0, 0, 0, 0, 0, at, at, 1]))
         }
+        _ = try sqlite.execute("INSERT INTO sections (id, projectId, title, orderNum, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["chip-section", "chip-project", "Phase 1", 0, at, at]))
+        _ = try sqlite.execute("INSERT INTO tasks (id, title, status, taskMode, projectId, sectionId, contexts, tags, orderNum, isFocusedToday, showFutureRecurrence, suppressMindwtrReminders, pushCount, createdAt, updatedAt, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                               parametersJSON: json(["chip-sectioned", "chip-sectioned", "reference", "task", "chip-project", "chip-section", "[]", "[]", 1, 0, 0, 0, 0, at, at, 1]))
         let settingsRows = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(sqlite.execute("SELECT data FROM settings WHERE id = 1").utf8)) as? [[String: Any]])
         var settings = try object(XCTUnwrap(settingsRows.first?["data"] as? String))
         var gtd = settings["gtd"] as? [String: Any] ?? [:]
@@ -5244,10 +5248,10 @@ final class CoreHostTests: XCTestCase {
         let flat = try nextRows(flatView).filter { $0["id"] as? String == "chip-next" }
         XCTAssertEqual(flat.map { chips($0, "context") }, [["@alpha +1"]])
 
-        func referenceRows(_ groupBy: String) async throws -> [(group: String, row: [String: Any])] {
+        func referenceRows(_ groupBy: String, _ id: String = "chip-reference") async throws -> [(group: String, row: [String: Any])] {
             let view = try await read("reference", ["groupBy": groupBy, "offset": 0, "limit": 50])
             return try XCTUnwrap(view["items"] as? [[String: Any]]).compactMap { item in
-                guard item["type"] as? String == "task", let row = item["row"] as? [String: Any], row["id"] as? String == "chip-reference" else { return nil }
+                guard item["type"] as? String == "task", let row = item["row"] as? [String: Any], row["id"] as? String == id else { return nil }
                 return (item["groupId"] as? String ?? "", row)
             }
         }
@@ -5255,6 +5259,10 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(ungrouped.map { chips($0.row, "project") + chips($0.row, "tag") }, [["Chip project", "#one +1"]])
         let byProject = try await referenceRows("project")
         XCTAssertEqual(byProject.map { chips($0.row, "project") }, [[]])
+        let sectionedFlat = try await referenceRows("none", "chip-sectioned")
+        XCTAssertEqual(sectionedFlat.map { chips($0.row, "project") }, [["Chip project · Phase 1"]])
+        let sectionedByProject = try await referenceRows("project", "chip-sectioned")
+        XCTAssertEqual(sectionedByProject.map { chips($0.row, "project") }, [["Phase 1"]])
         let byTag = try await referenceRows("tag")
         XCTAssertEqual(byTag.map { $0.group }, ["tag:#one", "tag:#two"])
         XCTAssertEqual(byTag.map { chips($0.row, "tag") }, [["#two"], ["#one"]])
