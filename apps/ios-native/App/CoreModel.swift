@@ -11549,10 +11549,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !watchMinuteRefreshNeeded, !watchMinuteRefreshOffLogged else { return }
         watchMinuteRefreshOffLogged = true
         Task {
-            _ = try? await observed.call("logLine", argumentsJSON: self.json([
+            await settleReminderLifecycle()
+            let logged = (try? await observed.call("logLine", argumentsJSON: self.json([
                 "Native iOS Watch minute refresh off without a Watch app",
                 #"{"releaseCheck":"v1.4.1/ios-watch-minute-refresh-off","outcome":"off"}"#,
-            ]))
+            ]))) != nil
+            if !logged { watchMinuteRefreshOffLogged = false }
         }
     }
 
@@ -49254,13 +49256,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !(running ? pomodoroAlarmRunningSkipLogged : pomodoroAlarmQuietSkipLogged), let observed = host else { return }
         if running { pomodoroAlarmRunningSkipLogged = true } else { pomodoroAlarmQuietSkipLogged = true }
         Task {
-            _ = try? await observed.call("logLine", argumentsJSON: self.json([
+            await settleReminderLifecycle()
+            let logged = (try? await observed.call("logLine", argumentsJSON: self.json([
                 running ? "Native iOS Pomodoro alarm check skipped with the running timer unchanged"
                     : "Native iOS Pomodoro alarm check skipped with no timer running",
                 running ? #"{"releaseCheck":"v1.4.1/ios-pomodoro-alarm-running-skip","outcome":"skipped"}"#
                     : #"{"releaseCheck":"v1.4.1/ios-pomodoro-alarm-idle-skip","outcome":"skipped"}"#,
-            ]))
+            ]))) != nil
+            guard !logged else { return }
+            if running { pomodoroAlarmRunningSkipLogged = false } else { pomodoroAlarmQuietSkipLogged = false }
         }
+    }
+
+    private func settleReminderLifecycle() async {
+        var settled: Task<Void, Never>?
+        while let lifecycle = reminderLifecycleTask, lifecycle != settled { settled = lifecycle; await lifecycle.value }
     }
 
     private func armPomodoroDeadline() {
