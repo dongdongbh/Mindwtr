@@ -38509,7 +38509,7 @@ extension FoundationUITests {
 
 
 extension FoundationUITests {
-    private func captureCopilotFixtureApp(restore: Bool = false, lines: Bool = false, voice: Bool = false, taskAI: Bool = false, inboxAI: Bool = false, reviewAI: Bool = false, largest: Bool = false) throws -> XCUIApplication {
+    private func captureCopilotFixtureApp(restore: Bool = false, lines: Bool = false, voice: Bool = false, taskAI: Bool = false, inboxAI: Bool = false, reviewAI: Bool = false, largest: Bool = false, saveProbe: Bool = false) throws -> XCUIApplication {
         let environment = reviewAI ? "MINDWTR_REVIEW_AI_UI_LIBRARY" : inboxAI ? "MINDWTR_INBOX_AI_UI_LIBRARY" : taskAI ? "MINDWTR_TASK_AI_UI_LIBRARY" : "MINDWTR_CAPTURE_AI_UI_LIBRARY"
         let reserved = reviewAI ? "36af9502-a26f-4c4d-b37a-6158deff197f" : inboxAI ? "9e9cc1b8-659c-4daf-8b31-71f55378ee4c"
             : taskAI ? "7c6c4adb-06b2-4ecb-94c2-0e84a7c41b2c" : "200e5e94-1e41-4b90-a43f-190ae4d55bdc"
@@ -38521,6 +38521,7 @@ extension FoundationUITests {
             restore ? "--native-capture-ai-restore-fixture" : "--native-capture-ai-fixture",
             "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         if lines { app.launchArguments.append("--native-capture-lines-fixture") }
+        if saveProbe { app.launchArguments.append("--native-ui-test-capture-save-probe") }
         if voice { app.launchArguments.append("--native-voice-ui-fixture") }
         if taskAI { app.launchArguments.append("--native-task-ai-ui-fixture") }
         if inboxAI { app.launchArguments.append("--native-inbox-ai-ui-fixture") }
@@ -38935,6 +38936,51 @@ extension FoundationUITests {
         XCTAssertFalse(app.staticTexts["capture-copilot-applied"].exists)
         task500Question(app)
         captureCopilotTap(app, "capture-lines-cancel"); captureCopilotTap(app, "capture-close")
+    }
+
+    private func typeCaptureKeysAndWatchSave(_ app: XCUIApplication, pauseAfter pause: Int? = nil) {
+        let input = app.textViews["capture-input"]
+        boardEnabled(input); input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        tapKeyboardLetter(app, "w")
+        boardEnabled(app.buttons["capture-save"], timeout: 15)
+        boardEnabled(app.buttons["capture-save-edit"], timeout: 15)
+        let probe = app.staticTexts["capture-save-probe"]
+        XCTAssertTrue(probe.waitForExistence(timeout: 10))
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        let steady = probe.label
+        for (index, letter) in "aterproof".enumerated() {
+            tapKeyboardLetter(app, letter)
+            XCTAssertTrue(app.buttons["capture-save"].isEnabled, "Save stays on after \(letter)")
+            XCTAssertTrue(app.buttons["capture-save-edit"].isEnabled, "Save & Edit stays on after \(letter)")
+            if index == pause { RunLoop.current.run(until: Date().addingTimeInterval(2)) }
+        }
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertEqual(probe.label, steady, "Save and Save & Edit never switch off and on again while typing")
+        XCTAssertEqual(input.value as? String, "Waterproof")
+    }
+
+    func testCaptureSaveButtonsStaySteadyWhileTyping() {
+        continueAfterFailure = true
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-capture-save-probe",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardTap(app, "capture-open")
+        typeCaptureKeysAndWatchSave(app)
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.textViews["capture-input"].waitForNonExistence(timeout: 15))
+        boardTap(app, "tab-inbox")
+        XCTAssertTrue(app.buttons["Waterproof"].waitForExistence(timeout: 15), "Save stores the typed title")
+    }
+
+    func testCaptureCopilotKeepsSaveButtonsSteadyWhileTyping() throws {
+        continueAfterFailure = true
+        let app = try captureCopilotFixtureApp(saveProbe: true); defer { app.terminate() }
+        boardTap(app, "capture-open")
+        typeCaptureKeysAndWatchSave(app, pauseAfter: 4)
+        boardEnabled(app.buttons["capture-copilot-chip-0"], timeout: 30)
     }
 
     func testCaptureCopilotRestoreFixture() throws {

@@ -4786,11 +4786,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var captureIsCurrent: Bool {
         previewedText == draft && capture.object("options").text("note") == noteDraft
     }
-    var canSave: Bool {
+    private var captureSaveReady: Bool {
         ready && capturePresented && !appLockConcealed && !appLockAuthenticating
             && applicationActive && !busy && !retryNeeded && !capturePending
             && !contextPickerPresented && !captureLinesConfirmationPresented && !captureCopilotEditing && !capturePrereadConfirming
-            && captureIsCurrent && capture.flag("canSave")
+    }
+    var canSave: Bool { captureSaveReady && captureIsCurrent && capture.flag("canSave") }
+    var captureSaveEnabled: Bool {
+        captureSaveReady && capture.flag("canSave")
+            && (captureIsCurrent || !draft.trimmingCharacters(in: Self.scriptTrimmed).isEmpty)
     }
     var captureLinesConfirmationPresented: Bool { captureLinesConfirmation != nil && !bulkConfirm.isEmpty }
     var canConfirmCaptureLines: Bool {
@@ -46267,9 +46271,19 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func saveCapture(openAfterSave: Bool = false) async {
         if captureVoiceIsRecording { await stopCaptureVoice(openAfterSave: openAfterSave); return }
         guard !captureVoiceWorking else { return }
-        guard canSave, !captureCopilotEditing, let currentHost = host else { return }
+        guard captureSaveEnabled, let currentHost = host else { return }
         let presentation = capturePresentationID
         let identifier = captureID
+        if !captureIsCurrent {
+            invalidatePreview()
+            let text = draft, note = noteDraft
+            do {
+                let current = try await readCapture(text: text, note: note, options: capture.object("options"), picker: nil)
+                guard host === currentHost, capturePresentationID == presentation, captureID == identifier,
+                      draft == text, noteDraft == note else { return }
+                capture = current; previewedText = text
+            } catch { notice = self.userMessage(error); return }
+        }
         retireCaptureCopilot(clearApplied: false)
         await drainCaptureCopilot()
         guard canSave, host === currentHost, capturePresentationID == presentation, captureID == identifier,

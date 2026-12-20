@@ -285,6 +285,7 @@ struct CaptureSheet: View {
 
 
 #if DEBUG && os(iOS) && targetEnvironment(simulator)
+            if CaptureSaveProbe.enabled { CaptureSaveProbeLabel() }
             if !model.captureCopilotFixtureState.isEmpty {
                 Text(model.captureCopilotFixtureState).rnFont(10)
                     .accessibilityIdentifier("capture-ai-fixture-state")
@@ -399,8 +400,9 @@ struct CaptureSheet: View {
             Text(copy.text("saveAndEdit")).rnFont(13, .bold)
                 .frame(minWidth: 80, minHeight: 44).padding(.horizontal, 16)
                 .overlay(Capsule().stroke(palette.border, lineWidth: 1))
+                .background(CaptureSaveProbeMark())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { model.captureVoiceIsRecording ? !model.captureVoiceCanStop : (!model.canSave || model.captureVoiceWorking) })
+        .buttonStyle(.plain).modifier(ModelDisabled { model.captureVoiceIsRecording ? !model.captureVoiceCanStop : (!model.captureSaveEnabled || model.captureVoiceWorking) })
         .accessibilityIdentifier("capture-save-edit")
         if !model.captureVoiceIsRecording {
         Button { submit(openAfterSave: false) } label: {
@@ -408,8 +410,9 @@ struct CaptureSheet: View {
                 .foregroundStyle(palette.captureForeground)
                 .frame(minWidth: 72, minHeight: 44).padding(.horizontal, 16)
                 .background(palette.captureBackground, in: Capsule())
+                .background(CaptureSaveProbeMark())
         }
-        .buttonStyle(.plain).modifier(ModelDisabled { !model.canSave || model.captureVoiceWorking })
+        .buttonStyle(.plain).modifier(ModelDisabled { !model.captureSaveEnabled || model.captureVoiceWorking })
         .accessibilityIdentifier("capture-save")
         }
     }
@@ -1060,3 +1063,35 @@ private struct CaptureSheetStack: Layout {
         return (max(0, min(content, (limit ?? .infinity) - footer)), footer)
     }
 }
+
+private struct CaptureSaveProbeMark: View {
+    #if DEBUG
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        if CaptureSaveProbe.enabled { Color.clear.onChange(of: enabled) { _, _ in CaptureSaveProbe.shared.record() } }
+    }
+    #else
+    var body: some View { EmptyView() }
+    #endif
+}
+
+#if DEBUG
+final class CaptureSaveProbe: ObservableObject {
+    static let enabled = ProcessInfo.processInfo.arguments.contains("--native-ui-test-capture-save-probe")
+    static let shared = CaptureSaveProbe()
+    @Published private(set) var changes = 0
+
+    func record() { changes += 1 }
+}
+
+private struct CaptureSaveProbeLabel: View {
+    @ObservedObject private var probe = CaptureSaveProbe.shared
+
+    var body: some View {
+        Text("changes=\(probe.changes)").font(.system(size: 1))
+            .frame(width: 1, height: 1).clipped().allowsHitTesting(false)
+            .accessibilityIdentifier("capture-save-probe")
+    }
+}
+#endif
