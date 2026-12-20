@@ -908,6 +908,7 @@ export const arOverrides: Record<string, string> = {
         'review.openGuide': 'المراجعة الأسبوعية',
         'review.startDailyReview': 'بدء المراجعة اليومية',
         'review.startWeeklyReview': 'بدء المراجعة الأسبوعية',
+        'review.backToReview': 'العودة إلى المراجعة الأسبوعية',
         'dailyReview.openGuide': 'المراجعة اليومية',
         'dailyReview.title': 'المراجعة اليومية',
         'dailyReview.introTitle': 'إعادة التعيين اليومي',

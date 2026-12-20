@@ -382,6 +382,15 @@ describe('ReviewView', () => {
         expect(getByText('Review Calendar')).toBeInTheDocument();
     });
 
+    it('reopens the weekly review when the project page asks to go back to it (#1459)', async () => {
+        useUiStore.getState().setWeeklyReviewReturn({ projectId: null, reopenRequested: true });
+        const { getByText } = renderWithProviders(<ReviewView />);
+        await waitForExternalCalendarIdle();
+
+        await waitFor(() => expect(getByText('Review Complete!')).toBeInTheDocument());
+        expect(useUiStore.getState().weeklyReviewReturn).toEqual({ projectId: null, reopenRequested: false });
+    });
+
     it('navigates through the wizard steps that have review work', async () => {
         const project = makeProject('project-1', { title: 'Launch Project' });
         const tasks = [

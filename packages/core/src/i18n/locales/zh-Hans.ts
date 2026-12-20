@@ -1222,6 +1222,7 @@ export const zhHans: Record<string, string> = {
         'review.openGuide': '每周回顾',
         'review.startDailyReview': '开始每日回顾',
         'review.startWeeklyReview': '开始每周回顾',
+        'review.backToReview': '返回每周回顾',
         'dailyReview.openGuide': '每日回顾',
         'dailyReview.title': '每日回顾',
         'dailyReview.introTitle': '每日整理',

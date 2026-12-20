@@ -1260,6 +1260,7 @@ export const jaOverrides: Record<string, string> = {
         'review.openGuide': '週次レビュー',
         'review.startDailyReview': 'デイリーレビューを開始',
         'review.startWeeklyReview': '週次レビューを開始',
+        'review.backToReview': '週次レビューに戻る',
         'dailyReview.openGuide': 'デイリーレビュー',
         'dailyReview.title': 'デイリーレビュー',
         'dailyReview.introTitle': '1日のリセット',

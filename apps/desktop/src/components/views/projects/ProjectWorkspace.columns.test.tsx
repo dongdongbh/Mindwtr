@@ -235,6 +235,19 @@ describe('ProjectWorkspace sections-as-columns (#1019)', () => {
         expect(withSections.getByRole('menuitemcheckbox', { name: 'Columns' })).toBeInTheDocument();
     });
 
+    it('shows the way back to the weekly review only on the project the review opened (#1459)', () => {
+        useUiStore.setState({ weeklyReviewReturn: { projectId: project.id, reopenRequested: false } });
+        const opened = renderWorkspace();
+        expect(opened.getByRole('button', { name: 'review.backToReview' })).toBeInTheDocument();
+        opened.unmount();
+
+        useUiStore.setState({ weeklyReviewReturn: { projectId: 'another-project', reopenRequested: false } });
+        const other = renderWorkspace();
+        expect(other.queryByRole('button', { name: 'review.backToReview' })).toBeNull();
+        other.unmount();
+        useUiStore.setState({ weeklyReviewReturn: { projectId: null, reopenRequested: false } });
+    });
+
     it('reopens project notes the way they were left for each project (#1681)', () => {
         useUiStore.setState({ openProjectNotes: [] });
         const otherProject: Project = { ...project, id: 'project-2', title: 'Other' };

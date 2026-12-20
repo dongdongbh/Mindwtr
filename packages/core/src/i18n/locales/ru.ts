@@ -823,6 +823,7 @@ export const ruOverrides: Record<string, string> = {
         'review.openGuide': 'Еженедельный обзор',
         'review.startDailyReview': 'Начать ежедневный обзор',
         'review.startWeeklyReview': 'Начать еженедельный обзор',
+        'review.backToReview': 'Вернуться к еженедельному обзору',
         'dailyReview.openGuide': 'Ежедневный обзор',
         'dailyReview.title': 'Ежедневный обзор',
         'dailyReview.introTitle': 'Ежедневный сброс',

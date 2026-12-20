@@ -104,7 +104,11 @@ export function ReviewView() {
     const [reviewWriteBusy, setReviewWriteBusy] = useState(false);
     const [tagPromptOpen, setTagPromptOpen] = useState(false);
     const [removeTagPickerOpen, setRemoveTagPickerOpen] = useState(false);
-    const [showGuide, setShowGuide] = useState(false);
+    const [showGuide, setShowGuide] = useState(() => useUiStore.getState().weeklyReviewReturn.reopenRequested);
+    useEffect(() => {
+        const { weeklyReviewReturn, setWeeklyReviewReturn } = useUiStore.getState();
+        if (weeklyReviewReturn.reopenRequested) setWeeklyReviewReturn({ projectId: null, reopenRequested: false });
+    }, []);
     const [showDailyGuide, setShowDailyGuide] = useState(false);
     const [moveToStatus, setMoveToStatus] = useState<TaskStatus | ''>('');
     const [bulkOrganizeOpen, setBulkOrganizeOpen] = useState(false);

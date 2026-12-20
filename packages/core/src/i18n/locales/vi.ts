@@ -1054,6 +1054,7 @@ export const viOverrides: Record<string, string> = {
         'review.openGuide': 'Xem lại hàng tuần',
         'review.startDailyReview': 'Bắt đầu xem lại hàng ngày',
         'review.startWeeklyReview': 'Bắt đầu xem lại hàng tuần',
+        'review.backToReview': 'Quay lại xem lại hàng tuần',
         'dailyReview.openGuide': 'Xem lại hàng ngày',
         'dailyReview.title': 'Xem lại hàng ngày',
         'dailyReview.introTitle': 'Khởi động hàng ngày',

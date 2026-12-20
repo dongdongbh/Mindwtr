@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop and web app: Open on a project in Weekly Review now shows a "Back to weekly review" button on the project page. It reopens the review at the step you left, so you can rename a project, move it to Someday or change its area, then carry on with the review (#1459).
 - Desktop, iOS and Android: a duplicated task starts with no postponements. Before, the copy kept the postponement count of the task it came from, so desktop showed the hourglass badge on a brand-new task.
 - Settings › Data: the Export CSV description no longer says you can edit the file in a spreadsheet and import it back. Importing a Mindwtr CSV adds new tasks and skips tasks that already exist, so edits to existing tasks were never applied. The description now says this.
 - Export CSV: a text cell that starts with `=`, `+`, `-`, `@`, a tab or a line break now starts with an apostrophe (`'`), so a spreadsheet shows it as text and does not run it as a formula. This covers titles, descriptions, checklists, contexts, tags, people, locations, and project, section and area names. Importing the file into Mindwtr removes the apostrophe, so your text comes back unchanged. Plain contexts and tags such as `@home, @work` stay as they are.

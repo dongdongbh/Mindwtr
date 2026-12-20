@@ -1162,6 +1162,7 @@ export const koOverrides: Record<string, string> = {
         'review.openGuide': '주간 검토',
         'review.startDailyReview': '일일 검토 시작',
         'review.startWeeklyReview': '주간 검토 시작',
+        'review.backToReview': '주간 검토로 돌아가기',
         'dailyReview.openGuide': '일일 검토',
         'dailyReview.title': '일일 검토',
         'dailyReview.introTitle': '일일 재설정',

@@ -45,6 +45,7 @@ export const nlOverrides: Record<string, string> = {
     'task.copyDetails': "Taakdetails kopiëren",
     "review.startDailyReview": "Dagelijkse terugblik starten",
     "review.startWeeklyReview": "Wekelijkse terugblik starten",
+    "review.backToReview": "Terug naar de wekelijkse terugblik",
     "review.projectDeferred": "Gepland",
     "taskEdit.startAdvanceReminderLabel": "Voor de start",
     'savedFilters.saveTitle': "Filter opslaan",

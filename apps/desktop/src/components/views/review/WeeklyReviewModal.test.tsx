@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetForTests, safeFormatDate, useTaskStore, type Project, type Task } from '@mindwtr/core';
 
 import { WeeklyReviewGuideModal } from './WeeklyReviewModal';
+import { BackToReviewLink } from './BackToReviewLink';
 import { fetchExternalCalendarEvents } from '../../../lib/external-calendar-events';
 import { useCalendarExternalEvents } from '../calendar/use-calendar-external-events';
 import { reportError } from '../../../lib/report-error';
@@ -338,6 +339,28 @@ describe('WeeklyReviewGuideModal', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(useUiStore.getState().projectView.selectedProjectId).toBe('project-0');
         expect(navigated).toEqual(['projects']);
+    });
+
+    it('offers a way back to the review on the project it opened (#1459)', () => {
+        seedProjects([]);
+        window.localStorage.setItem(storageKey, JSON.stringify({ step: 'projects', startedAt: new Date().toISOString() }));
+        const navigated: string[] = [];
+        const onNavigate = (event: Event) => navigated.push((event as CustomEvent<{ view: string }>).detail.view);
+        window.addEventListener('mindwtr:navigate', onNavigate);
+        const { unmount } = render(<WeeklyReviewGuideModal onClose={vi.fn()} />);
+        fireEvent.click(screen.getAllByRole('button', { name: 'task.aria.openProject' })[0]);
+        unmount();
+
+        const other = render(<BackToReviewLink projectId="another-project" label="Back to weekly review" />);
+        expect(screen.queryByRole('button', { name: 'Back to weekly review' })).not.toBeInTheDocument();
+        other.unmount();
+
+        render(<BackToReviewLink projectId="project-0" label="Back to weekly review" />);
+        fireEvent.click(screen.getByRole('button', { name: 'Back to weekly review' }));
+        window.removeEventListener('mindwtr:navigate', onNavigate);
+        expect(navigated).toEqual(['projects', 'review']);
+        expect(useUiStore.getState().weeklyReviewReturn).toEqual({ projectId: null, reopenRequested: true });
+        useUiStore.getState().setWeeklyReviewReturn({ projectId: null, reopenRequested: false });
     });
 
     it('opens the next step at its top (#1471)', () => {

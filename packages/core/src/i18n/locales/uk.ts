@@ -1230,6 +1230,7 @@ export const ukOverrides: Record<string, string> = {
     "review.openGuide": "Тижневий огляд",
     "review.startDailyReview": "Почати щоденний огляд",
     "review.startWeeklyReview": "Почати тижневий огляд",
+    "review.backToReview": "Повернутися до тижневого огляду",
     "dailyReview.openGuide": "Щоденний огляд",
     "dailyReview.title": "Щоденний огляд",
     "dailyReview.introTitle": "Щоденне скидання",

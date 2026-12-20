@@ -315,6 +315,8 @@ interface UiState {
         createProjectRequested?: boolean;
     };
     setProjectView: (partial: Partial<UiState['projectView']>) => void;
+    weeklyReviewReturn: WeeklyReviewReturn;
+    setWeeklyReviewReturn: (value: WeeklyReviewReturn) => void;
     projectLayouts: Record<string, ProjectLayout>;
     setProjectLayout: (projectId: string, layout: ProjectLayout) => void;
     openProjectNotes: string[];
@@ -326,6 +328,11 @@ interface UiState {
     shownOptInSidebarViews: OptInSidebarViewId[];
     setOptInSidebarViewShown: (viewId: OptInSidebarViewId, shown: boolean) => void;
 }
+
+export type WeeklyReviewReturn = {
+    projectId: string | null;
+    reopenRequested: boolean;
+};
 
 export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
     projectNextActionPrompt: null,
@@ -437,6 +444,8 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
     },
     setProjectView: (partial) =>
         set((state) => ({ projectView: { ...state.projectView, ...partial } })),
+    weeklyReviewReturn: { projectId: null, reopenRequested: false },
+    setWeeklyReviewReturn: (weeklyReviewReturn) => set({ weeklyReviewReturn }),
     projectLayouts: readStoredProjectLayouts(),
     setProjectLayout: (projectId, layout) =>
         set((state) => {

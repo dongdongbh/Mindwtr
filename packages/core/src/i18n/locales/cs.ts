@@ -1027,6 +1027,7 @@ export const csOverrides: Record<string, string> = {
         'review.openGuide': 'Týdenní revize',
         'review.startDailyReview': 'Spustit denní revizi',
         'review.startWeeklyReview': 'Spustit týdenní revizi',
+        'review.backToReview': 'Zpět na týdenní revizi',
         'dailyReview.openGuide': 'Denní revize',
         'dailyReview.title': 'Denní revize',
         'dailyReview.introTitle': 'Denní reset',

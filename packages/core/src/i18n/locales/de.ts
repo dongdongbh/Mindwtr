@@ -909,6 +909,7 @@ export const deOverrides: Record<string, string> = {
         'review.openGuide': 'Wöchentliche Revision',
         'review.startDailyReview': 'Tägliche Revision starten',
         'review.startWeeklyReview': 'Wöchentliche Revision starten',
+        'review.backToReview': 'Zurück zur wöchentlichen Revision',
         'dailyReview.openGuide': 'Tägliche Revision',
         'dailyReview.title': 'Tägliche Revision',
         'dailyReview.introTitle': 'Tägliche Zurücksetzung',

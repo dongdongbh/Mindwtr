@@ -862,6 +862,7 @@ export const ptOverrides: Record<string, string> = {
         'review.openGuide': 'Revisão Semanal',
         'review.startDailyReview': 'Iniciar revisão diária',
         'review.startWeeklyReview': 'Iniciar revisão semanal',
+        'review.backToReview': 'Voltar à revisão semanal',
         'dailyReview.openGuide': 'Revisão Diária',
         'dailyReview.title': 'Revisão Diária',
         'dailyReview.introTitle': 'Reinicialização diária',

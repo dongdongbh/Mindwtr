@@ -835,6 +835,7 @@ export const trOverrides: Record<string, string> = {
         'review.openGuide': 'Haftalık İnceleme',
         'review.startDailyReview': 'Günlük incelemeyi başlat',
         'review.startWeeklyReview': 'Haftalık incelemeyi başlat',
+        'review.backToReview': 'Haftalık incelemeye dön',
         'dailyReview.openGuide': 'Günlük İnceleme',
         'dailyReview.title': 'Günlük İnceleme',
         'dailyReview.introTitle': 'Günlük sıfırlama',

@@ -1239,6 +1239,7 @@ export const daOverrides: Record<string, string> = {
     'review.openGuide': 'Ugentlig gennemgang',
     'review.startDailyReview': 'Start daglig gennemgang',
     'review.startWeeklyReview': 'Start ugentlig gennemgang',
+    'review.backToReview': 'Tilbage til ugentlig gennemgang',
     'dailyReview.openGuide': 'Daglig gennemgang',
     'dailyReview.title': 'Daglig gennemgang',
     'dailyReview.introTitle': 'Daglig nulstilling',

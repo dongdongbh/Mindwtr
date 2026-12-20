@@ -829,6 +829,7 @@ export const hiOverrides: Record<string, string> = {
         'review.openGuide': 'साप्ताहिक समीक्षा',
         'review.startDailyReview': 'दैनिक समीक्षा शुरू करें',
         'review.startWeeklyReview': 'साप्ताहिक समीक्षा शुरू करें',
+        'review.backToReview': 'साप्ताहिक समीक्षा पर वापस जाएँ',
         'dailyReview.openGuide': 'दैनिक समीक्षा',
         'dailyReview.title': 'दैनिक समीक्षा',
         'dailyReview.introTitle': 'दैनिक रीसेट',

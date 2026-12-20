@@ -1238,6 +1238,7 @@ export const svOverrides: Record<string, string> = {
         'review.openGuide': 'Veckogenomgång',
         'review.startDailyReview': 'Starta daglig genomgång',
         'review.startWeeklyReview': 'Starta veckogenomgång',
+        'review.backToReview': 'Tillbaka till veckogenomgången',
         'dailyReview.openGuide': 'Daglig genomgång',
         'dailyReview.title': 'Daglig genomgång',
         'dailyReview.introTitle': 'Daglig återställning',

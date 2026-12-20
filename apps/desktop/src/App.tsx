@@ -1350,6 +1350,10 @@ function App() {
         if (!sandboxMode) {
             persistLastView(nextView, useUiStore.getState().projectView.selectedProjectId);
         }
+        const { weeklyReviewReturn, setWeeklyReviewReturn } = useUiStore.getState();
+        if (nextView !== 'projects' && weeklyReviewReturn.projectId) {
+            setWeeklyReviewReturn({ ...weeklyReviewReturn, projectId: null });
+        }
         writeViewToUrl(nextView);
         setCurrentView(nextView);
         if (nextView === 'settings') {

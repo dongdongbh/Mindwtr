@@ -43,6 +43,7 @@ import { TaskItem } from '../../TaskItem';
 import { useRecentlyCompletedRows } from '../list/useRecentlyCompletedRows';
 import { InlineMarkdown } from '../../Markdown';
 import { useUiStore } from '../../../store/ui-store';
+import { BackToReviewLink } from '../review/BackToReviewLink';
 import { BulkSelectionToolbar } from '../list/BulkSelectionToolbar';
 import { LIST_END_GAP, SortBySelect, VIEW_FILTER_INPUT } from '../list/list-toolbar';
 import { sortDoneTasksForListView } from '../list/done-sort';
@@ -2149,6 +2150,7 @@ export function ProjectWorkspace({
                                     {tFallback(t, 'common.loading', 'Loading...')}
                                 </div>
                             )}
+                            <BackToReviewLink projectId={selectedProject.id} label={t('review.backToReview')} />
                             <ProjectDetailsHeader
                                 expandProjectsButton={expandProjectsButton}
                                 primaryAction={projectAddTaskButton}

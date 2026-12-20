@@ -1233,6 +1233,7 @@ export const idOverrides: Record<string, string> = {
     'review.openGuide': 'Tinjauan Mingguan',
     'review.startDailyReview': 'Mulai tinjauan harian',
     'review.startWeeklyReview': 'Mulai tinjauan mingguan',
+    'review.backToReview': 'Kembali ke tinjauan mingguan',
     'dailyReview.openGuide': 'Tinjauan Harian',
     'dailyReview.title': 'Tinjauan Harian',
     'dailyReview.introTitle': 'Penataan harian',

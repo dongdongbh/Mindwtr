@@ -1243,6 +1243,7 @@ export const faOverrides: Record<string, string> = {
         'review.openGuide': 'مرور هفتگی',
         'review.startDailyReview': 'شروع مرور روزانه',
         'review.startWeeklyReview': 'شروع مرور هفتگی',
+        'review.backToReview': 'بازگشت به مرور هفتگی',
         'dailyReview.openGuide': 'مرور روزانه',
         'dailyReview.title': 'مرور روزانه',
         'dailyReview.introTitle': 'بازنشانی روزانه',

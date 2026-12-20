@@ -824,6 +824,7 @@ export const plOverrides: Record<string, string> = {
         'review.openGuide': 'Przegląd tygodniowy',
         'review.startDailyReview': 'Rozpocznij codzienny przegląd',
         'review.startWeeklyReview': 'Rozpocznij przegląd tygodniowy',
+        'review.backToReview': 'Wróć do przeglądu tygodniowego',
         'dailyReview.openGuide': 'Codzienny przegląd',
         'dailyReview.title': 'Codzienny przegląd',
         'dailyReview.introTitle': 'Codzienny reset',

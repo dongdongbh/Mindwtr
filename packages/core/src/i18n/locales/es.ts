@@ -1207,6 +1207,7 @@ export const esOverrides: Record<string, string> = {
 'review.openGuide': "Revisión semanal",
 'review.startDailyReview': 'Iniciar revisión diaria',
 'review.startWeeklyReview': 'Iniciar revisión semanal',
+'review.backToReview': 'Volver a la revisión semanal',
 'dailyReview.openGuide': "Revisión diaria",
 'dailyReview.title': "Revisión diaria",
 'dailyReview.introTitle': "Puesta a punto diaria",

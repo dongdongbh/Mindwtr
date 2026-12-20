@@ -1260,6 +1260,7 @@ export const en: Record<string, string> = {
         'review.openGuide': 'Weekly Review',
         'review.startDailyReview': 'Start daily review',
         'review.startWeeklyReview': 'Start weekly review',
+        'review.backToReview': 'Back to weekly review',
         'dailyReview.openGuide': 'Daily Review',
         'dailyReview.title': 'Daily Review',
         'dailyReview.introTitle': 'Daily reset',

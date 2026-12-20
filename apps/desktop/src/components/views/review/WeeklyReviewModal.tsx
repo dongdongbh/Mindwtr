@@ -269,6 +269,7 @@ export function WeeklyReviewGuideModal({ onClose }: WeeklyReviewGuideModalProps)
     const openProject = (projectId: string) => runAfterTaskEditExit(() => {
         onClose();
         useUiStore.getState().setProjectView({ selectedProjectId: projectId });
+        useUiStore.getState().setWeeklyReviewReturn({ projectId, reopenRequested: false });
         dispatchNavigateEvent('projects');
     });
     const reactivateDeferredProject = async (projectId: string) => {

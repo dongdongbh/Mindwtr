@@ -1009,6 +1009,7 @@ export const frOverrides: Record<string, string> = {
         'review.openGuide': 'Revue hebdomadaire',
         'review.startDailyReview': 'Commencer la revue quotidienne',
         'review.startWeeklyReview': 'Commencer la revue hebdomadaire',
+        'review.backToReview': 'Retour à la revue hebdomadaire',
         'dailyReview.openGuide': 'Revue quotidienne',
         'dailyReview.title': 'Revue quotidienne',
         'dailyReview.introTitle': 'Réinitialisation quotidienne',

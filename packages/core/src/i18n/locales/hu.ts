@@ -1215,6 +1215,7 @@ export const huOverrides: Record<string, string> = {
     'review.openGuide': 'Heti áttekintés',
     'review.startDailyReview': 'Napi áttekintés indítása',
     'review.startWeeklyReview': 'Heti áttekintés indítása',
+    'review.backToReview': 'Vissza a heti áttekintéshez',
     'dailyReview.openGuide': 'Napi áttekintés',
     'dailyReview.title': 'Napi áttekintés',
     'dailyReview.introTitle': 'Napi frissítés',
