@@ -1,0 +1,17 @@
+Package: mindwtr
+Architecture: amd64
+Version: 1.4.1~rc.1
+Priority: optional
+Maintainer: DongDong
+Installed-Size: 62750
+Depends: libappindicator3-1, libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: ./mindwtr_1.4.1-rc.1_amd64.deb
+Size: 17232086
+MD5sum: 7f8d965798f9032e1ace5fcb5f169301
+SHA1: 437b02abc3246aca083d4e4e5ea13bd2e960388c
+SHA256: b97b73ae672e86aeef60ead0e536886523a11013443e4072cdd609f19d4e54c8
+SHA512: ad8498037dcf18718434fe8201420d62851c2c9c1734e070a769a836e19050a4acd85a88059a8066f03d7a504b2ad051939cb83d027e4903fa2bee016cc06d66
+Homepage: https://mindwtr.app
+Description: A complete Getting Things Done (GTD) productivity system - Mind Like Water
+ (none)
+
