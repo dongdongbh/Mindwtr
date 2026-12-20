@@ -116,8 +116,9 @@ export const cleanupAttachmentTempFiles = async (
     let removedStranded = 0;
     let removedStrandedBytes = 0;
     try {
-        const { readDir, remove, stat } = await import('@tauri-apps/plugin-fs');
+        const { exists, readDir, remove, stat } = await import('@tauri-apps/plugin-fs');
         const attachmentsDir = await getManagedPath(ATTACHMENTS_DIR_NAME);
+        if (!(await exists(attachmentsDir))) return;
         const entries = await readDir(attachmentsDir);
         for (const entry of entries) {
             if (!entry.isFile) continue;

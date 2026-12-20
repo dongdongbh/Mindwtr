@@ -17,6 +17,7 @@ Changes collected since the latest stable release.
 - Desktop, iOS and Android: sync no longer counts a conflict when a newer app version adds a field to a project, section, area or person. This changes only whether sync reports a conflict. Your data merges as before.
 - Focus deadline labels, the reasons a task cannot be starred, the saved-filter buttons, the People settings and the context automation notifications now follow the app language. Before, they showed in English in every language.
 - Desktop: closing the save dialog for Export Backup or Export as TaskNotes no longer shows a success message. Before, the app said the data was exported although no file was saved.
+- Desktop: sync no longer logs "Failed to scan temp attachment files" on every run when you have no attachments (#1667).
 - Desktop: a file attachment that fails to download from a self-hosted server, Dropbox, iCloud or a sync folder is tried again after 2 minutes, not on every sync, the same as WebDAV. Before, the same file could be downloaded again every few seconds while you edited tasks.
 - iOS and Android: when the phone's calendar list cannot be read for a moment, the calendar you chose for pushed tasks stays chosen and that push is skipped. The task changes it skipped go out with your next change. Before, one failed read could create a Mindwtr calendar and move every pushed event into it, then move them back on the next push.
 - iOS: when a sync upload is larger than the app's 8 MiB limit, the sync error now names that upload limit instead of saying "HTTP request is invalid".

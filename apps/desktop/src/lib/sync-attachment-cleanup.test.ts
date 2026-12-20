@@ -72,7 +72,19 @@ describe('desktop attachment cleanup freshness', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        fsMocks.exists.mockResolvedValue(true);
         fsMocks.readDir.mockResolvedValue([]);
+    });
+
+    it('treats a missing attachments folder as empty without a warning', async () => {
+        const deps = buildDeps();
+        fsMocks.exists.mockResolvedValue(false);
+        fsMocks.readDir.mockRejectedValue(new Error('No such file or directory (os error 2)'));
+
+        await cleanupAttachmentTempFiles(deps);
+
+        expect(fsMocks.readDir).not.toHaveBeenCalled();
+        expect(deps.logSyncWarning).not.toHaveBeenCalled();
     });
 
     it('removes only app-owned scratch files and preserves live temp-extension attachments', async () => {
