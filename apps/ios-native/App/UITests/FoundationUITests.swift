@@ -1765,6 +1765,23 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testASettingsButtonScrolledUnderTheHomeIndicatorStillTakesATap() throws {
+        let app = try task496App("STRIP"); defer { app.terminate() }
+        let scroll = app.scrollViews["calendar-settings-scroll"], due = app.buttons["calendar-push-fixture-due"]
+        task442Reveal(app, due, in: scroll)
+        let bottom = app.windows.firstMatch.frame.maxY, strip = (bottom - 28)...(bottom - 20)
+        var seen = [due.frame.minY]
+        for _ in 0..<4 where !strip.contains(seen.last!) {
+            let start = scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: bottom - 24 - seen.last!)),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+            seen.append(due.frame.minY)
+        }
+        XCTAssertTrue(strip.contains(seen.last!), "due tops \(seen) never reached \(strip) above \(bottom)")
+        due.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        task496Wait(app) { ($0["runs"] as? [Any])?.count == 2 }
+    }
+
     func testRightEdgeSwipeGoesBackInRightToLeftLanguages() throws {
         continueAfterFailure = false
         let app = uiApp()

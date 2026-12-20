@@ -2667,7 +2667,7 @@ private struct EdgeSwipeBack: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if #available(iOS 18.0, *) {
-            content.offset(x: offset).contentShape(Rectangle())
+            content.offset(x: offset)
                 .gesture(EdgeSwipeBackPan(edge: edge, allowed: canGoBack,
                                           changed: { offset = EdgeSwipeBackMath.clampedOffset(translationX: $0, isRightToLeft: isRightToLeft) },
                                           ended: finish))
@@ -2678,7 +2678,6 @@ private struct EdgeSwipeBack: ViewModifier {
                                               ended: finish)
                     .allowsHitTesting(false))
                 .offset(x: offset)
-                .contentShape(Rectangle())
         }
     }
 
