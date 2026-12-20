@@ -416,6 +416,41 @@ final class NativePomodoroAlarmEffectsHostTests: XCTestCase {
         }
     }
 
+    func testDeviceSettingsChangeDuringReconcileRefusesEffectsAndClosesTheStore() async throws {
+        try await seed()
+        let original = try Data(contentsOf: manifest)
+        for sameBytes in [false, true] {
+            let core = host(); _ = try await core.start()
+            let entered = expectation(description: "Held pending inventory")
+            await port.hold("pending", entered: entered)
+            let run = Task { try await core.reconcilePomodoroAlarms() }
+            await fulfillment(of: [entered], timeout: 5)
+            var values = try saved(); values["unknown"] = "foreign"
+            let replacement = root.appendingPathComponent("foreign-manifest.json")
+            try (sameBytes ? original : Data(json(values).utf8)).write(to: replacement)
+            XCTAssertEqual(rename(replacement.path, manifest.path), 0)
+            await port.release(); await refusal { try await run.value }
+            await refusal { try await core.reconcilePomodoroAlarms() }
+            checkTrue(await port.mutations.isEmpty)
+            await core.close()
+            try original.write(to: manifest)
+        }
+    }
+
+    func testRetainedReconcileOfARunningTimerReusesTheSettingsRead() async throws {
+        try await seed()
+        try sql("UPDATE settings SET data=json_set(data,'$.diagnostics',json('{\"loggingEnabled\":true}')) WHERE id=1")
+        var storage: NativeDeviceKV?
+        let core = host { $0.configureDeviceStorage = { storage = $0 } }; _ = try await core.start()
+        checkEqual(try await outcome(core), "scheduled")
+        let scheduled = try XCTUnwrap(storage).faults.snapshotReads
+        checkEqual(try await outcome(core), "retained")
+        XCTAssertLessThanOrEqual(try XCTUnwrap(storage).faults.snapshotReads - scheduled, 2)
+        checkEqual(await port.mutations.map(\.operation), ["add"])
+        let log = (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
+        checkEqual(log.components(separatedBy: "v1.4.1/ios-pomodoro-alarm-check-reuses-read").count - 1, 1)
+    }
+
     func testPendingWithdrawalThatBecomesDeliveredIsRemovedBeforeStateRetirement() async throws {
         try await seed(offset: -60)
         let core = host(); _ = try await core.start(); _ = try await core.reconcilePomodoroAlarms()

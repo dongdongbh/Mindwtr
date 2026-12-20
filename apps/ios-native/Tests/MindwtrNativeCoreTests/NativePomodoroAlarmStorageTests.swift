@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import MindwtrNativeCore
@@ -135,6 +136,67 @@ final class NativePomodoroAlarmStorageTests: XCTestCase {
             XCTAssertEqual(try cold.readPomodoroAlarmState().map { Data($0.utf8) }, Data(next.utf8))
             XCTAssertEqual(try cold.get("unknown"), "keep"); XCTAssertEqual(try cold.get("mindwtr:pomodoro-state"), "legacy state")
             cold.close(); current = nil
+        }
+    }
+
+    func testConfirmedStateReusesTheSettingsReadUntilTheStoreChanges() throws {
+        try seed("before")
+        try FileManager.default.createDirectory(at: container.appendingPathComponent("Documents"), withIntermediateDirectories: true)
+        let store = try open(), reads = store.faults.snapshotReads
+        for _ in 0..<20 { XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "before") }
+        XCTAssertEqual(store.faults.snapshotReads, reads)
+        try store.compareAndSetPomodoroAlarmState(expected: "before", next: "after")
+        XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "after")
+        let written = store.faults.snapshotReads
+        XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "after")
+        XCTAssertEqual(store.faults.snapshotReads, written)
+        try Data("unrelated".utf8).write(to: container.appendingPathComponent("Documents/unrelated.txt"))
+        XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "after")
+        XCTAssertEqual(store.faults.snapshotReads, written + 1)
+        XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "after")
+        XCTAssertEqual(store.faults.snapshotReads, written + 1)
+    }
+
+    func testConfirmedStateFailsClosedOnEveryStoreChange() throws {
+        let externalKey = "external value"
+        let externalName = Insecure.MD5.hash(data: Data(externalKey.utf8)).map { String(format: "%02x", $0) }.joined()
+        let external = manifest.deletingLastPathComponent().appendingPathComponent(externalName)
+        let legacy = container.appendingPathComponent("Documents/RCTAsyncLocalStorage_V1")
+        let changes: [(String, () throws -> Void)] = [
+            ("same-byte manifest replacement", {
+                let replacement = self.manifest.deletingLastPathComponent().appendingPathComponent("foreign")
+                try Data(contentsOf: self.manifest).write(to: replacement)
+                guard rename(replacement.path, self.manifest.path) == 0 else { throw Injected.failure }
+            }),
+            ("foreign alarm value", {
+                var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: self.manifest)) as? [String: Any])
+                object[self.alarmName] = "foreign"
+                try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]).write(to: self.manifest)
+            }),
+            ("external value rewritten in place", {
+                let handle = try FileHandle(forWritingTo: external); defer { try? handle.close() }
+                try handle.write(contentsOf: Data("EXTERNAL".utf8))
+            }),
+            ("populated old Documents copy", {
+                try JSONSerialization.data(withJSONObject: [self.backend: "off"]).write(to: legacy.appendingPathComponent("manifest.json"))
+            }),
+            ("stray file in an empty old Documents copy", {
+                try Data("stray".utf8).write(to: legacy.appendingPathComponent("stray"))
+            }),
+        ]
+        for (label, change) in changes {
+            current?.close(); current = nil
+            try FileManager.default.removeItem(at: container)
+            try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: ["unknown": "keep", alarmName: "before", externalKey: NSNull()],
+                                       options: [.sortedKeys]).write(to: manifest)
+            try Data("external".utf8).write(to: external)
+            let store = try open()
+            XCTAssertEqual(try store.confirmedPomodoroAlarmState(), "before", label)
+            try change()
+            XCTAssertThrowsError(try store.confirmedPomodoroAlarmState(), label)
+            XCTAssertThrowsError(try store.get(backend), label)
         }
     }
 

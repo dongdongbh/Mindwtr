@@ -3467,6 +3467,12 @@ public final class CoreHost: @unchecked Sendable {
     public func reconcilePomodoroAlarms() async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
+        let result = try await reconcileOwnedPomodoroAlarms()
+        _ = try? await perform { $0.logPomodoroAlarmReadReuse() }
+        return result
+    }
+
+    private func reconcileOwnedPomodoroAlarms() async throws -> String {
         let cancellation = NativeAttachmentCancellation(), request = UUID()
         localAttachmentRequests.register(cancellation, id: request)
         defer { localAttachmentRequests.remove(request) }
@@ -4370,6 +4376,7 @@ private final class Engine: @unchecked Sendable {
         }
     }
     private var pomodoroAlarmTurn: PomodoroAlarmTurn?
+    private var pomodoroAlarmReuseLogged = false, pomodoroAlarmReuseLogOwed = false
     private final class NotificationSettingTurn {
         let id: UUID
         let runtime: JSContext
@@ -7033,7 +7040,7 @@ private final class Engine: @unchecked Sendable {
         guard try reminderDataVersion() == turn.dataVersion else {
             reminderSourceStale = true; throw NativePomodoroAlarmEffects.unavailable
         }
-        guard Self.taskDownloadOptionalEqual(try turn.storage.readPomodoroAlarmState(), turn.expected) else {
+        guard Self.taskDownloadOptionalEqual(try turn.storage.confirmedPomodoroAlarmState(), turn.expected) else {
             throw NativePomodoroAlarmEffects.unavailable
         }
         return turn
@@ -7152,7 +7159,14 @@ private final class Engine: @unchecked Sendable {
         if turn.storage.hasPendingPomodoroAlarmMutation { return }
         pomodoroAlarmTurn = nil
         _ = try? reminderInvoke("iosPomodoroAlarmEnd", [turn.session])
+        if !pomodoroAlarmReuseLogged, turn.storage.reusedSnapshotReads > 0 { pomodoroAlarmReuseLogged = true; pomodoroAlarmReuseLogOwed = true }
         scheduleAttachmentIdle(immediate: true)
+    }
+    func logPomodoroAlarmReadReuse() {
+        guard pomodoroAlarmReuseLogOwed else { return }
+        pomodoroAlarmReuseLogOwed = false
+        _ = try? invoke("logLine", arguments: ["Native iOS Pomodoro alarm check reused the settings read",
+                                               #"{"releaseCheck":"v1.4.1/ios-pomodoro-alarm-check-reuses-read","outcome":"reused"}"#])
     }
 
     func readReminderPlan(permission: NativeNotificationPermission, generation: UInt64,

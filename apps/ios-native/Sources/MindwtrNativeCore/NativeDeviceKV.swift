@@ -12,6 +12,8 @@ final class NativeDeviceKV {
     private static let mutationLimit = 8 * 1024 * 1024
     private static let lockName = ".mindwtr-device-kv.lock"
     private static let manifestName = "manifest.json"
+    private static let legacyCopyNames = ["Documents"] + ["RCTAsyncLocalStorage_V1", "RNCAsyncLocalStorage_V1", "RCTAsyncLocalStorage"]
+        .flatMap { ["Documents/" + $0, "Documents/" + $0 + "/manifest.json"] }
     private static let writable: Set<Data> = Set([
         "@mindwtr_sync_backend", "@mindwtr_sync_path", "@mindwtr_sync_path_bookmark",
         "@mindwtr_webdav_url", "@mindwtr_webdav_username", "@mindwtr_webdav_allow_insecure_http",
@@ -56,6 +58,7 @@ final class NativeDeviceKV {
         let values: [Data: String]
         let external: [String: FileBinding]
         let consumedBytes: Int
+        let namespaceMarks: [[Int64]]?
     }
     private struct Change: Equatable {
         let key: String
@@ -96,6 +99,7 @@ final class NativeDeviceKV {
     private var pending: Pending?
     private var closed = false
     private var poisoned = false
+    private(set) var reusedSnapshotReads = 0
     #if DEBUG
     let faults = NativeDeviceKVFaults()
     #endif
@@ -443,6 +447,16 @@ final class NativeDeviceKV {
         guard (value?.utf8.count ?? 0) <= Self.valueLimit else { throw Self.failure }
         return value
     }
+    func confirmedPomodoroAlarmState() throws -> String? {
+        try requireUsable()
+        guard pending == nil, let cached = snapshot else { throw Self.failure }
+        let current: Snapshot
+        if try unchangedSince(cached) { current = cached; reusedSnapshotReads &+= 1 }
+        else { current = try checkedRead(); snapshot = current }
+        let value = current.values[Data(Self.pomodoroAlarmName.utf8)]
+        guard (value?.utf8.count ?? 0) <= Self.valueLimit else { throw Self.failure }
+        return value
+    }
     var hasPendingPomodoroAlarmMutation: Bool {
         pending.map { $0.changes.map(\.key) == [Self.pomodoroAlarmName] } ?? false
     }
@@ -558,7 +572,7 @@ final class NativeDeviceKV {
                 if let file, before.external[name] == nil {
                     var external = before.external; external[name] = file
                     before = Snapshot(manifest: before.manifest, values: before.values,
-                                      external: external, consumedBytes: before.consumedBytes)
+                                      external: external, consumedBytes: before.consumedBytes, namespaceMarks: before.namespaceMarks)
 
 
                     snapshot = before; retainedExternal = external
@@ -699,9 +713,40 @@ final class NativeDeviceKV {
         } catch { throw poison() }
     }
 
+    private func unchangedSince(_ cached: Snapshot) throws -> Bool {
+        do { try verifyNamespace() } catch { throw poison() }
+        guard let marks = cached.namespaceMarks, namespaceMarks() == marks else { return false }
+        do {
+            try verifyFile(cached.manifest, name: Self.manifestName)
+            for (name, file) in cached.external { try verifyFile(file, name: name) }
+            for (name, file) in retainedExternal { try verifyFile(file, name: name) }
+        } catch { return false }
+        return true
+    }
+    private func namespaceMarks() -> [[Int64]]? {
+        guard let root = directories.first?.fd, let store = try? storeFD() else { return nil }
+        var value = stat()
+        guard fstat(store, &value) == 0 else { return nil }
+        var marks = [Self.mark(value)]
+        for name in Self.legacyCopyNames {
+            if fstatat(root, name, &value, AT_SYMLINK_NOFOLLOW) == 0 { marks.append(Self.mark(value)) }
+            else if errno == ENOENT { marks.append([]) }
+            else { return nil }
+        }
+        return marks
+    }
+    private static func mark(_ value: stat) -> [Int64] {
+        [Int64(value.st_dev), Int64(bitPattern: UInt64(value.st_ino)), Int64(value.st_mode), Int64(value.st_nlink), Int64(value.st_size),
+         Int64(value.st_mtimespec.tv_sec), Int64(value.st_mtimespec.tv_nsec), Int64(value.st_ctimespec.tv_sec), Int64(value.st_ctimespec.tv_nsec)]
+    }
+
     private func readSnapshot() throws -> Snapshot {
+        #if DEBUG
+        faults.snapshotReads += 1
+        #endif
         do {
             try verifyNamespace()
+            let marks = namespaceMarks()
             var remaining = Self.snapshotLimit
             let manifest = try Self.readFile(try storeFD(), name: Self.manifestName,
                                              limit: Self.manifestLimit, remaining: &remaining, optional: true)
@@ -744,7 +789,8 @@ final class NativeDeviceKV {
             try verifyNamespace()
             try verifyFile(manifest, name: Self.manifestName)
             for (name, file) in external { try verifyFile(file, name: name) }
-            return Snapshot(manifest: manifest, values: parsed.values, external: external, consumedBytes: parsed.consumedBytes)
+            return Snapshot(manifest: manifest, values: parsed.values, external: external, consumedBytes: parsed.consumedBytes,
+                            namespaceMarks: marks)
         } catch { throw poison() }
     }
 
@@ -895,5 +941,6 @@ final class NativeDeviceKVFaults {
     var afterSecretUnlink: (() throws -> Void)?
 
     var snapshotByteLimit: Int?
+    var snapshotReads = 0
 }
 #endif
