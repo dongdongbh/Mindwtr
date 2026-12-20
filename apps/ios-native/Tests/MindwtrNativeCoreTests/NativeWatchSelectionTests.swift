@@ -11,6 +11,12 @@ final class NativeWatchSelectionTests: XCTestCase {
         .standard(databaseURL: root.appendingPathComponent("mindwtr.sqlite"), containerURL: root, namespace: dev)
     }
 
+    func testMinuteRefreshRunsOnlyForAWatchAppOrOwedWatchIntake() {
+        XCTAssertFalse(NativeWatchSelection.minuteRefresh(watchAppAbsent: true, intakeOwed: false))
+        XCTAssertTrue(NativeWatchSelection.minuteRefresh(watchAppAbsent: false, intakeOwed: false))
+        XCTAssertTrue(NativeWatchSelection.minuteRefresh(watchAppAbsent: true, intakeOwed: true))
+    }
+
     func testProductionAppWithItsOwnLibraryTalksToTheWatch() {
         XCTAssertTrue(NativeWatchSelection.admits(.production(containerURL: root), bundleIdentifier: production))
     }

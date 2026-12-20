@@ -13,6 +13,10 @@ public enum NativeWatchSelection {
             return false
         }
     }
+
+    public static func minuteRefresh(watchAppAbsent: Bool, intakeOwed: Bool) -> Bool {
+        !watchAppAbsent || intakeOwed
+    }
 }
 
 public enum NativeWatchAppLock {

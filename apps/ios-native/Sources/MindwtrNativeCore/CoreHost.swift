@@ -27124,6 +27124,8 @@ private final class Engine: @unchecked Sendable {
         #endif
         case "Native iOS Pomodoro alarm check skipped with no timer running":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-pomodoro-alarm-idle-skip", "outcome": "skipped"])
+        case "Native iOS Watch minute refresh off without a Watch app":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-minute-refresh-off", "outcome": "off"])
         case "Native iOS Pomodoro alarm check skipped with the running timer unchanged":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-pomodoro-alarm-running-skip", "outcome": "skipped"])
         case "Native iOS owed task view read loaded":

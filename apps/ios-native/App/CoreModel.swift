@@ -11395,6 +11395,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var watchLifecycleLease: NativeTaskAIEditorLease?
     private var watchContextConcealed = false
     private var watchAudioRetries: [String: (body: String, after: Date)] = [:]
+    @ObservationIgnored private var watchMinuteRefreshNeeded = true
+    @ObservationIgnored private var watchMinuteRefreshOffLogged = false
 
     private var productionWidgetFamilySelection: NativeLaunchSelection? {
         guard let selection = trustedSearchSelection,
@@ -11514,6 +11516,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             guard watchIntakeCurrent(owner), lease.isCurrent else { return }
             let watchAppAbsent = await receiver.watchAppAbsent()
+            updateWatchMinuteRefresh(watchAppAbsent: watchAppAbsent,
+                intakeOwed: sources.contains { !settled.contains($0.name) } || !watchAudioRetries.isEmpty, host: owner.host)
             guard !watchAppAbsent, watchIntakeCurrent(owner), lease.isCurrent else { return }
             guard watchPublicationEligible else {
                 guard !watchContextConcealed else { return }
@@ -11537,6 +11541,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if dispatched, host === owner.host, !isDefiniteRejection(error) {
                 retryNeeded = true; self.error = self.userMessage(error)
             }
+        }
+    }
+
+    private func updateWatchMinuteRefresh(watchAppAbsent: Bool, intakeOwed: Bool, host observed: CoreHost) {
+        watchMinuteRefreshNeeded = NativeWatchSelection.minuteRefresh(watchAppAbsent: watchAppAbsent, intakeOwed: intakeOwed)
+        guard !watchMinuteRefreshNeeded, !watchMinuteRefreshOffLogged else { return }
+        watchMinuteRefreshOffLogged = true
+        Task {
+            _ = try? await observed.call("logLine", argumentsJSON: self.json([
+                "Native iOS Watch minute refresh off without a Watch app",
+                #"{"releaseCheck":"v1.4.1/ios-watch-minute-refresh-off","outcome":"off"}"#,
+            ]))
         }
     }
 
@@ -11644,7 +11660,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func installSearchDeadline(_ deadline: Double?, owner: SearchLifecycleOwner) {
         searchDeadlineTask?.cancel(); searchDeadlineTask = nil
-        let watchDeadline = watchEligible ? (floor(Date().timeIntervalSince1970 / 60) + 1) * 60_000 : nil
+        let watchDeadline = watchEligible && watchMinuteRefreshNeeded ? (floor(Date().timeIntervalSince1970 / 60) + 1) * 60_000 : nil
         let deadline = [deadline, productionWidgetFamilyEligible ? productionWidgetActionDeadline : nil,
                         watchDeadline].compactMap { $0 }.min()
         guard let deadline, searchPolicyAdmitted || watchEligible || productionWidgetFamilyEligible
