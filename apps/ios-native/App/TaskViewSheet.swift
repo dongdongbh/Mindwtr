@@ -373,11 +373,11 @@ struct TaskViewSheet: View {
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-editor-copy-notice")
             }
-            if model.taskRecoveryProtected {
+            if model.taskRecoveryDraftSavedShown {
                 Text(strings.text("taskEdit.draftSavedOnDevice"))
                     .rnFont(13).foregroundStyle(palette.secondary)
                     .frame(maxWidth: .infinity, minHeight: 24)
-                    .accessibilityIdentifier("task-recovery-protected")
+                    .accessibilityIdentifier(model.taskRecoveryProtected ? "task-recovery-protected" : "task-recovery-saving")
             }
 
             ScrollViewReader { reader in
@@ -1840,9 +1840,9 @@ struct TaskViewSheet: View {
                 }
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 Text(strings.text("attachments.linkBatchHint")).rnFont(13).foregroundStyle(palette.secondary)
-                if model.taskLinkSheetProtected {
+                if model.taskLinkSheetActive && model.taskRecoveryDraftSavedShown {
                     Text(strings.text("taskEdit.draftSavedOnDevice")).rnFont(13).foregroundStyle(palette.secondary)
-                        .accessibilityIdentifier("task-attachment-link-protected")
+                        .accessibilityIdentifier(model.taskLinkSheetProtected ? "task-attachment-link-protected" : "task-attachment-link-saving")
                 }
                 if model.taskRecoveryCheckpointError != nil {
                     HStack {

@@ -3542,6 +3542,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskRecoverySnapshot != nil && taskRecoveryCheckpointError == nil
             && taskRecoveryCheckpointedGeneration == taskRecoveryGeneration
     }
+    var taskRecoveryDraftSavedShown: Bool {
+        taskRecoverySnapshot != nil && taskRecoveryCheckpointError == nil && taskRecoveryCheckpointedGeneration > 0
+    }
     @ObservationIgnored private var taskDestinationGeneration = 0
     private var taskDestinationReadTask: Task<Void, Never>?
     private var taskDestinationNeedsRead = false
@@ -3626,6 +3629,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var focusInitialReadFailures = ProcessInfo.processInfo.arguments.contains("--native-focus-initial-read-failure") ? 2 : 0
     private var taskOwnedCheckpointTestFailure = false
+    private let taskCheckpointTestDelay = ProcessInfo.processInfo.arguments.contains("--native-slow-draft-checkpoint")
     private var taskChecklistResetTestSkipRebase = false
     #endif
     private var focusGeneration = 0
@@ -5937,6 +5941,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         taskOwnedCheckpointTestFailure = false
                         throw CocoaError(.fileWriteNoPermission)
                     }
+                    if taskCheckpointTestDelay { try? await Task.sleep(nanoseconds: 600_000_000) }
                     #endif
                     try await host.checkpointEditorDraft(snapshot)
                     if self.host === host, taskRecoverySession == snapshot.sessionID,

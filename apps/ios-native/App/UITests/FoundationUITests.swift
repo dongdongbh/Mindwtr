@@ -7970,6 +7970,78 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func tapKeyboardLetter(_ app: XCUIApplication, _ letter: Character) {
+        let key = app.keyboards.keys.matching(NSPredicate(format: "label ==[c] %@", String(letter))).firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "The keyboard shows the \(letter) key")
+        key.tap()
+    }
+
+    private func typeKeysAndWatchEditor(_ app: XCUIApplication, _ field: XCUIElement, _ name: String) {
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)], timeout: 10), .completed,
+                       "\(name) has the keyboard focus")
+        settleEditorScroll(field)
+        let before = editorScrollProbe(app)
+        let top = field.frame.minY
+        let length = (field.value as? String ?? "").count
+        for letter in "kitchen" {
+            tapKeyboardLetter(app, letter)
+            XCTAssertEqual(field.frame.minY, top, accuracy: 1, "Typing \(letter) in \(name) keeps the field in place")
+            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+            XCTAssertEqual(field.frame.minY, top, accuracy: 1, "\(name) stays in place once \(letter) is saved as a draft")
+        }
+        settleEditorScroll(field)
+        let after = editorScrollProbe(app)
+        XCTAssertEqual(after.reversals, before.reversals, "Typing in \(name) never scrolls the editor up and back down")
+        XCTAssertEqual(after.hides, before.hides, "Typing in \(name) keeps the keyboard up")
+        XCTAssertEqual((field.value as? String ?? "").count, length + 7, "\(name) gets every typed letter")
+    }
+
+    func testTypingInAWrappedTitleTheDescriptionOrAChecklistItemKeepsTheEditorStill() {
+        continueAfterFailure = true
+        executionTimeAllowance = 600
+        let app = uiApp(), library = UUID().uuidString.lowercased()
+        app.launchArguments = ["--native-ui-test-library", library, "--native-ui-test-editor-scroll-probe", "--native-slow-draft-checkpoint",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        captureCopilotCapture(app, title: "Ask the neighbors to water the garden plants and feed the cat while we visit the family in the mountains for a week")
+        captureCopilotTap(app, "capture-save-edit")
+        let title = editorTextInput(app, "task-editor-title")
+        boardEnabled(title, timeout: 30)
+        XCTAssertTrue(app.staticTexts["task-editor-scroll-probe"].waitForExistence(timeout: 10))
+        let scroll = app.scrollViews["task-editor-scroll"]
+
+        let append = editorTextInput(app, "task-view-checklist-append")
+        revealPagedElement(app, append, in: scroll)
+        boardEnabled(append); append.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        for (index, item) in ["Passport", "Charger", "Tickets"].enumerated() {
+            append.typeText(item)
+            pressKeyboardReturn(app)
+            boardEnabled(app.buttons["task-view-checklist-toggle-\(index)"])
+        }
+
+        bringEditorElementIntoView(app, title)
+        XCTAssertGreaterThan(title.frame.height, 60, "The title wraps to more than one line")
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.12)).tap()
+        typeKeysAndWatchEditor(app, title, "the first line of the title")
+
+        let note = taskNoteInput(app)
+        note.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        note.typeText("Water the tomatoes every evening\nFeed the cat twice a day\nTake the post inside")
+        bringEditorElementIntoView(app, note)
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.1)).tap()
+        typeKeysAndWatchEditor(app, note, "the first line of the description")
+
+        openChecklistEditor(app)
+        let first = editorTextInput(app, "task-checklist-input-0")
+        boardEnabled(first)
+        bringEditorElementIntoView(app, first)
+        first.tap()
+        typeKeysAndWatchEditor(app, first, "checklist item 1 of 3")
+    }
+
     func testReferenceChecklistTogglesResetsAndPersists() {
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
