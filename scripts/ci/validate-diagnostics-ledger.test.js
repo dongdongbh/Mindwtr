@@ -549,6 +549,12 @@ describe("release diagnostics ledger", () => {
     expect(findUnemittedSlugs(topSlugs, codeSites)).toEqual([]);
   });
 
+  it("documents each slug once per version heading", () => {
+    expect([...ledger].flatMap(([slug, headings]) => headings
+      .filter((heading, index) => headings.indexOf(heading) !== index)
+      .map((heading) => ({ slug, heading })))).toEqual([]);
+  });
+
   it("keeps each code slug under its matching version heading", () => {
     expect(codeSites.flatMap(({ file, slug }) => {
       const headings = ledger.get(slug) ?? [];
