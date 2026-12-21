@@ -179,6 +179,7 @@ export function ProjectsView() {
         settings,
         focusedProjectCount,
         projectTaskSummaryById,
+        tasksByProjectId,
     } = useProjectsViewStore();
     const { t, language } = useLanguage();
     const selectedProjectId = useUiStore((state) => state.projectView.selectedProjectId);
@@ -845,6 +846,7 @@ export function ProjectsView() {
                 ? () => setCompactSidebarOpen(true)
                 : undefined}
             getProjectColor={getProjectColorForTask}
+            tasksByProjectId={tasksByProjectId}
             projectTaskSummaryById={projectTaskSummaryById}
             projects={projects}
             focusedProjectCount={focusedProjectCount}

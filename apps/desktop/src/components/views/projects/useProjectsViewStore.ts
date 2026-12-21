@@ -20,6 +20,7 @@ export const useProjectsViewStore = () =>
             highlightTaskId: state.highlightTaskId,
             settings: state.settings,
             focusedProjectCount: state.getDerivedState().focusedProjectCount,
+            tasksByProjectId: state.getDerivedState().tasksByProjectId,
             projectTaskSummaryById: state.getDerivedState().projectTaskSummaryById,
         }),
         shallow
