@@ -25,7 +25,7 @@ import {
 } from './project-task-list-model';
 import { buildProjectTaskReorderModel, projectTaskOrderIdentities, projectTaskOrderToken } from './project-task-reorder';
 import { buildProjectGroups, getProjectMoveOptions, type ProjectAreaGroup, type ProjectTagFilter } from './project-grouping';
-import { isTaskFutureFocusCandidate, resolveTaskSortByForFeatures, sortTasksBy, splitTodayTasksByStartTime, sortTasksBySavedPreference } from './task-utils';
+import { compareTasksByProjectOrder, isTaskFutureFocusCandidate, resolveTaskSortByForFeatures, sortTasksBy, splitTodayTasksByStartTime, sortTasksBySavedPreference } from './task-utils';
 import { isCustomTimeEstimate, TIME_ESTIMATE_OPTIONS } from './calendar-scheduling';
 import { isRecurrenceRule, parseRRuleString } from './recurrence';
 import { createTaskDraft, isTaskDraftDateInputBaseline, resolveTaskDraftTitle, serializeTaskDraftTokens, TASK_DRAFT_FIELD_KEYS, type TaskDraft, type TaskDraftField } from './task-draft';
@@ -108,7 +108,7 @@ import { themeDescriptor } from './theme-scheme';
 import { formatLocalDate } from './import-source-reader';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { getPriorityChoices, resolvePriorityLabelKey, type PriorityChoice } from './priority-labels';
-import { isTaskCancelled, isTaskFinished } from './task-status';
+import { isTaskActionable, isTaskCancelled, isTaskFinished } from './task-status';
 import { buildTaskRowMeta, getTaskRowMetaValidUntil, resolveTaskRowFeatures, resolveTaskRowLookup, type TaskRowMeta, type TaskRowMetaInput } from './task-row-meta';
 import type { ProjectDeadlineBoost } from './task-utils';
 import { getEnglishI18nValue, getTranslator, tFallback, type TranslateFn } from './i18n';
@@ -644,6 +644,7 @@ export type NativeFilteredProjectsView = NativeProjectsView & {
     tagInventory: { values: string[]; hasUntagged: boolean };
 };
 export type NativeProjectMoves = Record<string, { up: boolean; down: boolean }>;
+export type NativeProjectOpenTasks = { version: typeof NATIVE_HOST_CONTRACT_VERSION; projects: Record<string, { id: string; title: string }[]> };
 const projectMoves = (view: NativeProjectsView): NativeProjectMoves => {
     const byId = useTaskStore.getState()._projectsById;
     const moves: NativeProjectMoves = {};
@@ -2672,6 +2673,18 @@ export function createNativeHostContract(options: {
             }
             const view = readProjectsView(input.tagFilter) as NativeFilteredProjectsView;
             return { ok: true, value: input.moves === true ? { ...view, moves: projectMoves(view) } : view };
+        },
+
+        getProjectOpenTasks(input: { projectIds: string[] }): NativeHostResult<NativeProjectOpenTasks> {
+            const ready = readiness();
+            if (!ready.ok) return ready;
+            if (!isObjectRecord(input) || Object.keys(input).length !== 1 || !Array.isArray(input.projectIds) || input.projectIds.length > 1_000
+                || !input.projectIds.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 500)) {
+                return fail('INVALID_INPUT', 'A bounded list of project IDs is required');
+            }
+            const { tasksByProjectId } = useTaskStore.getState().getDerivedState();
+            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, projects: Object.fromEntries(input.projectIds.map((id) => [id,
+                (tasksByProjectId.get(id) ?? []).filter(isTaskActionable).sort(compareTasksByProjectOrder).map(({ id: taskId, title }) => ({ id: taskId, title }))])) } };
         },
 
         getProjectDetail(input: { projectId: string; offset: number; limit: number; revision?: string }): NativeHostResult<NativeProjectDetail> {

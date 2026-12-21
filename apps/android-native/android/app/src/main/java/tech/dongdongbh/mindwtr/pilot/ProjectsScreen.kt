@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -91,6 +92,7 @@ data class ProjectRow(
 
     val projectRevision: String,
 )
+data class ProjectOpenTask(val id: String, val title: String)
 data class ProjectGroup(val areaId: String?, val areaName: String?, val areaColor: String?, val areaIcon: String?, val projects: List<ProjectRow>)
 
 
@@ -102,8 +104,19 @@ const val NO_PROJECT_TAGS = "__none__"
 
 
 data class ProjectsView(val buckets: Map<String, List<ProjectGroup>>, val moves: Map<String, Pair<Boolean, Boolean>> = emptyMap(),
-                        val tags: List<String> = emptyList(), val hasUntagged: Boolean = false) {
+                        val tags: List<String> = emptyList(), val hasUntagged: Boolean = false,
+                        val openTasks: Map<String, List<ProjectOpenTask>> = emptyMap()) {
     fun title(id: String) = row(id)?.first?.title
+
+    val expandableIds: Set<String> get() = buildSet { for (group in buckets["active"].orEmpty()) for (row in group.projects) if (row.activeTaskCount > 0) add(row.id) }
+
+    fun withOpenTasks(json: JSONObject): ProjectsView {
+        check(json.getInt("version") == 1) { "Unsupported core contract" }
+        val projects = json.getJSONObject("projects")
+        return copy(openTasks = projects.keys().asSequence().associateWith { id ->
+            projects.getJSONArray(id).let { rows -> List(rows.length()) { rows.getJSONObject(it).let { row -> ProjectOpenTask(row.getString("id"), row.getString("title")) } } }
+        })
+    }
 
     fun row(id: String): Pair<ProjectRow, ProjectGroup>? = buckets.values.firstNotNullOfOrNull { groups ->
         groups.firstNotNullOfOrNull { group -> group.projects.firstOrNull { it.id == id }?.let { it to group } }
@@ -327,19 +340,31 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                     val toggleLabel = t(if (open) "markdown.collapse" else "markdown.expand")
                     val title = t(heading)
 
+                    val expandable = if (collapsible) emptySet() else projects?.expandableIds.orEmpty()
                     Row(
-                        Modifier.fillMaxWidth().then(if (collapsible) Modifier.padding(top = 6.dp) else Modifier).then(if (ruled) Modifier.rnBorderTop(c.border) else Modifier)
-                            .clearAndSetSemantics {
-                                text = AnnotatedString(title)
-                                heading()
-                                if (collapsible) onClick(label = toggleLabel) { toggle(bucket); true }
-                            }
-                            .then(if (collapsible) Modifier.clickable(onClickLabel = toggleLabel) { toggle(bucket) } else Modifier)
-                            .padding(top = if (collapsible) 14.dp else 8.dp, bottom = if (collapsible) 10.dp else 8.dp, start = 4.dp),
+                        Modifier.fillMaxWidth().then(if (collapsible) Modifier.padding(top = 6.dp) else Modifier).then(if (ruled) Modifier.rnBorderTop(c.border) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(title.uppercase(), style = rnText(12, 700, letterSpacing = 0.4f), color = c.secondaryText, modifier = Modifier.weight(1f))
-                        if (collapsible) Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        Row(
+                            Modifier.weight(1f)
+                                .clearAndSetSemantics {
+                                    text = AnnotatedString(title)
+                                    heading()
+                                    if (collapsible) onClick(label = toggleLabel) { toggle(bucket); true }
+                                }
+                                .then(if (collapsible) Modifier.clickable(onClickLabel = toggleLabel) { toggle(bucket) } else Modifier)
+                                .padding(top = if (collapsible) 14.dp else 8.dp, bottom = if (collapsible) 10.dp else 8.dp, start = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(title.uppercase(), style = rnText(12, 700, letterSpacing = 0.4f), color = c.secondaryText, modifier = Modifier.weight(1f))
+                            if (collapsible) Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        }
+                        if (expandable.isNotEmpty()) {
+                            Text(t(if (expandedProjects.containsAll(expandable)) "review.collapseEverything" else "review.expandEverything"),
+                                style = rnText(12, 600), color = c.tint, maxLines = 1,
+                                modifier = Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = ::toggleAllProjectTasks)
+                                    .padding(horizontal = 4.dp).wrapContentHeight().testTag("projects-expand-all"))
+                        }
                     }
                 }
                 if (!open) continue
@@ -348,9 +373,14 @@ private fun ProjectList(model: InboxViewModel, modifier: Modifier) = with(model)
                     val areaKey = group.areaId ?: "no-area"
                     val folded = areaKey in projectsView.collapsedAreas
                     item(key = "area:$bucket:${group.areaId}") { AreaHeader(model, group, areaKey, folded) }
-                    if (!folded) for (row in group.projects) item(key = "project:${row.id}") {
-                        val (up, down) = projects?.moves?.get(row.id) ?: (false to false)
-                        ProjectRowItem(model, row, group.projects.map { it.id }, up, down)
+                    if (!folded) for (row in group.projects) {
+                        item(key = "project:${row.id}") {
+                            val (up, down) = projects?.moves?.get(row.id) ?: (false to false)
+                            ProjectRowItem(model, row, group.projects.map { it.id }, up, down, expandable = bucket == "active")
+                        }
+                        if (bucket == "active" && row.activeTaskCount > 0 && row.id in expandedProjects) item(key = "project-tasks:${row.id}") {
+                            ProjectOpenTasks(model, projects?.openTasks?.get(row.id).orEmpty())
+                        }
                     }
                 }
             }
@@ -439,9 +469,23 @@ private fun AreaChip(label: String, selected: Boolean, enabled: Boolean, onClick
 }
 
 
+@Composable
+private fun ProjectOpenTasks(model: InboxViewModel, tasks: List<ProjectOpenTask>) {
+    val c = LocalTheme.current.colors
+    Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 6.dp)) {
+        for (task in tasks) {
+            Text(task.title, style = rnText(14, 400), color = c.secondaryText, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp))
+                    .clickable(enabled = model.writable && model.failedAction == null, role = Role.Button) { model.openEditor(task.id) }
+                    .padding(horizontal = 8.dp).wrapContentHeight().testTag("project-open-task-${task.id}"))
+        }
+    }
+}
+
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ProjectRowItem(model: InboxViewModel, row: ProjectRow, order: List<String>, canMoveUp: Boolean, canMoveDown: Boolean) = with(model) {
+private fun ProjectRowItem(model: InboxViewModel, row: ProjectRow, order: List<String>, canMoveUp: Boolean, canMoveDown: Boolean, expandable: Boolean) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val count = "${row.activeTaskCount} ${t("common.tasks")}"
@@ -493,8 +537,20 @@ private fun ProjectRowItem(model: InboxViewModel, row: ProjectRow, order: List<S
                 Icon(Lucide.MoreHorizontal, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
             }
         }
-        Text("${row.activeTaskCount}", style = rnText(12, 600, 16), color = c.secondaryText, textAlign = TextAlign.End,
-            modifier = Modifier.padding(start = 8.dp).widthIn(min = 20.dp).semantics { contentDescription = count })
+        if (expandable && row.activeTaskCount > 0) {
+            val expanded = row.id in expandedProjects
+            val toggleLabel = t(if (expanded) "markdown.collapse" else "markdown.expand")
+            Row(Modifier.padding(start = 4.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp))
+                .clickable(onClickLabel = toggleLabel, role = Role.Button) { toggleProjectTasks(row.id) }
+                .semantics { contentDescription = count; stateDescription = toggleLabel }
+                .padding(horizontal = 4.dp).testTag("project-row-tasks-${row.id}"), verticalAlignment = Alignment.CenterVertically) {
+                Text("${row.activeTaskCount}", style = rnText(12, 600, 16), color = c.secondaryText, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 16.dp))
+                Icon(if (expanded) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
+            }
+        } else {
+            Text("${row.activeTaskCount}", style = rnText(12, 600, 16), color = c.secondaryText, textAlign = TextAlign.End,
+                modifier = Modifier.padding(start = 8.dp).widthIn(min = 20.dp).semantics { contentDescription = count })
+        }
         val disabled = row.focusDisabled && !row.isFocused
         val enabled = !disabled && writable && !busy && (failedAction == null || failedAction == projectFocusAction(row.id, !row.isFocused, row.projectRevision))
         val label = t(if (row.isFocused) "projects.removeFromFocus" else "projects.addToFocus")

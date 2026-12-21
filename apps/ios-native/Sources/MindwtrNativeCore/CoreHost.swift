@@ -29770,7 +29770,7 @@ private final class Engine: @unchecked Sendable {
             }
         }
         if method == "menuRead" {
-            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
+            guard let name = args[0] as? String, ["more", "savedSearch", "widgetList", "projects", "projectOpenTasks", "projectDetailView", "projectTaskOrderView", "projectDetailFilterView", "projectDetailFilterOptions", "waiting", "someday", "reference", "history", "done", "bulk", "archive", "archiveTokens", "inboxTokens", "trash", "contexts", "focus", "focusSection", "focusControls", "collection", "reviewOverview", "reviewProjectCompletionOptions", "dailyReview", "weeklyReview", "weeklyReviewList", "calendar", "calendarItem", "calendarPreferences", "board", "boardList", "settingsMenu", "dataSettings", "dataBackup", "dataCsvExport", "dataTaskNotesExport", "generalSettings", "manageSettings", "manageAreas", "managePeople", "manageContexts", "manageTags", "managePersonCreateCheck", "manageTaxonomyCheck", "managePersonEditCheck", "somedaySections", "markdownToolbarActions", "markdownToolbarApply", "markdownTextChange", "markdownReferences", "htmlPaste", "projectRepeatOptions", "linkTitleTarget", "syncBadge", "moveDialog", "focusRowMenus", "captureOneTask"].contains(name),
                   let json = args[1] as? String else {
                 throw HostFailure("Unsupported native menu read or JSON object input")
             }
@@ -30014,6 +30014,12 @@ private final class Engine: @unchecked Sendable {
                         || Set(input.keys) == Set(["tagFilter", "moves"]) && Self.isBoolean(input["moves"]) && input["moves"] as? Bool == true,
                       let filter = input["tagFilter"] as? String, filter.utf16.count <= 100_000 else {
                     throw HostFailure("Unsupported native Projects tag filter")
+                }
+            }
+            if name == "projectOpenTasks" {
+                guard Set(input.keys) == ["projectIds"], let ids = input["projectIds"] as? [String], ids.count <= 1_000,
+                      ids.allSatisfy({ !$0.isEmpty && $0.utf16.count <= 500 }) else {
+                    throw HostFailure("Unsupported native project open tasks input")
                 }
             }
             if name == "projectDetailView" {

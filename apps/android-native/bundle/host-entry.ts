@@ -1597,6 +1597,7 @@ const logEntryPoint = (input: { kind?: unknown }, result: Reply): Reply => {
 const MENU_READS: Record<string, (input: never) => Reply> = {
     more: () => contract.getMoreMenu(),
     projects: (input) => contract.getFilteredProjects(input),
+    projectOpenTasks: (input) => contract.getProjectOpenTasks(input),
     projectDetailView: (input) => contract.getProjectDetailView(input),
     projectTaskOrderView: (input) => contract.getProjectTaskOrderView(input),
     projectDetailFilterView: (input) => contract.getProjectDetailFilterView(input),

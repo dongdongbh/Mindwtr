@@ -1816,6 +1816,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var projectFileAvailabilityError: String?
     private(set) var collapsedProjectAreas: Set<String> = []
     private(set) var expandedProjectSections: Set<String> = []
+    private(set) var expandedProjectTasks: Set<String> = []
+    private(set) var projectOpenTasks: [String: [CoreObject]] = [:]
     private var initialProjectsViewRaw: String?
     private(set) var contexts: CoreObject = [:]
     private(set) var contextsSearchText = ""
@@ -19471,6 +19473,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             selectedProjectTagFilter = requested
             pendingProjectTagFilter = nil
             projectFocusReadError = nil
+            try await readProjectOpenTasks()
         } catch {
             projectCreateReadError = self.userMessage(error)
             throw error
@@ -38302,6 +38305,57 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func toggleProjectsArea(_ id: String) {
         if collapsedProjectAreas.contains(id) { collapsedProjectAreas.remove(id) } else { collapsedProjectAreas.insert(id) }
         saveProjectsView()
+    }
+
+    var projectTaskExpandableIDs: Set<String> {
+        Set(projects.objects("active").flatMap { $0.objects("projects") }.filter { $0.number("activeTaskCount") > 0 }.map { $0.text("id") })
+    }
+
+    func toggleProjectTasks(_ id: String) async {
+        if expandedProjectTasks.contains(id) {
+            expandedProjectTasks.remove(id)
+            return
+        }
+        guard projectRowActionsEnabled else { return }
+        expandedProjectTasks.insert(id)
+        await readExpandedProjectTasks()
+    }
+
+    func toggleAllProjectTasks() async {
+        let ids = projectTaskExpandableIDs
+        if !ids.isEmpty && ids.isSubset(of: expandedProjectTasks) {
+            expandedProjectTasks = []
+            return
+        }
+        guard projectRowActionsEnabled else { return }
+        expandedProjectTasks = ids
+        await readExpandedProjectTasks()
+    }
+
+    private func readExpandedProjectTasks() async {
+        busy = true
+        defer { finishOperation() }
+        do {
+            try await readProjectOpenTasks()
+            error = nil
+        } catch { self.error = self.userMessage(error) }
+    }
+
+    private func readProjectOpenTasks() async throws {
+        guard !expandedProjectTasks.isEmpty else {
+            projectOpenTasks = [:]
+            return
+        }
+        let reply = try await query("menuRead", ["projectOpenTasks", try json(["projectIds": expandedProjectTasks.sorted()])])
+        guard reply.count == 2, reply["version"] as? Int == 1, let rows = reply["projects"] as? [String: Any] else { throw CocoaError(.coderReadCorrupt) }
+        var next: [String: [CoreObject]] = [:]
+        for (id, value) in rows {
+            guard let tasks = value as? [CoreObject], tasks.allSatisfy({ task in
+                task.count == 2 && task["id"] is String && task["title"] is String
+            }) else { throw CocoaError(.coderReadCorrupt) }
+            next[id] = tasks
+        }
+        projectOpenTasks = next
     }
 
     func toggleProjectsSection(_ key: String) {

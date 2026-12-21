@@ -232,6 +232,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     var focusRevision by mutableStateOf(""); private set
     var projects by mutableStateOf<ProjectsView?>(null); private set
+    var expandedProjects by mutableStateOf(emptySet<String>()); private set
 
     var openProjectId by mutableStateOf(saved.get<String>("project")); private set
     var projectReturn = projectReturnOf(saved.get<String>("projectReturn")); private set
@@ -1343,6 +1344,27 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    private fun readProjects(runtime: CoreHost): ProjectsView {
+        val view = ProjectsView.parse(runtime.projects(projectTagFilter))
+        val ids = expandedProjects
+        return if (ids.isEmpty()) view
+        else view.withOpenTasks(runtime.menuRead("projectOpenTasks", JSONObject().put("projectIds", JSONArray(ids.toList())).toString()))
+    }
+
+
+    fun toggleProjectTasks(projectId: String) {
+        expandedProjects = if (projectId in expandedProjects) expandedProjects - projectId else expandedProjects + projectId
+        if (projectId in expandedProjects) refreshProjects()
+    }
+
+
+    fun toggleAllProjectTasks() {
+        val ids = projects?.expandableIds.orEmpty()
+        expandedProjects = if (ids.isNotEmpty() && expandedProjects.containsAll(ids)) emptySet() else ids
+        if (expandedProjects.isNotEmpty()) refreshProjects()
+    }
+
+
     fun toggleArea(areaId: String) {
         val collapsed = projectsView.collapsedAreas
         projectsView = projectsView.copy(collapsedAreas = if (areaId in collapsed) collapsed - areaId else collapsed + areaId)
@@ -2410,7 +2432,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
         if (busy) return menu.whenIdle(::refreshProjects)
         val at = depth()
-        background(listOf(Part.Projects, Part.Project), { runtime -> ProjectsView.parse(runtime.projects(projectTagFilter)) to readOpen(runtime, at) }) { (list, detail), mine ->
+        background(listOf(Part.Projects, Part.Project), { runtime -> readProjects(runtime) to readOpen(runtime, at) }) { (list, detail), mine ->
             if (fresh(mine, Part.Projects)) projects = list
             if (fresh(mine, Part.Project)) showProject(at.project, detail)
         }
@@ -2537,7 +2559,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private fun read(runtime: CoreHost, at: Depth, shown: Screen? = null) = Lists(
         if (shown == null || shown == Screen.Focus) readFocus(runtime, null, at.focus, at.controls) else null,
-        if (shown == null || shown == Screen.Projects) ProjectsView.parse(runtime.projects(projectTagFilter)) else null,
+        if (shown == null || shown == Screen.Projects) readProjects(runtime) else null,
         at.project,
         if (shown == null || shown == Screen.Projects) readOpen(runtime, at) else null,
         AreaFilter.parse(runtime.areaFilter()),

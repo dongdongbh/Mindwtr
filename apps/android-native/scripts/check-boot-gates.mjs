@@ -1367,7 +1367,7 @@ assert.match(model, /val blocked = reply\.optString\("blocked"\)\s+if \(blocked\
 assert.match(model, /readOpen\(runtime, at\) else null,\s+AreaFilter\.parse\(runtime\.areaFilter\(\)\),\s+\)/);
 
 
-assert.match(model, /private fun read\(runtime: CoreHost, at: Depth, shown: Screen\? = null\) = Lists\(\s+if \(shown == null \|\| shown == Screen\.Focus\) readFocus\(runtime, null, at\.focus, at\.controls\) else null,\s+if \(shown == null \|\| shown == Screen\.Projects\) ProjectsView\.parse\(runtime\.projects\(projectTagFilter\)\) else null,\s+at\.project,\s+if \(shown == null \|\| shown == Screen\.Projects\) readOpen\(runtime, at\) else null,/);
+assert.match(model, /private fun read\(runtime: CoreHost, at: Depth, shown: Screen\? = null\) = Lists\(\s+if \(shown == null \|\| shown == Screen\.Focus\) readFocus\(runtime, null, at\.focus, at\.controls\) else null,\s+if \(shown == null \|\| shown == Screen\.Projects\) readProjects\(runtime\) else null,\s+at\.project,\s+if \(shown == null \|\| shown == Screen\.Projects\) readOpen\(runtime, at\) else null,/);
 assert.equal(code(model).match(/\bread\(runtime, at\b[^)]*\)/g).join(' | '), 'read(runtime, at, screen) | read(runtime, at) | read(runtime, at) | read(runtime, at, Screen.Focus) | read(runtime, at, Screen.Projects) | read(runtime, at)',
     'the boot reads the tab on screen; a read\'s Try again and a sync\'s refreshAll read all; a command\'s refreshAll reads the tab on screen, then all (AfterCommandReads)');
 assert.match(model, /fun contentShown\(\) \{\s+if \(focus == null\) refreshFocus\(\)\s+if \(projects == null\) refreshProjects\(\)\s+ProcessCoreHost\.contentShown\(\)\s+\}/);
@@ -2625,7 +2625,8 @@ const labelCalls = hostEntry.slice(hostEntry.indexOf('language(stored: string, s
 assert.match(labelCalls, /contract\.setLanguage\(\{ storedLanguage: stored \|\| null, systemLocale: system \|\| null \}\)/);
 assert.match(labelCalls, /contract\.getStrings\(\{ keys: JSON\.parse\(keysJson\) as string\[\] \}\)/);
 assert.doesNotMatch(labelCalls, /requireSaved/);
-assert.equal(model.match(/runtime\.projects\(projectTagFilter\)/g).length, 2, 'read() after boot and commands, and the resume refresh');
+assert.equal(model.match(/runtime\.projects\(projectTagFilter\)/g).length, 1, 'readProjects is the one Projects read');
+assert.equal(model.match(/\breadProjects\(runtime\)/g).length, 2, 'read() after boot and commands, and the resume refresh');
 
 
 assert.equal(model.match(/projectWindow\(runtime, /g).length, 3, 'the first window, the next, and a filter edit\'s first window');
@@ -2641,7 +2642,7 @@ assert.equal([activity, owner, editorUi, focusUi, projectsUi].join('\n').match(/
 assert.doesNotMatch(code(projectsUi) + code(model), /\.(sort\w*|sorted\w*|filter(?!Bg\b)\w*|groupBy|reversed|asReversed|shuffled|distinct\w*|partition|minBy|maxBy)\b/);
 assert.match(projectsUi, /val PROJECT_BUCKETS = listOf\("active" to "projects\.activeSection", "deferred" to "projects\.deferredSection", "archived" to "projects\.closed"\)/);
 for (const walk of [/List\(groups\.length\(\)\) \{ index ->/, /List\(rows\.length\(\)\) \{ row ->/, /List\(items\.length\(\)\) \{ index ->/,
-    /for \(\(bucket, heading\) in PROJECT_BUCKETS\) \{/, /for \(group in groups\) \{/, /for \(row in group\.projects\) item/,
+    /for \(\(bucket, heading\) in PROJECT_BUCKETS\) \{/, /for \(group in groups\) \{/, /for \(row in group\.projects\) \{\s+item\(key = "project:\$\{row\.id\}"\)/,
     /for \(entry in detail\?\.items\.orEmpty\(\)\) when \(entry\)/]) assert.match(projectsUi, walk);
 assert.match(projectsUi, /group\.areaName \?: t\("projects\.noArea"\)/);
 
@@ -2665,7 +2666,7 @@ assert.match(model, /if \(id != openProjectId\) return\s+if \(detail == null\) k
 assert.match(model, /if \(failure\.message\?\.startsWith\("TASK_NOT_FOUND"\) != true\) throw failure\s+null/);
 
 assert.match(projectsUi, /LaunchedEffect\(owner\) \{\s*owner\.repeatOnLifecycle\(Lifecycle\.State\.RESUMED\) \{ model\.refreshProjects\(\) \}/);
-assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 8, 'section collapse, the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
+assert.equal(code([activity, model, projectsUi].join('\n')).match(/(?<!fun )refreshProjects\(\)/g).length, 10, 'expanding one project\'s open tasks or all of them (#1116), section collapse, the lifecycle loop, the boot\'s deferred read (first content, or the tab chosen while the boot ran), RN\'s Show completed and Completed pile (b4a), a row the clock changes (#1360), and a Tag filter choice (gap 32)');
 assert.match(hostEntry, /projectList\(tagFilter = '__all__'\): string \{\s+return submit\(async \(\) => \{\s+requireSaved\(\);\s+return unwrap\(contract\.getFilteredProjects\(\{ tagFilter, moves: true \}\)\);/,
     'the Projects list asks core to match the Tag filter (RN buildProjectGroups), with the moves');
 assert.match(projectsUi, /val heading = if \(active\) "\$\{t\("projects\.tagFilter"\)\}: \$\{projectTagLabel\(projectTagFilter\)\}" else t\("projects\.tagFilter"\)\s+val action = t\(if \(projectTagFilterOpen\) "filters\.hide" else "filters\.show"\)/,
@@ -2674,7 +2675,9 @@ assert.match(projectsUi, /contentDescription = "\$heading, \$action"; role = Rol
 assert.match(projectsUi, /val options = listOf\(ALL_PROJECT_TAGS to t\("projects\.allTags"\)\) \+ shown\?\.tags\.orEmpty\(\)\.map \{ it to projectTagLabel\(it\) \} \+\s+\(if \(shown\?\.hasUntagged == true\) listOf\(NO_PROJECT_TAGS to t\("projects\.noTags"\)\) else emptyList\(\)\)/,
     'the chips are RN\'s: All tags, core\'s tag inventory, then No tags when an untagged project exists');
 assert.match(model, /var projectTagFilter by mutableStateOf\(saved\.get<String>\("projectTagFilter"\) \?: ALL_PROJECT_TAGS\); private set/, 'the Tag filter is screen state, as RN\'s useState');
-assert.match(model, /ProjectsView\.parse\(runtime\.projects\(projectTagFilter\)\) else null,\s*at\.project,\s*if \(shown == null \|\| shown == Screen\.Projects\) readOpen\(runtime, at\) else null,/);
+assert.match(model, /private fun readProjects\(runtime: CoreHost\): ProjectsView \{\s+val view = ProjectsView\.parse\(runtime\.projects\(projectTagFilter\)\)/,
+    'every Projects read goes through readProjects, which keeps the Tag filter and adds the expanded projects\' open tasks');
+assert.match(model, /readProjects\(runtime\) else null,\s*at\.project,\s*if \(shown == null \|\| shown == Screen\.Projects\) readOpen\(runtime, at\) else null,/);
 
 assert.match(model, /var openProjectId by mutableStateOf\(saved\.get<String>\("project"\)\)/);
 assert.match(model, /openProjectId = id\s+saved\["project"\] = id/);
@@ -2692,7 +2695,7 @@ assert.match(source('InboxViewModel.kt'), /fun closeProject\(\) \{\s+keepProject
 assert.match(projectsUi, /\)\) \{ keepProjectReturn\(null\); openProject\(row\.id\) \}/, 'a Projects list row opens its project with Back to the list');
 assert.match(projectsUi, /private fun ProjectList\(model: InboxViewModel, modifier: Modifier\) = with\(model\) \{\s+val c = LocalTheme\.current\.colors\s+Column\(modifier\) \{\s+Column\(Modifier\.fillMaxWidth\(\)\.rnBorderBottom\(c\.border\)\.padding\(start = 16\.dp, end = 16\.dp, top = 16\.dp\)\.testTag\("projects-list-controls"\)\) \{\s+AddProjectField\(model\)[\s\S]{0,2400}?if \(projectTagFilterOpen\) ProjectTagChips\(model\)\s+\}\s+\}\s+LazyColumn\(Modifier\.weight\(1f\)/, 'the Add field and the Tag filter row are a fixed header with RN\'s bottom border above the scrolling list');
 assert.doesNotMatch(projectsUi, /item\(key = "add"\)|item\(key = "controls"\)/, 'the Projects header is not a list item that scrolls away');
-assert.match(projectsUi, /Modifier\.fillMaxWidth\(\)\.then\(if \(collapsible\) Modifier\.padding\(top = 6\.dp\) else Modifier\)\.then\(if \(ruled\) Modifier\.rnBorderTop\(c\.border\) else Modifier\)[\s\S]{0,600}?\.padding\(top = if \(collapsible\) 14\.dp else 8\.dp, bottom = if \(collapsible\) 10\.dp else 8\.dp, start = 4\.dp\)/, 'section headings use RN\'s spacing: Active Projects 8 above and below, Deferred and Archived 6 + 14 above and 10 below');
+assert.match(projectsUi, /Modifier\.fillMaxWidth\(\)\.then\(if \(collapsible\) Modifier\.padding\(top = 6\.dp\) else Modifier\)\.then\(if \(ruled\) Modifier\.rnBorderTop\(c\.border\) else Modifier\)[\s\S]{0,1000}?\.padding\(top = if \(collapsible\) 14\.dp else 8\.dp, bottom = if \(collapsible\) 10\.dp else 8\.dp, start = 4\.dp\)/, 'section headings use RN\'s spacing: Active Projects 8 above and below, Deferred and Archived 6 + 14 above and 10 below');
 assert.match(searchUi, /\.put\("scrollIndex", scrollIndex\)\.put\("scrollOffset", scrollOffset\)/, 'the search record keeps its scroll position through process restore');
 assert.match(searchUi, /saved\.optInt\("scrollIndex"\), saved\.optInt\("scrollOffset"\)\)/, 'a search saved before the scroll fields restores at the top');
 assert.match(searchUi, /if \(view == null\) Box\(Modifier\.weight\(1f\)\) else \{\s+val list = rememberLazyListState\(state\.scrollIndex, state\.scrollOffset\)\s+val leave = \{ keepSearchScroll\(list\.firstVisibleItemIndex, list\.firstVisibleItemScrollOffset\) \}/, 'the results list starts at the kept scroll position once results are read, so an empty first frame cannot reset it');

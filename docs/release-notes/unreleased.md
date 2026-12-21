@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: in Projects, tap the task count on an active project to list its open tasks right under it, in project order, and tap a task to open it. Expand projects and Collapse all at the Active Projects heading open or fold every project at once (#1116).
 - Desktop and web app: in Projects, click the task count on an active project to list its open tasks right under it, in project order, and click a task to open it. Expand projects and Collapse all at the Active Projects heading open or fold every project at once, so you can scan tasks across projects without opening each one (#1116).
 - Android: in dark mode the start screen shows the Mindwtr icon on the dark background. Before, the icon sat inside a light square.
 - Web app: a large library no longer fails to save once the browser's storage limit is reached. The app moves the library to the browser's larger IndexedDB storage the first time a save hits the limit, so tasks stay saved and views no longer show empty after a reload (#1705).

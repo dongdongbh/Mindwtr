@@ -17585,6 +17585,45 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testProjectsListRowExpandsOpenTasksAndOpensOneInTheEditor() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        app.launch()
+        let suffix = String(UUID().uuidString.prefix(8))
+        let projectTitle = "Expand " + suffix
+        for title in ["First open " + suffix, "Second open " + suffix] {
+            boardEnabled(app.buttons["capture-open"], timeout: 30)
+            app.buttons["capture-open"].tap()
+            app.textViews["capture-input"].typeText(title + " +" + projectTitle)
+            boardTap(app, "capture-save")
+        }
+        openProjectRows(app)
+        let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", projectTitle)).firstMatch
+        boardEnabled(project, timeout: 20)
+        let id = String(project.identifier.dropFirst("project-open-".count))
+        let openTasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-task-"))
+        XCTAssertEqual(openTasks.count, 0)
+        boardTap(app, "project-row-tasks-" + id)
+        let first = openTasks.matching(NSPredicate(format: "label == %@", "First open " + suffix)).firstMatch
+        let second = openTasks.matching(NSPredicate(format: "label == %@", "Second open " + suffix)).firstMatch
+        boardEnabled(first, timeout: 20)
+        boardEnabled(second)
+        XCTAssertLessThan(first.frame.minY, second.frame.minY)
+        XCTAssertGreaterThan(first.frame.minY, project.frame.minY)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Projects list row expanded to its open tasks"
+        shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(app.buttons["projects-expand-all"].label, "Collapse all")
+        boardTap(app, "projects-expand-all")
+        XCTAssertTrue(first.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["projects-expand-all"].label, "Expand projects")
+        boardTap(app, "projects-expand-all")
+        boardEnabled(second, timeout: 20)
+        second.tap()
+        showTaskForm(app)
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Second open " + suffix)
+        app.terminate()
+    }
+
     func testProjectsListRowSwipeDuplicateAndDeleteWithUndo() {
         let app = projectRowsApp("Project row swipe")
         let gamma = createProjectRow(app, "Row Gamma")
