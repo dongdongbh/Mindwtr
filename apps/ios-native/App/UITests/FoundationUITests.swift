@@ -17624,6 +17624,41 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testProjectDetailViewOptionsButtonShowsSlidersAndOpensOptions() {
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]
+        defer { XCUIDevice.shared.appearance = .light }
+        app.launch()
+        let suffix = String(UUID().uuidString.prefix(8))
+        let projectTitle = "Sliders " + suffix
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        app.buttons["capture-open"].tap()
+        app.textViews["capture-input"].typeText("Open task " + suffix + " +" + projectTitle)
+        boardTap(app, "capture-save")
+        for dark in [false, true] {
+            if dark {
+                app.terminate()
+                XCUIDevice.shared.appearance = .dark
+                app.launch()
+                boardEnabled(app.buttons["capture-open"], timeout: 30)
+            }
+            openProjectRows(app)
+            let project = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "project-open-", projectTitle)).firstMatch
+            boardEnabled(project, timeout: 20)
+            project.tap()
+            let options = app.buttons["project-task-view-options-button"]
+            boardEnabled(options, timeout: 20)
+            boardEnabled(app.buttons["project-actions-menu"])
+            XCTAssertEqual(options.label, "More options")
+            assertScreenScheme(app, dark: dark)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Project header view options sliders " + (dark ? "dark" : "light")
+            shot.lifetime = .keepAlways; add(shot)
+        }
+        app.buttons["project-task-view-options-button"].tap()
+        boardEnabled(app.buttons["project-view-sort-option"], timeout: 10)
+        app.terminate()
+    }
+
     func testProjectsListRowSwipeDuplicateAndDeleteWithUndo() {
         let app = projectRowsApp("Project row swipe")
         let gamma = createProjectRow(app, "Row Gamma")

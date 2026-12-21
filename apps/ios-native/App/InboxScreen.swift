@@ -1359,15 +1359,7 @@ private struct FocusSurface: View {
                 .accessibilityIdentifier("focus-date")
             HStack(spacing: 8) {
                 Button { model.openFocusPanel("view") } label: {
-                    // Lucide Settings2 paths from RN; license: App/Lucide-LICENSE.
-                    Path { path in
-                        path.move(to: CGPoint(x: 14, y: 17)); path.addLine(to: CGPoint(x: 5, y: 17))
-                        path.move(to: CGPoint(x: 19, y: 7)); path.addLine(to: CGPoint(x: 10, y: 7))
-                        path.addEllipse(in: CGRect(x: 14, y: 14, width: 6, height: 6))
-                        path.addEllipse(in: CGRect(x: 4, y: 4, width: 6, height: 6))
-                    }
-                        .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .frame(width: 24, height: 24).scaleEffect(20.0 / 24).frame(width: 20, height: 20)
+                    Settings2Glyph()
                         .foregroundStyle(controls.object("viewOptions").flag("active") || model.focusShowDetails ? palette.tint : palette.secondary)
                         .frame(width: 44, height: 44)
                         .accessibilityHidden(true)
@@ -4549,5 +4541,18 @@ private struct TaskChecklistMoveDialog: View {
     private func cancel() {
         guard !frozen else { return }
         searchFocused = false; model.cancelTaskChecklistMove()
+    }
+}
+struct Settings2Glyph: View {
+    var body: some View {
+        // Lucide Settings2 paths from RN; license: App/Lucide-LICENSE.
+        Path { path in
+            path.move(to: CGPoint(x: 14, y: 17)); path.addLine(to: CGPoint(x: 5, y: 17))
+            path.move(to: CGPoint(x: 19, y: 7)); path.addLine(to: CGPoint(x: 10, y: 7))
+            path.addEllipse(in: CGRect(x: 14, y: 14, width: 6, height: 6))
+            path.addEllipse(in: CGRect(x: 4, y: 4, width: 6, height: 6))
+        }
+            .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+            .frame(width: 24, height: 24).scaleEffect(20.0 / 24).frame(width: 20, height: 20)
     }
 }

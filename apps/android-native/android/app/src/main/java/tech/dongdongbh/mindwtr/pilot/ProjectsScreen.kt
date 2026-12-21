@@ -665,7 +665,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
                 .rnBorder(1.dp, if (active) c.tint else c.border, optionsShape)
                 .clickable(enabled = writable && detail != null && failedAction == null, role = Role.Button) { projectDetails.openViewOptions() }
                 .semantics { contentDescription = optionsLabel; selected = active }.testTag("project-task-view-options-button"), contentAlignment = Alignment.Center) {
-                Icon(Ionicons.EllipsisHorizontal, null, tint = if (active) c.tint else c.secondaryText, modifier = Modifier.size(20.dp))
+                Icon(Lucide.Settings2, null, tint = if (active) c.tint else c.secondaryText, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.weight(1f))
             if (detail?.readOnly == false) {

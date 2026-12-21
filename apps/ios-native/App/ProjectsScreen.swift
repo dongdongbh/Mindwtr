@@ -1927,7 +1927,7 @@ private struct ProjectDetailViewBar: View {
                     .accessibilityIdentifier("project-task-order-done")
             } else {
             Button { onResign(); Task { await model.openProjectViewOptions() } } label: {
-                Image(systemName: "ellipsis").font(.system(size: 20))
+                Settings2Glyph()
                     .foregroundStyle(model.projectTaskViewActive ? palette.tint : palette.secondary)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 8))
