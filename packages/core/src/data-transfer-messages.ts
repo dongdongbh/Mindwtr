@@ -9,9 +9,14 @@ type ProjectLine = { name: string; taskCount: number; areaName?: string };
 
 
 type Warning = string | ImportDiagnostic;
-const warningLines = (warnings: readonly Warning[], t: Translate): string[] => warnings
-    .map((warning) => typeof warning === 'string' ? createImportDiagnostics([warning], 'warning')[0] : warning)
-    .map((diagnostic) => formatImportDiagnostic(diagnostic, t));
+const warningLines = (warnings: readonly Warning[], t: Translate, showSkippedFirst = false): string[] => {
+    const diagnostics = warnings.map((warning) =>
+        typeof warning === 'string' ? createImportDiagnostics([warning], 'warning')[0] : warning);
+    if (showSkippedFirst) {
+        diagnostics.sort((a, b) => Number(b.code === 'skipped-existing-records') - Number(a.code === 'skipped-existing-records'));
+    }
+    return diagnostics.map((diagnostic) => formatImportDiagnostic(diagnostic, t));
+};
 
 
 const projectLines = (projects: readonly ProjectLine[], t: Translate, withArea: boolean): string[] => {
@@ -175,6 +180,6 @@ export const buildMindwtrCsvResultMessage = (result: {
         areaCount: result.importedAreaCount,
     }),
     result.importedChecklistItemCount > 0 ? t('settings.backupMobile.checklistItemsPreserved', { checklistItemCount: result.importedChecklistItemCount }) : null,
-    ...warningLines(result.warnings, t),
+    ...warningLines(result.warnings, t, result.importedTaskCount === 0),
     t('settings.backupMobile.recoverySnapshotSaved', { snapshotName }),
 ]);

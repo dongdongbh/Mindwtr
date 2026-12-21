@@ -99,6 +99,9 @@ export const createImportDiagnostic = (
     if (/duplicat|repeated csv id/u.test(normalized)) {
         return { code: 'duplicate-identity', params: { count }, severity };
     }
+    if (/previously imported tasks? (?:was|were) moved to match/u.test(normalized)) {
+        return { code: 'adjusted-records', params: { count }, severity };
+    }
     if (/already imported|previously imported|imported earlier and then deleted here|deleted or permanently removed/u.test(normalized)) {
         return { code: 'skipped-existing-records', params: { count }, severity };
     }
