@@ -16,6 +16,8 @@ const allTagsId = '__all__';
 const noTagsId = '__none__';
 
 const translations: Record<string, string> = {
+    'review.expandEverything': 'Expand projects',
+    'review.collapseEverything': 'Collapse all',
     'common.cancel': 'Cancel',
     'projects.activeSection': 'Active projects',
     'projects.allTags': 'All tags',
@@ -169,11 +171,13 @@ function renderSidebarWithSpy(
     projectTaskSummaryById: Map<string, ProjectTaskSummary> = new Map(),
     onActivateProject = vi.fn(),
     tagFilter: Partial<Pick<ComponentProps<typeof ProjectsSidebar>, 'selectedTag' | 'tagOptions'>> = {},
+    tasksByProjectId?: Map<string, Task[]>,
 ) {
 
     const renderResult = render(
         <ProjectsSidebar
             t={t}
+            tasksByProjectId={tasksByProjectId}
             selectedTag={tagFilter.selectedTag ?? allTagsId}
             noAreaId={noAreaId}
             allTagsId={allTagsId}
@@ -470,6 +474,41 @@ describe('ProjectsSidebar', () => {
         renderSidebarWithSpy();
 
         expect(screen.queryByLabelText('Area')).not.toBeInTheDocument();
+    });
+
+    it('expands project tasks individually and together in project order', () => {
+        const tasks = {
+            a: [
+                { ...buildTask('two', 'Second', 'next', 'a'), projectOrder: 2 },
+                { ...buildTask('one', 'First', 'next', 'a'), projectOrder: 1 },
+            ],
+            b: [buildTask('three', 'Waiting', 'waiting', 'b')],
+        };
+        const select = vi.fn();
+        renderSidebarWithSpy(select, [buildProject('a', 'Alpha', 0), buildProject('b', 'Beta', 1)],
+            buildProjectTaskSummaryById(tasks), vi.fn(), {}, new Map(Object.entries(tasks)));
+        expect(screen.queryByText('First')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (2)' }));
+        expect(select).not.toHaveBeenCalled();
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['First', 'Second']);
+        fireEvent.click(screen.getByText('Expand projects'));
+        expect(screen.getByText('Waiting')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Collapse all'));
+        expect(screen.queryByText('First')).toBeNull();
+        expect(screen.queryByText('Waiting')).toBeNull();
+    });
+
+    it('opens a listed task in its project (#1116)', () => {
+        const tasks = { a: [buildTask('one', 'First', 'next', 'a')] };
+        const select = vi.fn();
+        const activate = vi.fn();
+        renderSidebarWithSpy(select, [buildProject('a', 'Alpha', 0)],
+            buildProjectTaskSummaryById(tasks), activate, {}, new Map(Object.entries(tasks)));
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (1)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'First' }));
+        expect(select).toHaveBeenCalledWith('a');
+        expect(activate).toHaveBeenCalledWith('a');
+        expect(useTaskStore.getState().highlightTaskId).toBe('one');
     });
 
     it('keeps no-next warnings but removes task previews from compact project rows', () => {

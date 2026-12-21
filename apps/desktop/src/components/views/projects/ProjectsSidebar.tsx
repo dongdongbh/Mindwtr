@@ -6,7 +6,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
 import { SortableProjectRow } from './SortableRows';
 import { LIST_END_GAP } from '../list/list-toolbar';
-import { einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
+import { compareTasksByProjectOrder, isTaskActionable, type Task, einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { ProjectAreaDropZone } from './project-area-dnd';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
@@ -108,6 +108,7 @@ interface ProjectsSidebarProps {
     navigationVisible?: boolean;
     onRequestNavigationVisible?: () => void;
     getProjectColor: (project: Project) => string;
+    tasksByProjectId?: Map<string, Task[]>;
     projectTaskSummaryById: Map<string, ProjectTaskSummary>;
     projects: Project[];
     focusedProjectCount: number;
@@ -154,6 +155,7 @@ export function ProjectsSidebar({
     navigationVisible = true,
     onRequestNavigationVisible,
     getProjectColor,
+    tasksByProjectId,
     projectTaskSummaryById,
     projects,
     focusedProjectCount,
@@ -165,6 +167,11 @@ export function ProjectsSidebar({
     onMoveProject,
 }: ProjectsSidebarProps) {
     const theme = useTaskStore((state) => state.settings.theme);
+    const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+    const expandable = useMemo(() => groupedActiveProjects.flatMap(([, projects]) =>
+        projects.filter(({ id }) => projectTaskSummaryById.get(id)?.activeTaskCount).map(({ id }) => id)
+    ), [groupedActiveProjects, projectTaskSummaryById]);
+    const allExpanded = expandable.every((id) => expanded.has(id));
     const focusedCount = focusedProjectCount;
     const [contextMenu, setContextMenu] = useState<{ projectId: string; x: number; y: number } | null>(null);
     const contextMenuRef = useRef<HTMLDivElement | null>(null);
@@ -653,8 +660,14 @@ export function ProjectsSidebar({
 
             <div className="space-y-3 overflow-y-auto flex-1">
                 {groupedActiveProjects.length > 0 && (
-                    <div className="pt-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                    <div className="flex items-center justify-between gap-2 pt-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                         {t('projects.activeSection')}
+                        {tasksByProjectId && expandable.length > 0 && (
+                            <button type="button" className="normal-case hover:underline"
+                                onClick={() => setExpanded(new Set(allExpanded ? [] : expandable))}>
+                                {t(allExpanded ? 'review.collapseEverything' : 'review.expandEverything')}
+                            </button>
+                        )}
                     </div>
                 )}
                 {groupedActiveProjects.length > 0 && (
@@ -754,10 +767,45 @@ export function ProjectsSidebar({
                                                                 >
                                                                     <FocusStarIcon className="h-4 w-4" filled={project.isFocused} />
                                                                 </button>
-                                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted/60 text-muted-foreground min-w-5 text-center">
-                                                                    {activeTaskCount}
-                                                                </span>
+                                                                {activeTaskCount > 0 && tasksByProjectId ? (
+                                                                    <button type="button" data-project-selection-ignore="true"
+                                                                        aria-label={project.title + ' (' + activeTaskCount + ')'}
+                                                                        aria-expanded={expanded.has(project.id)}
+                                                                        className="flex items-center gap-1 rounded bg-muted/60 px-1.5 py-1 text-xs hover:bg-muted"
+                                                                        onClick={(event) => {
+                                                                            event.stopPropagation();
+                                                                            setExpanded((current) => {
+                                                                                const next = new Set(current);
+                                                                                if (next.has(project.id)) next.delete(project.id);
+                                                                                else next.add(project.id);
+                                                                                return next;
+                                                                            });
+                                                                        }}>
+                                                                        {activeTaskCount}
+                                                                        {expanded.has(project.id) ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                                                    </button>
+                                                                ) : (
+                                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted/60 text-center">{activeTaskCount}</span>
+                                                                )}
                                                             </div>
+                                                            {expanded.has(project.id) && tasksByProjectId && (
+                                                                <ul className="space-y-1 pb-2 pl-12 pr-2 text-xs text-muted-foreground">
+                                                                    {tasksByProjectId.get(project.id)?.filter(isTaskActionable)
+                                                                        .sort(compareTasksByProjectOrder).map((task) => (
+                                                                            <li key={task.id}>
+                                                                                <button type="button" data-project-selection-ignore="true"
+                                                                                    className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
+                                                                                    onClick={(event) => {
+                                                                                        event.stopPropagation();
+                                                                                        activateProject(project.id);
+                                                                                        useTaskStore.getState().setHighlightTask(task.id);
+                                                                                    }}>
+                                                                                    {task.title}
+                                                                                </button>
+                                                                            </li>
+                                                                        ))}
+                                                                </ul>
+                                                            )}
                                                             {showFocusedWarning && (
                                                             <div className="px-2 pb-2 pl-12">
                                                                     <span className="text-xs text-warning flex items-center gap-1">
