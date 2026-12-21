@@ -24,6 +24,21 @@ describe('Data transfer messages: the blank line before a list', () => {
 
 
 describe('Data transfer messages: import results', () => {
+    it('explains zero new CSV tasks before reporting column warnings', () => {
+        const result = buildMindwtrCsvResultMessage({
+            importedTaskCount: 0, importedProjectCount: 0, importedSectionCount: 0,
+            importedAreaCount: 0, importedChecklistItemCount: 0,
+            warnings: [
+                '1 unknown column was ignored.',
+                '2 tasks were skipped because they were already imported earlier.',
+            ],
+        }, 'data.snapshot.json', tr).split('\n');
+        expect(result.slice(1, 3)).toEqual([
+            tr('settings.importDiagnostics.skippedExistingRecords', { count: 2 }),
+            tr('settings.importDiagnostics.unknownColumns', { count: 1 }),
+        ]);
+    });
+
     it('puts the warnings right after the counts and the snapshot line last', () => {
         const result = buildMindwtrCsvResultMessage({ importedTaskCount: 0, importedProjectCount: 0, importedSectionCount: 0,
             importedAreaCount: 0, importedChecklistItemCount: 0,
