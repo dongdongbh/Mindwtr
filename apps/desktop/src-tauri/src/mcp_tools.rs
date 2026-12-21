@@ -58,6 +58,7 @@ const TOOL_NAMES: &[(&str, &str)] = &[
     ("mindwtr_list_sections", "List project sections, optionally including deleted sections or filtering by project ID."),
     ("mindwtr_list_people", "List managed people, optionally including deleted people."),
     ("mindwtr_add_task", "Add a task with an explicit title. Quick-add is unavailable."),
+    ("mindwtr_attach_pdf", "Append a PDF (up to 700000 bytes) to a task using standard base64 and the version from get_task. Local paths are not accepted."),
     ("mindwtr_update_task", "Update a task. Attachment replacement and done/archived transitions are unavailable; use complete_task for completion."),
     ("mindwtr_complete_task", "Mark a task done."),
     ("mindwtr_archive_task", "Archive a task without generating a recurring follow-up; preserve existing completion history."),
@@ -74,6 +75,7 @@ pub(crate) fn tools() -> Vec<Value> {
         let fields: Vec<&str> = match *name {
             "mindwtr_list_tasks" => crate::local_query::TASK_QUERY_FIELDS.to_vec(),
             "mindwtr_add_task" => TASK_FIELDS.iter().copied().chain(["idempotencyKey"]).collect(),
+            "mindwtr_attach_pdf" => vec!["id", "expectedVersion", "fileName", "base64"],
             "mindwtr_update_task" => ["id", "expectedVersion"].into_iter().chain(TASK_FIELDS.iter().copied().filter(|field| *field != "attachments")).collect(),
             "mindwtr_complete_task" | "mindwtr_archive_task" => vec!["id", "expectedVersion"],
             "mindwtr_reopen_task" => vec!["id", "status", "expectedVersion"],
@@ -97,7 +99,8 @@ pub(crate) fn tools() -> Vec<Value> {
             }
             properties.insert(field.to_string(), schema);
         }
-        let required = if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
+        let required = if *name == "mindwtr_attach_pdf" { vec!["id", "expectedVersion", "fileName", "base64"] }
+            else if *name == "mindwtr_add_area" { vec!["name"] } else if name.starts_with("mindwtr_add_") { vec!["title"] }
             else if name.starts_with("mindwtr_list_") { vec![] } else { vec!["id"] };
         json!({"name": name, "description": description,
             "inputSchema": {"type":"object", "properties":properties, "required":required, "additionalProperties":false}})
@@ -106,6 +109,10 @@ pub(crate) fn tools() -> Vec<Value> {
 
 fn field_schema(field: &str, project: bool) -> Value {
     match field {
+        "fileName" => {
+            json!({"type":"string","maxLength":180,"description":"PDF display name ending in .pdf"})
+        }
+        "base64" => json!({"type":"string","maxLength":933336}),
         "expectedVersion" => json!({"type":"string", "pattern":"^sha256-[0-9a-f]{64}$"}),
         "idempotencyKey" => {
             json!({"type":"string", "minLength":1, "maxLength":128, "pattern":"^[!-~]+$"})
@@ -214,6 +221,44 @@ pub(crate) fn operation(name: &str, input: &Map<String, Value>) -> Result<LocalO
             .map(|value| value.unwrap_or(false))
     };
     Ok(match name {
+        "mindwtr_attach_pdf" => {
+            use base64::Engine;
+            only(&["id", "expectedVersion", "fileName", "base64"])?;
+            let version = input
+                .get("expectedVersion")
+                .and_then(Value::as_str)
+                .filter(|v| local_api::valid_task_version(v))
+                .ok_or_else(invalid)?;
+            let title = input
+                .get("fileName")
+                .and_then(Value::as_str)
+                .filter(|s| {
+                    s.len() <= 180
+                        && s.len() > 4
+                        && s.trim() == *s
+                        && s.to_ascii_lowercase().ends_with(".pdf")
+                        && !s.contains(['/', '\\', ':'])
+                        && !s.chars().any(char::is_control)
+                })
+                .ok_or_else(invalid)?;
+            let encoded = input
+                .get("base64")
+                .and_then(Value::as_str)
+                .filter(|s| s.len() <= 933_336)
+                .ok_or_else(invalid)?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .map_err(|_| invalid())?;
+            if bytes.len() > 700_000 || !bytes.starts_with(b"%PDF-") {
+                return Err(invalid());
+            }
+            LocalOperation::AttachPdf {
+                id: id()?,
+                version: version.to_owned(),
+                title: title.to_owned(),
+                bytes,
+            }
+        }
         "mindwtr_list_tasks" => {
             crate::local_query::validate_query(input)?;
             LocalOperation::QueryTasks(input.clone())

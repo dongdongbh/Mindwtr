@@ -1138,6 +1138,12 @@ pub(crate) enum LocalOperation {
         body: Map<String, Value>,
         receipt: TaskCreateReceipt,
     },
+    AttachPdf {
+        id: String,
+        version: String,
+        title: String,
+        bytes: Vec<u8>,
+    },
     ConditionalPatchTask {
         id: String,
         body: Map<String, Value>,
@@ -1176,6 +1182,7 @@ impl LocalOperation {
                 | Self::ProjectLifecycle { .. }
                 | Self::CreateTask(_)
                 | Self::CreateTaskWithReceipt { .. }
+                | Self::AttachPdf { .. }
                 | Self::ConditionalPatchTask { .. }
                 | Self::PatchTask { .. }
                 | Self::DeleteTask(_)
@@ -1412,6 +1419,55 @@ fn route_api_operation(
         body: if deleted { json!({ "ok": true }) } else { body },
         etag: None,
     })
+}
+
+// Use a generated name inside the active workspace. The caller only supplies a display title.
+fn with_managed_pdf<T>(
+    dir: &std::path::Path,
+    title: &str,
+    bytes: &[u8],
+    persist: impl FnOnce(&Value) -> Result<T, String>,
+) -> Result<T, String> {
+    let id = generate_uuid_v4();
+    let path = dir.join(format!("{id}.pdf"));
+    let failed = |_| "Failed to store attachment".to_string();
+    std::fs::create_dir_all(dir).map_err(failed)?;
+    let mut file = std::fs::File::create_new(&path).map_err(failed)?;
+    let written = file.write_all(bytes).and_then(|_| file.sync_all());
+    drop(file);
+    let now = now_iso();
+    let result = written.map_err(failed).and_then(|_| persist(&json!({
+        "id": id, "title": title, "kind": "file", "uri": path, "size": bytes.len(),
+        "localStatus": "available", "mimeType": "application/pdf", "createdAt": now, "updatedAt": now
+    })));
+    if result.is_err() {
+        let _ = std::fs::remove_file(path);
+    }
+    result
+}
+
+fn append_task_pdf(
+    data: &mut Value,
+    id: &str,
+    version: &str,
+    attachment: &Value,
+) -> Result<Value, String> {
+    let task = find_task(data, id).ok_or("Task not found")?;
+    if has_string_field(&task, "deletedAt") || has_string_field(&task, "purgedAt") {
+        return Err("Task not found".into());
+    }
+    if task_version(&task) != version {
+        return Err("task_version_conflict".into());
+    }
+    let mut attachments = match task.get("attachments") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(items)) => items.clone(),
+        _ => return Err("Invalid task attachments".into()),
+    };
+    attachments.push(attachment.clone());
+    let mut patch = Map::new();
+    patch.insert("attachments".into(), Value::Array(attachments));
+    patch_task_in_data(data, id, &patch)
 }
 
 pub(crate) fn execute_operation(
@@ -1664,6 +1720,23 @@ pub(crate) fn execute_operation(
             );
             }
             return Ok(response);
+        }
+        LocalOperation::AttachPdf {
+            id,
+            version,
+            title,
+            bytes,
+        } => {
+            let _guard = access.lock_write(write_lock)?;
+            let dir = crate::storage::get_data_dir(app).join("attachments");
+            let scope = task_patch_read_scope(&id, &Map::new());
+            let (_, persisted) = with_managed_pdf(&dir, &title, &bytes, |attachment| {
+                mutate_task_rows_with_retries(app, scope, |data| {
+                    let changed = append_task_pdf(data, &id, &version, attachment)?;
+                    Ok(((), vec![changed]))
+                })
+            })?;
+            return Ok(task_response(persisted_task(&persisted, &id)?));
         }
         operation @ (LocalOperation::PatchTask { .. }
         | LocalOperation::ConditionalPatchTask { .. }) => {
@@ -6133,7 +6206,10 @@ pub(crate) fn sanitize_task_patch_map(patch: &mut Map<String, Value>) -> Result<
                 value.is_null() || value.as_i64().is_some_and(|number| number >= 0)
             }
             "dueReminderLeadMinutes" => {
-                value.is_null() || value.as_i64().is_some_and(|minutes| (0..=10080).contains(&minutes))
+                value.is_null()
+                    || value
+                        .as_i64()
+                        .is_some_and(|minutes| (0..=10080).contains(&minutes))
             }
             "startReminderLeadMinutes" => {
                 value.is_null()
@@ -6886,6 +6962,54 @@ fn hex_value(value: u8) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mcp_pdf_appends_once_and_cleans_up_failed_writes() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut data = json!({"tasks":[{"id":"a","title":"Task","status":"next",
+            "attachments":[{"kind":"link","id":"link","title":"Site","uri":"https://example.com",
+            "createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-01T00:00:00Z"}]}]});
+        let version = task_version(&data["tasks"][0]);
+        let input = json!({"id":"a","expectedVersion":version,"fileName":"invoice.pdf","base64":"JVBERi0xLjQK"});
+        let op = |args: &Value| {
+            crate::mcp_tools::operation("mindwtr_attach_pdf", args.as_object().unwrap())
+        };
+        let operation = op(&input).unwrap();
+        assert!(operation.writes());
+        let LocalOperation::AttachPdf { title, bytes, .. } = operation else {
+            panic!()
+        };
+        let mut save = || {
+            with_managed_pdf(dir.path(), &title, &bytes, |file| {
+                append_task_pdf(&mut data, "a", &version, file)
+            })
+        };
+        let result = save().unwrap();
+        assert_eq!(result["attachments"][0]["id"], "link");
+        let pdf = &result["attachments"][1];
+        assert_eq!(
+            std::fs::read(pdf["uri"].as_str().unwrap()).unwrap(),
+            b"%PDF-1.4\n"
+        );
+        assert_eq!(save().unwrap_err(), "task_version_conflict");
+        assert_eq!(dir.path().read_dir().unwrap().count(), 1);
+        let mut oversized = input.clone();
+        oversized["base64"] = json!("A".repeat(933_340));
+        assert!(op(&oversized).is_err());
+        data["tasks"][0]["deletedAt"] = json!("2026-01-01T00:00:00Z");
+        let deleted_version = task_version(&data["tasks"][0]);
+        assert!(append_task_pdf(&mut data, "a", &deleted_version, pdf).is_err());
+        for (field, value) in [
+            ("fileName", "../file.pdf"),
+            ("base64", "AAAA"),
+            ("path", "file.pdf"),
+            ("expectedVersion", ""),
+        ] {
+            let mut invalid = input.clone();
+            invalid[field] = json!(value);
+            assert!(op(&invalid).is_err());
+        }
+    }
+
     fn window_notifications_after_request(
         mcp_permissions: Option<crate::mcp_server::McpPermissions>,
         request: ApiRequest,
