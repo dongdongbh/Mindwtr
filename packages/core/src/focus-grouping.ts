@@ -1,7 +1,7 @@
 import { getProjectAccentColor } from './task-accent-color';
 import type { Area, FocusGroupBy, Project, Task, TaskEnergyLevel, TaskPriority } from './types';
 import type { ProjectDeadlineBoost } from './task-utils';
-import { baseTextCollator } from './task-utils';
+import { baseTextCollator, taskEnergySortRank } from './task-utils';
 import { DEFAULT_AREA_COLOR, einkSafeColor } from './color-constants';
 import { getContextColor } from './context-color';
 import { getTodayBounds, isTodayScheduleCandidate } from './focus-sections';
@@ -73,11 +73,10 @@ type OrderedGroupDescriptor = {
     dotColor?: string;
 };
 
-const ENERGY_SORT_ORDER: Record<TaskEnergyLevel, number> = { high: 0, medium: 1, low: 2 };
 const PRIORITY_SORT_ORDER: Record<TaskPriority, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
 
 function getEnergySortOrder(level: TaskEnergyLevel | undefined): number {
-    return level ? ENERGY_SORT_ORDER[level] : 3;
+    return taskEnergySortRank(level);
 }
 
 function getPrioritySortOrder(priority: TaskPriority | undefined): number {

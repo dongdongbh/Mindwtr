@@ -181,12 +181,14 @@ export function buildContextsViewModel({
     selectedTokens,
     matchMode,
     searchQuery,
+    energyInUse = true,
 }: {
     index: ContextsTokenIndex;
     settings: AppSettings | undefined;
     selectedTokens: string[];
     matchMode: ContextOrTagMatchMode;
     searchQuery: string;
+    energyInUse?: boolean;
 }): ContextsViewModel {
     const { activeTasks, contextTokens, tagTokens } = index;
     const filterSections = buildContextsViewFilterSections({ contextTokens, searchQuery, selectedTokens, tagTokens });
@@ -196,7 +198,7 @@ export function buildContextsViewModel({
         : selectedTokens.length > 0
             ? activeTasks.filter((task) => taskMatchesContextOrTagSelection(task, selectedTokens, matchMode))
             : activeTasks;
-    const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
+    const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
     return {
         activeTasks,
         hasTokens: filterSections.length > 0 || contextTokens.length + tagTokens.length > 0,

@@ -763,6 +763,19 @@ describe('task-utils', () => {
     });
 
     describe('sortTasksBySavedPreference', () => {
+        it('sorts energy high, medium, low, then tasks without energy, keeping the incoming order inside each level (#1702)', () => {
+            const at = (id: string, energyLevel?: Task['energyLevel']): Task => ({
+                id, title: id, status: 'next', energyLevel, tags: [], contexts: [], createdAt: '2026-02-01T08:00:00.000Z', updatedAt: '2026-02-01T08:00:00.000Z',
+            });
+            const tasks = [at('z-none'), at('high', 'high'), at('y-low', 'low'), at('medium', 'medium'), at('x-low', 'low')];
+            expect(sortTasksBySavedPreference(tasks, 'energy').map((task) => task.id))
+                .toEqual(['high', 'medium', 'y-low', 'x-low', 'z-none']);
+            expect(sortTasksBySavedPreference(tasks, 'energy', { sortOrder: 'desc' }).map((task) => task.id))
+                .toEqual(['y-low', 'x-low', 'medium', 'high', 'z-none']);
+            const plain = [at('c'), at('a'), at('b')];
+            expect(sortTasksBySavedPreference(plain, 'energy').map((task) => task.id)).toEqual(['c', 'a', 'b']);
+        });
+
         it('falls through to the next key when both tasks lack the sorted date or estimate', () => {
 
 

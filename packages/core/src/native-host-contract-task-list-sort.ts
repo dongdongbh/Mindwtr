@@ -4,6 +4,7 @@ import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './native-request-receipts';
 import { useTaskStore } from './store';
 import { getTaskSortByLabel, getVisibleTaskSortOptions, resolveNonDoneTaskSortBy, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import type { TaskSortBy } from './types';
 
 export type NativeTaskListSortRequest = { requestId: string; sortBy: TaskSortBy; expected: { sortBy: string | null } };
@@ -59,11 +60,12 @@ export function createTaskListSortMethods(deps: {
             if (!record(input) || !exact(input, [])) return fail('INVALID_INPUT', 'Empty task list sort options input is required');
             const raw = rawSort();
             if (!raw.ok) return raw;
-            const settings = useTaskStore.getState().settings;
-            const selected = resolveNonDoneTaskSortBy(settings.taskSortBy, settings);
+            const { settings, tasks } = useTaskStore.getState();
+            const energyInUse = hasTaskEnergyLevel(tasks);
+            const selected = resolveNonDoneTaskSortBy(settings.taskSortBy, settings, energyInUse);
             return { ok: true, value: {
                 revision: deps.revision(), expected: { sortBy: raw.value },
-                choices: getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings)
+                choices: getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings, energyInUse)
                     .map((value) => ({ value, label: getTaskSortByLabel(value, deps.t), selected: value === selected })),
             } };
         },

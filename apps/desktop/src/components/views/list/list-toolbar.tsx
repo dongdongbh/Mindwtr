@@ -3,6 +3,8 @@ import { ArrowUpDown } from 'lucide-react';
 import {
     DONE_TASK_LIST_SORT_OPTIONS,
     TASK_LIST_SORT_OPTIONS,
+    getTaskSortByLabel,
+    hasTaskEnergyLevel,
     resolveFeatureFlags,
     tFallback,
     useTaskStore,
@@ -85,9 +87,11 @@ export function SortBySelect<Sort extends SortField = TaskSortBy>({ value, defau
         const flags = resolveFeatureFlags(state.settings);
         return { timeEstimatesEnabled: flags.timeEstimates, prioritiesEnabled: flags.priorities };
     });
+    const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     const sortOptions = (options ?? TASK_LIST_SORT_OPTIONS).filter(
         (option) => (option !== 'timeEstimate' || timeEstimatesEnabled)
             && (option !== 'priority' || prioritiesEnabled)
+            && (option !== 'energy' || energyInUse)
     );
     return (
         <ToolbarSelect
@@ -107,7 +111,7 @@ export function SortBySelect<Sort extends SortField = TaskSortBy>({ value, defau
                 ...(inheritOption ? [{ value: INHERIT_SORT_VALUE, label: inheritOption.label }] : []),
                 ...sortOptions.map((option) => ({
                     value: option,
-                    label: option === 'priority' ? t('filters.priority') : t(`sort.${option}`),
+                    label: getTaskSortByLabel(option, t),
                 })),
             ]}
             onChange={(next) => (next === INHERIT_SORT_VALUE ? inheritOption?.onSelect() : onChange(next as Sort))}

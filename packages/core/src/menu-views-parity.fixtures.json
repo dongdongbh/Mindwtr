@@ -1,5 +1,6 @@
 {
  "provenance": {
+  "energySortAdjustment": "2026-12-20 (#1702): the Someday and Reference Sort options list Energy after Priority while their tasks (Someday) or the library (Reference) have an energy level; core supplied only those inserted entries, and every other observation and every input is unchanged.",
   "command": "cd apps/mobile && MINDWTR_CAPTURE_MENU_VIEWS=1 MINDWTR_CAPTURE_MENU_VIEWS_COMMIT=$(git rev-parse HEAD) bunx vitest run components/views/menu-views-parity.test.tsx",
   "capturedAt": "afb2066e92dc83ae900d1f42bf9b2efe699daf1d",
   "projectColorPolicy": "#1422 updates only deferred Project identity colors: live Area, then area-less legacy color, then the captured secondaryText fallback. Original capture commit remains above.",
@@ -2719,6 +2720,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -2981,6 +2989,13 @@
            "id": "sort:priority",
            "label": "Priority",
            "accessibilityLabel": "Sort: Priority",
+           "value": null,
+           "selected": false
+          },
+          {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
            "value": null,
            "selected": false
           },
@@ -3272,6 +3287,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -3558,6 +3580,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -3835,6 +3864,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -4097,6 +4133,13 @@
            "id": "sort:priority",
            "label": "Priority",
            "accessibilityLabel": "Sort: Priority",
+           "value": null,
+           "selected": false
+          },
+          {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
            "value": null,
            "selected": false
           },
@@ -4384,6 +4427,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -4679,6 +4729,13 @@
            "selected": false
           },
           {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
+           "value": null,
+           "selected": false
+          },
+          {
            "id": "sort:timeEstimate",
            "label": "Time estimate",
            "accessibilityLabel": "Sort: Time estimate",
@@ -4962,6 +5019,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -5253,6 +5317,13 @@
            "selected": false
           },
           {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
+           "value": null,
+           "selected": false
+          },
+          {
            "id": "sort:timeEstimate",
            "label": "Time estimate",
            "accessibilityLabel": "Sort: Time estimate",
@@ -5519,6 +5590,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -5812,6 +5890,13 @@
            "selected": false
           },
           {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
+           "value": null,
+           "selected": false
+          },
+          {
            "id": "sort:timeEstimate",
            "label": "Time estimate",
            "accessibilityLabel": "Sort: Time estimate",
@@ -6083,6 +6168,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -6376,6 +6468,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -6708,6 +6807,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -6985,6 +7091,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -7272,6 +7385,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -7543,6 +7663,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -7823,6 +7950,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -8084,6 +8218,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -8356,6 +8497,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -8624,6 +8772,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -8870,6 +9025,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -9124,6 +9286,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -9374,6 +9543,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -9620,6 +9796,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -9870,6 +10053,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -10141,6 +10331,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -10405,6 +10602,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -10673,6 +10877,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -10930,6 +11141,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -11202,6 +11420,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -11457,6 +11682,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -11735,6 +11967,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -11994,6 +12233,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -12236,6 +12482,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -12487,6 +12740,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -12747,6 +13007,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -13001,6 +13268,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -13273,6 +13547,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -13527,6 +13808,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -13792,6 +14080,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -14052,6 +14347,13 @@
            "id": "sort:priority",
            "label": "Priority",
            "accessibilityLabel": "Sort: Priority",
+           "value": null,
+           "selected": false
+          },
+          {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
            "value": null,
            "selected": false
           },
@@ -14328,6 +14630,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -14615,6 +14924,13 @@
            "selected": false
           },
           {
+           "id": "sort:energy",
+           "label": "Energy",
+           "accessibilityLabel": "Sort: Energy",
+           "value": null,
+           "selected": false
+          },
+          {
            "id": "sort:timeEstimate",
            "label": "Time estimate",
            "accessibilityLabel": "Sort: Time estimate",
@@ -14887,6 +15203,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -15173,6 +15496,13 @@
           "selected": false
          },
          {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
+          "value": null,
+          "selected": false
+         },
+         {
           "id": "sort:timeEstimate",
           "label": "Time estimate",
           "accessibilityLabel": "Sort: Time estimate",
@@ -15419,6 +15749,13 @@
           "id": "sort:priority",
           "label": "Priority",
           "accessibilityLabel": "Sort: Priority",
+          "value": null,
+          "selected": false
+         },
+         {
+          "id": "sort:energy",
+          "label": "Energy",
+          "accessibilityLabel": "Sort: Energy",
           "value": null,
           "selected": false
          },
@@ -17087,6 +17424,11 @@
       [
        "priority",
        "Priority",
+       false
+      ],
+      [
+       "energy",
+       "Energy",
        false
       ],
       [
@@ -19339,6 +19681,11 @@
       [
        "priority",
        "Priority",
+       false
+      ],
+      [
+       "energy",
+       "Energy",
        false
       ],
       [

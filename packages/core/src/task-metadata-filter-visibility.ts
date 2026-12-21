@@ -17,12 +17,16 @@ const hasText = (value: unknown): boolean => (
     typeof value === 'string' && value.trim().length > 0
 );
 
+export const hasTaskEnergyLevel = (tasks: readonly Pick<Task, 'energyLevel'>[]): boolean => (
+    tasks.some((task) => Boolean(task.energyLevel))
+);
+
 export function getTaskMetadataFilterVisibility(
     tasks: readonly Pick<Task, 'energyLevel' | 'location' | 'priority' | 'timeEstimate'>[],
     { prioritiesEnabled, timeEstimatesEnabled }: TaskMetadataFilterVisibilityOptions,
 ): TaskMetadataFilterVisibility {
     return {
-        energyLevel: tasks.some((task) => Boolean(task.energyLevel)),
+        energyLevel: hasTaskEnergyLevel(tasks),
         location: tasks.some((task) => hasText(task.location)),
         priority: prioritiesEnabled && tasks.some((task) => Boolean(task.priority)),
         timeEstimate: timeEstimatesEnabled,

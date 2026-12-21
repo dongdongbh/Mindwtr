@@ -79,7 +79,7 @@ import { useCollapsedGroupsViewState, useTaskGroupCollapse } from './list/useTas
 import { LIST_END_GAP, ToolbarButton, VIEW_FILTER_INPUT } from './list/list-toolbar';
 import { ViewControls } from './list/ViewControls';
 import { useUiStore } from '../../store/ui-store';
-import { formatListItemCount, resolveNonDoneTaskSortBy } from '@mindwtr/core';
+import { formatListItemCount, hasTaskEnergyLevel, resolveNonDoneTaskSortBy } from '@mindwtr/core';
 import { CALENDAR_TASK_DRAG_MIME, getCalendarTaskDragTaskId } from '../../lib/calendar-task-drag';
 import { showUndoToast } from '../../lib/undo-registry';
 
@@ -164,7 +164,8 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
     }, [matchMode, onSelectionChange, selectedContexts]);
     const statusFilters = persistedViewState.statusFilters;
     const selectedStatusSet = useMemo(() => new Set(statusFilters), [statusFilters]);
-    const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
+    const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
+    const sortBy = resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
     const [searchQuery, setSearchQuery] = useState('');
     const [bulkTokenPicker, setBulkTokenPicker] = useState<BulkTokenPickerState>(null);
     const [bulkOrganizeOpen, setBulkOrganizeOpen] = useState(false);

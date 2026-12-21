@@ -308,8 +308,8 @@ export function createCoreFocusDriver(t: Translate, now: () => Date) {
                 },
             },
             view: {
-                sort: getFocusSortOptions(current.prioritiesEnabled).map((value) => ({ label: getFocusSortByLabel(value, t), selected: perspective.effectiveSortBy === value })),
-                group: getFocusGroupByOptions(current.prioritiesEnabled).map((value) => ({ label: getFocusGroupByLabel(value, t), selected: perspective.effectiveGroupBy === value })),
+                sort: getFocusSortOptions(current.prioritiesEnabled, current.options.visibility.energyLevel).map((value) => ({ label: getFocusSortByLabel(value, t), selected: perspective.effectiveSortBy === value })),
+                group: getFocusGroupByOptions(current.prioritiesEnabled, false, current.options.visibility.energyLevel).map((value) => ({ label: getFocusGroupByLabel(value, t), selected: perspective.effectiveGroupBy === value })),
                 details: { label: tf('list.showDetails', 'Show details'), selected: false },
             },
             reorderToggle: current.canReorder ? tf('projects.reorderTasks', 'Reorder') : null,

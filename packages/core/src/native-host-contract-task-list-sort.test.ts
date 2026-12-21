@@ -45,6 +45,21 @@ describe('native checked task list sort', () => {
         return { settings };
     });
 
+    it('offers Energy only while a live task has an energy level, sorts by it, and reads it as Default without one (#1702)', async () => {
+        const host = await open();
+        expect(value(host.getTaskListSortOptions({})).choices.map((choice) => choice.value)).toContain('energy');
+        expect(value(await host.setTaskListSortChecked(request(host, 'energy'))).sortBy).toBe('energy');
+        expect(useTaskStore.getState().settings.taskSortBy).toBe('energy');
+        expect(value(host.getTaskListSortOptions({})).choices.find((choice) => choice.selected))
+            .toMatchObject({ value: 'energy', label: english['focus.group.energy'] });
+        const withoutEnergy = <T extends { energyLevel?: unknown }>(tasks: T[]) => tasks.map(({ energyLevel: _energy, ...task }) => task as T);
+        useTaskStore.setState((state) => ({ tasks: withoutEnergy(state.tasks), _allTasks: withoutEnergy(state._allTasks) }));
+        const options = value(host.getTaskListSortOptions({}));
+        expect(options.choices.map((choice) => choice.value)).not.toContain('energy');
+        expect(options.choices.find((choice) => choice.selected)?.value).toBe('default');
+        expect(options.expected).toEqual({ sortBy: 'energy' });
+    });
+
     it('offers the shared RN roster, translated labels, and effective selection', async () => {
         const host = await open();
         const options = value(host.getTaskListSortOptions({}));

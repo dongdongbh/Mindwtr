@@ -1,3 +1,4 @@
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resolveAreaFilterSelection } from './area-filter';
 import { loadTranslations } from './i18n/i18n-loader';
@@ -236,7 +237,7 @@ describe('saved search screen: core and the native host contract', () => {
         const { host, log } = await open();
         const sortOf = () => value(host.getSavedSearchView({ id: 'ss-errands' })).sort!;
         const settings = () => useTaskStore.getState().settings;
-        const labels = getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings());
+        const labels = getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings(), hasTaskEnergyLevel(useTaskStore.getState().tasks));
         expect(sortOf()).toEqual({
             title: t('sort.label'),
             accessibilityLabel: getTaskListHeaderText({

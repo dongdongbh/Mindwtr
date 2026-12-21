@@ -1,6 +1,7 @@
 
 
 
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { selectProcessInboxQueue } from './process-inbox-model';
 import { readFileSync } from 'node:fs';
 import { resolveAreaFilterSelection } from './area-filter';
@@ -225,7 +226,7 @@ export async function replayInboxScenario(options: {
         const resolved = resolveListFilterState(session.filters, { visibility: options.visibility, t });
         session.filters = resolved.state;
         const model = buildStatusListModel({
-            kind: 'inbox', tasks, projects: state.projects, areas: state.areas, settings: state.settings,
+            kind: 'inbox', tasks, projects: state.projects, areas: state.areas, settings: state.settings, energyInUse: hasTaskEnergyLevel(state.tasks),
             groupBy: session.groupBy, criteria: resolved.criteria, searchQuery: resolved.searchQuery,
             collapsedGroupIds: new Set(session.collapsed[session.groupBy] ?? []), t,
         });

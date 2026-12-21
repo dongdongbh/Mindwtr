@@ -14,6 +14,7 @@ import { buildProjectOrderMap,
     getListSearchChipLabel,
     getQuickAddProjectInitialProps,
     getTaskMetadataFilterVisibility,
+    hasTaskEnergyLevel,
     getWaitingPerson,
     groupProjectsByViewSection,
     hasActiveFilterCriteria,
@@ -189,6 +190,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
         highlightTaskId: state.highlightTaskId,
     }), shallow);
     const settings = useTaskStore((state) => state.settings);
+    const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
     const retainedQuickAddTasks = useTaskStore((state) => statusFilter === 'inbox' ? state._allTasks : null);
     const {
         updateSettings,
@@ -269,7 +271,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
     const setListOptions = useUiStore((state) => state.setListOptions);
     const sortBy: TaskSortBy = statusFilter === 'done'
         ? resolveDoneTaskSortBy(globalSortBy, doneSortBy, settings)
-        : resolveNonDoneTaskSortBy(globalSortBy, settings);
+        : resolveNonDoneTaskSortBy(globalSortBy, settings, energyInUse);
     const collapseAllTaskDetails = useUiStore((state) => state.collapseAllTaskDetails);
     const setProjectView = useUiStore((state) => state.setProjectView);
     const [baseTasks, setBaseTasks] = useState<Task[]>(() => (statusFilter === 'archived' ? [] : tasks));
@@ -664,15 +666,16 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
                     ? activeSomedayGroupBy
                     : activeNextGroupBy,
         settings,
+        metadataFilterVisibility.energyLevel,
     );
     const completedGroupingDayKey = useLocalDayKey(activeDoneGroupBy === 'completedDate');
-    const groupByOptions: readonly TaskListGroupBy[] = statusFilter === 'reference'
+    const groupByOptions: readonly TaskListGroupBy[] = (statusFilter === 'reference'
         ? REFERENCE_AXES
         : statusFilter === 'done'
             ? DONE_AXES
             : statusFilter === 'someday'
                 ? SOMEDAY_AXES
-            : FOCUS_AXES;
+            : FOCUS_AXES).filter((axis) => axis !== 'energy' || metadataFilterVisibility.energyLevel);
     const defaultGroupBy: TaskListGroupBy = statusFilter === 'reference'
         ? 'area'
         : 'none';

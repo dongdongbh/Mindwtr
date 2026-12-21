@@ -374,9 +374,10 @@ export default function FocusScreen({ initialSavedFilterId }: { initialSavedFilt
     hasActiveFilters: hasFilters,
     hasCurrentCriteria: selections.hasCurrentCriteria,
     activeSavedFilterId: selections.activeSavedFilterId,
+    energyInUse: metadataFilterVisibility.energyLevel,
   });
-  const focusSortOptions = getFocusSortOptions(prioritiesEnabled);
-  const focusGroupByOptions = getFocusGroupByOptions(prioritiesEnabled);
+  const focusSortOptions = getFocusSortOptions(prioritiesEnabled, metadataFilterVisibility.energyLevel);
+  const focusGroupByOptions = getFocusGroupByOptions(prioritiesEnabled, false, metadataFilterVisibility.energyLevel);
 
 
   const actionableTasks = useMemo(() => tasks.filter(isTaskActionable), [tasks]);

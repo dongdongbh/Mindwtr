@@ -26,7 +26,7 @@ import {
     resolveNonDoneTaskSortBy,
     TASK_LIST_SORT_OPTIONS,
 } from './task-list-sort-options';
-import { getTaskMetadataFilterVisibility, type TaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
+import { getTaskMetadataFilterVisibility, hasTaskEnergyLevel, type TaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
 import { getUsedTaskTokens } from './task-token-usage';
 import { baseTextCollator, getWaitingPerson, sortDoneTasksForListView, sortTasksBy } from './task-utils';
 import type { AppSettings, Area, FilterCriteria, Project, Task, TaskSortBy, TimeEstimateFilterValue, ViewSectionDefinition } from './types';
@@ -273,8 +273,8 @@ export function buildSomedayFilterOptions(input: {
 }
 
 
-function getSomedaySortOptions(settings: AppSettings | undefined): TaskSortBy[] {
-    return getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings);
+function getSomedaySortOptions(settings: AppSettings | undefined, energyInUse: boolean): TaskSortBy[] {
+    return getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings, energyInUse);
 }
 
 export const SOMEDAY_ATTRIBUTE_GROUP_PREFIX = 'attribute-group:';
@@ -353,7 +353,8 @@ export function buildSomedayViewModel(input: {
     t: Translate;
 }): SomedayViewModel {
     const { settings, t } = input;
-    const effectiveSortBy = resolveNonDoneTaskSortBy(input.sortBy, settings);
+    const energyInUse = hasTaskEnergyLevel(input.tasks);
+    const effectiveSortBy = resolveNonDoneTaskSortBy(input.sortBy, settings, energyInUse);
     const filtered = input.tasks.filter((task) => taskMatchesFilterSelections(task, {
         criteria: input.criteria,
         searchQuery: input.searchQuery,
@@ -404,7 +405,7 @@ export function buildSomedayViewModel(input: {
         projectsInGroups = true;
     }
     const rowCount = groups ? groups.reduce((sum, group) => sum + 1 + group.tasks.length, 0) : tasks.length;
-    const sortOptions = getSomedaySortOptions(settings);
+    const sortOptions = getSomedaySortOptions(settings, energyInUse);
     return {
         tasks,
         groups,
@@ -603,15 +604,17 @@ export function buildStatusListModel(input: {
     now?: Date;
 
     formatDate?: DateFormatter;
+    energyInUse?: boolean;
 }): StatusListModel {
     const { kind, settings, t } = input;
+    const energyInUse = input.energyInUse ?? hasTaskEnergyLevel(input.tasks);
     const isReference = kind === 'reference';
     const matchesReferenceSearch = createReferenceSearchPredicate(isReference ? input.searchQuery : '');
     const filterSelections = { criteria: input.criteria, searchQuery: isReference ? '' : input.searchQuery };
     const filtered = input.tasks.filter((task) => matchesReferenceSearch(task) && taskMatchesFilterSelections(task, filterSelections, { now: input.now }));
     const sortBy = kind === 'done'
         ? resolveDoneTaskSortBy(settings?.taskSortBy, input.viewSortBy, settings)
-        : resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
+        : resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
 
     const orderedTasks = kind === 'done' && sortBy === 'default'
         ? sortDoneTasksForListView(filtered)
@@ -638,7 +641,7 @@ export function buildStatusListModel(input: {
         sortBy,
         sortByLabel: getTaskSortByLabel(sortBy, t),
         sortTitle: t('sort.label'),
-        sortOptions: getVisibleTaskSortOptions(kind === 'done' ? DONE_TASK_LIST_SORT_OPTIONS : TASK_LIST_SORT_OPTIONS, settings)
+        sortOptions: getVisibleTaskSortOptions(kind === 'done' ? DONE_TASK_LIST_SORT_OPTIONS : TASK_LIST_SORT_OPTIONS, settings, energyInUse)
             .map((option) => ({ value: option, label: getTaskSortByLabel(option, t), selected: option === sortBy })),
         groupBy: input.groupBy,
         groupByLabel: getTaskGroupByLabel(input.groupBy, t),

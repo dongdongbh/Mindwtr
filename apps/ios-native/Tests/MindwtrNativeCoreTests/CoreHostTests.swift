@@ -5924,6 +5924,69 @@ final class CoreHostTests: XCTestCase {
         await reopened.close()
     }
 
+    func testEnergySortIsOfferedOnFocusAndTaskListsOnlyWhileATaskHasAnEnergyLevel() async throws {
+        try await seedCalendarPreferenceTask()
+        let core = host()
+        _ = try await core.start()
+        let focusOptionsInput = try json([json(["controls": [String: Any]()])])
+        let values = { (options: [String: Any]) in ((options["choices"] as? [[String: Any]]) ?? []).compactMap { $0["value"] as? String } }
+        let hiddenFocus = try object(await core.call("focusSortOptions", argumentsJSON: focusOptionsInput))
+        let hiddenList = try await taskListSortOptions(core)
+        XCTAssertFalse(values(hiddenFocus).contains("energy"))
+        XCTAssertFalse(values(hiddenList).contains("energy"))
+        _ = try await core.call("captureSubmit", argumentsJSON: capture(core, title: "Low energy errand /energy:low"))
+        let offered = try object(await core.call("focusSortOptions", argumentsJSON: focusOptionsInput))
+        XCTAssertTrue(values(offered).contains("energy"))
+        let focusPayload = try json([json([
+            "requestId": UUID().uuidString.lowercased(), "controls": try XCTUnwrap(offered["controls"]),
+            "sortBy": "energy", "expected": try XCTUnwrap(offered["expected"]),
+        ])])
+        let applied = try object(await core.call("focusSortWrite", argumentsJSON: focusPayload))
+        XCTAssertEqual(applied["sortBy"] as? String, "energy")
+        XCTAssertEqual((try calendarPreferenceSettings()["gtd"] as? [String: Any])?["focusSortBy"] as? String, "energy")
+        let listOptions = try await taskListSortOptions(core)
+        XCTAssertTrue(values(listOptions).contains("energy"))
+        let listed = try object(await core.call("taskListSortWrite", argumentsJSON: try taskListSortPayload(listOptions, sortBy: "energy")))
+        XCTAssertEqual(try json(listed), try json(["sortBy": "energy"]))
+        XCTAssertEqual(try calendarPreferenceSettings()["taskSortBy"] as? String, "energy")
+        await core.close()
+
+        let reopened = host()
+        _ = try await reopened.start()
+        let selected = { (options: [String: Any]) in ((options["choices"] as? [[String: Any]]) ?? []).first { $0["selected"] as? Bool == true }?["value"] as? String }
+        let reopenedFocus = try object(await reopened.call("focusSortOptions", argumentsJSON: focusOptionsInput))
+        let reopenedList = try await taskListSortOptions(reopened)
+        XCTAssertEqual(selected(reopenedFocus), "energy")
+        XCTAssertEqual(selected(reopenedList), "energy")
+        await reopened.close()
+    }
+
+    func testSavedSearchSortAcceptsEnergyWhileATaskHasAnEnergyLevelAndKeepsItAcrossARestart() async throws {
+        try await seedCalendarPreferenceTask()
+        var settings = try calendarPreferenceSettings()
+        settings["savedSearches"] = [["id": "energy-search", "name": "Errands", "query": "errand"]]
+        try writeCalendarPreferenceSettings(settings)
+        let core = host()
+        _ = try await core.start()
+        _ = try await core.call("captureSubmit", argumentsJSON: capture(core, title: "Low energy errand /energy:low"))
+        let optionsInput = try json([json(["id": "energy-search"])])
+        let options = try object(await core.call("savedSearchSortOptions", argumentsJSON: optionsInput))
+        XCTAssertTrue(((options["choices"] as? [[String: Any]]) ?? []).contains { $0["value"] as? String == "energy" })
+        let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(),
+            "operation": ["type": "sort", "id": "energy-search", "sort": "energy"], "name": NSNull(),
+            "expected": try XCTUnwrap(options["expected"])]
+        let result = try object(await core.call("savedSearchWrite", argumentsJSON: json([json(request)])))
+        XCTAssertEqual(result["changed"] as? Bool, true)
+        await core.close()
+
+        let reopened = host()
+        _ = try await reopened.start()
+        let again = try object(await reopened.call("savedSearchSortOptions", argumentsJSON: optionsInput))
+        let choices = try XCTUnwrap(again["choices"] as? [[String: Any]])
+        XCTAssertEqual(choices.first(where: { $0["selected"] as? Bool == true })?["value"] as? String, "energy")
+        await reopened.close()
+    }
+
     func testFocusGroupFailedCommitRetriesExactRequestAndColdFirstApply() async throws {
         try await seedCalendarPreferenceTask()
         let faults = HostIOFaults()

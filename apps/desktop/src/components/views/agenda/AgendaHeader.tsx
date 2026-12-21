@@ -14,6 +14,7 @@ type AgendaHeaderProps = {
     nextActionsCount: number;
     nextGroupBy: AgendaGroupBy;
     focusSortBy: SortField;
+    energyInUse: boolean;
     canToggleOtherSections: boolean;
     collapseOtherSections: boolean;
     onChangeGroupBy: (value: AgendaGroupBy) => void;
@@ -35,6 +36,7 @@ export function AgendaHeader({
     nextActionsCount,
     nextGroupBy,
     focusSortBy,
+    energyInUse,
     canToggleOtherSections,
     collapseOtherSections,
     onChangeGroupBy,
@@ -101,11 +103,11 @@ export function AgendaHeader({
                     <ViewControls
                         sortBy={focusSortBy}
                         defaultSortBy={DEFAULT_FOCUS_SORT_BY}
-                        sortByOptions={FOCUS_SORT_OPTIONS}
+                        sortByOptions={FOCUS_SORT_OPTIONS.filter((option) => option !== 'energy' || energyInUse)}
                         onChangeSortBy={onChangeSortBy}
                         groupBy={nextGroupBy}
                         defaultGroupBy="none"
-                        groupByOptions={AGENDA_AXES}
+                        groupByOptions={AGENDA_AXES.filter((axis) => axis !== 'energy' || energyInUse)}
                         onChangeGroupBy={onChangeGroupBy}
                         t={t}
                     />

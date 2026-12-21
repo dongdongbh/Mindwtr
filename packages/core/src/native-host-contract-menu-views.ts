@@ -1,6 +1,7 @@
 
 
 
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { isTaskVisibleInArea, resolveAreaFilterSelection } from './area-filter';
 import type { DateFormatter } from './date';
 import type { FilterCriteria } from './types';
@@ -737,7 +738,7 @@ export function createMenuViewMethods(deps: MenuViewDeps) {
                 t,
             });
             const model = buildStatusListModel({
-                kind, tasks, projects: state.projects, areas: state.areas, settings: state.settings,
+                kind, tasks, projects: state.projects, areas: state.areas, settings: state.settings, energyInUse: hasTaskEnergyLevel(state.tasks),
                 groupBy: params.groupBy, viewSortBy: params.viewSortBy,
                 criteria: resolved.criteria, searchQuery: resolved.searchQuery,
                 collapsedGroupIds: new Set(params.collapsedGroupIds), t, now, formatDate: deps.formatDate(),

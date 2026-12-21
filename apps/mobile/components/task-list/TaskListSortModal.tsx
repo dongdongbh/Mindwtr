@@ -1,6 +1,6 @@
 import React from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
-import { getTaskSortByLabel, getVisibleTaskSortOptions, useTaskStore, type TaskSortBy } from '@mindwtr/core';
+import { getTaskSortByLabel, getVisibleTaskSortOptions, hasTaskEnergyLevel, useTaskStore, type TaskSortBy } from '@mindwtr/core';
 
 import { styles } from './task-list.styles';
 
@@ -36,7 +36,8 @@ export function TaskListSortModal({
 
 
   const features = useTaskStore((state) => state.settings?.features);
-  const visibleSortOptions = getVisibleTaskSortOptions(sortOptions, { features });
+  const energyInUse = useTaskStore((state) => sortOptions.includes('energy') && hasTaskEnergyLevel(state.tasks));
+  const visibleSortOptions = getVisibleTaskSortOptions(sortOptions, { features }, energyInUse);
   return (
     <Modal
       visible={visible}

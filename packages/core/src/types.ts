@@ -12,7 +12,7 @@ export type TimeEstimate = TimeEstimatePreset | CustomTimeEstimate;
 export type TimeEstimateFilterValue = TimeEstimate | 'none';
 
 
-export type TaskSortBy = 'default' | 'due' | 'start' | 'review' | 'title' | 'timeEstimate' | 'priority' | 'created' | 'created-desc' | 'completed';
+export type TaskSortBy = 'default' | 'due' | 'start' | 'review' | 'title' | 'timeEstimate' | 'priority' | 'energy' | 'created' | 'created-desc' | 'completed';
 
 export type TaskMode = 'task' | 'list';
 

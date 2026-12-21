@@ -14,6 +14,7 @@ vi.mock('@mindwtr/core', async (importOriginal) => {
   return {
     ...actual,
     useTaskStore: (selector: (state: unknown) => unknown) => selector({
+      tasks: [],
       settings: { features: { timeEstimates: timeEstimatesEnabled, priorities: prioritiesEnabled } },
     }),
   };

@@ -132,7 +132,7 @@ describe('native host contract: Contexts, Archive, Trash and History', () => {
         const plain = value(host.getContextsView({ sortOverride: 'title', offset: 0, limit: 100 }));
         expect(selected(plain)).toEqual(['default']);
         expect(Object.keys(session).sort()).toEqual(Object.keys(plain).sort());
-        expect(host.getContextsView({ savedFilterId: 'desk', sortOverride: 'energy' as never, offset: 0, limit: 100 }))
+        expect(host.getContextsView({ savedFilterId: 'desk', sortOverride: 'bogus' as never, offset: 0, limit: 100 }))
             .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
         expect(recorder.log).toEqual([]);
     });

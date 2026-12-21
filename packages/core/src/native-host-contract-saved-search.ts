@@ -24,6 +24,7 @@ import {
     type SavedSearchScreenText,
 } from './saved-search-view-model';
 import { useTaskStore } from './store';
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { getTaskSortByLabel, getVisibleTaskSortOptions, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import type { Task, TaskSortBy } from './types';
 
@@ -126,7 +127,7 @@ export function createSavedSearchMethods(deps: SavedSearchDeps) {
                         }).sortAccessibilityLabel,
                         options: [
                             { label: getSavedSearchGlobalSortLabel(state.settings, t), selected: ownSortBy === null, edit: { sortBy: null } },
-                            ...getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, state.settings).map((sortBy) => ({
+                            ...getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, state.settings, hasTaskEnergyLevel(state.tasks)).map((sortBy) => ({
                                 label: getTaskSortByLabel(sortBy, t), selected: ownSortBy === sortBy, edit: { sortBy },
                             })),
                         ],

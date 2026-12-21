@@ -60,6 +60,30 @@ describe('native checked Focus grouping', () => {
         expect(focusControlsWrites()).toEqual([]);
     });
 
+    it('offers Energy sort and grouping only while a Focus task has an energy level, and reads a stored choice as the default without one (#1702)', async () => {
+        const host = await open();
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, gtd: { ...state.settings.gtd, focusSortBy: 'energy', focusGroupBy: 'energy' } } }));
+        const controls = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'energy' as const };
+        const read = () => {
+            const sort = value(host.getFocusSortOptions({ controls })).choices;
+            const group = value(host.getFocusGroupOptions({ controls })).choices;
+            return {
+                sort: sort.map((choice) => choice.value), sortSelected: sort.find((choice) => choice.selected)?.value,
+                group: group.map((choice) => choice.value), groupSelected: group.find((choice) => choice.selected)?.value,
+            };
+        };
+        expect(read()).toMatchObject({ sortSelected: 'energy', groupSelected: 'energy' });
+        expect(read().sort).toContain('energy');
+        expect(read().group).toContain('energy');
+        const withoutEnergy = <T extends { energyLevel?: unknown }>(tasks: T[]) => tasks.map(({ energyLevel: _energy, ...task }) => task as T);
+        useTaskStore.setState((state) => ({ tasks: withoutEnergy(state.tasks), _allTasks: withoutEnergy(state._allTasks) }));
+        expect(read()).toMatchObject({ sortSelected: 'default', groupSelected: 'none' });
+        expect(read().sort).not.toContain('energy');
+        expect(read().group).not.toContain('energy');
+        expect(useTaskStore.getState().settings.gtd).toMatchObject({ focusSortBy: 'energy', focusGroupBy: 'energy' });
+        expect(focusControlsWrites()).toEqual([]);
+    });
+
     it('writes one GTD scalar, detaches a saved filter, and preserves unrelated data', async () => {
         const host = await open();
         const state = useTaskStore.getState();

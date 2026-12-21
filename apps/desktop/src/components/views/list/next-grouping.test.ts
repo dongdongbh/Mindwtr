@@ -481,3 +481,32 @@ describe('contexts view state persistence', () => {
         expect(state.groupBy).toBe('none');
     });
 });
+
+describe('grouping by energy (#1702)', () => {
+    it('lists high, medium and low energy, then a muted No energy group, with translated titles', () => {
+        const labels: Record<string, string> = {
+            'energyLevel.low': 'Low energy',
+            'energyLevel.medium': 'Medium energy',
+            'energyLevel.high': 'High energy',
+            'focus.group.noEnergy': 'No energy',
+        };
+        const groups = groupTasks('energy', {
+            tasks: [
+                baseTask({ id: 'high', energyLevel: 'high' }),
+                baseTask({ id: 'none' }),
+                baseTask({ id: 'low', energyLevel: 'low' }),
+                baseTask({ id: 'medium', energyLevel: 'medium' }),
+            ],
+            areas: [],
+            projectMap: new Map(),
+            t: (key: string) => labels[key] ?? key,
+        });
+        expect(groups.map((group) => [group.id, group.title, group.tasks.map((task) => task.id)])).toEqual([
+            ['energy:high', 'High energy', ['high']],
+            ['energy:medium', 'Medium energy', ['medium']],
+            ['energy:low', 'Low energy', ['low']],
+            ['energy:none', 'No energy', ['none']],
+        ]);
+        expect(groups.map((group) => group.muted === true)).toEqual([false, false, false, true]);
+    });
+});

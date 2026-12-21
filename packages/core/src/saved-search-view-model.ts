@@ -44,14 +44,14 @@ export async function deleteSavedSearchById(id: string): Promise<boolean> {
 }
 
 
-export function getSavedSearchOwnSortBy(savedSearch: SavedSearch | undefined, settings: AppSettings | undefined): TaskSortBy | null {
+export function getSavedSearchOwnSortBy(savedSearch: SavedSearch | undefined, settings: AppSettings | undefined, energyInUse = true): TaskSortBy | null {
     const own = savedSearch?.sort as TaskSortBy | undefined;
-    return own && TASK_LIST_SORT_OPTIONS.includes(own) && resolveTaskSortByForFeatures(own, settings) === own ? own : null;
+    return own && TASK_LIST_SORT_OPTIONS.includes(own) && resolveTaskSortByForFeatures(own, settings, energyInUse) === own ? own : null;
 }
 
 
-export function resolveSavedSearchSortBy(savedSearch: SavedSearch | undefined, settings: AppSettings | undefined): TaskSortBy {
-    return getSavedSearchOwnSortBy(savedSearch, settings) ?? resolveNonDoneTaskSortBy(settings?.taskSortBy, settings);
+export function resolveSavedSearchSortBy(savedSearch: SavedSearch | undefined, settings: AppSettings | undefined, energyInUse = true): TaskSortBy {
+    return getSavedSearchOwnSortBy(savedSearch, settings, energyInUse) ?? resolveNonDoneTaskSortBy(settings?.taskSortBy, settings, energyInUse);
 }
 
 

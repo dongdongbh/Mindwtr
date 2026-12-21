@@ -95,6 +95,17 @@ describe('prepared saved-search writes', () => {
             .toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
     });
 
+    it('hides a stored Energy sort while no task has an energy level and selects the global sort instead (#1702)', async () => {
+        const host = harness({ savedSearches: [{ ...row, sort: 'energy' }] });
+        const view = await host.open();
+        const options = view.methods.getSavedSearchSortOptions({ id: row.id });
+        expect(options.ok && options.value.choices.some((choice) => choice.value === 'energy')).toBe(false);
+        expect(options.ok && options.value.choices.find((choice) => choice.selected)?.value).toBe(null);
+        expect(view.methods.prepareSavedSearchWrite(view.request({ type: 'sort', id: row.id, sort: 'energy' })))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        expect(host.disk().settings.savedSearches).toEqual([{ ...row, sort: 'energy' }]);
+    });
+
     it('saves the RN plan under the request UUID, preserves raw siblings and replays after reload without writing', async () => {
         const host = harness({ savedSearches: [row], savedSearchesUpdatedAt: now, theme: 'light' });
         let view = await host.open();

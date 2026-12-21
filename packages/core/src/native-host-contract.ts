@@ -266,7 +266,7 @@ import { resolveAutoTextDirection } from './text-direction';
 import { taskMatchesFilterSelections } from './task-filter-selections';
 import { taskGroupShows, type TaskGroupItem, type TaskGroupShows } from './task-group-sections';
 import { DONE_TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
-import { getTaskMetadataFilterVisibility } from './task-metadata-filter-visibility';
+import { getTaskMetadataFilterVisibility, hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { buildTrashTimeline, resolveTrashClearScope } from './task-utils';
 import {
     formatTrashCounts,
@@ -5104,7 +5104,7 @@ function createListViewMethods(deps: ListViewDeps) {
                     savedFilterId: input.savedFilterId, preservedCriteria: input.preservedCriteria, t,
                 });
                 const index = buildContextsTokenIndex(filter.tasks, { includeFinished: true });
-                const model = buildContextsViewModel({ index, settings: state.settings, selectedTokens: tokens, matchMode, searchQuery: input.searchQuery ?? '' });
+                const model = buildContextsViewModel({ index, settings: state.settings, selectedTokens: tokens, matchMode, searchQuery: input.searchQuery ?? '', energyInUse: hasTaskEnergyLevel(state.tasks) });
                 const savedSortFilter = input.sortOverride === undefined ? null : filter.activeSavedFilter;
                 const sortOverride = savedSortFilter ? input.sortOverride ?? null : null;
                 const savedSort = savedSortFilter?.sortBy && savedSortFilter.sortBy !== 'default' ? savedSortFilter.sortBy : null;

@@ -101,6 +101,19 @@ describe('Focus controls', () => {
         expect(getFocusGroupByOptions(false)).not.toContain('priority');
     });
 
+    it('offers and honours energy sort and grouping only while some Focus task has an energy level (#1702)', () => {
+        expect(getFocusSortOptions(true, true)).toContain('energy');
+        expect(getFocusSortOptions(true, false)).not.toContain('energy');
+        expect(getFocusGroupByOptions(true, false, true)).toContain('energy');
+        expect(getFocusGroupByOptions(true, false, false)).not.toContain('energy');
+        const perspective = (energyInUse: boolean) => resolveFocusPerspective({
+            activeSavedFilter: null, settings: { gtd: { focusSortBy: 'energy', focusGroupBy: 'energy' } },
+            hasActiveFilters: false, hasCurrentCriteria: false, activeSavedFilterId: null, energyInUse,
+        });
+        expect(perspective(true)).toMatchObject({ effectiveSortBy: 'energy', effectiveGroupBy: 'energy' });
+        expect(perspective(false)).toMatchObject({ effectiveSortBy: 'default', effectiveGroupBy: 'none', isDefaultPerspective: true });
+    });
+
     it('detaches a saved filter on any picker change, a sort or a grouping, and keeps the own sort through a saved filter and Clear (#1302)', () => {
         const saved: SavedFilter = { id: 's', name: 'S', view: 'focus', criteria: { contexts: ['@a'] }, sortBy: 'due', createdAt: 'x', updatedAt: 'x' };
         const own = { ...DEFAULT_FOCUS_CONTROL_STATE, sortBy: 'start' as const };

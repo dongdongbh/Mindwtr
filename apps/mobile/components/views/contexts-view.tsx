@@ -27,6 +27,7 @@ import {
   shallow,
   buildContextsTokenIndex,
   buildContextsViewModel,
+  hasTaskEnergyLevel,
   collectBulkTaskTokens,
   CONTEXTS_BULK_STATUSES,
   editContextsTaskTokens,
@@ -186,7 +187,8 @@ export function ContextsView({ initialSavedFilterId, initialContext }: { initial
     selectedTokens: selectedContexts,
     matchMode,
     searchQuery,
-  }), [contextsIndex, settings, selectedContexts, matchMode, searchQuery]);
+    energyInUse: hasTaskEnergyLevel(tasks),
+  }), [contextsIndex, settings, selectedContexts, matchMode, searchQuery, tasks]);
 
   const chipLabels = model.filterSections.flatMap((section) => getContextsChipLabels(section.tokens));
   const tasksById = useMemo(

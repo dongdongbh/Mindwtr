@@ -23,17 +23,18 @@ describe('task list sort rosters', () => {
             'start',
             'review',
             'priority',
+            'energy',
             'timeEstimate',
             'title',
             'created',
             'created-desc',
         ]);
-        expect(DONE_TASK_LIST_SORT_OPTIONS).toEqual([...TASK_LIST_SORT_OPTIONS, 'completed']);
+        expect(DONE_TASK_LIST_SORT_OPTIONS).toEqual([...TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'energy'), 'completed']);
     });
 
 
     it('keeps the Focus roster fixed', () => {
-        expect(FOCUS_SORT_OPTIONS).toEqual(['default', 'due', 'start', 'priority', 'created', 'created-desc']);
+        expect(FOCUS_SORT_OPTIONS).toEqual(['default', 'due', 'start', 'priority', 'energy', 'created', 'created-desc']);
     });
 });
 
@@ -93,7 +94,7 @@ describe('priority in the shared list sort', () => {
 
 
     it('offers priority in project and history sorts while Priorities is on or unset, and hides it while off', () => {
-        expect(PROJECT_TASK_SORT_OPTIONS).toEqual(TASK_LIST_SORT_OPTIONS);
+        expect(PROJECT_TASK_SORT_OPTIONS).toEqual(TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'energy'));
         expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, flags(true))).toContain('priority');
         expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, undefined)).toContain('priority');
         expect(getVisibleTaskSortOptions(PROJECT_TASK_SORT_OPTIONS, flags(false))).not.toContain('priority');
@@ -103,5 +104,52 @@ describe('priority in the shared list sort', () => {
         expect(TASK_SORT_BY_VALUE_SET.has('priority')).toBe(true);
         expect(resolveDoneTaskSortBy('default', 'priority', flags(true))).toBe('priority');
         expect(resolveDoneTaskSortBy('default', 'priority', flags(false))).toBe('default');
+    });
+});
+
+
+describe('energy in the shared list sort (#1702)', () => {
+    const task = (id: string, energyLevel: Task['energyLevel'], dueDate?: string) =>
+        ({ id, title: id, status: 'next', energyLevel, dueDate, tags: [], contexts: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' } as Task);
+
+    it('offers energy only while some listed task has an energy level', () => {
+        expect(getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, undefined, true)).toContain('energy');
+        expect(getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, undefined, false)).toEqual(
+            TASK_LIST_SORT_OPTIONS.filter((option) => option !== 'energy'),
+        );
+    });
+
+    it('reads a stored energy sort as default while no listed task has an energy level', () => {
+        expect(resolveNonDoneTaskSortBy('energy', undefined, true)).toBe('energy');
+        expect(resolveNonDoneTaskSortBy('energy', undefined, false)).toBe('default');
+    });
+
+    it('labels energy with the existing Energy group key', () => {
+        expect(getTaskSortByLabel('energy', (key) => (key === 'focus.group.energy' ? 'Energie' : key))).toBe('Energie');
+    });
+
+    it('keeps energy out of the synced project sort and the history sort', () => {
+        expect(PROJECT_TASK_SORT_OPTIONS).not.toContain('energy');
+        expect(DONE_TASK_LIST_SORT_OPTIONS).not.toContain('energy');
+        expect(normalizeProjectTaskSortBy('energy')).toBeUndefined();
+        expect(TASK_SORT_BY_VALUE_SET.has('energy')).toBe(false);
+    });
+
+    it('sorts high, medium, low, then tasks without energy, keeping the default order inside each level', () => {
+        const tasks = [
+            task('none', undefined, '2026-01-01'),
+            task('high', 'high', '2026-01-01'),
+            task('low-later', 'low', '2026-03-01'),
+            task('medium', 'medium'),
+            task('low-sooner', 'low', '2026-02-01'),
+        ];
+        expect(sortTasksBy(tasks, 'energy').map((entry) => entry.id))
+            .toEqual(['high', 'medium', 'low-sooner', 'low-later', 'none']);
+    });
+
+    it('equals the default order when no task has an energy level', () => {
+        const tasks = [task('b', undefined, '2026-03-01'), task('a', undefined, '2026-02-01'), task('c', undefined)];
+        expect(sortTasksBy(tasks, 'energy').map((entry) => entry.id))
+            .toEqual(sortTasksBy(tasks, 'default').map((entry) => entry.id));
     });
 });

@@ -17,8 +17,10 @@ export const TASK_SORT_BY_VALUE_SET: ReadonlySet<TaskSortBy> =
     new Set<TaskSortBy>(TASK_SORT_BY_VALUES);
 
 
+type ListOnlyTaskSortBy = 'energy';
+
 type _TaskSortByValuesAreExhaustive =
-    Exclude<TaskSortBy, (typeof TASK_SORT_BY_VALUES)[number]> extends never ? true : never;
+    Exclude<TaskSortBy, (typeof TASK_SORT_BY_VALUES)[number] | ListOnlyTaskSortBy> extends never ? true : never;
 const _assertTaskSortByValuesAreExhaustive: _TaskSortByValuesAreExhaustive = true;
 void _assertTaskSortByValuesAreExhaustive;
 

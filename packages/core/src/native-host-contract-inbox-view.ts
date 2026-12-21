@@ -1,6 +1,7 @@
 
 
 
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { selectProcessInboxQueue } from './process-inbox-model';
 import { resolveAreaFilterSelection } from './area-filter';
 import { applyListFilterEdit, resolveListFilterState, type ListFilterEdit, type ListFilterState } from './list-filter-state';
@@ -172,7 +173,7 @@ export function createInboxViewMethods(deps: InboxViewDeps) {
         const options = buildStatusListFilterOptions({ kind: 'inbox', tasks, allProjects: state._allProjects, settings: state.settings, t });
         const resolved = resolveListFilterState(params.filters, { visibility: options.visibility, t });
         const model = buildStatusListModel({
-            kind: 'inbox', tasks, projects: state.projects, areas: state.areas, settings: state.settings,
+            kind: 'inbox', tasks, projects: state.projects, areas: state.areas, settings: state.settings, energyInUse: hasTaskEnergyLevel(state.tasks),
             groupBy: params.groupBy, criteria: resolved.criteria, searchQuery: resolved.searchQuery,
             collapsedGroupIds: new Set(params.collapsedGroupIds), t, now,
         });

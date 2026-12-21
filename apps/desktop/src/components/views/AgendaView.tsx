@@ -643,6 +643,7 @@ export function AgendaView() {
         hasActiveFilters: hasTaskFilters,
         hasCurrentCriteria: hasCurrentFilterCriteria,
         activeSavedFilterId,
+        energyInUse: metadataFilterVisibility.energyLevel,
     });
     const effectiveContextMatchMode = effectiveFilterCriteria.contextMatchMode ?? 'all';
     const effectiveTagMatchMode = effectiveFilterCriteria.tagMatchMode ?? 'all';
@@ -1544,6 +1545,7 @@ export function AgendaView() {
                 nextActionsCount={nextActionsCount}
                 nextGroupBy={effectiveNextGroupBy}
                 focusSortBy={effectiveFocusSortBy}
+                energyInUse={metadataFilterVisibility.energyLevel}
                 canToggleOtherSections={canToggleOtherSections}
                 collapseOtherSections={collapseOtherSections}
                 onChangeGroupBy={updateFocusGroupBy}

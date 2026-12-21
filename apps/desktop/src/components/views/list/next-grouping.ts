@@ -13,7 +13,7 @@ import {
     baseTextCollator,
     taskGroupShows,
 } from '@mindwtr/core';
-import type { Area, FocusMatrixClock, Project, Task, TaskEnergyLevel, TaskGroupShows, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
+import type { Area, FocusMatrixClock, Project, Task, TaskGroupShows, TaskPriority, TaskStatus, ViewSectionDefinition } from '@mindwtr/core';
 
 
 export const FOCUS_AXES = ['none', 'context', 'area', 'project', 'tag', 'energy', 'priority', 'person'] as const;
@@ -92,19 +92,12 @@ interface GroupByPriorityParams {
     noPriorityLabel: string;
 }
 
-interface GroupByEnergyParams {
-    tasks: Task[];
-    getEnergyLabel: (energy: TaskEnergyLevel) => string;
-    noEnergyLabel: string;
-}
-
 interface GroupByPersonParams {
     tasks: Task[];
     unassignedLabel: string;
 }
 
 const PRIORITY_GROUP_ORDER: TaskPriority[] = ['urgent', 'high', 'medium', 'low'];
-const ENERGY_GROUP_ORDER: TaskEnergyLevel[] = ['high', 'medium', 'low'];
 
 export function groupTasksByArea({
     areas,
@@ -200,47 +193,6 @@ export function groupTasksByPriority({
             id: 'priority:none',
             title: noPriorityLabel,
             tasks: noPriorityTasks,
-            muted: true,
-        });
-    }
-
-    return groups;
-}
-
-export function groupTasksByEnergy({
-    tasks,
-    getEnergyLabel,
-    noEnergyLabel,
-}: GroupByEnergyParams): TaskGroup[] {
-    const grouped = new Map<TaskEnergyLevel, Task[]>();
-    const noEnergyTasks: Task[] = [];
-
-    tasks.forEach((task) => {
-        if (!task.energyLevel) {
-            noEnergyTasks.push(task);
-            return;
-        }
-        const energyTasks = grouped.get(task.energyLevel) ?? [];
-        energyTasks.push(task);
-        grouped.set(task.energyLevel, energyTasks);
-    });
-
-    const groups: TaskGroup[] = [];
-    ENERGY_GROUP_ORDER.forEach((energy) => {
-        const energyTasks = grouped.get(energy) ?? [];
-        if (energyTasks.length === 0) return;
-        groups.push({
-            id: `energy:${energy}`,
-            title: getEnergyLabel(energy),
-            tasks: energyTasks,
-        });
-    });
-
-    if (noEnergyTasks.length > 0) {
-        groups.push({
-            id: 'energy:none',
-            title: noEnergyLabel,
-            tasks: noEnergyTasks,
             muted: true,
         });
     }
@@ -421,13 +373,12 @@ function groupTasksOnAxis(axis: TaskGroupAxis, { tasks, areas, projectMap, t, th
             return groupTasksByProject({ tasks, projectMap, areas, noProjectLabel: tFallback(t, 'taskEdit.noProjectOption', 'No project'), theme });
         case 'priority':
             return groupTasksByPriority({ tasks, getPriorityLabel: (priority) => t(`priority.${priority}`), noPriorityLabel: tFallback(t, 'focus.group.noPriority', 'No priority') });
-        case 'energy':
-            return groupTasksByEnergy({ tasks, getEnergyLabel: (energy) => t(`energyLevel.${energy}`), noEnergyLabel: tFallback(t, 'focus.group.noEnergy', 'No energy') });
         case 'person':
             return groupTasksByPerson({ tasks, unassignedLabel: tFallback(t, 'people.unassigned', 'Unassigned') });
+        case 'energy':
         case 'matrix':
             return buildFocusTaskGroups({
-                groupBy: 'matrix', tasks, projects: [], areas, matrix,
+                groupBy: axis, tasks, projects: [], areas, matrix,
                 resolveText: (key, fallback) => tFallback(t, key, fallback),
             }).map((group) => ({ id: group.key, title: group.label, tasks: group.tasks, description: group.description, ...(group.muted ? { muted: true } : {}) }));
         case 'tag':

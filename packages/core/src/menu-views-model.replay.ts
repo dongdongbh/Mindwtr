@@ -1,6 +1,7 @@
 
 
 
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { readFileSync } from 'node:fs';
 import { isTaskVisibleInArea, resolveAreaFilterSelection } from './area-filter';
 import {
@@ -789,7 +790,7 @@ export async function replayMenuViewsScenario(options: {
             t,
         });
         const model = buildStatusListModel({
-            kind, tasks, projects: state.projects, areas: state.areas, settings: state.settings,
+            kind, tasks, projects: state.projects, areas: state.areas, settings: state.settings, energyInUse: hasTaskEnergyLevel(state.tasks),
             groupBy: session.groupBy, viewSortBy: session.viewSortBy,
             criteria: resolved.criteria, searchQuery: resolved.searchQuery,
             collapsedGroupIds: new Set(session.collapsed[session.groupBy] ?? []), t,

@@ -56,17 +56,20 @@ export function normalizeFocusGroupBy(value: unknown): FocusGroupBy {
 }
 
 
-export function getFocusSortOptions(prioritiesEnabled: boolean): readonly SortField[] {
-    return prioritiesEnabled ? FOCUS_SORT_OPTIONS : FOCUS_SORT_OPTIONS.filter((option) => option !== 'priority');
+export function getFocusSortOptions(prioritiesEnabled: boolean, energyInUse = true): readonly SortField[] {
+    return FOCUS_SORT_OPTIONS.filter((option) => (option !== 'priority' || prioritiesEnabled) && (option !== 'energy' || energyInUse));
 }
 
 
-export function getFocusGroupByOptions(prioritiesEnabled: boolean, matrixEnabled = false): readonly FocusGroupBy[] {
-    return FOCUS_GROUP_BY_OPTIONS.filter((option) => (option !== 'priority' || prioritiesEnabled) && (option !== 'matrix' || (prioritiesEnabled && matrixEnabled)));
+export function getFocusGroupByOptions(prioritiesEnabled: boolean, matrixEnabled = false, energyInUse = true): readonly FocusGroupBy[] {
+    return FOCUS_GROUP_BY_OPTIONS.filter((option) => (option !== 'priority' || prioritiesEnabled)
+        && (option !== 'matrix' || (prioritiesEnabled && matrixEnabled))
+        && (option !== 'energy' || energyInUse));
 }
 
 export function getFocusSortByLabel(sortBy: SortField, t: Translate): string {
     if (sortBy === 'priority') return tFallback(t, 'filters.priority', 'Priority');
+    if (sortBy === 'energy') return tFallback(t, 'focus.group.energy', 'Energy');
     return tFallback(t, `sort.${sortBy}`, sortBy);
 }
 
@@ -142,6 +145,7 @@ export function resolveFocusPerspective(input: {
     hasActiveFilters: boolean;
     hasCurrentCriteria: boolean;
     activeSavedFilterId: string | null;
+    energyInUse?: boolean;
 }): TaskPerspectiveFeatureState<SortField, FocusGroupBy> {
     return resolveTaskPerspectiveForFeatures({
         sortBy: input.activeSavedFilter?.sortBy ?? input.sortBy ?? normalizeFocusSortBy(input.settings?.gtd?.focusSortBy),
@@ -150,6 +154,7 @@ export function resolveFocusPerspective(input: {
         hasActiveFilters: input.hasActiveFilters,
         hasCurrentCriteria: input.hasCurrentCriteria,
         activeSavedFilterId: input.activeSavedFilterId,
+        energyInUse: input.energyInUse,
     });
 }
 
@@ -679,6 +684,7 @@ export function buildFocusControlsModel(input: {
         hasActiveFilters: filter.hasActive,
         hasCurrentCriteria: filter.hasCurrentCriteria,
         activeSavedFilterId: filter.state.savedFilterId,
+        energyInUse: visibility.energyLevel,
     });
     const pools = buildFocusPools({ tasks: actionableTasks, visibleTasks: baseActiveTasks, projects: input.projects, criteria: filter.criteria, now,
         isAreaVisible: (task) => taskMatchesAreaFilterSelection(task, resolvedAreaFilter, projectById, areaById),

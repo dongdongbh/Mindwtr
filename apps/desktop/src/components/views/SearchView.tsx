@@ -11,6 +11,7 @@ import {
     shallow,
     sortTasksBy,
     tFallback,
+    hasTaskEnergyLevel,
     useTaskStore,
 } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput } from '@mindwtr/core';
@@ -73,8 +74,9 @@ export function SearchView({ savedSearchId, onDelete }: SearchViewProps) {
     const savedSearch = settings?.savedSearches?.find(s => s.id === savedSearchId);
     const query = savedSearch?.query || '';
 
-    const sortBy = resolveSavedSearchSortBy(savedSearch, settings);
-    const ownSortBy = getSavedSearchOwnSortBy(savedSearch, settings);
+const energyInUse = useTaskStore((state) => hasTaskEnergyLevel(state.tasks));
+    const sortBy = resolveSavedSearchSortBy(savedSearch, settings, energyInUse);
+    const ownSortBy = getSavedSearchOwnSortBy(savedSearch, settings, energyInUse);
 
     useEffect(() => {
         if (!perf.enabled) return;

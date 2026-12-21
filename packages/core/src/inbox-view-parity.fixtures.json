@@ -1,5 +1,6 @@
 {
  "provenance": {
+  "energySortAdjustment": "2026-12-20 (#1702): the Sort options list Energy after Priority while a live task in the library has an energy level; core supplied only those inserted entries, and every other observation and every input is unchanged.",
   "command": "cd apps/mobile && MINDWTR_CAPTURE_INBOX_VIEW=1 MINDWTR_CAPTURE_INBOX_VIEW_COMMIT=$(git rev-parse HEAD) bunx vitest run components/task-list/inbox-view-parity.test.tsx",
   "capturedAt": "6bdf8e9cb9c462358da95e0f2d55bcccbe40e040",
   "capturedAtNote": "Captured from HEAD's React Native code before any Inbox change: the harness and this fixture were the only changes in the checkout."
@@ -1585,6 +1586,11 @@
      [
       "priority",
       "Priority",
+      false
+     ],
+     [
+      "energy",
+      "Energy",
       false
      ],
      [
@@ -3720,6 +3726,11 @@
      [
       "priority",
       "Priority",
+      false
+     ],
+     [
+      "energy",
+      "Energy",
       false
      ],
      [
@@ -5911,6 +5922,11 @@
       false
      ],
      [
+      "energy",
+      "Energy",
+      false
+     ],
+     [
       "timeEstimate",
       "Time estimate",
       true
@@ -6260,6 +6276,11 @@
      [
       "priority",
       "Priority",
+      false
+     ],
+     [
+      "energy",
+      "Energy",
       false
      ],
      [

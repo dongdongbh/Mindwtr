@@ -313,13 +313,13 @@ export function buildNativeFocusControls(model: FocusControlsModel, ctx: { t: Tr
             doneLabel: tf('common.done', 'Done'),
             sort: {
                 label: tf('sort.label', 'Sort'),
-                options: getFocusSortOptions(model.prioritiesEnabled).map((value) => ({
+                options: getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).map((value) => ({
                     value, label: getFocusSortByLabel(value, t), selected: perspective.effectiveSortBy === value, edit: { type: 'sort', sortBy: value },
                 })),
             },
             group: {
                 label: tf('focus.groupBy', 'Group next actions by'),
-                options: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).map((value) => ({
+                options: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled, model.options.visibility.energyLevel).map((value) => ({
                     value, label: getFocusGroupByLabel(value, t), selected: perspective.effectiveGroupBy === value,
                 })),
             },
@@ -539,7 +539,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
             return { ok: true, value: {
                 revision, controls: model.filter.state,
                 expected: { groupBy: groupBy.value, updatedAt: updatedAt.value },
-                choices: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).map((value) => ({
+                choices: getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled, model.options.visibility.energyLevel).map((value) => ({
                     value, label: getFocusGroupByLabel(value, t), selected: model.perspective.effectiveGroupBy === value,
                 })),
             } };
@@ -582,7 +582,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 hasActiveSavedFilter: model.filter.activeSavedFilter !== null,
                 settings: useTaskStore.getState().settings,
             });
-            return !plan && getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(checked.value.groupBy)
+            return !plan && getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled, model.options.visibility.energyLevel).includes(checked.value.groupBy)
                 ? checked : fail('STALE_REVISION', 'Focus grouping outcome is not present');
         },
 
@@ -610,7 +610,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                     hasActiveSavedFilter: model.filter.activeSavedFilter !== null,
                     settings: useTaskStore.getState().settings,
                 });
-                if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(groupBy)) {
+                if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled, model.options.visibility.energyLevel).includes(groupBy)) {
                     return fail('INVALID_INPUT', 'That grouping is not offered');
                 }
                 if (!plan) return { ok: true, value: checked.value };
@@ -641,7 +641,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
             return { ok: true, value: {
                 revision, controls: model.filter.state,
                 expected: { sortBy: sortBy.value, updatedAt: updatedAt.value },
-                choices: getFocusSortOptions(model.prioritiesEnabled).map((value) => ({
+                choices: getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).map((value) => ({
                     value, label: getFocusSortByLabel(value, t), selected: model.perspective.effectiveSortBy === value,
                 })),
             } };
@@ -689,7 +689,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 const current = rawSort();
                 if (!current.ok) return current;
                 const { model } = deps.focusModel(originalControls, new Date());
-                if (!getFocusSortOptions(model.prioritiesEnabled).includes(sortBy)) {
+                if (!getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).includes(sortBy)) {
                     return fail('INVALID_INPUT', 'That sort is not offered');
                 }
                 if (current.value === sortBy) return { ok: true, value: checked.value };
@@ -713,7 +713,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 (value) => (typeof value.groupBy === 'string' ? ['group', value.groupBy] : null),
                 async (value, state, model) => {
                     const groupBy = value.groupBy as FocusGroupBy;
-                    if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled).includes(groupBy)) return fail('INVALID_INPUT', 'That grouping is not offered');
+                    if (!getFocusGroupByOptions(model.prioritiesEnabled, model.matrixEnabled, model.options.visibility.energyLevel).includes(groupBy)) return fail('INVALID_INPUT', 'That grouping is not offered');
                     const settings = useTaskStore.getState().settings;
                     const plan = planFocusGroupChange(groupBy, {
                         effectiveGroupBy: model.perspective.effectiveGroupBy,
@@ -737,7 +737,7 @@ export function createFocusControlMethods(deps: FocusControlDeps) {
                 (value) => (typeof value.sortBy === 'string' ? ['sort', value.sortBy] : null),
                 async (value, state, model) => {
                     const sortBy = value.sortBy as SortField;
-                    if (!getFocusSortOptions(model.prioritiesEnabled).includes(sortBy)) return fail('INVALID_INPUT', 'That sort is not offered');
+                    if (!getFocusSortOptions(model.prioritiesEnabled, model.options.visibility.energyLevel).includes(sortBy)) return fail('INVALID_INPUT', 'That sort is not offered');
                     const settings = useTaskStore.getState().settings;
                     const plan = planFocusSortChange(sortBy, {
                         effectiveSortBy: model.perspective.effectiveSortBy,

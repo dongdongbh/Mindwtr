@@ -3,6 +3,7 @@ import { resolveSavedSearch } from './global-search-model';
 import type { NativeHostResult } from './native-host-contract';
 import { detach, exact, iso, record } from './native-host-contract-project-shared';
 import { findSavedSearch, getSavedSearchGlobalSortLabel, getSavedSearchOwnSortBy, removeSavedSearch } from './saved-search-view-model';
+import { hasTaskEnergyLevel } from './task-metadata-filter-visibility';
 import { getTaskSortByLabel, getVisibleTaskSortOptions, TASK_LIST_SORT_OPTIONS } from './task-list-sort-options';
 import { useTaskStore } from './store';
 import { focusSavedFilterToken, savedSearchWriteScope, timestampAtLeastAfter } from './store-settings';
@@ -147,14 +148,15 @@ export function createSavedSearchWriteMethods(deps: {
                 return fail('INVALID_INPUT', 'A saved search ID is required');
             const scope = currentScope();
             const expected = scope && token(scope);
-            const settings = useTaskStore.getState().settings;
+            const { settings, tasks } = useTaskStore.getState();
             const target = findSavedSearch(settings.savedSearches, input.id);
             if (!target || !expected) return fail('STALE_REVISION', 'The saved search is no longer available');
-            const own = getSavedSearchOwnSortBy(target, settings);
+            const energyInUse = hasTaskEnergyLevel(tasks);
+            const own = getSavedSearchOwnSortBy(target, settings, energyInUse);
             const t = deps.t ?? ((key: string) => key);
             return { ok: true, value: { id: input.id, expected, choices: [
                 { value: null, label: getSavedSearchGlobalSortLabel(settings, t), selected: own === null },
-                ...getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings)
+                ...getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, settings, energyInUse)
                     .map((value) => ({ value, label: getTaskSortByLabel(value, t), selected: value === own })),
             ] } };
         },
@@ -184,7 +186,7 @@ export function createSavedSearchWriteMethods(deps: {
             const request = readRequest(input);
             if (!request) return fail('INVALID_INPUT', 'Saved search request is invalid');
             if (request.operation.type === 'sort' && request.operation.sort !== null
-                && !getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, useTaskStore.getState().settings).includes(request.operation.sort))
+                && !getVisibleTaskSortOptions(TASK_LIST_SORT_OPTIONS, useTaskStore.getState().settings, hasTaskEnergyLevel(useTaskStore.getState().tasks)).includes(request.operation.sort))
                 return fail('INVALID_INPUT', 'That saved search sort is not offered');
             const before = currentScope();
             if (!before || request.expected !== token(before))

@@ -1,5 +1,6 @@
-import { render } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useTaskStore, type Task } from '@mindwtr/core';
 
 import { AgendaHeader } from './AgendaHeader';
 import { selectToolbarOption } from '../../../test/toolbar-select';
@@ -20,6 +21,7 @@ const renderHeader = (overrides: Partial<Parameters<typeof AgendaHeader>[0]> = {
         nextActionsCount={3}
         nextGroupBy="none"
         focusSortBy="default"
+        energyInUse
         canToggleOtherSections
         collapseOtherSections
         onChangeGroupBy={vi.fn()}
@@ -35,6 +37,27 @@ const renderHeader = (overrides: Partial<Parameters<typeof AgendaHeader>[0]> = {
 );
 
 describe('AgendaHeader', () => {
+    const initialTaskState = useTaskStore.getState();
+    afterEach(() => useTaskStore.setState(initialTaskState, true));
+
+    it('offers Energy sort and grouping only while a Focus task has an energy level (#1702)', () => {
+        const energized: Task = { id: 'e', title: 'e', status: 'next', energyLevel: 'low', tags: [], contexts: [], createdAt: 'x', updatedAt: 'x' };
+        useTaskStore.setState({ tasks: [energized], _allTasks: [energized] });
+        const choices = (name: string) => {
+            fireEvent.click(screen.getByRole('combobox', { name }));
+            const labels = screen.getAllByRole('option').map((option) => option.textContent);
+            fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+            return labels;
+        };
+        const view = renderHeader({ energyInUse: true });
+        expect(choices('Sort')).toContain('Energy');
+        expect(choices('Group')).toContain('Energy');
+        view.unmount();
+        renderHeader({ energyInUse: false });
+        expect(choices('Sort')).not.toContain('Energy');
+        expect(choices('Group')).not.toContain('Energy');
+    });
+
     it('shows direct Sort and Group controls and highlights each non-default value independently', () => {
         const view = renderHeader();
         const sort = view.getByRole('combobox', { name: 'Sort' });
@@ -53,6 +76,7 @@ describe('AgendaHeader', () => {
                 nextActionsCount={3}
                 nextGroupBy="none"
                 focusSortBy="due"
+                energyInUse
                 canToggleOtherSections
                 collapseOtherSections
                 onChangeGroupBy={vi.fn()}
@@ -77,6 +101,7 @@ describe('AgendaHeader', () => {
                 nextActionsCount={3}
                 nextGroupBy="project"
                 focusSortBy="default"
+                energyInUse
                 canToggleOtherSections
                 collapseOtherSections
                 onChangeGroupBy={vi.fn()}
@@ -103,6 +128,7 @@ describe('AgendaHeader', () => {
                 nextActionsCount={3}
                 nextGroupBy="none"
                 focusSortBy="default"
+                energyInUse
                 canToggleOtherSections
                 collapseOtherSections
                 onChangeGroupBy={vi.fn()}
@@ -142,6 +168,7 @@ describe('AgendaHeader', () => {
                 nextActionsCount={3}
                 nextGroupBy="none"
                 focusSortBy="default"
+                energyInUse
                 canToggleOtherSections
                 collapseOtherSections
                 onChangeGroupBy={vi.fn()}
@@ -172,6 +199,7 @@ describe('AgendaHeader', () => {
                 nextActionsCount={3}
                 nextGroupBy="none"
                 focusSortBy="default"
+                energyInUse
                 canToggleOtherSections
                 collapseOtherSections={false}
                 onChangeGroupBy={vi.fn()}

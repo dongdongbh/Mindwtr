@@ -49,10 +49,25 @@ const TASK_PRIORITY_SORT_RANK: Record<TaskPriority, number> = {
 export const PRIORITY_RANK: Record<TaskPriority, number> = TASK_PRIORITY_SORT_RANK;
 
 const TASK_ENERGY_SORT_RANK: Record<NonNullable<Task['energyLevel']>, number> = {
-    low: 1,
+    high: 1,
     medium: 2,
-    high: 3,
+    low: 3,
 };
+
+export const taskEnergySortRank = (energyLevel: Task['energyLevel']): number => (
+    energyLevel ? TASK_ENERGY_SORT_RANK[energyLevel] ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY
+);
+
+export function sortTasksByEnergy<T extends Pick<Task, 'energyLevel'>>(tasks: readonly T[], direction: 1 | -1 = 1): T[] {
+    return sortByPrecomputedKey(
+        tasks.map((task, index) => ({ task, index })),
+        ({ task, index }) => {
+            const rank = taskEnergySortRank(task.energyLevel);
+            return { rank: Number.isFinite(rank) ? rank * direction : rank, index };
+        },
+        (a, b) => (a.rank !== b.rank ? a.rank - b.rank : a.index - b.index),
+    ).map(({ task }) => task);
+}
 
 const timeEstimateSortRank = (estimate: Task['timeEstimate']): number => {
     if (!estimate) return Number.POSITIVE_INFINITY;
@@ -1115,10 +1130,12 @@ export function resolveTrashClearScope(
 export function resolveTaskSortByForFeatures<Sort extends SortField>(
     sortBy: Sort,
     settings: { features?: AppSettings['features'] } | null | undefined,
+    energyInUse = true,
 ): Sort | 'default' {
     const flags = resolveFeatureFlags(settings);
     if (sortBy === 'timeEstimate' && !flags.timeEstimates) return 'default';
     if (sortBy === 'priority' && !flags.priorities) return 'default';
+    if (sortBy === 'energy' && !energyInUse) return 'default';
     return sortBy;
 }
 
@@ -1126,10 +1143,12 @@ export function resolveTaskSortByForFeatures<Sort extends SortField>(
 export function resolveTaskGroupByForFeatures<Axis extends string>(
     groupBy: Axis,
     settings: { features?: AppSettings['features'] } | null | undefined,
+    energyInUse = true,
 ): Axis | 'none' {
     const flags = resolveFeatureFlags(settings);
     if (groupBy === 'priority' && !flags.priorities) return 'none';
     if (groupBy === 'matrix' && !flags.matrix) return 'none';
+    if (groupBy === 'energy' && !energyInUse) return 'none';
     return groupBy;
 }
 
@@ -1148,6 +1167,7 @@ export function resolveTaskPerspectiveForFeatures<Sort extends SortField, Group 
     hasActiveFilters,
     hasCurrentCriteria,
     activeSavedFilterId,
+    energyInUse = true,
 }: {
     sortBy: Sort;
     groupBy: Group;
@@ -1155,9 +1175,10 @@ export function resolveTaskPerspectiveForFeatures<Sort extends SortField, Group 
     hasActiveFilters: boolean;
     hasCurrentCriteria: boolean;
     activeSavedFilterId: string | null;
+    energyInUse?: boolean;
 }): TaskPerspectiveFeatureState<Sort, Group> {
-    const effectiveSortBy = resolveTaskSortByForFeatures(sortBy, settings);
-    const effectiveGroupBy = resolveTaskGroupByForFeatures(groupBy, settings);
+    const effectiveSortBy = resolveTaskSortByForFeatures(sortBy, settings, energyInUse);
+    const effectiveGroupBy = resolveTaskGroupByForFeatures(groupBy, settings, energyInUse);
     return {
         effectiveSortBy,
         effectiveGroupBy,
@@ -1226,6 +1247,8 @@ export function sortTasksBy(tasks: Task[], sortBy: TaskSortBy = 'default'): Task
                     return a.created - b.created;
                 }
             );
+        case 'energy':
+            return sortTasksByEnergy(sortTasks(tasks));
         case 'created':
             return sortByPrecomputedKey(tasks, (task) => timeOrZero(task.createdAt), (a, b) => a - b);
         case 'created-desc':
@@ -1330,6 +1353,9 @@ export function sortTasksBySavedPreference<T extends Task>(
     if (!sortBy || sortBy === 'default') {
         return [...tasks];
     }
+    if (sortBy === 'energy') {
+        return sortTasksByEnergy(tasks, options.sortOrder === 'desc' ? -1 : 1);
+    }
 
     const projectOrder = new Map<string, number>();
     const projectTitle = new Map<string, string>();
@@ -1361,8 +1387,6 @@ export function sortTasksBySavedPreference<T extends Task>(
         const byUpdated = () => safeTime(b.updatedAt, 0) - safeTime(a.updatedAt, 0);
         const byPriority = () => (TASK_PRIORITY_SORT_RANK[b.priority as TaskPriority] || 0)
             - (TASK_PRIORITY_SORT_RANK[a.priority as TaskPriority] || 0);
-        const byEnergy = () => (TASK_ENERGY_SORT_RANK[b.energyLevel as NonNullable<Task['energyLevel']>] || 0)
-            - (TASK_ENERGY_SORT_RANK[a.energyLevel as NonNullable<Task['energyLevel']>] || 0);
         const byTimeEstimate = () => byNumber(timeEstimateSortRank(a.timeEstimate), timeEstimateSortRank(b.timeEstimate));
         const byProject = () => {
             const orderA = a.projectId ? (projectOrder.get(a.projectId) ?? Number.POSITIVE_INFINITY) : Number.POSITIVE_INFINITY;
@@ -1401,8 +1425,6 @@ export function sortTasksBySavedPreference<T extends Task>(
                 return options.prioritizeByPriority
                     ? withFallbacks(byPriority, byDue, byStart, byCreatedAsc)
                     : withFallbacks(byDue, byStart, byCreatedAsc);
-            case 'energy':
-                return withFallbacks(byEnergy, byDue, byStart, byCreatedAsc);
             case 'timeEstimate':
                 return withFallbacks(byTimeEstimate, byDue, byStart, byCreatedAsc);
             case 'project':
