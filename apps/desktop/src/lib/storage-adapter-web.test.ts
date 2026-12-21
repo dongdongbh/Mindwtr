@@ -48,7 +48,7 @@ describe('browser credit writes', () => {
         await ready;
         const ordinary = webStorage.saveData({ ...expected, tasks: [{ ...expected.tasks[0], title: 'External edit' }] });
         const credit = webStorage.saveDataIfUnchanged!(credited(expected), expected);
-        expect(navigator.locks.request).toHaveBeenCalledTimes(5);
+        expect(JSON.parse(localStorage.getItem('mindwtr-data')!).tasks[0].title).toBe('Original');
         release();
         await held;
         await ordinary;
@@ -69,10 +69,11 @@ describe('browser credit writes', () => {
         const loaded = await webStorage.getData();
         await expect(webStorage.saveData({ ...loaded, settings: {} })).resolves.toBeUndefined();
     });
+
     it('stores data larger than localStorage allows and reads it back', async () => {
         const data = initial();
         data.settings = { largeValue: 'x'.repeat(9_000_000) } as AppData['settings'];
-        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota exceeded'); });
+        vi.spyOn(localStorage, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
 
         await webStorage.saveData(data);
 
@@ -86,6 +87,17 @@ describe('browser credit writes', () => {
         localStorage.setItem('mindwtr-data', JSON.stringify(data));
 
         expect(await webStorage.getData()).toEqual(data);
+        await webStorage.saveData(data);
+        expect(JSON.parse(localStorage.getItem('mindwtr-data')!)).toEqual(data);
+        const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
+        await webStorage.saveDataIfUnchanged!(credited(data), data);
+        full.mockRestore();
+        expect(localStorage.getItem('mindwtr-data')).toBeNull();
+        await expect(webStorage.saveData(data)).rejects.toBeInstanceOf(StorageConflictError);
+        expect(await webStorage.getData()).toEqual(credited(data));
+        await webStorage.saveDataIfUnchanged!(data, credited(data));
         expect(localStorage.getItem('mindwtr-data')).toBeNull();
         expect(await webStorage.getData()).toEqual(data);
     });
@@ -100,8 +112,11 @@ describe('browser credit writes', () => {
     it('retains the source if migration fails', async () => {
         const raw = JSON.stringify(initial());
         localStorage.setItem('mindwtr-data', raw);
+        vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+            throw new DOMException('full', 'QuotaExceededError');
+        });
         vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new Error('quota'); });
-        await expect(webStorage.getData()).rejects.toThrow('quota');
+        await expect(webStorage.saveData(initial())).rejects.toThrow('quota');
         expect(localStorage.getItem('mindwtr-data')).toBe(raw);
     });
 });

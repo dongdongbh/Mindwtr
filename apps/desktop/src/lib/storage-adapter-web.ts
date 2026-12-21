@@ -24,7 +24,10 @@ const openDatabase = (): Promise<IDBDatabase> => new Promise((resolve, reject) =
     let blocked = false;
     request.onsuccess = () => blocked ? request.result.close() : resolve(request.result);
     request.onerror = () => reject(request.error);
-    request.onblocked = () => { blocked = true; reject(new Error('Browser data upgrade is blocked by another tab. Close other Mindwtr tabs and retry.')); };
+    request.onblocked = () => {
+        blocked = true;
+        reject(new Error('Browser data upgrade is blocked by another tab. Close other Mindwtr tabs and retry.'));
+    };
 });
 
 // Read, compare and write in one transaction, even in browsers without Web Locks.
@@ -46,7 +49,7 @@ const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> 
         }
         const db = await openDatabase();
         try {
-            let legacy: string | null = null;
+            let migrated: string | null = null;
             const result = await new Promise<AppData>((resolve, reject) => {
                 const tx = db.transaction(STORE_NAME, 'readwrite');
                 const store = tx.objectStore(STORE_NAME);
@@ -54,10 +57,23 @@ const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> 
                 let current: AppData;
                 request.onsuccess = () => {
                     try {
-                        if (request.result === undefined) legacy = localStorage.getItem(DATA_KEY);
-                        current = apply(request.result ?? legacy);
-                        if (next) store.put(JSON.stringify(next), DATA_KEY);
-                        else if (legacy !== null) store.put(legacy, DATA_KEY);
+                        const indexed = request.result !== undefined;
+                        const raw = indexed ? request.result : localStorage.getItem(DATA_KEY);
+                        current = apply(raw);
+                        if (!next) return;
+                        const serialized = JSON.stringify(next);
+                        // Keep small libraries compatible with existing browser clients.
+                        // After the first quota overflow, IndexedDB stays authoritative.
+                        if (!indexed) {
+                            try {
+                                localStorage.setItem(DATA_KEY, serialized);
+                                return;
+                            } catch (error) {
+                                if (!(error instanceof DOMException && error.name === 'QuotaExceededError')) throw error;
+                                migrated = raw;
+                            }
+                        }
+                        store.put(serialized, DATA_KEY);
                     } catch (error) {
                         reject(error);
                         tx.abort();
@@ -67,7 +83,7 @@ const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> 
                 tx.onabort = () => reject(tx.error ?? new Error('Browser storage transaction aborted'));
             });
             // Never remove a legacy copy before commit or if another tab changed it.
-            if (legacy !== null && localStorage.getItem(DATA_KEY) === legacy) localStorage.removeItem(DATA_KEY);
+            if (migrated !== null && localStorage.getItem(DATA_KEY) === migrated) localStorage.removeItem(DATA_KEY);
             return result;
         } finally {
             db.close();
