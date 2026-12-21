@@ -3,6 +3,7 @@
 Changes collected since the latest stable release.
 
 - Desktop and web app: in Projects, click the task count on an active project to list its open tasks right under it, in project order, and click a task to open it. Expand projects and Collapse all at the Active Projects heading open or fold every project at once, so you can scan tasks across projects without opening each one (#1116).
+- Android: in dark mode the start screen shows the Mindwtr icon on the dark background. Before, the icon sat inside a light square.
 - Web app: a large library no longer fails to save once the browser's storage limit is reached. The app moves the library to the browser's larger IndexedDB storage the first time a save hits the limit, so tasks stay saved and views no longer show empty after a reload (#1705).
 - Desktop and web app: Open on a project in Weekly Review now shows a "Back to weekly review" button on the project page. It reopens the review at the step you left, so you can rename a project, move it to Someday or change its area, then carry on with the review (#1459).
 - Desktop, iOS and Android: when you group a list by project, area, context or tag, a task no longer repeats the group's value on its row. Grouped by project, the project chip is gone, and a task in a section shows only the section name; grouped by a context or tag, only that context or tag is hidden and the task's others stay. Lists that are not grouped, or grouped another way, show every chip (#1703).
