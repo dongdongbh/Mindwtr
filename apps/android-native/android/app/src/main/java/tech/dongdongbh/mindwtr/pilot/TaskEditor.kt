@@ -1098,7 +1098,7 @@ private fun TokenSheet(model: InboxViewModel, editor: TaskEditor, fields: List<S
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)
-            .testTag("editor-sheet-$TOKEN_SHEET")) {
+            .semantics { testTagsAsResourceId = true }.testTag("editor-sheet-$TOKEN_SHEET")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("taskEdit.contextsAndTags"), style = rnText(16, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
                 Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = dismiss)

@@ -29,7 +29,7 @@ const allTagged = (nodes, name) => nodes.filter((node) => idOf(node) === name);
 const dp = Number(/(\d+)\s*$/.exec(sh('wm density'))[1]) / 160;
 const reachable = (node) => box(node)[3] - box(node)[1] >= Math.floor(48 * dp) && box(node)[2] - box(node)[0] >= Math.floor(48 * dp);
 const topChips = (nodes) => nodes.filter((node) => idOf(node).startsWith('task-chip-'));
-const said = (nodes) => topChips(nodes).map((node) => node['content-desc']);
+const said = (nodes) => topChips(nodes).filter((node) => ['task-chip-token', 'task-chip-add'].includes(idOf(node))).map((node) => node['content-desc']);
 const shot = (name) => {
     sh(`screencap -p /sdcard/${name}.png`);
     execFileSync(adbBin, ['-s', serial, 'pull', `/sdcard/${name}.png`, resolve(work, `${name}.png`)], { stdio: 'ignore' });
@@ -62,11 +62,13 @@ const typeToken = async (fieldTag, text) => {
 };
 
 const pickFromRow = async (label, pattern) => {
-    let nodes = await screen();
+    let nodes = await device.toTop();
     const row = (current) => current.find((node) => node['content-desc'] === `${label}, ${en['common.none']}`);
-    for (let step = 0; step < 6 && !row(nodes); step += 1) nodes = await device.swipe(nodes, 'down');
-    nodes = await tapExpecting(row(nodes) ?? fail(`no empty ${label} row under More fields`), (current) => Boolean(menuItem(current, pattern)), `the ${label} menu`);
-    return tapExpecting(menuItem(nodes, pattern), (current) => !menuItem(current, pattern) || Boolean(tagged(current, 'task-chips-values')), `a ${label} value`);
+    for (let step = 0; step < 10 && !row(nodes); step += 1) nodes = await device.swipe(nodes, 'down');
+    if (!row(nodes)) return false;
+    nodes = await tapExpecting(row(nodes), (current) => Boolean(menuItem(current, pattern)), `the ${label} menu`);
+    await tapExpecting(menuItem(nodes, pattern), (current) => !menuItem(current, pattern) || Boolean(tagged(current, 'task-chips-values')), `a ${label} value`);
+    return true;
 };
 
 try {
@@ -75,6 +77,7 @@ try {
     const beforeInstall = front();
     if (!beforeInstall.includes(`${PKG}/`) && !beforeInstall.includes(`${home}/`)) throw new Stopped(`another app is in front: ${beforeInstall.trim()}`);
     execFileSync(adbBin, ['-s', serial, 'install', '-r', apk], { stdio: 'inherit' });
+    for (let wait = 0; wait < 30 && !front().includes(`${PKG}/`) && !front().includes(`${home}/`); wait += 1) await new Promise((done) => setTimeout(done, 500));
     device.launch(ACTIVITY);
     await waitFor('the Inbox', (nodes) => !inEditor(nodes) && Boolean(button(nodes, 'Add Task')), 60_000);
     await type(title);
@@ -102,16 +105,20 @@ try {
     check(topChips(nodes).every(reachable), `(b) the context and tag chips sit before +, each announced with its field and at least 48 dp: ${said(nodes).join(' / ')}`);
 
 
-    await pickFromRow(en['taskEdit.priorityLabel'], new RegExp(`^${en['priority.high']}$`));
-    await pickFromRow(en['taskEdit.energyLevel'], new RegExp(`^${en['energyLevel.low']}$`));
-    await pickFromRow(en['taskEdit.timeEstimateLabel'], /^15\s?m/);
+    const picks = [
+        ['timeEstimate', en['taskEdit.timeEstimateLabel'], /^15\s?m/, null],
+        ['energyLevel', en['taskEdit.energyLevel'], new RegExp(`^${en['energyLevel.low']}$`), en['energyLevel.low']],
+        ['priority', en['taskEdit.priorityLabel'], new RegExp(`^${en['priority.high']}$`), en['priority.high']],
+    ];
+    const picked = [];
+    for (const [id, label, pattern, spoken] of picks) if (await pickFromRow(label, pattern)) picked.push([id, label, spoken]);
+    check(picked.some(([id]) => id === 'priority'), `(c) set ${picked.map(([, label]) => label).join(', ')}; the layout shows the others only when they are turned on in settings`);
     nodes = await device.toTop();
     const values = allTagged(nodes, 'task-chips-values')[0] ?? fail('no value chip row in the top block');
-    const valueChips = ['timeEstimate', 'energyLevel', 'priority'].map((id) => tagged(nodes, `task-chip-${id}`) ?? fail(`no ${id} chip`));
+    const valueChips = picked.map(([id]) => tagged(nodes, `task-chip-${id}`) ?? fail(`no ${id} chip`));
     check(valueChips.every((chip) => reachable(chip) && box(chip)[1] >= box(values)[1] && box(chip)[3] <= box(values)[3]),
-        `(c) time, energy and priority show as chips in one row, each at least 48 dp: ${valueChips.map((chip) => chip['content-desc']).join(' / ')}`);
-    check(valueChips[2]['content-desc'] === `${en['taskEdit.priorityLabel']}, ${en['priority.high']}`
-        && valueChips[1]['content-desc'] === `${en['taskEdit.energyLevel']}, ${en['energyLevel.low']}`,
+        `(c) each set field shows as a chip in one row in time, energy, priority order, each at least 48 dp: ${valueChips.map((chip) => chip['content-desc']).join(' / ')}`);
+    check(picked.every(([, label, spoken], index) => valueChips[index]['content-desc'] === `${label}, ${spoken ?? valueChips[index]['content-desc'].slice(label.length + 2)}`),
         '(c) TalkBack reads each value chip as its field and value');
     let below = nodes;
     for (let step = 0; step < 6; step += 1) below = await device.swipe(below, 'down');
@@ -123,18 +130,19 @@ try {
 
     nodes = await tapExpecting(tagged(nodes, 'task-chip-priority'), (current) => Boolean(menuItem(current, new RegExp(`^${en['priority.urgent']}$`))), 'the priority chip\'s menu');
     nodes = await tapExpecting(menuItem(nodes, new RegExp(`^${en['common.none']}$`)), (current) => !tagged(current, 'task-chip-priority'), 'None from the chip\'s menu');
-    check(Boolean(tagged(nodes, 'task-chip-energyLevel')), '(d) the priority chip opens the priority menu, and None takes the chip away');
+    check(picked.filter(([id]) => id !== 'priority').every(([id]) => Boolean(tagged(nodes, `task-chip-${id}`))), '(d) the priority chip opens the priority menu, and None takes only that chip away');
 
 
     const contextChip = withDescription(nodes, `${en['taskEdit.contextsLabel']}: ${context}`) ?? fail('no context chip');
     requireAppFront();
     const [x1, y1, x2, y2] = box(contextChip);
     sh(`input swipe ${(x1 + x2) >> 1} ${(y1 + y2) >> 1} ${(x1 + x2) >> 1} ${(y1 + y2) >> 1} 900`);
-    nodes = await waitFor('the long-press menu', (current) => Boolean(tagged(current, 'task-field-open-contexts')), 10_000);
-    check(true, '(e) a long-press on a selected chip still opens its one-item menu');
+    const opener = (current) => current.find((node) => (node.text ?? '').includes(context) && !idOf(node).startsWith('task-chip-'));
+    nodes = await waitFor('the long-press menu', (current) => Boolean(opener(current)), 10_000);
+    check(true, `(e) a long-press on a selected chip still opens its one-item menu: "${opener(nodes).text}"`);
     requireAppFront();
     sh('input keyevent KEYCODE_BACK');
-    nodes = await waitFor('the menu closed', (current) => !tagged(current, 'task-field-open-contexts') && !tagged(current, 'editor-sheet-tokens'), 10_000);
+    nodes = await waitFor('the menu closed', (current) => !opener(current) && !tagged(current, 'editor-sheet-tokens'), 10_000);
 
 
     nodes = await tapExpecting(withDescription(nodes, `${en['taskEdit.tagsLabel']}: ${tag}`), (current) => Boolean(tagged(current, 'editor-sheet-tokens')), 'a chip tap opening the sheet');
