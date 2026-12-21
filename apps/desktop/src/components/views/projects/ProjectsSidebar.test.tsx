@@ -498,6 +498,19 @@ describe('ProjectsSidebar', () => {
         expect(screen.queryByText('Waiting')).toBeNull();
     });
 
+    it('opens a listed task in its project (#1116)', () => {
+        const tasks = { a: [buildTask('one', 'First', 'next', 'a')] };
+        const select = vi.fn();
+        const activate = vi.fn();
+        renderSidebarWithSpy(select, [buildProject('a', 'Alpha', 0)],
+            buildProjectTaskSummaryById(tasks), activate, {}, new Map(Object.entries(tasks)));
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (1)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'First' }));
+        expect(select).toHaveBeenCalledWith('a');
+        expect(activate).toHaveBeenCalledWith('a');
+        expect(useTaskStore.getState().highlightTaskId).toBe('one');
+    });
+
     it('keeps no-next warnings but removes task previews from compact project rows', () => {
         const focusedWithoutNext = { ...buildProject('focused-inbox', 'Focused inbox', 0), isFocused: true };
         const unfocusedWithoutNext = buildProject('unfocused-inbox', 'Unfocused inbox', 1);

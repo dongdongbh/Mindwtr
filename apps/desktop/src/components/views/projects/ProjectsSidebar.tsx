@@ -792,7 +792,17 @@ export function ProjectsSidebar({
                                                                 <ul className="space-y-1 pb-2 pl-12 pr-2 text-xs text-muted-foreground">
                                                                     {tasksByProjectId.get(project.id)?.filter(isTaskActionable)
                                                                         .sort(compareTasksByProjectOrder).map((task) => (
-                                                                            <li key={task.id} className="break-words">{task.title}</li>
+                                                                            <li key={task.id}>
+                                                                                <button type="button" data-project-selection-ignore="true"
+                                                                                    className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
+                                                                                    onClick={(event) => {
+                                                                                        event.stopPropagation();
+                                                                                        activateProject(project.id);
+                                                                                        useTaskStore.getState().setHighlightTask(task.id);
+                                                                                    }}>
+                                                                                    {task.title}
+                                                                                </button>
+                                                                            </li>
                                                                         ))}
                                                                 </ul>
                                                             )}
