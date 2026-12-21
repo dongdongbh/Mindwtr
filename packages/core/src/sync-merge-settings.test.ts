@@ -777,13 +777,25 @@ describe('sanitizeMergedSettingsForSync', () => {
         expect(merged.gtd?.focusTaskLimit).toBe(5);
     });
 
-    it('syncs the Focus sort with the GTD group and keeps the local one for an unknown value (#1302)', () => {
+    it('syncs the Focus sort with the GTD group, keeps a sort from a newer app exactly as synced, and repairs only a non-text value (#1302, #1702)', () => {
         const local: Settings = stamp({ gtd: { focusSortBy: 'due' } }, 'gtd', OLDER);
         const incoming: Settings = stamp({ gtd: { focusSortBy: 'created-desc' } }, 'gtd', NEWER);
         expect(mergeSettingsForSync(local, incoming).gtd?.focusSortBy).toBe('created-desc');
 
-        const sanitized = sanitizeMergedSettingsForSync({ gtd: { focusSortBy: 'shuffle' as 'due' } }, local);
-        expect(sanitized.gtd?.focusSortBy).toBe('due');
+        const newer: Settings = stamp({ gtd: { focusSortBy: 'shuffle' as 'due' } }, 'gtd', NEWER);
+        const logs: LogPayload[] = [];
+        setLogger((payload) => { logs.push(payload); });
+        try {
+            const kept = mergeSettingsForSync(local, newer);
+            expect(kept.gtd?.focusSortBy).toBe('shuffle');
+            expect(mergeSettingsForSync(kept, newer).gtd?.focusSortBy).toBe('shuffle');
+        } finally {
+            setLogger(consoleLogger);
+        }
+        expect(logs.filter((entry) => entry.message === 'Sync kept a Focus sort that this app version does not know').map((entry) => entry.context))
+            .toEqual([expect.objectContaining({ releaseCheck: 'v1.4.1/focus-sort-kept' })]);
+        expect(sanitizeMergedSettingsForSync({ gtd: { focusSortBy: 'shuffle' as 'due' } }, local).gtd?.focusSortBy).toBe('shuffle');
+        expect(sanitizeMergedSettingsForSync({ gtd: { focusSortBy: 7 as unknown as 'due' } }, local).gtd?.focusSortBy).toBe('due');
     });
 
     it('keeps the local Focus sort when a newer GTD change comes from a device that does not know it (#1302)', () => {

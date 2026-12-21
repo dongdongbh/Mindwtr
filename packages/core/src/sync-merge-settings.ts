@@ -949,7 +949,15 @@ export const sanitizeMergedSettingsForSync = (
             }
         }
 
-        if (next.gtd.focusSortBy !== undefined && !FOCUS_SORT_OPTIONS.includes(next.gtd.focusSortBy as SortField)) {
+        if (typeof next.gtd.focusSortBy === 'string' && !FOCUS_SORT_OPTIONS.includes(next.gtd.focusSortBy as SortField)
+            && next.gtd.focusSortBy !== localSettings.gtd?.focusSortBy) {
+            logInfo('Sync kept a Focus sort that this app version does not know', {
+                scope: 'sync',
+                context: { releaseCheck: 'v1.4.1/focus-sort-kept' },
+            });
+        }
+
+        if (next.gtd.focusSortBy !== undefined && typeof next.gtd.focusSortBy !== 'string') {
             next.gtd = {
                 ...next.gtd,
                 focusSortBy: localSettings.gtd?.focusSortBy,

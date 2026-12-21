@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { noteSyncBackendActivated } from './sync-activation-history';
 
-import type { AppData, Attachment, Project, Task } from './types';
+import type { AppData, Attachment, Project, SortField, Task } from './types';
+import { normalizeFocusSortBy } from './focus-controls';
+import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
 import type {
     SyncBackendIO,
     SyncRunNotifier,
@@ -659,6 +661,41 @@ describe('runSharedSyncCycle', () => {
         expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-waiting')?.waitingSince).toBe('2026-12-01T09:00:00.000Z');
         expect(deviceB.harness.persisted.tasks.find((copy) => copy.id === 't-other')?.title).toBe('Call the bank today');
         expect(deviceB.harness.persisted.settings.gtd?.focusSortBy).toBe('due');
+    });
+
+    it.each(['due', 'start'] as const)('keeps a Focus sort from a newer app exactly as synced against a local %s sort, and both devices settle within 2 rounds (#1702)', async (ownSort) => {
+        const futureSort = 'byMoonPhase' as SortField;
+        const asNewerApp = async <T>(work: () => Promise<T>): Promise<T> => {
+            (FOCUS_SORT_OPTIONS as SortField[]).push(futureSort);
+            try { return await work(); } finally { (FOCUS_SORT_OPTIONS as SortField[]).pop(); }
+        };
+        const newer = createHarness({
+            local: createData([], { gtd: { focusSortBy: futureSort }, syncPreferencesUpdatedAt: { gtd: '2026-12-20T10:00:00.000Z' } }),
+            remote: createData([]),
+            backend: 'webdav',
+        });
+        const current = createHarness({
+            local: createData([], { gtd: { focusSortBy: ownSort }, syncPreferencesUpdatedAt: { gtd: '2026-12-19T10:00:00.000Z' } }),
+            remote: createData([]),
+            backend: 'webdav',
+        });
+        expect((await current.run()).success).toBe(true);
+        newer.harness.remote = cloneAppData(current.harness.remote as AppData);
+        expect((await asNewerApp(newer.run)).success).toBe(true);
+        const uploads = () => [newer.io.writeRemote.mock.calls.length, current.io.writeRemote.mock.calls.length];
+        const settled: number[][] = [];
+        for (let round = 0; round < 4; round += 1) {
+            current.harness.remote = cloneAppData(newer.harness.remote as AppData);
+            expect((await current.run()).success).toBe(true);
+            newer.harness.remote = cloneAppData(current.harness.remote as AppData);
+            expect((await asNewerApp(newer.run)).success).toBe(true);
+            settled.push(uploads());
+        }
+        expect(settled[1]).toEqual(settled[3]);
+        expect(newer.harness.remote?.settings.gtd?.focusSortBy).toBe(futureSort);
+        expect(current.harness.persisted.settings.gtd?.focusSortBy).toBe(futureSort);
+        expect(newer.harness.persisted.settings.gtd?.focusSortBy).toBe(futureSort);
+        expect(normalizeFocusSortBy(current.harness.persisted.settings.gtd?.focusSortBy)).toBe('default');
     });
 
     describe('settles against a 1.4.0 app that does not know a newer GTD setting', () => {
