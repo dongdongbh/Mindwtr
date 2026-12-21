@@ -1,4 +1,5 @@
 import { AppData, StorageAdapter, StorageConflictError, taskEditValuesEqual, withWebStorageLock, readPomodoroCreditReceipts } from '@mindwtr/core';
+import { logInfo } from './app-log';
 import { reportError } from './report-error';
 
 const DATA_KEY = 'mindwtr-data';
@@ -8,10 +9,17 @@ const STORE_NAME = 'app-data';
 
 const emptyData = (): AppData => ({ tasks: [], projects: [], sections: [], areas: [], settings: {} });
 
+const CORRUPT_DATA_MESSAGE = 'Data appears corrupted. Please restore from backup.';
+
 const parseData = (jsonValue: string): AppData => {
-    const data = JSON.parse(jsonValue) as AppData;
-    if (!Array.isArray(data.tasks) || !Array.isArray(data.projects)) {
-        throw new Error('Invalid data format');
+    let data: AppData;
+    try {
+        data = JSON.parse(jsonValue) as AppData;
+    } catch {
+        throw new Error(CORRUPT_DATA_MESSAGE);
+    }
+    if (!Array.isArray(data?.tasks) || !Array.isArray(data?.projects)) {
+        throw new Error(CORRUPT_DATA_MESSAGE);
     }
     data.areas = Array.isArray(data.areas) ? data.areas : [];
     data.sections = Array.isArray(data.sections) ? data.sections : [];
@@ -30,7 +38,6 @@ const openDatabase = (): Promise<IDBDatabase> => new Promise((resolve, reject) =
     };
 });
 
-// Read, compare and write in one transaction, even in browsers without Web Locks.
 const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> => {
     if (typeof window === 'undefined') return emptyData();
     const apply = (raw: string | undefined | null): AppData => {
@@ -62,8 +69,6 @@ const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> 
                         current = apply(raw);
                         if (!next) return;
                         const serialized = JSON.stringify(next);
-                        // Keep small libraries compatible with existing browser clients.
-                        // After the first quota overflow, IndexedDB stays authoritative.
                         if (!indexed) {
                             try {
                                 localStorage.setItem(DATA_KEY, serialized);
@@ -82,8 +87,14 @@ const accessData = async (next?: AppData, expected?: AppData): Promise<AppData> 
                 tx.oncomplete = () => resolve(current);
                 tx.onabort = () => reject(tx.error ?? new Error('Browser storage transaction aborted'));
             });
-            // Never remove a legacy copy before commit or if another tab changed it.
-            if (migrated !== null && localStorage.getItem(DATA_KEY) === migrated) localStorage.removeItem(DATA_KEY);
+            if (migrated !== null) {
+                if (localStorage.getItem(DATA_KEY) === migrated) localStorage.removeItem(DATA_KEY);
+                void logInfo('Browser library moved to IndexedDB after browser storage filled up', {
+                    scope: 'storage',
+                    force: true,
+                    extra: { releaseCheck: 'v1.4.1/web-indexeddb-overflow' },
+                });
+            }
             return result;
         } finally {
             db.close();

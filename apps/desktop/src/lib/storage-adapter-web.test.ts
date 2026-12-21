@@ -105,7 +105,7 @@ describe('browser credit writes', () => {
     it('keeps corrupt legacy data for recovery', async () => {
         localStorage.setItem('mindwtr-data', '{invalid');
 
-        await expect(webStorage.getData()).rejects.toThrow();
+        await expect(webStorage.getData()).rejects.toThrow('Data appears corrupted. Please restore from backup.');
         expect(localStorage.getItem('mindwtr-data')).toBe('{invalid');
     });
 
