@@ -1,3 +1,4 @@
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageConflictError, type AppData } from '@mindwtr/core';
 import { webStorage } from './storage-adapter-web';
@@ -13,6 +14,7 @@ const credited = (data: AppData): AppData => ({ ...data, tasks: [{ ...data.tasks
 
 describe('browser credit writes', () => {
     beforeEach(() => {
+        vi.stubGlobal('indexedDB', new IDBFactory());
         localStorage.clear();
         const tails = new Map<string, Promise<unknown>>();
         vi.stubGlobal('navigator', { locks: { request: vi.fn((name: string, operation: () => unknown) => {
@@ -21,7 +23,7 @@ describe('browser credit writes', () => {
             return pending;
         }) } });
     });
-    afterEach(() => { vi.unstubAllGlobals(); });
+    afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
     it('rejects an ordinary stale save queued during a conditional credit', async () => {
         await webStorage.saveData(initial());
@@ -46,7 +48,7 @@ describe('browser credit writes', () => {
         await ready;
         const ordinary = webStorage.saveData({ ...expected, tasks: [{ ...expected.tasks[0], title: 'External edit' }] });
         const credit = webStorage.saveDataIfUnchanged!(credited(expected), expected);
-        expect(JSON.parse(localStorage.getItem('mindwtr-data')!).tasks[0].title).toBe('Original');
+        expect(navigator.locks.request).toHaveBeenCalledTimes(5);
         release();
         await held;
         await ordinary;
@@ -66,5 +68,40 @@ describe('browser credit writes', () => {
         localStorage.setItem('mindwtr-data', JSON.stringify({ tasks: [], projects: [] }));
         const loaded = await webStorage.getData();
         await expect(webStorage.saveData({ ...loaded, settings: {} })).resolves.toBeUndefined();
+    });
+    it('stores data larger than localStorage allows and reads it back', async () => {
+        const data = initial();
+        data.settings = { largeValue: 'x'.repeat(9_000_000) } as AppData['settings'];
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota exceeded'); });
+
+        await webStorage.saveData(data);
+
+        expect(localStorage.getItem('mindwtr-data')).toBeNull();
+        expect(await webStorage.getData()).toEqual(data);
+    });
+
+    it('migrates legacy browser data before removing the old copy', async () => {
+        const data = initial();
+        data.settings = { theme: 'dark' } as AppData['settings'];
+        localStorage.setItem('mindwtr-data', JSON.stringify(data));
+
+        expect(await webStorage.getData()).toEqual(data);
+        expect(localStorage.getItem('mindwtr-data')).toBeNull();
+        expect(await webStorage.getData()).toEqual(data);
+    });
+
+    it('keeps corrupt legacy data for recovery', async () => {
+        localStorage.setItem('mindwtr-data', '{invalid');
+
+        await expect(webStorage.getData()).rejects.toThrow();
+        expect(localStorage.getItem('mindwtr-data')).toBe('{invalid');
+    });
+
+    it('retains the source if migration fails', async () => {
+        const raw = JSON.stringify(initial());
+        localStorage.setItem('mindwtr-data', raw);
+        vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => { throw new Error('quota'); });
+        await expect(webStorage.getData()).rejects.toThrow('quota');
+        expect(localStorage.getItem('mindwtr-data')).toBe(raw);
     });
 });
