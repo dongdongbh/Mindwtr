@@ -18,7 +18,7 @@ import {
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { shallow, useTaskStore, TaskPriority, TimeEstimateFilterValue, TIME_ESTIMATE_FILTER_OPTIONS, buildFocusPools, compareProjectsByOrder, planFocusFilterCriterionRemoval, formatFocusTaskLimitText,
-    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, FOCUS_MATRIX_PRIORITY_BY_QUADRANT, getFocusMatrixQuadrant, type FocusMatrixQuadrant, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
+    getFocusHiddenByAreaLabel, logInfo, getFocusStarBlockedText, formatTimeEstimateFilterLabel, generateUUID, getUsedTaskTokens, deriveFocusTaskLists, mergeFocusMatrixLists, buildFocusMatrixGroups, FOCUS_MATRIX_QUADRANTS, FOCUS_MATRIX_PRIORITY_BY_QUADRANT, getFocusMatrixQuadrant, type FocusMatrixQuadrant, getProjectDeadlineBoostLabel, getTaskMetadataFilterVisibility, isTaskFutureFocusCandidate, markSavedFilterDeleted, planFocusFilterMove, normalizeFocusTaskLimit, collectBulkTaskTokens, resolveFeatureFlags, resolveTaskPerspectiveForFeatures, safeFormatDate, safeParseDate, safeParseDueDate, selectFocusSavedFilters, isDueForReview, normalizeFocusSortBy, shouldShowTaskForStart, splitTodayTasksByStartTime, holdsOverdueOrDueTodayWork, translateWithFallback, tFallback, updateSettingsFromLatest } from '@mindwtr/core';
 import { DEFAULT_FOCUS_SORT_BY, getFocusUpcomingSectionTitle } from '@mindwtr/core';
 import type { BulkOrganizeTaskUpdateInput, FocusFilterMoveDirection, MultiValueFilterMatchMode, RangeSelectionOptions, SavedFilter, SortField, Task, TaskEnergyLevel, TaskStatus } from '@mindwtr/core';
 import { useTaskFilterSelections } from '@mindwtr/core/task-filter-selections';
@@ -967,9 +967,21 @@ export function AgendaView() {
         void localDayKey;
         return splitTodayTasksByStartTime(sections.schedule, new Date());
     }, [futureStartTick, localDayKey, sections.schedule]);
+    const [overdueCollapsed, setOverdueCollapsed] = useState(false);
+    const overdueIds = useMemo(() => {
+        const midnight = new Date().setHours(0, 0, 0, 0);
+        return new Set(todayTaskGroups.ready.filter((task) =>
+            (safeParseDueDate(task.dueDate)?.getTime() ?? Infinity) < midnight).map((task) => task.id));
+    }, [todayTaskGroups.ready]);
+    useEffect(() => {
+        if (highlightTaskId && overdueIds.has(highlightTaskId)) setOverdueCollapsed(false);
+    }, [highlightTaskId, overdueIds]);
+    const visibleReady = useMemo(() => overdueCollapsed
+        ? todayTaskGroups.ready.filter((task) => !overdueIds.has(task.id))
+        : todayTaskGroups.ready, [overdueCollapsed, overdueIds, todayTaskGroups.ready]);
     const orderedTodayTasks = useMemo(() => (
-        [...todayTaskGroups.ready, ...todayTaskGroups.laterToday]
-    ), [todayTaskGroups]);
+        [...visibleReady, ...todayTaskGroups.laterToday]
+    ), [visibleReady, todayTaskGroups.laterToday]);
     const setCollapsedGroups = useCallback<SetFocusCollapsedGroups>((updater) => {
         setPersistedViewState((current) => ({
             ...current,
@@ -1247,7 +1259,8 @@ export function AgendaView() {
     const pomodoroTasks = (() => {
         const ordered = [
             ...focusedTasks,
-            ...orderedTodayTasks,
+            ...todayTaskGroups.ready,
+            ...todayTaskGroups.laterToday,
             ...sections.nextActions,
             ...sections.reviewDue,
         ];
@@ -1720,10 +1733,21 @@ export function AgendaView() {
                         onToggle={() => toggleSection('schedule')}
                         controlsId="agenda-section-schedule"
                     >
-                        {todayTaskGroups.ready.length > 0 && (
+                        {overdueIds.size > 0 && (
+                            <button
+                                type="button"
+                                aria-expanded={!overdueCollapsed}
+                                onClick={() => setOverdueCollapsed((collapsed) => !collapsed)}
+                                className="flex items-center gap-2 rounded px-1 text-sm font-medium text-destructive hover:underline"
+                            >
+                                <span aria-hidden="true">{overdueCollapsed ? '+' : '-'}</span>
+                                {t('agenda.overdue')} ({overdueIds.size})
+                            </button>
+                        )}
+                        {visibleReady.length > 0 && (
                             <AgendaTaskList
                                 recentlyCompleted={recentlyCompletedById}
-                                tasks={todayTaskGroups.ready}
+                                tasks={visibleReady}
                                 buildFocusToggle={buildFocusToggle}
                                 getAppearsAtLabel={getScheduleAppearsAtLabel}
                                 showListDetails={showListDetails}
@@ -1734,7 +1758,7 @@ export function AgendaView() {
                             />
                         )}
                         {todayTaskGroups.laterToday.length > 0 && (
-                            <div className={cn(todayTaskGroups.ready.length > 0 && 'mt-4 border-t border-border/40 pt-3')}>
+                            <div className={cn(visibleReady.length > 0 && 'mt-4 border-t border-border/40 pt-3')}>
                                 <h4 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">
                                     {resolveText('agenda.laterToday', 'Later today')}
                                 </h4>

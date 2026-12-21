@@ -402,6 +402,24 @@ describe('AgendaView', () => {
         expect(sectionClassName).not.toContain('dark:to-amber');
     });
 
+    it('folds overdue tasks without hiding tasks due today', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(nowIso));
+        setAgendaTasks([
+            makeAgendaTask('past', 'Past task', { dueDate: '2026-02-20' }),
+            makeAgendaTask('due', 'Due today task', { dueDate: '2026-02-28' }),
+        ]);
+        const { getByRole, getByText, queryByText } = renderAgenda();
+        const toggle = getByRole('button', { name: /Overdue.*1/ });
+        expect(getByText('Past task')).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(queryByText('Past task')).not.toBeInTheDocument();
+        expect(getByText('Due today task')).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(getByText('Past task')).toBeInTheDocument();
+    });
+
     it('keeps Today and Review Due open on Focus only while they hold overdue or due-today work (#1302)', () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date(nowIso));
