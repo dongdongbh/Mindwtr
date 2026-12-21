@@ -108,6 +108,7 @@ class EditorRowsTest {
 
     @Test fun rowSemanticsIncludesOverdueOnlyForDangerTone() {
         assertEquals("Status, Next", rowSemantics("Status", RowValue("Next", "value"), "Overdue"))
+        assertEquals("Status: Inbox", statusRowSemantics("Status", RowValue("Inbox", "value")))
         assertEquals("Energy, None", rowSemantics("Energy", RowValue("None", "placeholder"), "Overdue"))
         assertEquals("Due, Jan 2, 2020, Overdue", rowSemantics("Due", RowValue("Jan 2, 2020", "danger"), "Overdue"))
         assertEquals("Due, Jan 2, 2020", rowSemantics("Due", RowValue("Jan 2, 2020", "danger"), ""))

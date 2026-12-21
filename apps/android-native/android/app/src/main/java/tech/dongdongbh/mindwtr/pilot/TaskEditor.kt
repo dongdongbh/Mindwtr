@@ -205,6 +205,8 @@ internal fun rowGroups(fields: List<String>, isRow: (String) -> Boolean): List<P
 internal fun rowSemantics(label: String, value: RowValue, overdue: String): String =
     if (value.tone == "danger" && overdue.isNotEmpty()) "$label, ${value.text}, $overdue" else "$label, ${value.text}"
 
+internal fun statusRowSemantics(label: String, value: RowValue): String = "$label: ${value.text}"
+
 internal fun rowStacks(fontScale: Float): Boolean = fontScale >= 1.6f
 
 
@@ -1853,7 +1855,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
         }
     }
     val valueWeight = if (value.tone == "danger") 600 else 400
-    val semanticsText = rowSemantics(label, value, t("agenda.overdue"))
+    val semanticsText = if (id == "status") statusRowSemantics(label, value) else rowSemantics(label, value, t("agenda.overdue"))
 
     val rowSurface = @Composable { rowModifier: Modifier ->
         Box(rowModifier.heightIn(min = 48.dp)
@@ -1867,7 +1869,14 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
             }
             .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.CenterStart) {
-            if (stacked) {
+            if (id == "status") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    valueIcon?.invoke()
+                    Text(value.text, style = rnText(14, valueWeight), color = valueColor,
+                        maxLines = if (stacked) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Icon(trailingIcon, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                }
+            } else if (stacked) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))

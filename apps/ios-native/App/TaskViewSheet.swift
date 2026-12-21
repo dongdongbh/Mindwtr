@@ -5174,7 +5174,15 @@ private struct TaskEditorRowContent: View {
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if field == "status" {
+                HStack(spacing: 6) {
+                    valueBadge
+                    Text(value.text).rnFont(14).foregroundStyle(valueColor)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
+                    chevron
+                }
+            } else if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         leadingIcon.foregroundStyle(palette.secondary)

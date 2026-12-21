@@ -45926,7 +45926,7 @@ extension FoundationUITests {
         if !status.isHittable, scroll.exists { revealPagedElement(app, status, in: scroll) }
         boardEnabled(status)
         XCTAssertEqual(status.value as? String, "Inbox")
-        XCTAssertGreaterThanOrEqual(status.frame.height, 56, "Stacked accessibility status row must grow vertically")
+        XCTAssertGreaterThanOrEqual(status.frame.height, 44, "The merged status control keeps a 44 pt target at accessibility sizes")
         let destination = app.buttons["task-editor-destination"]
         if !destination.isHittable, scroll.exists { revealPagedElement(app, destination, in: scroll) }
         boardEnabled(destination)
