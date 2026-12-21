@@ -443,6 +443,8 @@ export const trOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Bağlamlar',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'Etiketler',
+        'taskEdit.contextsAndTags': 'Bağlamlar ve etiketler',
+        'taskEdit.addContextsOrTags': 'Bağlam veya etiket ekle',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'Zaman Tahmini',
         'taskEdit.timeSpentLabel': 'Harcanan Zaman',

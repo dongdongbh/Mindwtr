@@ -438,6 +438,8 @@ export const hiOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'संदर्भ',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'टैग',
+        'taskEdit.contextsAndTags': 'संदर्भ और टैग',
+        'taskEdit.addContextsOrTags': 'संदर्भ या टैग जोड़ें',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'समय का अनुमान',
         'taskEdit.timeSpentLabel': 'बिताया गया समय',

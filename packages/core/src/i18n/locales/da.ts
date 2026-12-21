@@ -595,6 +595,8 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.contextsLabel': 'Kontekster',
     'taskEdit.contextsPlaceholder': '@home, @work',
     'taskEdit.tagsLabel': 'Tags',
+    'taskEdit.contextsAndTags': 'Kontekster og tags',
+    'taskEdit.addContextsOrTags': 'Tilføj kontekster eller tags',
     'taskEdit.tagsPlaceholder': '#urgent, #idea',
     'taskEdit.timeEstimateLabel': 'Tidsvurdering',
     'taskEdit.timeSpentLabel': 'Tid brugt',

@@ -591,6 +591,8 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.contextsLabel': 'Konteks',
     'taskEdit.contextsPlaceholder': '@home, @work',
     'taskEdit.tagsLabel': 'Tag',
+    'taskEdit.contextsAndTags': 'Konteks dan tag',
+    'taskEdit.addContextsOrTags': 'Tambahkan konteks atau tag',
     'taskEdit.tagsPlaceholder': '#urgent, #idea',
     'taskEdit.timeEstimateLabel': 'Perkiraan Waktu',
     'taskEdit.timeSpentLabel': 'Waktu Terpakai',

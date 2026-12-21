@@ -161,8 +161,20 @@ const appendTitle = async (digits, expected) => typeInto(field(await device.toTo
 const contextsField = async () => {
     await hideKeyboard();
     let nodes = await screen();
-    for (let step = 0; step < 4 && !tagged(nodes, 'editor-contexts'); step += 1) nodes = await device.swipe(nodes, 'down');
-    return tagged(nodes, 'editor-contexts') ?? fail('no Contexts field on screen');
+    if (!tagged(nodes, 'editor-contexts')) {
+        nodes = await device.toTop();
+        nodes = await tapExpecting(tagged(nodes, 'task-chip-add') ?? fail('no + chip in the task screen\'s top block'),
+            (current) => Boolean(tagged(current, 'editor-contexts')), 'the contexts and tags sheet');
+    }
+    return tagged(nodes, 'editor-contexts') ?? fail('no Contexts field in the contexts and tags sheet');
+};
+
+const closeTokenSheet = async () => {
+    await hideKeyboard();
+    const nodes = await screen();
+    if (!tagged(nodes, 'editor-sheet-tokens')) return nodes;
+    return tapExpecting(tagged(nodes, 'editor-sheet-done') ?? fail('no Done in the contexts and tags sheet'),
+        (current) => !tagged(current, 'editor-sheet-tokens') && Boolean(tagged(current, 'task-screen')), 'the contexts and tags sheet to close');
 };
 
 const saveTookEffect = (nodes) => !inEditor(nodes) || button(nodes, 'Save')?.enabled === 'false'
@@ -244,6 +256,7 @@ try {
     const titleA = `${captured}7`;
     await appendTitle('7', titleA);
     await typeInto(await contextsField(), context, context);
+    await closeTokenSheet();
     await save();
     await inbox();
     row = expectStored({
@@ -364,7 +377,7 @@ try {
         (current) => tagged(current, 'editor-contexts')?.text === `${stored0}, `, 'the suggestion in the field');
     const second = `79${run.slice(0, 6)}`;
     await typeInto(await contextsField(), second, `${stored0}, ${second}`);
-    await hideKeyboard();
+    await closeTokenSheet();
     const { label: dateOnlyLabel } = await pickDueDay(16);
 
     await tapDescribed(`Change time Due Date`, (current) => button(current, 'OK') && !datePicker(current), 'the time picker');

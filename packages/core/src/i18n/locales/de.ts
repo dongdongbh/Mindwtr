@@ -491,6 +491,8 @@ export const deOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Kontexte',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'Schlagwörter',
+        'taskEdit.contextsAndTags': 'Kontexte und Schlagwörter',
+        'taskEdit.addContextsOrTags': 'Kontexte oder Schlagwörter hinzufügen',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'Zeiteinschätzung',
         'taskEdit.timeSpentLabel': 'Aufgewendete Zeit',

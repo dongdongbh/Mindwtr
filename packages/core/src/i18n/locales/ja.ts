@@ -613,6 +613,8 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'コンテキスト',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'タグ',
+        'taskEdit.contextsAndTags': 'コンテキストとタグ',
+        'taskEdit.addContextsOrTags': 'コンテキストまたはタグを追加',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': '所要時間の見積もり',
         'taskEdit.timeSpentLabel': '実際にかかった時間',

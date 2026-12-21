@@ -646,6 +646,8 @@ export const zhHans: Record<string, string> = {
         'taskEdit.contextsLabel': '情境',
         'taskEdit.contextsPlaceholder': '@家庭, @工作',
         'taskEdit.tagsLabel': '标签',
+        'taskEdit.contextsAndTags': '情境和标签',
+        'taskEdit.addContextsOrTags': '添加情境或标签',
         'taskEdit.tagsPlaceholder': '#紧急, #想法',
         'taskEdit.timeEstimateLabel': '时间预估',
         'taskEdit.timeSpentLabel': '已用时间',

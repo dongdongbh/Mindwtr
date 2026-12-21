@@ -437,6 +437,8 @@ export const arOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'السياقات',
         'taskEdit.contextsPlaceholder': '@home، @work',
         'taskEdit.tagsLabel': 'العلامات',
+        'taskEdit.contextsAndTags': 'السياقات والعلامات',
+        'taskEdit.addContextsOrTags': 'إضافة سياقات أو علامات',
         'taskEdit.tagsPlaceholder': '#urgent، #idea',
         'taskEdit.timeEstimateLabel': 'تقدير الوقت',
         'taskEdit.timeSpentLabel': 'الوقت المستغرق',

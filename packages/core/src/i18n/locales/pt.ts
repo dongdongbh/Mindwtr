@@ -428,6 +428,8 @@ export const ptOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Contextos',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'Etiquetas',
+        'taskEdit.contextsAndTags': 'Contextos e etiquetas',
+        'taskEdit.addContextsOrTags': 'Adicionar contextos ou etiquetas',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'Estimativa de tempo',
         'taskEdit.timeSpentLabel': 'Tempo gasto',

@@ -609,6 +609,8 @@ export const en: Record<string, string> = {
         'taskEdit.contextsLabel': 'Contexts',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'Tags',
+        'taskEdit.contextsAndTags': 'Contexts and tags',
+        'taskEdit.addContextsOrTags': 'Add contexts or tags',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'Time Estimate',
         'taskEdit.timeSpentLabel': 'Time Spent',

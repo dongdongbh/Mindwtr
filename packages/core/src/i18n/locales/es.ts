@@ -583,6 +583,8 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.contextsLabel': "Contextos",
 'taskEdit.contextsPlaceholder': "@home, @work",
 'taskEdit.tagsLabel': "Etiquetas",
+'taskEdit.contextsAndTags': "Contextos y etiquetas",
+'taskEdit.addContextsOrTags': "Añadir contextos o etiquetas",
 'taskEdit.tagsPlaceholder': "#urgent, #idea",
 'taskEdit.timeEstimateLabel': "Tiempo estimado",
 'taskEdit.timeSpentLabel': "Tiempo dedicado",

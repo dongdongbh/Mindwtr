@@ -610,6 +610,8 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'زمینه‌ها',
         'taskEdit.contextsPlaceholder': '@home، @work',
         'taskEdit.tagsLabel': 'برچسب‌ها',
+        'taskEdit.contextsAndTags': 'زمینه‌ها و برچسب‌ها',
+        'taskEdit.addContextsOrTags': 'افزودن زمینه یا برچسب',
         'taskEdit.tagsPlaceholder': '#urgent، #idea',
         'taskEdit.timeEstimateLabel': 'برآورد زمان',
         'taskEdit.timeSpentLabel': 'زمان صرف‌شده',

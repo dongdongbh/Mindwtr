@@ -591,6 +591,8 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.contextsLabel': 'Kontextusok',
     'taskEdit.contextsPlaceholder': '@home, @work',
     'taskEdit.tagsLabel': 'Címkék',
+    'taskEdit.contextsAndTags': 'Kontextusok és címkék',
+    'taskEdit.addContextsOrTags': 'Kontextusok vagy címkék hozzáadása',
     'taskEdit.tagsPlaceholder': '#urgent, #idea',
     'taskEdit.timeEstimateLabel': 'Időbecslés',
     'taskEdit.timeSpentLabel': 'Eltöltött idő',

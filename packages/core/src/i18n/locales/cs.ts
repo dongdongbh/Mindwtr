@@ -524,6 +524,8 @@ export const csOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Kontexty',
         'taskEdit.contextsPlaceholder': '@doma, @práce',
         'taskEdit.tagsLabel': 'Štítky',
+        'taskEdit.contextsAndTags': 'Kontexty a štítky',
+        'taskEdit.addContextsOrTags': 'Přidat kontexty nebo štítky',
         'taskEdit.tagsPlaceholder': '#urgentní, #nápad',
         'taskEdit.timeEstimateLabel': 'Odhad času',
         'taskEdit.timeSpentLabel': 'Strávený čas',

@@ -534,6 +534,8 @@ export const viOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Ngữ cảnh',
         'taskEdit.contextsPlaceholder': '@nhà, @công việc',
         'taskEdit.tagsLabel': 'Thẻ',
+        'taskEdit.contextsAndTags': 'Ngữ cảnh và thẻ',
+        'taskEdit.addContextsOrTags': 'Thêm ngữ cảnh hoặc thẻ',
         'taskEdit.tagsPlaceholder': '#khẩn cấp, #ý tưởng',
         'taskEdit.timeEstimateLabel': 'Ước tính thời gian',
         'taskEdit.timeSpentLabel': 'Thời gian đã dành',

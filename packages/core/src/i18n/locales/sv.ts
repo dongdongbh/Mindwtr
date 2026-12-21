@@ -610,6 +610,8 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Kontexter',
         'taskEdit.contextsPlaceholder': '@hemma, @jobbet',
         'taskEdit.tagsLabel': 'Taggar',
+        'taskEdit.contextsAndTags': 'Kontexter och taggar',
+        'taskEdit.addContextsOrTags': 'Lägg till kontexter eller taggar',
         'taskEdit.tagsPlaceholder': '#brådskande, #idé',
         'taskEdit.timeEstimateLabel': 'Tidsuppskattning',
         'taskEdit.timeSpentLabel': 'Nedlagd tid',

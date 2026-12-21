@@ -606,6 +606,8 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.contextsLabel": "Контексти",
     "taskEdit.contextsPlaceholder": "@дім, @робота",
     "taskEdit.tagsLabel": "Теги",
+    "taskEdit.contextsAndTags": "Контексти й теги",
+    "taskEdit.addContextsOrTags": "Додати контексти або теги",
     "taskEdit.tagsPlaceholder": "#терміново, #ідея",
     "taskEdit.timeEstimateLabel": "Оцінка часу",
     "taskEdit.timeSpentLabel": "Витрачений час",

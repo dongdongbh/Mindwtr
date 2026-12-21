@@ -681,6 +681,8 @@ export const itOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Contesti',
         'taskEdit.contextsPlaceholder': '@casa, @lavoro',
         'taskEdit.tagsLabel': 'Tag',
+        'taskEdit.contextsAndTags': 'Contesti e tag',
+        'taskEdit.addContextsOrTags': 'Aggiungi contesti o tag',
         'taskEdit.tagsPlaceholder': '#urgente, #idea',
         'taskEdit.timeEstimateLabel': 'Tempo stimato',
         'taskEdit.timeSpentLabel': 'Tempo impiegato',

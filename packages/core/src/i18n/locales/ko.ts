@@ -584,6 +584,8 @@ export const koOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': '상황',
         'taskEdit.contextsPlaceholder': '@집, @회사',
         'taskEdit.tagsLabel': '태그',
+        'taskEdit.contextsAndTags': '상황 및 태그',
+        'taskEdit.addContextsOrTags': '상황 또는 태그 추가',
         'taskEdit.tagsPlaceholder': '#긴급, #아이디어',
         'taskEdit.timeEstimateLabel': '예상 시간',
         'taskEdit.timeSpentLabel': '소요 시간',

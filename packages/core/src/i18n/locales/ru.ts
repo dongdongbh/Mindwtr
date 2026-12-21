@@ -434,6 +434,8 @@ export const ruOverrides: Record<string, string> = {
         'taskEdit.contextsLabel': 'Контексты',
         'taskEdit.contextsPlaceholder': '@home, @work',
         'taskEdit.tagsLabel': 'Теги',
+        'taskEdit.contextsAndTags': 'Контексты и теги',
+        'taskEdit.addContextsOrTags': 'Добавить контексты или теги',
         'taskEdit.tagsPlaceholder': '#urgent, #idea',
         'taskEdit.timeEstimateLabel': 'Оценка времени',
         'taskEdit.timeSpentLabel': 'Затраченное время',
