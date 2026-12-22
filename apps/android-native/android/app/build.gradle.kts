@@ -102,6 +102,9 @@ android {
             buildConfigField("boolean", "RN_STORAGE", "true")
             buildConfigField("String", "ANALYTICS_HEARTBEAT_URL", quoted(rnHeartbeatUrl))
             buildConfigField("boolean", "DONATION_PROMPT", rnDonationPrompt.toString())
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             launcherIdentity()
         }
 
@@ -119,9 +122,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
 
             buildConfigField("boolean", "RN_STORAGE", "false")
-            isMinifyEnabled = true
             isProfileable = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             buildConfigField("String", "ANALYTICS_HEARTBEAT_URL", "\"\"")
             buildConfigField("boolean", "DONATION_PROMPT", "false")
             launcherIdentity()
@@ -132,6 +133,7 @@ android {
             initWith(getByName("benchmark"))
             isDebuggable = true
             isMinifyEnabled = false
+            isShrinkResources = false
             launcherIdentity()
         }
 
