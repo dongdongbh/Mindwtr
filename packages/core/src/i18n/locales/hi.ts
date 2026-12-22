@@ -1568,7 +1568,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.aiConsentAgree': 'सहमत',
         'settings.on': 'पर',
         'settings.off': 'बंद',
-        'settings.visible': 'दिखाया गया है',
+        'settings.visible': 'दिखाया गया',
         'settings.hidden': 'छिपा हुआ',
         'settings.manage': 'प्रबंधित करें',
         'settings.sync': 'सिंक',

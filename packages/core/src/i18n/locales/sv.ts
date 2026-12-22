@@ -1966,7 +1966,7 @@ export const svOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Välj vilka fält som visas när du redigerar en uppgift, inklusive Prioritet och Tidsuppskattning.',
         'settings.taskEditorLayoutHint': 'Tryck för att växla ett fält. Dra handtaget för att ändra ordning. Dolda fält visas under "Mer" eller när de redan har innehåll.',
         'settings.taskEditorDefaultOpen': 'Öppna sektioner som standard',
-        'settings.taskEditorInHeader': 'I sidhuvudet',
+        'settings.taskEditorInHeader': 'Överst',
         'settings.weeklyReview': 'Veckogenomgång',
         'settings.weeklyReviewDesc': 'Få en påminnelse om veckogenomgången vid den tid du väljer.',
         'settings.weeklyReviewDay': 'Genomgångsdag',

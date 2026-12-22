@@ -1642,7 +1642,7 @@ export const viOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Chọn các trường xuất hiện khi chỉnh sửa nhiệm vụ, bao gồm Ưu tiên và Ước tính thời gian.',
         'settings.taskEditorLayoutHint': 'Nhấn để bật/tắt trường. Kéo tay cầm để sắp xếp lại. Các trường ẩn hiển thị trong "Thêm" hoặc khi đã có nội dung.',
         'settings.taskEditorDefaultOpen': 'Mở các phần theo mặc định',
-        'settings.taskEditorInHeader': 'Trong tiêu đề',
+        'settings.taskEditorInHeader': 'Trên cùng',
         'settings.weeklyReview': 'Xem lại hàng tuần',
         'settings.weeklyReviewDesc': 'Nhận nhắc nhở xem lại hàng tuần vào giờ đã chọn.',
         'settings.weeklyReviewDay': 'Ngày xem lại',

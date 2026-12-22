@@ -1560,7 +1560,7 @@ export const plOverrides: Record<string, string> = {
         'settings.on': 'NA',
         'settings.off': 'Wyłączony',
         'settings.visible': 'Pokazano',
-        'settings.hidden': 'Ukryty',
+        'settings.hidden': 'Ukryto',
         'settings.manage': 'Zarządzać',
         'settings.sync': 'Synchronizacja',
         'settings.syncDescription': 'Wybierz sposób synchronizacji danych w Mindwtr. Dropbox działa jednym kliknięciem w obsługiwanych wersjach, Plik korzysta z lokalnych folderów synchronizacji, a WebDAV i Self-Hosted obsługują własne magazyny.',
