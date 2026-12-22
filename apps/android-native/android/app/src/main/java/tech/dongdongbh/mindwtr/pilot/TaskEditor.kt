@@ -389,6 +389,10 @@ internal fun toggled(tokens: List<String>, token: String): List<String> = if (to
 internal fun addChipNamed(selected: Collection<List<String>>): Boolean = selected.all { it.isEmpty() }
 
 
+internal fun typedMatches(typed: String, shown: EditorSuggestions?): List<Pair<String, String>> =
+    shown?.matches?.takeIf { typed.isNotBlank() }.orEmpty()
+
+
 data class EditorSuggestions(val text: String, val draftValue: String, val matches: List<Pair<String, String>>, val quick: List<Triple<String, Boolean, String>>,
     val browse: List<TokenBrowseOption> = emptyList(), val draftTokens: List<String> = emptyList()) {
     companion object {
@@ -1052,7 +1056,8 @@ private fun TokenField(model: InboxViewModel, editor: TaskEditor, id: String, lo
                 }
             }
         }
-        if (shown != null && shown.matches.isNotEmpty()) SuggestionMenu(shown.matches, !locked) { pick(it) }
+        val matches = typedMatches(typed, shown)
+        if (matches.isNotEmpty()) SuggestionMenu(matches, !locked) { pick(it) }
         if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((token) in shown.quick) {

@@ -3591,6 +3591,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /TOKEN_SHEET -> TokenSheet\(/, 'the + chip opens search and suggestions in a bottom sheet (#1562)');
     assert.match(editorUi, /TokenInput\(typed, type, t\(/, 'the sheet\'s input holds only the word being typed; the chips above it show what is selected (#1562)');
     assert.match(editorUi, /val tokens = typedTokens\(typed, editor\.input\(id\), suggestions\[id\]\)/, 'the sheet\'s chips leave out the half-typed word (#1562)');
+    assert.match(editorUi, /val matches = typedMatches\(typed, shown\)\s+if \(matches\.isNotEmpty\(\)\) SuggestionMenu\(matches, !locked\) \{ pick\(it\) \}/, 'with nothing typed the sheet shows no matches, so a tap cannot swap the last chip for a similar token (#1562)');
     assert.match(editorUi, /val selected = tokenFields\.associateWith \{ typedTokens\(typed\(it\), editor\.input\(it\), suggestions\[it\]\) \}/, 'the top chips leave out the half-typed word too (#1562)');
     assert.match(editorUi, /var typedContexts by rememberSaveable\(editor\.id\) \{ mutableStateOf\(""\) \}\s+var typedTags by rememberSaveable\(editor\.id\) \{ mutableStateOf\(""\) \}/, 'the typed word survives rotation and process death (#1562)');
     assert.match(editorUi, /ModalBottomSheet\(onDismissRequest = finish,[\s\S]{0,1200}?clickable\(role = Role\.Button, onClick = finish\)/, 'Done or dismissing the sheet makes a half-typed word a token, as leaving the field does (#1562)');

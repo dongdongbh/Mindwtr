@@ -75,4 +75,12 @@ class TaskChipsTest {
         assertFalse(addChipNamed(listOf(listOf("@home"), emptyList())))
         assertFalse(addChipNamed(listOf(emptyList(), listOf("#idea"))))
     }
+
+    @Test fun anEmptyInputShowsNoMatchesForTheLastChip() {
+        val shown = EditorSuggestions("@a, @home", "@a, @home", listOf("@homework" to "@a, @homework"), emptyList())
+        assertEquals(emptyList<Pair<String, String>>(), typedMatches("", shown))
+        assertEquals(emptyList<Pair<String, String>>(), typedMatches("  ", shown))
+        assertEquals(listOf("@homework" to "@a, @homework"), typedMatches("home", shown))
+        assertEquals(emptyList<Pair<String, String>>(), typedMatches("home", null))
+    }
 }
