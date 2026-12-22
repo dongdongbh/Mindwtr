@@ -1287,6 +1287,20 @@ private fun ScheduleRow(model: InboxViewModel, editor: TaskEditor, id: String, o
     val spoken = rowSemantics(label, value, t("agenda.overdue"))
     val state = t(if (open) "markdown.collapse" else "markdown.expand")
     val color = when (value.tone) { "danger" -> c.danger; "placeholder" -> c.secondaryText; else -> c.text }
+    val stacked = rowStacks(LocalDensity.current.fontScale)
+    val heading = @Composable {
+        Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+        Text(label, style = rnText(14, if (open) 600 else 400), color = if (open) c.text else c.secondaryText)
+    }
+    val shown = @Composable { modifier: Modifier, arrangement: Arrangement.Horizontal ->
+        Row(modifier, horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
+            if (overdue) {
+                Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(value.text, style = rnText(14, if (overdue) 600 else 400), color = color, textAlign = if (stacked) TextAlign.Start else TextAlign.End)
+        }
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = toggle).clearAndSetSemantics {
         contentDescription = spoken
         stateDescription = state
@@ -1294,14 +1308,12 @@ private fun ScheduleRow(model: InboxViewModel, editor: TaskEditor, id: String, o
         testTag = "schedule-row-$id"
         onClick { toggle(); true }
     }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-        Text(label, style = rnText(14, if (open) 600 else 400), color = if (open) c.text else c.secondaryText)
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            if (overdue) {
-                Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(value.text, style = rnText(14, if (overdue) 600 else 400), color = color, textAlign = TextAlign.End)
+        if (stacked) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { heading() }
+            shown(Modifier, Arrangement.Start)
+        } else {
+            heading()
+            shown(Modifier.weight(1f), Arrangement.End)
         }
         Icon(if (open) Lucide.ChevronDown else Lucide.ChevronRight, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
     }
