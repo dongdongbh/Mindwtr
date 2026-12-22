@@ -735,6 +735,7 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                     ForEach(entries.indices, id: \.self) { index in
                         let entry = entries[index]
                         let id = calendarEntryID(entry)
+                        if index == moreDaysIndex { moreDaysButton }
                         Group {
                             if entry.text("type") == "day" {
                                 Text(entry.text("title")).rnFont(14, .bold).foregroundStyle(palette.secondary)
@@ -754,6 +755,7 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                             Color.clear.preference(key: CalendarEntryOffsets.self, value: [id: geometry.frame(in: .named(prefix)).minY])
                         })
                     }
+                    if moreDaysIndex == entries.count { moreDaysButton }
                     if model.calendarView.objects("items").count < model.calendarView.number("total") {
                         CalendarAction(title: model.label("common.more"), enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-more") {
                             Task { await model.loadMoreCalendar() }
@@ -782,6 +784,18 @@ private struct CalendarEntryList<LeadingContent: View>: View {
                    let first = positions.filter({ $0.value >= 0 }).min(by: { $0.value < $1.value }) { model.calendarScrollAnchor = first.key }
             }
             .refreshable { await model.pullToRefresh() }
+        }
+    }
+
+    private var moreDaysIndex: Int? {
+        let view = model.calendarView
+        guard view.object("content").number("nextScheduleBlocks") > 0, view.objects("items").count == view.number("total") else { return nil }
+        return entries.firstIndex { $0.text("type") == "task" } ?? entries.count
+    }
+
+    private var moreDaysButton: some View {
+        CalendarAction(title: model.calendarView.object("text").text("weekDensityMore"), enabled: model.calendarActionsEnabled, palette: palette, id: "calendar-more-days") {
+            Task { await model.showMoreCalendarDays() }
         }
     }
 

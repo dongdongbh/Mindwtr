@@ -47,6 +47,7 @@ import {
     getCalendarComposerPlaceholders,
     getCalendarComposerText,
     CALENDAR_DAY_ALL_DAY_ITEMS,
+    CALENDAR_SCHEDULE_MAX_BLOCKS,
     CALENDAR_WEEK_ALL_DAY_ITEMS,
     formatCalendarAllDayMore,
     getCalendarAllDayLane,
@@ -67,6 +68,7 @@ import {
     createCalendarPatternDates,
     getCalendarModeOptions,
     getCalendarMonthCell,
+    getNextCalendarScheduleBlocks,
     getCalendarMovedStart,
     snapCalendarTimelineMinutes,
     getCalendarWallMinutes,
@@ -294,6 +296,7 @@ export type NativeCalendarView = {
             mode: 'schedule';
             planning: { title: string; subtitle: string } | null;
             empty: string | null;
+            nextScheduleBlocks?: number | null;
         };
     total: number;
     items: NativeCalendarEntry[];
@@ -400,6 +403,9 @@ const isPreferenceValue = (field: unknown, value: unknown): boolean => (
     field === 'viewMode' ? CALENDAR_VIEW_MODES.includes(value as CalendarViewMode)
         : field === 'showCompleted' ? typeof value === 'boolean'
             : field === 'weekVisibleDays' && CALENDAR_WEEK_DENSITY_VALUES.includes(value as number)
+);
+const isScheduleBlocks = (value: unknown): value is number | undefined => (
+    value === undefined || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= CALENDAR_SCHEDULE_MAX_BLOCKS)
 );
 const isPaging = (input: Record<string, unknown>) => (
     Number.isSafeInteger(input.offset) && (input.offset as number) >= 0
@@ -1249,11 +1255,11 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
         const availabilityEvents = indexCalendarEvents(filterCalendarEventsForAreas(feed.events, feed.calendars, { included: [], excluded: [] }, ctx.store.areas));
         return { rangeTasks, index, lists: (date: Date) => getCalendarDayLists(index, date), availabilityEvents: (date: Date) => availabilityEvents.get(calendarDateKey(date)) ?? [] };
     };
-    const periodIndex = (ctx: Context, period: CalendarPeriodState, feed: Feed) => {
+    const periodIndex = (ctx: Context, period: CalendarPeriodState, feed: Feed, scheduleBlocks = 1) => {
         const currentMonthDate = startOfCalendarMonth(period.visibleMonthDate, ctx.calendarSystem);
         const weekStartTime = getCalendarWeekStart(period.selectedDate ?? currentMonthDate, ctx.weekStartIndex).getTime();
         const range = getCalendarVisibleRange({
-            calendarSystem: ctx.calendarSystem, currentMonthDate, selectedDate: period.selectedDate, viewMode: period.viewMode, weekStartTime,
+            calendarSystem: ctx.calendarSystem, currentMonthDate, selectedDate: period.selectedDate, viewMode: period.viewMode, weekStartTime, scheduleBlocks,
         });
         const key = [ctx.dataRevision, range.rangeStart.getTime(), range.rangeEnd.getTime(), paramsKey(feed.events), paramsKey(feed.calendars), projectedAt.iso].join('|');
         let hit = indexCache.find((entry) => entry.key === key);
@@ -1301,9 +1307,9 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
         return { startMinutes, endMinutes, durationMinutes: durationMinutes ?? endMinutes - startMinutes, column: layout ?? null };
     };
 
-    const build = (ctx: Context, period: CalendarPeriodState, feed: Feed, query: string): BuiltView => {
+    const build = (ctx: Context, period: CalendarPeriodState, feed: Feed, query: string, scheduleBlocks: number | undefined): BuiltView => {
         const { t, formatDate, dates, now, projectedLabel } = ctx;
-        const periodData = periodIndex(ctx, period, feed);
+        const periodData = periodIndex(ctx, period, feed, scheduleBlocks);
         const { lists, availabilityEvents, currentMonthDate, weekStartTime } = periodData;
 
         const sourceColor = createCalendarSourceColorResolver(feed.calendars, themeDescriptor(ctx.settings.theme)?.statusPreset ?? 'default');
@@ -1528,7 +1534,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             };
         } else {
             title = screen.scheduleTitle;
-            const sections = getCalendarScheduleSections(selected ?? currentMonthDate, (date) => getCalendarDayItems(lists(date)));
+            const sections = getCalendarScheduleSections(selected ?? currentMonthDate, (date) => getCalendarDayItems(lists(date)), scheduleBlocks);
             for (const section of sections) {
                 const key = dayKey(section.date);
                 entries.push({
@@ -1557,6 +1563,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
                 mode: 'schedule',
                 planning: planning.length > 0 ? { title: screen.planningTitle, subtitle: dateLabels.planning } : null,
                 empty: sections.length === 0 && planning.length === 0 ? screen.noTasks : null,
+                ...(scheduleBlocks === undefined ? {} : { nextScheduleBlocks: getNextCalendarScheduleBlocks(scheduleBlocks) }),
             };
         }
 
@@ -1893,6 +1900,7 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             scheduleQuery?: string;
             calendar?: NativeCalendarFeed;
             includeAllDayLanes?: boolean;
+            scheduleBlocks?: number;
             offset: number;
             limit: number;
             revision?: string;
@@ -1906,19 +1914,21 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             const period = isObjectRecord(input) ? readState(input.state, { settings, now }) : null;
             const query = isObjectRecord(input) ? input.scheduleQuery ?? '' : null;
             if (!isObjectRecord(input) || !isPaging(input) || !feed || !period || !isText(query, 2000)
-                || (input.includeAllDayLanes !== undefined && typeof input.includeAllDayLanes !== 'boolean')) {
-                return fail('INVALID_INPUT', 'A valid state, calendar, schedule query, offset, bounded limit and revision for later pages are required');
+                || (input.includeAllDayLanes !== undefined && typeof input.includeAllDayLanes !== 'boolean')
+                || !isScheduleBlocks(input.scheduleBlocks)) {
+                return fail('INVALID_INPUT', 'A valid state, calendar, schedule query, schedule blocks, offset, bounded limit and revision for later pages are required');
             }
-            const revision = `${deps.revision(now)}:${paramsKey([toState(period), query, feed, projectedAt.iso])}`;
+            const scheduleBlocks = input.scheduleBlocks;
+            const revision = `${deps.revision(now)}:${paramsKey([toState(period), query, feed, projectedAt.iso, ...(scheduleBlocks === undefined ? [] : [scheduleBlocks])])}`;
             if (input.revision !== undefined && input.revision !== revision) return fail('STALE_REVISION', 'The calendar changed; restart paging from offset zero');
 
-            if (cachedView?.key !== revision) cachedView = { key: revision, value: build(context(now), period, feed, query) };
+            if (cachedView?.key !== revision) cachedView = { key: revision, value: build(context(now), period, feed, query, scheduleBlocks) };
             return { ok: true, value: finish(cachedView.value, revision, input as { offset: number; limit: number }, now) };
         },
 
 
         getCalendarItemSheet(input:
-            | { taskId: string; state?: NativeCalendarState; calendar?: NativeCalendarFeed }
+            | { taskId: string; state?: NativeCalendarState; calendar?: NativeCalendarFeed; scheduleBlocks?: number }
             | { event: ExternalCalendarEvent; canOpen: boolean; state?: NativeCalendarState; calendarName?: string | null }): NativeHostResult<NativeCalendarSheet> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
@@ -1949,8 +1959,8 @@ export function createCalendarViewMethods(deps: CalendarViewDeps) {
             if (!isObjectRecord(input) || !isText(input.taskId)) return fail('INVALID_INPUT', 'A task id or an event is required');
             const period = readState(input.state, ctx);
             const feed = readFeed(input.calendar);
-            if (!period || !feed) return fail('INVALID_INPUT', 'The view\'s state and calendar are required');
-            const task = periodIndex(ctx, period, feed).rangeTasks.find((candidate) => candidate.id === input.taskId);
+            if (!period || !feed || !isScheduleBlocks(input.scheduleBlocks)) return fail('INVALID_INPUT', 'The view\'s state, calendar and schedule blocks are required');
+            const task = periodIndex(ctx, period, feed, input.scheduleBlocks).rangeTasks.find((candidate) => candidate.id === input.taskId);
             if (!task) return fail('TASK_NOT_FOUND', 'Task not found');
             const sheet = getCalendarTaskSheet(task, ctx.t);
             if (sheet.kind === 'projected') return { ok: true, value: sheet };

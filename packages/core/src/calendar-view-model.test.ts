@@ -42,6 +42,11 @@ import {
     moveCalendarPeriod,
     getCalendarVisibleRange,
     getCalendarWeekStart,
+    CALENDAR_SCHEDULE_DAYS,
+    CALENDAR_SCHEDULE_MAX_BLOCKS,
+    CALENDAR_SCHEDULE_MAX_SECTIONS,
+    getCalendarScheduleSections,
+    getNextCalendarScheduleBlocks,
 } from './calendar-view-model';
 import { configureDateFormatting, createDateFormatter } from './date';
 import { getCalendarTimedDeadlines, type CalendarDayItem } from './calendar-day-items';
@@ -238,6 +243,45 @@ describe('calendar view model', () => {
         expect(compactHourLabel('10.00 a.m.')).toBe('10 a.m.');
         expect(compactHourLabel('午前10:00')).toBe('午前10');
         expect(compactHourLabel('13:00')).toBe('13:00');
+    });
+
+    it('extends Schedule by whole blocks of days and sections, keeps the first block as a prefix, and stops at the bound', () => {
+        const start = new Date(2026, 9, 28);
+        const everyDay = (date: Date): CalendarDayItem[] => [{ kind: 'event', id: calendarDateKey(date), title: 'Busy' } as unknown as CalendarDayItem];
+        const everyThirdDay = (date: Date): CalendarDayItem[] => (Math.round((date.getTime() - start.getTime()) / 86_400_000) % 3 === 0 ? everyDay(date) : []);
+        const keys = (sections: { id: string }[]) => sections.map((section) => section.id);
+
+        const first = getCalendarScheduleSections(start, everyDay);
+        expect(first).toHaveLength(CALENDAR_SCHEDULE_MAX_SECTIONS);
+        expect(keys(getCalendarScheduleSections(start, everyDay, 1))).toEqual(keys(first));
+        const second = getCalendarScheduleSections(start, everyDay, 2);
+        expect(second).toHaveLength(CALENDAR_SCHEDULE_MAX_SECTIONS * 2);
+        expect(keys(second.slice(0, first.length))).toEqual(keys(first));
+
+        expect(getCalendarScheduleSections(start, everyThirdDay)).toHaveLength(CALENDAR_SCHEDULE_DAYS / 3);
+        expect(getCalendarScheduleSections(start, everyThirdDay, 2)).toHaveLength((CALENDAR_SCHEDULE_DAYS * 2) / 3);
+
+        const bounded = getCalendarScheduleSections(start, everyThirdDay, CALENDAR_SCHEDULE_MAX_BLOCKS);
+        expect(keys(getCalendarScheduleSections(start, everyThirdDay, CALENDAR_SCHEDULE_MAX_BLOCKS + 5))).toEqual(keys(bounded));
+        expect(keys(getCalendarScheduleSections(start, everyDay, 0))).toEqual(keys(first));
+        expect(keys(getCalendarScheduleSections(start, everyDay, 1.5))).toEqual(keys(first));
+
+        expect(getNextCalendarScheduleBlocks(1)).toBe(2);
+        expect(getNextCalendarScheduleBlocks(CALENDAR_SCHEDULE_MAX_BLOCKS - 1)).toBe(CALENDAR_SCHEDULE_MAX_BLOCKS);
+        expect(getNextCalendarScheduleBlocks(CALENDAR_SCHEDULE_MAX_BLOCKS)).toBeNull();
+
+        const range = (scheduleBlocks?: number) => getCalendarVisibleRange({
+            calendarSystem: 'gregorian', currentMonthDate: new Date(2026, 9, 1), selectedDate: start, viewMode: 'schedule', weekStartTime: start.getTime(), scheduleBlocks,
+        });
+        expect(range(1)).toEqual(range());
+        expect(range().rangeEnd).toEqual(new Date(2026, 9, 28 + CALENDAR_SCHEDULE_DAYS, 23, 59, 59, 999));
+        expect(range(3).rangeEnd).toEqual(new Date(2026, 9, 28 + CALENDAR_SCHEDULE_DAYS * 3, 23, 59, 59, 999));
+        expect(range(CALENDAR_SCHEDULE_MAX_BLOCKS + 1)).toEqual(range(CALENDAR_SCHEDULE_MAX_BLOCKS));
+        expect(getCalendarVisibleRange({
+            calendarSystem: 'gregorian', currentMonthDate: new Date(2026, 9, 1), selectedDate: start, viewMode: 'week', weekStartTime: start.getTime(), scheduleBlocks: 3,
+        })).toEqual(getCalendarVisibleRange({
+            calendarSystem: 'gregorian', currentMonthDate: new Date(2026, 9, 1), selectedDate: start, viewMode: 'week', weekStartTime: start.getTime(),
+        }));
     });
 
     it('moves a week across the daylight-saving change and the year by calendar days', () => {

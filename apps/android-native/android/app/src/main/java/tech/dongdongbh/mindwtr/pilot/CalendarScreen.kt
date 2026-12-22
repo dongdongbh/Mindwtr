@@ -1051,6 +1051,16 @@ private fun ScheduleView(model: InboxViewModel, view: JSONObject, content: JSONO
                 }
             }
         }
+        content.optInt("nextScheduleBlocks").takeIf { it > 0 }?.let { blocks ->
+            item(key = "more-days") {
+                val label = view.getJSONObject("text").getString("weekDensityMore")
+                Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).background(c.filterBg).testTag("calendar-more-days")
+                    .clearAndSetSemantics { contentDescription = label; role = Role.Button; onClick { if (idle) calendar.showMoreDays(blocks); idle } }
+                    .clickable(enabled = idle) { calendar.showMoreDays(blocks) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = rnText(12, 600), color = c.tint)
+                }
+            }
+        }
         content.optJSONObject("planning")?.let { planning ->
             item(key = "planning") { TaskResults(model, planning.getString("title"), planning.getString("subtitle"), placed.tasks, section = true) }
         }

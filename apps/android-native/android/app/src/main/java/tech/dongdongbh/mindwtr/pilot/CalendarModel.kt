@@ -44,6 +44,8 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
 
     var query by mutableStateOf(saved.get<String>("calendarQuery").orEmpty()); private set
 
+    var scheduleBlocks by mutableStateOf(saved.get<Int>("calendarScheduleBlocks") ?: 1); private set
+
     var view by mutableStateOf<JSONObject?>(null); private set
 
     var sheet by mutableStateOf(saved.get<String>("calendarSheet")?.let(::JSONObject)); private set
@@ -53,12 +55,13 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
 
     private fun keepState(value: JSONObject?) { state = value; saved["calendarState"] = value?.toString() }
     private fun keepQuery(value: String) { query = value; saved["calendarQuery"] = value }
+    private fun keepScheduleBlocks(value: Int) { scheduleBlocks = value; saved["calendarScheduleBlocks"] = value }
     private fun keepSheet(value: JSONObject?) { sheet = value; saved["calendarSheet"] = value?.toString() }
     private fun keepComposer(value: ComposerDraft?) { composer = value; saved["calendarComposer"] = value?.state()?.toString() }
 
 
     fun reset() {
-        keepState(null); keepQuery(""); keepSheet(null); keepComposer(null)
+        keepState(null); keepQuery(""); keepScheduleBlocks(1); keepSheet(null); keepComposer(null)
         view = null
         scrollTo = null
     }
@@ -66,8 +69,8 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun scrolled() { scrollTo = null }
 
 
-    private fun read(runtime: CoreHost, sent: JSONObject?, sentQuery: String, again: Boolean = true): JSONObject {
-        val input = JSONObject().put("scheduleQuery", sentQuery).apply { sent?.let { put("state", it) } }
+    private fun read(runtime: CoreHost, sent: JSONObject?, sentQuery: String, sentBlocks: Int, again: Boolean = true): JSONObject {
+        val input = JSONObject().put("scheduleQuery", sentQuery).put("scheduleBlocks", sentBlocks).apply { sent?.let { put("state", it) } }
         val first = runtime.menuRead("calendar", JSONObject(input.toString()).put("offset", 0).put("limit", WINDOW).toString())
         check(first.optInt("version", 1) == 1) { "Unsupported core contract" }
         val items = first.getJSONArray("items")
@@ -80,14 +83,14 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
             }
         } catch (failure: Exception) {
             if (failure.message?.startsWith("STALE_REVISION") != true) throw failure
-            if (again) return read(runtime, sent, sentQuery, again = false)
+            if (again) return read(runtime, sent, sentQuery, sentBlocks, again = false)
         }
         return first
     }
 
 
-    private fun show(sent: JSONObject?, sentQuery: String, next: JSONObject) {
-        if (menu.list != "calendar" || sent?.toString() != state?.toString() || sentQuery != query) return
+    private fun show(sent: JSONObject?, sentQuery: String, sentBlocks: Int, next: JSONObject) {
+        if (menu.list != "calendar" || sent?.toString() != state?.toString() || sentQuery != query || sentBlocks != scheduleBlocks) return
         view = next
         keepState(next.getJSONObject("state"))
     }
@@ -96,10 +99,11 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun reload() = menu.whenIdle {
         val sent = state
         val sentQuery = query
+        val sentBlocks = scheduleBlocks
         val mine = shell.issue()
         shell.perform { runtime ->
-            val next = read(runtime, sent, sentQuery)
-            shell.ui { if (shell.fresh(mine, Part.Menu)) show(sent, sentQuery, next) }
+            val next = read(runtime, sent, sentQuery, sentBlocks)
+            shell.ui { if (shell.fresh(mine, Part.Menu)) show(sent, sentQuery, sentBlocks, next) }
         }
     }
 
@@ -107,8 +111,9 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
     fun refresh() {
         val sent = state
         val sentQuery = query
-        shell.background(listOf(Part.Menu), { runtime -> read(runtime, sent, sentQuery) }) { next, mine ->
-            if (shell.fresh(mine, Part.Menu)) show(sent, sentQuery, next)
+        val sentBlocks = scheduleBlocks
+        shell.background(listOf(Part.Menu), { runtime -> read(runtime, sent, sentQuery, sentBlocks) }) { next, mine ->
+            if (shell.fresh(mine, Part.Menu)) show(sent, sentQuery, sentBlocks, next)
         }
         pumpComposer()
     }
@@ -116,7 +121,14 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
 
     fun go(next: JSONObject) {
         keepState(next)
+        keepScheduleBlocks(1)
         keepSheet(null)
+        reload()
+    }
+
+
+    fun showMoreDays(blocks: Int) {
+        keepScheduleBlocks(blocks)
         reload()
     }
 
@@ -126,6 +138,7 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
 
     fun mode(option: JSONObject) {
         keepState(option.getJSONObject("state"))
+        keepScheduleBlocks(1)
         keepSheet(null)
         act(JSONObject().put("type", "setViewMode").put("viewMode", option.getString("mode")))
     }
@@ -166,8 +179,9 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
         }
         val taskId = item.menuText("taskId") ?: return
         val sent = state
+        val sentBlocks = scheduleBlocks
         shell.perform { runtime ->
-            val reply = runtime.menuRead("calendarSheet", JSONObject().put("taskId", taskId).apply { sent?.let { put("state", it) } }.toString())
+            val reply = runtime.menuRead("calendarSheet", JSONObject().put("taskId", taskId).put("scheduleBlocks", sentBlocks).apply { sent?.let { put("state", it) } }.toString())
             shell.ui { keepSheet(reply) }
         }
     }
@@ -305,7 +319,7 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
         if (draft != null) closeComposer()
         if (menu.list != "calendar") return
         keepQuery("")
-        reply.optJSONObject("next")?.let { keepState(it); keepSheet(null) }
+        reply.optJSONObject("next")?.let { keepState(it); keepScheduleBlocks(1); keepSheet(null) }
         scrollTo = if (reply.isNull("scrollToMinutes")) null else reply.getInt("scrollToMinutes")
     }
 }

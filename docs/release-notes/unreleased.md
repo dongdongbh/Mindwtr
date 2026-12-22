@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop, web app, iOS and Android: Calendar's Schedule view has a Show more days button at the end of its days. Each tap adds the next block of days, so you can scroll past the first weeks to later tasks and events. Today or switching to another view starts the list over from the first block.
 - iOS and Android: in a project, the view options button (Sort, Show completed, Filters, Reorder) now uses the same sliders icon as Focus, so it no longer looks like the project actions "…" button above it.
 - iOS and Android: in the task editor, the status row shows just the status, like "Inbox", with Mark Done beside it. Tap the status to change it. The separate "Status" label that repeated it is gone.
 - iOS and Android: in Projects, tap the task count on an active project to list its open tasks right under it, in project order, and tap a task to open it. Expand projects and Collapse all at the Active Projects heading open or fold every project at once (#1116).

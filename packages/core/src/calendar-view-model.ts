@@ -68,6 +68,7 @@ export const CALENDAR_SNAP_MINUTES = 5;
 
 export const CALENDAR_SCHEDULE_DAYS = 45;
 export const CALENDAR_SCHEDULE_MAX_SECTIONS = 18;
+export const CALENDAR_SCHEDULE_MAX_BLOCKS = 8;
 export const CALENDAR_PLANNING_LIMIT = 6;
 export const CALENDAR_SEARCH_LIMIT = 8;
 export const CALENDAR_COMPOSER_CANDIDATE_LIMIT = 10;
@@ -225,12 +226,14 @@ export function getCalendarVisibleRange({
     selectedDate,
     viewMode,
     weekStartTime,
+    scheduleBlocks = 1,
 }: {
     calendarSystem: string;
     currentMonthDate: Date;
     selectedDate: Date | null;
     viewMode: CalendarViewMode;
     weekStartTime: number;
+    scheduleBlocks?: number;
 }): { rangeStart: Date; rangeEnd: Date } {
     const weekStart = new Date(weekStartTime);
     const rangeStart = viewMode === 'week'
@@ -242,7 +245,7 @@ export function getCalendarVisibleRange({
     const rangeEnd = viewMode === 'week'
         ? new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6, 23, 59, 59, 999)
         : viewMode === 'schedule'
-            ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + CALENDAR_SCHEDULE_DAYS, 23, 59, 59, 999)
+            ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), rangeStart.getDate() + CALENDAR_SCHEDULE_DAYS * clampCalendarScheduleBlocks(scheduleBlocks), 23, 59, 59, 999)
             : new Date(addCalendarMonths(currentMonthDate, 1, calendarSystem).getTime() - 1);
     return { rangeStart, rangeEnd };
 }
@@ -700,18 +703,30 @@ export const isCalendarTimedItem = (item: CalendarDayItem): boolean => (
 );
 
 
+export const clampCalendarScheduleBlocks = (blocks: number): number => (
+    Number.isInteger(blocks) ? Math.min(Math.max(blocks, 1), CALENDAR_SCHEDULE_MAX_BLOCKS) : 1
+);
+
+export const getNextCalendarScheduleBlocks = (blocks: number): number | null => {
+    const current = clampCalendarScheduleBlocks(blocks);
+    return current < CALENDAR_SCHEDULE_MAX_BLOCKS ? current + 1 : null;
+};
+
 export function getCalendarScheduleSections(
     start: Date,
     itemsForDate: (date: Date) => CalendarDayItem[],
+    blocks = 1,
 ): { date: Date; id: string; items: CalendarDayItem[] }[] {
     const sections: { date: Date; id: string; items: CalendarDayItem[] }[] = [];
-    for (let offset = 0; offset < CALENDAR_SCHEDULE_DAYS; offset += 1) {
+    const shownBlocks = clampCalendarScheduleBlocks(blocks);
+    const maxSections = CALENDAR_SCHEDULE_MAX_SECTIONS * shownBlocks;
+    for (let offset = 0; offset < CALENDAR_SCHEDULE_DAYS * shownBlocks; offset += 1) {
         const date = new Date(start);
         date.setDate(start.getDate() + offset);
         const items = itemsForDate(date);
         if (items.length === 0) continue;
         sections.push({ id: calendarDateKey(date), date, items });
-        if (sections.length >= CALENDAR_SCHEDULE_MAX_SECTIONS) break;
+        if (sections.length >= maxSections) break;
     }
     return sections;
 }

@@ -30150,12 +30150,17 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             let calendarFields: [String: Set<String>] = [
-                "calendar": ["state", "scheduleQuery", "offset", "limit", "revision", "calendar", "includeAllDayLanes"],
-                "calendarItem": ["taskId", "state", "calendar"],
+                "calendar": ["state", "scheduleQuery", "scheduleBlocks", "offset", "limit", "revision", "calendar", "includeAllDayLanes"],
+                "calendarItem": ["taskId", "state", "scheduleBlocks", "calendar"],
                 "calendarPreferences": [],
             ]
             if name == "calendar", let flag = input["includeAllDayLanes"], !Self.isBoolean(flag) {
                 throw HostFailure("INVALID_INPUT: Calendar all-day lanes requires a boolean")
+            }
+            if ["calendar", "calendarItem"].contains(name), let blocks = input["scheduleBlocks"] {
+                guard Self.isInteger(blocks), let count = blocks as? NSNumber, (1.0...8.0).contains(count.doubleValue) else {
+                    throw HostFailure("INVALID_INPUT: Calendar schedule blocks must be a whole number from 1 to 8")
+                }
             }
             if name == "calendarItem", input["event"] != nil {
                 guard json.utf8.count <= 2_000_000, (try? NativeJSON.hasUniqueObjectKeys(json)) == true,

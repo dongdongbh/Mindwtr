@@ -43267,6 +43267,33 @@ extension CoreHostTests {
         await core.close()
     }
 
+    func testCalendarScheduleBlocksExtendTheScheduleAndRejectOutOfBoundCounts() async throws {
+        let source = try await seedCalendarReadFixture(count: 6)
+        let core = host(HostIOFaults(), bundleURL: source)
+        _ = try await core.start()
+        _ = try await core.call("language", argumentsJSON: json(["en", "en-US"]))
+        let state = ["viewMode": "schedule", "selectedDate": "2026-11-01", "visibleMonth": "2026-11-01"]
+        func read(_ blocks: Any?) async throws -> [String: Any] {
+            var input: [String: Any] = ["state": state, "offset": 0, "limit": 100]
+            if let blocks { input["scheduleBlocks"] = blocks }
+            return try object(await core.call("menuRead", argumentsJSON: json(["calendar", json(input)])))
+        }
+        let omitted = try await read(nil)
+        XCTAssertEqual(Set(try XCTUnwrap(omitted["content"] as? [String: Any]).keys), Set(["mode", "planning", "empty"]))
+        let first = try await read(1), second = try await read(2), last = try await read(8)
+        XCTAssertEqual((first["content"] as? [String: Any])?["nextScheduleBlocks"] as? Int, 2)
+        XCTAssertTrue((last["content"] as? [String: Any])?["nextScheduleBlocks"] is NSNull)
+        XCTAssertEqual(try json(XCTUnwrap(first["items"])), try json(XCTUnwrap(omitted["items"])))
+        XCTAssertGreaterThan(try XCTUnwrap((second["range"] as? [String: Any])?["end"] as? String), try XCTUnwrap((first["range"] as? [String: Any])?["end"] as? String))
+        for invalid: Any in [0, 9, 1.5, true, "2"] {
+            await expectFailure("INVALID_INPUT") { _ = try await read(invalid) }
+            await expectFailure("INVALID_INPUT") {
+                _ = try await core.call("menuRead", argumentsJSON: json(["calendarItem", json(["taskId": "calendar-done", "state": state, "scheduleBlocks": invalid])]))
+            }
+        }
+        await core.close()
+    }
+
     func testCalendarAllDayEnhancedLanesPageAllItemsAndForwardTonesWithoutWrites() async throws {
         let source = try await seedCalendarReadFixture(count: 53)
         let localNoon = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 11, day: 2, hour: 12)))

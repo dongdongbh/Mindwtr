@@ -357,6 +357,25 @@ describe('CalendarView', () => {
         expect(window.location.search).toContain('calendarDate=2026-04-03');
     });
 
+    it('shows a task past the first 61 schedule days after Show more days', async () => {
+        window.history.replaceState(null, '', '/?calendarView=schedule&calendarMonth=2026-04');
+        storeMocks.taskStoreState.tasks = [
+            makeTask({ id: 'near-task', title: 'Near task', startTime: '2026-04-10T12:00:00' }),
+            makeTask({ id: 'far-task', title: 'Far task', startTime: '2026-06-20T12:00:00' }),
+        ];
+
+        renderCalendar();
+        await flushCalendarEffects();
+
+        expect(screen.getAllByText('Near task').length).toBeGreaterThan(0);
+        expect(screen.queryByText('Far task')).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Show more days' }));
+        await flushCalendarEffects();
+
+        expect(screen.getAllByText('Far task').length).toBeGreaterThan(0);
+    });
+
     it('rejects rolled-over date values in calendar composer parsing', () => {
         expect(combineDateAndTime('2026-02-30', '09:00')).toBeNull();
         expect(combineDateAndTime('2026-02-28', '09:00')?.getDate()).toBe(28);

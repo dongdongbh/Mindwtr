@@ -5196,6 +5196,35 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(unscheduleItem(app).exists); app.terminate()
     }
 
+    func testCalendarScheduleShowMoreDaysRevealsLaterDays() {
+        continueAfterFailure = false
+        let start = Calendar.current.startOfDay(for: Date())
+        let tasks = (0..<30).map { offset -> [String: Any] in
+            let parts = Calendar.current.dateComponents([.year, .month, .day], from: Calendar.current.date(byAdding: .day, value: offset, to: start)!)
+            return seedTask("more-days-\(offset)", "More days task \(offset)", status: "next",
+                            ["startTime": String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)])
+        }
+        let (app, _) = seededApp(seedDocument(tasks: tasks, settings: ["calendar": ["viewMode": "schedule"]]))
+        app.launch(); defer { app.terminate() }
+        openUnscheduleCalendar(app)
+        boardTap(app, "calendar-mode-schedule")
+        let list = app.scrollViews["calendar-schedule"]
+        let later = app.buttons["calendar-item-scheduled-more-days-25"]
+        let more = app.buttons["calendar-more-days"]
+        revealPagedElement(app, more, in: list)
+        XCTAssertTrue(app.buttons["calendar-item-scheduled-more-days-17"].exists)
+        XCTAssertFalse(later.exists, "The first block stops after 18 days with items")
+        more.tap()
+        revealPagedElement(app, later, in: list)
+        XCTAssertTrue(later.isHittable)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Calendar Schedule more days"; shot.lifetime = .keepAlways; add(shot)
+        later.tap()
+        boardEnabled(app.buttons["calendar-action-cancel"])
+        boardTap(app, "calendar-action-cancel")
+        boardTap(app, "calendar-today")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: later); waitForExpectations(timeout: 15)
+    }
+
     private func calendarUnscheduleFailedSave(_ app: XCUIApplication) {
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, scheduledTaskSeed(129, today: true))]
         failCommit(app, "calendarUnscheduleCommit", count: 3)

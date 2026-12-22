@@ -3191,6 +3191,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var boardNeedsRead = false
     private var calendarState: CoreObject = [:]
     private var calendarLoadedDepth = 50
+    private var calendarScheduleBlocks = 1
     private var calendarNeedsRead = false
     private var calendarReadTask: Task<Void, Never>?
     private struct CalendarFeedRange: Equatable {
@@ -26431,6 +26432,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         calendarState = target
         calendarLoadedDepth = pageSize
+        calendarScheduleBlocks = 1
         calendarScrollAnchor = ""
         calendarViewportAnchors.removeAll()
         calendarViewportGeneration += 1
@@ -26493,6 +26495,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarPreferencePending = false
         if calendarPreferenceTarget != nil {
             calendarLoadedDepth = pageSize
+            calendarScheduleBlocks = 1
             calendarScrollAnchor = ""
             calendarViewportAnchors.removeAll()
             calendarViewportGeneration += 1
@@ -26555,6 +26558,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func loadMoreCalendar() async {
         guard calendarActionsEnabled, calendarView.objects("items").count < calendarView.number("total") else { return }
+        calendarLoadedDepth = calendarView.objects("items").count + pageSize
+        await retryCalendar(refreshFeed: false)
+    }
+
+    func showMoreCalendarDays() async {
+        let next = calendarView.object("content").number("nextScheduleBlocks")
+        guard calendarActionsEnabled, next > calendarScheduleBlocks else { return }
+        calendarScheduleBlocks = next
         calendarLoadedDepth = calendarView.objects("items").count + pageSize
         await retryCalendar(refreshFeed: false)
     }
@@ -26870,6 +26881,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarQuery = ""
         calendarState = next
         calendarLoadedDepth = pageSize
+        calendarScheduleBlocks = 1
         calendarScrollAnchor = ""
         calendarViewportAnchors.removeAll()
         calendarViewportGeneration += 1
@@ -27078,7 +27090,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
                     state["viewMode"] = values["viewMode"]
                 }
-                var input: CoreObject = ["scheduleQuery": text, "offset": 0, "limit": pageSize, "includeAllDayLanes": true]
+                var input: CoreObject = ["scheduleQuery": text, "scheduleBlocks": calendarScheduleBlocks, "offset": 0, "limit": pageSize, "includeAllDayLanes": true]
                 if !state.isEmpty { input["state"] = state }
 
                 let baseline = try await query("menuRead", ["calendar", try calendarInputJSON(input)])
@@ -27508,6 +27520,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarQuery = ""
         calendarState = next
         calendarLoadedDepth = pageSize
+        calendarScheduleBlocks = 1
         calendarScrollAnchor = ""
         calendarViewportAnchors.removeAll()
         calendarViewportGeneration += 1
@@ -27549,7 +27562,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarItemError = nil
         calendarItemSheet = [:]
         do {
-            let sheet = try await query("menuRead", ["calendarItem", try calendarInputJSON(["taskId": calendarItemTaskID, "state": calendarState, "calendar": calendarItemFeed])])
+            let sheet = try await query("menuRead", ["calendarItem", try calendarInputJSON(["taskId": calendarItemTaskID, "state": calendarState, "scheduleBlocks": calendarScheduleBlocks, "calendar": calendarItemFeed])])
             guard current() else { return }
             guard sheet.text("kind") == "projected" || (sheet.text("kind") == "task" && sheet.text("taskId").utf8.elementsEqual(calendarItemTaskID.utf8)) else {
                 throw CocoaError(.coderReadCorrupt)
