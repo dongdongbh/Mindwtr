@@ -1551,8 +1551,16 @@ export async function runUpgradeSyncEncryptionOverRemote(
         }
     };
     await assertLocalUnchanged();
-    await beginSyncEncryptionTransition(localState, 'upgrade');
+    const removals = entries.filter((entry) => entry.name !== 'data.json.enc' && !planned.has(entry.name)
+        && !keptInPlace.has(entry.name) && snapshot.get(entry.name)?.bytes);
+    const total = archiveIdentifiers.size + 1 + planned.size + 1 + removals.length;
     let completed = 0;
+    const step = (phase: SyncEncryptionTransitionProgress['phase']) => {
+        completed += 1;
+        onProgress?.({ phase, completed, total });
+    };
+    await beginSyncEncryptionTransition(localState, 'upgrade');
+    onProgress?.({ phase: 'attachments', completed, total });
     for (const entry of entries) {
         const current = snapshot.get(entry.name)!;
         if (!current.bytes) continue;
@@ -1569,8 +1577,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
                 if (!bytesEqual(bytes, sealed)) throw new SyncEncryptionRemoteConflictError();
             });
         }
-        completed += 1;
-        onProgress?.({ phase: 'attachments', completed, total: entries.length });
+        step('attachments');
     }
     const existingInventory = await remote.read(inventoryName);
     if (existingInventory.bytes) {
@@ -1583,6 +1590,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
             if (!bytesEqual(bytes, sealed)) throw new SyncEncryptionRemoteConflictError();
         });
     }
+    step('attachments');
     for (const [name, bytes] of planned) {
         const current = snapshot.get(name)!;
         const verified = await writeVerifiedRemoteBytes(remote, name, bytes,
@@ -1593,6 +1601,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
                 }
             });
         snapshot.set(name, verified);
+        step('attachments');
     }
     await assertLocalUnchanged();
     for (const entry of entries) {
@@ -1605,10 +1614,11 @@ export async function runUpgradeSyncEncryptionOverRemote(
             if (!bytesEqual(plain, new TextEncoder().encode(JSON.stringify(trusted)))) throw new SyncEncryptionRemoteConflictError();
         });
     snapshot.set('data.json.enc', written);
-    for (const entry of entries) {
-        if (entry.name === 'data.json.enc' || planned.has(entry.name) || keptInPlace.has(entry.name)) continue;
+    step('documents');
+    for (const entry of removals) {
         const current = snapshot.get(entry.name)!;
-        if (current.bytes) await remote.remove(entry.name, requireExistingRemoteVersion(entry.name, current));
+        await remote.remove(entry.name, requireExistingRemoteVersion(entry.name, current));
+        step('documents');
     }
     await assertLocalUnchanged();
     await keyCache.setKey(material.key);
