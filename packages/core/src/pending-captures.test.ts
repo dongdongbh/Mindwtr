@@ -604,6 +604,29 @@ describe('admitted capture destinations', () => {
         expect(saved().tasks).toHaveLength(1);
     });
 
+    it.each([['text', 'area'], ['audio', 'area'], ['text', 'section'], ['audio', 'section']] as const)(
+        'files a %s capture whose date command is rejected into its %s, keeping the typed text, status and note', async (kind, target) => {
+            await openStore([]);
+            const area = await useTaskStore.getState().addArea('Home');
+            const project = await useTaskStore.getState().addProject('Launch', '#123456');
+            const section = await useTaskStore.getState().addSection(project!.id, 'Planning');
+            const destination = target === 'area' ? { kind: 'area', id: area!.id } : { kind: 'project', id: project!.id, sectionId: section!.id };
+            const typed = 'Call the bank /due: tomorrow 22h';
+            const queue = fakeQueue({ [`${AUDIO_ID}.json`]: { kind, id: AUDIO_ID, source: 'android-quick-capture', destination,
+                status: 'next', note: 'Ask about fees', ...(kind === 'audio' ? { audioPath: `file:///owned/${AUDIO_ID}.wav` } : { title: typed }) } });
+            const audio = { resolvePath: (capture: { audioPath: string }) => capture.audioPath,
+                transcribe: vi.fn(async () => typed), delete: vi.fn(async () => undefined) };
+            const deps = storeDeps(queue.port, { audio, getSections: () => useTaskStore.getState().sections });
+            expect(await drainPendingCaptureQueue(deps)).toBe(1);
+            expect(queue.stored.size).toBe(0);
+            const filed = saved().tasks.find(row => row.id === AUDIO_ID)!;
+            expect(filed).toMatchObject({ title: typed, status: 'next', description: 'Ask about fees',
+                ...(target === 'area' ? { areaId: area!.id } : { projectId: project!.id, sectionId: section!.id }) });
+            expect(filed.dueDate).toBeUndefined();
+            expect(deps.log.warn).toHaveBeenCalledWith('Capture filed in its destination with a rejected date', expect.objectContaining({
+                extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome: 'date-rejected', destination: destination.kind } }));
+        });
+
     it('files a malformed snapshot without it and freezes the area for an explicit new-project intent', async () => {
         await openStore([]);
         const area = await useTaskStore.getState().addArea('Original');

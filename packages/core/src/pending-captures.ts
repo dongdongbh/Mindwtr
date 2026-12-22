@@ -1,4 +1,4 @@
-import { isCaptureDestinationAvailable, readCaptureDestination, type CaptureDestination } from './capture-destination';
+import { captureDestinationProps, isCaptureDestinationAvailable, readCaptureDestination, type CaptureDestination } from './capture-destination';
 
 
 
@@ -409,11 +409,13 @@ const resultId = (result: unknown): string | undefined => {
 };
 
 
+type CaptureAssembly = { title: string; props: Partial<Task> } | { failed: 'date-rejected' | 'other' };
+
 async function assembleCaptureTask(
     capture: PendingCapture,
     { addProject, projects, areas, sections, tasks, people, settings }: Pick<PendingCaptureStoreDeps, 'addProject' | 'projects' | 'areas' | 'sections' | 'tasks' | 'people' | 'settings'>,
     log: PendingCaptureLog,
-): Promise<{ title: string; props: Partial<Task> } | null> {
+): Promise<CaptureAssembly> {
     try {
 
 
@@ -428,7 +430,7 @@ async function assembleCaptureTask(
             const ownedId = generateDeterministicUUID(`${capture.id.toLowerCase()}:project:${projectToCreate.title.trim().toLowerCase()}`);
             const ownedProject = projects.find(project => project.id === ownedId);
             if (ownedProject) {
-                if (!isSelectableProjectForTaskAssignment(ownedProject)) return null;
+                if (!isSelectableProjectForTaskAssignment(ownedProject)) return { failed: 'other' };
                 destination = { kind: 'project', id: ownedId };
                 projectToCreate = undefined;
             }
@@ -479,13 +481,13 @@ async function assembleCaptureTask(
         });
 
 
-        if (!prepared.success) return null;
+        if (!prepared.success) return { failed: prepared.reason === 'invalid-date-command' ? 'date-rejected' : 'other' };
         return { title: prepared.title, props: prepared.props };
     } catch (error) {
 
 
         void log.error(error, { scope: 'shortcuts', extra: { message: 'Failed to assemble pending capture' } });
-        return null;
+        return { failed: 'other' };
     }
 }
 
@@ -615,6 +617,17 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
     const logFiledWithoutDestination = (kind: 'text' | 'audio', outcome: 'destination-unavailable' | 'invalid-destination' | 'assembly-failed') => {
         void log.warn('Capture filed without its destination', { scope: 'capture', force: true,
             extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome } });
+    };
+    const fileUnassembled = (capture: PendingCapture, kind: 'text' | 'audio', failed: 'date-rejected' | 'other'): { title: string; props: Partial<Task> } => {
+        const props = buildPendingCaptureTaskProps(capture, projects);
+        if (!capture.destination) return { title: capture.title, props };
+        if (failed === 'other') {
+            logFiledWithoutDestination(kind, 'assembly-failed');
+            return { title: capture.title, props };
+        }
+        void log.warn('Capture filed in its destination with a rejected date', { scope: 'capture', force: true,
+            extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome: 'date-rejected', destination: capture.destination.kind } });
+        return { title: capture.title, props: { ...props, ...captureDestinationProps(capture.destination) } };
     };
     type QueueEntry = { capture: PendingQueueItem | null; name: string; invalidDestination?: boolean;
         unfiled?: 'destination-unavailable' | 'invalid-destination' };
@@ -1024,9 +1037,7 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
             };
             const activeTasks = currentTasks.filter((task) => !task.deletedAt && !task.purgedAt);
             const assembled = await assembleCaptureTask(textCapture, { addProject: captureAddProject(captureId), projects: capture.destination ? getProjects?.() ?? projects : projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections, tasks: activeTasks, people, settings }, log);
-            if (!assembled && capture.destination) logFiledWithoutDestination('audio', 'assembly-failed');
-            const title = assembled?.title ?? textCapture.title;
-            const props = assembled?.props ?? buildPendingCaptureTaskProps(textCapture, projects);
+            const { title, props } = 'failed' in assembled ? fileUnassembled(textCapture, 'audio', assembled.failed) : assembled;
             let result: unknown;
             if (isAndroidQuickCapture) {
                 try {
@@ -1099,12 +1110,9 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
         if (!stored) {
             if (unfiled) logFiledWithoutDestination('text', unfiled);
             const assembled = await assembleCaptureTask(capture, { addProject: captureAddProject(captureId), projects: capture.destination ? getProjects?.() ?? projects : projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections, tasks, people, settings }, log);
-            if (!assembled && capture.destination) logFiledWithoutDestination('text', 'assembly-failed');
-            destinationProps = assembled?.props ?? buildPendingCaptureTaskProps(capture, projects);
-            const captureOptions: [{ captureId: string }?] = captureId ? [{ captureId }] : [];
-            const result = assembled
-                ? await addTask(assembled.title, assembled.props, ...captureOptions)
-                : await addTask(capture.title, buildPendingCaptureTaskProps(capture, projects), ...captureOptions);
+            const filed = 'failed' in assembled ? fileUnassembled(capture, 'text', assembled.failed) : assembled;
+            destinationProps = filed.props;
+            const result = await addTask(filed.title, filed.props, ...(captureId ? [{ captureId }] : []));
 
 
             if (
