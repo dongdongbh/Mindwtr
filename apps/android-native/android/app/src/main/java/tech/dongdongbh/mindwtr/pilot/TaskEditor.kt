@@ -337,21 +337,60 @@ internal fun chippedFields(present: Collection<String>, value: (String) -> Strin
 
 internal fun selectedTokens(typed: String, shown: EditorSuggestions?): List<String> =
     shown?.takeIf { it.text == typed && it.draftTokens.isNotEmpty() }?.draftTokens
-        ?: typed.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        ?: tokenSegments(typed)
 
 
-internal fun withoutToken(tokens: List<String>, token: String): String = tokens.filterNot { it == token }.joinToString(", ")
+internal fun joinTokens(selected: List<String>, typed: String): String =
+    (selected + listOfNotNull(typed.trim().takeIf { it.isNotEmpty() })).joinToString(", ")
 
 
-internal fun committedTokens(typed: String, shown: EditorSuggestions?): String? =
-    shown?.takeIf { it.text == typed }?.draftValue?.takeIf { it != typed }
+internal fun asToken(word: String, prefix: Char): String? {
+    val text = word.trim()
+    val name = text.trimStart('@', '#').trim()
+    if (name.isEmpty()) return null
+    return if (text.startsWith(prefix)) text else "$prefix$name"
+}
+
+
+internal fun typedEdit(selected: List<String>, input: String, prefix: Char): Pair<String, String> {
+    val parts = input.split(',')
+    val committed = parts.dropLast(1).mapNotNull { asToken(it, prefix) }
+    val rest = if (parts.size > 1) parts.last().trimStart() else parts.last()
+    return joinTokens(committed.fold(selected) { tokens, token -> if (token in tokens) tokens else tokens + token }, rest) to rest
+}
+
+
+internal fun typedTokens(typed: String, draft: String, shown: EditorSuggestions?): List<String> {
+    if (typed.isBlank()) return selectedTokens(draft, shown)
+    val segments = tokenSegments(draft)
+    return if (segments.lastOrNull() == typed.trim()) segments.dropLast(1) else segments
+}
+
+
+internal fun tokenSegments(text: String): List<String> {
+    val segments = mutableListOf<String>()
+    val segment = StringBuilder()
+    var quoted = false
+    for (ch in text) {
+        if (ch == '"') quoted = !quoted
+        if (ch == ',' && !quoted) {
+            segments += segment.toString().trim()
+            segment.clear()
+        } else segment.append(ch)
+    }
+    segments += segment.toString().trim()
+    return segments.filter { it.isNotEmpty() }
+}
+
+
+internal fun toggled(tokens: List<String>, token: String): List<String> = if (token in tokens) tokens - token else tokens + token
+
+
+internal fun addChipNamed(selected: Collection<List<String>>): Boolean = selected.all { it.isEmpty() }
 
 
 data class EditorSuggestions(val text: String, val draftValue: String, val matches: List<Pair<String, String>>, val quick: List<Triple<String, Boolean, String>>,
     val browse: List<TokenBrowseOption> = emptyList(), val draftTokens: List<String> = emptyList()) {
-    fun toggledToken(option: TokenBrowseOption): String =
-        (if (option.selected) draftTokens.filterNot { it == option.text } else draftTokens + option.text).joinToString(", ")
-
     companion object {
         fun parse(text: String, json: JSONObject) = EditorSuggestions(text, json.getString("draftValue"),
             json.getJSONArray("matches").objects().map { it.getString("value") to it.getString("text") },
@@ -601,6 +640,10 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     var picker by rememberSaveable { mutableStateOf<String?>(null) }
     var pickerReturn by rememberSaveable(editor.id) { mutableStateOf<String?>(null) }
     var rowMenu by rememberSaveable(editor.id) { mutableStateOf<String?>(null) }
+    var typedContexts by rememberSaveable(editor.id) { mutableStateOf("") }
+    var typedTags by rememberSaveable(editor.id) { mutableStateOf("") }
+    val typed = { field: String -> if (field == "contexts") typedContexts else typedTags }
+    val onTyped = { field: String, text: String -> if (field == "contexts") typedContexts = text else typedTags = text }
     var destinationQuery by rememberSaveable(picker) { mutableStateOf("") }
 
     var formViewport by remember { mutableIntStateOf(0) }
@@ -716,7 +759,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 val present = editor.view.sections.flatMap { it.fields }
                 val estimate = editor.view.fields.timeEstimate
                 val chipped = chippedFields(present, editor::text) { it == "timeEstimate" && (estimate.getBoolean("customSelected") || editor.view.fields.timeSpent) }
-                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, locked, rowMenu, { rowMenu = it }, follow) { picker = TOKEN_SHEET }
+                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, locked, rowMenu, { rowMenu = it }, follow, typed) { picker = TOKEN_SHEET }
 
                 val destination = present.firstOrNull { it == "project" || it == "area" }
                 val shown = { fields: List<String> ->
@@ -802,7 +845,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             for (section in editor.view.projectSections) PickerItem(section.title) { editFields(mapOf("sectionId" to section.id)); picker = null }
         }
         MONTHLY_CUSTOM -> MonthlyCustomDialog(model, editor, locked) { picker = pickerAfterMonthlyCustom(pickerReturn); pickerReturn = null }
-        TOKEN_SHEET -> TokenSheet(model, editor, editor.view.sections.flatMap { it.fields }.filter { it in TOKEN_FIELDS }, locked, follow) { picker = null }
+        TOKEN_SHEET -> TokenSheet(model, editor, editor.view.sections.flatMap { it.fields }.filter { it in TOKEN_FIELDS }, locked, follow, typed, onTyped) { picker = null }
         else -> picker?.takeIf { it.startsWith("sheet:") }?.removePrefix("sheet:")?.let { sheetField ->
             EditorFieldSheet(model, editor, sheetField, locked, { pickerReturn = "sheet:$sheetField"; picker = it }, { pickDate = it }, { pickTime = it },
                 { descriptionExpanded = true }, follow) { pickerReturn = null; picker = null }
@@ -897,7 +940,10 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
                         expandDescription: () -> Unit, follow: (JSONObject) -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     when (id) {
-        "contexts", "tags" -> TokenField(model, editor, id, locked, follow)
+        "contexts", "tags" -> {
+            var typed by rememberSaveable(editor.id, id) { mutableStateOf("") }
+            TokenField(model, editor, id, locked, follow, typed) { typed = it }
+        }
         "assignedTo" -> FormGroup {
             FieldHeading(Lucide.User, t("taskEdit.assignedTo"))
             EditorInput(editor.input(id), { editInput(id, it) }, t("taskEdit.assignedToPlaceholder"), !locked, description = t("taskEdit.assignedTo"))
@@ -965,7 +1011,8 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TokenField(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, follow: (JSONObject) -> Unit) = with(model) {
+private fun TokenField(model: InboxViewModel, editor: TaskEditor, id: String, locked: Boolean, follow: (JSONObject) -> Unit,
+                       typed: String, onTyped: (String) -> Unit) = with(model) {
     FormGroup {
         val contexts = id == "contexts"
         val label = t(if (contexts) "taskEdit.contextsLabel" else "taskEdit.tagsLabel")
@@ -973,14 +1020,24 @@ private fun TokenField(model: InboxViewModel, editor: TaskEditor, id: String, lo
         var browseExpanded by remember(scope) { mutableStateOf(false) }
         var browseQuery by remember(scope) { mutableStateOf("") }
         FieldHeading(if (contexts) Lucide.AtSign else Lucide.Tag, label)
-        val tokens = selectedTokens(editor.input(id), suggestions[id])
+        val prefix = if (contexts) '@' else '#'
+        val tokens = typedTokens(typed, editor.input(id), suggestions[id])
+        val type = { text: String ->
+            val (draft, rest) = typedEdit(tokens, text, prefix)
+            onTyped(rest)
+            editInput(id, draft)
+        }
+        val pick = { draft: String ->
+            onTyped("")
+            editInput(id, draft)
+        }
         if (tokens.isNotEmpty()) FlowRow(Modifier.padding(bottom = 4.dp).testTag("editor-$id-selected"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             val removeLabel = t(if (contexts) "bulk.removeContext" else "bulk.removeTag")
-            for (token in tokens) RemovableToken(token, "$removeLabel: $token", !locked) { editInput(id, withoutToken(tokens, token)) }
+            for (token in tokens) RemovableToken(token, "$removeLabel: $token", !locked) { editInput(id, joinTokens(tokens - token, typed)) }
         }
-        TokenInput(editor.input(id), { editInput(id, it) }, t(if (contexts) "taskEdit.contextsPlaceholder" else "taskEdit.tagsPlaceholder"),
+        TokenInput(typed, type, t(if (contexts) "taskEdit.contextsPlaceholder" else "taskEdit.tagsPlaceholder"),
             !locked, singleLine = true, description = label, tag = "editor-$id",
-            commit = { committedTokens(editor.input(id), suggestions[id])?.let { editInput(id, it) } }) {
+            commit = { if (typed.isNotBlank()) type("$typed,") }) {
             TokenBrowseInlineButton(scope, label, t("settings.browse"), browseExpanded) {
                 browseExpanded = !browseExpanded
                 browseQuery = ""
@@ -990,17 +1047,18 @@ private fun TokenField(model: InboxViewModel, editor: TaskEditor, id: String, lo
         if (browseExpanded) {
             Box(Modifier.padding(top = 4.dp)) {
                 TokenBrowsePanel(scope, label, t("common.search"), t("common.noMatches"),
-                    suggestions[id]?.browse.orEmpty(), !locked && shown != null, browseQuery, { browseQuery = it }) { option ->
-                    shown?.let { editInput(id, it.toggledToken(option)) }
+                    suggestions[id]?.browse.orEmpty().map { it.copy(selected = it.text in tokens) }, !locked && shown != null, browseQuery, { browseQuery = it }) { option ->
+                    editInput(id, joinTokens(toggled(tokens, option.text), typed))
                 }
             }
         }
-        if (shown != null && shown.matches.isNotEmpty()) SuggestionMenu(shown.matches, !locked) { editInput(id, it) }
+        if (shown != null && shown.matches.isNotEmpty()) SuggestionMenu(shown.matches, !locked) { pick(it) }
         if (shown != null && shown.quick.isNotEmpty()) FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((token, selected, text) in shown.quick) {
+            for ((token) in shown.quick) {
+                val selected = token in tokens
                 FieldOpenMenu(tokenOpen(editor.id, token, selected, follow), id) { press ->
-                    Chip(selected, !locked, token, { editInput(id, text) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true,
+                    Chip(selected, !locked, token, { editInput(id, joinTokens(toggled(tokens, token), typed)) }, shape = RoundedCornerShape(14.dp), horizontal = 10, toggle = true,
                         longPress = press) { color ->
                         Text(token, style = rnText(13, 500), color = color)
                     }
@@ -1051,14 +1109,16 @@ private fun TaskChip(description: String, enabled: Boolean, tag: String, onClick
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: List<String>, chipped: List<String>, locked: Boolean,
-                      rowMenu: String?, onRowMenu: (String?) -> Unit, follow: (JSONObject) -> Unit, editTokens: () -> Unit) = with(model) {
+                      rowMenu: String?, onRowMenu: (String?) -> Unit, follow: (JSONObject) -> Unit, typed: (String) -> String,
+                      editTokens: () -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     if (tokenFields.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-tokens"),
         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val selected = tokenFields.associateWith { typedTokens(typed(it), editor.input(it), suggestions[it]) }
         for (field in tokenFields) {
             val label = t(if (field == "contexts") "taskEdit.contextsLabel" else "taskEdit.tagsLabel")
-            for (token in selectedTokens(editor.input(field), suggestions[field])) {
+            for (token in selected.getValue(field)) {
                 FieldOpenMenu(tokenOpen(editor.id, token, true, follow), field) { press ->
                     TaskChip("$label: $token", !locked, "task-chip-token", editTokens, press) {
                         Text(token, style = rnText(13, 500), color = c.text)
@@ -1066,11 +1126,13 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
                 }
             }
         }
-        TaskChip(t("taskEdit.addContextsOrTags"), !locked, "task-chip-add", editTokens) {
+        val add = t("taskEdit.addContextsOrTags")
+        TaskChip(add, !locked, "task-chip-add", editTokens) {
             Icon(Lucide.Plus, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
+            if (addChipNamed(selected.values)) Text(add, style = rnText(13, 500), color = c.secondaryText)
         }
     }
-    if (chipped.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("task-chips-values"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (chipped.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("task-chips-values"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (id in chipped) Box {
             val value = editorRowValue(editor, id)
             val icon = when (id) {
@@ -1081,7 +1143,7 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
             val tint = if (id == "priority") theme.priority(editor.text(id)) ?: c.secondaryText else c.secondaryText
             TaskChip(rowSemantics(editorRowLabel(id), value, ""), !locked, "task-chip-$id", { onRowMenu(id) }) {
                 Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
-                Text(value.text, style = rnText(13, 500), color = c.text, maxLines = 1)
+                Text(value.text, style = rnText(13, 500), color = c.text)
             }
             DropdownMenu(expanded = rowMenu == id, onDismissRequest = { onRowMenu(null) }, containerColor = c.cardBg) {
                 FieldMenuItems(model, editor, id) { onRowMenu(null) }
@@ -1093,20 +1155,29 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TokenSheet(model: InboxViewModel, editor: TaskEditor, fields: List<String>, locked: Boolean, follow: (JSONObject) -> Unit, dismiss: () -> Unit) = with(model) {
+private fun TokenSheet(model: InboxViewModel, editor: TaskEditor, fields: List<String>, locked: Boolean, follow: (JSONObject) -> Unit,
+                       typed: (String) -> String, onTyped: (String, String) -> Unit, dismiss: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
+    val finish = {
+        for (field in fields) typed(field).takeIf { it.isNotBlank() }?.let { word ->
+            val (draft, rest) = typedEdit(typedTokens(word, editor.input(field), suggestions[field]), "$word,", if (field == "contexts") '@' else '#')
+            onTyped(field, rest)
+            editInput(field, draft)
+        }
+        dismiss()
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
+    ModalBottomSheet(onDismissRequest = finish, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)
             .semantics { testTagsAsResourceId = true }.testTag("editor-sheet-$TOKEN_SHEET")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("taskEdit.contextsAndTags"), style = rnText(16, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
-                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = dismiss)
+                Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = finish)
                     .testTag("editor-sheet-done").padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                     Text(t("common.done"), style = rnText(14, 700), color = c.tint)
                 }
             }
-            for (field in fields) TokenField(model, editor, field, locked, follow)
+            for (field in fields) TokenField(model, editor, field, locked, follow, typed(field)) { onTyped(field, it) }
         }
     }
 }

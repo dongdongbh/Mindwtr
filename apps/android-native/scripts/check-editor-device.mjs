@@ -371,12 +371,17 @@ try {
     const stored0 = `@${context}`;
     const prefix = `78${run.slice(0, 6)}`;
 
-    await typeInto(await contextsField(), prefix, prefix, stored0.length + 2);
+    const removeStored = (current) => current.find((node) => node['content-desc'] === `Remove context: ${stored0}`);
+    await contextsField();
+    nodes = await screen();
+    check(tagged(nodes, 'editor-contexts')?.text !== stored0 && Boolean(removeStored(nodes)), `(g) the sheet shows ${stored0} as a chip, not again as text in the input`);
+    await tapExpecting(removeStored(nodes), (current) => !removeStored(current), `the ${stored0} chip to go`);
+    await typeInto(await contextsField(), prefix, prefix);
     nodes = await waitFor(`core's suggestion ${stored0}`, (current) => current.some((node) => node.text === stored0 && node.class !== 'android.widget.EditText'));
     await tapExpecting(nodes.find((node) => node.text === stored0 && node.class !== 'android.widget.EditText'),
-        (current) => tagged(current, 'editor-contexts')?.text === `${stored0}, `, 'the suggestion in the field');
+        (current) => Boolean(removeStored(current)) && tagged(current, 'editor-contexts')?.text !== prefix, 'the suggestion as a chip, with the input cleared');
     const second = `79${run.slice(0, 6)}`;
-    await typeInto(await contextsField(), second, `${stored0}, ${second}`);
+    await typeInto(await contextsField(), second, second);
     await closeTokenSheet();
     const { label: dateOnlyLabel } = await pickDueDay(16);
 

@@ -27,6 +27,7 @@ const tag = `#t${run}`;
 const idOf = (node) => (node['resource-id'] ?? '').split('/').pop();
 const allTagged = (nodes, name) => nodes.filter((node) => idOf(node) === name);
 const dp = Number(/(\d+)\s*$/.exec(sh('wm density'))[1]) / 160;
+const wide = (node) => box(node)[2] - box(node)[0];
 const reachable = (node) => box(node)[3] - box(node)[1] >= Math.floor(48 * dp) && box(node)[2] - box(node)[0] >= Math.floor(48 * dp);
 const topChips = (nodes) => nodes.filter((node) => idOf(node).startsWith('task-chip-'));
 const said = (nodes) => topChips(nodes).filter((node) => ['task-chip-token', 'task-chip-add'].includes(idOf(node))).map((node) => node['content-desc']);
@@ -51,14 +52,26 @@ const openEditor = async () => {
     return waitFor('the task screen', (current) => inEditor(current) && field(current)?.text === title && Boolean(tagged(current, 'task-screen')));
 };
 
+const removeChip = (fieldTag, text) => (current) => withDescription(current, `${en[fieldTag === 'editor-contexts' ? 'bulk.removeContext' : 'bulk.removeTag']}: ${text}`);
+
 const typeToken = async (fieldTag, text) => {
     const nodes = await screen();
     await device.focusAtEnd(tagged(nodes, fieldTag) ?? fail(`no ${fieldTag} in the sheet`));
     requireAppFront();
     sh(`input text '${text}'`);
-    await waitFor(`${text} typed`, (current) => tagged(current, fieldTag)?.text === text, 10_000);
+    const typed = await waitFor(`${text} typed`, (current) => tagged(current, fieldTag)?.text === text, 10_000);
+    check(!removeChip(fieldTag, text)(typed),
+        `(b) while ${text} is still being typed it stays in the input only, with no chip`);
+    return typed;
+};
+
+const commitToken = async (fieldTag, text) => {
+    requireAppFront();
+    sh(`input text ','`);
+    const nodes = await waitFor(`${text} as a chip`, (current) => Boolean(removeChip(fieldTag, text)(current)) && tagged(current, fieldTag)?.text !== `${text},`, 10_000);
+    check(!(tagged(nodes, fieldTag)?.text ?? '').includes(text), `(b) a comma makes ${text} a chip and clears the input, so it shows once`);
     await hideKeyboard();
-    return waitFor(`core's chip for ${text} in the sheet`, (current) => Boolean(withDescription(current, `${en[fieldTag === 'editor-contexts' ? 'bulk.removeContext' : 'bulk.removeTag']}: ${text}`)), 10_000);
+    return screen();
 };
 
 const pickFromRow = async (label, pattern) => {
@@ -89,6 +102,7 @@ try {
     const plus = tagged(nodes, 'task-chip-add') ?? fail('no + chip in the top block');
     check(said(nodes).join('|') === en['taskEdit.addContextsOrTags'] && reachable(plus) && !tagged(nodes, 'editor-contexts') && !tagged(nodes, 'editor-tags'),
         `(a) a task with no values shows only the + chip, announced "${plus['content-desc']}" and ${plus.bounds} (at least 48 dp), and no inline Contexts or Tags field`);
+    check(wide(plus) >= Math.floor(100 * dp), `(a) the lone + chip also shows its name, so it is ${Math.round(wide(plus) / dp)} dp wide`);
     check(!tagged(nodes, 'task-chips-values'), '(a) no time, energy or priority chip without a value');
     shot('chips-empty');
 
@@ -97,12 +111,16 @@ try {
     check(Boolean(tagged(nodes, 'editor-tags')) && Boolean(withDescription(nodes, en['taskEdit.contextsAndTags']) ?? nodes.find((node) => node.text === en['taskEdit.contextsAndTags'])),
         '(b) + opens one bottom sheet titled Contexts and tags with both search fields');
     await typeToken('editor-contexts', context);
-    nodes = await typeToken('editor-tags', tag);
+    await commitToken('editor-contexts', context);
+    await typeToken('editor-tags', tag);
+    await hideKeyboard();
+    nodes = await screen();
     shot('chips-sheet');
     nodes = await tapExpecting(tagged(nodes, 'editor-sheet-done'), (current) => !tagged(current, 'editor-sheet-tokens'), 'the sheet to close');
-    nodes = await waitFor('the new chips in the top block', (current) => said(current).join('|')
+    nodes = await waitFor('Done to make the half-typed tag a chip, and both chips in the top block', (current) => said(current).join('|')
         === `${en['taskEdit.contextsLabel']}: ${context}|${en['taskEdit.tagsLabel']}: ${tag}|${en['taskEdit.addContextsOrTags']}`, 10_000);
     check(topChips(nodes).every(reachable), `(b) the context and tag chips sit before +, each announced with its field and at least 48 dp: ${said(nodes).join(' / ')}`);
+    check(wide(tagged(nodes, 'task-chip-add')) <= Math.ceil(60 * dp), `(b) once a chip is selected, + is icon only: ${Math.round(wide(tagged(nodes, 'task-chip-add')) / dp)} dp wide`);
 
 
     const picks = [

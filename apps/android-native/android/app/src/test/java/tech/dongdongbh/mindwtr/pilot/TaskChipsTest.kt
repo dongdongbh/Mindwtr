@@ -37,9 +37,42 @@ class TaskChipsTest {
         assertEquals(emptyList<String>(), selectedTokens("", EditorSuggestions("", "", emptyList(), emptyList())))
     }
 
-    @Test fun removingATokenKeepsTheOthersInOrder() {
-        assertEquals("@home, @phone", withoutToken(listOf("@home", "@work", "@phone"), "@work"))
-        assertEquals("", withoutToken(listOf("#urgent"), "#urgent"))
-        assertEquals("#a, #b", withoutToken(listOf("#a", "#b"), "#missing"))
+    @Test fun theSheetJoinsItsChipsAndTheTypedWordIntoOneDraftForCore() {
+        assertEquals("@home, @work, @ph", joinTokens(listOf("@home", "@work"), "@ph"))
+        assertEquals("@home", joinTokens(listOf("@home"), "  "))
+        assertEquals("@ph", joinTokens(emptyList(), " @ph"))
+        assertEquals("", joinTokens(emptyList(), ""))
+    }
+
+    @Test fun theChipsLeaveOutTheHalfTypedWord() {
+        assertEquals(listOf("@home"), typedTokens("@wo", "@home, @wo", null))
+        assertEquals(listOf("@home"), typedTokens("wo", "@home, wo", null))
+        assertEquals(listOf("@home"), typedTokens("@home", "@home, @home", null))
+        assertEquals(listOf("@home", "@work"), typedTokens("", "@home, @work", null))
+        val shown = EditorSuggestions("@home, @work, ", "@home, @work", emptyList(), emptyList(), draftTokens = listOf("@home", "@work"))
+        assertEquals(listOf("@home", "@work"), typedTokens("", "@home, @work, ", shown))
+        assertEquals(listOf("\"a, b\""), typedTokens("@c", "\"a, b\", @c", null))
+    }
+
+    @Test fun aCommaInTheInputMakesTheTypedWordAChipAndClearsTheInput() {
+        assertEquals("@home, @work" to "", typedEdit(listOf("@home"), "work,", '@'))
+        assertEquals("@home, @work, ph" to "ph", typedEdit(listOf("@home"), "@work, ph", '@'))
+        assertEquals("#idea" to "", typedEdit(emptyList(), "@idea,", '#'))
+        assertEquals("@home" to "", typedEdit(listOf("@home"), "home,", '@'))
+        assertEquals("@home" to "", typedEdit(listOf("@home"), " ,", '@'))
+        assertEquals("@home, @wo" to "@wo", typedEdit(listOf("@home"), "@wo", '@'))
+    }
+
+    @Test fun chipsAndSuggestionsToggleWithoutTouchingTheTypedWord() {
+        assertEquals(listOf("@home", "@work"), toggled(listOf("@home"), "@work"))
+        assertEquals(listOf("@work"), toggled(listOf("@home", "@work"), "@home"))
+        assertEquals(listOf("a", "\"b, c\"", "d"), tokenSegments("a, \"b, c\" ,, d "))
+    }
+
+    @Test fun theAddChipShowsItsNameOnlyWhenNoContextOrTagIsSelected() {
+        assertTrue(addChipNamed(listOf(emptyList(), emptyList())))
+        assertTrue(addChipNamed(emptyList()))
+        assertFalse(addChipNamed(listOf(listOf("@home"), emptyList())))
+        assertFalse(addChipNamed(listOf(emptyList(), listOf("#idea"))))
     }
 }
