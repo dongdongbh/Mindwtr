@@ -5,14 +5,20 @@ import {
     timeEstimateToMinutes,
     formatTimeEstimateInput,
 } from './calendar-scheduling';
+import { differenceInCalendarDays } from 'date-fns';
 import {
+    createDateFormatter,
+    getCalendarYear,
     getQuickDate,
     hasTimeComponent,
     isQuickDatePresetSelected,
     QUICK_DATE_PRESETS,
+    resolveCalendarSystemSetting,
+    resolveDateWordsLocaleTag,
     safeParseDate,
     safeParseDueDate,
     type DateFormatter,
+    type DateFormattingConfig,
     type QuickDatePreset,
 } from './date';
 import { tFallback } from './i18n';
@@ -54,6 +60,35 @@ export function formatTaskEditorDate(
     return formatDate(parsed, hasTimeComponent(value) ? 'P p' : 'P', notSet) || notSet;
 }
 
+
+export type TaskEditorChipMonthDay = (date: Date, now: Date) => string;
+
+export function createTaskEditorChipMonthDay(config: DateFormattingConfig): TaskEditorChipMonthDay {
+    const language = config.language ?? 'en';
+    const calendarSystem = resolveCalendarSystemSetting(config.calendarSystem, { language, systemLocale: config.systemLocale });
+    const outsideYear = (date: Date, now: Date) => getCalendarYear(date, calendarSystem) !== getCalendarYear(now, calendarSystem);
+    if (calendarSystem === 'jalali') {
+        const formatDate = createDateFormatter(config, { jalaliMonthNames: true });
+        return (date, now) => formatDate(date, outsideYear(date, now) ? 'd MMMM yyyy' : 'd MMMM');
+    }
+    const locale = resolveDateWordsLocaleTag({ ...config, language, calendarSystem });
+    return (date, now) => date.toLocaleDateString(locale, { month: 'short', day: 'numeric', ...(outsideYear(date, now) ? { year: 'numeric' } : {}) });
+}
+
+export function formatTaskEditorChipDate(
+    value: string | undefined,
+    options: { now: Date; t: Translate; formatDate: DateFormatter; monthDay: TaskEditorChipMonthDay; due?: boolean },
+): string | undefined {
+    if (!value) return undefined;
+    const parsed = options.due ? safeParseDueDate(value) : safeParseDate(value);
+    if (!parsed) return undefined;
+    const days = differenceInCalendarDays(parsed, options.now);
+    const day = days === 0 ? getQuickDateLabel('today', options.t)
+        : days === 1 ? getQuickDateLabel('tomorrow', options.t)
+            : days === -1 ? tFallback(options.t, 'filters.datePreset.yesterday', 'Yesterday')
+                : options.monthDay(parsed, options.now);
+    return hasTimeComponent(value) ? `${day} ${options.formatDate(parsed, 'p')}` : day;
+}
 
 export function getTaskDraftDateOnly(value: string | undefined, formatDate: DateFormatter): string {
     const parsed = safeParseDate(value);

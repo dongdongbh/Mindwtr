@@ -43,11 +43,13 @@ import {
     getTaskEditorRelativeStart,
     getTaskEditorReminders,
     getTaskEditorTimeEstimate,
+    formatTaskEditorChipDate,
     formatTaskEditorDate,
     getTaskEditorMonthLimit,
     getTaskEditorWeekdayButtons,
     isTaskEditorTimeSpentEnabled,
     parseTaskEditorTimeSpent,
+    type TaskEditorChipMonthDay,
     type TaskEditorDatePart,
     type TaskEditorMonthlyCustom,
     type TaskEditorRecurrenceDetails,
@@ -706,7 +708,7 @@ export const TASK_EDITOR_DISPLAY_FIELDS = [
 ] as const;
 export type TaskEditorDisplayField = (typeof TASK_EDITOR_DISPLAY_FIELDS)[number];
 export type TaskEditorDisplayTone = 'value' | 'placeholder' | 'danger';
-export type TaskEditorDisplayValue = { text: string; tone: TaskEditorDisplayTone };
+export type TaskEditorDisplayValue = { text: string; tone: TaskEditorDisplayTone; chipText?: string };
 export type TaskEditorDisplayValues = Record<TaskEditorDisplayField, TaskEditorDisplayValue>;
 
 function getTaskDraftDestinationText(
@@ -733,6 +735,7 @@ export function getTaskEditorDisplayValues(input: {
     formatDate?: DateFormatter;
     now?: Date;
     language?: string;
+    chipMonthDay?: TaskEditorChipMonthDay;
 }): TaskEditorDisplayValues {
     const { draft, t } = input;
     const formatDate = input.formatDate ?? safeFormatDate;
@@ -743,8 +746,12 @@ export function getTaskEditorDisplayValues(input: {
         const value = draft[field];
         const text = formatTaskEditorDate(value, formatDate, '', { due: field === 'dueDate' });
         if (!text) return { text: t('common.notSet'), tone: 'placeholder' };
-        const overdue = field === 'dueDate' && getTaskUrgency({ status: draft.status, dueDate: value }, input.now ?? new Date()) === 'overdue';
-        return { text, tone: overdue ? 'danger' : 'value' };
+        const now = input.now ?? new Date();
+        const overdue = field === 'dueDate' && getTaskUrgency({ status: draft.status, dueDate: value }, now) === 'overdue';
+        const chipText = input.chipMonthDay
+            ? formatTaskEditorChipDate(value, { now, t, formatDate, monthDay: input.chipMonthDay, due: field === 'dueDate' })
+            : undefined;
+        return { text, tone: overdue ? 'danger' : 'value', ...(chipText ? { chipText } : {}) };
     };
     const recurrence = draft.recurrence
         ? formatRecurrenceLabel({

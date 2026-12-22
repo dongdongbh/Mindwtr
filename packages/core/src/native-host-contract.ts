@@ -67,6 +67,7 @@ import {
     getTaskDraftRecurrenceMonths,
     getTaskDraftRecurrenceWeekdays,
     getTaskDraftRelativeStartEdit,
+    createTaskEditorChipMonthDay,
     getTaskEditorRecurrenceDefaultMonth,
     getTaskEditorRecurrenceDefaultUntil,
     parseRecurrenceIntervalInput,
@@ -1831,6 +1832,7 @@ export function createNativeHostContract(options: {
             ...(displayValues ? { displayValues: getTaskEditorDisplayValues({
                 draft, projects: state.projects, sections: state.sections, areas: state.areas, t: translate,
                 formatDate: createDateFormatter(dateFormatting()), now, language,
+                chipMonthDay: createTaskEditorChipMonthDay(dateFormatting()),
             }), priorityChoices: getPriorityChoices(TASK_EDITOR_PRIORITY_OPTIONS, baseTranslate, resolveFeatureFlags(state.settings).matrix) } : {}),
         };
     };

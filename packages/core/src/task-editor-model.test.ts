@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { formatTimeEstimateLabel } from './calendar-scheduling';
 import { createDateFormatter } from './date';
+import { createTaskEditorChipMonthDay } from './task-editor-schedule';
 import { loadTranslations } from './i18n/i18n-loader';
 import { filterProjectsBySelectedArea } from './project-utils';
 import { WEEKDAY_ORDER } from './recurrence-constants';
@@ -735,5 +736,55 @@ describe('task editor display values (#1302)', () => {
         expect(display({ dueDate: '2026-09-20', status: 'done' }).dueDate.tone).toBe('value');
         expect(display({ dueDate: '2026-10-20' }).dueDate.tone).toBe('value');
         expect(display({ startTime: '2026-09-20' }).startTime.tone).toBe('value');
+    });
+});
+
+describe('task editor chip dates (#1562)', () => {
+    const now = new Date(2026, 11, 22, 10, 0);
+    const translations: Record<string, Record<string, string>> = {};
+    beforeAll(async () => {
+        for (const language of ['en', 'de', 'zh', 'fa'] as const) translations[language] = await loadTranslations(language);
+    });
+    const chips = (language: 'en' | 'de' | 'zh' | 'fa', extra: Partial<Task>, timeFormat = '24h', calendarSystem = 'gregorian') => {
+        const config = { language, dateFormat: 'system', timeFormat, calendarSystem, systemLocale: 'en-US' };
+        const task: Task = { id: 'c', title: 'Chip', status: 'next', tags: [], contexts: [], createdAt: CREATED, updatedAt: CREATED, ...extra };
+        const values = getTaskEditorDisplayValues({ draft: createTaskDraft(task), projects: [], sections: [], areas: [],
+            t: (key) => translations[language][key] || key, formatDate: createDateFormatter(config), now, language,
+            chipMonthDay: createTaskEditorChipMonthDay(config) });
+        return { startTime: values.startTime.chipText, dueDate: values.dueDate.chipText, reviewAt: values.reviewAt.chipText };
+    };
+
+    it('names today, tomorrow and yesterday, and adds the time in the user time format', () => {
+        expect(chips('en', { dueDate: '2026-12-22', startTime: '2026-12-23T14:00', reviewAt: '2026-12-21' }))
+            .toEqual({ startTime: 'Tomorrow 14:00', dueDate: 'Today', reviewAt: 'Yesterday' });
+        expect(chips('en', { startTime: '2026-12-22T09:05' }, '12h').startTime).toBe('Today 09:05 AM');
+    });
+
+    it('shows a short month and day, with the year only outside the current year', () => {
+        expect(chips('en', { dueDate: '2026-03-05', startTime: '2027-01-04T14:00', reviewAt: '2025-12-30' }))
+            .toEqual({ startTime: 'Jan 4, 2027 14:00', dueDate: 'Mar 5', reviewAt: 'Dec 30, 2025' });
+    });
+
+    it('follows the app language', () => {
+        expect(chips('de', { dueDate: '2026-12-22', startTime: '2026-12-23T14:00', reviewAt: '2026-12-21' }))
+            .toEqual({ startTime: 'Morgen 14:00', dueDate: 'Heute', reviewAt: 'Gestern' });
+        expect(chips('de', { dueDate: '2026-03-05', reviewAt: '2027-01-04' })).toMatchObject({ dueDate: '5. März', reviewAt: '4. Jan. 2027' });
+        expect(chips('zh', { dueDate: '2026-12-22', startTime: '2026-12-23T14:00', reviewAt: '2026-12-21' }))
+            .toEqual({ startTime: '明天 14:00', dueDate: '今天', reviewAt: '昨天' });
+        expect(chips('zh', { dueDate: '2026-03-05', reviewAt: '2027-01-04' })).toMatchObject({ dueDate: '3月5日', reviewAt: '2027年1月4日' });
+    });
+
+    it('uses Jalali months and years on the Jalali calendar', () => {
+        expect(chips('fa', { dueDate: '2026-12-31', reviewAt: '2027-03-25' }, '24h', 'jalali')).toMatchObject({ dueDate: '10 دی', reviewAt: '5 فروردین 1406' });
+    });
+
+    it('leaves an empty date without a chip and keeps the row text', () => {
+        const config = { language: 'en', timeFormat: '24h', systemLocale: 'en-US' };
+        const values = getTaskEditorDisplayValues({ draft: createTaskDraft({ id: 'c', title: 'Chip', status: 'next', tags: [], contexts: [],
+            createdAt: CREATED, updatedAt: CREATED, dueDate: '2026-12-22' }), projects: [], sections: [], areas: [], t: (key) => translations.en[key] || key,
+            formatDate: createDateFormatter(config), now, chipMonthDay: createTaskEditorChipMonthDay(config) });
+        expect(values.startTime).toEqual({ text: 'Not set', tone: 'placeholder' });
+        expect(values.dueDate).toEqual({ text: '12/22/2026', tone: 'value', chipText: 'Today' });
+        expect(values.status).toEqual({ text: 'Next', tone: 'value' });
     });
 });
