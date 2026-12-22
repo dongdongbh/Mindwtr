@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.biometric.BiometricManager.Authenticators
 import androidx.biometric.BiometricPrompt
@@ -302,7 +303,7 @@ private fun AppLockScreen(model: InboxViewModel) {
     val activity = LocalActivity.current
     val resumed by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
 
-    LaunchedEffect(c.bg, theme.isDark) { activity?.window?.applySystemBars(c.bg.toArgb(), theme.isDark) }
+    LaunchedEffect(c.bg, theme.isDark) { (activity as? ComponentActivity)?.applySystemBars(c.bg.toArgb(), theme.isDark) }
 
     LaunchedEffect(lock.locks, lock.authenticating, resumed) {
         if (lock.shouldPrompt(resumed.isAtLeast(Lifecycle.State.RESUMED))) { delay(PROMPT_DELAY_MS); lock.promptOnce() }

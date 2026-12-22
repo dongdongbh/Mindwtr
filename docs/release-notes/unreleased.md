@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android 14 and older: the app now fills the whole screen, with its colors behind the status bar and, on Android 8 and later, behind the navigation bar too, as it already did on Android 15 and later.
 - Android: the app takes less space. The APK from GitHub is about 21 MB instead of 33 MB, because the build now removes unused code and optimizes the rest.
 - Android: Add checklist item… in the task editor's "…" menu now always opens the keyboard. Before, if you hid the keyboard with Back while the + Add Item line still had the cursor, the menu item left the keyboard closed.
 - iOS and Android: Add checklist item… is no longer the first item in the task editor's "…" menu. It now comes just before Skip occurrence, Cancel and Delete, because the checklist's own + Add Item row is already on the page. On iOS, Cancel and Delete are now the last items in the menu.

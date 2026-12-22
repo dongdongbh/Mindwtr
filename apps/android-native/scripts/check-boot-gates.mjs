@@ -748,8 +748,10 @@ assert.match(processUi, /var shownTask by rememberSaveable \{ mutableStateOf<Str
 assert.match(processUi, /val modeLabel = view\.text\("modeToggleLabel"\)\s+if \(modeLabel == null\) Spacer\(Modifier\.size\(44\.dp\)\)\s+else Box\(/,
     'Process Inbox shows the Quick/Guided switch only when core labels it, so the filing steps have none (#1206)');
 
-assert.match(activity, /LaunchedEffect\(c\.bg, theme\.isDark\) \{ window\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);
-assert.match(source('AppLock.kt'), /LaunchedEffect\(c\.bg, theme\.isDark\) \{ activity\?\.window\?\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);
+assert.match(activity, /super\.onCreate\(savedInstanceState\)\s+enableEdgeToEdge\(\)/);
+assert.match(activity, /LaunchedEffect\(c\.bg, theme\.isDark\) \{ this@MainActivity\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);
+assert.match(source('AppLock.kt'), /LaunchedEffect\(c\.bg, theme\.isDark\) \{ \(activity as\? ComponentActivity\)\?\.applySystemBars\(c\.bg\.toArgb\(\), theme\.isDark\) \}/);
+assert.doesNotMatch(source('SystemBars.kt'), /statusBarColor|navigationBarColor/);
 
 
 {

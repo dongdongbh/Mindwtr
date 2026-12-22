@@ -19,6 +19,7 @@ import android.window.SplashScreenView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -156,6 +157,7 @@ class MainActivity : FragmentActivity() {
 
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         splash.setOnExitAnimationListener { provider ->
             lifecycleScope.launch {
                 snapshotFlow { model.holdSplash() }.first { !it }
@@ -201,7 +203,7 @@ class MainActivity : FragmentActivity() {
             MindwtrTheme(if (model.loading) null else ThemeChoice.current) { AppLockGate(model) { CompositionLocalProvider(LocalFailureBanners provides banners) { with(model) {
                 val theme = LocalTheme.current
                 val c = theme.colors
-                LaunchedEffect(c.bg, theme.isDark) { window.applySystemBars(c.bg.toArgb(), theme.isDark) }
+                LaunchedEffect(c.bg, theme.isDark) { this@MainActivity.applySystemBars(c.bg.toArgb(), theme.isDark) }
 
                 LaunchedEffect(entries.head, entries.blocked) { entries.pump() }
 
