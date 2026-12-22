@@ -61,6 +61,7 @@ export function useSyncEncryptionSettings(
     const [stateUnavailable, setStateUnavailable] = useState(false);
     const [incompleteTransitionKind, setIncompleteTransitionKind] = useState<SyncEncryptionTransitionKind | null>(null);
     const [partlyEncrypted, setPartlyEncrypted] = useState(false);
+    const [confirmedFormatVersion, setConfirmedFormatVersion] = useState<number | null>(null);
     const [busy, setBusy] = useState(false);
     const [progress, setProgress] = useState<SyncEncryptionTransitionProgress | null>(null);
     const [error, setError] = useState<SyncEncryptionErrorKind | null>(null);
@@ -73,6 +74,7 @@ export function useSyncEncryptionSettings(
             const status = await SyncService.getSyncEncryptionStatus();
             setIncompleteTransitionKind(status.incompleteTransition ?? null);
             setPartlyEncrypted(Boolean(status.partlyEncrypted));
+            setConfirmedFormatVersion(status.confirmedFormatVersion ?? null);
             if (status.incompleteTransition) setError((current) => syncEncryptionErrorAfterStatus(current, true));
             return status.state;
         } catch (failure) {
@@ -233,6 +235,7 @@ export function useSyncEncryptionSettings(
         stateUnavailable,
         incompleteTransitionKind,
         partlyEncrypted,
+        confirmedFormatVersion,
         supported,
         pendingFirstSync,
         busy,

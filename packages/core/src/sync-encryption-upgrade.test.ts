@@ -135,6 +135,7 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(f.files.get('data.json.enc')!, f.material.key, undefined, { kind: 'document' }))))
             .toEqual(toRemoteSyncDocument(local));
         expect(f.statePort.read()?.incompleteTransition).toBeUndefined();
+        expect(f.statePort.read()?.confirmedFormatVersion).toBe(2);
         expect(await f.remote.list()).toHaveLength(2);
         const manifest = [...f.files].find(([name]) => name.startsWith('.mindwtr-legacy-inventory-'))!;
         const mapping = JSON.parse(new TextDecoder().decode(await decryptSyncArtifact(manifest[1], f.material.key, defaultSyncCryptoPrimitives, { kind: 'recovery', artifactName: 'legacy-inventory' })));
@@ -415,10 +416,11 @@ describe('explicit trusted-local encryption upgrade', () => {
                 updatedAt: '2026-11-03T00:00:00Z',
             }],
         };
+        await f.statePort.write({ state: 'enabled' });
         await runUpgradeSyncEncryptionOverRemote('phrase', async () => secondDeviceLocal, f.remote, f.cache, f.statePort);
         expect(f.files).toEqual(beforeFiles);
         expect(f.writes).toHaveLength(writeCount);
-        expect(f.statePort.read()?.state).toBe('enabled');
+        expect(f.statePort.read()).toMatchObject({ state: 'enabled', confirmedFormatVersion: 2 });
     });
 
     it('finishes an interrupted upgrade locally when another device already upgraded every remote entry', async () => {
@@ -442,7 +444,7 @@ describe('explicit trusted-local encryption upgrade', () => {
         expect(f.writes).toHaveLength(writeCount);
         expect(savedKeys).toEqual([f.material.key]);
         expect(f.statePort.read()).toEqual({
-            state: 'enabled', discoveredSalt: bytesToHex(f.material.salt), discoveredParams: f.material.params,
+            state: 'enabled', discoveredSalt: bytesToHex(f.material.salt), discoveredParams: f.material.params, confirmedFormatVersion: 2,
         });
     });
 

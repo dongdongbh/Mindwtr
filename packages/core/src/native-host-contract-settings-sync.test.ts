@@ -40,7 +40,7 @@ const device = vi.hoisted(() => ({
     calls: [] as unknown[][],
 
     logged: [] as string[],
-    encryption: { state: 'off' as string, unavailable: false, pending: false, incomplete: null as string | null, partly: false },
+    encryption: { state: 'off' as string, unavailable: false, pending: false, incomplete: null as string | null, partly: false, confirmedFormatVersion: undefined as number | undefined },
 }));
 
 
@@ -96,7 +96,7 @@ type Device = {
     dropboxConnected?: boolean;
     unlockOnly?: boolean;
     mode?: NativeSyncSettingsHost['encryption']['mode'];
-    encryption?: { state?: SyncEncryptionState; unavailable?: boolean; pending?: boolean; incomplete?: string | null; partly?: boolean };
+    encryption?: { state?: SyncEncryptionState; unavailable?: boolean; pending?: boolean; incomplete?: string | null; partly?: boolean; confirmedFormatVersion?: number };
     queues?: Record<string, unknown[]>;
 };
 type Scenario = { name: string; settings: string; data?: 'none' | 'titles'; device: Device; actions: [string, ...unknown[]][] };
@@ -179,7 +179,7 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
         log: [],
         failKeys: new Set(),
     };
-    device.encryption = { state: 'off', unavailable: false, pending: false, incomplete: null, partly: false };
+    device.encryption = { state: 'off', unavailable: false, pending: false, incomplete: null, partly: false, confirmedFormatVersion: undefined };
     const apply = (patch: Device) => {
         if (patch.os !== undefined) state.os = patch.os;
         if (patch.foss !== undefined) state.foss = patch.foss;
@@ -265,6 +265,7 @@ function createDevice(input: Device): { state: DeviceState; host: NativeSyncSett
                 return {
                     state: device.encryption.state as SyncEncryptionState, incompleteTransition: device.encryption.incomplete as never,
                     ...(device.encryption.partly ? { partlyEncrypted: true } : {}),
+                    ...(device.encryption.confirmedFormatVersion ? { confirmedFormatVersion: device.encryption.confirmedFormatVersion } : {}),
                 };
             },
             getIncompleteTransition: async () => device.encryption.incomplete as never,
@@ -1614,6 +1615,18 @@ describe.each([
         expect(device.calls.filter((call) => call[0] === 'changeSyncEncryptionPassphrase'))
             .toEqual([['changeSyncEncryptionPassphrase', phrases.current, phrases.next], ['changeSyncEncryptionPassphrase', phrases.current, phrases.next]]);
         expect(actions(contract)).toEqual([{ type: 'open', flow: 'change' }, { type: 'open', flow: 'disable' }, { type: 'open', flow: 'upgrade' }]);
+    });
+
+    it('offers upgrade only until this device confirms the current format, and again after sync meets an old-format file (#1673)', async () => {
+        const unknown = await start({ ...selected, encryption: { state: 'enabled' } });
+        expect(actions(unknown.contract)).toContainEqual({ type: 'open', flow: 'upgrade' });
+
+        const { contract } = await start({ ...selected, encryption: { state: 'enabled', confirmedFormatVersion: 2 } });
+        expect(actions(contract)).toEqual([{ type: 'open', flow: 'change' }, { type: 'open', flow: 'disable' }]);
+        expect(await act(contract, { type: 'open', flow: 'upgrade' })).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
+
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, lastSyncError: 'SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library' } }));
+        expect(actions(contract)).toContainEqual({ type: 'open', flow: 'upgrade' });
     });
 
     it.each(['change', 'disable'] as const)('refuses a changed actual saved configuration before %s', async (flow) => {

@@ -206,6 +206,22 @@ describe('sync encryption local state', () => {
         await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'remote-plaintext' });
     });
 
+    it('keeps the confirmed format across a save and reports it in the status (#1673)', async () => {
+        const { plain, store } = createHarness();
+        plain.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+            state: 'enabled', discoveredSalt: '00', discoveredParams: KDF, confirmedFormatVersion: 2,
+        }));
+        await expect(store.loadSyncEncryptionLocalState()).resolves.toMatchObject({ confirmedFormatVersion: 2 });
+        await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'enabled', confirmedFormatVersion: 2 });
+        await store.syncEncryptionLocalState.write({ ...store.syncEncryptionLocalState.read()!, state: 'enabled' });
+        await store.flushSyncEncryptionLocalState();
+        expect(JSON.parse(plain.get(SYNC_ENCRYPTION_STATE_KEY)!)).toMatchObject({ confirmedFormatVersion: 2 });
+
+        store.reset();
+        plain.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({ state: 'enabled', confirmedFormatVersion: 'two' }));
+        await expect(store.getSyncEncryptionStatus()).resolves.not.toHaveProperty('confirmedFormatVersion');
+    });
+
     it('reads the active location from the stored keys, and null when they cannot be read', async () => {
         const { plain, control, storage } = createHarness();
         plain.set(SYNC_BACKEND_KEY, 'webdav');

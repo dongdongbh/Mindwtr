@@ -1611,3 +1611,31 @@ describe('unsupported containers in transitions', () => {
         expect(remote.store.has('data.json')).toBe(false);
     });
 });
+
+describe('confirmed sync encryption format (#1673)', () => {
+    it('records the current format after enable and passphrase change, and leaves it unknown after an unlock', async () => {
+        const localOnly = createFakeLocalState();
+        await runEnableSyncEncryptionLocalOnly('pw', createFakeKeyCache(), localOnly, undefined, FAST_KDF);
+        expect(localOnly.value?.confirmedFormatVersion).toBe(2);
+
+        const remote = createFakeRemote({
+            'data.json': { bytes: utf8('{"tasks":[]}'), kind: 'document' },
+            'attachments/a.bin': { bytes: utf8('ATTACHMENT'), kind: 'attachment' },
+        });
+        const keyCache = createFakeKeyCache();
+        const localState = createFakeLocalState();
+        await runEnableSyncEncryptionOverRemote('old-pw', remote, keyCache, localState, undefined, undefined, FAST_KDF);
+        expect(localState.value?.confirmedFormatVersion).toBe(2);
+
+        localState.write({ ...localState.value!, confirmedFormatVersion: undefined });
+        await runChangeSyncEncryptionPassphraseOverRemote('old-pw', 'new-pw', remote, keyCache, localState, undefined, undefined, FAST_KDF);
+        expect(localState.value).toMatchObject({ state: 'enabled', confirmedFormatVersion: 2 });
+        expect(getSyncEncryptionStatusFromLocalState(localState).confirmedFormatVersion).toBe(2);
+
+        const secondDevice = createFakeLocalState();
+        await expect(runProvideSyncEncryptionPassphraseOverRemote('new-pw', 'data.json', remote, createFakeKeyCache(), secondDevice))
+            .resolves.toBe('ok');
+        expect(secondDevice.value?.state).toBe('enabled');
+        expect(secondDevice.value?.confirmedFormatVersion).toBeUndefined();
+    });
+});

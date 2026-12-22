@@ -5,7 +5,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js';
 
 const MAGIC = new Uint8Array([0x4d, 0x57, 0x45, 0x4e, 0x43, 0x31]);
 const HEADER_LEN = 54;
-const FORMAT_VERSION = 0x02;
+export const SYNC_CRYPTO_FORMAT_VERSION = 0x02;
 const KDF_ID_ARGON2ID = 0x01;
 const CIPHER_ID_AES_256_GCM = 0x01;
 const SALT_LEN = 16;
@@ -202,7 +202,7 @@ function parseHeader(bytes: Uint8Array): ParsedHeaderFields {
     const formatVersion = bytes[6];
     const kdfId = bytes[7];
     const cipherId = bytes[17];
-    if (formatVersion !== FORMAT_VERSION && formatVersion !== 1) {
+    if (formatVersion !== SYNC_CRYPTO_FORMAT_VERSION && formatVersion !== 1) {
         throw new SyncCryptoUnsupportedError(`unsupported MWENC1 format_version ${formatVersion}`);
     }
     if (kdfId !== KDF_ID_ARGON2ID) {
@@ -274,7 +274,7 @@ export async function encryptSyncArtifact(
     const ciphertextLen = plaintext.length + GCM_TAG_LEN;
     const header = new Uint8Array(HEADER_LEN);
     header.set(MAGIC, 0);
-    header[6] = FORMAT_VERSION;
+    header[6] = SYNC_CRYPTO_FORMAT_VERSION;
     header[7] = KDF_ID_ARGON2ID;
     writeU32LE(header, 8, material.params.mKib);
     writeU32LE(header, 12, material.params.t);
@@ -304,7 +304,7 @@ export async function decryptSyncArtifact(
         throw new SyncCryptoUnsupportedError('missing MWENC1 magic');
     }
     const header = parseHeader(bytes);
-    if (header.formatVersion !== FORMAT_VERSION) {
+    if (header.formatVersion !== SYNC_CRYPTO_FORMAT_VERSION) {
         throw new SyncCryptoUnsupportedError('SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library');
     }
     const aad = artifactAuthenticatedData(bytes.slice(0, HEADER_LEN), context);

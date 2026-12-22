@@ -2,7 +2,7 @@
 
 
 import { generateDicewarePassphrase } from './diceware';
-import { SyncCryptoAuthError, SyncCryptoUnsupportedError } from './sync-crypto';
+import { SYNC_CRYPTO_FORMAT_VERSION, SyncCryptoAuthError, SyncCryptoUnsupportedError } from './sync-crypto';
 import type { AppData } from './types';
 import {
     SYNC_ENCRYPTION_BACKEND_INCOMPATIBLE,
@@ -73,6 +73,7 @@ export type SyncEncryptionCardState = {
 
 
     partlyEncrypted: boolean;
+    confirmedFormatVersion: number | null;
     flow: SyncEncryptionCardFlow;
     busy: boolean;
     progress: SyncEncryptionTransitionProgress | null;
@@ -95,6 +96,7 @@ const INITIAL_STATE: SyncEncryptionCardState = {
     incompleteTransition: false,
     incompleteTransitionKind: null,
     partlyEncrypted: false,
+    confirmedFormatVersion: null,
     flow: 'none',
     busy: false,
     progress: null,
@@ -109,12 +111,22 @@ const INITIAL_STATE: SyncEncryptionCardState = {
     pendingFirstSync: false,
 };
 
-export const isSyncEncryptionUpgradeAvailable = ({ state, partlyEncrypted, incompleteTransitionKind }: Pick<SyncEncryptionCardState,
-    'state' | 'partlyEncrypted' | 'incompleteTransitionKind'>): boolean => (
-    (incompleteTransitionKind === null || incompleteTransitionKind === 'upgrade')
-    && (incompleteTransitionKind === 'upgrade'
-        || !partlyEncrypted && (state === 'enabled' || state === 'remote-encrypted-no-key'))
-);
+const isSyncEncryptionLegacyMessage = (message: string | null | undefined): boolean => Boolean(message?.includes('SYNC_ENCRYPTION_LEGACY'));
+
+export type SyncEncryptionUpgradeAvailabilityInput = Pick<SyncEncryptionCardState, 'state' | 'partlyEncrypted' | 'incompleteTransitionKind'>
+    & Partial<Pick<SyncEncryptionCardState, 'confirmedFormatVersion' | 'error'>>
+    & { lastSyncError?: string | null };
+
+export const isSyncEncryptionUpgradeAvailable = ({
+    state, partlyEncrypted, incompleteTransitionKind, confirmedFormatVersion, error, lastSyncError,
+}: SyncEncryptionUpgradeAvailabilityInput): boolean => {
+    if (incompleteTransitionKind === 'upgrade') return true;
+    if (incompleteTransitionKind !== null || partlyEncrypted) return false;
+    if (state !== 'enabled' && state !== 'remote-encrypted-no-key') return false;
+    return (confirmedFormatVersion ?? 0) < SYNC_CRYPTO_FORMAT_VERSION
+        || error === 'legacy-upgrade-required'
+        || isSyncEncryptionLegacyMessage(lastSyncError);
+};
 
 export const classifySyncEncryptionCardFailure = (error: unknown, terminal: SyncEncryptionCardError): SyncEncryptionCardError => {
     const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
@@ -222,6 +234,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
         incomplete: boolean;
         incompleteKind: SyncEncryptionTransitionKind | null;
         partly: boolean;
+        confirmedFormatVersion: number | null;
     }> => {
         try {
             const status = await host.getStatus();
@@ -231,10 +244,11 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
                 incomplete: Boolean(status.incompleteTransition),
                 incompleteKind: status.incompleteTransition ?? null,
                 partly: Boolean(status.partlyEncrypted),
+                confirmedFormatVersion: status.confirmedFormatVersion ?? null,
             };
         } catch (failure) {
             host.logSettingsError(failure);
-            return { state: null, unavailable: true, incomplete: false, incompleteKind: null, partly: false };
+            return { state: null, unavailable: true, incomplete: false, incompleteKind: null, partly: false, confirmedFormatVersion: null };
         }
     };
 
@@ -243,7 +257,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
         let cancelled = false;
         const read = readState().then((next) => {
             if (!cancelled) {
-                set({ state: next.state, stateUnavailable: next.unavailable, incompleteTransition: next.incomplete, incompleteTransitionKind: next.incompleteKind, partlyEncrypted: next.partly });
+                set({ state: next.state, stateUnavailable: next.unavailable, incompleteTransition: next.incomplete, incompleteTransitionKind: next.incompleteKind, partlyEncrypted: next.partly, confirmedFormatVersion: next.confirmedFormatVersion });
                 set({ error: syncEncryptionErrorAfterStatus(card.error, next.incomplete) });
             }
         });
@@ -337,7 +351,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
         }
 
         const nextState = await readState();
-        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly });
+        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, confirmedFormatVersion: nextState.confirmedFormatVersion });
         set({ error: syncEncryptionErrorAfterStatus(card.error, nextState.incomplete) });
         set({ pendingFirstSync: await host.isBackendPending().catch(() => false) });
         set({ progress: null, busy: false });
@@ -426,7 +440,7 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
             }
         }
         const nextState = await readState();
-        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, busy: false });
+        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, confirmedFormatVersion: nextState.confirmedFormatVersion, busy: false });
         if (accepted) {
             closeFlow();
             if (cleanupDeferred) set({ warning: cleanupDeferred });
@@ -446,14 +460,14 @@ export function createSyncEncryptionCard(host: SyncEncryptionCardHost) {
             .catch((error) => host.logSettingsError(error))
             .then(async () => {
                 const nextState = await readState();
-                set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly });
+                set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, confirmedFormatVersion: nextState.confirmedFormatVersion });
             });
     };
 
     const retryState = async () => {
         set({ busy: true });
         const nextState = await readState();
-        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, busy: false });
+        set({ state: nextState.state, stateUnavailable: nextState.unavailable, incompleteTransition: nextState.incomplete, incompleteTransitionKind: nextState.incompleteKind, partlyEncrypted: nextState.partly, confirmedFormatVersion: nextState.confirmedFormatVersion, busy: false });
     };
 
     return {

@@ -193,6 +193,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
         stateUnavailable: false,
         incompleteTransitionKind: null,
         partlyEncrypted: false,
+        confirmedFormatVersion: null,
         supported: true,
         pendingFirstSync: false,
         busy: false,

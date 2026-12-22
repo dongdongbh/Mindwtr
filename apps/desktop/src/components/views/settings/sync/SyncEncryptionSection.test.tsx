@@ -8,6 +8,7 @@ import {
     SyncEncryptionBackendIncompatibleError,
     SyncEncryptionRemoteVersionUnavailableError,
     SyncEncryptionTerminalError,
+    useTaskStore,
     type SyncBackend,
 } from '@mindwtr/core';
 
@@ -29,6 +30,7 @@ const controller = (overrides: Partial<SyncEncryptionController> = {}): SyncEncr
     stateUnavailable: false,
     incompleteTransitionKind: null,
     partlyEncrypted: false,
+    confirmedFormatVersion: null,
     supported: true,
     pendingFirstSync: false,
     busy: false,
@@ -78,6 +80,24 @@ describe('SyncEncryptionSection', () => {
     ] as const)('offers upgrade only for a matching interrupted transition: %s', (incompleteTransitionKind, available) => {
         render(<SyncEncryptionSection t={t} encryption={controller({ state: 'enabled', incompleteTransitionKind })} />);
         expect(screen.queryByRole('button', { name: t.syncEncryptionUpgrade }) !== null).toBe(available);
+    });
+
+    it('hides upgrade once this device confirmed the current format, and shows it again after sync met an old-format file (#1673)', () => {
+        const encryption = controller({ state: 'enabled', confirmedFormatVersion: 2 });
+        const view = render(<SyncEncryptionSection t={t} encryption={encryption} />);
+        expect(screen.queryByRole('button', { name: t.syncEncryptionUpgrade })).toBeNull();
+        expect(screen.getByRole('button', { name: t.syncEncryptionChange })).toBeTruthy();
+
+        const settings = useTaskStore.getState().settings;
+        act(() => {
+            useTaskStore.setState({ settings: { ...settings, lastSyncError: 'SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library' } });
+        });
+        expect(screen.getByRole('button', { name: t.syncEncryptionUpgrade })).toBeTruthy();
+        act(() => {
+            useTaskStore.setState({ settings });
+        });
+        view.rerender(<SyncEncryptionSection t={t} encryption={controller({ state: 'enabled', confirmedFormatVersion: null })} />);
+        expect(screen.getByRole('button', { name: t.syncEncryptionUpgrade })).toBeTruthy();
     });
 
     it.each(['enabled', 'remote-encrypted-no-key'] as const)('confirms upgrade explicitly with compatibility warnings and a passphrase for %s', async (state) => {

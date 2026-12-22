@@ -6,7 +6,7 @@ import {
 import { Eye, EyeOff, Lock, ExternalLink } from 'lucide-react';
 
 import { SettingField } from '../SettingRow';
-import { getDocsGuideUrl } from '@mindwtr/core';
+import { getDocsGuideUrl, useTaskStore } from '@mindwtr/core';
 import { useDocumentationLanguage } from '../../../../contexts/language-context';
 import type { SettingsSyncPageProps } from './types';
 import { logInfo } from '../../../../lib/app-log';
@@ -22,6 +22,7 @@ const SECONDARY_BUTTON_CLS = 'px-4 py-2 bg-secondary text-secondary-foreground r
 
 export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionProps) {
     const language = useDocumentationLanguage();
+    const lastSyncError = useTaskStore((store) => store.settings.lastSyncError);
     const [flow, setFlow] = useState<Flow>('none');
     const [currentPassphrase, setCurrentPassphrase] = useState('');
     const [nextPassphrase, setNextPassphrase] = useState('');
@@ -370,7 +371,7 @@ export function SyncEncryptionSection({ encryption, t }: SyncEncryptionSectionPr
                     </>
                 )}
 
-                {flow === 'none' && isSyncEncryptionUpgradeAvailable(encryption) && (
+                {flow === 'none' && isSyncEncryptionUpgradeAvailable({ ...encryption, lastSyncError }) && (
                     <div className="flex justify-end">
                         <button type="button" onClick={() => openFlow('upgrade')} disabled={busy} className={SECONDARY_BUTTON_CLS}>
                             {t.syncEncryptionUpgrade}

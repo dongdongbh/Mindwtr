@@ -46,8 +46,8 @@ use crate::sync_crypto::{
     decrypt_sync_attachment, decrypt_sync_document, decrypt_sync_recovery,
     derive_sync_key_material, encrypt_sync_attachment, encrypt_sync_document,
     encrypt_sync_recovery, inspect_sync_artifact, random_salt, ParsedHeaderFields,
-    SyncArtifactInspection, SyncCryptoError, SyncCryptoKdfParams, SyncKeyMaterial, KEY_LEN,
-    SALT_LEN, SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+    SyncArtifactInspection, SyncCryptoError, SyncCryptoKdfParams, SyncKeyMaterial, FORMAT_VERSION,
+    KEY_LEN, SALT_LEN, SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
 };
 use crate::sync_encryption::{
     begin_sync_encryption_transition, bytes_to_hex, clear_encryption_state_with_fence,
@@ -21178,9 +21178,12 @@ pub(crate) fn enable_sync_encryption(
                     material,
                     || revalidate_sync_lock(lock, &sync_dir),
                     |verified| {
-                        persist_enabled_material_with_fence(&app, verified, || {
-                            revalidate_sync_lock(lock, &sync_dir)
-                        })
+                        persist_enabled_material_with_fence(
+                            &app,
+                            verified,
+                            Some(FORMAT_VERSION),
+                            || revalidate_sync_lock(lock, &sync_dir),
+                        )
                     },
                 )
             },
@@ -21230,9 +21233,12 @@ pub(crate) fn change_sync_encryption_passphrase(
                     material,
                     || revalidate_sync_lock(lock, &sync_dir),
                     |verified| {
-                        persist_enabled_material_with_fence(&app, verified, || {
-                            revalidate_sync_lock(lock, &sync_dir)
-                        })
+                        persist_enabled_material_with_fence(
+                            &app,
+                            verified,
+                            Some(FORMAT_VERSION),
+                            || revalidate_sync_lock(lock, &sync_dir),
+                        )
                     },
                 )
             },
@@ -21335,7 +21341,7 @@ pub(crate) fn provide_sync_encryption_passphrase(
         &passphrase,
         || Ok(()),
         |lock, verified| {
-            persist_enabled_material_with_fence(&app, verified, || {
+            persist_enabled_material_with_fence(&app, verified, None, || {
                 revalidate_sync_lock(lock, &sync_dir)
             })
         },

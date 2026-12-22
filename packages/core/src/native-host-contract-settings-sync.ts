@@ -973,7 +973,7 @@ export function createSyncSettingsMethods(deps: SyncSettingsDeps) {
     };
     const canUpgrade = (current: Screen) => {
         const card = current.card?.getState();
-        return card !== undefined && isSyncEncryptionUpgradeAvailable(card);
+        return card !== undefined && isSyncEncryptionUpgradeAvailable({ ...card, lastSyncError: useTaskStore.getState().settings.lastSyncError });
     };
     const canDisable = (current: Screen) => {
         const card = current.card?.getState();

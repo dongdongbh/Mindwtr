@@ -21,6 +21,7 @@ type NativeState = {
     kdfParams?: { mKib: number; t: number; p: number };
     key?: string;
     incompleteTransition?: 'enable' | 'disable' | 'change-passphrase';
+    confirmedFormatVersion?: number;
 };
 
 const native = vi.hoisted(() => ({
@@ -53,7 +54,10 @@ vi.mock('./tauri-invoke', () => {
             case 'get_sync_encryption_status':
                 return native.state.state === 'off'
                     ? { state: 'off', hasKey: false, incompleteTransition: native.state.incompleteTransition }
-                    : { state: native.state.state, kdfParams: native.state.kdfParams, hasKey: Boolean(native.state.key), incompleteTransition: native.state.incompleteTransition };
+                    : {
+                        state: native.state.state, kdfParams: native.state.kdfParams, hasKey: Boolean(native.state.key), incompleteTransition: native.state.incompleteTransition,
+                        ...(native.state.confirmedFormatVersion ? { confirmedFormatVersion: native.state.confirmedFormatVersion } : {}),
+                    };
             case 'get_sync_encryption_key_material':
 
                 return native.state.state !== 'off'
@@ -74,6 +78,7 @@ vi.mock('./tauri-invoke', () => {
                     key: args?.key as string,
                     salt: args?.salt as string,
                     kdfParams: args?.kdfParams as NativeState['kdfParams'],
+                    ...(typeof args?.confirmedFormatVersion === 'number' ? { confirmedFormatVersion: args.confirmedFormatVersion } : {}),
                 };
                 return null;
             case 'clear_sync_encryption_key_material':
@@ -449,6 +454,7 @@ describe('Dropbox sync encryption transitions', () => {
         expect(await getSyncEncryptionStatus()).toEqual({
             state: 'enabled',
             kdfParams: expect.objectContaining({ mKib: expect.any(Number) }),
+            confirmedFormatVersion: 2,
         });
     });
 
@@ -501,7 +507,8 @@ describe('Dropbox sync encryption transitions', () => {
         for (const [name, bytes] of before) expect(store.files.get(name)).toEqual(bytes);
 
         expect(await service.provideSyncEncryptionPassphrase('correct horse battery')).toBe('ok');
-        expect((await getSyncEncryptionStatus()).state).toBe('enabled');
+        expect(await getSyncEncryptionStatus()).toMatchObject({ state: 'enabled' });
+        expect(await getSyncEncryptionStatus()).not.toHaveProperty('confirmedFormatVersion');
     });
 
     it('holds the provider fence through passphrase provisioning and the durable local commit', async () => {
@@ -531,7 +538,7 @@ describe('Dropbox sync encryption transitions', () => {
         const store = seedRemote();
         const fetcher = createDropboxFetch(store);
         await dropboxService(fetcher).enableSyncEncryption('correct horse battery');
-        native.state = { ...native.state, state: 'remote-encrypted-no-key', key: undefined };
+        native.state = { ...native.state, state: 'remote-encrypted-no-key', key: undefined, confirmedFormatVersion: undefined };
         const previousState = structuredClone(native.state);
         clearSyncEncryptionMaterialCache();
         store.files.set(SYNC_REMOTE_MUTATION_FENCE_NAME, peerFence());
@@ -548,7 +555,7 @@ describe('Dropbox sync encryption transitions', () => {
         const store = seedRemote();
         const transport = createDropboxFetch(store);
         await dropboxService(transport).enableSyncEncryption('correct horse battery');
-        native.state = { ...native.state, state: 'remote-encrypted-no-key', key: undefined };
+        native.state = { ...native.state, state: 'remote-encrypted-no-key', key: undefined, confirmedFormatVersion: undefined };
         const previousState = structuredClone(native.state);
         clearSyncEncryptionMaterialCache();
 

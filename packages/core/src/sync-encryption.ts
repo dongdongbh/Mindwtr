@@ -3,6 +3,7 @@
 
 import {
     SYNC_CRYPTO_DEFAULT_KDF_PARAMS,
+    SYNC_CRYPTO_FORMAT_VERSION,
     SyncCryptoAuthError,
     SyncCryptoUnsupportedError,
     decryptSyncArtifact,
@@ -39,6 +40,7 @@ export type SyncEncryptionStatus = {
 
 
     partlyEncrypted?: boolean;
+    confirmedFormatVersion?: number;
 };
 
 
@@ -53,6 +55,7 @@ export type SyncEncryptionLocalState = {
 
 
     partlyEncryptedScope?: string;
+    confirmedFormatVersion?: number;
 };
 
 
@@ -566,6 +569,7 @@ export function getSyncEncryptionStatusFromLocalState(localState: SyncEncryption
         state: persisted.state,
         kdfParams: persisted.discoveredParams,
         incompleteTransition: persisted.incompleteTransition,
+        ...(persisted.confirmedFormatVersion ? { confirmedFormatVersion: persisted.confirmedFormatVersion } : {}),
     };
 }
 
@@ -648,6 +652,7 @@ export async function runEnableSyncEncryptionLocalOnly(
         state: 'enabled',
         discoveredSalt: bytesToHex(material.salt),
         discoveredParams: material.params,
+        confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
     });
     return { salt: material.salt, params: material.params };
 }
@@ -896,6 +901,7 @@ export async function runEnableSyncEncryptionOverRemote(
         state: 'enabled',
         discoveredSalt: bytesToHex(material.salt),
         discoveredParams: material.params,
+        confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
     });
     logEncryptionTransitionLeftovers('enable', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size });
     return { salt: material.salt, params: material.params };
@@ -1172,6 +1178,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
             state: 'enabled',
             discoveredSalt: bytesToHex(newMaterial.salt),
             discoveredParams: newMaterial.params,
+            confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
         });
     } catch (stateError) {
 
@@ -1421,7 +1428,9 @@ export async function runUpgradeSyncEncryptionOverRemote(
     };
     if (everyEntryFormat2 && (!resumingUpgrade || await everyEntryOpensWithKey())) {
         await keyCache.setKey(material.key);
-        await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
+        await localState.write({
+            state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params, confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
+        });
         return {
             outcome: resumingUpgrade ? 'finished-remote-upgraded' : 'already-upgraded',
             remoteOnlyAttachments: 0,
@@ -1603,7 +1612,9 @@ export async function runUpgradeSyncEncryptionOverRemote(
     }
     await assertLocalUnchanged();
     await keyCache.setKey(material.key);
-    await localState.write({ state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params });
+    await localState.write({
+        state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params, confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
+    });
     return {
         outcome: 'upgraded',
         remoteOnlyAttachments,

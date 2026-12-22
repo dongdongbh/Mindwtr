@@ -290,6 +290,7 @@ export type SyncEncryptionController = {
     stateUnavailable: boolean;
     incompleteTransitionKind: SyncEncryptionTransitionKind | null;
     partlyEncrypted: boolean;
+    confirmedFormatVersion: number | null;
 
     supported: boolean;
 

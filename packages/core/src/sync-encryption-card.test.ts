@@ -44,6 +44,35 @@ describe('sync encryption card', () => {
         expect(isSyncEncryptionUpgradeAvailable({ state: 'remote-encrypted-no-key', partlyEncrypted: false, incompleteTransitionKind })).toBe(expected);
     });
 
+    it.each([
+        ['never enabled', { state: 'off' }, false],
+        ['enabled before this device confirmed the format', { state: 'enabled' }, true],
+        ['enabled on the old format', { state: 'enabled', confirmedFormatVersion: 1 }, true],
+        ['enabled on the current format after an upgrade', { state: 'enabled', confirmedFormatVersion: 2 }, false],
+        ['an interrupted upgrade on the current format', { state: 'enabled', confirmedFormatVersion: 2, incompleteTransitionKind: 'upgrade' }, true],
+        ['a locked remote with an unknown format', { state: 'remote-encrypted-no-key' }, true],
+        ['a partly encrypted remote', { state: 'enabled', partlyEncrypted: true }, false],
+        ['the current format after sync met an old-format file', { state: 'enabled', confirmedFormatVersion: 2,
+            lastSyncError: 'SYNC_ENCRYPTION_LEGACY: upgrade sync encryption from a trusted local library' }, true],
+        ['the current format after an unrelated sync error', { state: 'enabled', confirmedFormatVersion: 2, lastSyncError: 'WebDAV request timed out' }, false],
+    ] as const)('offers upgrade for %s: %s', (_label, input, expected) => {
+        expect(isSyncEncryptionUpgradeAvailable({ partlyEncrypted: false, incompleteTransitionKind: null, ...input })).toBe(expected);
+    });
+
+    it('stops offering upgrade once the status confirms the current format', async () => {
+        let confirmedFormatVersion: number | undefined;
+        const { card, setState } = setup({
+            getStatus: async () => ({ state: 'enabled', ...(confirmedFormatVersion ? { confirmedFormatVersion } : {}) }),
+        });
+        setState('enabled');
+        await card.refresh().done;
+        expect(isSyncEncryptionUpgradeAvailable(card.getState())).toBe(true);
+        confirmedFormatVersion = 2;
+        await card.refresh().done;
+        expect(card.getState().confirmedFormatVersion).toBe(2);
+        expect(isSyncEncryptionUpgradeAvailable(card.getState())).toBe(false);
+    });
+
 
     it('upgrades only after an explicit flow and passes no UI snapshot as trusted data', async () => {
         const requests: unknown[][] = [];
