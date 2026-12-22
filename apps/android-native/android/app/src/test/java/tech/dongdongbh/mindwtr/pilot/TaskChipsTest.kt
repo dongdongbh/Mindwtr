@@ -83,4 +83,19 @@ class TaskChipsTest {
         assertEquals(listOf("@homework" to "@a, @homework"), typedMatches("home", shown))
         assertEquals(emptyList<Pair<String, String>>(), typedMatches("home", null))
     }
+
+    @Test fun onlyDatesThatAreSetBecomeChipsInStartDueReviewOrder() {
+        val shown = mapOf("startTime" to RowValue("Dec 20", "value"), "dueDate" to RowValue("Dec 23", "danger"), "reviewAt" to RowValue("Not set", "placeholder"))
+        assertEquals(listOf("startTime", "dueDate"), datedFields(listOf("reviewAt", "dueDate", "status", "startTime")) { shown.getValue(it) })
+        assertEquals(listOf("dueDate"), datedFields(listOf("dueDate", "reviewAt")) { shown.getValue(it) })
+        assertEquals(emptyList<String>(), datedFields(emptyList()) { shown.getValue(it) })
+        assertTrue(ROW_FIELDS.containsAll(DATE_CHIP_LABELS.keys))
+        assertFalse("recurrence" in DATE_CHIP_LABELS)
+        for (id in DATE_CHIP_LABELS.keys) assertEquals(RowOpen.SHEET, rowOpens(id))
+    }
+
+    @Test fun aDateChipPutsTheDateWhereTheTranslationWantsIt() {
+        assertEquals("Due Dec 23", dateChipText("Due {{date}}", "Dec 23"))
+        assertEquals("Dec 23 को देय", dateChipText("{{date}} को देय", "Dec 23"))
+    }
 }

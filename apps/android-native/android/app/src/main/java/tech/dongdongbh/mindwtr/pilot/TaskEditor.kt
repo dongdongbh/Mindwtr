@@ -342,7 +342,15 @@ val TYPED_FIELDS = listOf("contexts", "tags", "assignedTo")
 
 internal val TOKEN_FIELDS = listOf("contexts", "tags")
 internal val CHIP_FIELDS = listOf("timeEstimate", "energyLevel", "priority")
+internal val DATE_CHIP_LABELS = linkedMapOf("startTime" to "taskEdit.startChip", "dueDate" to "taskEdit.dueChip", "reviewAt" to "taskEdit.reviewChip")
 internal const val TOKEN_SHEET = "tokens"
+
+
+internal fun datedFields(present: Collection<String>, value: (String) -> RowValue): List<String> =
+    DATE_CHIP_LABELS.keys.filter { it in present && value(it).tone != "placeholder" }
+
+
+internal fun dateChipText(template: String, date: String): String = template.replace("{{date}}", date)
 
 
 internal fun chippedFields(present: Collection<String>, value: (String) -> String, keepsRow: (String) -> Boolean): List<String> =
@@ -789,12 +797,14 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 val present = editor.view.sections.flatMap { it.fields }
                 val estimate = editor.view.fields.timeEstimate
                 val chipped = chippedFields(present, editor::text) { it == "timeEstimate" && (estimate.getBoolean("customSelected") || editor.view.fields.timeSpent) }
-                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, locked, rowMenu, { rowMenu = it }, follow, typed) { picker = TOKEN_SHEET }
+                val dated = datedFields(present) { editorRowValue(editor, it) }
+                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, dated, locked, rowMenu, { rowMenu = it }, follow, typed,
+                    { pickerReturn = null; picker = "sheet:$it" }) { picker = TOKEN_SHEET }
 
                 val shown = { fields: List<String> ->
                     fields.filter { id ->
                         when (id) {
-                            in TOKEN_FIELDS, in chipped -> false
+                            in TOKEN_FIELDS, in chipped, in dated -> false
                             else -> cardShowsField(id, editor.text("projectId").isNotEmpty())
                         }
                     }
@@ -1126,9 +1136,9 @@ private fun TaskChip(description: String, enabled: Boolean, tag: String, onClick
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: List<String>, chipped: List<String>, locked: Boolean,
+private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: List<String>, chipped: List<String>, dated: List<String>, locked: Boolean,
                       rowMenu: String?, onRowMenu: (String?) -> Unit, follow: (JSONObject) -> Unit, typed: (String) -> String,
-                      editTokens: () -> Unit) = with(model) {
+                      openDate: (String) -> Unit, editTokens: () -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     if (tokenFields.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-tokens"),
@@ -1148,6 +1158,16 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
         TaskChip(add, !locked, "task-chip-add", editTokens) {
             Icon(Lucide.Plus, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
             if (addChipNamed(selected.values)) Text(add, style = rnText(13, 500), color = c.secondaryText)
+        }
+    }
+    if (dated.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-dates"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (id in dated) {
+            val value = editorRowValue(editor, id)
+            val overdue = value.tone == "danger"
+            TaskChip(rowSemantics(editorRowLabel(id), value, t("agenda.overdue")), !locked, "task-chip-$id", { openDate(id) }) {
+                if (overdue) Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp))
+                Text(dateChipText(t(DATE_CHIP_LABELS.getValue(id)), value.text), style = rnText(13, if (overdue) 600 else 500), color = if (overdue) c.danger else c.text)
+            }
         }
     }
     if (chipped.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("task-chips-values"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
