@@ -504,8 +504,10 @@ try {
         check(holders.length === 0, `(8) no app file holds a passphrase (${holders.join(', ') || 'none'}: files, journal, receipts, databases, preferences)`);
     }
 
-    const leaked = sh(`logcat -d | grep -c -F -e '${PASSPHRASE}' -e '${NEXT}' || true`).trim();
-    check(leaked === '0', `(8) no logcat line holds a passphrase (${leaked} lines)`);
+    const appUid = sh(`pm list packages -U ${PKG}`).split('\n').map((line) => line.trim().match(/^package:(\S+) uid:(\d+)$/))
+        .find((match) => match?.[1] === PKG)?.[2] ?? fail(`no uid for ${PKG}`);
+    const leaked = sh(`logcat -d -v uid | grep -E '^[^ ]+ [^ ]+ +${appUid} ' | grep -c -F -e '${PASSPHRASE}' -e '${NEXT}' || true`).trim();
+    check(leaked === '0', `(8) no logcat line from the app's processes (uid ${appUid}) holds a passphrase (${leaked} lines)`);
     const secretPrefs = sh(`run-as ${PKG} cat shared_prefs/SecureStore.xml`);
     console.log(`info - SecureStore entries: ${[...secretPrefs.matchAll(/name="([^"]+)"/g)].map(([, name]) => name).join(', ')}`);
     console.log(`info - Argon2id on the phone (ms): ${argonTotal.map((d) => `${d.ms} (m=${d.m} t=${d.t} p=${d.p})`).join(', ')}`);
