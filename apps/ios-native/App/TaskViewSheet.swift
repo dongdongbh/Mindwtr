@@ -1571,19 +1571,22 @@ struct TaskViewSheet: View {
             }
             if !item.object("add").isEmpty {
                 let add = item.object("add")
-                TextField(add.text("placeholder"), text: ReturnKeySubmit.binding(
-                    get: { model.taskChecklistAppendInput }, set: { model.setTaskChecklistAppendInput($0) },
-                    submit: submitChecklistAppend), axis: .vertical)
+                HStack(spacing: 10) {
+                    Image(systemName: "plus.circle.fill").font(.system(size: 20)).foregroundStyle(palette.tint)
+                        .accessibilityHidden(true)
+                    TextField(add.text("label"), text: ReturnKeySubmit.binding(
+                        get: { model.taskChecklistAppendInput }, set: { model.setTaskChecklistAppendInput($0) },
+                        submit: submitChecklistAppend), prompt: Text(add.text("label")).foregroundStyle(palette.tint), axis: .vertical)
                     .lineLimit(1)
-                    .rnFont(16).padding(12).frame(minHeight: 44)
-                    .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
+                    .rnFont(16)
                     .submitLabel(.done)
                     .focused($checklistAppendFocused)
                     .onChange(of: checklistAppendFocused) { _, focused in if focused { checklistAppendRefocus = false } }
                     .accessibilityLabel(add.text("label"))
                     .accessibilityIdentifier("task-view-checklist-append")
                     .disabled(checklistAppendFocused || checklistAppendRefocus ? frozenBeyondBusy : frozen)
+                }
+                .frame(minHeight: 44)
             }
         }
     }
