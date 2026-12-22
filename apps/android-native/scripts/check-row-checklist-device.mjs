@@ -256,6 +256,19 @@ try {
     shoot('preview-checklist-after-add');
     sh('input keyevent KEYCODE_BACK');
     await sleep(600);
+    const keyboardUp = () => /mInputShown=true/.test(sh('dumpsys input_method'));
+    nodes = await screen();
+    check(previewAdd(nodes)?.focused === 'true' && !keyboardUp(), '(f) Back hides the keyboard while + Add Item keeps the cursor');
+    nodes = await tapExpecting(tagged(nodes, 'editor-more') ?? fail('no More button in the editor'), (current) => Boolean(tagged(current, 'editor-menu')), 'the editor menu');
+    await tap(withDescription(nodes, en['task.addChecklistItem']) ?? fail(`no "${en['task.addChecklistItem']}" row in the menu`));
+    nodes = await waitFor('the keyboard up for + Add Item', (current) => !tagged(current, 'editor-menu') && previewAdd(current)?.focused === 'true' && keyboardUp(), 10_000);
+    const revealTop = Number(/type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]* visible=true/.exec(sh('dumpsys window'))?.[1] ?? NaN);
+    check(Number.isFinite(revealTop), `(f) the keyboard is on screen (top ${revealTop})`);
+    await waitFor('+ Add Item above the keyboard', (current) => Boolean(previewAdd(current)) && box(previewAdd(current))[3] <= revealTop, 10_000);
+    check(true, '(f) ⋯ › Add checklist item… opens the keyboard again when + Add Item already had the cursor');
+    shoot('preview-checklist-menu-reveal');
+    sh('input keyevent KEYCODE_BACK');
+    await sleep(600);
     await tapExpecting(save(await screen()) ?? fail('no Save'), (current) => !previewAdd(current), 'the Preview to save and close');
     seen = await readUntil('preview added', (current) => current.empty?.checklist.length === 2);
     check(JSON.stringify(seen.empty?.checklist) === JSON.stringify([['Passport', false], ['Charger', false]]),

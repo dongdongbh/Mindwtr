@@ -338,7 +338,10 @@ private fun ChecklistAddInput(model: InboxViewModel, add: JSONObject, enabled: B
     val focus = remember { FocusRequester() }
     var adding by remember { mutableStateOf(false) }
     LaunchedEffect(adding, add) { if (adding) reveal.bringIntoView() }
-    LaunchedEffect(model.checklistAddFocus) { if (model.checklistAddFocus) { focus.requestFocus(); model.checklistAddFocused() } }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(model.checklistAddFocus) {
+        if (model.checklistAddFocus) { focus.requestFocus(); keyboard?.show(); reveal.bringIntoView(); model.checklistAddFocused() }
+    }
     val placeholder = add.getString("placeholder")
     val label = add.getString("label")
     BasicTextField(text, model::typeChecklistAdd, enabled = enabled, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text), cursorBrush = SolidColor(c.tint),
