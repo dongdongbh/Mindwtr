@@ -35,7 +35,7 @@ const FIELDS = [
     ['recurrence', en['taskEdit.recurrenceLabel']],
 ];
 const done = (nodes) => nodes.find((node) => node.text === en['common.done']);
-const menuItem = (nodes, label) => nodes.find((node) => node.text === label);
+const row = (nodes, id) => tagged(nodes, `schedule-row-${id}`);
 const chip = (nodes, id) => tagged(nodes, `task-chip-${id}`);
 
 try {
@@ -58,32 +58,34 @@ try {
         `(a) with nothing scheduled there is only the + chip, announced "${plus['content-desc']}" and at least 48 dp`);
     shot('schedule-empty');
 
-    for (const [index, [id, label]] of FIELDS.entries()) {
-        nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule'), (current) => Boolean(menuItem(current, label)), 'the scheduling menu');
-        check(FIELDS.every(([, name], place) => Boolean(menuItem(nodes, name)) === place >= index), `(b) the menu lists only what is not set: ${FIELDS.slice(index).map(([, name]) => name).join(', ')}`);
-        if (index === 0) shot('schedule-menu');
+    nodes = await tapExpecting(plus, (current) => Boolean(tagged(current, 'editor-sheet-schedule')), 'the scheduling sheet');
+    check(FIELDS.every(([id]) => row(nodes, id) && reachable(row(nodes, id))), '(b) + opens one sheet with a row for each field, each at least 48 dp');
+    shot('sheet-closed');
+    for (const [id, label] of FIELDS) {
         const choice = `${label}: ${en[id === 'recurrence' ? 'recurrence.weekly' : 'quickDate.today']}`;
-        nodes = await tapExpecting(menuItem(nodes, label), (current) => Boolean(withDescription(current, choice)), `the ${label} sheet`);
-        await tap(withDescription(nodes, choice));
-        await tapExpecting(done(await screen()), (current) => !done(current) && Boolean(chip(current, id)), `the ${label} chip`);
-        nodes = await screen();
-        const add = tagged(nodes, 'task-chip-add-schedule');
-        if (index === 0) check(box(add)[2] - box(add)[0] <= Math.ceil(60 * dp), '(b) once something is set, + is icon only');
+        const before = row(nodes, id)['content-desc'];
+        nodes = await tapExpecting(row(nodes, id), (current) => Boolean(withDescription(current, choice)), `the ${label} row open`);
+        check(FIELDS.filter(([, name]) => nodes.some((node) => (node['content-desc'] ?? '').startsWith(`${name}: `))).length === 1, `(b) only ${label} is open`);
+        nodes = await tapExpecting(withDescription(nodes, choice), (current) => row(current, id)?.['content-desc'] !== before, `${label} set`);
+        if (id === 'dueDate') shot('sheet-open');
     }
+    nodes = await tapExpecting(done(nodes) ?? fail('no Done on screen'), (current) => !tagged(current, 'editor-sheet-schedule') && Boolean(tagged(current, 'task-chips-schedule')), 'the sheet to close');
     const group = tagged(nodes, 'task-chips-schedule') ?? fail('no scheduling chip row');
     const chips = FIELDS.map(([id]) => chip(nodes, id));
     check(chips.every((node) => reachable(node) && box(node)[1] >= box(group)[1] && box(node)[3] <= box(group)[3]),
         `(c) all four show as chips in one wrapping row, each at least 48 dp: ${chips.map((node) => node['content-desc']).join(' / ')}`);
     check(chips.every((node, index) => node['content-desc'].startsWith(`${FIELDS[index][1]}, `)), '(c) TalkBack reads each chip as its field and value');
-    check(!tagged(nodes, 'task-chip-add-schedule'), '(c) with everything set, + is gone');
+    const add = tagged(nodes, 'task-chip-add-schedule') ?? fail('no + beside the chips');
+    check(reachable(add) && box(add)[2] - box(add)[0] <= Math.ceil(60 * dp), '(c) + stays, icon only');
     shot('schedule-set');
 
     const due = en['taskEdit.dueDateLabel'];
     const clear = (current) => withDescription(current, `${en['common.clear']} ${due}`);
-    nodes = await tapExpecting(chip(nodes, 'dueDate'), (current) => Boolean(clear(current)), 'the due date sheet from its chip');
-    shot('schedule-sheet');
+    nodes = await tapExpecting(chip(nodes, 'dueDate'), (current) => Boolean(clear(current)), 'the sheet from the due chip');
+    check(FIELDS.every(([id]) => row(nodes, id)) && !withDescription(nodes, `${en['taskEdit.startDateLabel']}: ${en['quickDate.today']}`), '(d) the due chip opens the same sheet with only Due Date open');
+    shot('sheet-from-chip');
     await tapExpecting(clear(nodes), (current) => !clear(current), 'the due date cleared');
-    nodes = await tapExpecting(done(await screen()), (current) => !done(current) && Boolean(tagged(current, 'task-chip-add-schedule')), 'the + chip back');
+    nodes = await tapExpecting(done(await screen()), (current) => !done(current) && Boolean(tagged(current, 'task-chips-schedule')), 'the sheet to close');
     check(!chip(nodes, 'dueDate') && ['startTime', 'reviewAt', 'recurrence'].every((id) => Boolean(chip(nodes, id))), '(d) clearing the due date in its sheet takes only that chip away');
 
     nodes = await device.swipe(nodes, 'down');

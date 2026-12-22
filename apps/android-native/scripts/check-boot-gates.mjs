@@ -3585,13 +3585,15 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /DropdownMenuItem\(text = \{ Text\(open\.first, style = rnText\(14, 400\), color = c\.text\) \},\s+onClick = \{ shown = false; open\.second\(\) \}, modifier = Modifier\.testTag\("task-field-open-\$field"\)\)/);
     assert.match(editorUi, /\.combinedClickable\(enabled = enabled, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onClick\)/);
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, selected, follow\), id\) \{ press ->/, 'a long-press on a selected context or tag chip shows a one-item menu that opens its list, as on iOS (#1562)');
-    assert.match(editorUi, /EditorAIRows\(model, locked\)\s+val present = [\s\S]{0,500}?TaskChips\(model, editor, present\.filter \{ it in TOKEN_FIELDS \}, chipped, scheduled,/, 'context and tag chips, then the scheduling chips, then the time, energy and priority chips, sit in the top block under the title (#1562)');
+    assert.match(editorUi, /EditorAIRows\(model, locked\)\s+val present = [\s\S]{0,500}?TaskChips\(model, editor, present\.filter \{ it in TOKEN_FIELDS \}, chipped, scheduling,/, 'context and tag chips, then the scheduling chips, then the time, energy and priority chips, sit in the top block under the title (#1562)');
     assert.match(editorUi, /in TOKEN_FIELDS, in SCHEDULE_FIELDS, in chipped -> false/, 'contexts, tags, dates and recurrence never show inline in the form, and a time, energy or priority with a value shows only as its chip (#1562)');
-    assert.match(editorUi, /val scheduled = scheduledFields\(present\) \{ editorRowValue\(editor, it\) \}/, 'set dates and recurrence become chips; the rest are in the scheduling + menu (#1562)');
-    assert.match(editorUi, /\{ pickerReturn = null; picker = "sheet:\$it" \}\) \{ picker = TOKEN_SHEET \}/, 'a scheduling chip opens its field\'s sheet (#1562)');
-    assert.match(editorUi, /if \(set\.isNotEmpty\(\) \|\| unset\.isNotEmpty\(\)\) FlowRow\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 4\.dp\)\.testTag\("task-chips-schedule"\)/, 'the scheduling chips share one row that wraps (#1562)');
-    assert.match(editorUi, /sections\.firstOrNull \{ it\.id == "scheduling" \}\?\.help\?\.let \{ help ->[\s\S]{0,1000}?if \(helpOpen\) Box\([^\n]*ContextualHelpBody\(editor\.id, "scheduling", help\)/, 'the scheduling + menu keeps the section\'s help (#1562)');
-    assert.match(editorUi, /if \(unset\.isNotEmpty\(\)\) Box \{[\s\S]{0,1200}?for \(id in unset\) DropdownMenuItem\([\s\S]{0,400}?onClick = \{ onRowMenu\(null\); openSchedule\(id\) \}/, 'the scheduling + lists only the fields that are not set, and each opens its sheet (#1562)');
+    assert.match(editorUi, /val scheduled = scheduledFields\(scheduling\) \{ editorRowValue\(editor, it\) \}/, 'only the dates and recurrence that are set become chips (#1562)');
+    assert.match(editorUi, /\{ pickerReturn = null; picker = schedulePicker\(it\) \}\) \{ picker = TOKEN_SHEET \}/, 'a scheduling chip opens the scheduling sheet with its own row open (#1562)');
+    assert.match(editorUi, /if \(scheduling\.isNotEmpty\(\)\) FlowRow\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 4\.dp\)\.testTag\("task-chips-schedule"\)/, 'the scheduling chips share one row that wraps (#1562)');
+    assert.match(editorUi, /private fun ScheduleSheet\([\s\S]{0,1600}?for \(id in fields\) \{\s+ScheduleRow\(model, editor, id, open == id\) \{ onOpen\(if \(open == id\) null else id\) \}\s+if \(open == id\) EditorField\(/, 'the scheduling sheet lists every scheduling field and opens one at a time in place (#1562)');
+    assert.match(editorUi, /private fun ScheduleSheet\([\s\S]{0,3200}?if \(helpOpen\) ContextualHelpBody\(editor\.id, "scheduling", help\)/, 'the scheduling sheet keeps the section\'s help (#1562)');
+    assert.match(editorUi, /private fun ScheduleRow\([\s\S]{0,800}?heightIn\(min = 48\.dp\)[\s\S]{0,120}?contentDescription = spoken\s+stateDescription = state/, 'a scheduling row is at least 48dp and TalkBack reads its value and whether it is open (#1562)');
+    assert.match(editorUi, /TaskChip\(add, !locked, "task-chip-add-schedule", \{ openSchedule\(null\) \}\)/, 'the scheduling + opens the sheet with every row closed (#1562)');
     assert.match(editorUi, /TaskChip\(rowSemantics\(editorRowLabel\(id\), value, t\("agenda\.overdue"\)\), !locked, "task-chip-\$id", \{ openSchedule\(id\) \}\)[\s\S]{0,600}?Text\(shown,/, 'a date chip is announced like its row, overdue included, and shows its label and core\'s date (#1562)');
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, true, follow\), field\) \{ press ->\s+TaskChip\("\$label: \$token", !locked, "task-chip-token", editTokens, press\)/, 'a selected chip at the top opens the sheet on tap and keeps the long-press menu that opens its list (#1562)');
     assert.match(editorUi, /val add = t\("taskEdit\.addContextsOrTags"\)\s+TaskChip\(add, !locked, "task-chip-add", editTokens\)/, 'the + chip is announced from core\'s strings (#1562)');
@@ -10671,7 +10673,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 {
 
     assert.doesNotMatch(editorUi, /CompactRow/, 'RN draws no compact date row: every date field is its heading over its box');
-    assert.match(editorUi, /"dueDate", "startTime", "reviewAt" -> FormGroup \{[\s\S]{0,600}FieldHeading\(icon, label\)\s+Row\(verticalAlignment = Alignment\.CenterVertically\) \{\s+DateButton\(part\.label, label, !locked, Modifier\.weight\(1f\)\) \{ pickDate\(id\) \}/);
+    assert.match(editorUi, /"dueDate", "startTime", "reviewAt" -> FormGroup \{[\s\S]{0,600}Row\(verticalAlignment = Alignment\.CenterVertically\) \{\s+DateButton\(part\.label, label, !locked, Modifier\.weight\(1f\)\) \{ pickDate\(id\) \}/);
 
     assert.match(editorUi, /Row\(Modifier\.fillMaxWidth\(\)\.heightIn\(min = 60\.dp\)\.background\(c\.cardBg\)\.rnBorderBottom\(c\.border\)\.padding\(start = 16\.dp, end = 16\.dp, top = 12\.dp, bottom = 12\.dp\)/);
 

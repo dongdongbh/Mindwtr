@@ -84,16 +84,20 @@ class TaskChipsTest {
         assertEquals(emptyList<Pair<String, String>>(), typedMatches("home", null))
     }
 
-    @Test fun setSchedulingFieldsAreChipsAndTheRestAreInTheAddMenu() {
+    @Test fun setSchedulingFieldsAreChipsInOneOrder() {
         val shown = mapOf("startTime" to RowValue("Dec 20", "value"), "dueDate" to RowValue("Dec 23", "danger"),
-            "reviewAt" to RowValue("Not set", "placeholder"), "recurrence" to RowValue("None", "placeholder"))
-        assertEquals(listOf("startTime", "dueDate") to listOf("reviewAt", "recurrence"),
+            "reviewAt" to RowValue("Not set", "placeholder"), "recurrence" to RowValue("Weekly", "value"))
+        assertEquals(listOf("startTime", "dueDate", "recurrence"),
             scheduledFields(listOf("recurrence", "reviewAt", "dueDate", "status", "startTime")) { shown.getValue(it) })
-        assertEquals(listOf("dueDate") to emptyList<String>(), scheduledFields(listOf("dueDate")) { shown.getValue(it) })
-        assertEquals(emptyList<String>() to emptyList<String>(), scheduledFields(listOf("status")) { shown.getValue(it) })
+        assertEquals(emptyList<String>(), scheduledFields(listOf("reviewAt")) { shown.getValue(it) })
         assertEquals(SCHEDULE_FIELDS - "recurrence", DATE_CHIP_LABELS.keys.toList())
-        for (id in SCHEDULE_FIELDS) assertEquals(RowOpen.SHEET, rowOpens(id))
-        assertFalse(SCHEDULE_MENU in ROW_FIELDS)
+    }
+
+    @Test fun thePlusOpensTheSchedulingSheetClosedAndAChipOpensItsOwnRow() {
+        assertEquals(null, scheduleOpenField(schedulePicker(null)))
+        for (id in SCHEDULE_FIELDS) assertEquals(id, scheduleOpenField(schedulePicker(id)))
+        assertEquals(null, scheduleOpenField(schedulePicker("priority")))
+        assertEquals(schedulePicker("recurrence"), pickerAfterMonthlyCustom(schedulePicker("recurrence")))
     }
 
     @Test fun aDateChipPutsTheDateWhereTheTranslationWantsIt() {

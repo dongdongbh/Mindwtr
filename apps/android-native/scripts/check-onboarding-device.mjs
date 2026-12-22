@@ -282,7 +282,7 @@ try {
 
     nodes = await device.toTop();
     const menuHelp = (current) => byText(current, helpLabel);
-    nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(menuHelp(current)), 'the scheduling menu');
+    nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(menuHelp(current)), 'the scheduling sheet');
     const help = menuHelp(nodes) ?? fail('no Scheduling help');
     check(!byText(nodes, en['onboarding.schedulingHint']), '(d) the Scheduling help starts closed');
     nodes = await tapExpecting(help, (current) => Boolean(byText(current, en['onboarding.schedulingHint'])), 'the help open');

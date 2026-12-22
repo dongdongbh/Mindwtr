@@ -88,9 +88,9 @@ try {
     [nodes, row] = await seek(repeatRow);
     if (!row) {
         nodes = await device.toTop();
-        const menuRow = (current) => current.find((node) => node.text === en['taskEdit.recurrenceLabel']);
-        nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(menuRow(current)), 'the scheduling menu');
-        row = menuRow(nodes);
+        const sheetRow = (current) => tagged(current, 'schedule-row-recurrence');
+        nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(sheetRow(current)), 'the scheduling sheet');
+        row = sheetRow(nodes);
     }
     const weekly = `${en['taskEdit.recurrenceLabel']}: ${en['recurrence.weekly']}`;
     nodes = await tapExpecting(row, (current) => Boolean(withDescription(current, weekly)), 'the Repeat sheet');
