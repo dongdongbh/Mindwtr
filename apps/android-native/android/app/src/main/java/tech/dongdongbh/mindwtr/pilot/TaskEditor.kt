@@ -944,10 +944,6 @@ private fun EditorField(model: InboxViewModel, editor: TaskEditor, id: String, l
                         expandDescription: () -> Unit, follow: (JSONObject) -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     when (id) {
-        "contexts", "tags" -> {
-            var typed by rememberSaveable(editor.id, id) { mutableStateOf("") }
-            TokenField(model, editor, id, locked, follow, typed) { typed = it }
-        }
         "assignedTo" -> FormGroup {
             FieldHeading(Lucide.User, t("taskEdit.assignedTo"))
             EditorInput(editor.input(id), { editInput(id, it) }, t("taskEdit.assignedToPlaceholder"), !locked, description = t("taskEdit.assignedTo"))
