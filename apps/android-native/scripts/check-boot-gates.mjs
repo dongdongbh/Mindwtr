@@ -1207,8 +1207,10 @@ assert.match(source('TaskEditor.kt'), /EditorChip\("editor-row-status", statusRo
     'the editor Status is one header chip: the status icon, name and chevron, and TalkBack reads "Status: <value>" (2026-12-22)');
 assert.match(source('TaskView.kt'), /StatusPill\(status, row\.getString\("value"\), editable, pickStatus,\s+if \(status == "done"\) \{ \{ completedAt\.openEditor\(\) \} \} else null\)/);
 assert.match(source('TaskView.kt'), /if \(enabled && backdate != null\) onLongClick\(t\("task\.completeBackdateHintMobile"\)\) \{ backdate\(\); true \}/);
-assert.match(source('TaskView.kt'), /\.testTag\("task-preview-mark-done"\)\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = t\("task\.completeBackdateHintMobile"\), onLongClick = \{ completedAt\.openEditor\(saveOnPick = true\) \}\) \{ completeEditor\(\) \}/);
-assert.match(source('TaskEditor.kt'), /if \(showStatus && completeLabel != null\) MarkDoneButton\(model, editor, locked, completeLabel\)\n        \}/, 'Mark Done ends the status line after the status and project chips, and wraps below them when tight (2026-12-22)');
+assert.match(source('TaskView.kt'), /testTag = "task-preview-mark-done"\s+if \(enabled\) \{\s+onClick \{ completeEditor\(\); true \}\s+onLongClick\(backdate\) \{ completedAt\.openEditor\(saveOnPick = true\); true \}[\s\S]{0,80}\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = backdate, onLongClick = \{ completedAt\.openEditor\(saveOnPick = true\) \}\) \{ completeEditor\(\) \}/);
+assert.match(model, /if \(backdated == null\) return editorMenu\.completeAfterSave\(current\)/, 'the completion circle saves the draft, then completes the task the way a list row does, with Undo (2026-12-22)');
+assert.match(source('TaskEditor.kt'), /if \(completeLabel != null\) CompletionCircle\(model, editor, locked, completeLabel\)\s+else Spacer\(Modifier\.width\(if \(circleSlot\) 48\.dp else CIRCLE_BLEED_DP\.dp\)\)/, 'the circle leads the title row and its slot is held from the first frame, so the title never shifts (2026-12-22)');
+assert.doesNotMatch(source('TaskEditor.kt'), /MarkDoneButton/, 'the editor header has the circle, not a Mark Done button (2026-12-22)');
 const completedAtFlow = source('CompletedAtFlow.kt');
 assert.match(completedAtFlow, /if \(owner\.saveOnPick\) shell\.completeEditor\(edit\) else shell\.editDraft\(edit\)/);
 assert.match(model, /val queued = current\.previewCompletionQueued\(backdated\)\s+if \(queued === current\) return\s+keepEditor\(queued\)\s+saveQueued = true\s+pumpEdits\(\)/);
@@ -3135,7 +3137,7 @@ assert.match(model, /if \(status == "done" && task\.status != "done"\) \{ status
 
 
 assert.deepEqual(readdirSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot')).filter((name) => name.endsWith('.kt'))
-    .flatMap((name) => (source(name).match(/askNext = true/g) ?? []).map(() => name)).sort(), ['InboxViewModel.kt', 'TaskRowView.kt']);
+    .flatMap((name) => (source(name).match(/askNext = true/g) ?? []).map(() => name)).sort(), ['EditorMenu.kt', 'InboxViewModel.kt', 'TaskRowView.kt']);
 assert.match(searchUi, /\{ complete\(task\.id, task\.taskRevision\) \}/);
 assert.match(source('CalendarModel.kt'), /"done" -> complete\(taskId, revision\)\n/);
 assert.match(source('Pomodoro.kt'), /shell\.complete\(id, taskRevision\)\n/);

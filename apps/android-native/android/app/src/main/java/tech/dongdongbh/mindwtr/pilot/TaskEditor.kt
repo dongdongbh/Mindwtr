@@ -216,6 +216,8 @@ internal fun rowStacks(fontScale: Float): Boolean = fontScale >= 1.6f
 
 internal val HEADER_FIELDS = listOf("status", "project", "area")
 
+internal fun completionSlotReserved(fields: List<String>, status: String) = "status" in fields && status in setOf("inbox", "next", "waiting", "someday")
+
 internal fun cardShowsField(id: String, hasProject: Boolean): Boolean = when (id) {
     in HEADER_FIELDS -> false
     "section" -> hasProject
@@ -746,7 +748,10 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 LocalChecklistFormScroll provides ChecklistFormScroll(checklistFormScroll, checklistFormBounds) { checklistDragging = it }) {
                 val completeLabel = viewedRows(editor.id).firstOrNull { it.getString("type") == "status" }?.menuText("completeLabel")
                 val viewedProject = viewedRows(editor.id).firstNotNullOfOrNull { it.optJSONObject("project") }
-                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.Top) {
+                val circleSlot = completeLabel != null || completionSlotReserved(editor.view.sections.flatMap { it.fields }, editor.text("status"))
+                Row(Modifier.bleedStart(CIRCLE_BLEED_DP.dp).fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.Top) {
+                    if (completeLabel != null) CompletionCircle(model, editor, locked, completeLabel)
+                    else Spacer(Modifier.width(if (circleSlot) 48.dp else CIRCLE_BLEED_DP.dp))
                     Box(Modifier.weight(1f)) {
                         EditorInput(editor.text("title"), { editText("title", it.replace(Regex("[\r\n]+"), " ")) }, null, !locked,
                             description = t("taskEdit.titleLabel"), tag = "task-editor-title", plain = true)
@@ -774,7 +779,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                         }
                     }
                 }
-                EditorHeaderChips(model, editor, locked, completeLabel, rowMenu == "status",
+                EditorHeaderChips(model, editor, locked, rowMenu == "status",
                     projectOpen(viewedProject, follow), { pickerReturn = null; picker = it }) { open ->
                     rowMenu = if (open) "status" else if (rowMenu == "status") null else rowMenu
                 }
@@ -2068,7 +2073,7 @@ private fun EditorChip(tag: String, spoken: String, enabled: Boolean, selected: 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditorHeaderChips(model: InboxViewModel, editor: TaskEditor, locked: Boolean, completeLabel: String?, statusMenuOpen: Boolean,
+private fun EditorHeaderChips(model: InboxViewModel, editor: TaskEditor, locked: Boolean, statusMenuOpen: Boolean,
                               openProject: Pair<String, () -> Unit>?, openPicker: (String) -> Unit, onStatusMenu: (Boolean) -> Unit) = with(model) {
     val present = editor.view.sections.flatMap { it.fields }
     val showStatus = "status" in present
@@ -2109,7 +2114,6 @@ private fun EditorHeaderChips(model: InboxViewModel, editor: TaskEditor, locked:
                     }
                 }
             }
-            if (showStatus && completeLabel != null) MarkDoneButton(model, editor, locked, completeLabel)
         }
     }
 }

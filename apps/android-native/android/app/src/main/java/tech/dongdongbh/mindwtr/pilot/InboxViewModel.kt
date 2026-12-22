@@ -1122,6 +1122,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             || current.checklistStructurePending || ai.working == "editor") return
         val view = taskView?.takeIf { it.optString("id") == current.id } ?: return
         if (view.menuObjects("rows").none { it.optString("type") == "status" && it.menuText("completeLabel") != null }) return
+        if (backdated == null) return editorMenu.completeAfterSave(current)
         val queued = current.previewCompletionQueued(backdated)
         if (queued === current) return
         keepEditor(queued)

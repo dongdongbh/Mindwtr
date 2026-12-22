@@ -63,6 +63,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -104,17 +108,52 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 
+private fun InboxViewModel.completionEnabled(editor: TaskEditor, locked: Boolean) =
+    !locked && writable && editor.previewCompletionSeq == null && !editor.checklistStructurePending && ai.working != "editor"
+
 @OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.completesEditor(model: InboxViewModel, enabled: Boolean, label: String) = with(model) {
+    val backdate = t("task.completeBackdateHintMobile")
+    clearAndSetSemantics {
+        contentDescription = label
+        role = Role.Button
+        testTag = "task-preview-mark-done"
+        if (enabled) {
+            onClick { completeEditor(); true }
+            onLongClick(backdate) { completedAt.openEditor(saveOnPick = true); true }
+        } else disabled()
+    }.combinedClickable(enabled = enabled, role = Role.Button,
+        onLongClickLabel = backdate, onLongClick = { completedAt.openEditor(saveOnPick = true) }) { completeEditor() }
+}
+
 @Composable
 internal fun MarkDoneButton(model: InboxViewModel, editor: TaskEditor, locked: Boolean, label: String) = with(model) {
     val c = LocalTheme.current.colors
-    val enabled = !locked && writable && editor.previewCompletionSeq == null && !editor.checklistStructurePending && ai.working != "editor"
+    val enabled = completionEnabled(editor, locked)
     val shape = RoundedCornerShape(10.dp)
     Box(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).clip(shape).rnBorder(1.dp, c.tint, shape)
-        .testTag("task-preview-mark-done").combinedClickable(enabled = enabled, role = Role.Button,
-            onLongClickLabel = t("task.completeBackdateHintMobile"), onLongClick = { completedAt.openEditor(saveOnPick = true) }) { completeEditor() }
+        .completesEditor(model, enabled, label)
         .padding(horizontal = 14.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(label, style = rnText(14, 600), color = c.tint, modifier = Modifier.fade(if (enabled) 1f else 0.5f))
+    }
+}
+
+internal const val CIRCLE_BLEED_DP = 16
+
+internal fun Modifier.bleedStart(bleed: Dp) = layout { measurable, constraints ->
+    val extra = bleed.roundToPx()
+    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + extra,
+        maxWidth = if (constraints.hasBoundedWidth) constraints.maxWidth + extra else constraints.maxWidth))
+    layout((placeable.width - extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
+}
+
+@Composable
+internal fun CompletionCircle(model: InboxViewModel, editor: TaskEditor, locked: Boolean, label: String) = with(model) {
+    val c = LocalTheme.current.colors
+    val enabled = completionEnabled(editor, locked)
+    Box(Modifier.size(48.dp).clip(CircleShape).completesEditor(model, enabled, label),
+        contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.padding(start = CIRCLE_BLEED_DP.dp).size(24.dp).fade(if (enabled) 1f else 0.5f).border(1.5.dp, c.secondaryText, CircleShape))
     }
 }
 

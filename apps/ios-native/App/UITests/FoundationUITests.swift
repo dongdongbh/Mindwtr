@@ -27,32 +27,58 @@ final class FoundationUITests: XCTestCase {
         replaceProjectNotesText(title, with: "Preview completion edited")
         let complete = app.buttons["task-preview-mark-done"]
         boardEnabled(complete)
+        XCTAssertFalse(app.staticTexts["Mark Done"].exists)
+        XCTAssertFalse(app.buttons["task-editor-layout-help"].exists)
+        let completionFrame = complete.frame
+        let titleFrame = title.frame
+        XCTAssertTrue(rtl ? completionFrame.midX > titleFrame.maxX - 4 : completionFrame.midX < titleFrame.minX + 4, "circle \(completionFrame) before title \(titleFrame)")
+        XCTAssertLessThanOrEqual(abs(completionFrame.minY - titleFrame.minY), 12)
+        XCTAssertGreaterThanOrEqual(completionFrame.width.rounded(), 44)
+        XCTAssertGreaterThanOrEqual(completionFrame.height.rounded(), 44)
         let status = editorRow(app, "status")
         XCTAssertTrue(status.exists)
-        XCTAssertFalse(app.buttons["task-editor-layout-help"].exists)
-        XCTAssertGreaterThan(status.frame.minY, title.frame.minY, "The status line sits under the title")
-        let statusFrame = status.frame
-        let completionFrame = complete.frame
-        let statusCenter = CGPoint(x: statusFrame.midX, y: statusFrame.midY)
-        let completionCenter = CGPoint(x: completionFrame.midX, y: completionFrame.midY)
-        XCTAssertFalse(completionFrame.contains(statusCenter))
-        XCTAssertFalse(statusFrame.contains(completionCenter))
-        if !largest {
-            XCTAssertLessThan(statusCenter.x, completionFrame.minX)
-            XCTAssertTrue((completionFrame.minY...completionFrame.maxY).contains(statusCenter.y))
-        }
-        XCTAssertGreaterThanOrEqual(completionFrame.width, 44 - 0.01)
-        XCTAssertGreaterThanOrEqual(completionFrame.height, 44 - 0.01)
+        XCTAssertGreaterThan(status.frame.minY, titleFrame.minY)
         let picture = XCTAttachment(screenshot: app.screenshot()); picture.name = "Preview Mark Done"; picture.lifetime = .keepAlways; add(picture)
         complete.tap()
-        XCTAssertTrue(complete.waitForNonExistence(timeout: 40))
+        XCTAssertTrue(app.buttons["task-view-close"].waitForNonExistence(timeout: 40))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        boardEnabled(app.buttons["task-completion-undo"], timeout: 10)
+        XCTAssertFalse(app.buttons["Preview completion edited"].exists)
+        boardTap(app, "task-completion-undo")
+        boardEnabled(app.buttons["Preview completion edited"], timeout: 20)
         app.terminate(); app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardEnabled(app.buttons["Preview completion edited"], timeout: 20)
         XCTAssertFalse(app.buttons["Preview completion original"].exists)
-        XCTAssertFalse(app.buttons["task-preview-mark-done"].exists)
+        app.buttons["Preview completion edited"].tap()
+        showTaskForm(app)
+        boardEnabled(app.buttons["task-preview-mark-done"])
+        editorRowValue(app, "status", equals: "Inbox")
     }
-    func testPreviewMarkDoneSavesDirtyDraftFromStatusCard() throws { try previewCompletionFlow(largest: false, rtl: false) }
+
+    func testPreviewMarkDoneOnARepeatCreatesOneNextTaskAndUndoRemovesIt() throws {
+        continueAfterFailure = false
+        let (app, _) = seededApp(seedDocument(tasks: [seedTask("repeat-water", "Water the plants", ["recurrence": ["rule": "daily"]])]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        let rows = app.buttons.matching(NSPredicate(format: "label == %@", "Water the plants"))
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        rows.firstMatch.tap()
+        showTaskForm(app)
+        boardTap(app, "task-preview-mark-done")
+        boardEnabled(app.buttons["task-completion-undo"], timeout: 20)
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        boardTap(app, "task-completion-undo")
+        XCTAssertTrue(app.buttons["task-completion-undo"].waitForNonExistence(timeout: 20))
+        boardEnabled(rows.firstMatch, timeout: 20)
+        XCTAssertEqual(rows.count, 1)
+        app.open(URL(string: "mindwtr-native-dev://open?task=repeat-water")!)
+        boardEnabled(app.buttons["task-preview-mark-done"], timeout: 30)
+        editorRowValue(app, "status", equals: "Inbox")
+    }
+    func testPreviewMarkDoneSavesTheDraftClosesAndOffersUndo() throws { try previewCompletionFlow(largest: false, rtl: false) }
     func testPreviewMarkDoneLargestTextDarkAndRTL() throws { try previewCompletionFlow(largest: true, rtl: true) }
 
     private func nativeShareApp(_ largest: Bool) throws -> (XCUIApplication, String) {

@@ -121,6 +121,13 @@ class EditorRowsTest {
         assertFalse(cardShowsField("area", hasProject = false))
     }
 
+    @Test fun theCircleSlotIsHeldForOpenStatusesOnlyWhileTheStatusFieldShows() {
+        val fields = listOf("status", "project", "dueDate")
+        assertTrue(listOf("inbox", "next", "waiting", "someday").all { completionSlotReserved(fields, it) })
+        assertFalse(listOf("done", "archived", "reference").any { completionSlotReserved(fields, it) })
+        assertFalse(completionSlotReserved(listOf("project", "dueDate"), "next"))
+    }
+
     @Test fun rowStacksAtLargeFontScaleAndCapsTabletWidth() {
         assertFalse(rowStacks(1.0f))
         assertFalse(rowStacks(1.59f))

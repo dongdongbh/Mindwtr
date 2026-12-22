@@ -3465,7 +3465,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var markdownReferenceTaskID: String { viewedTaskID }
     private var taskSavePending = false
     private(set) var taskPreviewCompleting = false
-    private var taskPreviewCompletionOwner: (id: String, session: Int)?
     private var taskChecklistLoaded = false
     private var taskOriginalChecklist: [CoreObject] = []
     private var taskOriginalAttachments: [CoreObject] = []
@@ -5777,7 +5776,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskAttachmentCheckpointFailed = nil
         taskAttachmentCheckpointDesired = nil
         guard !appLock.concealed, !Task.isCancelled else { return }
-        recordTaskPreviewCompletionSaved()
         await reconcileTaskAttachmentPresentation()
         try await readSelectedSurface()
         Task { [currentHost] in await currentHost.recordEditorAttachmentAcknowledgment(operation: "save") }
@@ -41353,7 +41351,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
         taskRecoveryHydrating = true
         taskPresented = false
-        taskPreviewCompletionOwner = nil
         taskEditor = [:]
         taskEditorSectionHelp = [:]
         resetTaskDestination()
@@ -42462,39 +42459,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func completeTaskFromPreview() async {
         guard taskPreviewCompletionEnabled else { return }
         let id = viewedTaskID
-        let session = taskScheduleSession
-        let checklistSession = taskChecklistSession
         let currentHost = host
         taskPreviewCompleting = true
-        busy = true
-        taskError = nil
         defer { taskPreviewCompleting = false }
+        await saveTask(previewCompletion: true)
+        guard !taskPresented, !retryNeeded, taskError == nil, host === currentHost, let currentHost else { return }
         do {
-            try await resolveTaskEditorInputs()
-            try await flushTaskChecklistInputs(id: id, session: checklistSession)
-            guard taskPresented, viewedTaskID == id, taskScheduleSession == session,
-                  host === currentHost, !taskEditor.flag("readOnly") else { throw CancellationError() }
-            busy = false
-            guard await editTaskStatus("done", expectedID: id, expectedSession: session, previewCompletion: true) else { return }
-            guard taskPresented, viewedTaskID == id, taskScheduleSession == session, host === currentHost else { return }
-            taskPreviewCompletionOwner = (id, session)
-            await saveTask(previewCompletion: true)
-        } catch {
-            taskError = self.userMessage(error)
-            finishOperation()
-        }
-    }
-
-    private func recordTaskPreviewCompletionSaved() {
-        guard let owner = taskPreviewCompletionOwner, owner.id == viewedTaskID,
-              owner.session == taskScheduleSession, taskDraft.text("status") == "done", let currentHost = host else { return }
-        taskPreviewCompletionOwner = nil
-        Task {
+            let view = try await query("taskView", [try json(["id": id, "offset": 0, "limit": 1])])
+            guard host === currentHost, !taskPresented, view.text("id") == id, !view.text("taskRevision").isEmpty else { return }
+            await saveTaskCompletion(id, taskRevision: view.text("taskRevision"))
+            guard taskActionNotice.text("operation") == "completion", taskActionNotice.text("id") == id else { return }
             _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
                 "Native iOS Preview task completion saved",
                 #"{"releaseCheck":"v1.3.9/preview-mark-done","platform":"ios","outcome":"saved"}"#,
             ]))
-        }
+        } catch { self.error = self.userMessage(error) }
     }
 
     enum TaskSaveIntent: String { case cancel, skip }
@@ -42720,7 +42699,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         taskRecoverySaving = false
         if let cancellationResult { showTaskAction(cancellationResult) }
-        recordTaskPreviewCompletionSaved()
         lookUpEditorLinkTitles(taskID: id, attachmentIDs: addedLinkIDs, owner: attachmentHost)
         dismissTask()
         do { try await readSelectedSurface() } catch { self.error = self.userMessage(error) }
@@ -42804,8 +42782,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func editTaskStatus(_ status: String, assignedTo: String? = nil,
-                        expectedID: String? = nil, expectedSession: Int? = nil, previewCompletion: Bool = false) async -> Bool {
-        guard !taskPreviewCompleting || previewCompletion else { return false }
+                        expectedID: String? = nil, expectedSession: Int? = nil) async -> Bool {
+        guard !taskPreviewCompleting else { return false }
         guard taskStatusEditable(status), assignedTo == nil || status == "waiting",
               expectedID == nil || expectedID == viewedTaskID,
               expectedSession == nil || expectedSession == taskScheduleSession else { return false }
@@ -47323,7 +47301,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskChecklistWriteRequest = nil
                     retryNeeded = false
                     taskError = nil
-                    recordTaskPreviewCompletionSaved()
                     dismissTask()
                     try await readSelectedSurface()
                     return
@@ -47361,7 +47338,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     try await acceptTaskChecklistReset(result, id: viewedTaskID, session: taskChecklistSession)
                     return
                 }
-                if kind == "save" { recordTaskPreviewCompletionSaved() }
                 dismissTask()
                 try await readSelectedSurface()
                 return

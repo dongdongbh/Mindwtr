@@ -58,6 +58,8 @@ internal val RECURRENCE_FIELDS = setOf("recurrence", "preserveChecklistOnRepeat"
 
 val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
+internal const val COMPLETE_AFTER_SAVE = "complete"
+
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
     Checklist, LayoutHelp, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
@@ -165,11 +167,18 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     }
 
 
+    fun completeAfterSave(editor: TaskEditor) = afterSaving(editor, COMPLETE_AFTER_SAVE, null)
+
     private fun afterSaving(editor: TaskEditor, kind: String, title: String?) {
-        val input = JSONObject().put("kind", kind).apply { title?.let { put("title", it) } }
-        if (!editor.dirty && !shell.editsPending) return send(editor.id, editor.model.taskRevision, input)
+        if (!editor.dirty && !shell.editsPending) return dispatch(editor.id, editor.model.taskRevision, kind, title)
         afterSave = Triple(editor.id, kind, title)
         shell.saveEditor()
+    }
+
+    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) {
+        if (kind != COMPLETE_AFTER_SAVE) return send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
+        if (shell.editor?.id == taskId) shell.closeEditor()
+        shell.complete(taskId, taskRevision, askNext = true)
     }
 
 
@@ -184,7 +193,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             } },
             send = { revision ->
                 Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=$kind")
-                send(id, revision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
+                dispatch(id, revision, kind, title)
             })
     }
 

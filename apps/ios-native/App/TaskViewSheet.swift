@@ -640,6 +640,8 @@ struct TaskViewSheet: View {
             Group {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 0) {
+                    if let completeLabel = statusCompleteLabel { completionCircle(completeLabel) }
+                    else if completionSlotReserved { Color.clear.frame(width: 32, height: 44).accessibilityHidden(true) }
                     TextField(strings.text("taskEdit.titleLabel"), text: Binding(
                         get: { model.taskTitleDraft }, set: { model.setTaskTitleDraft($0) }), axis: .vertical)
                         .rnFont(18, .bold).lineLimit(1...6)
@@ -819,7 +821,6 @@ struct TaskViewSheet: View {
             TaskHeaderChipsLayout(spacing: 8, halfWidthCap: !dynamicTypeSize.isAccessibilitySize) {
                 if fields.contains("status") { rowView("status", chip: true) }
                 if let destination = fields.first(where: { $0 != "status" }) { plainRow(destination, chip: true) }
-                if fields.contains("status"), let completeLabel = statusCompleteLabel { markDoneButton(completeLabel) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1003,6 +1004,25 @@ struct TaskViewSheet: View {
             },
             openBackdate: openTaskBackdatedCompletion
         )
+    }
+
+    private var completionSlotReserved: Bool {
+        headerFields.contains("status")
+            && ["inbox", "next", "waiting", "someday"].contains(model.taskEditor.object("draft").text("status"))
+    }
+
+    private func completionCircle(_ completeLabel: String) -> some View {
+        PickerRowButton {
+            endEditingBeforeAction()
+            Task { await model.completeTaskFromPreview() }
+        } label: {
+            Circle().stroke(palette.secondary, lineWidth: 1.5).frame(width: 24, height: 24)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .disabled(frozen || modalPresented || discardConfirm || !model.taskPreviewCompletionEnabled)
+        .padding(.leading, -10).padding(.trailing, -2)
+        .accessibilityLabel(completeLabel)
+        .accessibilityIdentifier("task-preview-mark-done")
     }
 
     private var statusCompleteLabel: String? {
