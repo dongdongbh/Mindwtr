@@ -346,8 +346,12 @@ internal val DATE_CHIP_LABELS = linkedMapOf("startTime" to "taskEdit.startChip",
 internal const val TOKEN_SHEET = "tokens"
 
 
-internal fun datedFields(present: Collection<String>, value: (String) -> RowValue): List<String> =
-    DATE_CHIP_LABELS.keys.filter { it in present && value(it).tone != "placeholder" }
+internal val SCHEDULE_FIELDS = listOf("startTime", "dueDate", "reviewAt", "recurrence")
+internal const val SCHEDULE_MENU = "schedule"
+
+
+internal fun scheduledFields(present: Collection<String>, value: (String) -> RowValue): Pair<List<String>, List<String>> =
+    SCHEDULE_FIELDS.filter { it in present }.partition { value(it).tone != "placeholder" }
 
 
 internal fun dateChipText(template: String, date: String): String = template.replace("{{date}}", date)
@@ -797,14 +801,14 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
                 val present = editor.view.sections.flatMap { it.fields }
                 val estimate = editor.view.fields.timeEstimate
                 val chipped = chippedFields(present, editor::text) { it == "timeEstimate" && (estimate.getBoolean("customSelected") || editor.view.fields.timeSpent) }
-                val dated = datedFields(present) { editorRowValue(editor, it) }
-                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, dated, locked, rowMenu, { rowMenu = it }, follow, typed,
+                val scheduled = scheduledFields(present) { editorRowValue(editor, it) }
+                TaskChips(model, editor, present.filter { it in TOKEN_FIELDS }, chipped, scheduled, locked, rowMenu, { rowMenu = it }, follow, typed,
                     { pickerReturn = null; picker = "sheet:$it" }) { picker = TOKEN_SHEET }
 
                 val shown = { fields: List<String> ->
                     fields.filter { id ->
                         when (id) {
-                            in TOKEN_FIELDS, in chipped, in dated -> false
+                            in TOKEN_FIELDS, in SCHEDULE_FIELDS, in chipped -> false
                             else -> cardShowsField(id, editor.text("projectId").isNotEmpty())
                         }
                     }
@@ -1136,9 +1140,9 @@ private fun TaskChip(description: String, enabled: Boolean, tag: String, onClick
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: List<String>, chipped: List<String>, dated: List<String>, locked: Boolean,
+private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: List<String>, chipped: List<String>, scheduled: Pair<List<String>, List<String>>, locked: Boolean,
                       rowMenu: String?, onRowMenu: (String?) -> Unit, follow: (JSONObject) -> Unit, typed: (String) -> String,
-                      openDate: (String) -> Unit, editTokens: () -> Unit) = with(model) {
+                      openSchedule: (String) -> Unit, editTokens: () -> Unit) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     if (tokenFields.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-tokens"),
@@ -1160,13 +1164,42 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
             if (addChipNamed(selected.values)) Text(add, style = rnText(13, 500), color = c.secondaryText)
         }
     }
-    if (dated.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-dates"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (id in dated) {
+    val (set, unset) = scheduled
+    if (set.isNotEmpty() || unset.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-schedule"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (id in set) {
             val value = editorRowValue(editor, id)
             val overdue = value.tone == "danger"
-            TaskChip(rowSemantics(editorRowLabel(id), value, t("agenda.overdue")), !locked, "task-chip-$id", { openDate(id) }) {
+            val template = DATE_CHIP_LABELS[id]
+            val shown = if (template == null) value.text else dateChipText(t(template), value.text)
+            TaskChip(rowSemantics(editorRowLabel(id), value, t("agenda.overdue")), !locked, "task-chip-$id", { openSchedule(id) }) {
                 if (overdue) Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(14.dp))
-                Text(dateChipText(t(DATE_CHIP_LABELS.getValue(id)), value.text), style = rnText(13, if (overdue) 600 else 500), color = if (overdue) c.danger else c.text)
+                if (id == "recurrence") Icon(Lucide.Repeat, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
+                Text(shown, style = rnText(13, if (overdue) 600 else 500), color = if (overdue) c.danger else c.text)
+            }
+        }
+        if (unset.isNotEmpty()) Box {
+            val add = t("taskEdit.scheduling")
+            TaskChip(add, !locked, "task-chip-add-schedule", { onRowMenu(SCHEDULE_MENU) }) {
+                Icon(Lucide.Plus, null, tint = c.secondaryText, modifier = Modifier.size(14.dp))
+                if (set.isEmpty()) Text(add, style = rnText(13, 500), color = c.secondaryText)
+            }
+            DropdownMenu(expanded = rowMenu == SCHEDULE_MENU, onDismissRequest = { onRowMenu(null) }, containerColor = c.cardBg) {
+                for (id in unset) DropdownMenuItem(
+                    text = { Text(editorRowLabel(id), style = rnText(14, 400), color = c.text) },
+                    leadingIcon = { Icon(editorRowIcon(id), null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
+                    onClick = { onRowMenu(null); openSchedule(id) },
+                )
+                editor.view.sections.firstOrNull { it.id == "scheduling" }?.help?.let { help ->
+                    var helpOpen by rememberSaveable(editor.id, "scheduleHelp") { mutableStateOf(false) }
+                    HorizontalDivider(color = c.border)
+                    DropdownMenuItem(
+                        text = { Text(help.getString("label"), style = rnText(14, 400), color = c.secondaryText) },
+                        leadingIcon = { Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(16.dp)) },
+                        onClick = { helpOpen = !helpOpen },
+                        modifier = Modifier.semantics { stateDescription = t(if (helpOpen) "markdown.collapse" else "markdown.expand") },
+                    )
+                    if (helpOpen) Box(Modifier.widthIn(max = 280.dp).padding(horizontal = 12.dp)) { ContextualHelpBody(editor.id, "scheduling", help) }
+                }
             }
         }
     }

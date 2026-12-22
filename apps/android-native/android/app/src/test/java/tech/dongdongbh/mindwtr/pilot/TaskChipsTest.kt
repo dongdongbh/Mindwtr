@@ -84,14 +84,16 @@ class TaskChipsTest {
         assertEquals(emptyList<Pair<String, String>>(), typedMatches("home", null))
     }
 
-    @Test fun onlyDatesThatAreSetBecomeChipsInStartDueReviewOrder() {
-        val shown = mapOf("startTime" to RowValue("Dec 20", "value"), "dueDate" to RowValue("Dec 23", "danger"), "reviewAt" to RowValue("Not set", "placeholder"))
-        assertEquals(listOf("startTime", "dueDate"), datedFields(listOf("reviewAt", "dueDate", "status", "startTime")) { shown.getValue(it) })
-        assertEquals(listOf("dueDate"), datedFields(listOf("dueDate", "reviewAt")) { shown.getValue(it) })
-        assertEquals(emptyList<String>(), datedFields(emptyList()) { shown.getValue(it) })
-        assertTrue(ROW_FIELDS.containsAll(DATE_CHIP_LABELS.keys))
-        assertFalse("recurrence" in DATE_CHIP_LABELS)
-        for (id in DATE_CHIP_LABELS.keys) assertEquals(RowOpen.SHEET, rowOpens(id))
+    @Test fun setSchedulingFieldsAreChipsAndTheRestAreInTheAddMenu() {
+        val shown = mapOf("startTime" to RowValue("Dec 20", "value"), "dueDate" to RowValue("Dec 23", "danger"),
+            "reviewAt" to RowValue("Not set", "placeholder"), "recurrence" to RowValue("None", "placeholder"))
+        assertEquals(listOf("startTime", "dueDate") to listOf("reviewAt", "recurrence"),
+            scheduledFields(listOf("recurrence", "reviewAt", "dueDate", "status", "startTime")) { shown.getValue(it) })
+        assertEquals(listOf("dueDate") to emptyList<String>(), scheduledFields(listOf("dueDate")) { shown.getValue(it) })
+        assertEquals(emptyList<String>() to emptyList<String>(), scheduledFields(listOf("status")) { shown.getValue(it) })
+        assertEquals(SCHEDULE_FIELDS - "recurrence", DATE_CHIP_LABELS.keys.toList())
+        for (id in SCHEDULE_FIELDS) assertEquals(RowOpen.SHEET, rowOpens(id))
+        assertFalse(SCHEDULE_MENU in ROW_FIELDS)
     }
 
     @Test fun aDateChipPutsTheDateWhereTheTranslationWantsIt() {

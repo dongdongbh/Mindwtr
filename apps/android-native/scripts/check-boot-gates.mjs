@@ -2287,7 +2287,7 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
         'SettingsScreen.kt: t(key)': [1, kotlinLiterals],
         'TaskEditor.kt: ::t': [3, kotlinLiterals],
-        'TaskEditor.kt: t(DATE_CHIP_LABELS.getValue(id))': [1, kotlinLiterals],
+        'TaskEditor.kt: t(template)': [1, kotlinLiterals],
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
         'TaskEditor.kt: t("priority.$it")': [1, priorityKeys],
         'TaskEditor.kt: t("recurrence.ordinal." + when (ordinal) { "-1" -> "last"; "2" -> "second"; "3" -> "third"; "4" -> "fourth"; else -> "first" })': [1, ordinalKeys],
@@ -3585,12 +3585,14 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /DropdownMenuItem\(text = \{ Text\(open\.first, style = rnText\(14, 400\), color = c\.text\) \},\s+onClick = \{ shown = false; open\.second\(\) \}, modifier = Modifier\.testTag\("task-field-open-\$field"\)\)/);
     assert.match(editorUi, /\.combinedClickable\(enabled = enabled, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onClick\)/);
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, selected, follow\), id\) \{ press ->/, 'a long-press on a selected context or tag chip shows a one-item menu that opens its list, as on iOS (#1562)');
-    assert.match(editorUi, /EditorAIRows\(model, locked\)\s+val present = [\s\S]{0,500}?TaskChips\(model, editor, present\.filter \{ it in TOKEN_FIELDS \}, chipped, dated,/, 'context and tag chips, then the date chips, then the time, energy and priority chips, sit in the top block under the title (#1562)');
-    assert.match(editorUi, /in TOKEN_FIELDS, in chipped, in dated -> false/, 'contexts and tags never show inline in the form, and a date, time, energy or priority with a value shows only as its chip (#1562)');
-    assert.match(editorUi, /val dated = datedFields\(present\) \{ editorRowValue\(editor, it\) \}/, 'only the start, due and review dates that are set become chips (#1562)');
-    assert.match(editorUi, /\{ pickerReturn = null; picker = "sheet:\$it" \}\) \{ picker = TOKEN_SHEET \}/, 'a date chip opens the same sheet as its row (#1562)');
-    assert.match(editorUi, /if \(dated\.isNotEmpty\(\)\) FlowRow\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 4\.dp\)\.testTag\("task-chips-dates"\)/, 'the date chips share one row that wraps (#1562)');
-    assert.match(editorUi, /TaskChip\(rowSemantics\(editorRowLabel\(id\), value, t\("agenda\.overdue"\)\), !locked, "task-chip-\$id", \{ openDate\(id\) \}\)[\s\S]{0,400}?dateChipText\(t\(DATE_CHIP_LABELS\.getValue\(id\)\), value\.text\)/, 'a date chip is announced like its row, overdue included, and shows its label and core\'s date (#1562)');
+    assert.match(editorUi, /EditorAIRows\(model, locked\)\s+val present = [\s\S]{0,500}?TaskChips\(model, editor, present\.filter \{ it in TOKEN_FIELDS \}, chipped, scheduled,/, 'context and tag chips, then the scheduling chips, then the time, energy and priority chips, sit in the top block under the title (#1562)');
+    assert.match(editorUi, /in TOKEN_FIELDS, in SCHEDULE_FIELDS, in chipped -> false/, 'contexts, tags, dates and recurrence never show inline in the form, and a time, energy or priority with a value shows only as its chip (#1562)');
+    assert.match(editorUi, /val scheduled = scheduledFields\(present\) \{ editorRowValue\(editor, it\) \}/, 'set dates and recurrence become chips; the rest are in the scheduling + menu (#1562)');
+    assert.match(editorUi, /\{ pickerReturn = null; picker = "sheet:\$it" \}\) \{ picker = TOKEN_SHEET \}/, 'a scheduling chip opens its field\'s sheet (#1562)');
+    assert.match(editorUi, /if \(set\.isNotEmpty\(\) \|\| unset\.isNotEmpty\(\)\) FlowRow\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 4\.dp\)\.testTag\("task-chips-schedule"\)/, 'the scheduling chips share one row that wraps (#1562)');
+    assert.match(editorUi, /sections\.firstOrNull \{ it\.id == "scheduling" \}\?\.help\?\.let \{ help ->[\s\S]{0,1000}?if \(helpOpen\) Box\([^\n]*ContextualHelpBody\(editor\.id, "scheduling", help\)/, 'the scheduling + menu keeps the section\'s help (#1562)');
+    assert.match(editorUi, /if \(unset\.isNotEmpty\(\)\) Box \{[\s\S]{0,1200}?for \(id in unset\) DropdownMenuItem\([\s\S]{0,400}?onClick = \{ onRowMenu\(null\); openSchedule\(id\) \}/, 'the scheduling + lists only the fields that are not set, and each opens its sheet (#1562)');
+    assert.match(editorUi, /TaskChip\(rowSemantics\(editorRowLabel\(id\), value, t\("agenda\.overdue"\)\), !locked, "task-chip-\$id", \{ openSchedule\(id\) \}\)[\s\S]{0,600}?Text\(shown,/, 'a date chip is announced like its row, overdue included, and shows its label and core\'s date (#1562)');
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, true, follow\), field\) \{ press ->\s+TaskChip\("\$label: \$token", !locked, "task-chip-token", editTokens, press\)/, 'a selected chip at the top opens the sheet on tap and keeps the long-press menu that opens its list (#1562)');
     assert.match(editorUi, /val add = t\("taskEdit\.addContextsOrTags"\)\s+TaskChip\(add, !locked, "task-chip-add", editTokens\)/, 'the + chip is announced from core\'s strings (#1562)');
     assert.match(editorUi, /if \(addChipNamed\(selected\.values\)\) Text\(add,/, 'with no context or tag selected, the + chip also shows its name, so a lone + says what it adds (#1562)');

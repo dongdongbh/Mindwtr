@@ -280,15 +280,10 @@ try {
     shot('editor');
     const helpLabel = `${en['onboarding.help']}: ${en['taskEdit.scheduling']}`;
 
-    const clear = (current) => { const heading = withDescription(current, en['taskEdit.scheduling']); return heading && centerY(heading) < 1700; };
-    for (let step = 0; step < 8 && !clear(nodes); step += 1) {
-        sh('input swipe 540 1700 540 1100 400');
-        await sleep(700);
-        nodes = await screen();
-    }
-    const scheduling = withDescription(nodes, en['taskEdit.scheduling']) ?? fail('no Scheduling section');
-    if (!withDescription(nodes, helpLabel)) nodes = await tapExpecting(scheduling, (current) => Boolean(withDescription(current, helpLabel)), 'Scheduling open');
-    const help = withDescription(nodes, helpLabel) ?? fail('no Scheduling help');
+    nodes = await device.toTop();
+    const menuHelp = (current) => byText(current, helpLabel);
+    nodes = await tapExpecting(tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling + chip'), (current) => Boolean(menuHelp(current)), 'the scheduling menu');
+    const help = menuHelp(nodes) ?? fail('no Scheduling help');
     check(!byText(nodes, en['onboarding.schedulingHint']), '(d) the Scheduling help starts closed');
     nodes = await tapExpecting(help, (current) => Boolean(byText(current, en['onboarding.schedulingHint'])), 'the help open');
     check(Boolean(byText(nodes, en['onboarding.readGuide'])), '(d) the open help shows core\'s hint and Read the guide');
