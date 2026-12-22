@@ -147,8 +147,7 @@ internal class ReminderLedger(private val read: () -> Map<Int, String>, private 
 
     fun deliver(id: Int, fireAtMs: Long, repeat: String, nowMs: Long): Boolean {
         if (read()[id] != "armed:$fireAtMs") return false
-        if (repeat != "once") return true
-        if (nowMs - fireAtMs > ONE_SHOT_LATE_LIMIT_MS) return false
+        if (repeat == "once" && nowMs - fireAtMs > ONE_SHOT_LATE_LIMIT_MS) return false
 
         write(mapOf(id to "fired:$fireAtMs"))
         return true

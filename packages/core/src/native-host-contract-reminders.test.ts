@@ -608,6 +608,84 @@ describe('native host contract: reminders', () => {
         expect(JSON.parse(done.alarms)[rent.key]).toBeUndefined();
     });
 
+    it('delivers a past Android digest and weekly review whose late alarm a restart dropped once, then moves them to their next time', async () => {
+        freezeClock();
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30', weeklyReviewDay: 1, weeklyReviewTime: '10:30' }, []);
+        const host = await openHost('android');
+        const dueAtMs = Date.parse('2026-09-28T10:30:00.000Z');
+        const day = 24 * 60 * 60 * 1000;
+        const ledger = { fired: [] as number[], shown: [] as number[] };
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, ...ledger }));
+        const repeating = first.schedule.filter((alarm) => alarm.key.startsWith('digest:'));
+        expect(repeating.map((alarm) => [alarm.key, alarm.fireAtMs])).toEqual([['digest:morning', dueAtMs], ['digest:weekly-review', dueAtMs]]);
+        const next = { 'digest:morning': dueAtMs + day, 'digest:weekly-review': dueAtMs + 7 * day } as Record<string, number>;
+
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        const plain = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, ...ledger }));
+        expect(plain.schedule).toEqual([]);
+        expect(plain.cancel).toEqual([]);
+
+        const restart = value(await host.planReminderAlarms({ storedAlarms: plain.alarms, storedState: plain.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(restart.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        const again = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(again.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        const yesterdayInTray = value(await host.planReminderAlarms({ storedAlarms: plain.alarms, storedState: plain.state, permissionGranted: true, remake: 'all',
+            fired: [], shown: repeating.map((alarm) => alarm.id) }));
+        expect(yesterdayInTray.schedule.filter((alarm) => alarm.key.startsWith('digest:'))).toEqual(repeating);
+        expect(JSON.parse(yesterdayInTray.writeAhead!)['digest:morning']).toMatchObject({ fireAtMs: dueAtMs, pending: true });
+
+        const morning = repeating[0];
+        const firedWhileStopped = value(await host.planReminderAlarms({ storedAlarms: again.alarms, storedState: again.state, permissionGranted: true,
+            remake: 'all', fired: [morning.id], shown: [] }));
+        expect(firedWhileStopped.schedule.filter((alarm) => alarm.key.startsWith('digest:')).map((alarm) => [alarm.key, alarm.fireAtMs]))
+            .toEqual([['digest:morning', next['digest:morning']], ['digest:weekly-review', dueAtMs]]);
+        const delivered = value(await host.planReminderAlarms({ storedAlarms: again.alarms, storedState: again.state, permissionGranted: true,
+            remake: ['digest:morning'], fired: [morning.id], shown: [] }));
+        expect(delivered.schedule.map((alarm) => [alarm.key, alarm.fireAtMs])).toEqual([['digest:morning', next['digest:morning']]]);
+        const later = value(await host.planReminderAlarms({ storedAlarms: delivered.alarms, storedState: delivered.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(later.schedule.filter((alarm) => alarm.key.startsWith('digest:')).map((alarm) => [alarm.key, alarm.fireAtMs]))
+            .toEqual([['digest:morning', next['digest:morning']], ['digest:weekly-review', dueAtMs]]);
+
+        vi.setSystemTime(new Date(dueAtMs + day + 1_000));
+        const stale = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(stale.schedule.filter((alarm) => alarm.key === 'digest:weekly-review').map((alarm) => alarm.fireAtMs)).toEqual([next['digest:weekly-review']]);
+
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        await useTaskStore.getState().updateSettings({ dailyDigestMorningTime: '10:35' });
+        const moved = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(moved.schedule.find((alarm) => alarm.key === 'digest:morning')).toMatchObject({ fireAtMs: Date.parse('2026-09-29T10:35:00.000Z'), replacing: 'expired' });
+        await useTaskStore.getState().updateSettings({ dailyDigestMorningEnabled: false, weeklyReviewEnabled: false });
+        const off = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, remake: 'all', ...ledger }));
+        expect(off.schedule).toEqual([]);
+        expect(off.cancel).toEqual(repeating.map((alarm) => ({ key: alarm.key, id: alarm.id, reason: 'withdrawn' })));
+    });
+
+    it('makes no Android digest that was turned on after its time today', async () => {
+        freezeClock();
+        vi.setSystemTime(new Date('2026-09-28T10:40:00.000Z'));
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30' }, []);
+        const host = await openHost('android');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const restart = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        for (const plan of [first, restart]) {
+            expect(plan.schedule.find((alarm) => alarm.key === 'digest:morning')?.fireAtMs).toBe(Date.parse('2026-09-29T10:30:00.000Z'));
+        }
+    });
+
+    it('moves a past iOS digest to its next time at a restart and holds no delivery time for it', async () => {
+        freezeClock();
+        await seed({ ...SETTINGS, dailyDigestMorningTime: '10:30' }, []);
+        const host = await openHost('ios');
+        const dueAtMs = Date.parse('2026-09-28T10:30:00.000Z');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const morning = first.schedule.find((alarm) => alarm.key === 'digest:morning')!;
+        expect(morning.fireAtMs).toBe(dueAtMs);
+        vi.setSystemTime(new Date(dueAtMs + 10 * 60 * 1000));
+        const restart = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(restart.schedule.find((alarm) => alarm.key === 'digest:morning')).toEqual({ ...morning, fireAtMs: dueAtMs + 24 * 60 * 60 * 1000, replacing: 'expired' });
+        expect(JSON.parse(restart.alarms)['digest:morning']).toEqual({ id: morning.id, signature: JSON.parse(first.alarms)['digest:morning'].signature });
+    });
+
     it('expires an Android alarm that never fired a day after its time, and an iOS one at once', async () => {
         freezeClock();
         await seed();

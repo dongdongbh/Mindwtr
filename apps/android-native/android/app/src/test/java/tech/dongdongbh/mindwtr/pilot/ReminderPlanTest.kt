@@ -185,7 +185,7 @@ class ReminderPlanTest {
         assertEquals(listOf(5), ledger(disk).fired())
         ledger(disk).record(cancelled = emptyList(), armed = listOf(8 to 8 * hour))
         assertEquals(true, ledger(disk).deliver(8, 8 * hour, "daily", 8 * hour + 1))
-        assertEquals(true, ledger(disk).deliver(8, 8 * hour, "daily", 8 * hour + 2))
+        assertEquals(false, ledger(disk).deliver(8, 8 * hour, "daily", 8 * hour + 2))
         assertEquals(setOf(5, 7, 8), ledger(disk).ids())
     }
 
@@ -198,6 +198,19 @@ class ReminderPlanTest {
         assertEquals(listOf(5), ledger(disk).fired())
         ledger(disk).record(cancelled = emptyList(), armed = listOf(5 to 2_000L))
         assertEquals(true, ledger(disk).deliver(5, 2_000, "once", 2_001))
+    }
+
+    @Test fun aRepeatingAlarmMadeAgainAtTheTimeItFiredNeverShowsTwiceAndItsNextTimeShows() {
+        val disk = mutableMapOf<Int, String>()
+        val day = 24 * 3_600_000L
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(8 to day))
+        assertEquals(true, ledger(disk).deliver(8, day, "daily", day + 600_000))
+        assertEquals(listOf(8), ledger(disk).fired())
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(8 to day))
+        assertEquals(false, ledger(disk).deliver(8, day, "daily", day + 601_000))
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(8 to 2 * day))
+        assertEquals(emptyList<Int>(), ledger(disk).fired())
+        assertEquals(true, ledger(disk).deliver(8, 2 * day, "daily", 2 * day + 1))
     }
 
     @Test fun aOneShotMoreThanADayLateShowsNothingAsReactNativesLibraryDiscardsIt() {
