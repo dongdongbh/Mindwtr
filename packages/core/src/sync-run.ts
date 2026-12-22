@@ -142,6 +142,7 @@ type SharedSyncRunState = {
     localOnlyUploadFingerprint: string | null;
     lastRemoteWriteFingerprint: string | null;
     lastRemoteWriteMergedServerData: boolean;
+    uploadedLocalData: AppData | null;
     webdavRemoteCorrupted: boolean;
     hadAttachmentWarning: boolean;
     fileAttachmentUploadBlocked: 'too-large' | null;
@@ -669,6 +670,7 @@ class SharedSyncRunMachine {
         localOnlyUploadFingerprint: null,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
+        uploadedLocalData: null,
         webdavRemoteCorrupted: false,
         hadAttachmentWarning: false,
         fileAttachmentUploadBlocked: null,
@@ -1702,6 +1704,19 @@ class SharedSyncRunMachine {
     }
 
 
+    private async savedRowsDifferFromUpload(saved: AppData): Promise<boolean> {
+        const uploaded = this.state.uploadedLocalData;
+        if (!uploaded || uploaded === saved) return false;
+        const uploadedRows = await runSliced('sync:uploadCheck', computeSyncChangeFingerprintPass(uploaded), this.slicer);
+        const savedRows = await runSliced('sync:uploadCheck', computeSyncChangeFingerprintPass(saved), this.slicer);
+        if (uploadedRows === savedRows) return false;
+        this.notifier.logInfo('Sync kept the fast check off; the save after upload changed rows', {
+            releaseCheck: 'v1.4.1/post-upload-save-changed',
+            backend: this.backend,
+        });
+        return true;
+    }
+
     private async readFastSyncState(scope: string): Promise<FastSyncState | null> {
         const cached = this.state.fastSyncStateCache;
         if (cached && cached.scope === scope) return cached.value;
@@ -2244,6 +2259,7 @@ class SharedSyncRunMachine {
                 this.notifier.tracePayload?.('write-remote', data, { backend: this.backend });
                 this.ensureLocalSnapshotFresh(data);
                 await this.writeRemoteForCycle(data);
+                this.state.uploadedLocalData = data;
             },
             preferIncomingAttachmentCloudKeys:
                 this.options.ignorePendingRemoteWriteBackoff === true,
@@ -2317,7 +2333,7 @@ class SharedSyncRunMachine {
             return { success: true, stats };
         }
 
-        let canRecordFastSyncState = true;
+        let canRecordFastSyncState = !(await this.savedRowsDifferFromUpload(mergedData));
         const markFastSyncStateUnsafe = () => {
             canRecordFastSyncState = false;
         };

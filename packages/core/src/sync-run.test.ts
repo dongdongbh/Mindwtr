@@ -1979,6 +1979,69 @@ describe('runSharedSyncCycle', () => {
         expect(harness.infos.some((info) => info.message === 'Sync fast check found no changes')).toBe(true);
     });
 
+    describe('a save after upload that returns changed rows', () => {
+        const EDITED = '2026-07-13T10:00:05.000Z';
+        const postUploadChanges: [string, (data: AppData) => AppData, (remote: AppData) => void][] = [
+            ['a new row', (data) => ({ ...data, tasks: [...data.tasks, createTask('t-external', 'Added during sync')] }),
+                (remote) => expect(remote.tasks.map((task) => task.id).sort()).toEqual(['t-external', 't-local', 't-remote'])],
+            ['a higher revision', (data) => ({ ...data, tasks: data.tasks.map((task) => (task.id === 't-local'
+                ? { ...task, title: 'Edited during sync', rev: (task.rev ?? 0) + 1, revBy: 'mcp', updatedAt: EDITED }
+                : task)) }),
+                (remote) => expect(remote.tasks.find((task) => task.id === 't-local')).toMatchObject({ title: 'Edited during sync', revBy: 'mcp' })],
+            ['a tombstone', (data) => ({ ...data, tasks: data.tasks.map((task) => (task.id === 't-local'
+                ? { ...task, deletedAt: EDITED, rev: (task.rev ?? 0) + 1, revBy: 'mcp', updatedAt: EDITED }
+                : task)) }),
+                (remote) => expect(remote.tasks.find((task) => task.id === 't-local')?.deletedAt).toBe(EDITED)],
+        ];
+
+        const createPostUploadHarness = (change: (data: AppData) => AppData) => {
+            let saves = 0;
+            const bundle = createHarness({
+                fastSyncScope: 'scope-post-upload',
+                remote: createData([createTask('t-remote', 'Remote task')]),
+                storage: {
+                    persistLocal: vi.fn(async (data: AppData) => {
+                        saves += 1;
+                        const canonical = saves === 2 ? change(cloneAppData(data)) : cloneAppData(data);
+                        bundle.harness.persisted = cloneAppData(canonical);
+                        return canonical;
+                    }),
+                    applyDataToStore: vi.fn((data: AppData) => {
+                        bundle.harness.inMemory = cloneAppData(data);
+                    }),
+                },
+            });
+            return bundle;
+        };
+
+        it.each(postUploadChanges)('uploads %s on the next sync instead of recording it as matching the remote', async (_label, change, expectRemote) => {
+            const { harness, io, run } = createPostUploadHarness(change);
+
+            expect((await run()).success).toBe(true);
+            expect(harness.infos).toContainEqual(expect.objectContaining({
+                message: 'Sync kept the fast check off; the save after upload changed rows',
+                extra: { releaseCheck: 'v1.4.1/post-upload-save-changed', backend: 'cloud' },
+            }));
+
+            const second = await run();
+            expect(second.skipped).toBeUndefined();
+            expect(io.writeRemote).toHaveBeenCalledTimes(2);
+            expectRemote(harness.remote!);
+
+            expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+            expect(io.writeRemote).toHaveBeenCalledTimes(2);
+        });
+
+        it('still records the fast state when the save returns a new object with the uploaded rows', async () => {
+            const { harness, io, run } = createPostUploadHarness((data) => data);
+
+            await run();
+            expect(await run()).toMatchObject({ success: true, skipped: 'unchanged' });
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+            expect(harness.infos.some((info) => info.extra?.releaseCheck === 'v1.4.1/post-upload-save-changed')).toBe(false);
+        });
+    });
+
     const historyEntry = (status: 'success' | 'error') => ({ at: '2026-12-04T22:46:43.000Z', status, backend: 'cloud' as const, type: 'merge' as const,
         conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0, ...(status === 'error' ? { error: 'HTTP 503' } : {}) });
 
