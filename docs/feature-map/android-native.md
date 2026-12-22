@@ -205,7 +205,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Task editor menu
 
-- Reach: Editor › ⋯ menu. It has Add checklist item…, Copy Mindwtr link, Copy task ID, Share, Duplicate, Delete, Cancel task, and Create project (promote to project).
+- Reach: Editor › ⋯ menu. In order: Copy Mindwtr link, Copy task ID, Share, Duplicate, Create project (promote to project), Convert to action (Reference tasks), Convert to section (tasks in a project), Add checklist item…, Skip this occurrence, Cancel task, and Delete.
 - Selectors: `editor-menu`, `editor-more`, `promote-dialog`, `promote-title`, `promote-confirm`, `promote-expand`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/EditorMenu.kt`
 - Checks: `apps/android-native/scripts/check-editor-menu-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EditorMenuTest.kt`

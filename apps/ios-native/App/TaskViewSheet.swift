@@ -300,10 +300,6 @@ struct TaskViewSheet: View {
                     Menu {
                         let taskID = model.taskEditor.text("id")
                         let session = model.taskEditorSession
-                        if !readOnly, checklistShown {
-                            Button(strings.text("task.addChecklistItem")) { revealChecklist() }
-                                .accessibilityIdentifier("task-checklist-reveal")
-                        }
                         if !taskID.isEmpty {
                             Button(strings.text("task.copyTaskLink")) {
                                 model.copyTaskReference(taskID, link: true, editorSession: session)
@@ -313,6 +309,30 @@ struct TaskViewSheet: View {
                             }.accessibilityIdentifier("task-editor-copy-id")
                         }
                         if !readOnly {
+                            Button(strings.text("common.share")) {
+                                endEditingBeforeAction()
+                                Task { await model.shareTask() }
+                            }.accessibilityIdentifier("task-share")
+                            Button(strings.text("taskEdit.duplicateTask")) {
+                                endEditingBeforeAction()
+                                Task { await model.duplicateTask() }
+                            }.accessibilityIdentifier("task-duplicate")
+                            Button(strings.text("task.createProjectFromTask")) {
+                                endEditingBeforeAction()
+                                Task { await model.openTaskPromotion() }
+                            }.accessibilityIdentifier("task-promote")
+                            if model.taskEditor.object("draft").text("status") == "reference" {
+                                Button(strings.text("reference.convertToAction")) {
+                                    endEditingBeforeAction()
+                                    Task { _ = await model.editTaskStatus("next") }
+                                }
+                                .disabled(!model.taskStatusEditable("next"))
+                                .accessibilityIdentifier("task-reference-action-menu")
+                            }
+                            if checklistShown {
+                                Button(strings.text("task.addChecklistItem")) { revealChecklist() }
+                                    .accessibilityIdentifier("task-checklist-reveal")
+                            }
                             if model.taskEditor.flag("canSkipOccurrence") {
                                 Button(strings.text("task.skipOccurrence")) {
                                     endEditingBeforeAction()
@@ -325,26 +345,6 @@ struct TaskViewSheet: View {
                                     Task { await model.saveTask(intent: .cancel) }
                                 }.accessibilityIdentifier("task-cancel")
                             }
-                            if model.taskEditor.object("draft").text("status") == "reference" {
-                                Button(strings.text("reference.convertToAction")) {
-                                    endEditingBeforeAction()
-                                    Task { _ = await model.editTaskStatus("next") }
-                                }
-                                .disabled(!model.taskStatusEditable("next"))
-                                .accessibilityIdentifier("task-reference-action-menu")
-                            }
-                            Button(strings.text("taskEdit.duplicateTask")) {
-                                endEditingBeforeAction()
-                                Task { await model.duplicateTask() }
-                            }.accessibilityIdentifier("task-duplicate")
-                            Button(strings.text("task.createProjectFromTask")) {
-                                endEditingBeforeAction()
-                                Task { await model.openTaskPromotion() }
-                            }.accessibilityIdentifier("task-promote")
-                            Button(strings.text("common.share")) {
-                                endEditingBeforeAction()
-                                Task { await model.shareTask() }
-                            }.accessibilityIdentifier("task-share")
                             Button(strings.text("common.delete"), role: .destructive) {
                                 endEditingBeforeAction()
                                 Task { await model.deleteTask() }

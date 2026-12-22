@@ -66,10 +66,11 @@ internal enum class EditorMenuAction(val danger: Boolean = false) {
 
 internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject: Boolean, canSkip: Boolean, canCancel: Boolean,
                                checklist: Boolean = false): List<EditorMenuAction> =
-    listOfNotNull(EditorMenuAction.Checklist.takeIf { checklist && !readOnly }, EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
+    listOf(EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
         EditorMenuAction.Share, EditorMenuAction.Duplicate, EditorMenuAction.Promote,
         EditorMenuAction.ConvertToAction.takeIf { reference }, EditorMenuAction.ConvertToSection.takeIf { hasProject },
-        EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel }, EditorMenuAction.Delete,
+        EditorMenuAction.Checklist.takeIf { checklist }, EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel },
+        EditorMenuAction.Delete,
     )
 
 

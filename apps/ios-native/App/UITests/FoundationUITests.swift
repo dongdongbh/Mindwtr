@@ -4813,8 +4813,7 @@ final class FoundationUITests: XCTestCase {
         let title = app.textFields["task-editor-title"]; boardEnabled(title)
         appendToTaskTitle(title, " draft")
         XCTAssertEqual(title.value as? String, "Task138 scheduled task draft")
-        boardTap(app, "task-more")
-        let skip = app.buttons["task-skip-occurrence"]; boardEnabled(skip)
+        let skip = taskMoreReveal(app, "task-skip-occurrence"); boardEnabled(skip)
         XCTAssertEqual(skip.label, "Skip this occurrence")
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Skip occurrence"; shot.lifetime = .keepAlways; add(shot)
         skip.tap()
@@ -7841,7 +7840,15 @@ final class FoundationUITests: XCTestCase {
         let full = app.buttons["Buy groceries"]
         boardEnabled(full)
         full.tap()
-        taskMoreTap(app, "task-checklist-reveal")
+        boardTap(app, "task-more")
+        let menuOrder = ["task-editor-copy-link", "task-editor-copy-id", "task-share", "task-duplicate", "task-promote", "task-checklist-reveal", "task-cancel", "task-delete"]
+        XCTAssertTrue(app.buttons["task-delete"].waitForExistence(timeout: 10))
+        let shownOrder = menuOrder.filter { app.buttons[$0].exists }
+        XCTAssertEqual(shownOrder.filter { $0 != "task-cancel" }, menuOrder.filter { $0 != "task-cancel" })
+        XCTAssertEqual(shownOrder.sorted { app.buttons[$0].frame.minY < app.buttons[$1].frame.minY }, shownOrder,
+                       "Add checklist item… follows the safe actions and precedes Cancel and Delete")
+        let menu = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); menu.name = "task editor more menu order"; menu.lifetime = .keepAlways; add(menu)
+        boardTap(app, "task-checklist-reveal")
         expectFocus(append, "Checklist… on a task with a checklist focuses + Add Item after the last one")
         XCTAssertEqual(app.buttons["task-view-checklist-toggle-0"].label, "Milk")
         let appended = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); appended.name = "1692 checklist menu on a task with items"; appended.lifetime = .keepAlways; add(appended)
@@ -10274,13 +10281,19 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["review-scope-done"].waitForNonExistence(timeout: 10))
     }
 
-    private func taskMoreTap(_ app: XCUIApplication, _ id: String) {
+    @discardableResult
+    private func taskMoreReveal(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         boardTap(app, "task-more")
         let item = app.buttons[id]
         for _ in 0..<4 where !(item.waitForExistence(timeout: 2) && item.isHittable) {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
         }
+        return item
+    }
+
+    private func taskMoreTap(_ app: XCUIApplication, _ id: String) {
+        taskMoreReveal(app, id)
         boardTap(app, id)
     }
 
@@ -24037,8 +24050,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.textFields["task-editor-title"], timeout: 30)
         }
         func convert() {
-            boardTap(app, "task-more")
-            let action = app.buttons["task-reference-action-menu"]; boardEnabled(action)
+            let action = taskMoreReveal(app, "task-reference-action-menu"); boardEnabled(action)
             XCTAssertTrue(action.isHittable)
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reference action menu"; shot.lifetime = .keepAlways; add(shot)
             action.tap()

@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: Add checklist item… is no longer the first item in the task editor's "…" menu. It now comes just before Skip occurrence, Cancel and Delete, because the checklist's own + Add Item row is already on the page. On iOS, Cancel and Delete are now the last items in the menu.
 - Android: a task added from the home screen widget no longer freezes the app. Before, a widget task filed into a project or area that was deleted, archived or completed after the widget last updated, or with a date command the app could not read, stayed queued, and every launch showed "ACTION_FAILED: 1 queued item(s) left for a later drain" with empty lists until you cleared the app's data. The app now saves such a task without that destination, with the text you typed, so with the default status it shows in the Inbox.
 - Desktop, web app, iOS and Android: Calendar's Schedule view has a Show more days button at the end of its days. Each tap adds the next block of days, so you can scroll past the first weeks to later tasks and events. Today or switching to another view starts the list over from the first block.
 - iOS and Android: in a project, the view options button (Sort, Show completed, Filters, Reorder) now uses the same sliders icon as Focus, so it no longer looks like the project actions "…" button above it.
