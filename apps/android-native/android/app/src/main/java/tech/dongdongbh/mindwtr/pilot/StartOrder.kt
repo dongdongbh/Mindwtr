@@ -22,6 +22,9 @@ internal object StartOrder {
         else -> true
     }
 
+    fun ingestFailed(message: String, drained: Drain): Drain =
+        if (message.startsWith("ACTION_FAILED")) drained else Drain.Failed(message)
+
     fun afterReplay(drain: () -> Drain, owe: (String) -> Unit, retryLater: () -> Unit, startSync: () -> Unit, refreshWidgets: () -> Unit): Boolean {
         when (val result = drain()) {
             Drain.Done -> {

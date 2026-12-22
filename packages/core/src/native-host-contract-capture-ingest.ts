@@ -111,6 +111,8 @@ export function createCaptureIngestMethods(deps: CaptureIngestDeps) {
                     settings,
                     getTasks: () => useTaskStore.getState()._allTasks,
                     getProjects: () => useTaskStore.getState()._allProjects,
+                    getAreas: () => useTaskStore.getState().areas,
+                    getSections: () => useTaskStore.getState().sections,
                     flushPendingSave: flushDurably,
                     queue,
                     lastApplied,
@@ -156,6 +158,8 @@ export function createCaptureIngestMethods(deps: CaptureIngestDeps) {
                     addTask, updateTask, addProject, projects, areas, tasks, people, settings,
                     getTasks: () => useTaskStore.getState()._allTasks,
                     getProjects: () => useTaskStore.getState()._allProjects,
+                    getAreas: () => useTaskStore.getState().areas,
+                    getSections: () => useTaskStore.getState().sections,
                     flushPendingSave: flushDurably,
                     queue, lastApplied, log, audio, audioOnly: true,
                 });

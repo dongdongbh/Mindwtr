@@ -321,6 +321,33 @@ describe('ingestPendingCaptures', () => {
         expect(useTaskStore.getState()._allTasks.find(t => t.id === original.id)?.checklist?.[0].isCompleted).toBe(false);
     });
 
+    it('files a widget capture into its chosen project section', async () => {
+        const host = await openScreenHost({ data: {}, record: {}, log: [] });
+        const project = await useTaskStore.getState().addProject('Home', '#94a3b8');
+        const section = await useTaskStore.getState().addSection(project!.id, 'Kitchen');
+        const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: { id: CAPTURE_ID, title: 'Fix the tap', source: 'android-quick-capture',
+            destination: { kind: 'project', id: project!.id, sectionId: section!.id } } });
+        expect(value(await host.ingestPendingCaptures({ requestId: requestId(), queue: queue.port, lastApplied: record() }))).toEqual({ ingested: 1 });
+        expect(queue.stored.size).toBe(0);
+        expect(useTaskStore.getState()._allTasks.find((entry) => entry.id === CAPTURE_ID))
+            .toMatchObject({ title: 'Fix the tap', projectId: project!.id, sectionId: section!.id });
+    });
+
+    it.each([
+        ['a deleted project', { title: 'Call the plumber', destination: { kind: 'project', id: 'deleted' } }, 'Call the plumber'],
+        ['an unparseable date command', { title: 'Call the plumber /remind:tomorrow 5pm', destination: { kind: 'none' } }, 'Call the plumber /remind:tomorrow 5pm'],
+        ['an unreadable destination', { title: 'Call the plumber', destination: { kind: 'none', id: 'stray' } }, 'Call the plumber'],
+    ])('lands a widget capture with %s in the Inbox with its text instead of keeping it queued', async (_case, item, title) => {
+        const host = await openScreenHost({ data: {}, record: {}, log: [] });
+        const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: { id: CAPTURE_ID, source: 'android-quick-capture', note: 'Under the sink', ...item } });
+        expect(value(await host.ingestPendingCaptures({ requestId: requestId(), queue: queue.port, lastApplied: record() }))).toEqual({ ingested: 1 });
+        expect(queue.stored.size).toBe(0);
+        const saved = useTaskStore.getState()._allTasks.find((entry) => entry.id === CAPTURE_ID);
+        expect(saved).toMatchObject({ title, description: 'Under the sink', status: 'inbox' });
+        expect(saved?.projectId).toBeUndefined();
+        expect(saved?.areaId).toBeUndefined();
+    });
+
     it('reads nothing during a workspace switch', async () => {
         const host = await openScreenHost({ data: {}, record: {}, log: [] });
         const queue = fakeQueue(queueItems);

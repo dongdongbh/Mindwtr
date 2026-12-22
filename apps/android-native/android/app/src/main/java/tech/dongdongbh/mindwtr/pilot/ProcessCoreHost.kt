@@ -540,7 +540,10 @@ internal object ProcessCoreHost {
         } catch (error: Throwable) {
             val message = error.message ?: error.javaClass.simpleName
             runtime.logLine("Native Android queue drain", JSONObject().put("outcome", "failed").put("error", message.substringBefore(':')))
-            StartOrder.Drain.Failed(message)
+            StartOrder.ingestFailed(message, drained).also { result ->
+                if (result !is StartOrder.Drain.Failed) runtime.logLine("Native Android queue drain kept items without a lock releaseCheck=v1.4.1/android-queue-left-unlocked",
+                    JSONObject().put("releaseCheck", "v1.4.1/android-queue-left-unlocked").put("outcome", "left"))
+            }
         }
     }
 

@@ -612,30 +612,33 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
         return 0;
     }
 
-    const captureDestinationReady = (capture: PendingCapture | PendingAudioCapture): boolean => {
-        if (!capture.destination || isCaptureDestinationAvailable(capture.destination, {
-            projects: getProjects?.() ?? projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections,
-        })) return true;
-        void log.warn('Capture destination retained for review', { scope: 'capture', force: true,
-            extra: { releaseCheck: 'v1.3.9/android-capture-destination', kind: capture.kind === 'audio' ? 'audio' : 'text', outcome: 'destination-unavailable' } });
-        onUnfinished?.('queued');
-        return false;
+    const logFiledWithoutDestination = (kind: 'text' | 'audio', outcome: 'destination-unavailable' | 'invalid-destination' | 'assembly-failed') => {
+        void log.warn('Capture filed without its destination', { scope: 'capture', force: true,
+            extra: { releaseCheck: 'v1.4.1/widget-capture-unfiled', kind, outcome } });
+    };
+    type QueueEntry = { capture: PendingQueueItem | null; name: string; invalidDestination?: boolean;
+        unfiled?: 'destination-unavailable' | 'invalid-destination' };
+    const readEntry = (name: string, raw: string): QueueEntry => {
+        const capture = parsePendingCapture(raw);
+        if (capture) {
+            if (!('destination' in capture) || !capture.destination || isCaptureDestinationAvailable(capture.destination, {
+                projects: getProjects?.() ?? projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections,
+            })) return { capture, name };
+            const { destination: _destination, projectToCreate: _projectToCreate, ...filed } = capture;
+            return { capture: filed, name, unfiled: 'destination-unavailable' };
+        }
+        let record: unknown;
+        try { record = JSON.parse(raw); } catch { return { capture: null, name }; }
+        if (!record || typeof record !== 'object' || !('destination' in record || 'projectToCreate' in record)) return { capture: null, name };
+        const { destination: _destination, projectToCreate: _projectToCreate, ...rest } = record as Record<string, unknown>;
+        const filed = parsePendingCapture(JSON.stringify(rest));
+        return filed ? { capture: filed, name, unfiled: 'invalid-destination' } : { capture: null, name, invalidDestination: true };
     };
 
-    const entries: { capture: PendingQueueItem | null; name: string; invalidDestination?: boolean }[] = [];
+    const entries: QueueEntry[] = [];
     for (const name of names.filter((entry) => entry.endsWith('.json')).sort()) {
         try {
-            const raw = await queue.read(name);
-            const capture = parsePendingCapture(raw);
-            let invalidDestination = false;
-            if (!capture) {
-                try {
-                    const record = JSON.parse(raw);
-                    invalidDestination = record && typeof record === 'object'
-                        && ('destination' in record || 'projectToCreate' in record);
-                } catch { invalidDestination = false; }
-            }
-            entries.push({ capture, name, invalidDestination });
+            entries.push(readEntry(name, await queue.read(name)));
         } catch (error) {
             void log.error(error, { scope: 'shortcuts', extra: { message: 'Failed to read pending capture', name } });
             onUnfinished?.('queued');
@@ -716,7 +719,7 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
     };
 
     let ingested = 0;
-    for (const { capture, name, invalidDestination } of orderedEntries) {
+    for (const { capture, name, invalidDestination, unfiled } of orderedEntries) {
         if (audioOnly && capture?.kind !== 'audio') continue;
         if (!capture) {
             if (invalidDestination) {
@@ -961,7 +964,7 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
                 continue;
             }
 
-            if (!captureDestinationReady(capture)) continue;
+            if (unfiled) logFiledWithoutDestination('audio', unfiled);
 
             if (isAndroidQuickCapture) {
                 void log.info('Android quick capture audio ready for transcription', {
@@ -1021,7 +1024,7 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
             };
             const activeTasks = currentTasks.filter((task) => !task.deletedAt && !task.purgedAt);
             const assembled = await assembleCaptureTask(textCapture, { addProject: captureAddProject(captureId), projects: capture.destination ? getProjects?.() ?? projects : projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections, tasks: activeTasks, people, settings }, log);
-            if (!assembled && capture.destination) { onUnfinished?.('queued'); continue; }
+            if (!assembled && capture.destination) logFiledWithoutDestination('audio', 'assembly-failed');
             const title = assembled?.title ?? textCapture.title;
             const props = assembled?.props ?? buildPendingCaptureTaskProps(textCapture, projects);
             let result: unknown;
@@ -1094,9 +1097,9 @@ export async function drainPendingCaptureQueue(deps: PendingCaptureDrainDeps): P
             (item) => item.kind === 'link' && !item.deletedAt && item.uri === capture.title,
         ) ? storedTask.id : undefined;
         if (!stored) {
-            if (!captureDestinationReady(capture)) continue;
+            if (unfiled) logFiledWithoutDestination('text', unfiled);
             const assembled = await assembleCaptureTask(capture, { addProject: captureAddProject(captureId), projects: capture.destination ? getProjects?.() ?? projects : projects, areas: deps.getAreas?.() ?? areas, sections: deps.getSections?.() ?? sections, tasks, people, settings }, log);
-            if (!assembled && capture.destination) { onUnfinished?.('queued'); continue; }
+            if (!assembled && capture.destination) logFiledWithoutDestination('text', 'assembly-failed');
             destinationProps = assembled?.props ?? buildPendingCaptureTaskProps(capture, projects);
             const captureOptions: [{ captureId: string }?] = captureId ? [{ captureId }] : [];
             const result = assembled
