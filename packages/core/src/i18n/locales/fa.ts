@@ -1968,6 +1968,7 @@ export const faOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'انتخاب کنید هنگام ویرایش کار کدام فیلدها نمایش داده شوند، از جمله اولویت و برآورد زمان.',
         'settings.taskEditorLayoutHint': 'برای تغییر وضعیت یک فیلد ضربه بزنید. برای تغییر ترتیب، دستگیره را بکشید. فیلدهای پنهان زیر «بیشتر» یا وقتی از قبل محتوا دارند نمایش داده می‌شوند.',
         'settings.taskEditorDefaultOpen': 'باز کردن بخش‌ها به‌طور پیش‌فرض',
+        'settings.taskEditorInHeader': 'در سربرگ',
         'settings.weeklyReview': 'مرور هفتگی',
         'settings.weeklyReviewDesc': 'یادآوری مرور هفتگی را در زمان انتخابی خود دریافت کنید.',
         'settings.weeklyReviewDay': 'روز مرور',

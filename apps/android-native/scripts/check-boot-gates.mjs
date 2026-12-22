@@ -1203,12 +1203,12 @@ assert.match(editorUi, /RowOpen\.PICKER -> openPicker\(if \(id == "section"\) "s
 assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle && longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Tab,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.Tab, onClick = onClick\)\)/);
 
 assert.match(editorUi, /if \("done" in editor\.view\.statuses\) \{[\s\S]{0,400}?t\("task\.completedAtPromptTitle"\)[\s\S]{0,400}?completedAt\.openEditor\(\)/);
-assert.match(source('TaskEditor.kt'), /if \(id == "status"\) \{\s+Row\(verticalAlignment = Alignment\.CenterVertically, horizontalArrangement = Arrangement\.spacedBy\(6\.dp\)\) \{\s+valueIcon\?\.invoke\(\)\s+Text\(value\.text,/,
-    'the editor Status row is one control: the status icon, name and chevron, with no Status label (dd 2026-12-21)');
-assert.match(source('TaskEditor.kt'), /val semanticsText = if \(id == "status"\) statusRowSemantics\(label, value\)/, 'TalkBack still reads "Status: <value>"');
+assert.match(source('TaskEditor.kt'), /EditorChip\("editor-row-status", statusRowSemantics\(editorRowLabel\("status"\), value\), !locked, true, colors\.bg, \{ onStatusMenu\(true\) \}\) \{\s+Icon\(statusIcon\(status\), null, tint = colors\.text, modifier = Modifier\.size\(18\.dp\)\)\s+Text\(value\.text,/,
+    'the editor Status is one header chip: the status icon, name and chevron, and TalkBack reads "Status: <value>" (2026-12-22)');
 assert.match(source('TaskView.kt'), /StatusPill\(status, row\.getString\("value"\), editable, pickStatus,\s+if \(status == "done"\) \{ \{ completedAt\.openEditor\(\) \} \} else null\)/);
 assert.match(source('TaskView.kt'), /if \(enabled && backdate != null\) onLongClick\(t\("task\.completeBackdateHintMobile"\)\) \{ backdate\(\); true \}/);
 assert.match(source('TaskView.kt'), /\.testTag\("task-preview-mark-done"\)\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = t\("task\.completeBackdateHintMobile"\), onLongClick = \{ completedAt\.openEditor\(saveOnPick = true\) \}\) \{ completeEditor\(\) \}/);
+assert.match(source('TaskEditor.kt'), /if \(showStatus && completeLabel != null\) MarkDoneButton\(model, editor, locked, completeLabel\)\n        \}/, 'Mark Done ends the status line after the status and project chips, and wraps below them when tight (2026-12-22)');
 const completedAtFlow = source('CompletedAtFlow.kt');
 assert.match(completedAtFlow, /if \(owner\.saveOnPick\) shell\.completeEditor\(edit\) else shell\.editDraft\(edit\)/);
 assert.match(model, /val queued = current\.previewCompletionQueued\(backdated\)\s+if \(queued === current\) return\s+keepEditor\(queued\)\s+saveQueued = true\s+pumpEdits\(\)/);
@@ -3578,9 +3578,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(menuModel, /shell\.openEditor\(id, "task"\)/);
     assert.match(editorUi, /if \(editor\.readOnly\) TaskViewTab\(model, editor, locked, \{ picker = "status" \}, follow, Modifier\.weight\(1f\)\)/, 'read-only tasks keep the Preview renderer (#1562)');
     assert.doesNotMatch(editorUi + taskViewUi, /HorizontalPager|EditorTabs|task-editor-pages/, 'one task screen: no Preview and Edit tabs (#1562)');
-    assert.match(editorUi, /FieldOpenMenu\(projectOpen\(viewedProject\?\.takeIf \{ id == "project" \}, follow\), id\) \{ press ->/, 'a long-press on the project row shows a one-item menu that opens the project, as on iOS (#1562)');
+    assert.match(editorUi, /FieldOpenMenu\(openProject\?\.takeIf \{ !empty \}, "project"\) \{ press ->/, 'a long-press on the project chip shows a one-item menu that opens the project, as on iOS (#1562)');
     assert.match(editorUi, /DropdownMenuItem\(text = \{ Text\(open\.first, style = rnText\(14, 400\), color = c\.text\) \},\s+onClick = \{ shown = false; open\.second\(\) \}, modifier = Modifier\.testTag\("task-field-open-\$field"\)\)/);
-    assert.match(editorUi, /\.combinedClickable\(enabled = !locked, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onRowClick\)/);
+    assert.match(editorUi, /\.combinedClickable\(enabled = enabled, role = Role\.Button, onLongClickLabel = longPress\?\.first, onLongClick = longPress\?\.second, onClick = onClick\)/);
     assert.match(editorUi, /FieldOpenMenu\(tokenOpen\(editor\.id, token, selected, follow\), id\) \{ press ->/, 'a long-press on a selected context or tag chip shows a one-item menu that opens its list, as on iOS (#1562)');
     assert.match(editorUi, /EditorAIRows\(model, locked\)\s+val present = [\s\S]{0,400}?TaskChips\(model, editor, present\.filter \{ it in TOKEN_FIELDS \}, chipped,/, 'context and tag chips, then the time, energy and priority chips, sit in the top block under the title (#1562)');
     assert.match(editorUi, /in TOKEN_FIELDS, in chipped -> false/, 'contexts and tags never show inline in the form, and a time, energy or priority with a value shows only as its chip (#1562)');
@@ -10546,7 +10546,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
     assert.match(editor, /\.clickable\(role = Role\.Button\) \{ helpOpen = !helpOpen \}\s+\.semantics \{ contentDescription = help\.getString\("label"\); stateDescription = /);
 
-    assert.match(editor, /tag = "task-editor-title", plain = true\)[\s\S]{0,1500}testTag\("task-edit-focus-star"\)[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)[\s\S]{0,300}val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
+    assert.match(editor, /tag = "task-editor-title", plain = true\)[\s\S]{0,1500}testTag = "task-edit-focus-star"[\s\S]{0,400}FocusStar\(focused, !starEnabled, 18, Modifier\)/);
+    assert.doesNotMatch(editor, /val helpLabel = t\("taskEdit\.editorLayoutHelpLabel"\)/);
     assert.doesNotMatch(editor, /FocusStar\(focused, !starEnabled, 22/);
 
     assert.match(source('TaskRowView.kt'), /Box\(Modifier\.padding\(start = 8\.dp\)\.size\(44\.dp\)\.then\(tap\), contentAlignment = Alignment\.Center\) \{\s+Icon\(statusIcon\(task\.status\), null, tint = colors\.text, modifier = Modifier\.size\(20\.dp\)\)/, 'every row\'s status control is the colored 20 dp per-status symbol in a 44 dp target, as iOS draws it (#1302)');
@@ -11216,7 +11217,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
         ['AIActions.kt', /ThemedAlert\(alert\.first, alert\.second, okTag = "ai-alert-ok", onDismiss = model\.ai::dismiss\)/],
         ['SettingsScreen.kt', /AlertButton\(confirm\.getString\("keepLabel"\), "cancel", "analytics-keep", close\),\s+AlertButton\(confirm\.getString\("disableLabel"\), "default", "analytics-disable"\)/],
         ['SyncSettings.kt', /AlertButton\(question\.getString\("cancelLabel"\), "cancel", "sync-missing-files-cancel"\) \{ answer\(false\) \},\s+AlertButton\(question\.getString\("continueLabel"\), "default", "sync-missing-files-continue"\) \{ answer\(true\) \},\s+\)\) \{ answer\(false\) \}/],
-        ['TaskEditor.kt', /if \(help\) ThemedAlert\(t\("taskEdit\.editorLayoutHelpLabel"\), t\("taskEdit\.editorLayoutHelpText"\)\) \{ help = false \}/],
+        ['TaskEditor.kt', /if \(editorMenu\.layoutHelp\) ThemedAlert\(t\("taskEdit\.editorLayoutHelpLabel"\), t\("taskEdit\.editorLayoutHelpText"\)\) \{ editorMenu\.layoutHelp = false \}/],
         ['UpNoteLink.kt', /ThemedAlert\(t\("common\.error"\), t\("markdown\.openLinkFailed"\), listOf\(\s+AlertButton\(t\("common\.cancel"\), "cancel", close\),\s+AlertButton\(t\("markdown\.copyLink"\), "default"\) \{/],
         ['UpNoteLink.kt', /if \(offer\.copyFailed\) ThemedAlert\(t\("common\.error"\), t\("markdown\.copyLinkFailed"\), onDismiss = close\)/],
         ['MainActivity.kt', /FailureBannerHost\(banners\)\s+LinkCopyAlert\(\)/],

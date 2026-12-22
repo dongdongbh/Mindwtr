@@ -1316,6 +1316,7 @@ export const trOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Bir görevi düzenlerken hangi alanların görüneceğini seçin; Öncelik ve Zaman Tahmini de buna dahildir.',
         'settings.taskEditorLayoutHint': 'Bir alanı açıp kapatmak için dokunun. Yeniden sıralamak için tutamacı sürükleyin. Gizli alanlar “Daha fazla” altında veya zaten içerikleri varsa gösterilir.',
         'settings.taskEditorDefaultOpen': 'Bölümleri varsayılan olarak aç',
+        'settings.taskEditorInHeader': 'Başlıkta',
         'settings.weeklyReview': 'Haftalık inceleme',
         'settings.weeklyReviewDesc': 'Seçtiğiniz zamanda haftalık inceleme hatırlatıcısı alın.',
         'settings.weeklyReviewDay': 'İnceleme günü',

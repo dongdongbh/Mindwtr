@@ -15322,7 +15322,7 @@ private final class Engine: @unchecked Sendable {
                       let expected = options["expected"] as? [String: Any],
                       Self.validGtdWorkflowExpected(expected, type: "taskEditorFieldVisible"),
                       let editor = options["taskEditor"] as? [String: Any],
-                      Set(editor.keys) == Set(["title", "description", "groups", "initiallyExpanded", "expandedResetKey"]),
+                      Set(editor.keys) == Set(["title", "description", "groups", "headerFields", "initiallyExpanded", "expandedResetKey"]),
                       editor["title"] is String, editor["description"] is String,
                       let initiallyExpanded = editor["initiallyExpanded"] as? [String: Any],
                       Set(initiallyExpanded.keys) == sections,
@@ -15346,11 +15346,19 @@ private final class Engine: @unchecked Sendable {
                 }
                 let groupIDs = groups.compactMap { $0["id"] as? String }
                 guard groupIDs.count == groups.count, Set(groupIDs).count == groups.count,
-                      Set(groupIDs).isSubset(of: sections), groupIDs.contains("basic") else {
+                      Set(groupIDs).isSubset(of: sections),
+                      let headerRows = editor["headerFields"] as? [[String: Any]],
+                      headerRows.compactMap({ $0["id"] as? String }) == ["status", "project", "area"] else {
                     throw HostFailure("Malformed Task Editor field options")
                 }
                 var seen = Set<String>()
-                guard groups.allSatisfy({ group in
+                guard headerRows.allSatisfy({ row in
+                    guard Set(row.keys) == Set(["id", "label", "visible", "status", "visibility"]),
+                          let field = row["id"] as? String, seen.insert(field).inserted,
+                          row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
+                          Self.validTaskEditorVisibility(row["visibility"], field: field, visible: row["visible"]) else { return false }
+                    return true
+                }), groups.allSatisfy({ group in
                     guard Set(group.keys) == Set(["id", "title", "count", "fields"]),
                           let section = group["id"] as? String, group["title"] is String,
                           let rows = group["fields"] as? [[String: Any]], !rows.isEmpty,
@@ -15360,13 +15368,7 @@ private final class Engine: @unchecked Sendable {
                               let field = row["id"] as? String, Self.taskEditorFields.contains(field),
                               seen.insert(field).inserted,
                               row["label"] is String, Self.isBoolean(row["visible"]), row["status"] is String,
-                              let visibility = row["visibility"] as? [String: Any],
-                              Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
-                              visibility["accessibilityLabel"] is String,
-                              Self.validGtdWorkflowEdit(visibility["edit"]),
-                              let edit = visibility["edit"] as? [String: Any],
-                              edit["type"] as? String == "taskEditorFieldVisible", edit["field"] as? String == field,
-                              edit["value"] as? Bool == !(row["visible"] as? Bool ?? false),
+                              Self.validTaskEditorVisibility(row["visibility"], field: field, visible: row["visible"]),
                               Self.validTaskEditorFieldSheet(row["sheet"], row: row, groupID: section, groupTitle: group["title"] as? String ?? "") else { return false }
                         return true
                     }
@@ -20065,6 +20067,17 @@ private final class Engine: @unchecked Sendable {
     }
 
     private static let taskEditorFields: Set<String> = Set(["status", "project", "area", "contexts", "dueDate", "section", "startTime", "reviewAt", "recurrence", "tags", "description", "attachments", "checklist", "priority", "energyLevel", "timeEstimate", "assignedTo", "location"])
+
+    private static func validTaskEditorVisibility(_ value: Any?, field: String, visible: Any?) -> Bool {
+        guard let visibility = value as? [String: Any],
+              Set(visibility.keys) == Set(["accessibilityLabel", "edit"]),
+              visibility["accessibilityLabel"] is String,
+              validGtdWorkflowEdit(visibility["edit"]),
+              let edit = visibility["edit"] as? [String: Any],
+              edit["type"] as? String == "taskEditorFieldVisible", edit["field"] as? String == field,
+              edit["value"] as? Bool == !(visible as? Bool ?? false) else { return false }
+        return true
+    }
 
     private static func validTaskEditorFieldSheet(_ value: Any?, row: [String: Any], groupID: String, groupTitle: String) -> Bool {
         guard let field = row["id"] as? String,

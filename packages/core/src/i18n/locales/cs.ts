@@ -1601,6 +1601,7 @@ export const csOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Zvolte, která pole se zobrazí při úpravě úkolu, včetně Priority a Odhadu času.',
         'settings.taskEditorLayoutHint': 'Klepnutím pole přepnete. Tažením úchytu změníte pořadí. Skrytá pole se zobrazí pod „Více“ nebo když už mají obsah.',
         'settings.taskEditorDefaultOpen': 'Sekce otevřené ve výchozím stavu',
+        'settings.taskEditorInHeader': 'V záhlaví',
         'settings.weeklyReview': 'Týdenní revize',
         'settings.weeklyReviewDesc': 'Připomínka týdenní revize ve zvolený čas.',
         'settings.weeklyReviewDay': 'Den revize',

@@ -1953,6 +1953,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.taskEditorLayoutDesc": "Виберіть, які поля відображатимуться під час редагування завдання, зокрема «Пріоритет» і «Оцінка часу».",
     "settings.taskEditorLayoutHint": "Торкніться, щоб перемкнути поле. Перетягніть маркер, щоб змінити порядок. Приховані поля відображаються під «Ще» або коли в них уже є вміст.",
     "settings.taskEditorDefaultOpen": "Відкрити розділи за замовчуванням",
+    "settings.taskEditorInHeader": "У заголовку",
     "settings.weeklyReview": "Щотижневий огляд",
     "settings.weeklyReviewDesc": "Отримуйте щотижневе нагадування про огляд у вибраний час.",
     "settings.weeklyReviewDay": "День огляду",

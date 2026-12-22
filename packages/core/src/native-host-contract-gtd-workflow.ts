@@ -2,7 +2,7 @@ import { normalizeClockTimeInput } from './date';
 import { FOCUS_TASK_LIMIT_OPTIONS } from './focus-utils';
 import { buildGtdSettingsModel, buildGtdSettingsUpdate, GTD_AUTO_ARCHIVE_DAY_OPTIONS,
     GTD_DEFAULT_AREA_ACTIVE_OPTION, isGtdSettingStored, resolveGtdPomodoroDurations,
-    type GtdSettingsEdit, type GtdSettingsModel } from './gtd-settings-model';
+    type GtdSettingsEdit, type GtdSettingsModel, type GtdTaskEditorHeaderField } from './gtd-settings-model';
 import { strToU8 } from 'fflate';
 import type { PomodoroDurations } from './pomodoro';
 import { taskEditValuesEqual } from './json-value-equality';
@@ -83,6 +83,7 @@ export type NativeGtdTaskEditorPresetOptions = { taskEditor: { title: string; de
 export type NativeGtdTaskEditorFieldOptions = { taskEditor: { title: string; description: string;
     initiallyExpanded: GtdSettingsModel['taskEditor']['initiallyExpanded'];
     expandedResetKey: GtdSettingsModel['taskEditor']['expandedResetKey'];
+    headerFields: GtdTaskEditorHeaderField[];
     groups: { id: GtdSettingsModel['taskEditor']['groups'][number]['id']; title: string; count: number;
         fields: (Pick<GtdSettingsModel['taskEditor']['groups'][number]['fields'][number],
             'id' | 'label' | 'visible' | 'status' | 'visibility'> & { sheet: Pick<
@@ -389,16 +390,17 @@ const presetOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitne
 const fieldOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => {
     if (edit.type !== 'taskEditorFieldVisible' && edit.type !== 'taskEditorFieldSection') return true;
     const model = buildGtdSettingsModel({ settings: settingsByWitness(edit, witness), areas: [],
-        taskOpenMode: 'automatic', t: (key) => key });
+        taskOpenMode: 'automatic', pinHeaderFields: true, t: (key) => key });
     const row = model.taskEditor.groups.flatMap((group) => group.fields)
         .find((field) => field.id === edit.field);
-    return edit.type === 'taskEditorFieldVisible' ? same(row?.visibility.edit, edit)
-        : !!row?.sheet.sections?.options.some((option) => same(option.edit, edit));
+    if (edit.type === 'taskEditorFieldSection') return !!row?.sheet.sections?.options.some((option) => same(option.edit, edit));
+    const header = model.taskEditor.headerFields?.find((field) => field.id === edit.field);
+    return same((row ?? header)?.visibility.edit, edit);
 };
 const orderOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => {
     if (edit.type !== 'taskEditorOrder') return true;
     const model = buildGtdSettingsModel({ settings: settingsByWitness(edit, witness), areas: [],
-        taskOpenMode: 'automatic', t: (key) => key });
+        taskOpenMode: 'automatic', pinHeaderFields: true, t: (key) => key });
     const row = model.taskEditor.groups.flatMap((group) => group.fields)
         .find((field) => field.id === edit.field);
     const sharedEdit = { type: edit.type, value: edit.value };
@@ -593,9 +595,11 @@ export function createGtdWorkflowMethods(deps: { readiness: () => NativeHostResu
     const taskEditorFieldFor = (expected: GtdWorkflowPresetWitness): NativeGtdTaskEditorFieldOptions['taskEditor'] => {
         const model = buildGtdSettingsModel({ settings: settingsByWitness(
             { type: 'taskEditorFieldVisible', field: 'description', value: false }, expected), areas: [],
-        taskOpenMode: 'automatic', t: deps.t() }).taskEditor;
+        taskOpenMode: 'automatic', pinHeaderFields: true, t: deps.t() }).taskEditor;
         return { title: model.title, description: model.description,
             initiallyExpanded: model.initiallyExpanded, expandedResetKey: model.expandedResetKey,
+            headerFields: (model.headerFields ?? []).map((field) => ({ id: field.id, label: field.label,
+                visible: field.visible, status: field.status, visibility: field.visibility })),
             groups: model.groups.map((group) => ({ id: group.id, title: group.title, count: group.count,
                 fields: group.fields.map((field) => ({ id: field.id, label: field.label,
                     visible: field.visible, status: field.status, visibility: field.visibility,

@@ -1308,6 +1308,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'चुनें कि किसी कार्य को संपादित करते समय कौन से फ़ील्ड दिखें, जिनमें प्राथमिकता और समय का अनुमान भी शामिल हैं।',
         'settings.taskEditorLayoutHint': 'किसी फ़ील्ड को टॉगल करने के लिए टैप करें। क्रम बदलने के लिए हैंडल को खींचें। छिपे हुए फ़ील्ड "अधिक" के अंतर्गत या तब दिखते हैं जब उनमें पहले से सामग्री हो।',
         'settings.taskEditorDefaultOpen': 'अनुभागों को डिफ़ॉल्ट रूप से खोलें',
+        'settings.taskEditorInHeader': 'हेडर में',
         'settings.weeklyReview': 'साप्ताहिक समीक्षा',
         'settings.weeklyReviewDesc': 'अपने चुने हुए समय पर साप्ताहिक समीक्षा अनुस्मारक प्राप्त करें।',
         'settings.weeklyReviewDay': 'समीक्षा का दिन',

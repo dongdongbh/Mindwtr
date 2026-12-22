@@ -114,6 +114,13 @@ class EditorRowsTest {
         assertEquals("Due, Jan 2, 2020", rowSemantics("Due", RowValue("Jan 2, 2020", "danger"), ""))
     }
 
+    @Test fun theHeaderOwnsStatusAndTheDestinationSoTheCardAndMoreFieldsNeverListThem() {
+        val statusLast = listOf("description", "dueDate", "project", "section", "priority", "checklist", "status")
+        assertEquals(listOf("description", "dueDate", "section", "priority", "checklist"), statusLast.filter { cardShowsField(it, hasProject = true) })
+        assertEquals(listOf("description", "dueDate", "priority", "checklist"), statusLast.filter { cardShowsField(it, hasProject = false) })
+        assertFalse(cardShowsField("area", hasProject = false))
+    }
+
     @Test fun rowStacksAtLargeFontScaleAndCapsTabletWidth() {
         assertFalse(rowStacks(1.0f))
         assertFalse(rowStacks(1.59f))

@@ -15759,6 +15759,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     return merged
                 }
+                content["headerFields"] = fieldOptions.object("taskEditor").objects("headerFields")
                 expected["taskEditorFieldVisible"] = fieldExpected
                 expected["taskEditorFieldSection"] = fieldExpected
                 expected["taskEditorOrder"] = fieldExpected

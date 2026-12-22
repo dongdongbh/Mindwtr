@@ -333,6 +333,8 @@ struct TaskViewSheet: View {
                                 Button(strings.text("task.addChecklistItem")) { revealChecklist() }
                                     .accessibilityIdentifier("task-checklist-reveal")
                             }
+                            Button(strings.text("taskEdit.editorLayoutHelpLabel")) { layoutHelpShown = true }
+                                .accessibilityIdentifier("task-editor-layout-help")
                             if model.taskEditor.flag("canSkipOccurrence") {
                                 Button(strings.text("task.skipOccurrence")) {
                                     endEditingBeforeAction()
@@ -648,13 +650,8 @@ struct TaskViewSheet: View {
                         .accessibilityIdentifier("task-editor-title")
                         .disabled(model.taskScheduleUpdating)
                     if model.taskEditorFocusStarShown { focusStarButton }
-                    PickerRowButton { layoutHelpShown = true } label: {
-                        Image(systemName: "questionmark.circle").font(.system(size: 18))
-                            .foregroundStyle(palette.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(strings.text("taskEdit.editorLayoutHelpLabel"))
-                    .accessibilityIdentifier("task-editor-layout-help")
                 }
+                headerChips
                 if model.taskAIOptions.flag("enabled") {
                     VStack(alignment: .leading, spacing: 8) {
                         if model.taskAIWorking {
@@ -704,10 +701,10 @@ struct TaskViewSheet: View {
             }
             .disabled(busy)
             let sections = model.taskEditor.object("layout").objects("sections")
-            let shown = sections.flatMap(visibleFields)
+            let shown = sections.flatMap(cardFields)
             let main = model.taskMainFields ?? Set(shown)
             fieldGroups(shown.filter { main.contains($0) })
-            let folded = sections.map { TaskEditorFoldedSection(section: $0, fields: visibleFields($0).filter { !main.contains($0) }) }
+            let folded = sections.map { TaskEditorFoldedSection(section: $0, fields: cardFields($0).filter { !main.contains($0) }) }
                 .filter { !$0.fields.isEmpty }
             let foldedCount = folded.reduce(0) { $0 + $1.fields.count }
             if foldedCount > 0 { moreFieldsRow(foldedCount) }
@@ -802,6 +799,29 @@ struct TaskViewSheet: View {
                 || (field == "status" && model.taskEditor.object("layout").flag("showStatusField"))
                 || (field == model.taskDestination.object("destination").text("fieldId"))
                 || (field == "section" && model.taskDestination.object("section").flag("visible"))
+        }
+    }
+
+    private static let headerFieldIds = ["status", "project", "area"]
+
+    private var headerFields: Set<String> {
+        let shown = Set(model.taskEditor.object("layout").objects("sections").flatMap(visibleFields))
+        return shown.intersection(["status", model.taskDestination.object("destination").text("fieldId")])
+    }
+
+    private func cardFields(_ section: CoreObject) -> [String] {
+        visibleFields(section).filter { !Self.headerFieldIds.contains($0) }
+    }
+
+    @ViewBuilder private var headerChips: some View {
+        let fields = headerFields
+        if !fields.isEmpty {
+            TaskHeaderChipsLayout(spacing: 8, halfWidthCap: !dynamicTypeSize.isAccessibilitySize) {
+                if fields.contains("status") { rowView("status", chip: true) }
+                if let destination = fields.first(where: { $0 != "status" }) { plainRow(destination, chip: true) }
+                if fields.contains("status"), let completeLabel = statusCompleteLabel { markDoneButton(completeLabel) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -957,28 +977,21 @@ struct TaskViewSheet: View {
                     estimateExtraInputs
                 }
             }
-        } else if field == "status", let completeLabel = statusCompleteLabel {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { plainRow(field); markDoneButton(completeLabel).padding(.trailing, 8) }
-                VStack(alignment: .leading, spacing: 8) {
-                    plainRow(field)
-                    markDoneButton(completeLabel).padding(.horizontal, 12).padding(.bottom, 10)
-                }
-            }
         } else {
             plainRow(field)
         }
     }
 
-    private func plainRow(_ field: String) -> some View {
-        rowView(field).modifier(TaskFieldOpenMenu(model: model, field: field, token: nil, beforeAction: endEditingBeforeAction))
+    private func plainRow(_ field: String, chip: Bool = false) -> some View {
+        rowView(field, chip: chip).modifier(TaskFieldOpenMenu(model: model, field: field, token: nil, beforeAction: endEditingBeforeAction))
     }
 
-    private func rowView(_ field: String) -> some View {
+    private func rowView(_ field: String, chip: Bool = false) -> some View {
         TaskEditorRowView(
             model: model,
             palette: palette,
             field: field,
+            chip: chip,
             frozen: frozen,
             beforeAction: endEditingBeforeAction,
             openSheet: { fieldSheet = TaskEditorFieldSheetItem(id: $0) },
@@ -5015,6 +5028,41 @@ private struct TaskFieldOpenMenu: ViewModifier {
     }
 }
 
+private struct TaskHeaderChipsLayout: Layout {
+    let spacing: CGFloat
+    let halfWidthCap: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = arrange(proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width ?? frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, arrange(bounds.width, subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = []
+        for view in subviews {
+            let ideal = view.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
+            if let last = frames.last {
+                let inline = halfWidthCap ? min(ideal.width.rounded(.up), width / 2) : ideal.width.rounded(.up)
+                if last.maxX + spacing + inline <= width {
+                    let size = view.sizeThatFits(ProposedViewSize(width: inline, height: nil))
+                    frames.append(CGRect(x: last.maxX + spacing, y: last.minY, width: inline, height: size.height))
+                    continue
+                }
+            }
+            let fitted = min(ideal.width.rounded(.up), width)
+            let size = view.sizeThatFits(ProposedViewSize(width: fitted, height: nil))
+            frames.append(CGRect(x: 0, y: frames.map(\.maxY).max().map { $0 + 4 } ?? 0, width: fitted, height: size.height))
+        }
+        return frames
+    }
+}
+
 private struct TaskEditorFoldedSection: Identifiable {
     let section: CoreObject
     let fields: [String]
@@ -5118,6 +5166,7 @@ private struct TaskEditorRowContent: View {
     let statusColor: Color?
     let priorityColor: Color?
     let isMenu: Bool
+    var chip = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var valueColor: Color {
@@ -5158,8 +5207,6 @@ private struct TaskEditorRowContent: View {
     @ViewBuilder private var valueBadge: some View {
         if value.tone == .danger {
             Image(systemName: "exclamationmark.circle").font(.system(size: 13)).foregroundStyle(palette.danger).accessibilityHidden(true)
-        } else if value.tone == .value && field == "status", let statusColor {
-            AppIcon(name: statusIconName(status), size: 14).foregroundStyle(statusColor)
         } else if value.tone == .value && field == "priority", let priorityColor {
             TaskEditorMetadataGlyph(kind: "flag", size: 13).foregroundStyle(priorityColor)
         }
@@ -5172,17 +5219,37 @@ private struct TaskEditorRowContent: View {
             .accessibilityHidden(true)
     }
 
-    var body: some View {
-        Group {
+    @ViewBuilder private var chipLabel: some View {
+        HStack(spacing: 6) {
             if field == "status" {
-                HStack(spacing: 6) {
-                    valueBadge
-                    Text(value.text).rnFont(14).foregroundStyle(valueColor)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
-                    chevron
-                }
-            } else if dynamicTypeSize.isAccessibilitySize {
+                AppIcon(name: statusIconName(status), size: 16).foregroundStyle(statusColor ?? palette.text)
+                Text(value.text).rnFont(14, .semibold).foregroundStyle(valueColor)
+                    .fixedSize(horizontal: false, vertical: true)
+                chevron
+            } else if value.tone == .placeholder {
+                Image(systemName: "plus").font(.system(size: 13, weight: .semibold)).accessibilityHidden(true)
+                Text(label).rnFont(14).lineLimit(1)
+            } else {
+                AppIcon(name: "folder", size: 16).foregroundStyle(palette.secondary)
+                Text(value.text).rnFont(14).foregroundStyle(palette.text).lineLimit(1).truncationMode(.tail)
+            }
+        }
+        .foregroundStyle(palette.secondary)
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .frame(minHeight: 32)
+        .overlay(Capsule().stroke(palette.border, lineWidth: 1))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+    }
+
+    var body: some View {
+        if chip { chipLabel } else { rowBody }
+    }
+
+    private var rowBody: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         leadingIcon.foregroundStyle(palette.secondary)
@@ -5228,6 +5295,7 @@ private struct TaskEditorRowView: View {
     let model: CoreModel
     let palette: AppPalette
     let field: String
+    var chip = false
     let frozen: Bool
     let beforeAction: () -> Void
     let openSheet: (String) -> Void
@@ -5490,7 +5558,8 @@ private struct TaskEditorRowView: View {
             status: draft.text("status"),
             statusColor: statusColor,
             priorityColor: priorityColor,
-            isMenu: isMenuField
+            isMenu: isMenuField,
+            chip: chip
         )
         if isMenuField {
             Menu {

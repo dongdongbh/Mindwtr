@@ -1376,6 +1376,7 @@ export const deOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Wähle, welche Felder standardmäßig angezeigt werden.',
         'settings.taskEditorLayoutHint': 'Tippe, um ein Feld ein- oder auszublenden. Ziehe den Griff, um die Reihenfolge zu ändern. Ausgeblendete Felder erscheinen unter „Mehr“ oder wenn sie bereits Inhalt haben.',
         'settings.taskEditorDefaultOpen': 'Bereiche standardmäßig öffnen',
+        'settings.taskEditorInHeader': 'In der Kopfzeile',
         'settings.weeklyReview': 'Wöchentliche Revision',
         'settings.weeklyReviewDesc': 'Wöchentliche Erinnerung zur gewünschten Zeit.',
         'settings.weeklyReviewDay': 'Revisionstag',

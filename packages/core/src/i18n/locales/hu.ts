@@ -1938,6 +1938,7 @@ export const huOverrides: Record<string, string> = {
     'settings.taskEditorLayoutDesc': 'Válassza ki, mely mezők jelenjenek meg egy feladat szerkesztésekor, beleértve a Prioritást és az Időbecslést.',
     'settings.taskEditorLayoutHint': 'Koppintson egy mező be- vagy kikapcsolásához. Húzza a fogantyút az átrendezéshez. A rejtett mezők a "Továbbiak" alatt jelennek meg, vagy ha már van tartalmuk.',
     'settings.taskEditorDefaultOpen': 'Szakaszok megnyitása alapértelmezetten',
+    'settings.taskEditorInHeader': 'A fejlécben',
     'settings.weeklyReview': 'Heti áttekintés',
     'settings.weeklyReviewDesc': 'Kapjon heti áttekintési emlékeztetőt az Ön által választott időpontban.',
     'settings.weeklyReviewDay': 'Áttekintés napja',

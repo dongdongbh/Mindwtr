@@ -769,14 +769,15 @@ export function createSettingsMethods(deps: SettingsDeps) {
         },
 
 
-        getGtdSettings(input: { captureIntent?: { enabled: boolean | null } } = {}): NativeHostResult<NativeGtdSettings> {
+        getGtdSettings(input: { captureIntent?: { enabled: boolean | null }; pinHeaderFields?: boolean } = {}): NativeHostResult<NativeGtdSettings> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
-            if (!isObjectRecord(input) || Object.keys(input).some((key) => key !== 'captureIntent')
+            if (!isObjectRecord(input) || Object.keys(input).some((key) => key !== 'captureIntent' && key !== 'pinHeaderFields')
+                || (input.pinHeaderFields !== undefined && typeof input.pinHeaderFields !== 'boolean')
                 || (input.captureIntent !== undefined && (!isObjectRecord(input.captureIntent)
                     || Object.keys(input.captureIntent).some((key) => key !== 'enabled')
                     || (typeof input.captureIntent.enabled !== 'boolean' && input.captureIntent.enabled !== null)))) {
-                return fail('INVALID_INPUT', 'GTD settings take only captureIntent { enabled } as a boolean or null');
+                return fail('INVALID_INPUT', 'GTD settings take only captureIntent { enabled } as a boolean or null, and pinHeaderFields as a boolean');
             }
             const state = useTaskStore.getState();
             const model = buildGtdSettingsModel({
@@ -784,6 +785,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
                 areas: state.areas,
                 taskOpenMode: 'automatic',
                 ...(input.captureIntent ? { captureIntent: { enabled: input.captureIntent.enabled } } : {}),
+                pinHeaderFields: input.pinHeaderFields === true,
                 t: deps.t(),
             });
             const { openMode: _openMode, ...taskEditor } = model.taskEditor;

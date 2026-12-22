@@ -1930,6 +1930,7 @@ export const esOverrides: Record<string, string> = {
 'settings.taskEditorLayoutDesc': "Elige qué campos se muestran al editar una tarea, incluidos Prioridad y Estimación de tiempo.",
 'settings.taskEditorLayoutHint': "Toca para alternar un campo. Arrastra el asa para reordenarlos. Los campos ocultos aparecen en «Más» o cuando ya tienen contenido.",
 'settings.taskEditorDefaultOpen': "Abrir secciones por defecto",
+'settings.taskEditorInHeader': "En el encabezado",
 'settings.weeklyReview': "Revisión semanal",
 'settings.weeklyReviewDesc': "Recibe un recordatorio de revisión semanal a la hora elegida.",
 'settings.weeklyReviewDay': "Día de revisión",

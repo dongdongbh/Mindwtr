@@ -2038,6 +2038,7 @@ export const daOverrides: Record<string, string> = {
     'settings.taskEditorLayoutHint':
         'Tryk for at skifte til et felt. Træk i håndtaget for at omarrangere. Skjulte felter vises under "Mere", eller når de allerede har indhold.',
     'settings.taskEditorDefaultOpen': 'Åbn sektioner som standard',
+    'settings.taskEditorInHeader': 'I toppen',
     'settings.weeklyReview': 'Ugentlig gennemgang',
     'settings.weeklyReviewDesc': 'Få en påmindelse om den ugentlige gennemgang på dit valgte tidspunkt.',
     'settings.weeklyReviewDay': 'Gennemgangsdag',

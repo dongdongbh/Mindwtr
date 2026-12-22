@@ -1611,6 +1611,7 @@ export const frOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Choisissez les champs qui apparaissent lors de la modification d’une tâche.',
         'settings.taskEditorLayoutHint': 'Appuyez pour basculer un champ. Faites glisser la poignée pour réorganiser. Les champs masqués s’affichent sous « Plus ».',
         'settings.taskEditorDefaultOpen': 'Ouvrir les sections par défaut',
+        'settings.taskEditorInHeader': 'Dans l’en-tête',
         'settings.weeklyReview': 'Revue hebdomadaire',
         'settings.weeklyReviewDesc': 'Recevez un rappel de revue hebdomadaire à l’heure choisie.',
         'settings.weeklyReviewDay': 'Jour de revue',

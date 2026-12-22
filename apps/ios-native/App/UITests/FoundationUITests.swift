@@ -29,6 +29,8 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(complete)
         let status = editorRow(app, "status")
         XCTAssertTrue(status.exists)
+        XCTAssertFalse(app.buttons["task-editor-layout-help"].exists)
+        XCTAssertGreaterThan(status.frame.minY, title.frame.minY, "The status line sits under the title")
         let statusFrame = status.frame
         let completionFrame = complete.frame
         let statusCenter = CGPoint(x: statusFrame.midX, y: statusFrame.midY)
@@ -39,8 +41,8 @@ final class FoundationUITests: XCTestCase {
             XCTAssertLessThan(statusCenter.x, completionFrame.minX)
             XCTAssertTrue((completionFrame.minY...completionFrame.maxY).contains(statusCenter.y))
         }
-        XCTAssertGreaterThanOrEqual(completionFrame.width, 44)
-        XCTAssertGreaterThanOrEqual(completionFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(completionFrame.width, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(completionFrame.height, 44 - 0.01)
         let picture = XCTAttachment(screenshot: app.screenshot()); picture.name = "Preview Mark Done"; picture.lifetime = .keepAlways; add(picture)
         complete.tap()
         XCTAssertTrue(complete.waitForNonExistence(timeout: 40))
@@ -26875,6 +26877,16 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    private func taskEditorHeaderFieldPinned(_ app: XCUIApplication, _ id: String) {
+        let row = app.descendants(matching: .any).matching(identifier: "gtd-taskEditorField-" + id).firstMatch
+        revealPagedElement(app, row, in: app.scrollViews["gtd-taskEditor-scroll"])
+        XCTAssertTrue(row.label.contains("In header"), row.label)
+        XCTAssertFalse(app.buttons["gtd-taskEditorField-" + id].exists, "A header field opens no sheet, so it cannot move")
+        XCTAssertTrue(app.buttons["gtd-taskEditorFieldVisible-" + id].exists, "A header field keeps its hide switch")
+        let basic = app.buttons["gtd-editor-group-basic"]
+        if basic.exists { XCTAssertLessThan(row.frame.minY, basic.frame.minY, "Header fields sit above the groups") }
+    }
+
     private func task145OpenField(_ app: XCUIApplication, _ field: String, group: String) {
         task144Group(app, group, expanded: true)
         let row = app.buttons["gtd-taskEditorField-" + field]
@@ -26895,12 +26907,8 @@ final class FoundationUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "RN within-section order"; shot.lifetime = .keepAlways; add(shot)
         boardTap(app, "gtd-field-done")
         XCTAssertEqual(app.buttons["gtd-editor-group-basic"].value as? String, "Collapse")
-        task145OpenField(app, "status", group: "basic")
-        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635")
-        XCTAssertTrue(up.isEnabled, "Description sits above Status by default since #1302")
-        task145Move(app, "moveUp")
-        task145Move(app, "moveDown"); XCTAssertTrue(up.isEnabled)
-        boardTap(app, "gtd-field-done"); app.terminate(); app.launch(); task144Open(app)
+        taskEditorHeaderFieldPinned(app, "status")
+        app.terminate(); app.launch(); task144Open(app)
         task145OpenField(app, "description", group: "basic")
         revealPagedElement(app, app.buttons["gtd-field-moveDown"], in: app.scrollViews["gtd-field-scroll"]); XCTAssertFalse(up.isEnabled)
         boardTap(app, "gtd-field-done"); app.terminate()
@@ -27068,8 +27076,7 @@ final class FoundationUITests: XCTestCase {
     private func task143Normal() {
         continueAfterFailure = false
         let app = uiApp(); app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("task143-empty", "Task143 empty editor")]))]
-        app.launch(); task143OpenField(app, "status")
-        XCTAssertTrue(app.buttons["gtd-field-section-basic"].isSelected, "Status can move to any section since #1635"); boardTap(app, "gtd-field-done")
+        app.launch(); task108Open(app); taskEditorHeaderFieldPinned(app, "status")
         for section in ["scheduling", "basic", "details"] {
             task143OpenField(app); task143Pick(app, section)
             if section == "scheduling" {
@@ -45853,6 +45860,23 @@ extension FoundationUITests {
         return app
     }
 
+    func testTaskEditorHiddenStatusDropsTheStatusChipAndMarkDone() {
+        continueAfterFailure = false
+        let gtd: [String: Any] = ["taskEditor": ["hidden": ["status"]]]
+        let seed = seedDocument(tasks: [seedTask("hidden-status", "Hidden status task", status: "next", ["projectId": "hidden-status-project"])],
+                                projects: [seedProject("hidden-status-project", "Hidden status project")], settings: ["gtd": gtd])
+        let (app, _) = seededApp(seed, arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch()
+        defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=hidden-status")!)
+        let destination = editorRow(app, "destination")
+        XCTAssertTrue(destination.waitForExistence(timeout: 30), "The project chip stays when Status is hidden")
+        XCTAssertGreaterThan(destination.frame.minY, app.textFields["task-editor-title"].frame.minY, "The project chip sits under the title")
+        XCTAssertFalse(editorRow(app, "status").exists, "No status chip when Status is hidden")
+        XCTAssertFalse(app.buttons["task-preview-mark-done"].exists, "No Mark Done when Status is hidden")
+    }
+
     func testTaskEditorOneLineRowsFitFourFieldsWithoutScrolling() {
         continueAfterFailure = false
         let suffix = String(UUID().uuidString.prefix(8))
@@ -45869,6 +45893,12 @@ extension FoundationUITests {
             XCTAssertTrue(row.isHittable, "Not hittable without scrolling: \(row.identifier)")
             XCTAssertTrue(windowFrame.contains(row.frame), "Outside window without scrolling: \(row.identifier) \(row.frame) vs \(windowFrame)")
         }
+        let title = app.textFields["task-editor-title"]
+        XCTAssertGreaterThan(status.frame.minY, title.frame.minY, "Status sits in the header under the title")
+        XCTAssertEqual(destination.frame.midY, status.frame.midY, accuracy: 2, "The project chip shares the Status line")
+        XCTAssertGreaterThan(destination.frame.minX, status.frame.maxX, "The project chip follows the Status chip")
+        XCTAssertLessThan(status.frame.maxY, due.frame.minY, "The card starts after the header")
+        XCTAssertLessThanOrEqual(destination.frame.width, windowFrame.width / 2 + 1, "The project chip takes at most half the width")
         XCTAssertEqual(status.value as? String, "Inbox")
         XCTAssertEqual(destination.value as? String, project)
         XCTAssertNotEqual(due.value as? String, "Not set")
@@ -46013,7 +46043,9 @@ extension FoundationUITests {
         if !destination.isHittable, scroll.exists { revealPagedElement(app, destination, in: scroll) }
         boardEnabled(destination)
         XCTAssertEqual(destination.value as? String, project)
-        XCTAssertGreaterThanOrEqual(destination.frame.height, 56, "Stacked accessibility row must grow vertically instead of truncating")
+        XCTAssertGreaterThanOrEqual(destination.frame.height, 44, "The project chip keeps a 44 pt target at accessibility sizes")
+        XCTAssertGreaterThanOrEqual(destination.frame.minY, status.frame.maxY - 1, "A long project chip wraps under the Status chip at accessibility sizes")
+        XCTAssertLessThanOrEqual(destination.frame.maxX, app.windows.firstMatch.frame.maxX, "The project chip is not clipped")
         let axlShot = XCTAttachment(screenshot: app.screenshot())
         axlShot.name = "ios-editor-axl"
         axlShot.lifetime = .keepAlways

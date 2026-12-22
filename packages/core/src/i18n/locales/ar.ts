@@ -1354,6 +1354,7 @@ export const arOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'اختر الحقول التي تظهر عند تحرير مهمة، بما في ذلك الأولوية وتقدير الوقت.',
         'settings.taskEditorLayoutHint': 'انقر لتبديل الحقل. اسحب المقبض لإعادة الترتيب. تظهر الحقول المخفية ضمن "المزيد" أو عندما يكون فيها محتوى بالفعل.',
         'settings.taskEditorDefaultOpen': 'افتح الأقسام افتراضيًا',
+        'settings.taskEditorInHeader': 'في الترويسة',
         'settings.weeklyReview': 'مراجعة أسبوعية',
         'settings.weeklyReviewDesc': 'احصل على تذكير أسبوعي بالمراجعة في الوقت الذي تختاره.',
         'settings.weeklyReviewDay': 'يوم المراجعة',

@@ -1988,6 +1988,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'タスクを編集するときに表示する項目を選べます。優先度や所要時間もここで切り替えます。',
         'settings.taskEditorLayoutHint': 'タップで項目の表示・非表示を切り替えます。ハンドルをドラッグすると並べ替えられます。非表示にした項目も、「その他」の中や、すでに内容が入っている場合には表示されます。',
         'settings.taskEditorDefaultOpen': '最初から開いておくセクション',
+        'settings.taskEditorInHeader': 'ヘッダーに表示',
         'settings.weeklyReview': '週次レビュー',
         'settings.weeklyReviewDesc': '指定した曜日・時刻に、週次レビューのリマインダーを受け取ります。',
         'settings.weeklyReviewDay': 'レビューする曜日',

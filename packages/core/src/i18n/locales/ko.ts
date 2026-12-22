@@ -1761,6 +1761,7 @@ export const koOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': '할 일을 편집할 때 표시되는 필드를 선택하세요.',
         'settings.taskEditorLayoutHint': '필드를 전환하려면 탭하세요. 재정렬하려면 핸들을 드래그하세요. 숨겨진 필드는 \'더보기\' 아래에 표시되거나 이미 내용이 있는 경우에 표시됩니다.',
         'settings.taskEditorDefaultOpen': '섹션을 기본으로 펼치기',
+        'settings.taskEditorInHeader': '헤더에 표시',
         'settings.weeklyReview': '주간 검토',
         'settings.weeklyReviewDesc': '선택한 시간에 주간 검토 알림을 받으세요.',
         'settings.weeklyReviewDay': '검토일',

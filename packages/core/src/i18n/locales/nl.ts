@@ -536,6 +536,7 @@ export const nlOverrides: Record<string, string> = {
         'settings.inboxTwoMinuteEnabled': 'Toon de 2-minuten-snelkoppeling',
         'settings.inboxContextStepEnabled': 'Sectie Contexten en Tags opnemen',
         'settings.taskEditorDefaultOpen': 'Secties standaard openen',
+        'settings.taskEditorInHeader': 'In de koptekst',
         'settings.ai': 'AI-assistent',
         'settings.advanced': 'Geavanceerd',
         'settings.menuDesc.general': 'Weergave, taal, scherm',

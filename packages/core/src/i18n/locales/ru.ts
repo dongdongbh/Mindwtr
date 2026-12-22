@@ -1300,6 +1300,7 @@ export const ruOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Выберите, какие поля показывать при редактировании задачи, в том числе «Приоритет» и «Оценка времени».',
         'settings.taskEditorLayoutHint': 'Нажмите, чтобы включить или выключить поле. Перетащите маркер, чтобы изменить порядок. Скрытые поля показываются в разделе «Ещё» или если в них уже есть содержимое.',
         'settings.taskEditorDefaultOpen': 'Открывать разделы по умолчанию',
+        'settings.taskEditorInHeader': 'В заголовке',
         'settings.weeklyReview': 'Еженедельный обзор',
         'settings.weeklyReviewDesc': 'Получайте еженедельное напоминание о обзоре в выбранное вами время.',
         'settings.weeklyReviewDay': 'Обзорный день',

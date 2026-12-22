@@ -60,7 +60,7 @@ val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
-    Checklist, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
+    Checklist, LayoutHelp, CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel(danger = true), Delete(danger = true)
 }
 
 
@@ -69,7 +69,8 @@ internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject
     listOf(EditorMenuAction.CopyLink, EditorMenuAction.CopyId) + if (readOnly) emptyList() else listOfNotNull(
         EditorMenuAction.Share, EditorMenuAction.Duplicate, EditorMenuAction.Promote,
         EditorMenuAction.ConvertToAction.takeIf { reference }, EditorMenuAction.ConvertToSection.takeIf { hasProject },
-        EditorMenuAction.Checklist.takeIf { checklist }, EditorMenuAction.Skip.takeIf { canSkip }, EditorMenuAction.Cancel.takeIf { canCancel },
+        EditorMenuAction.Checklist.takeIf { checklist }, EditorMenuAction.LayoutHelp, EditorMenuAction.Skip.takeIf { canSkip },
+        EditorMenuAction.Cancel.takeIf { canCancel },
         EditorMenuAction.Delete,
     )
 
@@ -88,6 +89,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     var expandBlocked by mutableStateOf<String?>(null)
 
+    var layoutHelp by mutableStateOf(false)
+
     private val expandedFrom = mutableMapOf<String, String?>()
 
     private var afterSave: Triple<String, String, String?>? = null
@@ -97,6 +100,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         val editor = shell.editor ?: return
         when (action) {
             EditorMenuAction.Checklist -> shell.revealChecklist()
+            EditorMenuAction.LayoutHelp -> layoutHelp = true
             EditorMenuAction.CopyLink -> shell.copyTaskReference(context, editor.id, link = true)
             EditorMenuAction.CopyId -> shell.copyTaskReference(context, editor.id, link = false)
             EditorMenuAction.Share -> share(context, editor)
@@ -119,6 +123,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     internal fun label(action: EditorMenuAction, editor: TaskEditor): String = when (action) {
         EditorMenuAction.Checklist -> t("task.addChecklistItem")
+        EditorMenuAction.LayoutHelp -> t("taskEdit.editorLayoutHelpLabel")
         EditorMenuAction.CopyLink -> t("task.copyTaskLink")
         EditorMenuAction.CopyId -> t("task.copyTaskId")
         EditorMenuAction.Share -> t("common.share")
@@ -155,6 +160,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         open = false
         promoteTitle = null
         expand = false
+        layoutHelp = false
         afterSave = null
     }
 

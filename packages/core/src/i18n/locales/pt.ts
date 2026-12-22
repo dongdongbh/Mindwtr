@@ -1378,6 +1378,7 @@ export const ptOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Escolha quais campos aparecem ao editar uma tarefa, incluindo Prioridade e Estimativa de tempo.',
         'settings.taskEditorLayoutHint': 'Toque para alternar um campo. Arraste a alça para reordenar. Os campos ocultos aparecem em “Mais” ou quando já têm conteúdo.',
         'settings.taskEditorDefaultOpen': 'Abrir seções por padrão',
+        'settings.taskEditorInHeader': 'No cabeçalho',
         'settings.weeklyReview': 'Revisão semanal',
         'settings.weeklyReviewDesc': 'Receba um lembrete de revisão semanal no horário escolhido.',
         'settings.weeklyReviewDay': 'Dia de revisão',

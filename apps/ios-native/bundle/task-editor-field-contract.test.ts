@@ -41,7 +41,7 @@ afterEach(() => resetForTests());
 
 it("keeps native iOS's Task Editor field reader in step with core's payload and its fixed fields", async () => {
     const reader = between('if method == "gtdTaskEditorFieldOptions"', 'if method == "gtdTaskEditorOpenOptions"')
-        + between('private static func validTaskEditorFieldSheet', 'private static func validTaskEditorOrderValue');
+        + between('private static func validTaskEditorVisibility', 'private static func validTaskEditorOrderValue');
     const accepted = new Set(keySets(reader));
     const swiftFields = swiftStringSet('taskEditorFields');
     const swiftFixed = swiftStringSet('taskEditorFixedFields');
@@ -50,6 +50,10 @@ it("keeps native iOS's Task Editor field reader in step with core's payload and 
         const options = await fieldOptions(gtd);
         const objects: Record<string, any>[] = [options, options.taskEditor];
         const rows: Record<string, any>[] = [];
+        for (const header of options.taskEditor.headerFields) {
+            rows.push(header);
+            objects.push(header, header.visibility);
+        }
         for (const group of options.taskEditor.groups) {
             objects.push(group);
             for (const row of group.fields) {

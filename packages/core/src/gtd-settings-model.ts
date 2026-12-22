@@ -407,6 +407,10 @@ export type GtdTaskEditorField = {
     };
 };
 
+export type GtdTaskEditorHeaderField = Pick<GtdTaskEditorField, 'id' | 'label' | 'visible' | 'status' | 'visibility'>;
+
+export const TASK_EDITOR_HEADER_FIELDS: readonly TaskEditorFieldId[] = ['status', 'project', 'area'];
+
 export type GtdTaskEditorGroup = {
     id: TaskEditorSectionId;
     title: string;
@@ -508,6 +512,8 @@ export type GtdSettingsModel = {
 
         groups: GtdTaskEditorGroup[];
 
+        headerFields?: GtdTaskEditorHeaderField[];
+
         initiallyExpanded: Record<TaskEditorSectionId, boolean>;
 
 
@@ -523,6 +529,7 @@ export function buildGtdSettingsModel(input: {
     taskOpenMode: GtdTaskOpenMode;
 
     captureIntent?: { enabled: boolean | null };
+    pinHeaderFields?: boolean;
     t: Translate;
 }): GtdSettingsModel {
     const { settings, t } = input;
@@ -740,7 +747,7 @@ export function buildGtdSettingsModel(input: {
         )),
     };
 
-    return { hub, pomodoro, capture, review, inbox, archive, taskEditor: buildTaskEditor(settings, input.taskOpenMode, t, tr, toggle, option) };
+    return { hub, pomodoro, capture, review, inbox, archive, taskEditor: buildTaskEditor(settings, input.taskOpenMode, t, tr, toggle, option, input.pinHeaderFields === true) };
 }
 
 function buildTaskEditor(
@@ -750,6 +757,7 @@ function buildTaskEditor(
     tr: Translate,
     toggle: (label: string, description: string | null, value: boolean, edit: GtdSettingsEdit) => GtdSettingsToggle,
     option: <T>(value: T, label: string, selected: boolean, edit: GtdSettingsEdit) => GtdSettingsOption<T>,
+    pinHeaderFields: boolean,
 ): GtdSettingsModel['taskEditor'] {
     const taskEditor = settings.gtd?.taskEditor;
     const { featureHiddenFields, order, hidden } = resolveTaskEditorLayout(settings);
@@ -769,7 +777,8 @@ function buildTaskEditor(
     const sectionLabel = (id: TaskEditorSectionId) => t(`taskEdit.${id}`);
     const groupFields = TASK_EDITOR_SECTION_ORDER.map((id) => ({
         id,
-        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id),
+        fields: order.filter((fieldId) => isTaskEditorSectionableField(fieldId) && assignments[fieldId] === id
+            && !(pinHeaderFields && TASK_EDITOR_HEADER_FIELDS.includes(fieldId))),
     }));
     const move = (fieldId: TaskEditorFieldId, delta: number, fields: TaskEditorFieldId[], label: string): GtdTaskEditorMove => {
         const groupOrder = order.filter((id) => fields.includes(id));
@@ -844,6 +853,10 @@ function buildTaskEditor(
             ),
             fields: group.fields.map(field),
         })),
+        ...(pinHeaderFields ? { headerFields: TASK_EDITOR_HEADER_FIELDS.map((fieldId) => {
+            const { sheet: _sheet, ...row } = field(fieldId);
+            return row.visible ? { ...row, status: t('settings.taskEditorInHeader') } : row;
+        }) } : {}),
         initiallyExpanded: sectionOpen,
 
 

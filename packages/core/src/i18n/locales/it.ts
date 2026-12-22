@@ -2069,6 +2069,7 @@ export const itOverrides: Record<string, string> = {
         "settings.taskEditorLayoutDesc": "Scegli quali campi compaiono durante la modifica di un’attività, incluse Priorità e Tempo stimato.",
         "settings.taskEditorLayoutHint": "Tocca per attivare/disattivare un campo. Trascina la maniglia per riordinare. I campi nascosti compaiono sotto “Altro” o quando hanno già un contenuto.",
         'settings.taskEditorDefaultOpen': 'Apri sezioni per impostazione predefinita',
+        'settings.taskEditorInHeader': 'Nell’intestazione',
         'settings.weeklyReview': 'Revisione settimanale',
         'settings.weeklyReviewDesc': 'Ricevi un promemoria di revisione settimanale all\'orario che scegli.',
         'settings.weeklyReviewDay': 'Giorno di revisione',

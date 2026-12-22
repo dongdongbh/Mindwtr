@@ -217,7 +217,7 @@ class SettingsModel(private val menu: MenuModel, private val saved: SavedStateHa
         screen == "manage" -> "manageSettings" to JSONObject().put("openSections", prefs.getString(MANAGE_SECTIONS_KEY, null) ?: JSONObject.NULL)
         screen == "data" -> "dataSettings" to JSONObject().put("archiveRetentionGuide", true)
         screen == "notifications" -> "notificationsSettings" to JSONObject()
-        else -> "gtdSettings" to JSONObject()
+        else -> "gtdSettings" to JSONObject().put("pinHeaderFields", true)
     }
 
 

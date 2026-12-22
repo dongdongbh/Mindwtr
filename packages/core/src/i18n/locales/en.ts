@@ -1989,6 +1989,7 @@ export const en: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Choose which fields appear when editing a task, including Priority and Time estimate.',
         'settings.taskEditorLayoutHint': 'Tap to toggle a field. Drag the handle to reorder. Hidden fields show under "More" or when they already have content.',
         'settings.taskEditorDefaultOpen': 'Open sections by default',
+        'settings.taskEditorInHeader': 'In header',
         'settings.weeklyReview': 'Weekly review',
         'settings.weeklyReviewDesc': 'Get a weekly review reminder at your chosen time.',
         'settings.weeklyReviewDay': 'Review day',

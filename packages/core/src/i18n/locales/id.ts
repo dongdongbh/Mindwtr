@@ -1960,6 +1960,7 @@ export const idOverrides: Record<string, string> = {
     'settings.taskEditorLayoutDesc': 'Pilih kolom mana yang tampil saat mengedit tugas, termasuk Prioritas dan Perkiraan waktu.',
     'settings.taskEditorLayoutHint': 'Ketuk untuk mengaktifkan/menonaktifkan kolom. Seret pegangan untuk mengurutkan ulang. Kolom tersembunyi tampil di bawah "Lainnya" atau saat sudah berisi konten.',
     'settings.taskEditorDefaultOpen': 'Buka bagian secara bawaan',
+    'settings.taskEditorInHeader': 'Di bagian atas',
     'settings.weeklyReview': 'Tinjauan mingguan',
     'settings.weeklyReviewDesc': 'Dapatkan pengingat tinjauan mingguan pada waktu pilihan Anda.',
     'settings.weeklyReviewDay': 'Hari tinjauan',

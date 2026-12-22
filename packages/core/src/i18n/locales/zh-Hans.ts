@@ -1916,6 +1916,7 @@ export const zhHans: Record<string, string> = {
         'settings.taskEditorLayoutDesc': '选择编辑任务时显示哪些字段，包括优先级和时间预估。',
         'settings.taskEditorLayoutHint': '点击切换字段显示，拖动手柄调整顺序。隐藏的字段会显示在“更多”中，已有内容时也会显示。',
         'settings.taskEditorDefaultOpen': '默认展开分组',
+        'settings.taskEditorInHeader': '固定在顶部',
         'settings.weeklyReview': '每周回顾',
         'settings.weeklyReviewDesc': '在你设定的时间提醒进行每周回顾。',
         'settings.weeklyReviewDay': '回顾日期',

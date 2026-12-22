@@ -1213,6 +1213,10 @@ private fun GtdTaskEditor(model: InboxViewModel, editor: JSONObject) = with(mode
         PresetChips(presets, model.menu.idle, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 4.dp)) { gtd(it) }
         presets.menuText("custom")?.let { Text(it, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) }
     }
+    val pinned = editor.menuObjects("headerFields")
+    if (pinned.isNotEmpty()) Card(top = 12) {
+        pinned.forEachIndexed { index, field -> FieldRow(model, field, index > 0, inHeader = true) }
+    }
     for (group in editor.menuObjects("groups")) {
         val id = group.getString("id")
         val open = expanded.optBoolean(id)
@@ -1244,7 +1248,7 @@ private fun GtdTaskEditor(model: InboxViewModel, editor: JSONObject) = with(mode
 
 
 @Composable
-private fun FieldRow(model: InboxViewModel, field: JSONObject, divider: Boolean) = with(model.menu.settings) {
+private fun FieldRow(model: InboxViewModel, field: JSONObject, divider: Boolean, inHeader: Boolean = false) = with(model.menu.settings) {
     val c = LocalTheme.current.colors
     val visible = field.getBoolean("visible")
     val visibility = field.getJSONObject("visibility")
@@ -1260,13 +1264,18 @@ private fun FieldRow(model: InboxViewModel, field: JSONObject, divider: Boolean)
         val title = field.getString("label")
         val status = field.getString("status")
         val open = { editLocal { put("sheetField", field.getString("id")) } }
-        Row(Modifier.weight(1f).clearAndSetSemantics { contentDescription = "$title, $status"; role = Role.Button; onClick { open(); true } }
-            .clickable { open() }, verticalAlignment = Alignment.CenterVertically) {
+        val tag = "settings-editor-field-${field.getString("id")}"
+        Row(Modifier.weight(1f).clearAndSetSemantics {
+            contentDescription = "$title, $status"
+            testTag = tag
+            if (!inHeader) { role = Role.Button; onClick { open(); true } }
+        }.then(if (inHeader) Modifier else Modifier.clickable { open() }),
+            verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = rnText(16, 500, 21), color = c.text)
                 Text(status, style = rnText(13, 400, 18), color = c.secondaryText, modifier = Modifier.padding(top = 2.dp))
             }
-            Icon(SettingsIonicons.ChevronForward, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
+            if (!inHeader) Icon(SettingsIonicons.ChevronForward, null, tint = c.secondaryText, modifier = Modifier.size(18.dp))
         }
     }
 }

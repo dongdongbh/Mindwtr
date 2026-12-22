@@ -15794,7 +15794,7 @@ final class CoreHostTests: XCTestCase {
     func testGtdTaskEditorFieldSectionMoveRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "taskEditorFieldSection", value: "scheduling", workflow: true, field: "description") }
     func testGtdTaskEditorFieldSectionDefaultRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "taskEditorFieldSection", value: "details", workflow: true, field: "description") }
     func testGtdTaskEditorFieldSectionBasicRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "taskEditorFieldSection", value: "basic", workflow: true, field: "description") }
-    func testGtdTaskEditorOrderDownRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "taskEditorOrder", value: NSNull(), workflow: true, field: "project", orderDirection: "down") }
+    func testGtdTaskEditorOrderDownRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "taskEditorOrder", value: NSNull(), workflow: true, field: "dueDate", orderDirection: "down") }
 
     func testGtdTaskEditorOrderOptionsAndBoundary() async throws {
         let bootstrap = host(); _ = try await bootstrap.start(); await bootstrap.close()
@@ -15809,7 +15809,8 @@ final class CoreHostTests: XCTestCase {
         let model = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
         let fields = groups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        XCTAssertEqual(fields.count, 18)
+        XCTAssertEqual(fields.count, 15)
+        XCTAssertEqual((model["headerFields"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["status", "project", "area"])
         for group in groups {
             let rows = try XCTUnwrap(group["fields"] as? [[String: Any]])
             for (index, row) in rows.enumerated() {
@@ -15830,32 +15831,33 @@ final class CoreHostTests: XCTestCase {
                 }
             }
         }
-        let project = try XCTUnwrap(fields.first { $0["id"] as? String == "project" })
-        let sheet = try XCTUnwrap(project["sheet"] as? [String: Any])
+        let due = try XCTUnwrap(fields.first { $0["id"] as? String == "dueDate" })
+        let sheet = try XCTUnwrap(due["sheet"] as? [String: Any])
         let order = try XCTUnwrap(sheet["order"] as? [String: Any])
         let down = try XCTUnwrap(order["moveDown"] as? [String: Any])
         let shared = try XCTUnwrap(down["edit"] as? [String: Any])
         let offered = try XCTUnwrap(shared["value"] as? [String])
         let witness = try XCTUnwrap(options["expected"] as? [String: Any])
         let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(),
-                                       "edit": ["type": "taskEditorOrder", "field": "project", "value": offered],
+                                       "edit": ["type": "taskEditorOrder", "field": "dueDate", "value": offered],
                                        "expected": witness]
         var duplicate = offered; duplicate[17] = duplicate[0]
         var unknown = offered; unknown[0] = "unknown145"
         var crossGroup = roster; crossGroup.swapAt(2, 7)
         let invalidEdits: [[String: Any]] = [
-            ["type": "taskEditorOrder", "field": "project", "value": Array(offered.dropLast())],
-            ["type": "taskEditorOrder", "field": "project", "value": offered + ["status"]],
-            ["type": "taskEditorOrder", "field": "project", "value": duplicate],
-            ["type": "taskEditorOrder", "field": "project", "value": unknown],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": Array(offered.dropLast())],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": offered + ["status"]],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": duplicate],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": unknown],
             ["type": "taskEditorOrder", "field": "unknown145", "value": offered],
             ["type": "taskEditorOrder", "field": "description", "value": offered],
             ["type": "taskEditorOrder", "field": "status", "value": offered],
-            ["type": "taskEditorOrder", "field": "project", "value": roster],
-            ["type": "taskEditorOrder", "field": "project", "value": crossGroup],
-            ["type": "taskEditorOrder", "field": "project", "value": "wrong"],
+            ["type": "taskEditorOrder", "field": "project", "value": offered],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": roster],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": crossGroup],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": "wrong"],
             ["type": "taskEditorOrder", "value": offered],
-            ["type": "taskEditorOrder", "field": "project", "value": offered, "extra": true],
+            ["type": "taskEditorOrder", "field": "dueDate", "value": offered, "extra": true],
         ]
         let snapshot = try SQLiteBridge(url: database)
         let before = try nineTableSnapshot(snapshot); snapshot.close()
@@ -15882,8 +15884,8 @@ final class CoreHostTests: XCTestCase {
         let model = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
         let fields = groups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        let project = try XCTUnwrap(fields.first { $0["id"] as? String == "project" })
-        let sheet = try XCTUnwrap(project["sheet"] as? [String: Any])
+        let due = try XCTUnwrap(fields.first { $0["id"] as? String == "dueDate" })
+        let sheet = try XCTUnwrap(due["sheet"] as? [String: Any])
         let order = try XCTUnwrap(sheet["order"] as? [String: Any])
         let moveUp = try XCTUnwrap(order["moveUp"] as? [String: Any])
         XCTAssertEqual(moveUp["disabled"] as? Bool, false)
@@ -15891,10 +15893,10 @@ final class CoreHostTests: XCTestCase {
         let offered = try XCTUnwrap(shared["value"] as? [String])
         let witness = try XCTUnwrap(options["expected"] as? [String: Any])
         let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(),
-                                       "edit": ["type": "taskEditorOrder", "field": "project", "value": offered],
+                                       "edit": ["type": "taskEditorOrder", "field": "dueDate", "value": offered],
                                        "expected": witness]
         let result = try object(await core.call("gtdWorkflow", argumentsJSON: json([json(request)])))
-        XCTAssertEqual(result["field"] as? String, "project")
+        XCTAssertEqual(result["field"] as? String, "dueDate")
         XCTAssertEqual(result["changed"] as? Bool, true)
         XCTAssertEqual(try json(XCTUnwrap(result["value"])), try json(offered))
         let saved = try calendarPreferenceSettings()
@@ -15906,7 +15908,7 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(refreshedModel["expandedResetKey"] as? String, model["expandedResetKey"] as? String)
         let refreshedGroups = try XCTUnwrap(refreshedModel["groups"] as? [[String: Any]])
         let refreshedFields = refreshedGroups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        XCTAssertNotNil(refreshedFields.first { $0["id"] as? String == "project" })
+        XCTAssertNotNil(refreshedFields.first { $0["id"] as? String == "dueDate" })
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         await core.close()
     }
@@ -15969,9 +15971,14 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(Set(options.keys), Set(["taskEditor", "expected"]))
         let editor = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(editor["groups"] as? [[String: Any]])
+        let headers = try XCTUnwrap(editor["headerFields"] as? [[String: Any]])
         let fields = groups.flatMap { $0["fields"] as? [[String: Any]] ?? [] }
-        XCTAssertEqual(fields.count, 18)
-        XCTAssertEqual(Set(fields.compactMap { $0["id"] as? String }).count, 18)
+        XCTAssertEqual(fields.count, 15)
+        XCTAssertEqual(Set((fields + headers).compactMap { $0["id"] as? String }).count, 18)
+        for header in headers {
+            XCTAssertEqual(Set(header.keys), Set(["id", "label", "visible", "status", "visibility"]))
+            XCTAssertEqual(header["status"] as? String, header["visible"] as? Bool == true ? "In header" : "Hidden")
+        }
         let target = try XCTUnwrap(fields.first { $0["id"] as? String == "description" })
         let visibility = try XCTUnwrap(target["visibility"] as? [String: Any])
         let edit = try XCTUnwrap(visibility["edit"] as? [String: Any])
@@ -16063,8 +16070,8 @@ final class CoreHostTests: XCTestCase {
         let model = try XCTUnwrap(options["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
         XCTAssertEqual(groups.compactMap { $0["id"] as? String }, ["basic"])
-        XCTAssertEqual((groups.first?["fields"] as? [[String: Any]])?.count, 18)
-        XCTAssertEqual(groups.first?["count"] as? Int, 18)
+        XCTAssertEqual((groups.first?["fields"] as? [[String: Any]])?.count, 15)
+        XCTAssertEqual(groups.first?["count"] as? Int, 15)
         let expanded = try XCTUnwrap(model["initiallyExpanded"] as? [String: Any])
         XCTAssertEqual(try json(expanded), try json(["basic": true, "scheduling": true, "organization": false, "details": false]))
         XCTAssertEqual(model["expandedResetKey"] as? String, "[true,null,null]")
@@ -16095,7 +16102,7 @@ final class CoreHostTests: XCTestCase {
             XCTAssertEqual(try json(expanded), try json(scenario.expanded))
             XCTAssertEqual(model["expandedResetKey"] as? String, scenario.resetKey)
             let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
-            XCTAssertEqual(groups.compactMap { $0["count"] as? Int }.reduce(0, +), 18)
+            XCTAssertEqual(groups.compactMap { $0["count"] as? Int }.reduce(0, +), 15)
             for group in groups {
                 XCTAssertEqual(group["count"] as? Int, (group["fields"] as? [[String: Any]])?.count)
             }
@@ -16125,7 +16132,7 @@ final class CoreHostTests: XCTestCase {
         let model = try XCTUnwrap(fields["taskEditor"] as? [String: Any])
         let groups = try XCTUnwrap(model["groups"] as? [[String: Any]])
         XCTAssertEqual(groups.compactMap { $0["id"] as? String }, ["basic", "scheduling", "organization", "details"])
-        XCTAssertEqual(groups.map { ($0["fields"] as? [[String: Any]])?.count ?? 0 }.reduce(0, +), 18)
+        XCTAssertEqual(groups.map { ($0["fields"] as? [[String: Any]])?.count ?? 0 }.reduce(0, +), 15)
         for method in ["gtdTaskEditorPresetOptions", "gtdTaskEditorFieldOptions"] {
             faults.beforeSQL = { _ in throw HostFailure("Injected Task Editor saved-read failure") }
             do {

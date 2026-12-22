@@ -1916,6 +1916,7 @@ export const zhHant: Record<string, string> = {
         'settings.taskEditorLayoutDesc': '選擇編輯任務時顯示哪些欄位，包括優先順序和時間預估。',
         'settings.taskEditorLayoutHint': '點選切換欄位顯示，拖動控點調整順序。隱藏的欄位會顯示在「更多」中，已有內容時也會顯示。',
         'settings.taskEditorDefaultOpen': '預設展開區塊',
+        'settings.taskEditorInHeader': '固定在頂部',
         'settings.weeklyReview': '每週回顧',
         'settings.weeklyReviewDesc': '在你設定的時間提醒進行每週回顧。',
         'settings.weeklyReviewDay': '回顧日期',

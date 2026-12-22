@@ -8,14 +8,14 @@ import tech.dongdongbh.mindwtr.pilot.EditorMenuAction.*
 
 class EditorMenuTest {
     @Test fun aPlainTaskShowsRnsRowsInRnsOrder() {
-        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, Cancel, Delete),
+        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, LayoutHelp, Cancel, Delete),
             editorMenuActions(readOnly = false, reference = false, hasProject = false, canSkip = false, canCancel = true))
     }
 
     @Test fun eachConditionalRowShowsOnlyWhenRnsConditionHolds() {
-        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Skip, Cancel, Delete),
+        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, LayoutHelp, Skip, Cancel, Delete),
             editorMenuActions(readOnly = false, reference = true, hasProject = true, canSkip = true, canCancel = true))
-        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, Delete),
+        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, LayoutHelp, Delete),
             editorMenuActions(readOnly = false, reference = false, hasProject = false, canSkip = false, canCancel = false))
     }
 
@@ -23,10 +23,10 @@ class EditorMenuTest {
         assertEquals(listOf(CopyLink, CopyId), editorMenuActions(readOnly = true, reference = true, hasProject = true, canSkip = true, canCancel = true))
     }
 
-    @Test fun checklistIsTheLastSafeRowWhenTheEditorShowsTheChecklistField() {
-        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, Checklist, Cancel, Delete),
+    @Test fun layoutHelpFollowsAddChecklistItemAndComesBeforeCancel() {
+        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, Checklist, LayoutHelp, Cancel, Delete),
             editorMenuActions(readOnly = false, reference = false, hasProject = false, canSkip = false, canCancel = true, checklist = true))
-        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Checklist, Skip, Cancel, Delete),
+        assertEquals(listOf(CopyLink, CopyId, Share, Duplicate, Promote, ConvertToAction, ConvertToSection, Checklist, LayoutHelp, Skip, Cancel, Delete),
             editorMenuActions(readOnly = false, reference = true, hasProject = true, canSkip = true, canCancel = true, checklist = true))
         assertEquals(listOf(CopyLink, CopyId),
             editorMenuActions(readOnly = true, reference = false, hasProject = false, canSkip = false, canCancel = true, checklist = true))

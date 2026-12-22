@@ -1296,6 +1296,7 @@ export const plOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'Wybierz, które pola będą wyświetlane podczas edycji zadania, w tym Priorytet i Oszacowanie czasu.',
         'settings.taskEditorLayoutHint': 'Dotknij, aby przełączyć pole. Przeciągnij uchwyt, aby zmienić kolejność. Ukryte pola pojawiają się w sekcji „Więcej” lub wtedy, gdy mają już zawartość.',
         'settings.taskEditorDefaultOpen': 'Domyślnie otwieraj sekcje',
+        'settings.taskEditorInHeader': 'W nagłówku',
         'settings.weeklyReview': 'Przegląd tygodniowy',
         'settings.weeklyReviewDesc': 'Otrzymuj przypomnienie o cotygodniowym przeglądzie o wybranej godzinie.',
         'settings.weeklyReviewDay': 'Dzień przeglądu',
