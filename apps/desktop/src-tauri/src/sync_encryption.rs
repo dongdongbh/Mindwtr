@@ -836,7 +836,7 @@ fn sync_encryption_status_payload(
         kdf_params: state.kdf_params,
         has_key,
         incomplete_transition: state.incomplete_transition,
-        confirmed_format_version: state.confirmed_format_version,
+        confirmed_format_version: state.confirmed_format_version.filter(|_| has_key),
     }
 }
 
@@ -1518,7 +1518,7 @@ mod tests {
     }
 
     #[test]
-    fn the_sync_encryption_status_payload_reports_the_confirmed_format_only_when_recorded() {
+    fn the_status_reports_a_confirmed_format_only_when_recorded_and_the_key_is_present() {
         let enabled = |confirmed_format_version| SyncEncryptionLocalState {
             state: STATE_ENABLED.to_string(),
             salt: Some("07".repeat(16)),
@@ -1537,6 +1537,10 @@ mod tests {
         let unknown =
             serde_json::to_string(&sync_encryption_status_payload(enabled(None), true)).unwrap();
         assert!(!unknown.contains("confirmedFormatVersion"), "{unknown}");
+        let key_lost =
+            serde_json::to_string(&sync_encryption_status_payload(enabled(Some(2)), false))
+                .unwrap();
+        assert!(!key_lost.contains("confirmedFormatVersion"), "{key_lost}");
         let older_file: SyncEncryptionLocalState =
             serde_json::from_str(r#"{"state":"enabled","salt":"00"}"#).unwrap();
         assert_eq!(older_file.confirmed_format_version, None);

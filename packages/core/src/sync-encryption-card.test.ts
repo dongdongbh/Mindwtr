@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createSyncEncryptionCard, getSyncEncryptionCardMessages, isSyncEncryptionUpgradeAvailable, type SyncEncryptionCardHost } from './sync-encryption-card';
-import { SyncEncryptionBackendIncompatibleError, SyncEncryptionReconciliationRequiredError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
-import { SyncCryptoAuthError, SyncCryptoUnsupportedError } from './sync-crypto';
+import { SyncEncryptionBackendIncompatibleError, decryptRemoteArtifactOrThrow, SyncEncryptionReconciliationRequiredError, SyncEncryptionRemoteConflictError, SyncEncryptionRemoteVersionUnavailableError, SyncEncryptionTerminalError, type SyncEncryptionTransitionKind } from './sync-encryption';
+import { SyncCryptoAuthError, SyncCryptoUnsupportedError, deriveSyncKeyMaterial, encryptSyncArtifact } from './sync-crypto';
+import { formatSyncErrorMessage } from './sync-service-utils';
 import { SyncEncryptionCleanupDeferredError, isSyncEncryptionCleanupDeferredError } from './sync-encryption-service';
 import { SyncRemoteMutationFenceUnavailableError } from './sync-remote-fence';
 
@@ -57,6 +58,20 @@ describe('sync encryption card', () => {
         ['the current format after an unrelated sync error', { state: 'enabled', confirmedFormatVersion: 2, lastSyncError: 'WebDAV request timed out' }, false],
     ] as const)('offers upgrade for %s: %s', (_label, input, expected) => {
         expect(isSyncEncryptionUpgradeAvailable({ partlyEncrypted: false, incompleteTransitionKind: null, ...input })).toBe(expected);
+    });
+
+    it('offers upgrade again when a sync stops on an old-format library, using the text sync saves as its last error', async () => {
+        const material = await deriveSyncKeyMaterial('phrase', new Uint8Array(16).fill(5), { mKib: 8, t: 1, p: 1 });
+        const oldFormat = await encryptSyncArtifact(new TextEncoder().encode('{"tasks":[]}'), material, undefined, { kind: 'document' });
+        oldFormat[6] = 1;
+        const failure = await decryptRemoteArtifactOrThrow(oldFormat, material.key, undefined, { kind: 'document' }).then(() => null, (error: unknown) => error);
+        expect(failure).toBeInstanceOf(SyncEncryptionTerminalError);
+        for (const backend of ['webdav', 'cloud', 'file'] as const) {
+            const lastSyncError = formatSyncErrorMessage(failure, backend);
+            expect(isSyncEncryptionUpgradeAvailable({
+                state: 'enabled', partlyEncrypted: false, incompleteTransitionKind: null, confirmedFormatVersion: 2, lastSyncError,
+            })).toBe(true);
+        }
     });
 
     it('stops offering upgrade once the status confirms the current format', async () => {

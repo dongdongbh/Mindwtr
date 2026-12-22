@@ -56,7 +56,7 @@ vi.mock('./tauri-invoke', () => {
                     ? { state: 'off', hasKey: false, incompleteTransition: native.state.incompleteTransition }
                     : {
                         state: native.state.state, kdfParams: native.state.kdfParams, hasKey: Boolean(native.state.key), incompleteTransition: native.state.incompleteTransition,
-                        ...(native.state.confirmedFormatVersion ? { confirmedFormatVersion: native.state.confirmedFormatVersion } : {}),
+                        ...(native.state.confirmedFormatVersion && native.state.key ? { confirmedFormatVersion: native.state.confirmedFormatVersion } : {}),
                     };
             case 'get_sync_encryption_key_material':
 

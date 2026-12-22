@@ -459,7 +459,9 @@ export const createSyncEncryptionStateStore = ({
                 state: plaintextElsewhere ? 'enabled' : state.state,
                 kdfParams: state.discoveredParams,
                 incompleteTransition: state.incompleteTransition,
-                ...(state.confirmedFormatVersion ? { confirmedFormatVersion: state.confirmedFormatVersion } : {}),
+                ...(state.confirmedFormatVersion && await syncEncryptionKeyCache.getKey().then(Boolean, () => false)
+                    ? { confirmedFormatVersion: state.confirmedFormatVersion }
+                    : {}),
             };
         },
         getIncompleteSyncEncryptionTransition: async () =>

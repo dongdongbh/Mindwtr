@@ -206,11 +206,14 @@ describe('sync encryption local state', () => {
         await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'remote-plaintext' });
     });
 
-    it('keeps the confirmed format across a save and reports it in the status (#1673)', async () => {
-        const { plain, store } = createHarness();
+    it('keeps the confirmed format across a save and reports it in the status while the key is present (#1673)', async () => {
+        const { plain, secrets, store } = createHarness();
         plain.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
             state: 'enabled', discoveredSalt: '00', discoveredParams: KDF, confirmedFormatVersion: 2,
         }));
+        await expect(store.getSyncEncryptionStatus()).resolves.not.toHaveProperty('confirmedFormatVersion');
+        secrets.set(SYNC_ENCRYPTION_KEY_KEY, bytesToBase64(new Uint8Array(32).fill(1)));
+        store.reset();
         await expect(store.loadSyncEncryptionLocalState()).resolves.toMatchObject({ confirmedFormatVersion: 2 });
         await expect(store.getSyncEncryptionStatus()).resolves.toMatchObject({ state: 'enabled', confirmedFormatVersion: 2 });
         await store.syncEncryptionLocalState.write({ ...store.syncEncryptionLocalState.read()!, state: 'enabled' });
