@@ -104,4 +104,12 @@ class TaskChipsTest {
         assertEquals("Due Dec 23", dateChipText("Due {{date}}", "Dec 23"))
         assertEquals("Dec 23 को देय", dateChipText("{{date}} को देय", "Dec 23"))
     }
+
+    @Test fun aDateChipShowsAndSpeaksCoresShortDateWhileItsSheetRowKeepsTheFullOne() {
+        val due = RowValue("12/21/2026", "danger", "Yesterday")
+        assertEquals("Yesterday", chipValue(due).text)
+        assertEquals("Due Date, Yesterday, Overdue", rowSemantics("Due Date", chipValue(due), "Overdue"))
+        assertEquals("Due Date, 12/21/2026, Overdue", rowSemantics("Due Date", due, "Overdue"))
+        assertEquals("Weekly", chipValue(RowValue("Weekly", "value")).text)
+    }
 }

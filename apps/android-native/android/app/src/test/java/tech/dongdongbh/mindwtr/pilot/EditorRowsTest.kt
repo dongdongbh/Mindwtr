@@ -29,7 +29,7 @@ class EditorRowsTest {
             .put("destination", JSONObject().put("text", "Inbox Project").put("tone", "value"))
             .put("section", JSONObject().put("text", "No section").put("tone", "placeholder"))
             .put("startTime", JSONObject().put("text", "Not set").put("tone", "placeholder"))
-            .put("dueDate", JSONObject().put("text", "Jan 2, 2020").put("tone", "danger"))
+            .put("dueDate", JSONObject().put("text", "01/02/2020").put("tone", "danger").put("chipText", "Jan 2, 2020"))
             .put("reviewAt", JSONObject().put("text", "Not set").put("tone", "placeholder"))
             .put("recurrence", JSONObject().put("text", "Weekly").put("tone", "value"))
             .put("priority", JSONObject().put("text", "High").put("tone", "value"))
@@ -40,7 +40,7 @@ class EditorRowsTest {
         val parsed = readRowValues(raw)
         assertEquals(allElevenKeys.toSet(), parsed.keys)
         assertEquals(RowValue("Waiting", "value"), parsed["status"])
-        assertEquals(RowValue("Jan 2, 2020", "danger"), parsed["dueDate"])
+        assertEquals(RowValue("01/02/2020", "danger", "Jan 2, 2020"), parsed["dueDate"])
         assertEquals(RowValue("None", "placeholder"), parsed["energyLevel"])
         assertEquals(RowValue("No section", "placeholder"), parsed["section"])
     }

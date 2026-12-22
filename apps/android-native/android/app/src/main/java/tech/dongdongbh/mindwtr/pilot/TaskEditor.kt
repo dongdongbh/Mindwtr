@@ -159,7 +159,7 @@ data class EditorChoice(val id: String, val title: String)
 
 data class SomedayChoice(val id: String, val title: String, val selected: Boolean, val viewSectionIds: String)
 
-data class RowValue(val text: String, val tone: String)
+data class RowValue(val text: String, val tone: String, val chipText: String? = null)
 
 internal enum class RowOpen { MENU, SHEET, PICKER }
 
@@ -183,7 +183,7 @@ internal fun readRowValues(json: JSONObject?): Map<String, RowValue> {
         val rawText = entry.opt("text") as? String ?: continue
         val rawTone = entry.opt("tone") as? String
         val tone = if (rawTone in ROW_TONES) rawTone!! else "value"
-        result[key] = RowValue(rawText, tone)
+        result[key] = RowValue(rawText, tone, entry.opt("chipText") as? String)
     }
     return result
 }
@@ -359,6 +359,8 @@ internal fun schedulePicker(open: String?): String = if (open == null) SCHEDULE_
 
 internal fun scheduleOpenField(picker: String): String? = picker.removePrefix("$SCHEDULE_SHEET:").takeIf { it in SCHEDULE_FIELDS }
 
+
+internal fun chipValue(value: RowValue): RowValue = value.copy(text = value.chipText ?: value.text)
 
 internal fun dateChipText(template: String, date: String): String = template.replace("{{date}}", date)
 
@@ -1172,7 +1174,7 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
     val scheduled = scheduledFields(scheduling) { editorRowValue(editor, it) }
     if (scheduling.isNotEmpty()) FlowRow(Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("task-chips-schedule"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (id in scheduled) {
-            val value = editorRowValue(editor, id)
+            val value = chipValue(editorRowValue(editor, id))
             val overdue = value.tone == "danger"
             val template = DATE_CHIP_LABELS[id]
             val shown = if (template == null) value.text else dateChipText(t(template), value.text)
