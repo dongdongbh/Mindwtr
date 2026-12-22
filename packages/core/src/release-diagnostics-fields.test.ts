@@ -111,7 +111,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'adopted', 'refused',
 
-    'requested', 'rearmed', 'skipped', 'failed', 'bootEnabled', 'exactAllowed',
+    'requested', 'rearmed', 'skipped', 'failed', 'bootEnabled', 'exactAllowed', 'kept',
 
     'rendererRun', 'navigationSequence', 'previousView', 'nextView', 'actualView',
     'taskCountBucket', 'projectCountBucket', 'trashCountBucket', 'historyCountBucket',

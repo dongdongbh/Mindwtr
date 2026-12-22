@@ -573,6 +573,58 @@ describe('native host contract: reminders', () => {
         expect(later.cancel.every((entry) => entry.reason === 'expired')).toBe(true);
     });
 
+    it('keeps an Android alarm that has not fired past its time, remakes it at its time after a restart, and expires it once it fired', async () => {
+        freezeClock();
+        await seed();
+        const host = await openHost('android');
+        const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+        const rent = first.schedule.find((alarm) => alarm.key === 'task:t-rent')!;
+        const heldRent = JSON.parse(first.alarms)['task:t-rent'];
+
+        vi.setSystemTime(new Date('2026-09-28T11:00:05.000Z'));
+        const waiting = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, fired: [], shown: [] }));
+        expect(waiting.cancel.filter((entry) => entry.key === rent.key)).toEqual([]);
+        expect(waiting.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(waiting.alarms)[rent.key]).toEqual(heldRent);
+        expect(waiting.topUpDelayMs).toBeGreaterThan(5_000);
+
+        const restart = value(await host.planReminderAlarms({ storedAlarms: waiting.alarms, storedState: waiting.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(restart.cancel.filter((entry) => entry.key === rent.key)).toEqual([]);
+        expect(restart.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([rent]);
+        expect(JSON.parse(restart.alarms)[rent.key]).toEqual(heldRent);
+        expect(JSON.parse(restart.writeAhead!)[rent.key]).toMatchObject({ id: rent.id, pending: true });
+
+        vi.setSystemTime(new Date('2026-09-28T11:09:00.000Z'));
+        const delivered = value(await host.planReminderAlarms({ storedAlarms: restart.alarms, storedState: restart.state, permissionGranted: true, fired: [rent.id], shown: [rent.id] }));
+        expect(delivered.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'expired' });
+        expect(delivered.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(delivered.state)[rent.key]).toMatchObject({ kind: 'delivered', id: rent.id, firedAtMs: rent.fireAtMs });
+
+        await useTaskStore.getState().updateTask('t-rent', { status: 'done' });
+        await flushPendingSave();
+        const done = value(await host.planReminderAlarms({ storedAlarms: waiting.alarms, storedState: waiting.state, permissionGranted: true, remake: 'all', fired: [], shown: [] }));
+        expect(done.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'withdrawn' });
+        expect(done.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+        expect(JSON.parse(done.alarms)[rent.key]).toBeUndefined();
+    });
+
+    it('expires an Android alarm that never fired a day after its time, and an iOS one at once', async () => {
+        freezeClock();
+        await seed();
+        for (const platform of ['android', 'ios'] as const) {
+            vi.setSystemTime(new Date(NOW));
+            const host = await openHost(platform);
+            const first = value(await host.planReminderAlarms({ storedAlarms: null, permissionGranted: true, fired: [], shown: [] }));
+            const rent = first.schedule.find((alarm) => alarm.key === 'task:t-rent')!;
+            vi.setSystemTime(new Date(platform === 'android' ? '2026-09-29T11:00:01.000Z' : '2026-09-28T11:00:05.000Z'));
+            for (const remake of [{}, { remake: 'all' as const }]) {
+                const later = value(await host.planReminderAlarms({ storedAlarms: first.alarms, storedState: first.state, permissionGranted: true, fired: [], shown: [], ...remake }));
+                expect(later.cancel).toContainEqual({ key: rent.key, id: rent.id, reason: 'expired' });
+                expect(later.schedule.filter((alarm) => alarm.key === rent.key)).toEqual([]);
+            }
+        }
+    });
+
     it('remembers a reminder that fired after its alarm expires, and withdraws what it delivered when its task is done later', async () => {
         freezeClock();
         await seed();

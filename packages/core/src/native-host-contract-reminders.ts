@@ -31,7 +31,7 @@ import { createNativeRequestReceipts, runStoreWrite, settleWrite } from './nativ
 import { exact, record } from './native-host-contract-project-shared';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { useTaskStore } from './store';
-import { getDigestSchedule } from './schedule-utils';
+import { buildReminderSchedule, getDigestSchedule, type ReminderScheduleRequest } from './schedule-utils';
 import { isTaskReminderSelectionCurrent, shouldSendTaskReminders } from './task-reminder-policy';
 import type { NotificationSettings, Project, Task } from './types';
 
@@ -151,7 +151,7 @@ const writeNativeAlarmMap = (map: ReadonlyMap<string, ReminderAlarmEntry>): stri
 export const NATIVE_REMINDER_STATE_STORAGE_KEY = 'mindwtr:native:reminders:v1';
 const DELIVERED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
-const SNOOZE_LATE_LIMIT_MS = 24 * 60 * 60 * 1000;
+const ONE_SHOT_LATE_LIMIT_MS = 24 * 60 * 60 * 1000;
 
 
 type DeliveredReminder = { kind: 'delivered'; id: number; signature?: string; firedAtMs: number };
@@ -180,6 +180,16 @@ const readNativeReminderState = (raw: string | null | undefined): NativeReminder
 };
 
 const writeNativeReminderState = (state: NativeReminderState): string => JSON.stringify(Object.fromEntries(state));
+
+const undeliveredLateAlarms = ({ plan, held, delivered, nowMs }: {
+    plan: ReminderAlarmPlan; held: ReadonlyMap<string, ReminderAlarmEntry>; delivered: (id: number) => boolean; nowMs: number;
+}) => plan.cancel.flatMap((key) => {
+    const entry = held.get(key);
+    const dueAtMs = signedFireAtMs(entry?.signature);
+    if (!entry || delivered(entry.id) || dueAtMs === null || dueAtMs > nowMs || nowMs - dueAtMs > ONE_SHOT_LATE_LIMIT_MS
+        || !(key.startsWith('task:') || key.startsWith('project:')) || getReminderAlarmCancelReason(plan, key) !== 'expired') return [];
+    return [{ key, entry, dueAtMs }];
+});
 
 const snoozeAlarm = (key: string, entry: SnoozeReminder): NativeReminderAlarm => (
     { key, id: entry.id, fireAtMs: entry.fireAtMs, repeat: 'once', details: entry.details, replacing: null }
@@ -338,7 +348,7 @@ export function createReminderMethods(deps: ReminderDeps) {
             const stillShown = (id: number, sinceMs: number) => (shown ? shown.has(id) : nowMs - sinceMs <= DELIVERED_RETENTION_MS);
             for (const [key, entry] of storedState) {
                 if (entry.kind === 'snooze') {
-                    const late = entry.fireAtMs < nowMs - SNOOZE_LATE_LIMIT_MS;
+                    const late = entry.fireAtMs < nowMs - ONE_SHOT_LATE_LIMIT_MS;
                     if (plan.mode === 'revoked' || isReminderOwnerGone(snoozedKey(entry), owners.tasks, owners.projects)
                         || isSnoozedTaskSkipped(entry, owners.tasks, state.settings)) {
                         withdrawnDelivered.push({ key, id: entry.id, reason: 'withdrawn' });
@@ -391,7 +401,29 @@ export function createReminderMethods(deps: ReminderDeps) {
                 next.set(key, { id, signature: request.signature });
                 writeAhead.set(key, { id, signature: heldEntry ? heldEntry.signature : request.signature, pending: true });
             }
+            const awaitingDelivery = deps.reminderPlatform === 'android' && input.fired !== undefined && plan.mode === 'active'
+                ? undeliveredLateAlarms({ plan, held, delivered: (id) => fired.has(id) || shown?.has(id) === true, nowMs }) : [];
+            const windows = new Map<number, ReminderScheduleRequest[]>();
+            const requestsAt = (dueAtMs: number) => windows.get(dueAtMs) ?? windows.set(dueAtMs, buildReminderSchedule({
+                settings: state.settings, tasks: state.tasks, projects: state.projects, translations,
+                now: new Date(dueAtMs - 1), deliveryWindowTo: new Date(dueAtMs),
+            }).requests).get(dueAtMs)!;
+            const awaiting = new Set<string>();
+            let rearmed = 0;
+            for (const { key, entry, dueAtMs } of awaitingDelivery) {
+                if (entry.pending) {
+                    const request = requestsAt(dueAtMs).find((candidate) => candidate.key === key && !candidate.repeatInterval);
+                    if (!request) continue;
+                    schedule.push({ key, id: entry.id, fireAtMs: dueAtMs, repeat: 'once', details: buildReminderAlarmDetails(key, request), replacing: null });
+                    rearmed += 1;
+                }
+                awaiting.add(key);
+                next.set(key, { id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}) });
+            }
+            if (awaiting.size > 0) logInfo('Native Android reminder kept until its late alarm fires', { scope: 'notifications', force: true,
+                context: { releaseCheck: 'v1.4.1/android-late-reminder-kept', kept: awaiting.size, rearmed } });
             const cancel = plan.cancel.flatMap((key) => {
+                if (awaiting.has(key)) return [];
                 const entry = held.get(key);
                 next.delete(key);
                 if (!entry) return [];

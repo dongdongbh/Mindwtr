@@ -189,6 +189,17 @@ class ReminderPlanTest {
         assertEquals(setOf(5, 7, 8), ledger(disk).ids())
     }
 
+    @Test fun aLateAlarmMadeAgainAfterItFiredNeverShowsTwice() {
+        val disk = mutableMapOf<Int, String>()
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(5 to 1_000L))
+        assertEquals(true, ledger(disk).deliver(5, 1_000, "once", 61_000))
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(5 to 1_000L))
+        assertEquals(false, ledger(disk).deliver(5, 1_000, "once", 62_000))
+        assertEquals(listOf(5), ledger(disk).fired())
+        ledger(disk).record(cancelled = emptyList(), armed = listOf(5 to 2_000L))
+        assertEquals(true, ledger(disk).deliver(5, 2_000, "once", 2_001))
+    }
+
     @Test fun aOneShotMoreThanADayLateShowsNothingAsReactNativesLibraryDiscardsIt() {
         val disk = mutableMapOf<Int, String>()
         val day = 24 * 3_600_000L

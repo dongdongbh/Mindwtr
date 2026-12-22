@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: task reminders now show when Mindwtr may not set exact alarms (Settings › Apps › Mindwtr › Alarms & reminders is off), which is the default for new installs on Android 14 and later. Before, such a reminder never appeared: the app cancelled its alarm a few seconds after the reminder time, before Android delivered it. Without exact alarms, Android may still show a reminder late: a few minutes for a reminder set shortly before, up to about an hour for one set well ahead. Allow Alarms & reminders to get reminders on time. A reminder due while the phone was off now shows after it starts again, if it is less than a day late.
 - Android: in the task editor, contexts and tags now show as chips under the title. Tap + (or "Add contexts or tags" when a task has none) to search, pick or type them in one sheet, and tap the × on a chip there to remove it. A time estimate, energy or priority that is set shows as a chip too; tap it to change the value. Fields that are not set stay under More fields (#1562).
 - Android 14 and older: the app now fills the whole screen, with its colors behind the status bar and, on Android 8 and later, behind the navigation bar too, as it already did on Android 15 and later.
 - Android: the app takes less space. The APK from GitHub is about 21 MB instead of 33 MB, because the build now removes unused code and optimizes the rest.
