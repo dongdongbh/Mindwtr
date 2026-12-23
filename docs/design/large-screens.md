@@ -47,7 +47,10 @@ The app measures the window, never the device model or the orientation. "Content
 - The list marks the open task with a selected background, and says "selected" to a screen reader.
 - Tapping another row changes the detail pane. The list keeps its scroll position.
 - **Unsaved edits are never lost.** Before the app opens another task, or runs a list action on the open task, it saves the open draft. If the save is refused, the open task stays with its error and nothing else happens.
-- Close still offers Save, Discard and Cancel, as on a phone.
+- **Save keeps the task open while it sits beside a list.** Save and "Try again" write the draft, and the task stays in the detail pane with no unsaved edits. Close, Escape and Back close it. Where the task covers the screen, and on phones, Save still closes the task.
+- Close still offers Save, Discard and Cancel, as on a phone. Save in that dialog saves and then closes the task.
+- **A list action is never dropped.** If the user taps something else while the draft is being saved, the list action runs first, and then the newest tap. A newer tap still replaces an older row or screen that waits.
+- After a sync changes the open task, the detail pane reads it again if it has no unsaved edits.
 - After a list action changes the open task, the detail pane reads it again. If the action removed the task, the pane shows the placeholder.
 - **Going to another screen** (another navigation entry, another project, or Back out of a project) saves the open draft, closes the task, and then goes there. If the save is refused, the app stays on the current screen with the task and its error. Filters, sorting, folding a section, and capture do not close the task.
 - **Links, widgets and notifications** follow the save-first rule while the task sits beside a list. While the task covers the list, today's phone behavior stays: the draft stays open and the incoming item waits.

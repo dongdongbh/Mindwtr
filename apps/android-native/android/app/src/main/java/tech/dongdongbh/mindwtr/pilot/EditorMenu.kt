@@ -96,6 +96,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     private var afterSave: Triple<String, String, String?>? = null
 
+    val actsAfterSave: Boolean get() = afterSave != null
+
     internal fun choose(action: EditorMenuAction, context: Context) {
         open = false
         val editor = shell.editor ?: return
@@ -199,7 +201,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     private fun save(editor: TaskEditor) = editorActionSave(editor)
 
     fun deleteRow(taskId: String, taskRevision: String): Unit =
-        shell.settleOpenTask(taskId) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }
+        shell.settleOpenTask(taskId, SettleGoal.Act) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }
 
     private fun send(taskId: String, taskRevision: String, kind: JSONObject) {
         val requestId = UUID.randomUUID().toString()

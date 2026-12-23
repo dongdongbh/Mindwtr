@@ -3,7 +3,7 @@ package tech.dongdongbh.mindwtr.pilot
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal enum class SettleGoal { Keep, Close }
+internal enum class SettleGoal { Act, Keep, Close }
 
 internal data class OpenDraft(val session: String, val unsaved: Boolean, val blocked: Boolean)
 
@@ -15,19 +15,27 @@ internal class PaneSettle(
     private val whenIdle: (() -> Unit) -> Unit,
     private val log: (SettleGoal, String) -> Unit,
 ) {
-    private class Waiting(val session: String, val goal: SettleGoal, val refused: () -> Unit, val then: () -> Unit)
+    private class Step(val goal: SettleGoal, val refused: () -> Unit, val then: () -> Unit)
+
+    private class Waiting(val session: String, val acts: List<Step>, val next: Step?) {
+        val steps: List<Step> get() = acts + listOfNotNull(next)
+        val goal: SettleGoal get() = steps.first().goal
+
+        fun plus(step: Step) = if (step.goal == SettleGoal.Act) Waiting(session, acts + step, next) else Waiting(session, acts, step)
+    }
 
     private var waiting: Waiting? = null
     private var refusedSession: String? = null
 
     fun request(goal: SettleGoal, refused: () -> Unit = {}, then: () -> Unit) {
         val open = draft() ?: return then()
+        val step = Step(goal, refused, then)
         val saving = waiting?.takeIf { it.session == open.session }
         when {
             open.blocked -> refused()
             saving != null -> {
-                waiting = Waiting(open.session, goal, refused, then)
-                saving.refused()
+                waiting = saving.plus(step)
+                if (goal != SettleGoal.Act) saving.next?.refused?.invoke()
             }
             !open.unsaved -> {
                 if (goal == SettleGoal.Close) close()
@@ -35,20 +43,24 @@ internal class PaneSettle(
             }
             busy() -> whenIdle { request(goal, refused, then) }
             else -> {
-                waiting = Waiting(open.session, goal, refused, then)
+                waiting = Waiting(open.session, emptyList(), null).plus(step)
                 save()
             }
         }
     }
 
-    fun keeps(session: String?): Boolean = waiting?.let { it.session == session && it.goal == SettleGoal.Keep } == true
+    fun keeps(session: String?, unasked: Boolean = false): Boolean =
+        waiting?.takeIf { it.session == session }?.let { it.goal != SettleGoal.Close } ?: unasked
 
     fun saved(session: String?): (() -> Unit)? {
         refusedSession = null
         val done = waiting?.takeIf { it.session == session } ?: return null
         waiting = null
         log(done.goal, "saved")
-        return { whenIdle(done.then) }
+        return {
+            done.acts.forEach { whenIdle(it.then) }
+            done.next?.let { next -> whenIdle { request(next.goal, next.refused, next.then) } }
+        }
     }
 
     fun refused(session: String?) {
@@ -56,14 +68,14 @@ internal class PaneSettle(
         waiting = null
         refusedSession = session
         log(stopped.goal, "refused")
-        stopped.refused()
+        stopped.steps.forEach { it.refused() }
     }
 
     fun closed() {
         val dropped = waiting
         waiting = null
         refusedSession = null
-        dropped?.refused?.invoke()
+        dropped?.steps?.forEach { it.refused() }
     }
 
     fun wasRefused(session: String?): Boolean = session != null && refusedSession == session

@@ -938,7 +938,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             AlertButton(t("common.save"), "default") {
                 val link = linkAfterLeave?.let(::JSONObject)
                 stay()
-                if (link != null) saveEditorThenOpening(link) else saveEditor()
+                if (link != null) saveEditorThenOpening(link) else saveAndLeave()
             },
         ), onDismiss = stay)
     }

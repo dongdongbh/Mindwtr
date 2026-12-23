@@ -92,6 +92,8 @@ private val FEED_LISTS = mapOf("calendar" to "calendar", "weeklyReview" to "week
 internal val UPDATE_REFUSALS = listOf("STALE_REVISION", "INVALID_INPUT", "TASK_NOT_FOUND")
 
 
+private const val REREAD_COVERED_MS = 1_000L
+
 private val STALE_SHOWN = setOf("saveDraft", "update", "calendarCreate", "manageEditor", "completeUndo", "inboxDecisionUndo", "taskCompletedAt")
 
 private val REFUSABLE = setOf("complete", "completeUndo", "inboxDecisionUndo", "update", "saveDraft", "resetChecklist", "saveSearch", "inboxCommit", "inboxSkip", "capture", "captureLines", "capturePicker") + MENU_KINDS + CAPTURE_MODAL_KINDS + ATTACHMENT_KINDS + EDITOR_MENU_KINDS + PROJECT_DETAIL_KINDS
@@ -488,7 +490,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             try {
                 val outcome = archiveRetentionRun({ runtime.awaitQuiet(askedAt) { !active } }, { active }, { editor != null }, { openProjectId != null },
                     { busy }) { runtime.archiveRetention(it).optString("outcome") }
-                if (outcome == "purged") ui { menu.whenIdle { if (writable) refreshAll() } }
+                if (outcome == "purged") ui { menu.whenIdle { if (writable) { refreshAll(); rereadTaskBeside() } } }
             } catch (failure: Throwable) {
                 Log.w(CoreHost.TAG, "Native Android archive retention failed ${failureForLog(failure)}")
             } finally {
@@ -510,6 +512,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     override fun onCleared() {
         ProcessCoreHost.unlistenSync(syncListener)
+        main.removeCallbacks(rereadWhenUncovered)
         entries.close()
         routeWrites.shutdown()
         prompts.shutdown()
@@ -1176,7 +1179,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         val current = editor ?: return
         if (current.waiting || editsPending) { saveQueued = true; return }
         if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) {
-            val kept = paneSettle.keeps(current.session)
+            val kept = staysAfterSave(current)
             val next = paneSettle.saved(current.session)
             if (!kept) closeEditor()
             linkAfterSave(current, current, previewCompletion = false)?.let(::followTaskTarget)
@@ -1191,6 +1194,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         sendDraft(action)
     }
 
+
+    private fun staysAfterSave(open: TaskEditor): Boolean = paneSettle.keeps(open.session,
+        unasked = taskBeside && open.followAfterSave == null && open.previewCompletionSeq == null && !editorMenu.actsAfterSave)
+
+    fun saveAndLeave() = if (taskBeside) leaveTask {} else saveEditor()
 
     fun saveEditorThenOpening(link: JSONObject) {
         editor?.let { keepEditor(it.savingThenOpening(link)) }
@@ -1221,7 +1229,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 throw failure
             }
             acknowledged(action)
-            val fresh = if (paneSettle.keeps(owner?.session)) runCatching { readEditor(runtime, action.id) }.getOrNull() else null
+            val fresh = if (owner != null && staysAfterSave(owner)) runCatching { readEditor(runtime, action.id) }.getOrNull() else null
             if (action.attachments.isNotEmpty()) attachments.settleSaved(runtime, action.id, JSONObject(action.attachments))
             if (previewCompletion) {
                 if (action.patch["completedAt"] != null) {
@@ -1231,7 +1239,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
             }
             ui {
-                val kept = editor?.takeIf { fresh != null && it.session == owner?.session }
+                val kept = editor?.takeIf { fresh != null && it.session == owner?.session && staysAfterSave(it) }
                 if (kept != null) {
                     runtime.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh!!.taskRevision)
                     val next = paneSettle.saved(kept.session)
@@ -1262,11 +1270,19 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (taskView != null) menu.whenIdle { readTaskView() }
     }
 
+    private val rereadWhenUncovered = Runnable { rereadTaskBeside() }
+
     private fun rereadTaskBeside() {
         val open = editor?.takeIf { taskBeside && !it.dirty && !editsPending } ?: return
         if (busy) return menu.whenIdle(::rereadTaskBeside)
-        background(emptyList(), { runtime -> runCatching { readEditor(runtime, open.id) } }) { reply, _ ->
+        if (!editorClean) {
+            main.removeCallbacks(rereadWhenUncovered)
+            main.postDelayed(rereadWhenUncovered, REREAD_COVERED_MS)
+            return
+        }
+        background(emptyList(), { runtime -> runCatching { readEditor(runtime, open.id) } }) { reply, mine ->
             val current = editor?.takeIf { it.session == open.session && !it.dirty && !editsPending } ?: return@background
+            if (busy || mine <= commandAt || !editorClean) return@background rereadTaskBeside()
             reply.onSuccess { if (it.taskRevision != current.model.taskRevision || it.readOnly != current.readOnly) renewEditor(current, it) }
                 .onFailure { if (it.message?.startsWith("TASK_NOT_FOUND") == true) closeEditor() }
         }
@@ -1581,10 +1597,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    fun openDates(task: TaskRow): Unit = settleOpenTask(task.id) { readDates(task) }
+    fun openDates(task: TaskRow): Unit = settleOpenTask(task.id, SettleGoal.Keep) { readDates(task) }
 
-    internal fun settleOpenTask(taskId: String, refused: () -> Unit = {}, then: () -> Unit): Unit =
-        if (editor?.id == taskId) paneSettle.request(SettleGoal.Keep, refused, then) else then()
+    internal fun settleOpenTask(taskId: String, goal: SettleGoal, refused: () -> Unit = {}, then: () -> Unit): Unit =
+        if (editor?.id == taskId) paneSettle.request(goal, refused, then) else then()
 
     private fun readDates(task: TaskRow) {
         datesFor = task.id
@@ -1634,7 +1650,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private val rowChecklistEdits = RowChecklistEdits(
         schedule = { key, delay, run -> main.postAtTime(run, key.intern(), android.os.SystemClock.uptimeMillis() + delay) },
         cancel = { key -> main.removeCallbacksAndMessages(key.intern()) },
-        send = { taskId, payload -> menu.whenIdle { settleOpenTask(taskId, { rowChecklistSettled(taskId, RowChecklistOutcome.Dropped) }) {
+        send = { taskId, payload -> menu.whenIdle { settleOpenTask(taskId, SettleGoal.Act, { rowChecklistSettled(taskId, RowChecklistOutcome.Dropped) }) {
             payload()?.let { menu.command("taskRowChecklistEdit", it) }
         } } },
         changed = { rowChecklistVersion += 1 },
@@ -2548,6 +2564,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             background(Part.entries, { runtime -> applySyncedChoices(runtime, prefs); read(runtime, at) }, apply = ::showLists)
             menu.refresh()
             if (search != null) readSearch()
+            rereadTaskBeside()
             return
         }
 
@@ -2761,7 +2778,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (busy || runtime == null || (failedAction != null && failedAction != action)) return false
         val open = editor
         if (action != null && failedAction == null && open != null && (open.dirty || editsPending) && action.touches(open.id, open.text("projectId"))) {
-            paneSettle.request(SettleGoal.Keep, { finished?.invoke() }) { if (!tryPerform(action, finished, work)) finished?.invoke() }
+            paneSettle.request(SettleGoal.Act, { finished?.invoke() }) { if (!tryPerform(action, finished, work)) finished?.invoke() }
             return true
         }
         busy = true

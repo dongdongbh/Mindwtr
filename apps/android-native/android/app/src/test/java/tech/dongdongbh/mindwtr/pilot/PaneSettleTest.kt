@@ -21,8 +21,9 @@ class PaneSettleTest {
     private fun drain() { while (idle.isNotEmpty()) idle.removeFirst()() }
 
     private fun finishSave() {
+        val kept = settle.keeps("first")
         val next = settle.saved("first")
-        draft = draft?.copy(unsaved = false)
+        draft = draft?.copy(unsaved = false)?.takeIf { kept }
         next?.invoke()
         drain()
     }
@@ -71,6 +72,15 @@ class PaneSettleTest {
         assertFalse(settle.wasRefused("first"))
     }
 
+    @Test fun aPlainSaveFollowsTheWindowAndAWaitingStepDecidesOtherwise() {
+        assertTrue(settle.keeps("first", unasked = true))
+        assertFalse(settle.keeps("first", unasked = false))
+        open("inbox", SettleGoal.Close)
+        assertFalse(settle.keeps("first", unasked = true))
+        open("second")
+        assertTrue(settle.keeps("first", unasked = false))
+    }
+
     @Test fun aRefusalWithNothingWaitingIsNotRemembered() {
         settle.refused("first")
         assertFalse(settle.wasRefused("first"))
@@ -103,12 +113,60 @@ class PaneSettleTest {
         assertEquals(listOf("stay second", "Keep saved", "open third"), events)
     }
 
-    @Test fun discardingTheTaskDropsTheWaitingStep() {
+    @Test fun aListActionRunsBeforeTheRowThatWasTappedDuringItsSave() {
+        open("star", SettleGoal.Act)
+        open("second")
+        assertTrue(settle.keeps("first"))
+        finishSave()
+        assertEquals(1, saves)
+        assertEquals(listOf("Act saved", "open star", "open second"), events)
+    }
+
+    @Test fun theRowWaitsUntilTheListActionHasEnded() {
+        open("star", SettleGoal.Act)
+        open("second")
+        val next = settle.saved("first")
+        draft = draft?.copy(unsaved = false)
+        next?.invoke()
+        idle.removeFirst()()
+        assertEquals(listOf("Act saved", "open star"), events)
+        drain()
+        assertEquals(listOf("Act saved", "open star", "open second"), events)
+    }
+
+    @Test fun aListActionKeepsTheTaskUntilItRanEvenWhenTheUserLeaves() {
+        open("star", SettleGoal.Act)
+        open("inbox", SettleGoal.Close)
+        assertTrue(settle.keeps("first"))
+        finishSave()
+        assertEquals(listOf("Act saved", "open star", "closed", "open inbox"), events)
+    }
+
+    @Test fun everyListActionRunsAndOnlyTheLastRowOpens() {
+        open("second")
+        open("star", SettleGoal.Act)
+        open("third")
+        open("delete", SettleGoal.Act)
+        finishSave()
+        assertEquals(listOf("stay second", "Act saved", "open star", "open delete", "open third"), events)
+    }
+
+    @Test fun aRefusedSaveStopsTheListActionAndTheRow() {
+        open("star", SettleGoal.Act)
+        open("second")
+        settle.refused("first")
+        drain()
+        assertEquals(listOf("Act refused", "stay star", "stay second"), events)
+        assertTrue(settle.wasRefused("first"))
+    }
+
+    @Test fun discardingTheTaskDropsEveryWaitingStep() {
+        open("star", SettleGoal.Act)
         open("second")
         draft = null
         settle.closed()
         assertNull(settle.saved("first"))
-        assertEquals(listOf("stay second"), events)
+        assertEquals(listOf("stay star", "stay second"), events)
     }
 
     @Test fun aSaveOfAnotherSessionDoesNotRunTheWaitingStep() {
