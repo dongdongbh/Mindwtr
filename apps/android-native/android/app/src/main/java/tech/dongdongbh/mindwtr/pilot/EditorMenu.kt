@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,7 +47,6 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import org.json.JSONArray
 import org.json.JSONObject
-import tech.dongdongbh.mindwtr.pilot.core.CoreHost
 import java.util.UUID
 
 
@@ -188,7 +186,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
                 shell.ui { use(revision) }
             } },
             send = { revision ->
-                Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=${action.kind}")
+                shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
                 dispatch(id, revision, action.kind, action.title)
             })
     }

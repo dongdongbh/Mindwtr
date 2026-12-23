@@ -191,8 +191,8 @@ class PomodoroModel(private val shell: InboxViewModel) {
 
     private fun stale(failure: Exception, action: String?, userAction: Boolean, answer: Boolean, attempt: Int): PomodoroStale {
         val outcome = pomodoroStale(failure.message, answer, attempt) ?: throw failure
-        Log.i(CoreHost.TAG, "Native Android Pomodoro stale transition retried releaseCheck=v1.4.1/pomodoro-stale-retry " +
-            "action=${action ?: "read"} source=${if (userAction) "user" else "auto"} attempt=${attempt + 1} outcome=${outcome.name.lowercase()}")
+        shell.logLine("Native Android Pomodoro stale transition retried releaseCheck=v1.4.1/pomodoro-stale-retry",
+            "action" to (action ?: "read"), "source" to (if (userAction) "user" else "auto"), "attempt" to attempt + 1, "outcome" to outcome.name.lowercase())
         return outcome
     }
 

@@ -1436,7 +1436,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     closeEditor(settle = false)
                     next?.invoke()
                     link?.let { target -> menu.whenIdle {
-                        Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=link")
+                        this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
                         followTaskTarget(target)
                     } }
                 }

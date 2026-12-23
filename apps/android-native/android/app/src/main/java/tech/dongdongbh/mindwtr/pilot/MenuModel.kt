@@ -1665,7 +1665,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
                     if (dialog?.optString("kind") == "contextsSave") { openDialog("filters"); reload() }
                     Log.i(CoreHost.TAG, "Native Context filter saved releaseCheck=v1.3.8/context-filter-save outcome=confirmed")
                 } else focusControls.done(action, reply).also {
-                    if (action.kind == "focusSort") Log.i(CoreHost.TAG, "Native Android Focus sort saved releaseCheck=v1.4.1/native-focus-sort outcome=confirmed")
+                    if (action.kind == "focusSort") shell.logLine("Native Android Focus sort saved releaseCheck=v1.4.1/native-focus-sort", "outcome" to "confirmed")
                 }
             }
             in SETTINGS_KINDS -> settings.done(action, reply)
