@@ -31,7 +31,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,6 +77,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -443,7 +447,9 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     var snap by rememberSaveable(dayKey) { mutableStateOf(collapsed) }
     val text = view.getJSONObject("text")
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    Box(Modifier.fillMaxSize().then(if (LocalPaneFrame.current != null) Modifier.imePadding() else Modifier)) {
+    var roomBelow by remember { mutableIntStateOf(0) }
+    val underKeyboard = with(density) { (WindowInsets.ime.getBottom(density) - roomBelow).coerceAtLeast(0).toDp() }
+    Box(Modifier.fillMaxSize().onPlaced { roomBelow = it.findRootCoordinates().size.height - it.boundsInRoot().bottom.roundToInt() }.padding(bottom = underKeyboard)) {
 
         Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * snap).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
             .pointerInput(Unit) { detectTapGestures { } }) {
