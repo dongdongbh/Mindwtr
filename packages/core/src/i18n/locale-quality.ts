@@ -317,6 +317,17 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'os.reminderIntent.standardList',
         'os.widget.compact',
         'people.notePlaceholder',
+        'projects.actionsLabel',
+        'projects.projectTypeLabel',
+        'taskEdit.repeatReminderMinutesShort',
+        'projects.colorOrange',
+        'projects.colorCyan',
+        'projects.colorIndigo',
+        'projects.colorRose',
+        'settings.archiveRetentionSection',
+        'settings.localApiPort',
+        'settings.taskEditorSection',
+        'settings.emailCapturePort',
     ],
     hu: [
 

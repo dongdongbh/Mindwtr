@@ -4,6 +4,12 @@
     "Break" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přestávka"
+          }
+        },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
@@ -26,6 +32,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "استراحت"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause"
           }
         },
         "hu" : {
@@ -68,6 +80,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Перерва"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giải lao"
           }
         },
         "zh-Hans" : {
@@ -3960,6 +3978,12 @@
             "value" : "بازنشانی"
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser"
+          }
+        },
         "hu" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5054,6 +5078,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "شروع"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
           }
         },
         "hu" : {
@@ -6694,6 +6724,12 @@
             "value" : "Focus"
           }
         },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fokus"
+          }
+        },
         "da" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6716,6 +6752,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "تمرکز"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concentration"
           }
         },
         "hu" : {
@@ -6758,6 +6800,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Фокус"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tập trung"
           }
         },
         "zh-Hans" : {
