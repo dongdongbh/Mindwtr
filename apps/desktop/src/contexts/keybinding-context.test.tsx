@@ -297,6 +297,9 @@ const ProjectAndTaskScopes = ({
                     Project 1
                     <button type="button" data-project-selection-ignore="true">Drag</button>
                 </div>
+                <ul>
+                    <li><button type="button" data-project-selection-ignore="true">Listed task</button></li>
+                </ul>
             </div>
             <button type="button" data-sidebar-section-toggle>More</button>
             </nav>
@@ -1298,13 +1301,16 @@ describe('KeybindingProvider (vim)', () => {
             </LanguageProvider>
         );
 
-        const dragHandle = document.querySelector('[data-project-selection-ignore="true"]') as HTMLButtonElement;
-        dragHandle.focus();
-        ['ArrowDown', 'j', ' ', 'e'].forEach((key) => fireEvent.keyDown(dragHandle, { key }));
+        const controls = document.querySelectorAll<HTMLElement>('[data-project-selection-ignore="true"]');
+        expect(controls).toHaveLength(2);
+        for (const control of controls) {
+            control.focus();
+            ['ArrowDown', 'j', ' ', 'e'].forEach((key) => fireEvent.keyDown(control, { key }));
 
-        expect(projectSpies.selectNext).not.toHaveBeenCalled();
-        expect(taskSpies.editSelected).not.toHaveBeenCalled();
-        expect(document.activeElement).toBe(dragHandle);
+            expect(projectSpies.selectNext).not.toHaveBeenCalled();
+            expect(taskSpies.editSelected).not.toHaveBeenCalled();
+            expect(document.activeElement).toBe(control);
+        }
     });
 
     it('ArrowRight focuses the selected task title, not the list container (#890)', () => {

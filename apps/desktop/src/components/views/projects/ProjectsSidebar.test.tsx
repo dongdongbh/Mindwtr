@@ -518,6 +518,91 @@ describe('ProjectsSidebar', () => {
         useTaskStore.setState({ _allSections: [] });
     });
 
+    const renderExpandableRow = (project: Partial<Project> = {}) => {
+        const tasks = { a: [buildTask('one', 'First', 'next', 'a'), buildTask('two', 'Second', 'next', 'a')] };
+        const select = vi.fn();
+        const activate = vi.fn();
+        renderSidebarWithSpy(select, [{ ...buildProject('a', 'Alpha', 0), ...project }, buildProject('b', 'Beta', 1)],
+            buildProjectTaskSummaryById(tasks), activate, {}, new Map(Object.entries(tasks)));
+        const row = document.querySelector('[data-project-id="a"]') as HTMLElement;
+        const toggle = screen.getByRole('button', { name: 'Alpha (2)' });
+        return { row, toggle, select, activate };
+    };
+
+    it('keeps the name of a project row when its tasks are listed', () => {
+        const { row, toggle } = renderExpandableRow();
+        expect(row).toHaveAccessibleName('Alpha 2');
+
+        fireEvent.click(toggle);
+
+        expect(screen.getByRole('button', { name: 'First' })).toBeInTheDocument();
+        expect(row).toHaveAccessibleName('Alpha 2');
+        expect(row).not.toContainElement(screen.getByRole('list'));
+    });
+
+    it('moves with Tab from a project row through its controls and listed tasks to the next row', async () => {
+        const user = userEvent.setup();
+        const { row, toggle } = renderExpandableRow();
+        fireEvent.click(toggle);
+        row.focus();
+        for (const name of ['taskEdit.dragChecklistItem', 'Add to focus', 'Alpha (2)', 'First', 'Second']) {
+            await user.tab();
+            expect(document.activeElement).toHaveAccessibleName(name);
+        }
+        await user.tab();
+        expect(document.querySelector('[data-project-id="b"]')).toHaveFocus();
+    });
+
+    it('opens the project menu from a listed task and returns focus to the row', async () => {
+        const { row, toggle } = renderExpandableRow();
+        fireEvent.click(toggle);
+
+        fireEvent.contextMenu(screen.getByRole('button', { name: 'First' }));
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+        await waitFor(() => expect(row).toHaveFocus());
+    });
+
+    it('selects and focuses the project from the space around its listed tasks', () => {
+        const { row, toggle, select, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const list = screen.getByRole('list');
+
+        fireEvent.mouseDown(list, { button: 0 });
+        fireEvent.click(list);
+
+        expect(row).toHaveFocus();
+        expect(select).toHaveBeenCalledWith('a');
+        expect(activate).toHaveBeenCalledWith('a');
+    });
+
+    it('moves focus to the row from the space around its listed tasks while a text field is being edited', async () => {
+        const { row, toggle, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const field = document.body.appendChild(document.createElement('input'));
+        field.focus();
+
+        await userEvent.setup().click(screen.getByRole('list'));
+
+        expect(row).toHaveFocus();
+        await waitFor(() => expect(activate).toHaveBeenCalledWith('a'));
+        field.remove();
+    });
+
+    it('does not select the project on mouse down or key press on a listed task', () => {
+        const { toggle, select, activate } = renderExpandableRow();
+        fireEvent.click(toggle);
+        const task = screen.getByRole('button', { name: 'First' });
+
+        fireEvent.mouseDown(task, { button: 0 });
+        task.focus();
+        fireEvent.keyDown(task, { key: 'Enter' });
+
+        expect(select).not.toHaveBeenCalled();
+        expect(activate).not.toHaveBeenCalled();
+    });
+
     it('opens a listed task in its project (#1116)', () => {
         const tasks = { a: [buildTask('one', 'First', 'next', 'a')] };
         const select = vi.fn();

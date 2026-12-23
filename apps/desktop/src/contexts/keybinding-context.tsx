@@ -150,7 +150,7 @@ function hasProjectNestedControlFocus(target: EventTarget | null): boolean {
         : document.activeElement instanceof Element
             ? document.activeElement
             : null;
-    return candidate?.closest('[data-project-navigation-item] [data-project-selection-ignore="true"]') !== null;
+    return candidate?.closest('[data-project-navigation-root] [data-project-selection-ignore="true"]') !== null;
 }
 
 const SIDEBAR_FOCUS_TARGET_SELECTOR = '[data-sidebar-section-toggle], [data-sidebar-item]';
