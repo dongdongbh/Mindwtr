@@ -15,6 +15,7 @@ extension EnvironmentValues {
 
 extension NativeWindowLayout {
     static let hardwareStripTop: CGFloat = 124
+    static let stripEntriesHeight: CGFloat = 272
     var panelAlignment: Alignment { compact ? .bottom : .center }
     var guidedColumn: CGFloat { opensTaskInSheet ? .infinity : Self.guidedWidth }
     var readingColumn: CGFloat { opensTaskInSheet ? .infinity : Self.readingWidth }
@@ -121,9 +122,13 @@ struct WindowNavigationFrame<Content: View>: View {
     let layout: NativeWindowLayout
     let window: NativeWindow
     let palette: AppPalette
+    let keyboardHeight: CGFloat
     @ViewBuilder let content: Content
 
     private var edge: Edge.Set { layout.navigation == .rail(.trailing) ? .trailing : .leading }
+    private var raisedAboveKeyboard: Bool {
+        keyboardHeight > 0 && window.size.height - keyboardHeight - NativeWindowLayout.hardwareStripTop >= NativeWindowLayout.stripEntriesHeight
+    }
 
     var body: some View {
         if layout.navigation == .bottomBar {
@@ -140,7 +145,7 @@ struct WindowNavigationFrame<Content: View>: View {
                     .padding(.leading, window.verticalBarEdge == nil ? window.leading : 0)
                     .modifier(WindowControlClearance(strip: window.verticalBarEdge != nil))
                     .frame(width: layout.navigationWidth)
-                    .frame(maxHeight: .infinity, alignment: window.verticalBarEdge == nil ? .top : .center)
+                    .frame(maxHeight: .infinity, alignment: window.verticalBarEdge == nil || raisedAboveKeyboard ? .top : .center)
                     .background(palette.card.ignoresSafeArea())
                     .overlay(alignment: edge == .leading ? .trailing : .leading) { palette.border.frame(width: 0.5).ignoresSafeArea() }
                     .accessibilityElement(children: .contain)

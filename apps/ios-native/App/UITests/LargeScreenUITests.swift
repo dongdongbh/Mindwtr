@@ -88,9 +88,11 @@ extension FoundationUITests {
         XCTAssertFalse(row.isSelected)
         largeShot("two-panes-second-task")
         let last = app.buttons["task-title-large-14"]
-        for _ in 0..<4 where !(last.exists && last.isHittable) {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).press(forDuration: 0.05,
-                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)))
+        for _ in 0..<5 where !(last.exists && last.isHittable) {
+            let rows = (1...14).map { app.buttons["task-title-large-\($0)"] }.filter { $0.exists && $0.isHittable }
+            let middle = CGVector(dx: 0.5, dy: 0.5)
+            rows[rows.count - 2].coordinate(withNormalizedOffset: middle).press(forDuration: 0.05,
+                thenDragTo: rows[1].coordinate(withNormalizedOffset: middle))
             Thread.sleep(forTimeInterval: 1)
         }
         let place = last.frame.minY
@@ -366,7 +368,7 @@ extension FoundationUITests {
                               (app.buttons["area-open"], "area-dismiss")] {
             for _ in 0..<2 {
                 largeWait(open)
-                open.tap()
+                open.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 let closing = app.buttons[close]
                 largeWait(closing, 5)
                 closing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: close == "mind-sweep-close" ? 0.5 : 0.04)).tap()
@@ -381,6 +383,31 @@ extension FoundationUITests {
             app.buttons[row].firstMatch.tap()
             largeWait(app.textFields["task-editor-title"], 5)
         }
+        app.terminate()
+    }
+
+    func testLargeNavigationStaysAboveTheKeyboard() throws {
+        let app = try largeApp(largeSeed)
+        let poses: [(String, Double, UIDeviceOrientation)] = XCUIDevice.shared.hinge != nil
+            ? [("open", .pi, .portrait), ("closed", 0, .portrait)] : [("landscape", 0, .landscapeLeft), ("portrait", 0, .portrait)]
+        for (name, angle, orientation) in poses {
+            largePose(app, angle, orientation)
+            let review = app.buttons["tab-review"].exists ? "tab-review" : "menu-review"
+            for (tab, arrival) in [("tab-focus", "focus-title"), (review, "review-title")] where name != "closed" || tab == "tab-focus" {
+                app.buttons["tab-inbox"].tap()
+                largeWait(app.buttons["task-title-large-1"])
+                app.buttons["task-title-large-1"].tap()
+                largeWait(app.textFields["task-editor-title"])
+                app.textFields["task-editor-title"].tap()
+                largeWait(app.keyboards.firstMatch)
+                Thread.sleep(forTimeInterval: 1)
+                largeShot("keyboard-rail-" + name)
+                app.buttons[tab].tap()
+                largeWait(app.staticTexts[arrival])
+                XCTAssertFalse(app.textFields["task-editor-title"].exists, name)
+            }
+        }
+        XCUIDevice.shared.orientation = .portrait
         app.terminate()
     }
 }

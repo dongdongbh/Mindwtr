@@ -33,7 +33,7 @@ struct InboxScreen: View {
     @State private var bottomSafeInset: CGFloat = 0
     @State private var keptTabAccessibilityProbe = ""
     @State private var window = NativeWindow.phone
-    @State private var keyboardShown = false
+    @State private var keyboardHeight: CGFloat = 0
     @AppStorage("mindwtr:view:sidebarHidden:v1") private var sidebarHidden = false
     private var palette: AppPalette { AppPalette(theme: model.theme, system: systemScheme) }
     private var menuListPrefix: String {
@@ -233,6 +233,7 @@ struct InboxScreen: View {
         return NativeWindowLayout(current)
     }
 
+    private var keyboardShown: Bool { keyboardHeight > 0 }
     private var windowNavigationShown: Bool { !layout.opensTaskInSheet }
     private var bottomBarInset: CGFloat {
         windowNavigationShown && layout.navigation == .bottomBar && !keyboardShown ? NativeWindowLayout.bottomBarHeight : 0
@@ -302,11 +303,11 @@ struct InboxScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
             .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification))) { note in
             guard !layout.opensTaskInSheet, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-            let shown = frame.height > 100 && frame.minY < window.size.height - 1
-            if shown != keyboardShown { keyboardShown = shown }
+            let height = frame.height > 100 ? max(0, window.size.height - frame.minY) : 0
+            if height != keyboardHeight { keyboardHeight = height }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            if keyboardShown { keyboardShown = false }
+            if keyboardShown { keyboardHeight = 0 }
         }
         .foregroundStyle(palette.text)
         .tint(palette.tint)
@@ -366,7 +367,7 @@ struct InboxScreen: View {
     }
 
     private var windowNavigation: AnyView {
-        AnyView(WindowNavigationFrame(layout: layout, window: window, palette: palette) {
+        AnyView(WindowNavigationFrame(layout: layout, window: window, palette: palette, keyboardHeight: keyboardHeight) {
             if layout.navigation == .sidebar {
                 WindowSidebar(model: model, palette: palette) { sidebarHidden = true }
             } else {
