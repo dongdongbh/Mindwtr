@@ -1218,7 +1218,11 @@ class CoreHost(
     private fun resumeAfterExpiry(call: Call, drained: String) {
         settleTimedOut(call, drained)
         resumeHostCalls()
-        call.done.completeExceptionally(TimedOut(call.method, drained))
+        try {
+            call.done.complete(replyValue(drainedReply(call.method, drained, journaled = call.entry != null)))
+        } catch (timedOut: TimedOut) {
+            call.done.completeExceptionally(timedOut)
+        }
     }
 
 
@@ -1323,19 +1327,19 @@ class CoreHost(
 
     private fun answer(method: String, args: Array<out Any?>, deadlineMs: Long): JSONObject = traced("core:$method") {
         val id = call(method, *args) as String
-        val answer = pumpUntil(id, deadlineMs) ?: run {
+        val answer = pumpUntil(id, deadlineMs)?.let(::JSONObject) ?: run {
             var stop: IllegalStateException? = null
             val drained = drainOrStop({ call("cancel", id); pumpUntil(id, DRAIN_MS) }, { resumeHostCalls() }) {
                 stop = stopAfterDeadline(method, it)
                 closeOnEngine()
             }
-            throw drained?.let { TimedOut(method, it) } ?: checkNotNull(stop)
+            drainedReply(method, drained ?: throw checkNotNull(stop), journaled = method in WriteJournal.WRITES && !WriteJournal.unjournaled(method, args.toList()))
         }
 
         settleWatched()
         pollCalls()
         schedulePump()
-        JSONObject(answer)
+        answer
     }
 
     private fun JSONObject.error(): String? = if (getBoolean("ok")) null else getString("error")

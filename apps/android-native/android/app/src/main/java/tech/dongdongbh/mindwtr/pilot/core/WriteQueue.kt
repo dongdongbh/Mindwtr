@@ -1,5 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
+import org.json.JSONObject
+
 
 internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
     private var running: T? = null
@@ -60,6 +62,10 @@ internal fun <A : Any> drainOrStop(cancel: () -> A?, resume: (A) -> Unit, stop: 
 
 
 internal class TimedOut(method: String, val drained: String) : IllegalStateException("Core $method timed out")
+
+
+internal fun drainedReply(method: String, drained: String, journaled: Boolean): JSONObject =
+    JSONObject(drained).takeIf { journaled && it.optBoolean("ok") } ?: throw TimedOut(method, drained)
 
 
 internal fun endFailedWrite(failure: Throwable, hostStopped: Boolean, settle: (String) -> Unit, drop: () -> Unit) {

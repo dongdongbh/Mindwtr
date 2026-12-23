@@ -192,6 +192,20 @@ class WriteQueueTest {
         assertTrue("a stopped host keeps the entry for the next start's replay, ahead of any newer write", left("e", IllegalStateException("Core host stopped"), hostStopped = true))
     }
 
+    @Test fun aTimedOutJournaledWriteWhoseDrainedReplySucceededAnswersWithItsValueAndAnyOtherDrainStaysATimeout() {
+        val saved = """{"ok":true,"value":{"outcome":"saved"}}"""
+        assertEquals("the drained success is the journaled write's answer", "saved",
+            drainedReply("captureSubmit", saved, journaled = true).getJSONObject("value").getString("outcome"))
+        for (refused in listOf("""{"ok":false,"error":"INVALID_INPUT: no"}""", """{"ok":false,"error":"SAVE_FAILED: disk"}""",
+            """{"ok":false,"error":"The host operation timed out"}""")) {
+            val failure = runCatching { drainedReply("captureSubmit", refused, journaled = true) }.exceptionOrNull()
+            assertTrue("$refused stays a timeout", failure is TimedOut)
+            assertEquals(refused, (failure as TimedOut).drained)
+        }
+        val read = runCatching { drainedReply("netDeadline", saved, journaled = false) }.exceptionOrNull()
+        assertTrue("a call that is not a journaled write stays a timeout even when it ignored the cancel", read is TimedOut)
+    }
+
     private companion object {
         const val OK = """{"ok":true,"value":null}"""
     }
