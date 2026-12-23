@@ -1681,7 +1681,7 @@ final class FoundationUITests: XCTestCase {
         app.open(URL(string: url)!)
     }
 
-    private func task454OpenInRunningApp(_ url: String) {
+    func task454OpenInRunningApp(_ url: String) {
         XCUIDevice.shared.system.open(URL(string: url)!)
         let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if confirm.waitForExistence(timeout: 2) { confirm.tap() }

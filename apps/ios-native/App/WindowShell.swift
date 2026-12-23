@@ -78,11 +78,13 @@ struct WindowArea: ViewModifier {
     let window: NativeWindow
     var bottomBar: CGFloat = 0
 
+    private var bottomBarLayout: Bool { NativeWindowLayout(window).navigation == .bottomBar }
     private var bottomEdge: CGFloat { window.size.height - window.bottom - bottomBar }
     private var aboveFold: Bool { area.maxY < bottomEdge - 1 }
 
     func body(content: Content) -> some View {
         content
+            .modifier(WindowButtonClearance(atWindowCorner: window != .phone && bottomBarLayout && area.minX - window.leading < 1))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(FoldClip(aboveFold: aboveFold))
             .padding(EdgeInsets(top: max(0, area.minY - window.top), leading: max(0, area.minX - window.leading),
@@ -154,6 +156,20 @@ struct WindowNavigationFrame<Content: View>: View {
             .modifier(WindowLayer())
             .ignoresSafeArea(.container, edges: edge)
             .ignoresSafeArea(.keyboard)
+        }
+    }
+}
+
+private struct WindowButtonClearance: ViewModifier {
+    let atWindowCorner: Bool
+    @State private var buttons: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.safeAreaPadding(.top, atWindowCorner ? buttons : 0)
+                .onGeometryChange(for: CGFloat.self, of: { $0.containerCornerInsets.topLeading.height }) { buttons = $0 }
+        } else {
+            content
         }
     }
 }

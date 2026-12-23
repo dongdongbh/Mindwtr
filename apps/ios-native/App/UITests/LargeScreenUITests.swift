@@ -410,4 +410,144 @@ extension FoundationUITests {
         XCUIDevice.shared.orientation = .portrait
         app.terminate()
     }
+
+    private func largeMenu(_ app: XCUIApplication, _ id: String) {
+        if !app.scrollViews["window-sidebar"].exists { app.buttons["tab-menu"].tap() }
+        largeWait(app.buttons["menu-" + id])
+        app.buttons["menu-" + id].tap()
+    }
+
+    private var largeProjectsSeed: String {
+        seedDocument(tasks: [seedTask("large-1", "Large task 1"), seedTask("large-a", "Large a", status: "next", ["projectId": "large-one"]),
+                             seedTask("large-b", "Large b", status: "next", ["projectId": "large-two"])],
+                     projects: [seedProject("large-one", "Large one"), seedProject("large-two", "Large two")])
+    }
+
+    func testLargeBackOutOfAProjectSavesTheDraftAndClosesTheTask() throws {
+        let app = try largeApp(largeProjectsSeed)
+        let title = app.textFields["task-editor-title"]
+        largeMenu(app, "projects")
+        largeWait(app.staticTexts["Large one"].firstMatch)
+        app.staticTexts["Large one"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-a"])
+        app.buttons["task-title-large-a"].tap()
+        largeSettled(title, "Large a")
+        largeType(app, " saved")
+        app.buttons["project-back"].tap()
+        largeWait(app.staticTexts["Large two"].firstMatch)
+        XCTAssertFalse(title.exists)
+        largeShot("back-out-of-project")
+        app.staticTexts["Large two"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-b"])
+        XCTAssertFalse(title.exists)
+        app.buttons["project-back"].tap()
+        largeWait(app.staticTexts["Large one"].firstMatch)
+        app.staticTexts["Large one"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-a"])
+        XCTAssertEqual(app.buttons["task-title-large-a"].label, "Large a saved")
+        app.terminate()
+    }
+
+    func testLargeRefusedSaveStaysInTheProject() throws {
+        let app = try largeApp(largeProjectsSeed, fail: 3)
+        let title = app.textFields["task-editor-title"]
+        largeMenu(app, "projects")
+        largeWait(app.staticTexts["Large one"].firstMatch)
+        app.staticTexts["Large one"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-a"])
+        app.buttons["task-title-large-a"].tap()
+        largeSettled(title, "Large a")
+        largeType(app, " kept")
+        app.buttons["project-back"].tap()
+        largeWait(app.staticTexts["task-view-error"], 30)
+        XCTAssertEqual(title.value as? String, "Large a kept")
+        XCTAssertTrue(app.buttons["task-title-large-a"].exists)
+        XCTAssertTrue(app.buttons["project-back"].exists)
+        largeShot("refused-back")
+        app.terminate()
+    }
+
+    func testLargeArrivingLinkSavesTheDraftFirst() throws {
+        let app = try largeApp(largeSeed)
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " saved")
+        task454OpenInRunningApp("mindwtr-native-dev://open?task=large-2")
+        largeSettled(title, "Large task 2")
+        largeShot("link-arrived")
+        app.buttons["task-view-close"].tap()
+        app.buttons["tab-inbox"].tap()
+        largeWait(app.buttons["task-title-large-1"])
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 saved")
+        app.terminate()
+    }
+
+    func testLargeArrivingLinkWaitsWhenTheSaveIsRefused() throws {
+        let app = try largeApp(largeSeed, fail: 3)
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        task454OpenInRunningApp("mindwtr-native-dev://open?task=large-2")
+        largeWait(app.staticTexts["task-view-error"], 30)
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        largeShot("refused-link")
+        app.terminate()
+    }
+
+    func testLargeSortingAndCaptureKeepTheTaskOpen() throws {
+        let app = try largeApp(largeSeed)
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        app.buttons["inbox-sort-open"].tap()
+        largeWait(app.buttons["inbox-sort-title"])
+        app.buttons["inbox-sort-title"].tap()
+        if app.buttons["inbox-sort-dismiss"].waitForExistence(timeout: 2) {
+            app.buttons["inbox-sort-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+        }
+        XCTAssertTrue(app.buttons["inbox-sort-dismiss"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        largeShot("sorted-with-task")
+        app.buttons["capture-open"].tap()
+        largeWait(app.textViews["capture-input"])
+        app.textViews["capture-input"].typeText("Large captured")
+        app.buttons["capture-save"].tap()
+        XCTAssertTrue(app.textViews["capture-input"].waitForNonExistence(timeout: 20))
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        largeShot("captured-with-task")
+        app.terminate()
+    }
+
+    func testLargeResizedWindowKeepsTheTextAndTheOpenTask() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "Needs a window that can be resized")
+        let app = try largeApp(largeSeed)
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-3"].tap()
+        largeSettled(title, "Large task 3")
+        largeType(app, " typed")
+        app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).allElementsBoundByIndex.last?.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        let wide = app.windows.firstMatch.frame.width
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.997, dy: 0.996)).press(forDuration: 0.3,
+            thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 2)
+        largeShot("window-narrow")
+        let narrow = app.windows.firstMatch.frame.width
+        XCTAssertLessThan(narrow, 600)
+        XCTAssertEqual(title.value as? String, "Large task 3 typed")
+        XCTAssertFalse(app.buttons["task-title-large-3"].isHittable)
+        XCTAssertTrue(app.buttons["task-view-close"].isHittable)
+        XCTAssertGreaterThan(app.buttons["task-view-close"].frame.minY - app.windows.firstMatch.frame.minY, 44)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.994)).press(forDuration: 0.3,
+            thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: wide / narrow, dy: 1.05)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 2)
+        largeShot("window-wide-again")
+        XCTAssertGreaterThan(app.windows.firstMatch.frame.width, 1_000)
+        XCTAssertEqual(title.value as? String, "Large task 3 typed")
+        XCTAssertTrue(app.buttons["task-title-large-3"].isHittable)
+        app.terminate()
+    }
 }
