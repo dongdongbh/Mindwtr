@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -442,7 +443,7 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     var snap by rememberSaveable(dayKey) { mutableStateOf(collapsed) }
     val text = view.getJSONObject("text")
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().then(if (LocalPaneFrame.current != null) Modifier.imePadding() else Modifier)) {
 
         Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * snap).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
             .pointerInput(Unit) { detectTapGestures { } }) {
