@@ -107,6 +107,12 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         return try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
             .filter { $0.contains("v1.3.5/ios-cleanup-owned-retirement") }.map { try object(String($0)) }
     }
+    private func sharedMarkers() throws -> [[String: Any]] {
+        let file = root.appendingPathComponent("logs/mindwtr.log")
+        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+        return try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+            .filter { $0.contains("v1.4.1/ios-shared-attachment-retired") }.map { try object(String($0)) }
+    }
     private func intentFault(_ name: String = "afterIntent") -> HostIOFaults {
         let faults = HostIOFaults(); var fired = false
         faults.cleanupBoundary = { boundary in
@@ -126,7 +132,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         let absentInput = try request()
         try assertReply(await cold.retireAttachmentCleanup(absentInput), request: absentInput, outcome: "retained")
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try rows(), before); await cold.close()
-        let entries = try markers(); XCTAssertEqual(entries.count, 1)
+        let entries = try markers(); XCTAssertEqual(entries.count, 1); XCTAssertEqual(try sharedMarkers().count, 0)
         let marker = try XCTUnwrap(entries.first)
         XCTAssertEqual(marker["context"] as? [String: String], ["releaseCheck": "v1.3.5/ios-cleanup-owned-retirement", "operation": "cleanup-owned-retirement", "outcome": "removed"])
         let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
@@ -564,6 +570,13 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
             XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), !removed, shape)
             XCTAssertEqual(try rows(), before, shape); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), shape)
             await value.close()
+            let shared = try sharedMarkers()
+            XCTAssertEqual(shared.count, removed ? 1 : 0, shape)
+            if removed {
+                XCTAssertEqual(shared.first?["context"] as? [String: String], ["releaseCheck": "v1.4.1/ios-shared-attachment-retired", "outcome": "removed"])
+                let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+                for secret in [taskID, attachmentID, target.absoluteString, "Private synthetic cleanup title"] { XCTAssertFalse(log.contains(secret), shape) }
+            }
         }
     }
 

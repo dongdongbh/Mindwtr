@@ -138,6 +138,18 @@ describe('native bounded attachment cleanup witness', () => {
         expect(prepare(projection(tasks, projects), candidate)).toBeNull();
     });
 
+    it('retains a shared-ID witness once a copy loses its purge, a third unpurged copy appears, or a copy changes its uri', () => {
+        const purgedTask = row('task', [{ ...selected, deletedAt: null }], 'purged');
+        const removedCopy = row('project', [{ ...selected, localStatus: 'missing' }]);
+        const witness = prepare(projection([purgedTask], [removedCopy]), candidate);
+        expect(eligible(projection([purgedTask], [removedCopy]), witness)).toBe(true);
+        for (const changed of [
+            projection([row('task', [{ ...selected, deletedAt: null }])], [removedCopy]),
+            projection([purgedTask, row('third', [selected])], [removedCopy]),
+            projection([row('task', [{ ...selected, deletedAt: null, uri: targetURI + '.moved' }], 'purged')], [removedCopy]),
+        ]) expect(eligible(changed, witness)).toBe(false);
+    });
+
     it('refuses a shared ID whose unpurged copy is live even when its uri is outside local-file reference tracking', () => {
         const content = 'content://provider/selected';
         const data = projection([row('task', [{ ...selected, uri: content }], 'purged')], [row('project', [{ ...selected, uri: content, deletedAt: null }])]);

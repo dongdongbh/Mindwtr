@@ -680,7 +680,7 @@ const nativeSync: NativeSync | null = globalThis.__mindwtrHostPlatform !== 'ios'
     : null;
 let iosManualSync: NativeSync | null = null;
 let iosCleanupCallback: ((requestJSON: string) => unknown) | null = null;
-let iosSharedAttachmentRetireAccepted = false;
+let iosSharedAttachmentRemoved = false;
 let iosDirectorySync: ReturnType<typeof createIosDirectoryFileSync> | null = null;
 const invalidIosEncryptionActionInput = (input: Record<string, unknown>): boolean => {
     const action = input.action;
@@ -814,20 +814,12 @@ const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBi
                         const requestID = generateUUID();
                         try {
                             if (!iosCleanupCallback) throw new NativeAttachmentCleanupUnconfirmedError();
-                            iosSharedAttachmentRetireAccepted = false;
                             const reply = iosCleanupCallback(JSON.stringify({ version: 1, requestID, attachmentID, targetURI }));
-                            const shared = iosSharedAttachmentRetireAccepted;
-                            iosSharedAttachmentRetireAccepted = false;
                             if (typeof reply !== 'string' || new TextEncoder().encode(reply).byteLength > 1024) throw new Error();
                             const result = JSON.parse(reply) as Record<string, unknown>;
                             if (!result || typeof result !== 'object' || Array.isArray(result)
                                 || Object.keys(result).length !== 3 || result.version !== 1 || result.requestID !== requestID
                                 || !['removed', 'absent', 'retained'].includes(result.outcome as string)) throw new Error();
-                            if (shared && result.outcome === 'removed') {
-                                void diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
-                                    message: 'Native iOS shared attachment file retired',
-                                    context: { releaseCheck: 'v1.4.1/ios-shared-attachment-retired', outcome: 'removed' } }, { force: true }).catch(() => {});
-                            }
                             return result.outcome !== 'retained';
                         } catch { throw new NativeAttachmentCleanupUnconfirmedError(); }
                     },
@@ -8000,12 +7992,15 @@ globalThis.MindwtrHost = {
         const projection = attachmentCleanupJson(projectionJSON, 16 * 1024 * 1024);
         const witness = attachmentCleanupJson(witnessJSON, 128 * 1024);
         const eligible = isNativeAttachmentCleanupWitnessEligible(projection, witness);
+        const shared = eligible && countNativeAttachmentCleanupHolders(projection, (witness as { attachmentID: string }).attachmentID) > 1;
         const result: unknown = eligible ? retireCallback() : retainedCallback();
         if (typeof result !== 'string' || result.length > 1024 || new TextEncoder().encode(result).byteLength > 1024) {
             throw new Error('INVALID_INPUT');
         }
-        iosSharedAttachmentRetireAccepted = eligible
-            && countNativeAttachmentCleanupHolders(projection, (witness as { attachmentID: string }).attachmentID) > 1;
+        if (shared) {
+            try { if ((JSON.parse(result) as { outcome?: unknown }).outcome === 'removed') iosSharedAttachmentRemoved = true; }
+            catch { }
+        }
         return result;
     },
 
@@ -8114,6 +8109,14 @@ globalThis.MindwtrHost = {
                 || !(['add', 'checkpoint', 'save'].includes(operation) && ['confirmed', 'replayed'].includes(outcome)
                     || operation === 'discard' && outcome === 'retained'
                     || operation === 'discard-capacity' && outcome === 'confirmed' || finishedDiscard || unstartedDiscard || removedDraft || mixedSave || mixedDiscard || mixedAdd || providerAdd || photoAdd || audioPlayback || completeSave || completeUndo || ownedResume || editorAcknowledged || preexistingReplay || containerRecovery || fileOpen || projectFileOpen || relocatedOpen || relocatedAvailability || relocatedProjectAvailability || cachedProjectAvailability || projectFileRemove || projectFileAdd || projectFileHash || taskFileHash || ownedCleanup || availabilityConsumer || selfHostedAvailability || projectDownload || taskDownloadMaterial || cloudKitTaskAvailability || dropboxAvailability)) return {};
+            if (ownedCleanup && iosSharedAttachmentRemoved) {
+                iosSharedAttachmentRemoved = false;
+                try {
+                    await diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+                        message: 'Native iOS shared attachment file retired',
+                        context: { releaseCheck: 'v1.4.1/ios-shared-attachment-retired', outcome: 'removed' } }, { force: true });
+                } catch { }
+            }
             try {
                 if (completeSave && outcome === 'domainSaved') await diagnosticsLog.append({
                     ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
