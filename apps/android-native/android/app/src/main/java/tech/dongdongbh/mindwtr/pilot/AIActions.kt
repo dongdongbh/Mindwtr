@@ -342,7 +342,7 @@ fun AIResponseDialog(model: InboxViewModel, answer: AIAnswer) {
     val theme = LocalTheme.current
     val c = theme.colors
     val ai = model.ai
-    MindwtrDialog(onDismissRequest = { ai.dismiss() }) {
+    PlacedDialog(onDismissRequest = { ai.dismiss() }) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(20.dp).semantics { testTagsAsResourceId = true }.testTag("ai-answer"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

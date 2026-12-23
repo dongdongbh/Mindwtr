@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.absoluteOffset
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,7 +68,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -119,19 +117,14 @@ private class Held(val id: String, val status: String, val card: JSONObject, val
 fun BoardList(model: InboxViewModel) = with(model.menu.board) {
     val shown = page ?: return
     val adaptive = rememberAdaptiveWindow()
-    val density = LocalDensity.current.density
-    var bounds by remember { mutableStateOf<WindowFrame?>(null) }
-    val feature = adaptive.activeFeature
-    val book = feature?.vertical == true && boardSideBySide(adaptive.navigationFrame, adaptive.fontScale)
-    val pane = if (feature == null || book) adaptive.navigationFrame else adaptive.foregroundFrame
-    val hinge = bounds?.takeIf { feature != null && !book }?.let { insideFrame(it, pane) } ?: WindowEdges()
+    val pane = LocalPaneFrame.current?.let { it.copy(height = minOf(it.height, adaptive.usableHeight)) } ?: adaptive.navigationFrame
+    val sideBySide = boardSideBySide(pane, adaptive.fontScale)
+    val hinge = adaptive.activeFeature?.takeIf { it.vertical && it.left > pane.x && it.right < pane.x + pane.width }
     BackHandler(enabled = sheet != null) { sheet?.let { if (it.has("page")) closePicker() else keepSheet(null) } }
     Box(Modifier.fillMaxSize().testTag("board")) {
-        Column(Modifier.fillMaxSize()
-            .onGloballyPositioned { val r = it.boundsInWindow(); bounds = WindowFrame(r.left / density, r.top / density, r.width / density, r.height / density) }
-            .absolutePadding(hinge.left.dp, hinge.top.dp, hinge.right.dp, hinge.bottom.dp)) {
+        Column(Modifier.fillMaxSize()) {
             FilterBar(model, shown)
-            Columns(model, shown, boardSideBySide(pane, adaptive.fontScale), feature?.takeIf { book }?.let { it.left to it.right })
+            Columns(model, shown, sideBySide, hinge?.takeIf { sideBySide }?.let { it.left to it.right })
         }
         sheet?.let { BoardFilterSheet(model, shown, it) }
     }
@@ -144,7 +137,7 @@ private fun FilterBar(model: InboxViewModel, shown: BoardPage) = with(model.menu
     val bar = shown.view.getJSONObject("bar")
     val active = bar.getBoolean("active")
     val searching = bar.getBoolean("searchActive")
-    Row(Modifier.fillMaxWidth().hairline(c.border, top = false).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+    Row(Modifier.fillMaxWidth().hairline(c.border, top = false).clearOfFold().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val placeholder = bar.getString("searchPlaceholder")
         val value = board.typed ?: bar.getString("searchQuery")
@@ -392,18 +385,20 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
         }) {
         if (swipe.value > 0f) SwipePanel(duplicateLabel, c.tint, Alignment.CenterStart, Modifier.matchParentSize())
         if (swipe.value < 0f) SwipePanel(deleteLabel, c.danger, Alignment.CenterEnd, Modifier.matchParentSize())
+        val opened = model.showsBeside(id)
         HoldFor(CARD_HOLD_MS) {
             Column(Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
                 .testTag("board-card")
                 .clearAndSetSemantics {
                     contentDescription = spoken; role = Role.Button
+                    if (opened) selected = true
 
                     if (canEdit) {
                         onClick(t("common.edit")) { model.openEditor(id); true }
                         customActions = swipeActions.map { (side, label) -> CustomAccessibilityAction(label) { run(if (side == "left") "duplicate" else "trash"); true } } + moveActions
                     } else disabled()
                 }
-                .clickable(press, null, enabled = canEdit) { model.openEditor(id) }
+                .listRow(canEdit).clickable(press, null, enabled = canEdit) { model.openEditor(id) }
                 .pointerInput(id, canEdit, "hold") {
                     if (!canEdit) return@pointerInput
                     detectDragGesturesAfterLongPress(
@@ -424,7 +419,8 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
                         side?.let { run(if (it == "left") "duplicate" else "trash") }
                     })
                 .graphicsLayer { translationX = swipe.value; translationY = lift; if (held && wide) alpha = 0.35f else if (held) { scaleX = 1.05f; scaleY = 1.05f; alpha = 0.85f } }
-                .shadow(if (held) 12.dp else 3.dp, shape).clip(shape).background(c.taskItemBg).focusHoverHighlight(press, shape).rnBorder(1.dp, c.border, shape).padding(12.dp)) {
+                .shadow(if (held) 12.dp else 3.dp, shape).clip(shape).background(c.taskItemBg).then(if (opened) Modifier.background(LocalTheme.current.tintWash) else Modifier)
+                .focusHoverHighlight(press, shape).rnBorder(1.dp, if (opened) c.tint else c.border, shape).padding(12.dp)) {
                 CardFace(card)
             }
         }
@@ -491,9 +487,9 @@ private fun BoardFilterSheet(model: InboxViewModel, shown: BoardPage, open: JSON
     val setSheet = { value: JSONObject? -> board.keepSheet(value) }
     val bottom = max(12.dp, windowNavigationBottom())
     Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { setSheet(null) }.semantics { contentDescription = close }) {
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        val shape = sheetShape(24.dp)
         val tall = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
-        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
+        Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.testTag("board-filters")
             .semantics { contentDescription = t("filters.label") }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

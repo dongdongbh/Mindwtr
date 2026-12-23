@@ -165,7 +165,6 @@ fun MenuScreenHost(model: InboxViewModel, screen: MenuScreen) = with(model) {
         MenuDialogs(model)
         if (menu.list == "calendar") CalendarSheets(model)
         StatusMenu(model)
-        capture?.let { CapturePopup(model, it) }
         if (areaSheet) AreaSheet(model)
     }
 }
@@ -190,7 +189,7 @@ fun QuickList(model: InboxViewModel, modifier: Modifier) = with(model) {
 @Composable
 fun MenuHeader(title: String, enabled: Boolean, onBack: () -> Unit, area: InboxViewModel? = null, right: (@Composable () -> Unit)? = null) {
     val c = LocalTheme.current.colors
-    Row(Modifier.fillMaxWidth().height(52.dp).background(c.cardBg).hairline(c.border, top = false).padding(horizontal = 8.dp),
+    Row(Modifier.fillMaxWidth().height(52.dp).background(c.cardBg).hairline(c.border, top = false).clearOfFold().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val back = t("common.back")
         Box(Modifier.size(40.dp).clickable(enabled = enabled, role = Role.Button, onClick = onBack)
@@ -228,9 +227,9 @@ fun OverflowSheet(model: InboxViewModel, title: String, actions: List<OverflowAc
     val close = t("common.close")
     val bottom = max(12.dp, windowNavigationBottom() + 8.dp)
     BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.overflowScrim).clickable(role = Role.Button) { keepDialog(null) }
-        .semantics { contentDescription = close }.padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
+        .semantics { contentDescription = close }.dialogFrame().padding(start = 12.dp, end = 12.dp, top = 24.dp)) {
         val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.82f)
+        Column(Modifier.align(sheetAlignment()).widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.82f)
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
             .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = bottom)) {
             Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -273,7 +272,7 @@ class Choice(val label: String, val selected: Boolean, val onClick: () -> Unit)
 fun ChoiceModal(model: InboxViewModel, title: String, choices: List<Choice>, dismiss: () -> Unit = { model.menu.keepDialog(null) }) = with(model.menu) {
     val theme = LocalTheme.current
     val c = theme.colors
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button, onClick = dismiss).padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button, onClick = dismiss).dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.cardBg)
             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -603,9 +602,9 @@ internal fun FilterSheet(host: FilterSheetHost, view: JSONObject, open: JSONObje
     val close = t("common.close")
     val bottom = max(12.dp, windowNavigationBottom())
     Box(Modifier.fillMaxSize().windowScrim(theme.scrim).clickable(role = Role.Button) { closeFilters() }.semantics { contentDescription = close }) {
-        val shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        val shape = sheetShape(24.dp)
         val tall = (LocalConfiguration.current.screenHeightDp * 0.82f).dp
-        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
+        Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().then(if (picker != null) Modifier.height(tall) else Modifier.heightIn(max = tall))
             .clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }
             .semantics { contentDescription = t("filters.label") }.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = bottom)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -219,7 +216,7 @@ fun OrganizeDialog(model: InboxViewModel, open: JSONObject) = with(model.menu) {
     val locked = !idle
     val close = organize.getString("closeLabel")
     BoxWithConstraints(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { if (!model.busy) keepDialog(null) }
-        .semantics { contentDescription = close }.padding(WindowInsets.ime.asPaddingValues()).padding(20.dp), contentAlignment = Alignment.Center) {
+        .semantics { contentDescription = close }.windowImePadding().padding(20.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = maxHeight * 0.86f).clip(shape)
             .background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }) {
@@ -401,7 +398,7 @@ private fun OrganizePicker(model: InboxViewModel, open: JSONObject, kind: String
     val picker = bulkView?.optJSONObject("picker")?.takeIf { it.getString("kind") == kind }
     val organize = bulkView?.optJSONObject("organize") ?: return
     val title = organize.getJSONObject(kind).getString("label")
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { organizePicker(null) }.padding(WindowInsets.ime.asPaddingValues()).padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).clickable(role = Role.Button) { organizePicker(null) }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(14.dp)
         Column(Modifier.widthIn(max = 440.dp).fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.8f).dp).clip(shape)

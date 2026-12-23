@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -695,7 +694,7 @@ private fun LinkSheetDialog(model: InboxViewModel, sheet: LinkSheet) = with(mode
     val multiline = sheet.editing == null
     var focused by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).imePadding().padding(20.dp).semantics { testTagsAsResourceId = true }
+    Box(Modifier.fillMaxSize().background(theme.pickerScrim).paneImePadding().padding(20.dp).semantics { testTagsAsResourceId = true }
         .testTag("attachment-link-sheet"), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -741,7 +740,7 @@ private fun ImagePreview(model: InboxViewModel, shown: AttachmentView) = with(mo
     val context = LocalContext.current
     BackHandler(onBack = ::closeView)
     val image by produceState<Bitmap?>(null, shown.uri) { value = withContext(Dispatchers.IO) { decodeFitted(context, shown.uri, 2048) } }
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeView() } }.padding(16.dp)
+    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeView() } }.dialogFrame().padding(16.dp)
         .testTag("attachment-image-preview"), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.padding(12.dp)) {
@@ -792,7 +791,7 @@ private fun AudioPlayer(model: InboxViewModel, shown: AttachmentView) = with(mod
         playing = true
         while (true) { position = runCatching { player.currentPosition }.getOrDefault(position); delay(500) }
     }
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeView() } }.padding(20.dp)
+    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeView() } }.dialogFrame().padding(20.dp)
         .testTag("attachment-audio"), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)

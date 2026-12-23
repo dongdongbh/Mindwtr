@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
@@ -74,6 +77,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -345,11 +351,21 @@ private fun Modifier.periodSwipe(model: InboxViewModel, header: JSONObject): Mod
 
 
 @Composable
+private fun calendarHeight(): Int = LocalPaneFrame.current?.height?.toInt() ?: LocalConfiguration.current.screenHeightDp
+
+
+private fun collapsedDetails(height: Int) = (176f / height.coerceAtLeast(1)).coerceIn(0.26f, 0.58f)
+
+
+@Composable
 private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObject, placed: Placed) {
     val c = LocalTheme.current.colors
     val details = content.optJSONObject("details")
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().periodSwipe(model, view.getJSONObject("header"))) {
+        val height = calendarHeight()
+        val fitted = LocalPaneFrame.current != null
+        Column(Modifier.then(if (fitted) Modifier.fillMaxSize().padding(bottom = if (details != null) (height * collapsedDetails(height)).dp else 0.dp) else Modifier.fillMaxWidth())
+            .periodSwipe(model, view.getJSONObject("header"))) {
             Row(Modifier.fillMaxWidth().background(c.cardBg).edge(c.border, bottom = true).padding(vertical = 4.dp)) {
                 for (name in content.getJSONArray("dayNames").let { names -> List(names.length()) { names.getString(it) } }) {
                     Text(name, style = rnText(12, 600), color = c.secondaryText, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
@@ -358,10 +374,10 @@ private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObje
             val cells: List<JSONObject?> = List(content.getInt("leadingBlanks")) { null } + placed.days
             Column(Modifier.fillMaxWidth().padding(horizontal = if (details != null) 12.dp else 4.dp)) {
                 for (week in cells.chunked(7)) {
-                    Row(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().then(if (fitted) Modifier.weight(1f) else Modifier)) {
                         for (cell in week) {
-                            if (cell == null) Spacer(Modifier.weight(1f).aspectRatio(if (details != null) 0.88f else 1f))
-                            else MonthCell(model, cell, details != null)
+                            val box = Modifier.weight(1f).then(if (fitted) Modifier.fillMaxHeight().clipToBounds() else Modifier.aspectRatio(if (details != null) 0.88f else 1f))
+                            if (cell == null) Spacer(box) else MonthCell(model, cell, details != null, box)
                         }
                         repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -374,14 +390,14 @@ private fun MonthView(model: InboxViewModel, view: JSONObject, content: JSONObje
 
 
 @Composable
-private fun RowScope.MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean) = with(model.menu) {
+private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean, box: Modifier) = with(model.menu) {
     val theme = LocalTheme.current
     val c = theme.colors
     val today = cell.getBoolean("isToday")
     val chosen = cell.getBoolean("selected")
     val key = cell.getString("key")
     val spoken = cell.menuText("accessibilityLabel") ?: cell.getString("title")
-    Column(Modifier.weight(1f).aspectRatio(if (compact) 0.88f else 1f)
+    Column(box
         .background(if (chosen) theme.wash(c.tint, 0.16f, 0.2f) else if (today) theme.wash(c.tint, 0.08f, 0.12f) else Color.Transparent)
         .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; selected = chosen; onClick { if (idle) calendar.select(key); idle } }
         .clickable(enabled = idle) { calendar.select(key) }.padding(if (compact) 3.dp else 4.dp),
@@ -425,15 +441,17 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     val theme = LocalTheme.current
     val c = theme.colors
     val density = LocalDensity.current
-    val screen = LocalConfiguration.current.screenHeightDp
-    val collapsed = (176f / screen.coerceAtLeast(1)).coerceIn(0.26f, 0.58f)
+    val screen = calendarHeight()
+    val collapsed = collapsedDetails(screen)
     val dayKey = view.getJSONObject("state").optString("selectedDate")
     var snap by rememberSaveable(dayKey) { mutableStateOf(collapsed) }
     val text = view.getJSONObject("text")
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
-    Box(Modifier.fillMaxSize()) {
+    var roomBelow by remember { mutableIntStateOf(0) }
+    val underKeyboard = with(density) { (WindowInsets.ime.getBottom(density) - roomBelow).coerceAtLeast(0).toDp() }
+    Box(Modifier.fillMaxSize().onPlaced { roomBelow = it.findRootCoordinates().size.height - it.boundsInRoot().bottom.roundToInt() }.padding(bottom = underKeyboard)) {
 
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height((screen * snap).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
+        Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * snap).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
             .pointerInput(Unit) { detectTapGestures { } }) {
             val handle = "${text.getString("detailsHandle")}. ${text.getString("detailsHandleHint")}"
             Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { delta -> snap = (snap - with(density) { delta.toDp().value } / screen).coerceIn(0f, 0.9f) },
@@ -1075,7 +1093,7 @@ private fun ItemSheet(model: InboxViewModel, sheet: JSONObject) = with(model.men
     val c = theme.colors
     val title = sheet.getString("title")
     Box(Modifier.fillMaxSize().windowScrim(theme.alertScrim).clickable(role = Role.Button) { calendar.closeSheet() }.semantics { contentDescription = title }
-        .padding(24.dp), contentAlignment = Alignment.Center) {
+        .dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(18.dp)
         Column(Modifier.fillMaxWidth().shadow(14.dp, shape).clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .pointerInput(Unit) { detectTapGestures { } }.testTag("calendar-sheet").padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1118,8 +1136,8 @@ private fun ComposerSheet(model: InboxViewModel, draft: ComposerDraft) = with(mo
     val close = text.getString("close")
     Box(Modifier.fillMaxSize().windowScrim(theme.composerScrim).clickable(role = Role.Button, enabled = !owed) { calendar.closeComposer() }
         .semantics { contentDescription = close }) {
-        val shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
-        Column(Modifier.align(Alignment.BottomCenter).windowImePadding().fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
+        val shape = sheetShape(18.dp)
+        Column(Modifier.align(sheetAlignment()).windowImePadding().fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
             .clip(shape).background(c.cardBg).edge(c.border, top = true).pointerInput(Unit) { detectTapGestures { } }.testTag("calendar-composer")
             .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = max(18.dp, windowNavigationBottom() + 14.dp)),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {

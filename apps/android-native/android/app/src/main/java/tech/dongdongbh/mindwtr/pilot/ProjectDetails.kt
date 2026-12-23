@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -26,7 +25,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
@@ -1514,7 +1512,7 @@ private fun NotesFullscreen(model: InboxViewModel, title: String, follow: (JSONO
     var editing by remember { mutableStateOf(true) }
     val close = { commitNotes(); notesFullscreen = false }
     MindwtrDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding().semantics { testTagsAsResourceId = true }.testTag("project-notes-fullscreen")) {
+        Column(Modifier.fullscreenDialog(c.bg).semantics { testTagsAsResourceId = true }.testTag("project-notes-fullscreen")) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).hairline(c.border, top = false).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 val collapse = t("markdown.collapse")
                 Box(Modifier.align(Alignment.CenterStart).size(44.dp).clickable(role = Role.Button, onClick = close).semantics { contentDescription = collapse },
@@ -1569,8 +1567,8 @@ internal fun AreaRow(label: String, area: JSONObject?, muted: Boolean = false, e
 @Composable
 private fun Overlay(dismiss: () -> Unit, outsideCloses: Boolean, content: @Composable () -> Unit) {
     BackHandler(onBack = dismiss)
-    Box(Modifier.fillMaxSize().background(LocalTheme.current.pickerScrim).then(if (outsideCloses) Modifier.pointerInput(Unit) { detectTapGestures { dismiss() } }
-        else Modifier.pointerInput(Unit) { detectTapGestures { } }).imePadding().padding(20.dp).semantics { testTagsAsResourceId = true },
+    Box(Modifier.fillMaxSize().paneScrim(LocalTheme.current.pickerScrim).then(if (outsideCloses) Modifier.pointerInput(Unit) { detectTapGestures { dismiss() } }
+        else Modifier.pointerInput(Unit) { detectTapGestures { } }).paneImePadding().padding(20.dp).semantics { testTagsAsResourceId = true },
         contentAlignment = Alignment.Center) { content() }
 }
 

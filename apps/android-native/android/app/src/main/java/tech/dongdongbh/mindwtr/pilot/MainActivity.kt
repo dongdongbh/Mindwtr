@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -15,6 +16,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.window.SplashScreenView
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
@@ -41,14 +43,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -112,7 +112,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -218,18 +217,14 @@ class MainActivity : FragmentActivity() {
                 val listed = menu.screen
 
 
+                val window = rememberAdaptiveWindow(menu.sidebarHidden)
+                val panes = window.panes(paneContent(flow != null, searching != null, listed, screen, menu.quickView), open != null)
+
                 Column(Modifier.fillMaxSize().then(if (Workspace.sandbox) Modifier.sandboxTop() else Modifier)) {
                     SandboxBanner(model)
                     Box(Modifier.weight(1f)) {
-                        if (modal != null && writable) CaptureModalScreen(model, modal)
-                        else if (open != null && writable) Box(Modifier.fillMaxSize()) {
-                            TaskEditorScreen(model, open)
-
-                            ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
-                        }
-                        else if (flow != null && writable) ProcessInboxScreen(model, flow)
-                        else if (searching != null && writable) SearchScreen(model, searching)
-                        else if (listed != null && writable) MenuScreenHost(model, listed)
+                        if (modal != null && writable) CapturePane(window) { CaptureModalScreen(model, modal) }
+                        else if (writable && !loading) AdaptiveShell(model, window, panes)
                         else Column(
 
                             Modifier.fillMaxSize().background(c.cardBg).windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
@@ -238,97 +233,59 @@ class MainActivity : FragmentActivity() {
                             if (loading) {
 
                                 if (slowStart) CircularProgressIndicator(Modifier.padding(24.dp))
-                            } else if (!writable) {
-
-                                Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("boot-failure").padding(24.dp))
                             } else {
-                                val adaptive = rememberAdaptiveWindow()
-                                val railed = adaptive.isExpanded
-                                val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-                                val placement = if (railed) rememberRailPlacement() else RailPlacement(desktopWindow = false, desktopPointer = false)
-                                val sheetFrame = moreSheetFrame(adaptive, tabBarHeight(navigation).value, placement.itemsAtTop)
-                                    ?.let { it.copy(left = it.left - adaptive.insets.left, top = it.top?.minus(adaptive.insets.top)) }
-                                Box(Modifier.weight(1f)) {
-                                    val quick = screen == Screen.Projects && menu.quickView != "projects"
-                                    val projectOpen = screen == Screen.Projects && openProjectId != null && !quick
-                                    Row(Modifier.fillMaxSize()) {
-                                        if (railed && !projectOpen) TabRail(model, adaptive, placement)
-                                        Column(Modifier.weight(1f)) {
-                                            if (!projectOpen) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
 
-                                            error?.let { message ->
-                                                FailureBanner(message) {
-                                                    if (failedAction == null) RetryButton({ refresh() }, !busy, "read-retry")
-                                                    else OwedRetry(model)
-                                                }
-                                            }
-                                            Box(Modifier.weight(1f)) {
-                                                Column(Modifier.fillMaxSize()) {
-
-                                                    Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).then(if (tabContentNeedsNavigationBarPadding(railed, projectOpen)) Modifier.navigationBarsPadding() else Modifier).clipToBounds()) {
-                                                        when (screen) {
-                                                            Screen.Inbox -> InboxList(model, Modifier.fillMaxSize())
-                                                            Screen.Focus -> FocusList(model, Modifier.fillMaxSize())
-                                                            Screen.Projects -> if (quick) QuickList(model, Modifier.fillMaxSize()) else ProjectsTab(model, Modifier.fillMaxSize())
-                                                        }
-
-                                                        if (menu.sheet && !railed) CompositionLocalProvider(LocalMoreSheetFrame provides sheetFrame) { MoreSheet(model) }
-                                                    }
-                                                    if (!railed && !projectOpen) Box(adaptive.foregroundFrame.takeIf { adaptive.activeFeature?.vertical == true }
-                                                        ?.let { pane -> Modifier.absolutePadding(left = (pane.x - adaptive.insets.left).dp).width(pane.width.dp) } ?: Modifier) { TabBar(model) }
-                                                }
-
-                                                Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-
-                                                    if (capture == null && !railed) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(projectOpen)))
-                                                    capture?.let { CapturePopup(model, it) }
-                                                    if (areaSheet) AreaSheet(model)
-
-                                                    if (quick || screen == Screen.Inbox) MenuDialogs(model)
-                                                    if (screen == Screen.Focus) FocusDialogs(model)
-                                                    if (quick && menu.list == "calendar") CalendarSheets(model)
-                                                    StatusMenu(model)
-                                                }
-                                            }
-                                        }
-                                    }
-                                    if (menu.sheet && railed) CompositionLocalProvider(LocalMoreSheetFrame provides sheetFrame) { MoreSheet(model) }
-                                    if (capture == null && railed) Box(Modifier.fillMaxSize().navigationBarsPadding()) {
-                                        ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(railed)))
-                                    }
-                                }
+                                val shown = shownFailure(error.orEmpty(), Workspace.hostStopped)
+                                Text(shown.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("boot-failure").padding(24.dp))
+                                if (shown.restart) Box(Modifier.padding(horizontal = 24.dp)) { RestartButton() }
                             }
                         }
                     }
                 }
 
-                FailureBannerHost(banners)
+                FailureBannerHost(banners, window)
 
-                LinkCopyAlert()
+                val screenDialogs = window.contentDialogs(panes.content ?: panes.task ?: window.contentFrame)
+                CompositionLocalProvider(LocalDialogPlace provides window.dialogPlace(panes.task?.takeIf { open != null } ?: screenDialogs)) {
+                    LinkCopyAlert()
 
-                if (writable && screen == Screen.Focus && modal == null && open == null && flow == null && searching == null && listed == null) PomodoroPicker(model)
+                    if (writable) AttachmentOverlays(model)
+                }
 
-                if (writable) AttachmentOverlays(model)
+                CompositionLocalProvider(LocalDialogPlace provides window.dialogPlace(screenDialogs)) {
+                    if (writable && screen == Screen.Focus && modal == null && panes.content != null && flow == null && searching == null && listed == null) PomodoroPicker(model)
 
-                if (writable && openProjectId != null && projectDetails.projectId == openProjectId) ProjectDetailsDialogs(model)
+                    if (writable && openProjectId != null && projectDetails.projectId == openProjectId) ProjectDetailsDialogs(model)
 
-                if (writable && screen == Screen.Projects && openProjectId != null && menu.screen == null && menu.projectBulk != null && menu.projectShown) MenuDialogs(model)
+                    if (writable && screen == Screen.Projects && openProjectId != null && menu.screen == null && menu.projectBulk != null && menu.projectShown) MenuDialogs(model)
 
-                if (writable) NextActionPrompt(model)
+                    if (writable) NextActionPrompt(model)
 
-                if (writable && screen == Screen.Projects && openProjectId == null) ProjectListOverlays(model)
+                    if (writable && screen == Screen.Projects && openProjectId == null) ProjectListOverlays(model)
 
-                if (writable) newArea?.let { NewAreaSheet(model, it) }
+                    if (writable) newArea?.let { NewAreaSheet(model, it) }
 
-                if (writable) CompletedAtFlow(model)
+                    if (writable) CompletedAtFlow(model)
 
-                if (writable) StartupPromptOverlays(model)
+                    if (writable) StartupPromptOverlays(model)
 
-                if (writable) SandboxEntryConfirmation(model)
+                    if (writable) SandboxEntryConfirmation(model)
+                }
 
                 SandboxSwitchingOverlay(model)
             } } } }
         } }
+    }
+
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && model.editor != null) true else super.onKeyDown(keyCode, event)
+
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode != KeyEvent.KEYCODE_ESCAPE || model.editor == null) return super.onKeyUp(keyCode, event)
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
 
@@ -370,6 +327,52 @@ fun Modifier.bottomBorder(color: Color) = drawBehind {
 
 
 @Composable
+internal fun TabScreens(model: InboxViewModel, window: AdaptiveWindow) = with(model) {
+    val c = LocalTheme.current.colors
+    val railed = window.isExpanded
+    val quick = screen == Screen.Projects && menu.quickView != "projects"
+    val projectOpen = screen == Screen.Projects && openProjectId != null && !quick
+    Column(Modifier.fillMaxSize().background(c.cardBg).windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+        .semantics { testTagsAsResourceId = true }) {
+        if (!projectOpen) TopBar(model, t(if (screen == Screen.Projects) menu.quickLabel else screen.label))
+
+        error?.let { message ->
+            FailureBanner(message) {
+                if (failedAction == null) RetryButton({ refresh() }, !busy, "read-retry")
+                else OwedRetry(model)
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+
+                Box(Modifier.weight(1f).fillMaxWidth().background(c.bg).then(if (tabContentNeedsNavigationBarPadding(railed, projectOpen)) Modifier.navigationBarsPadding() else Modifier).clipToBounds()) {
+                    when (screen) {
+                        Screen.Inbox -> InboxList(model, Modifier.fillMaxSize())
+                        Screen.Focus -> FocusList(model, Modifier.fillMaxSize())
+                        Screen.Projects -> if (quick) QuickList(model, Modifier.fillMaxSize()) else ProjectsTab(model, Modifier.fillMaxSize())
+                    }
+
+                    if (menu.sheet && !railed) CompositionLocalProvider(LocalMoreSheetFrame provides if (window.crossedFold == null) null else moreSheetFrame(window, tabBarHeight(window.insets.bottom.dp).value)) { MoreSheet(model) }
+                }
+                if (!railed && !projectOpen) TabBar(model)
+            }
+
+            Box(Modifier.fillMaxSize().navigationBarsPadding()) {
+
+                if (capture == null) ToastCard(model, Modifier.align(Alignment.BottomCenter).padding(bottom = tabToastBottomAboveNavigationBar(railed || projectOpen)))
+                if (areaSheet) AreaSheet(model)
+
+                if (quick || screen == Screen.Inbox) MenuDialogs(model)
+                if (screen == Screen.Focus) FocusDialogs(model)
+                if (quick && menu.list == "calendar") CalendarSheets(model)
+                StatusMenu(model)
+            }
+        }
+    }
+}
+
+
+@Composable
 private fun TopBar(model: InboxViewModel, title: String) {
     val c = LocalTheme.current.colors
     Box(Modifier.fillMaxWidth().height(64.dp).background(c.cardBg).hairline(c.border, top = false)
@@ -399,6 +402,7 @@ class FailureBannerSlot<T> {
 
 
 class FailureBannerContent(message: String, action: @Composable RowScope.() -> Unit) {
+    var frame by mutableStateOf<WindowFrame?>(null)
     var message by mutableStateOf(message)
     var action by mutableStateOf(action)
 }
@@ -410,23 +414,41 @@ val LocalFailureBanners = staticCompositionLocalOf<FailureBannerSlot<FailureBann
 fun FailureBanner(message: String, action: @Composable RowScope.() -> Unit) {
     val slot = LocalFailureBanners.current ?: return FailureBannerCard(message, action)
     val content = remember { FailureBannerContent(message, action) }
-    SideEffect { content.message = message; content.action = action }
+    val frame = LocalPaneFrame.current
+    SideEffect { content.message = message; content.action = action; content.frame = frame }
     DisposableEffect(slot, content) { val remove = slot.put(content); onDispose(remove) }
 }
 
 
 @Composable
-fun FailureBannerHost(slot: FailureBannerSlot<FailureBannerContent>) {
+fun FailureBannerHost(slot: FailureBannerSlot<FailureBannerContent>, window: AdaptiveWindow) {
     val shown = slot.shown ?: return
-    Box(Modifier.fillMaxWidth().zIndex(100f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+    Box((shown.frame?.let { Modifier.within(it, window) } ?: Modifier.fillMaxWidth()).zIndex(100f).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
         .semantics { testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f }) {
         FailureBannerCard(shown.message, shown.action)
     }
 }
 
+internal class ShownFailure(val message: String, val restart: Boolean)
+
+internal fun shownFailure(message: String, hostStopped: Boolean): ShownFailure =
+    if (hostStopped) ShownFailure(Labels.loadedOr("common.appStopped", STOPPED_ENGLISH), restart = true) else ShownFailure(message, restart = false)
+
+internal const val STOPPED_ENGLISH = "Mindwtr stopped responding. Restart Mindwtr to keep working."
+internal const val RESTART_ENGLISH = "Restart"
+
+
+@Composable
+private fun RestartButton() {
+    val context = LocalContext.current
+    RetryButton({ Workspace.restart(context) }, true, "host-restart", Labels.loadedOr("common.restart", RESTART_ENGLISH))
+}
+
+
 @Composable
 private fun FailureBannerCard(message: String, action: @Composable RowScope.() -> Unit) {
     val c = LocalTheme.current.colors
+    val shown = shownFailure(message, Workspace.hostStopped)
 
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -436,15 +458,15 @@ private fun FailureBannerCard(message: String, action: @Composable RowScope.() -
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(20.dp))
-        Text(message, style = rnText(14, 400, 19), color = c.text,
+        Text(shown.message, style = rnText(14, 400, 19), color = c.text,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive })
-        action()
+        if (shown.restart) RestartButton() else action()
     }
 }
 
 
 @Composable
-fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null) {
+fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null, label: String = t("common.retry")) {
     val theme = LocalTheme.current
     val c = theme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -453,7 +475,7 @@ fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null) {
     Box(Modifier.fade(if (!enabled) 0.65f else if (pressed) 0.82f else 1f).heightIn(min = 40.dp).clip(shape).background(c.tint)
         .clickable(press, null, enabled = enabled, role = Role.Button, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        Text(t("common.retry"), style = rnText(14, 600), color = theme.onAction)
+        Text(label, style = rnText(14, 600), color = theme.onAction)
     }
 }
 
@@ -476,7 +498,7 @@ internal fun tabBarHeight(navigation: Dp): Dp = 66.dp + if (navigation >= 20.dp)
 
 internal fun rnTabToastBottom(navigation: Dp): Dp = tabBarHeight(navigation) + 12.dp
 
-private fun quickIcon(quick: String) = when (quick) { "review" -> Lucide.ClipboardCheck; "contexts" -> Lucide.Circle; "calendar" -> Lucide.Calendar; else -> Lucide.Folder }
+internal fun quickIcon(quick: String) = when (quick) { "review" -> Lucide.ClipboardCheck; "contexts" -> Lucide.Circle; "calendar" -> Lucide.Calendar; else -> Lucide.Folder }
 
 @Composable
 private fun TabBar(model: InboxViewModel) {
@@ -497,43 +519,18 @@ private fun TabBar(model: InboxViewModel) {
 
 
 @Composable
-private fun TabRail(model: InboxViewModel, adaptive: AdaptiveWindow, placement: RailPlacement) {
-    val c = LocalTheme.current.colors
-    val navigation = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val pane = adaptive.navigationFrame.takeIf { adaptive.activeFeature?.vertical == false }
-    LaunchedEffect(placement) { logRailPlacement(model, placement) }
-    Column(Modifier.width(adaptive.navigationWidth.dp)
-        .then(pane?.let { Modifier.padding(top = (it.y - adaptive.insets.top).dp).height(it.height.dp) } ?: Modifier.fillMaxHeight())
-        .background(c.cardBg).railEdge(c.border).padding(start = 8.dp, end = 8.dp, bottom = 16.dp + if (pane == null) navigation else 0.dp)
-        .padding(top = if (placement.itemsAtTop) 8.dp else 0.dp)
-        .testTag("tab-rail"), verticalArrangement = if (placement.itemsAtTop) Arrangement.Top else Arrangement.Bottom) {
-        RailSlot(2.dp) { TabItem(model, Screen.Focus, Lucide.Target) }
-        RailSlot(2.dp) { TabItem(model, Screen.Inbox, Lucide.Inbox) }
-        RailSlot(6.dp) { CaptureButton(model) }
-        RailSlot(2.dp) { TabItem(model, Screen.Projects, quickIcon(model.menu.quickView), model.menu.quickLabel) }
-        RailSlot(2.dp) { MenuTab(model) }
-    }
-}
-
-
-@Composable
-private fun RailSlot(barLift: Dp, item: @Composable RowScope.() -> Unit) {
+internal fun RailSlot(barLift: Dp, item: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().height(64.dp).offset(y = barLift), verticalAlignment = Alignment.CenterVertically, content = item)
 }
 
 
-private fun Modifier.railEdge(color: Color) = drawBehind {
-    drawRect(color, Offset(if (layoutDirection == LayoutDirection.Ltr) size.width - 1f else 0f, 0f), Size(1f, size.height))
-}
-
-
 @Composable
-private fun RowScope.TabItem(model: InboxViewModel, tab: Screen, icon: ImageVector, label: String = tab.label) = with(model) {
+internal fun RowScope.TabItem(model: InboxViewModel, tab: Screen, icon: ImageVector, label: String = tab.label) = with(model) {
     val c = LocalTheme.current.colors
-    val active = screen == tab
+    val active = screen == tab && menu.screen == null && search == null && processing?.hidden != false
     val color = if (active) c.tabIconSelected else c.tabIconDefault
     Column(
-        Modifier.weight(1f).fillMaxHeight().rnTabPress(active) { menu.closeSheet(); if (tab == Screen.Focus) menu.focusControls.openMainFocus(); show(tab) },
+        Modifier.weight(1f).fillMaxHeight().rnTabPress(active) { goTo(tab) },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Icon(icon, null, tint = color, modifier = Modifier.size(if (active) 26.dp else 24.dp).fade(if (active) 1f else RN_TAB_ICON_IDLE))
@@ -557,7 +554,7 @@ internal const val RN_TAB_ICON_IDLE = 0.64f
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RowScope.CaptureButton(model: InboxViewModel) {
+internal fun RowScope.CaptureButton(model: InboxViewModel) {
     val theme = LocalTheme.current
     val shape = RoundedCornerShape(theme.captureRadius)
 

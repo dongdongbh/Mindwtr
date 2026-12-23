@@ -218,6 +218,7 @@ const KEYRING_AI_OPENAI_COMPATIBLE: &str = "ai_key_openai_compatible";
 const KEYRING_AI_ANTHROPIC: &str = "ai_key_anthropic";
 const KEYRING_AI_GEMINI: &str = "ai_key_gemini";
 const KEYRING_EMAIL_CAPTURE_PASSWORD: &str = "email_capture_password";
+const KEYRING_CREDENTIAL_BINDING_HMAC: &str = "credential_binding_hmac_v1";
 const DROPBOX_AUTH_ENDPOINT: &str = "https://www.dropbox.com/oauth2/authorize";
 const DROPBOX_TOKEN_ENDPOINT: &str = "https://api.dropboxapi.com/oauth2/token";
 const DROPBOX_REVOKE_ENDPOINT: &str = "https://api.dropboxapi.com/2/auth/token/revoke";

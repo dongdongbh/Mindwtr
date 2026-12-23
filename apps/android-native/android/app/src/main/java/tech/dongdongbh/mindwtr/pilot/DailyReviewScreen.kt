@@ -82,7 +82,9 @@ fun DailyReview(model: InboxViewModel) = with(model.menu) {
         Rule()
         if (view != null) Row(Modifier.fillMaxWidth().background(c.cardBg).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val finish = view.optJSONObject("finish")
-            if (finish != null) FooterButton(finish.getString("label"), true, Modifier.weight(1f), model.failedAction == null) { finishReview() }
+            if (finish != null) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                FooterButton(finish.getString("label"), true, Modifier.wideButton(), model.failedAction == null) { finishReview() }
+            }
             else {
                 val back = view.optJSONObject("back")
                 val previous = back?.menuText("checkpoint")

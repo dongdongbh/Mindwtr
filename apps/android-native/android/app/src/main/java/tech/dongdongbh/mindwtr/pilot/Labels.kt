@@ -12,8 +12,8 @@ import java.util.Collections
 val LABEL_KEYS = listOf(
     "tab.inbox", "tab.next", "nav.projects",
     "savedFilters.saveTitle", "savedFilters.namePlaceholder", "savedFilters.moveEarlier", "savedFilters.moveLater",
-    "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.done", "common.edit", "common.back", "taskEdit.moreFields",
-    "agenda.laterToday",
+    "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.restart", "common.appStopped", "common.done", "common.edit", "common.back", "taskEdit.moreFields",
+    "agenda.laterToday", "calendar.chooseTask", "keybindings.toggleSidebar",
 
     "settings.reminderSoundVibration", "settings.pomodoroAlertPermissionAction", "settings.feedback.actionFailed",
     "settings.lastSyncError", "settings.feedbackFailed",
@@ -155,6 +155,8 @@ object Labels {
     }
 
     operator fun get(name: String): String = strings[name] ?: name.also(::missing)
+
+    fun loadedOr(name: String, english: String): String = strings[name] ?: english
 
     private fun missing(name: String) {
         if (logged.add(name)) Log.w(CoreHost.TAG, "Native Android label missing label=$name")

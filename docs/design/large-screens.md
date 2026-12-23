@@ -47,9 +47,14 @@ The app measures the window, never the device model or the orientation. "Content
 - The list marks the open task with a selected background, and says "selected" to a screen reader.
 - Tapping another row changes the detail pane. The list keeps its scroll position.
 - **Unsaved edits are never lost.** Before the app opens another task, or runs a list action on the open task, it saves the open draft. If the save is refused, the open task stays with its error and nothing else happens.
-- Close still offers Save, Discard and Cancel, as on a phone.
+- **Save keeps the task open while it sits beside a list.** Save and "Try again" write the draft, and the task stays in the detail pane with no unsaved edits. Close, Escape and Back close it. Where the task covers the screen, and on phones, Save still closes the task.
+- Close still offers Save, Discard and Cancel, as on a phone. Save in that dialog saves and then closes the task.
+- While a dialog of the list beside the task is open, Back closes that dialog first. The task stays open.
+- **A list action is never dropped.** If the user picks another screen or opens a link while the draft is being saved, the list action runs first, and then the newest request. A newer request still replaces an older one that waits. On Android, rows and stars ignore taps while a save runs, as in the rest of the app, so a second row tap in that moment does nothing.
+- After a sync changes the open task, the detail pane reads it again if it has no unsaved edits.
 - After a list action changes the open task, the detail pane reads it again. If the action removed the task, the pane shows the placeholder.
-- A task the user opens from a link, a widget or a notification follows the same rule.
+- **Going to another screen** (another navigation entry, another project, or Back out of a project) saves the open draft, closes the task, and then goes there. If the save is refused, the app stays on the current screen with the task and its error. Filters, sorting, folding a section, and capture do not close the task.
+- **Links, widgets and notifications** follow the save-first rule while the task sits beside a list. While the task covers the list, today's phone behavior stays: the draft stays open and the incoming item waits.
 
 ## 6. Changing size
 
@@ -64,7 +69,8 @@ A **separating fold** is a hinge that is bent or that hides pixels.
 
 - Flat, the split ignores the crease.
 - With a bent vertical fold, the list and the detail take one half each, and the split sits on the fold. No control sits on the fold.
-- With a bent horizontal fold, the app uses one pane in the larger half.
+- With a bent horizontal fold in a window 600 wide or more, the app uses one pane in the larger half.
+- With a bent horizontal fold in a window narrower than 600, the screen keeps its full height. The list, the open task and other screen content run across the fold. Dialogs, sheets and the capture sheet stay inside one half: the More sheet below the fold, all others above it. The tab bar and messages do not sit on the fold. If the space above or below the fold is under 260 high, the app uses one pane in the larger part.
 - Scrolling lists may run across a flat crease.
 
 ## 8. Dialogs and capture
@@ -88,4 +94,4 @@ On a simulator or emulator, each app also proves:
 2. Type into a task, then tap another row. The first task holds the text.
 3. A refused save keeps the first task open.
 4. Every navigation entry is reachable at every size.
-5. No control crosses a bent fold.
+5. No control crosses a bent fold. In a window narrower than 600 with a horizontal fold, this covers fixed controls: the top bar, the tab bar, messages, dialogs and sheets. Screen content may cross.

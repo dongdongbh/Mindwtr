@@ -26,7 +26,7 @@ if (apkPackage !== PKG) {
 const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
 const TAG = 'MindwtrNativeDev';
 const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
-const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'language', 'journal_stop'];
+const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'language', 'journal_stop', 'hold_reply'];
 const DB = 'mindwtr-native-dev.db';
 const work = resolve(app, 'android/build/journal-check');
 const { en } = await import(resolve(app, '../../packages/core/src/i18n/locales/en.ts'));
@@ -43,6 +43,7 @@ const titles = {
     done: { before: `73${run}`, after: `74${run}` },
     bulk: { before: [`75${run}1`, `75${run}2`], after: [`76${run}1`, `76${run}2`] },
     owed: { before: `77${run}` },
+    held: { before: `78${run}` },
 };
 
 const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
@@ -385,6 +386,26 @@ try {
         await waitFor('English on disk', () => devicePref(LANGUAGE_KEY) === 'en', 15_000);
         undo.pop();
         check(true, '(5b) English is back, through the app');
+    }
+    {
+        const title = titles.held.before;
+        await toInbox();
+        await typeCapture(title, title);
+        const processId = pid();
+        setProp('hold_reply', '1');
+        try {
+            await tap(button(await screen(), en['common.save']) ?? fail('no Save'));
+            const settled = 'releaseCheck=v1.4.1/android-expire-settle method=captureSubmit settled=true error=none';
+            await waitFor('the held capture to pass its deadline and settle', () => logs(processId).includes(settled), 60_000);
+        } finally {
+            setProp('hold_reply', '');
+        }
+        check(true, '(6) the capture passed its deadline, and the host settled it from core\'s drained reply as saved');
+        const nodes = await waitFor('the popup to close', onInbox, 30_000);
+        check(!nodes.some((node) => (node.text ?? '').includes('timed out')) && !owedRetry(nodes), '(6) no "timed out" warning and no Try again');
+        const rows = stored(title);
+        check(rows.length === 1 && rows[0].rev === 1, '(6) the capture is stored once');
+        check(journal().length === 0, '(6) the journal is empty');
     }
     check(aside().length === 0, 'nothing was set aside');
     console.log('Journal device check passed');

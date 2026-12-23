@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -384,7 +383,7 @@ private fun FeedbackModal(model: InboxViewModel, view: JSONObject) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
         BoxWithConstraints(Modifier.fillMaxSize().background(theme.feedbackScrim).semantics { testTagsAsResourceId = true }
-            .pointerInput(Unit) { detectTapGestures { about.closeFeedback() } }.imePadding().padding(18.dp), contentAlignment = Alignment.Center) {
+            .pointerInput(Unit) { detectTapGestures { about.closeFeedback() } }.paneImePadding().padding(18.dp), contentAlignment = Alignment.Center) {
             val shape = RoundedCornerShape(18.dp)
             Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.88f).clip(shape).background(c.cardBg)
                 .rnBorder(1.dp, c.border, shape).pointerInput(Unit) { detectTapGestures { } }.testTag("feedback-modal")) {
@@ -413,7 +412,7 @@ private fun FeedbackModal(model: InboxViewModel, view: JSONObject) {
                 if (sent) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Notice(text.getString("sent"), null, c.success, wash = 0x22)
-                        PrimaryButton(text.getString("close"), true, false, Modifier.fillMaxWidth()) { about.closeFeedback() }
+                        PrimaryButton(text.getString("close"), true, false, Modifier.wideButton()) { about.closeFeedback() }
                     }
                     return@Column
                 }

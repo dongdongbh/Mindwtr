@@ -53,13 +53,18 @@ const keyboardTop = () => {
     if (!Number.isFinite(frameTop + inset)) fail('the keyboard window has no frame or content inset');
     return frameTop + inset;
 };
+const FIELD_DP = 40;
+const LABEL_DP = 14;
 const results = [];
 
-const aboveKeyboard = (step, what, node) => {
+const dp = Number(/(\d+)\s*$/.exec(sh('wm density'))[1]) / 160;
+const aboveKeyboard = (step, what, node, minHeightDp) => {
     const [, top, , bottom] = node ? box(node) : [NaN, NaN, NaN, NaN];
     const edge = keyboardTop();
-    results.push({ step, what, top, bottom, keyboardTop: edge });
-    check(Boolean(node) && top >= 0 && bottom > top && bottom <= edge, `${step} ${what} [${top},${bottom}] sits above the keyboard (its top ${edge})`);
+    const minHeight = Math.round(minHeightDp * dp);
+    results.push({ step, what, top, bottom, keyboardTop: edge, minHeight });
+    check(Boolean(node) && top >= 0 && bottom - top >= minHeight && bottom <= edge,
+        `${step} ${what} [${top},${bottom}] sits above the keyboard (its top ${edge}), at least ${minHeight}px tall so it is not cut off`);
 };
 const focusedField = (nodes) => nodes.find((node) => node.class === 'android.widget.EditText' && node.focused === 'true');
 
@@ -91,8 +96,7 @@ const restore = () => {
 try {
     mkdirSync(work, { recursive: true });
     const sdk = Number(sh('getprop ro.build.version.sdk'));
-    console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sdk}); `
-        + `${sdk >= 35 ? 'edge to edge (forced from API 35)' : 'adjustResize (no forced edge to edge)'}`);
+    console.log(`device: ${sh('getprop ro.product.model')} / Android ${sh('getprop ro.build.version.release')} (API ${sdk})`);
     console.log(`apk: ${apk}\napk sha256: ${createHash('sha256').update(readFileSync(apk)).digest('hex')}`);
     const beforeInstall = front();
     if (!beforeInstall.includes(`${PKG}/`) && !beforeInstall.includes(`${home}/`)) throw new Stopped(`another app is in front: ${beforeInstall.trim()}`);
@@ -109,8 +113,8 @@ try {
     await device.focusAtEnd(tagged(nodes, 'capture-title') ?? fail('no capture field'));
     nodes = await keyboardUp();
     shot('a-capture-popup');
-    aboveKeyboard('(a)', 'the capture popup\'s focused title', tagged(nodes, 'capture-title'));
-    aboveKeyboard('(a)', 'the capture popup\'s Save', nodes.find((node) => node.text === en['common.save'] && node.class === 'android.widget.TextView'));
+    aboveKeyboard('(a)', 'the capture popup\'s focused title', tagged(nodes, 'capture-title'), FIELD_DP);
+    aboveKeyboard('(a)', 'the capture popup\'s Save', nodes.find((node) => node.text === en['common.save'] && node.class === 'android.widget.TextView'), LABEL_DP);
 
     const note = tagged(nodes, 'capture-note');
     const moreClosed = withDescription(nodes, en['common.more']);
@@ -128,8 +132,8 @@ try {
     nodes = await waitFor('the capture screen', (current) => Boolean(tagged(current, 'capture-modal')), 20_000);
     nodes = await keyboardUp();
     shot('b-capture-screen');
-    aboveKeyboard('(b)', 'the capture screen\'s focused title', focusedField(nodes));
-    aboveKeyboard('(b)', 'the capture screen\'s Save', tagged(nodes, 'capture-modal-save'));
+    aboveKeyboard('(b)', 'the capture screen\'s focused title', focusedField(nodes), FIELD_DP);
+    aboveKeyboard('(b)', 'the capture screen\'s Save', tagged(nodes, 'capture-modal-save'), LABEL_DP);
 
     let ctrlEnd = 'not checked';
     try {
@@ -138,7 +142,7 @@ try {
         nodes = await waitFor('the typed digit', (current) => focusedField(current)?.text?.includes('9') ?? false, 10_000);
         ctrlEnd = focusedField(nodes).text === `${LINK_TITLE}9` ? 'end' : `not the end (${focusedField(nodes).text})`;
         check(ctrlEnd === 'end', `(b) Ctrl+End put the cursor at the title's end (${focusedField(nodes).text})`);
-        aboveKeyboard('(b)', 'the capture screen\'s title after Ctrl+End and a digit', focusedField(nodes));
+        aboveKeyboard('(b)', 'the capture screen\'s title after Ctrl+End and a digit', focusedField(nodes), FIELD_DP);
     } catch (error) {
         if (error instanceof Stopped || !/keycombination|English layout/.test(String(error?.message ?? error))) throw error;
         console.log(`info - (b) Ctrl+End not checked here: ${error.message}`);
@@ -162,7 +166,7 @@ try {
         await device.tap(pick(fieldsOf(nodes)) ?? fail(`no ${label} in the editor`));
         nodes = await keyboardUp();
         shot(`c-editor-${label.split(' ')[0]}`);
-        aboveKeyboard('(c)', `the editor's ${label}, focused`, focusedField(nodes));
+        aboveKeyboard('(c)', `the editor's ${label}, focused`, focusedField(nodes), FIELD_DP);
 
 
         const [, formTop, , formBottom] = box(mainList(nodes) ?? fail('no editor form'));

@@ -189,8 +189,8 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
 
             ToastCard(model, Modifier.padding(bottom = 8.dp))
             view.text("fileIt")?.let { label ->
-                Box(Modifier.fillMaxWidth().rnBorderTop(c.border).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp)) {
-                    FilledButton(label, canAnswer("inboxCommit", "fileIt"), Modifier.fillMaxWidth()) { answer("inboxCommit", "fileIt") }
+                Box(Modifier.fillMaxWidth().rnBorderTop(c.border).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+                    FilledButton(label, canAnswer("inboxCommit", "fileIt"), Modifier.wideButton()) { answer("inboxCommit", "fileIt") }
                 }
             }
         }
@@ -506,10 +506,11 @@ private fun DateRow(row: JSONObject, locked: Boolean, send: (JSONObject) -> Unit
             SmallOutlined(display, "$label: $display", !locked, filled = true) { pickDate(row.getString("field")) }
             val context = LocalContext.current
             val dark = LocalTheme.current.isDark
+            val place = LocalDialogPlace.current
             row.child("clear")?.let { SmallOutlined(it.getString("label"), "$label: ${it.getString("label")}", !locked, filled = false) { send(it.getJSONObject("edit")) } }
             row.child("time")?.let { time ->
                 SmallOutlined("", "$label: ${time.getString("label")}", !locked, filled = false, icon = Lucide.Clock) {
-                    pickTime(context, time, dark) { picked -> send(JSONObject(time.getJSONObject("edit").toString()).put("value", picked)) }
+                    pickTime(context, time, dark, place) { picked -> send(JSONObject(time.getJSONObject("edit").toString()).put("value", picked)) }
                 }
             }
             row.child("timeMode")?.let { SmallOutlined(it.getString("label"), "$label: ${it.getString("label")}", !locked, filled = false) { send(it.getJSONObject("edit")) } }
@@ -657,7 +658,7 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
         val add = conversion.getJSONObject("addAction")
         Text(add.getString("label"), style = rnText(13, 600), color = c.tint, modifier = Modifier.padding(top = 6.dp)
             .clickable(enabled = !locked, role = Role.Button) { send(add.getJSONObject("edit")) }.padding(vertical = 4.dp))
-        FilledButton(conversion.getString("createLabel"), canAnswer("inboxCommit", "createProject"), Modifier.padding(top = 12.dp).fillMaxWidth()) {
+        FilledButton(conversion.getString("createLabel"), canAnswer("inboxCommit", "createProject"), Modifier.padding(top = 12.dp).wideButton()) {
             answer("inboxCommit", "createProject")
         }
         return@Section

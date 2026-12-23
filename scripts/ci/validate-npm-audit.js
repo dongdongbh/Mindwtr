@@ -5,7 +5,6 @@ export const AUDIT_EXCEPTIONS = {
   glob: { versions: ["6.0.4", "7.2.3", "10.5.0", "13.0.1", "13.0.6"], advisories: {
     "GHSA-3g3m-2fjr-6pw4": { range: ">=9.0.0 <13.0.7", severity: "moderate" },
     "GHSA-qxr8-q827-836c": { range: ">=13.0.5 <=14.0.5", severity: "moderate" },
-    "GHSA-c6wh-w8c3-cv3g": { range: "<=14.0.5", severity: "moderate" },
   } },
   minimatch: { versions: ["3.1.5", "5.1.8", "9.0.9", "10.2.4", "10.2.6"], advisories: {
     "GHSA-g3hv-75wg-m249": { range: ">=7.0.0 <11.0.1", severity: "moderate" },

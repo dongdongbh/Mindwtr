@@ -115,6 +115,9 @@ internal object Workspace {
     fun viewPrefs(context: Context, sandbox: Boolean = this.sandbox) = context.getSharedPreferences(prefsName(sandbox), Context.MODE_PRIVATE)
 
 
+    val hostStopped: Boolean get() = CoreHost.stoppedInProcess
+
+
     fun restart(context: Context) {
         context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         Runtime.getRuntime().exit(0)

@@ -233,6 +233,7 @@ fn read_app_lock_config(app: &tauri::AppHandle) -> (bool, u8) {
 #[derive(Debug, PartialEq, Eq)]
 enum AppLockConfigWriteError {
     Unreadable(String),
+    SecretsNotMigrated(String),
     Failed(String),
 }
 
@@ -240,15 +241,17 @@ impl From<AppLockConfigWriteError> for String {
     fn from(error: AppLockConfigWriteError) -> Self {
         match error {
             AppLockConfigWriteError::Unreadable(message)
+            | AppLockConfigWriteError::SecretsNotMigrated(message)
             | AppLockConfigWriteError::Failed(message) => message,
         }
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum UnavailableTurnOff {
     Disabled,
-    SessionUnlock,
+    SessionUnlockUnreadableConfig,
+    SessionUnlockSecretsNotMigrated,
 }
 
 fn unavailable_turn_off(
@@ -256,8 +259,26 @@ fn unavailable_turn_off(
 ) -> Result<UnavailableTurnOff, String> {
     match write {
         Ok(_) => Ok(UnavailableTurnOff::Disabled),
-        Err(AppLockConfigWriteError::Unreadable(_)) => Ok(UnavailableTurnOff::SessionUnlock),
+        Err(AppLockConfigWriteError::Unreadable(_)) => {
+            Ok(UnavailableTurnOff::SessionUnlockUnreadableConfig)
+        }
+        Err(AppLockConfigWriteError::SecretsNotMigrated(_)) => {
+            Ok(UnavailableTurnOff::SessionUnlockSecretsNotMigrated)
+        }
         Err(AppLockConfigWriteError::Failed(error)) => Err(error),
+    }
+}
+
+fn settle_unavailable_turn_off(turn_off: UnavailableTurnOff) -> &'static str {
+    if turn_off != UnavailableTurnOff::Disabled {
+        ENABLED.store(false, Ordering::SeqCst);
+    }
+    LOCKED.store(false, Ordering::SeqCst);
+    AWAY.unlocked();
+    match turn_off {
+        UnavailableTurnOff::Disabled => "App lock turned off extra.releaseCheck=v1.3.8/desktop-app-lock outcome=disabled-unavailable",
+        UnavailableTurnOff::SessionUnlockUnreadableConfig => "App lock unlocked for this session; the config could not be read extra.releaseCheck=v1.4.0/desktop-app-lock-unreadable-config outcome=session-unlock",
+        UnavailableTurnOff::SessionUnlockSecretsNotMigrated => "App lock unlocked for this session; saved secrets could not be moved out of the config extra.releaseCheck=v1.4.0/desktop-app-lock-unreadable-config outcome=session-unlock cause=secrets-not-migrated",
     }
 }
 
@@ -267,16 +288,31 @@ fn write_app_lock_config(
     relock_delay_minutes: Option<u8>,
 ) -> Result<(bool, u8), AppLockConfigWriteError> {
     let _config_guard = lock_config_read_modify_write().map_err(AppLockConfigWriteError::Failed)?;
-    let mut config =
-        crate::config::read_config_verified(app).map_err(AppLockConfigWriteError::Unreadable)?;
+    write_app_lock_config_with(
+        enabled,
+        relock_delay_minutes,
+        || crate::config::read_config_before_legacy_secret_migration(app),
+        |config| crate::config::migrate_legacy_secrets(app, config),
+        |config| write_config_files(&get_config_path(app), &get_secrets_path(app), config),
+    )
+}
+
+fn write_app_lock_config_with(
+    enabled: Option<bool>,
+    relock_delay_minutes: Option<u8>,
+    read: impl FnOnce() -> Result<AppConfigToml, String>,
+    migrate_secrets: impl FnOnce(&mut AppConfigToml) -> Result<(), String>,
+    write: impl FnOnce(&AppConfigToml) -> Result<(), String>,
+) -> Result<(bool, u8), AppLockConfigWriteError> {
+    let mut config = read().map_err(AppLockConfigWriteError::Unreadable)?;
+    migrate_secrets(&mut config).map_err(AppLockConfigWriteError::SecretsNotMigrated)?;
     if let Some(enabled) = enabled {
         config.app_lock_enabled = Some(enabled);
     }
     if let Some(minutes) = relock_delay_minutes {
         config.app_lock_relock_delay_minutes = Some(normalize_relock_delay(Some(minutes)));
     }
-    write_config_files(&get_config_path(app), &get_secrets_path(app), &config)
-        .map_err(AppLockConfigWriteError::Failed)?;
+    write(&config).map_err(AppLockConfigWriteError::Failed)?;
     let (enabled, delay) = app_lock_config_from(&config);
     ENABLED.store(enabled, Ordering::SeqCst);
     RELOCK_DELAY.store(delay, Ordering::SeqCst);
@@ -459,15 +495,7 @@ pub(crate) async fn app_lock_disable_unavailable(
         .await
         .map_err(|error| error.to_string())??;
     }
-    if turn_off == UnavailableTurnOff::SessionUnlock {
-        ENABLED.store(false, Ordering::SeqCst);
-    }
-    LOCKED.store(false, Ordering::SeqCst);
-    AWAY.unlocked();
-    let message = match turn_off {
-        UnavailableTurnOff::Disabled => "App lock turned off extra.releaseCheck=v1.3.8/desktop-app-lock outcome=disabled-unavailable",
-        UnavailableTurnOff::SessionUnlock => "App lock unlocked for this session; the config could not be read extra.releaseCheck=v1.4.0/desktop-app-lock-unreadable-config outcome=session-unlock",
-    };
+    let message = settle_unavailable_turn_off(turn_off);
     log_lock_line(&app, message.to_string());
     Ok(AppLockOutcome::Success)
 }
@@ -723,7 +751,13 @@ mod tests {
                 .expect_err("a directory as the config cannot be read");
         assert_eq!(
             unavailable_turn_off(Err(AppLockConfigWriteError::Unreadable(read))),
-            Ok(UnavailableTurnOff::SessionUnlock)
+            Ok(UnavailableTurnOff::SessionUnlockUnreadableConfig)
+        );
+        assert_eq!(
+            unavailable_turn_off(Err(AppLockConfigWriteError::SecretsNotMigrated(
+                "keyring locked".to_string()
+            ))),
+            Ok(UnavailableTurnOff::SessionUnlockSecretsNotMigrated)
         );
         assert_eq!(
             unavailable_turn_off(Err(AppLockConfigWriteError::Failed(
@@ -879,8 +913,134 @@ mod tests {
         assert!(may_turn_off_from_lock_screen(false, true));
     }
 
+    static LOCK_STATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn hold_lock_state() -> std::sync::MutexGuard<'static, ()> {
+        LOCK_STATE
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn lock_config(enabled: bool, delay: u8) -> AppConfigToml {
+        AppConfigToml {
+            app_lock_enabled: Some(enabled),
+            app_lock_relock_delay_minutes: Some(delay),
+            ..AppConfigToml::default()
+        }
+    }
+
+    #[test]
+    fn writing_the_lock_config_names_the_step_that_failed_and_keeps_the_running_state() {
+        let _state = hold_lock_state();
+        ENABLED.store(true, Ordering::SeqCst);
+        RELOCK_DELAY.store(5, Ordering::SeqCst);
+        let unread = write_app_lock_config_with(
+            Some(false),
+            None,
+            || Err("config unreadable".to_string()),
+            |_| panic!("no migration without a config"),
+            |_| panic!("no write without a config"),
+        );
+        assert_eq!(
+            unread,
+            Err(AppLockConfigWriteError::Unreadable(
+                "config unreadable".to_string()
+            ))
+        );
+        let unmigrated = write_app_lock_config_with(
+            Some(false),
+            None,
+            || Ok(lock_config(true, 5)),
+            |_| Err("keyring locked".to_string()),
+            |_| panic!("no write with secrets still in the config"),
+        );
+        assert_eq!(
+            unmigrated,
+            Err(AppLockConfigWriteError::SecretsNotMigrated(
+                "keyring locked".to_string()
+            ))
+        );
+        let unwritten = write_app_lock_config_with(
+            Some(false),
+            None,
+            || Ok(lock_config(true, 5)),
+            |_| Ok(()),
+            |_| Err("disk full".to_string()),
+        );
+        assert_eq!(
+            unwritten,
+            Err(AppLockConfigWriteError::Failed("disk full".to_string()))
+        );
+        assert!(ENABLED.load(Ordering::SeqCst));
+        assert_eq!(RELOCK_DELAY.load(Ordering::SeqCst), 5);
+    }
+
+    #[test]
+    fn writing_the_lock_config_applies_the_written_values_to_the_running_state() {
+        let _state = hold_lock_state();
+        ENABLED.store(true, Ordering::SeqCst);
+        RELOCK_DELAY.store(5, Ordering::SeqCst);
+        let mut written = None;
+        let result = write_app_lock_config_with(
+            Some(false),
+            Some(15),
+            || Ok(lock_config(true, 5)),
+            |_| Ok(()),
+            |config| {
+                written = Some((
+                    config.app_lock_enabled,
+                    config.app_lock_relock_delay_minutes,
+                ));
+                Ok(())
+            },
+        );
+        assert_eq!(result, Ok((false, 15)));
+        assert_eq!(written, Some((Some(false), Some(15))));
+        assert!(!ENABLED.load(Ordering::SeqCst));
+        assert_eq!(RELOCK_DELAY.load(Ordering::SeqCst), 15);
+    }
+
+    #[test]
+    fn turning_off_from_the_lock_screen_unlocks_and_ends_the_lock_for_a_session_unlock() {
+        let _state = hold_lock_state();
+        for turn_off in [
+            UnavailableTurnOff::SessionUnlockUnreadableConfig,
+            UnavailableTurnOff::SessionUnlockSecretsNotMigrated,
+        ] {
+            ENABLED.store(true, Ordering::SeqCst);
+            LOCKED.store(true, Ordering::SeqCst);
+            let message = settle_unavailable_turn_off(turn_off);
+            assert!(!ENABLED.load(Ordering::SeqCst), "{message}");
+            assert!(!LOCKED.load(Ordering::SeqCst), "{message}");
+            assert!(message.contains("outcome=session-unlock"), "{message}");
+        }
+        LOCKED.store(true, Ordering::SeqCst);
+        let message = settle_unavailable_turn_off(UnavailableTurnOff::Disabled);
+        assert!(!LOCKED.load(Ordering::SeqCst));
+        assert!(
+            message.contains("outcome=disabled-unavailable"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn the_session_unlock_log_names_why_the_config_was_not_written() {
+        let _state = hold_lock_state();
+        let unreadable =
+            settle_unavailable_turn_off(UnavailableTurnOff::SessionUnlockUnreadableConfig);
+        let unmigrated =
+            settle_unavailable_turn_off(UnavailableTurnOff::SessionUnlockSecretsNotMigrated);
+        assert!(unreadable.contains("the config could not be read"));
+        assert!(!unmigrated.contains("could not be read"), "{unmigrated}");
+        assert!(
+            unmigrated.contains("cause=secrets-not-migrated"),
+            "{unmigrated}"
+        );
+    }
+
     #[test]
     fn locked_tray_tooltip_carries_no_task_text() {
+        let _state = hold_lock_state();
         LOCKED.store(true, Ordering::SeqCst);
         assert_eq!(
             tray_tooltip(Some("Today's Focus: Call the bank".to_string())).as_deref(),

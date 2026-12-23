@@ -1,5 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -18,14 +20,15 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -49,10 +52,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -70,7 +71,6 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
@@ -596,6 +596,10 @@ data class TaskEditor(
     }
 
 
+    fun renewed(fresh: EditorModel): TaskEditor = TaskEditor(fresh, emptyMap(), session = session, nextSeq = nextSeq,
+        main = main?.plus(fresh.mainFields.orEmpty()), moreOpen = moreOpen)
+
+
     fun state(): JSONObject = JSONObject().put("id", id).put("edited", JSONObject(edited)).put("bases", JSONObject(edited.keys.associateWith { base(it) }))
         .put("inputs", JSONObject(inputs)).put("resolved", JSONObject(resolved)).put("waitingFor", waitingFor ?: JSONObject.NULL)
         .put("edits", JSONArray().apply { pending.forEach { put(JSONObject().put("seq", it.seq).put("edit", it.edit).put("field", it.field ?: JSONObject.NULL)) } })
@@ -697,7 +701,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     DisposableEffect(pickerOpen) { editorPickerOpen = pickerOpen; onDispose { editorPickerOpen = false } }
 
     val leave = { if (editor.readOnly || (!editor.dirty && !editsPending)) closeEditor() else confirmLeave = true }
-    BackHandler(enabled = !failed) { if (!busy && editor.previewCompletionSeq == null) leave() }
+    key(taskBeside) { BackHandler(enabled = !failed && !(taskBeside && menu.listDialogOpen)) { if (!busy && editor.previewCompletionSeq == null) leave() } }
 
 
     val follow = { target: JSONObject ->
@@ -721,7 +725,9 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
     val aiDraft = editor.fullDraft().toString()
     LaunchedEffect(editor.session, aiDraft, ai.destinationRevision, busy) { if (!busy) { delay(150); ai.readEditor() } }
 
-    Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("task-editor")) {
+    val headerStrip = if (LocalPaneFrame.current?.y == 0f) WindowInsets.systemBars.asPaddingValues().calculateTopPadding() else 0.dp
+    Column(Modifier.fillMaxSize().background(c.bg).drawBehind { drawRect(c.cardBg, size = size.copy(height = headerStrip.toPx())) }
+        .systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("task-editor")) {
 
 
         Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).background(c.cardBg).rnBorderBottom(c.border).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
@@ -763,7 +769,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
         if (editor.readOnly) TaskViewTab(model, editor, locked, { picker = "status" }, follow, Modifier.weight(1f))
         else Column(Modifier.weight(1f).imePadding().onSizeChanged { formViewport = it.height }
             .onGloballyPositioned { checklistFormBounds = it.boundsInWindow() }
-            .verticalScroll(checklistFormScroll, enabled = !checklistDragging).padding(20.dp).testTag("task-screen")) {
+            .verticalScroll(checklistFormScroll, enabled = !checklistDragging).padding(20.dp).taskColumn().testTag("task-screen")) {
             CompositionLocalProvider(LocalFormViewport provides formViewport,
                 LocalChecklistFormScroll provides ChecklistFormScroll(checklistFormScroll, checklistFormBounds) { checklistDragging = it }) {
                 val completeLabel = viewedRows(editor.id).firstOrNull { it.getString("type") == "status" }?.menuText("completeLabel")
@@ -932,7 +938,7 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
             AlertButton(t("common.save"), "default") {
                 val link = linkAfterLeave?.let(::JSONObject)
                 stay()
-                if (link != null) saveEditorThenOpening(link) else saveEditor()
+                if (link != null) saveEditorThenOpening(link) else saveAndLeave()
             },
         ), onDismiss = stay)
     }
@@ -940,17 +946,23 @@ fun TaskEditorScreen(model: InboxViewModel, editor: TaskEditor) = with(model) {
 
 
 @Composable
+internal fun Modifier.taskColumn(): Modifier =
+    if (LocalPaneFrame.current == null) this else wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = TASK_TEXT_MAX_WIDTH.dp).fillMaxWidth()
+
+
+@Composable
 fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit) {
+    val place = LocalDialogPlace.current
     val context = LocalContext.current
     val dark = LocalTheme.current.isDark
     val picked by rememberUpdatedState(pick)
     val dismissed by rememberUpdatedState(dismiss)
-    DisposableEffect(start, dark) {
+    DisposableEffect(start, dark, place) {
         val dialog = appDatePickerDialog(context, dark)
         pickerStart(start)?.let { (year, month, day) -> dialog.updateDate(year, month, day) }
         dialog.setOnDateSetListener { _, year, month, day -> picked(pickedDay(year, month, day)) }
         dialog.setOnDismissListener { dismissed() }
-        dialog.show()
+        dialog.showWithin(place)
 
         onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
     }
@@ -959,14 +971,15 @@ fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit)
 
 @Composable
 fun ClockPickerDialog(hour: Int, minute: Int, dismiss: () -> Unit, is24Hour: Boolean? = null, pick: (String) -> Unit) {
+    val place = LocalDialogPlace.current
     val context = LocalContext.current
     val dark = LocalTheme.current.isDark
     val picked by rememberUpdatedState(pick)
     val dismissed by rememberUpdatedState(dismiss)
-    DisposableEffect(hour, minute, dark, is24Hour) {
+    DisposableEffect(hour, minute, dark, is24Hour, place) {
         val dialog = appTimePickerDialog(context, dark, hour, minute, is24Hour) { h, m -> picked(pickedTime(h, m)) }
         dialog.setOnDismissListener { dismissed() }
-        dialog.show()
+        dialog.showWithin(place)
         onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
     }
 }
@@ -1224,8 +1237,7 @@ private fun TokenSheet(model: InboxViewModel, editor: TaskEditor, fields: List<S
         }
         dismiss()
     }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = finish, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
+    EditorSheet(finish) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)
             .semantics { testTagsAsResourceId = true }.testTag("editor-sheet-$TOKEN_SHEET")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1246,8 +1258,7 @@ private fun ScheduleSheet(model: InboxViewModel, editor: TaskEditor, fields: Lis
                           openPicker: (String) -> Unit, pickDate: (String) -> Unit, pickTime: (String) -> Unit, follow: (JSONObject) -> Unit,
                           dismiss: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
+    EditorSheet(dismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)
             .semantics { testTagsAsResourceId = true }.testTag("editor-sheet-$SCHEDULE_SHEET")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1703,7 +1714,7 @@ private fun DescriptionFullscreen(model: InboxViewModel, editor: TaskEditor, loc
     var editing by rememberSaveable(editor.id) { mutableStateOf(true) }
     val title = editor.text("title").trim().ifEmpty { t("taskEdit.descriptionLabel") }
     MindwtrDialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().imePadding().semantics { testTagsAsResourceId = true }.testTag("task-description-fullscreen")) {
+        Column(Modifier.fullscreenDialog(c.bg).semantics { testTagsAsResourceId = true }.testTag("task-description-fullscreen")) {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).hairline(c.border, top = false).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 val collapse = t("markdown.collapse")
                 Box(Modifier.align(Alignment.CenterStart).size(44.dp).clickable(role = Role.Button, onClick = close).semantics { contentDescription = collapse },
@@ -1752,6 +1763,7 @@ private fun TokenInput(value: String, onChange: (String) -> Unit, placeholder: S
     }
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    val focus = remember { FocusRequester() }
     Row(
         Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }
             .fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape),
@@ -1764,7 +1776,7 @@ private fun TokenInput(value: String, onChange: (String) -> Unit, placeholder: S
             cursorBrush = SolidColor(c.tint),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f).keepsFocus(tag, enabled, focus, field.selection, field.text.length) { field = field.copy(selection = it) }
                 .onFocusChanged { if (focused && !it.isFocused) commit(); focused = it.isFocused }
                 .testTag(tag).semantics { contentDescription = description },
             decorationBox = { inner ->
@@ -1786,12 +1798,18 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(10.dp)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) { if (autoFocus) focus.requestFocus() }
+    val kept = LocalFieldFocus.current
+    LaunchedEffect(autoFocus) { if (autoFocus && kept?.field != (description ?: tag)) focus.requestFocus() }
 
 
     val reveal = remember { BringIntoViewRequester() }
     val viewport = LocalFormViewport.current
     var focused by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (wasFocused && !focused) blurred?.invoke()
+        wasFocused = focused
+    }
     var size by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(focused, viewport) {
         if (focused && viewport > 0) reveal.bringIntoView(Rect(0f, 0f, size.width.toFloat(), focusRevealBottom(size.height, viewport)))
@@ -1815,8 +1833,9 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
         keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Unspecified,
             imeAction = if (commit != null) ImeAction.Done else ImeAction.Unspecified),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        modifier = Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }.focusRequester(focus)
-            .onFocusChanged { if (focused && !it.isFocused) { commit?.invoke(); blurred?.invoke() }; focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp)
+        modifier = Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }
+            .keepsFocus(description ?: tag, enabled, focus, field.selection, field.text.length) { field = field.copy(selection = it) }
+            .onFocusChanged { if (focused && !it.isFocused) commit?.invoke(); focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp)
             .then(if (plain) Modifier else Modifier.clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape))
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
@@ -1912,7 +1931,7 @@ private fun WaitingPrompt(model: InboxViewModel, text: String, locked: Boolean) 
     val theme = LocalTheme.current
     val c = theme.colors
     BackHandler { closeWaitingPrompt() }
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeWaitingPrompt() } }.padding(20.dp),
+    Box(Modifier.fillMaxSize().paneScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeWaitingPrompt() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -1988,7 +2007,7 @@ private fun MonthlyCustomDialog(model: InboxViewModel, editor: TaskEditor, locke
     val set = { next: MonthlyCustom -> saved = next.save() }
     val weekdays = recurrence.getJSONArray("weekdays").objects()
     BackHandler(onBack = dismiss)
-    Box(Modifier.fillMaxSize().background(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.imePadding().padding(20.dp)
+    Box(Modifier.fillMaxSize().paneScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.paneImePadding().padding(20.dp)
         .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -2078,7 +2097,7 @@ internal fun PickerDialog(title: String, dismiss: () -> Unit, search: (@Composab
     val c = theme.colors
     BackHandler(onBack = dismiss)
 
-    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.padding(WindowInsets.ime.asPaddingValues()).padding(20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { dismiss() } }.windowImePadding().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
@@ -2451,8 +2470,7 @@ private fun EditorFieldSheet(model: InboxViewModel, editor: TaskEditor, fieldId:
                              openPicker: (String) -> Unit, pickDate: (String) -> Unit, pickTime: (String) -> Unit,
                              expandDescription: () -> Unit, follow: (JSONObject) -> Unit, dismiss: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.withoutAutofillMenuItem(), sheetState = sheetState, containerColor = c.cardBg) {
+    EditorSheet(dismiss) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp)
             .testTag("editor-sheet-$fieldId")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {

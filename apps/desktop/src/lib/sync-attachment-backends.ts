@@ -476,6 +476,17 @@ const recordAttachmentUploadFailure = (
     return failure;
 };
 
+const recordUploadValidationFailure = (
+    deps: Pick<AttachmentBackendDeps, 'logSyncWarning'>,
+    helpers: { activationProbe?: boolean } | undefined,
+    attachment: Attachment,
+    reason: string | undefined,
+    progressBytes?: number,
+): boolean => (
+    helpers?.activationProbe !== true
+    && recordAttachmentUploadFailure(deps, attachment, reason, progressBytes).mutated
+);
+
 const getWebdavAttachmentRateLimitRemainingMs = (): number => Math.max(0, webdavAttachmentRateLimitedUntil - Date.now());
 
 const markWebdavAttachmentRateLimited = (
@@ -865,7 +876,7 @@ export async function syncWebdavAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
@@ -1117,7 +1128,7 @@ export async function syncCloudAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
             try {
@@ -1363,7 +1374,7 @@ export async function syncDropboxAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
             attachmentUploadFailures.succeeded(attachment.id);
             reportProgress(attachment.id, 'upload', 0, fileData.length, 'active');
@@ -1549,7 +1560,7 @@ export async function syncCloudKitAttachments(
             const fileData = snapshot.bytes;
             const validation = await validateAttachmentForUpload(attachment, fileData.length);
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error, fileData.length).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error, fileData.length);
             }
 
             attachmentUploadFailures.succeeded(attachment.id);
@@ -2058,7 +2069,7 @@ export async function syncFileAttachments(
                 FILE_BACKEND_VALIDATION_CONFIG,
             );
             if (!validation.valid) {
-                return recordAttachmentUploadFailure(deps, attachment, validation.error).mutated;
+                return recordUploadValidationFailure(deps, helpers, attachment, validation.error);
             }
             attachmentUploadFailures.succeeded(attachment.id);
 

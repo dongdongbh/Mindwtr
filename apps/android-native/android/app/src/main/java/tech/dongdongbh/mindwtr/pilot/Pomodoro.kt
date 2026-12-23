@@ -489,7 +489,7 @@ fun PomodoroPicker(model: InboxViewModel) = with(model.pomodoro) {
     val choose = { id: String? -> if (enabled) { closePicker(); act("selectTask", JSONObject().put("taskId", id ?: JSONObject.NULL)) } }
 
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).semantics { testTagsAsResourceId = true }
-        .pointerInput(Unit) { detectTapGestures { closePicker() } }.padding(20.dp),
+        .pointerInput(Unit) { detectTapGestures { closePicker() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(14.dp)
         Column(Modifier.fillMaxWidth().heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.72f).dp).clip(shape).background(c.cardBg)

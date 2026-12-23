@@ -110,6 +110,9 @@ export const huOverrides: Record<string, string> = {
     "timeline.reorderProject": "Projekt átrendezése",
     "timeline.reorderConflict": "A sorrend máshol megváltozott. Próbálja újra.",
     "timeline.reorderFailed": "Az új sorrend nem menthető. Próbálja újra.",
+    "timeline.toggleProjectTasks": "Feladatok megjelenítése",
+    "timeline.expandAll": "Összes kibontása",
+    "timeline.showUnscheduled": "Ütemezetlenek megjelenítése",
     "timeline.reorderInstructions": "Nyomja meg a Szóközt a sor kiválasztásához, a Fel vagy Le nyilat a csoporton belüli mozgatáshoz, a Szóközt az elhelyezéshez vagy az Escape billentyűt a megszakításhoz.",
     "task.addToChecklist": "Hozzáadás az ellenőrzőlistához…",
     "task.addChecklistItem": "Ellenőrzőlista-elem hozzáadása…",
@@ -199,6 +202,8 @@ export const huOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Előnézet',
     'settings.gtdMobile.taskOpenEdit': 'Szerkesztés',
     'common.retry': "Újrapróbálkozás",
+    'common.restart': "Újraindítás",
+    'common.appStopped': "A Mindwtr nem válaszol. Indítsd újra a Mindwtr-t a folytatáshoz.",
 
     'viewSections.moveToSection': "Áthelyezés szakaszba…",
     'viewSections.moved': "Áthelyezve ide: {section} ({count})",

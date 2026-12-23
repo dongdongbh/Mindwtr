@@ -27341,6 +27341,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-tap-during-sync", tokens: ["outcome"])
         case "Native iOS open task settled":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-open-task-settle", tokens: ["outcome"])
+        case "Native iOS sync released the app on return":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-return-releases-sync-busy", tokens: ["operation"])
         case "Native iOS Reminders import waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
         case "Native iOS unlocked screen read before startup sync":
