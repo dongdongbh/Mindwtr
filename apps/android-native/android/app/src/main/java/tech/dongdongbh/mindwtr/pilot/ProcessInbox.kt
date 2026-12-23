@@ -34,7 +34,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -625,7 +624,7 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
             Box {
                 Text("$label: $selected ▾", style = rnText(13, 500), color = c.secondaryText,
                     modifier = Modifier.clickable(enabled = !locked, role = Role.Button) { expanded = !expanded }.padding(vertical = 8.dp))
-                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                AnchoredMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                     for (option in options) DropdownMenuItem(text = { Text(option.getString("label")) }, onClick = {
                         expanded = false
                         send(option.getJSONObject("edit"))

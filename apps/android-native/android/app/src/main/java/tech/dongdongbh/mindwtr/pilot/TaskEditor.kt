@@ -47,7 +47,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -1216,7 +1215,7 @@ private fun TaskChips(model: InboxViewModel, editor: TaskEditor, tokenFields: Li
                 Icon(icon, null, tint = tint, modifier = Modifier.size(14.dp))
                 Text(value.text, style = rnText(13, 500), color = c.text)
             }
-            DropdownMenu(expanded = rowMenu == id, onDismissRequest = { onRowMenu(null) }, containerColor = c.cardBg) {
+            AnchoredMenu(expanded = rowMenu == id, onDismissRequest = { onRowMenu(null) }, containerColor = c.cardBg) {
                 FieldMenuItems(model, editor, id) { onRowMenu(null) }
             }
         }
@@ -2178,7 +2177,7 @@ private fun FieldOpenMenu(open: Pair<String, () -> Unit>?, field: String, conten
     val c = LocalTheme.current.colors
     Box {
         content(open?.let { (label, _) -> label to { shown = true } })
-        if (open != null) DropdownMenu(expanded = shown, onDismissRequest = { shown = false }, containerColor = c.cardBg) {
+        if (open != null) AnchoredMenu(expanded = shown, onDismissRequest = { shown = false }, containerColor = c.cardBg) {
             DropdownMenuItem(text = { Text(open.first, style = rnText(14, 400), color = c.text) },
                 onClick = { shown = false; open.second() }, modifier = Modifier.testTag("task-field-open-$field"))
         }
@@ -2231,7 +2230,7 @@ private fun EditorHeaderChips(model: InboxViewModel, editor: TaskEditor, locked:
                     Icon(statusIcon(status), null, tint = colors.text, modifier = Modifier.size(18.dp))
                     Text(value.text, style = rnText(14, 500), color = colors.text)
                 }
-                DropdownMenu(expanded = statusMenuOpen, onDismissRequest = { onStatusMenu(false) }, containerColor = c.cardBg) {
+                AnchoredMenu(expanded = statusMenuOpen, onDismissRequest = { onStatusMenu(false) }, containerColor = c.cardBg) {
                     FieldMenuItems(model, editor, "status") { onStatusMenu(false) }
                 }
             }
@@ -2334,7 +2333,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
         open == RowOpen.MENU -> Column(Modifier.fillMaxWidth()) {
             Box(Modifier.fillMaxWidth()) {
                 rowSurface(Modifier.fillMaxWidth())
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }, containerColor = c.cardBg) {
+                AnchoredMenu(expanded = menuOpen, onDismissRequest = { onMenuOpen(false) }, containerColor = c.cardBg) {
                     FieldMenuItems(model, editor, id) { onMenuOpen(false) }
                 }
             }

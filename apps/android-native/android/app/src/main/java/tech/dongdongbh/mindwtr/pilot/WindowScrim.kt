@@ -48,7 +48,22 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Surface
+import kotlin.math.roundToInt
 
 
 internal val LocalOpenScrims = compositionLocalOf<MutableIntState?> { null }
@@ -118,7 +133,7 @@ fun Modifier.clearOfFold(): Modifier = LocalAcrossFold.current.let { absolutePad
 
 @Composable
 private fun Modifier.clearOfCrossedFold(): Modifier {
-    val fold = LocalCrossedFold.current ?: return this
+    val fold = LocalCrossedWindow.current?.crossedFold ?: return this
     return layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) {
@@ -155,6 +170,31 @@ fun android.app.Dialog.showWithin(place: DialogPlace?) {
             gravity = android.view.Gravity.CENTER
             x = ((place.card.x + (place.card.width - place.windowWidth) / 2) * density).toInt()
             y = ((place.card.y + (place.card.height - place.windowHeight) / 2) * density).toInt()
+        }
+    }
+}
+
+
+private class MenuPosition(private val window: AdaptiveWindow, private val density: Float) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val start = if (layoutDirection == LayoutDirection.Ltr) anchorBounds.left else anchorBounds.right - popupContentSize.width
+        val top = menuTop(anchorBounds.top / density, anchorBounds.bottom / density, popupContentSize.height / density, window.foregroundFrame, window.navigationActionFrame)
+        return IntOffset(start.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)), (top * density).roundToInt())
+    }
+}
+
+
+@Composable
+fun AnchoredMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier: Modifier = Modifier, containerColor: Color = MenuDefaults.containerColor,
+                 content: @Composable ColumnScope.() -> Unit) {
+    val window = LocalCrossedWindow.current
+        ?: return DropdownMenu(expanded, onDismissRequest, modifier, containerColor = containerColor, content = content)
+    if (!expanded) return
+    val density = LocalDensity.current.density
+    Popup(remember(window, density) { MenuPosition(window, density) }, onDismissRequest, PopupProperties(focusable = true)) {
+        Surface(shape = MenuDefaults.shape, color = containerColor, tonalElevation = MenuDefaults.TonalElevation, shadowElevation = MenuDefaults.ShadowElevation) {
+            Column(modifier.heightIn(max = minOf(window.foregroundFrame.height, window.navigationActionFrame.height).dp).padding(vertical = 8.dp)
+                .width(IntrinsicSize.Max).verticalScroll(rememberScrollState()), content = content)
         }
     }
 }

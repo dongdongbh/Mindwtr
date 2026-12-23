@@ -242,6 +242,26 @@ class AdaptiveWindowTest {
         assertEquals(WindowFrame(0f, 108f, 380f, 712f), content(100f))
     }
 
+    @Test fun anAnchoredMenuStaysInOneHalfOfACrossedFold() {
+        val above = flip.foregroundFrame
+        val below = flip.navigationActionFrame
+        fun top(anchorTop: Float, anchorBottom: Float, height: Float) = menuTop(anchorTop, anchorBottom, height, above, below)
+        assertEquals(148f, top(100f, 148f, 200f))
+        assertEquals(80f, top(300f, 348f, 220f))
+        assertEquals(556f, top(584f, 632f, 240f))
+        assertEquals(500f, top(452f, 500f, 240f))
+        for (height in listOf(48f, 160f, 240f, 354f)) for (anchor in 40..748 step 4) {
+            val menu = top(anchor.toFloat(), anchor + 48f, height)
+            assertTrue("$anchor $height $menu", menu >= 40f && menu + height <= 402f || menu >= 418f && menu + height <= 796f)
+        }
+    }
+
+    @Test fun theCalendarDayPanelStaysBelowTheFoldAndMovesAboveItForTheKeyboard() {
+        assertEquals(418f to 796f, dayPanelHalf(205f, 820f, false, flip.foregroundFrame, flip.navigationActionFrame))
+        assertEquals(418f to 718f, dayPanelHalf(205f, 718f, false, flip.foregroundFrame, flip.navigationActionFrame))
+        assertEquals(205f to 402f, dayPanelHalf(205f, 796f, true, flip.foregroundFrame, flip.navigationActionFrame))
+    }
+
     @Test fun aToastOnTheFoldMovesAboveIt() {
         val fold = flip.crossedFold!!
         assertEquals(0f, foldShift(600f, 60f, fold))

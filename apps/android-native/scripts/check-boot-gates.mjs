@@ -3100,7 +3100,13 @@ assert.match(activity, /if \(menu\.sheet && !railed\) CompositionLocalProvider\(
 assert.match(shellUi, /Modifier\.zIndex\(if \(open\.intValue > 0\) 1f else 0f\)\.then\(if \(window\.framed\) Modifier\.within\(frame, window\) else Modifier\.fillMaxSize\(\)\)/, 'a screen stays in its pane, and rises above the other panes only while it dims the window');
 assert.match(windowUi, /val horizontalFold = feature\?\.takeIf \{ !it\.vertical && crossedFold == null \}/, 'below 600 dp the screen runs across a bent horizontal fold; a wider one stays in the larger half');
 assert.match(windowUi, /val area = if \(crossedFold == null\) pane else pane\.copy\(y = foregroundFrame\.y, height = foregroundFrame\.height\)/, 'every dialog stays inside one half of a fold that the screen runs across');
-assert.match(shellUi, /LocalCrossedFold provides window\.crossedFold/);
+assert.match(shellUi, /LocalCrossedWindow provides window\.takeIf \{ it\.crossedFold != null \}/);
+for (const file of readdirSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot')).filter((name) => name.endsWith('.kt') && name !== 'WindowScrim.kt')) {
+    assert.doesNotMatch(code(source(file)), /\bDropdownMenu\(/, `${file}: a drop-down list goes through AnchoredMenu, which keeps it in one half of a fold that the screen runs across`);
+}
+assert.match(scrimUi, /val window = LocalCrossedWindow\.current\s+\?: return DropdownMenu\(expanded, onDismissRequest, modifier, containerColor = containerColor, content = content\)/, 'without a crossed fold a drop-down list is Material\'s own');
+assert.match(source('MarkdownToolbar.kt'), /val bottom = minOf\(frame\.bottom - windowTop - gap, foldTop\)\s+val lineTop = minOf\(typedTop, bottom \+ gap\)/, 'the link suggestions stay above a crossed fold');
+assert.match(source('CalendarScreen.kt'), /\.padding\(bottom = lift\)\) \{[\s\S]{0,400}?\.height\(\(screen \* minOf\(snap, tallest\)\)\.dp\)/, 'the Calendar day panel stays in one half of a crossed fold');
 assert.match(windowUi, /val framed: Boolean get\(\) = isExpanded \|\| activeFeature != null/);
 assert.match(windowUi, /val single = if \(folded\) foldHalf\(contentFrame, activeFeature!!\) else contentFrame/);
 assert.match(shellUi, /else if \(listed != null\) MenuScreenHost\(model, listed\)/);
@@ -3661,7 +3667,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /private fun TokenSheet\([\s\S]{0,1200}?EditorSheet\([\s\S]{0,1600}?for \(field in fields\) TokenField\(model, editor, field, locked, follow, typed\(field\)\)/, 'the sheet holds the context and tag search, browse and suggestions (#1562)');
     assert.match(editorUi, /RemovableToken\(token, "\$removeLabel: \$token", !locked\) \{ editInput\(id, joinTokens\(tokens - token, typed\)\) \}/, 'a selected context or tag is removed with its x in the sheet, so the long-press stays free (#1562)');
     assert.match(editorUi, /TaskChip\(rowSemantics\(editorRowLabel\(id\), value, ""\), !locked, "task-chip-\$id", \{ onRowMenu\(id\) \}\)[\s\S]{0,400}?FieldMenuItems\(model, editor, id\) \{ onRowMenu\(null\) \}/, 'a time, energy or priority chip is announced with its label and opens the same menu as its row (#1562)');
-    assert.match(editorUi, /DropdownMenu\(expanded = menuOpen, onDismissRequest = \{ onMenuOpen\(false\) \}, containerColor = c\.cardBg\) \{\s+FieldMenuItems\(model, editor, id\) \{ onMenuOpen\(false\) \}/);
+    assert.match(editorUi, /AnchoredMenu\(expanded = menuOpen, onDismissRequest = \{ onMenuOpen\(false\) \}, containerColor = c\.cardBg\) \{\s+FieldMenuItems\(model, editor, id\) \{ onMenuOpen\(false\) \}/);
     for (const chip of ['TaskChip', 'RemovableToken']) assert.match(editorUi, new RegExp(`private fun ${chip}\\([\\s\\S]{0,300}?Box\\(Modifier\\.heightIn\\(min = 48\\.dp\\)[\\s\\S]{0,400}?clearAndSetSemantics \\{\\s*contentDescription = description`), `${chip} has a 48dp touch target and a TalkBack label (#1562)`);
     assert.match(editorUi, /if \(link != null\) saveEditorThenOpening\(link\) else saveAndLeave\(\)/, 'Save in the link prompt saves, then opens the link (#1562)');
     assert.match(model, /fun saveAndLeave\(\) = if \(taskBeside\) leaveTask \{\} else saveEditor\(\)/, 'Save in the leave prompt saves, then closes the task in both layouts');
