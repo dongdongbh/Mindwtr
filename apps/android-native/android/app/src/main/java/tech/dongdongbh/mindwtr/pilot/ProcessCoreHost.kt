@@ -151,6 +151,8 @@ internal object ProcessCoreHost {
             if (legacy != null) {
                 runtime.logLine("Native Android legacy import preflight releaseCheck=v1.3.5/native-android-legacy-preflight", JSONObject()
                     .put("releaseCheck", "v1.3.5/native-android-legacy-preflight").put("outcome", if (legacy.preflight) "passed" else "skipped"))
+                runtime.logLine("Native Android legacy guard database check releaseCheck=v1.4.1/android-legacy-guard-no-copy", JSONObject()
+                    .put("releaseCheck", "v1.4.1/android-legacy-guard-no-copy").put("databaseCheck", legacy.databaseCheck))
             }
             setLanguage(runtime, language ?: legacy?.language)
             loadTheme(runtime, legacy?.theme)

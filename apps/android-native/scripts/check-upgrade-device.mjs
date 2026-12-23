@@ -554,6 +554,7 @@ const scenarioUpgrade = async () => {
     for (const title of expected) check(hasText(nodes, title), `(1) native Inbox shows RN task ${title}`);
     check(!hasText(nodes, t.done), '(1) the completed RN task is not in the native Inbox');
     check(nativeGuardLog().includes(`${GUARD} outcome=clear`), '(1) guard logged outcome=clear');
+    check(nativeGuardLog().includes('databaseCheck=copy'), '(1) the first native start checks a copy of the RN database');
     await type(t.native);
     await tap(button(await screen(), 'Save'));
     nodes = await waitFor('the native capture', (current) => header(current) === expected.length + 1 && draftText(current) === '');
@@ -1801,6 +1802,7 @@ const scenarioKilledStart = async () => {
     device.launch(NATIVE_ACTIVITY);
     const nodes = await nativeScreen();
     check(!unavailable(nodes), `(17) the start after ${attempts.length} interruptions succeeded ${unavailable(nodes) ?? ''}`);
+    check(nativeGuardLog().includes('databaseCheck=native'), `(17) once the native checkpoint exists, the guard skips the database copy: ${nativeGuardLog()}`);
     check(header(nodes) === expected.length, `(17) native Inbox counts RN's ${expected.length - 3} Inbox tasks, the imported one and both queued captures`);
     await sleep(3_000);
     await stopApp();

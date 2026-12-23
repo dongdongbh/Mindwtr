@@ -1295,8 +1295,12 @@ assert.match(hostEntry, /legacyCheck\(legacyState: string, legacyBackup: string\
 
 const originalUses = [...guard.matchAll(/\b(asyncStorage|database|file|source)\.(\w+)/g)].map(([, name, member]) => `${name}.${member}`);
 assert.deepEqual([...new Set(originalUses)].sort(), ['asyncStorage.exists', 'asyncStorage.path', 'database.exists', 'database.parentFile',
-    'file.name', 'file.path', 'source.copyTo', 'source.exists', 'source.name']);
-assert.equal(guard.match(/BundledSQLiteDriver\(\)\.open\(/g).length, 2);
+    'database.path', 'file.name', 'file.path', 'source.copyTo', 'source.exists', 'source.name']);
+assert.equal(guard.match(/BundledSQLiteDriver\(\)\.open\(/g).length, 3);
+assert.equal(guard.match(/database\.path/g).length, 1);
+assert.match(decision.slice(decision.indexOf('if (File(dataDir, NATIVE_CHECKPOINT).exists()) {'), decision.indexOf('queryCopy(database, scratch)')),
+    /databaseCheck = "native"\s*hasRows = runCatching \{ BundledSQLiteDriver\(\)\.open\(database\.path, SQLITE_OPEN_READONLY\)\.use\(::hasDataRows\) \}/,
+    'the guard opens the live database only read-only, and only once the native checkpoint shows the native app owns it');
 assert.match(guard, /BundledSQLiteDriver\(\)\.open\(File\(scratch, file\.name\)\.path\)/);
 
 
@@ -1314,7 +1318,7 @@ assert.match(rnCheckpoint, /if \(!checkpoint\.exists\(\)\)[\s\S]*listOf\("", "-w
 assert.match(guard, /RN_STATE_CHECKPOINT = "files\/SQLite\/RKStorage\.prewrite"/);
 
 assert.doesNotMatch(code(kotlinFiles.join('\n')), /merge|JSONObject\((state\.)?backup|JSONArray\((state\.)?backup/i);
-assert.match(guard, /return Opened\(database, bootState\.toString\(\), state\.backup \?: "", state\.language, state\.theme, preflight\)/);
+assert.match(guard, /return Opened\(database, bootState\.toString\(\), state\.backup \?: "", state\.language, state\.theme, preflight, inspection\.databaseCheck\)/);
 
 assert.match(guard, /private const val LANGUAGE = "mindwtr-language"/);
 assert.match(guard, /listOf\(JSON_AHEAD, RECONCILED, BACKUP_VERSION, LANGUAGE, THEME\)/);
