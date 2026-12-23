@@ -2261,6 +2261,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let sheets: [Bool]
     }
     @ObservationIgnored private var heldTap = NativeHeldTap<HeldTapContext, HeldTapAction>()
+    @ObservationIgnored private var syncBusyReleasedOwner: UUID?
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
     @ObservationIgnored private var refreshTestBusyHold = false
@@ -11795,6 +11796,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         syncLeaveArmed = true
+        releaseReturningSyncBusy()
         if !wasActive && !appLock.concealed, let currentHost = host {
             let generation = foregroundSyncGeneration
             Task { [weak self, weak currentHost] in
@@ -12031,10 +12033,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     let current = self.backgroundSyncCurrent(owner)
                     self.foregroundSyncTask = nil
                     self.foregroundSyncOwner = nil
-                    if self.host === owner.host {
-                        if current { self.finishOperation() }
-                        else { self.finishStaleSyncOperation(owner) }
-                    }
+                    if self.host === owner.host { self.finishReturnableSyncOperation(owner, current: current) }
                 }
             }
             guard self.backgroundSyncCurrent(owner) else { return }
@@ -12188,10 +12187,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let current = backgroundSyncCurrent(owner)
                 foregroundSyncTask = nil
                 foregroundSyncOwner = nil
-                if host === owner.host {
-                    if current { finishOperation() }
-                    else { finishStaleSyncOperation(owner) }
-                }
+                if host === owner.host { finishReturnableSyncOperation(owner, current: current) }
             }
         }
         let stored: String?
@@ -12490,6 +12486,26 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 self.error = self.label("settings.feedback.actionFailed")
             }
         }
+    }
+
+    private func releaseReturningSyncBusy() {
+        guard busy, let owner = foregroundSyncOwner, owner.reason == .leave || owner.reason == .background,
+              syncBusyReleasedOwner != owner.id else { return }
+        syncBusyReleasedOwner = owner.id
+        finishOperation()
+        Task {
+            _ = try? await owner.host.call("logLine", argumentsJSON: json([
+                "Native iOS sync released the app on return",
+                try json(["releaseCheck": "v1.4.1/ios-return-releases-sync-busy", "operation": owner.reason.command]),
+            ]))
+        }
+    }
+
+    private func finishReturnableSyncOperation(_ owner: ForegroundSyncOwner, current: Bool) {
+        let released = syncBusyReleasedOwner == owner.id
+        if released { syncBusyReleasedOwner = nil }
+        if released && busy { return }
+        if current { finishOperation() } else { finishStaleSyncOperation(owner) }
     }
 
     private func finishStaleSyncOperation(_ owner: ForegroundSyncOwner) {

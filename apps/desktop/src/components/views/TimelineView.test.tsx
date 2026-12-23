@@ -139,7 +139,7 @@ describe('TimelineView (#1111)', () => {
         expect(screen.getByRole('group', { name: 'Timeline zoom' })).toBeInTheDocument();
     });
 
-    it('draws a compact mini-bar for a task dated on only one side', () => {
+    it('draws a compact mini-bar for a start-only task and a deadline diamond for a due-only task (#1715)', () => {
         setStore({
             tasks: [
                 makeTask({ id: 'start-only', title: 'Start only', startTime: iso(1) }),
@@ -148,8 +148,15 @@ describe('TimelineView (#1111)', () => {
         });
         renderTimeline();
         expect(barFor('start-only')?.dataset.variant).toBe('mini');
-        expect(barFor('due-only')?.dataset.variant).toBe('mini');
+        expect(barFor('due-only')?.dataset.variant).toBe('deadline');
         expect(barFor('start-only')?.style.width).toBe('12px');
+        expect(barFor('due-only')?.style.width).toBe('12px');
+        const labels = screen.getAllByTestId('timeline-deadline-label');
+        expect(labels.map((label) => label.textContent)).toEqual(['Due only']);
+        expect(labels[0]).toHaveAttribute('aria-hidden', 'true');
+        expect(barFor('due-only')?.contains(labels[0])).toBe(false);
+        expect(barFor('due-only')?.querySelector('[data-testid="timeline-move-task"]')).toHaveAccessibleName(/Move task dates.*Due only.*Due time/);
+        expect(barFor('due-only')?.querySelector('[data-testid^="timeline-resize-"]')).toBeNull();
     });
 
     it('contains compact task markers on the final day of the axis', () => {
@@ -233,7 +240,7 @@ describe('TimelineView (#1111)', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toHaveFocus();
         fireEvent.click(screen.getByRole('button', { name: 'Day' }));
         expect(JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}')).toEqual({
-            zoom: 'day', statuses: ['waiting', 'done'],
+            zoom: 'day', statuses: ['waiting', 'done'], foldedProjects: [], showUnscheduled: false,
         });
         view.unmount();
         renderTimeline();
@@ -512,6 +519,22 @@ describe('TimelineView (#1111)', () => {
             expect(bars()).toHaveLength(0);
         });
 
+        it('draws a project with only a due date and no dated tasks as a deadline diamond (#1715)', () => {
+            setStore({
+                tasks: [makeTask({ id: 'undated', title: 'No dates yet', projectId: 'p1' })],
+                projects: [projectWithDates({ dueDate: iso(3).slice(0, 10) })],
+            });
+            renderTimeline();
+
+            const marker = projectBarFor('p1');
+            expect(marker?.dataset.variant).toBe('deadline');
+            expect(marker?.style.width).toBe('12px');
+            expect(Number.parseFloat(marker?.style.left ?? '0')).toBe(3 * 32 + (32 - 12) / 2);
+            expect(screen.getByTestId('timeline-deadline-label')).toHaveTextContent('Rebuild the deck');
+            expect(marker?.querySelector('[data-testid="timeline-move-project"]')).toBeNull();
+            expect(marker).toHaveAttribute('aria-hidden', 'true');
+        });
+
         it('shows nothing for an undated project whose tasks are undated too', () => {
             setStore({
                 tasks: [makeTask({ id: 'undated', title: 'No dates yet', projectId: 'p1' })],
@@ -608,7 +631,7 @@ describe('TimelineView (#1111)', () => {
             });
             renderTimeline();
 
-            expect(barFor('mini')?.dataset.variant).toBe('mini');
+            expect(barFor('mini')?.dataset.variant).toBe('deadline');
             expect(barFor('mini')?.style.backgroundColor).toBe('rgba(0, 255, 0, 0.25)');
 
             expect(barFor('accent')?.style.backgroundColor).toBe('hsl(var(--primary) / 0.25)');
@@ -791,5 +814,154 @@ describe('TimelineView (#1111)', () => {
         expect(taskActions).toHaveLength(1);
         expect(taskActions[0]).toHaveAccessibleName(/Accessible task.*Start date: .+Due date: .+/);
         expect(barFor('accessible')?.querySelector('[data-testid="timeline-move-task"]')).toHaveAccessibleName(/Move task dates.*Accessible task.*Start date/);
+    });
+});
+
+describe('TimelineView project folding (#1715)', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ zoom: 'day' }));
+        setStore({
+            projects: [
+                { id: 'p1', title: 'Undated project', status: 'active', order: 0, createdAt: iso(-60), updatedAt: iso(-60) } as Project,
+                { id: 'p2', title: 'Dated project', status: 'active', order: 1024, startDate: iso(0).slice(0, 10), dueDate: iso(8).slice(0, 10), createdAt: iso(-60), updatedAt: iso(-60) } as Project,
+            ],
+            tasks: [
+                makeTask({ id: 't1', title: 'First step', projectId: 'p1', startTime: iso(1), dueDate: iso(2) }),
+                makeTask({ id: 't2', title: 'Second step', projectId: 'p1', startTime: iso(3), dueDate: iso(5) }),
+                makeTask({ id: 't3', title: 'Dated step', projectId: 'p2', startTime: iso(1), dueDate: iso(4) }),
+            ],
+        });
+    });
+
+    const foldButton = (title: string) => screen.getByRole('button', { name: `Show tasks: ${title}` });
+    const savedFolds = () => JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}').foldedProjects;
+
+    it('folds a project into one summary bar spanning its tasks and remembers the fold on this device', () => {
+        const view = renderTimeline();
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'true');
+        expect(projectBarFor('p1')).toBeNull();
+
+        fireEvent.click(foldButton('Undated project'));
+
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(rowLabels()).toEqual(['Undated project', 'Dated project', 'Dated step']);
+        expect(barFor('t1')).toBeNull();
+        expect(projectBarFor('p1')?.dataset.variant).toBe('summary');
+        expect(projectBarDays('p1')).toEqual({ from: 1, days: 5 });
+        expect(projectBarFor('p1')?.querySelector('[data-testid="timeline-move-project"]')).toBeNull();
+        expect(screen.getByText('3 tasks')).toBeInTheDocument();
+        expect(savedFolds()).toEqual(['p1']);
+
+        view.unmount();
+        renderTimeline();
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(barFor('t1')).toBeNull();
+    });
+
+    it('keeps a dated project bar editable when folded, and collapses or expands every project at once', () => {
+        renderTimeline();
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+        expect(rowLabels()).toEqual(['Undated project', 'Dated project']);
+        expect(bars()).toHaveLength(0);
+        expect(projectBarDays('p2')).toEqual({ from: 0, days: 9 });
+        expect(projectBarFor('p2')?.querySelector('[data-testid="timeline-move-project"]')).not.toBeNull();
+        expect(savedFolds()).toEqual(['p1', 'p2']);
+        const collapseAll = screen.getByRole('button', { name: 'Collapse all' });
+        expect(collapseAll).toBeEnabled();
+        collapseAll.focus();
+        fireEvent.click(collapseAll);
+        expect(savedFolds()).toEqual(['p1', 'p2']);
+        expect(collapseAll).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+        expect(rowLabels()).toEqual(['Undated project', 'First step', 'Second step', 'Dated project', 'Dated step']);
+        expect(savedFolds()).toEqual([]);
+        expect(screen.getByRole('button', { name: 'Expand all' })).toBeEnabled();
+    });
+
+    it('keeps only text ids from a saved fold list', () => {
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ zoom: 'day', foldedProjects: ['p2', 7, null, 'p2'] }));
+        renderTimeline();
+        expect(foldButton('Dated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'true');
+    });
+});
+
+describe('TimelineView unscheduled projects (#1715)', () => {
+    const project = (overrides: Partial<Project> & { id: string; title: string }): Project => ({
+        status: 'active', createdAt: iso(-60), updatedAt: iso(-60), ...overrides,
+    } as Project);
+    const unscheduledSwitch = () => screen.getByRole('switch', { name: 'Show unscheduled' });
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    it('adds active undated projects as empty rows only while the switch is on, and remembers it on this device', () => {
+        setStore({
+            projects: [
+                project({ id: 'dated', title: 'Dated project', order: 0, startDate: iso(0).slice(0, 10), dueDate: iso(4).slice(0, 10) }),
+                project({ id: 'plan', title: 'Undated plan', order: 1024 }),
+                project({ id: 'later', title: 'Someday plan', status: 'someday', order: 2048 }),
+                project({ id: 'gone', title: 'Deleted plan', order: 3072, deletedAt: iso(0) }),
+                project({ id: 'task-dated', title: 'Task-dated project', order: 4096 }),
+            ],
+            tasks: [
+                makeTask({ id: 'idea', title: 'Loose idea', projectId: 'plan' }),
+                makeTask({ id: 'step', title: 'Dated step', projectId: 'task-dated', dueDate: iso(2) }),
+            ],
+        });
+        const view = renderTimeline();
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'false');
+        expect(rowLabels()).toEqual(['Dated project', 'Task-dated project', 'Dated step']);
+
+        fireEvent.click(unscheduledSwitch());
+
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'true');
+        expect(rowLabels()).toEqual(['Dated project', 'Undated plan', 'Task-dated project', 'Dated step']);
+        expect(projectBarFor('plan')).toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}').showUnscheduled).toBe(true);
+
+        const navigations: string[] = [];
+        const listener = (event: Event) => navigations.push((event as CustomEvent<{ view: string }>).detail.view);
+        window.addEventListener('mindwtr:navigate', listener as EventListener);
+        fireEvent.click(screen.getByRole('button', { name: 'Undated plan' }));
+        window.removeEventListener('mindwtr:navigate', listener as EventListener);
+        expect(navigations).toEqual(['projects']);
+
+        view.unmount();
+        renderTimeline();
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'true');
+        expect(rowLabels()).toContain('Undated plan');
+    });
+
+    it('shows unscheduled projects on a track around today when nothing is dated', () => {
+        setStore({
+            projects: [project({ id: 'plan', title: 'Undated plan' })],
+            tasks: [makeTask({ id: 'idea', title: 'Loose idea', projectId: 'plan' })],
+        });
+        renderTimeline();
+        expect(screen.getByText('Nothing scheduled yet')).toBeInTheDocument();
+
+        fireEvent.click(unscheduledSwitch());
+
+        expect(screen.queryByText('Nothing scheduled yet')).toBeNull();
+        expect(rowLabels()).toEqual(['Undated plan']);
+        expect(screen.getByTestId('timeline-today-line')).toBeInTheDocument();
+    });
+
+    it('honors the area filter for unscheduled projects', () => {
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ showUnscheduled: true }));
+        setStore({
+            areas: [{ id: 'work', name: 'Work', order: 0, createdAt: iso(-60), updatedAt: iso(-60) } as Area],
+            projects: [
+                project({ id: 'work-plan', title: 'Work plan', areaId: 'work' }),
+                project({ id: 'home-plan', title: 'Home plan' }),
+            ],
+        });
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, filters: { areaIds: ['work'] } } }));
+        renderTimeline();
+        expect(rowLabels()).toEqual(['Work plan']);
     });
 });
