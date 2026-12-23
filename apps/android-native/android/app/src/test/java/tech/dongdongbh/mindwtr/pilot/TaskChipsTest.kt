@@ -102,7 +102,8 @@ class TaskChipsTest {
 
     @Test fun aDateChipPutsTheDateWhereTheTranslationWantsIt() {
         assertEquals("Due Dec 23", dateChipText("Due {{date}}", "Dec 23"))
-        assertEquals("Dec 23 को देय", dateChipText("{{date}} को देय", "Dec 23"))
+        assertEquals("देय: Dec 23", dateChipText("देय: {{date}}", "Dec 23"))
+        assertEquals("12월 23일 마감", dateChipText("{{date}} 마감", "12월 23일"))
     }
 
     @Test fun aDateChipShowsAndSpeaksCoresShortDateWhileItsSheetRowKeepsTheFullOne() {
