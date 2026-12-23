@@ -115,6 +115,7 @@ export const faOverrides: Record<string, string> = {
     "timeline.reorderFailed": "ذخیره ترتیب جدید ممکن نشد. دوباره تلاش کنید.",
     "timeline.toggleProjectTasks": "نمایش کارها",
     "timeline.expandAll": "باز کردن همه",
+    "timeline.showUnscheduled": "نمایش موارد بدون زمان‌بندی",
     "timeline.reorderInstructions": "برای انتخاب ردیف فاصله، برای حرکت در گروه کلید بالا یا پایین، برای رها کردن فاصله و برای لغو Escape را بزنید.",
     "task.addToChecklist": "افزودن به چک‌لیست…",
     "task.addChecklistItem": "افزودن مورد چک‌لیست…",

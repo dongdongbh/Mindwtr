@@ -105,6 +105,7 @@ export const zhHans: Record<string, string> = {
     "timeline.reorderFailed": "无法保存新顺序，请重试。",
     "timeline.toggleProjectTasks": "显示任务",
     "timeline.expandAll": "全部展开",
+    "timeline.showUnscheduled": "显示未安排的项目",
     "timeline.reorderInstructions": "按空格键选中行，用上下箭头在组内移动，再按空格键放下，或按 Escape 取消。",
     "task.addToChecklist": "添加到清单…",
     "task.addChecklistItem": "添加清单项目…",

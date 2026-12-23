@@ -112,6 +112,7 @@ export const esOverrides: Record<string, string> = {
     "timeline.reorderFailed": "No se pudo guardar el nuevo orden. Inténtalo de nuevo.",
     "timeline.toggleProjectTasks": "Mostrar tareas",
     "timeline.expandAll": "Expandir todo",
+    "timeline.showUnscheduled": "Mostrar sin programar",
     "timeline.reorderInstructions": "Pulsa Espacio para seleccionar una fila, Arriba o Abajo para moverla en su grupo, Espacio para soltarla o Escape para cancelar.",
     "task.addToChecklist": "Añadir a la lista de verificación…",
     "task.addChecklistItem": "Añadir elemento a la lista de verificación…",

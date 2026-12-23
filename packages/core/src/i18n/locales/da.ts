@@ -110,6 +110,7 @@ export const daOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Den nye rækkefølge kunne ikke gemmes. Prøv igen.",
     "timeline.toggleProjectTasks": "Vis opgaver",
     "timeline.expandAll": "Udvid alle",
+    "timeline.showUnscheduled": "Vis uplanlagte",
     "timeline.reorderInstructions": "Tryk på Mellemrum for at vælge en række, Op eller Ned for at flytte den i gruppen, Mellemrum for at slippe eller Escape for at annullere.",
     "task.addToChecklist": "Føj til tjekliste…",
     "task.addChecklistItem": "Tilføj tjeklistepunkt…",

@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop and web app: Timeline has a Show unscheduled switch in the toolbar, off by default. Turn it on to list active projects that have no dates yet, with an empty row each. Click a project's name to open it and set its dates. Each device remembers the switch (#1715).
 - Desktop and web app: in Timeline, a task with only a due date, and a project with only a due date and no dated tasks, now show as a diamond on that day with the title beside it, instead of a short bar. Drag a task's diamond to move its due date (#1715).
 - Desktop and web app: in Timeline, click the arrow before a project name to fold its tasks into one bar, from the project's start to its due date, or from its first task to its last when the project has no dates. Collapse all and Expand all in the toolbar fold or open every project at once. Each device remembers which projects you folded (#1715).
 - iOS: turning on iCloud sync now downloads your iCloud data once instead of twice. The check that runs when you turn it on now hands what it read to the first sync, unless iCloud changed in between.

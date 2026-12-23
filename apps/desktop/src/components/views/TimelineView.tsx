@@ -98,10 +98,11 @@ type TimelinePersistedViewState = {
     zoom: TimelineZoom;
     statuses: TimelineStatus[];
     foldedProjects: string[];
+    showUnscheduled: boolean;
 };
 
 const DEFAULT_TIMELINE_VIEW_STATE: TimelinePersistedViewState = {
-    zoom: 'week', statuses: ['inbox', 'next', 'waiting', 'someday'], foldedProjects: [],
+    zoom: 'week', statuses: ['inbox', 'next', 'waiting', 'someday'], foldedProjects: [], showUnscheduled: false,
 };
 
 function sanitizeTimelineViewState(
@@ -121,6 +122,7 @@ function sanitizeTimelineViewState(
         foldedProjects: Array.isArray(parsed.foldedProjects)
             ? [...new Set(parsed.foldedProjects.filter((id): id is string => typeof id === 'string'))]
             : fallback.foldedProjects,
+        showUnscheduled: typeof parsed.showUnscheduled === 'boolean' ? parsed.showUnscheduled : fallback.showUnscheduled,
     };
 }
 
@@ -351,6 +353,17 @@ export function TimelineView() {
         return spans;
     }, [areaById, datedTasks, projectById, resolvedAreaFilter]);
 
+    const showUnscheduled = persistedViewState.showUnscheduled;
+    const unscheduledProjects = React.useMemo(() => {
+        if (!showUnscheduled) return [] as Project[];
+        const datedProjectIds = new Set(datedTasks.map((task) => task.projectId));
+        return Array.from(projectById.values()).filter((project) => project.status === 'active'
+            && !project.deletedAt && !project.purgedAt
+            && !safeParseDate(project.startDate) && !safeParseDate(project.dueDate)
+            && !datedProjectIds.has(project.id)
+            && projectMatchesAreaFilterSelection(project, resolvedAreaFilter, areaById));
+    }, [areaById, datedTasks, projectById, resolvedAreaFilter, showUnscheduled]);
+
     const range = React.useMemo(() => {
         perf.trackUseMemo();
         let min: Date | null = null;
@@ -370,6 +383,10 @@ export function TimelineView() {
                 if (!min || day < min) min = day;
                 if (!max || day > max) max = day;
             }
+        }
+        if ((!min || !max) && unscheduledProjects.length > 0) {
+            min = today;
+            max = today;
         }
         if (!min || !max) return null;
         if (windowStart && differenceInCalendarDays(max, min) > MAX_SPAN_DAYS) {
@@ -404,7 +421,7 @@ export function TimelineView() {
             }
         }
         return { from, to, days: differenceInCalendarDays(to, from) + 1 };
-    }, [datedTasks, projectSpans, today, windowStart]);
+    }, [datedTasks, projectSpans, today, unscheduledProjects, windowStart]);
 
     const timelineRows = React.useMemo(() => {
         perf.trackUseMemo();
@@ -449,6 +466,7 @@ export function TimelineView() {
             const project = projectById.get(projectId);
             if (project) projectGroups.push({ project, rows: [] });
         }
+        for (const project of unscheduledProjects) projectGroups.push({ project, rows: [] });
         projectGroups.sort((a, b) => {
             if (a.project && b.project) {
                 const aArea = a.project.areaId ? areaById.get(a.project.areaId) : undefined;
@@ -541,7 +559,7 @@ export function TimelineView() {
             if (!folded) flattened.push(...group.rows);
         }
         return { rows: flattened, taskRowCount, foldableProjectIds, earlierOmitted, laterOmitted };
-    }, [allSections, areaById, datedTasks, foldedProjectIds, projectById, projectSpans, range, sections, settings, t]);
+    }, [allSections, areaById, datedTasks, foldedProjectIds, projectById, projectSpans, range, sections, settings, t, unscheduledProjects]);
 
     const { rows, taskRowCount, foldableProjectIds, earlierOmitted, laterOmitted } = timelineRows;
     const omittedCount = earlierOmitted + laterOmitted;
@@ -551,7 +569,7 @@ export function TimelineView() {
             ? current.foldedProjects.filter((id) => id !== projectId)
             : [...current.foldedProjects, projectId],
     }));
-    const hasDatedWork = datedTasks.length > 0 || projectSpans.size > 0;
+    const hasDatedWork = datedTasks.length > 0 || projectSpans.size > 0 || unscheduledProjects.length > 0;
     const hasRows = Boolean(range) && rows.length > 0;
     const { dayWidth, trackWidth, fitted } = resolveTimelineTrack(
         range?.days ?? 0,
@@ -1178,6 +1196,18 @@ export function TimelineView() {
                                 </button>
                             </div>
                         )}
+                        <button
+                            type="button"
+                            role="switch"
+                            aria-checked={showUnscheduled}
+                            onClick={() => setPersistedViewState((current) => ({ ...current, showUnscheduled: !current.showUnscheduled }))}
+                            className={cn(
+                                'rounded-md border border-border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+                                showUnscheduled ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
+                            )}
+                        >
+                            {t('timeline.showUnscheduled')}
+                        </button>
                         <div ref={statusFilterRef}>
                             <button
                                 ref={statusTriggerRef}

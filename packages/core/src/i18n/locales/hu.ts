@@ -112,6 +112,7 @@ export const huOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Az új sorrend nem menthető. Próbálja újra.",
     "timeline.toggleProjectTasks": "Feladatok megjelenítése",
     "timeline.expandAll": "Összes kibontása",
+    "timeline.showUnscheduled": "Ütemezetlenek megjelenítése",
     "timeline.reorderInstructions": "Nyomja meg a Szóközt a sor kiválasztásához, a Fel vagy Le nyilat a csoporton belüli mozgatáshoz, a Szóközt az elhelyezéshez vagy az Escape billentyűt a megszakításhoz.",
     "task.addToChecklist": "Hozzáadás az ellenőrzőlistához…",
     "task.addChecklistItem": "Ellenőrzőlista-elem hozzáadása…",

@@ -279,6 +279,7 @@ export const idOverrides: Record<string, string> = {
     "timeline.reorderFailed": "Tidak dapat menyimpan urutan baru. Coba lagi.",
     "timeline.toggleProjectTasks": "Tampilkan tugas",
     "timeline.expandAll": "Perluas semua",
+    "timeline.showUnscheduled": "Tampilkan yang belum dijadwalkan",
     "timeline.reorderInstructions": "Tekan Spasi untuk memilih baris, Panah Atas atau Bawah untuk memindahkan di dalam grupnya, Spasi untuk meletakkan, atau Escape untuk membatalkan.",
     'nav.projects': 'Proyek',
     'nav.contexts': 'Konteks',

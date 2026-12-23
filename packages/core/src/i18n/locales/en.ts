@@ -282,6 +282,7 @@ export const en: Record<string, string> = {
         "timeline.reorderFailed": "Could not save the new order. Try again.",
         "timeline.toggleProjectTasks": "Show tasks",
         "timeline.expandAll": "Expand all",
+        "timeline.showUnscheduled": "Show unscheduled",
         "timeline.reorderInstructions": "Press Space to pick up a row, Up or Down to move within its group, Space to drop, or Escape to cancel.",
         'nav.projects': 'Projects',
         'nav.contexts': 'Contexts',

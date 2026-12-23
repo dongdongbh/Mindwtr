@@ -240,7 +240,7 @@ describe('TimelineView (#1111)', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toHaveFocus();
         fireEvent.click(screen.getByRole('button', { name: 'Day' }));
         expect(JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}')).toEqual({
-            zoom: 'day', statuses: ['waiting', 'done'], foldedProjects: [],
+            zoom: 'day', statuses: ['waiting', 'done'], foldedProjects: [], showUnscheduled: false,
         });
         view.unmount();
         renderTimeline();
@@ -885,5 +885,83 @@ describe('TimelineView project folding (#1715)', () => {
         renderTimeline();
         expect(foldButton('Dated project')).toHaveAttribute('aria-expanded', 'false');
         expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'true');
+    });
+});
+
+describe('TimelineView unscheduled projects (#1715)', () => {
+    const project = (overrides: Partial<Project> & { id: string; title: string }): Project => ({
+        status: 'active', createdAt: iso(-60), updatedAt: iso(-60), ...overrides,
+    } as Project);
+    const unscheduledSwitch = () => screen.getByRole('switch', { name: 'Show unscheduled' });
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    it('adds active undated projects as empty rows only while the switch is on, and remembers it on this device', () => {
+        setStore({
+            projects: [
+                project({ id: 'dated', title: 'Dated project', order: 0, startDate: iso(0).slice(0, 10), dueDate: iso(4).slice(0, 10) }),
+                project({ id: 'plan', title: 'Undated plan', order: 1024 }),
+                project({ id: 'later', title: 'Someday plan', status: 'someday', order: 2048 }),
+                project({ id: 'gone', title: 'Deleted plan', order: 3072, deletedAt: iso(0) }),
+                project({ id: 'task-dated', title: 'Task-dated project', order: 4096 }),
+            ],
+            tasks: [
+                makeTask({ id: 'idea', title: 'Loose idea', projectId: 'plan' }),
+                makeTask({ id: 'step', title: 'Dated step', projectId: 'task-dated', dueDate: iso(2) }),
+            ],
+        });
+        const view = renderTimeline();
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'false');
+        expect(rowLabels()).toEqual(['Dated project', 'Task-dated project', 'Dated step']);
+
+        fireEvent.click(unscheduledSwitch());
+
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'true');
+        expect(rowLabels()).toEqual(['Dated project', 'Undated plan', 'Task-dated project', 'Dated step']);
+        expect(projectBarFor('plan')).toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}').showUnscheduled).toBe(true);
+
+        const navigations: string[] = [];
+        const listener = (event: Event) => navigations.push((event as CustomEvent<{ view: string }>).detail.view);
+        window.addEventListener('mindwtr:navigate', listener as EventListener);
+        fireEvent.click(screen.getByRole('button', { name: 'Undated plan' }));
+        window.removeEventListener('mindwtr:navigate', listener as EventListener);
+        expect(navigations).toEqual(['projects']);
+
+        view.unmount();
+        renderTimeline();
+        expect(unscheduledSwitch()).toHaveAttribute('aria-checked', 'true');
+        expect(rowLabels()).toContain('Undated plan');
+    });
+
+    it('shows unscheduled projects on a track around today when nothing is dated', () => {
+        setStore({
+            projects: [project({ id: 'plan', title: 'Undated plan' })],
+            tasks: [makeTask({ id: 'idea', title: 'Loose idea', projectId: 'plan' })],
+        });
+        renderTimeline();
+        expect(screen.getByText('Nothing scheduled yet')).toBeInTheDocument();
+
+        fireEvent.click(unscheduledSwitch());
+
+        expect(screen.queryByText('Nothing scheduled yet')).toBeNull();
+        expect(rowLabels()).toEqual(['Undated plan']);
+        expect(screen.getByTestId('timeline-today-line')).toBeInTheDocument();
+    });
+
+    it('honors the area filter for unscheduled projects', () => {
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ showUnscheduled: true }));
+        setStore({
+            areas: [{ id: 'work', name: 'Work', order: 0, createdAt: iso(-60), updatedAt: iso(-60) } as Area],
+            projects: [
+                project({ id: 'work-plan', title: 'Work plan', areaId: 'work' }),
+                project({ id: 'home-plan', title: 'Home plan' }),
+            ],
+        });
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, filters: { areaIds: ['work'] } } }));
+        renderTimeline();
+        expect(rowLabels()).toEqual(['Work plan']);
     });
 });

@@ -105,6 +105,7 @@ export const zhHant: Record<string, string> = {
     "timeline.reorderFailed": "無法儲存新順序，請重試。",
     "timeline.toggleProjectTasks": "顯示任務",
     "timeline.expandAll": "全部展開",
+    "timeline.showUnscheduled": "顯示未排程的專案",
     "timeline.reorderInstructions": "按空白鍵選取列，用上下方向鍵在群組內移動，再按空白鍵放下，或按 Escape 取消。",
     "task.addToChecklist": "加入清單…",
     "task.addChecklistItem": "新增清單項目…",
