@@ -23,9 +23,11 @@ env:
   MINDWTR_GMAIL_CLIENT_SECRET: ${{ secrets.MINDWTR_GMAIL_CLIENT_SECRET }}
   APPIMAGETOOL_VERSION: "1.9.1"
   APPIMAGETOOL_X86_64_SHA256: "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+  APPIMAGETOOL_AARCH64_SHA256: "f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158"
   APPIMAGE_RUNTIME_VERSION: "20251108"
   APPIMAGE_RUNTIME_COMMIT: "dd6cebedcbddde9c82f89b011e8e1d40b6e43868"
   APPIMAGE_RUNTIME_X86_64_SHA256: "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+  APPIMAGE_RUNTIME_AARCH64_SHA256: "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444"
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 concurrency:
@@ -34,8 +36,16 @@ concurrency:
 
 jobs:
   linux:
-    runs-on: ubuntu-22.04
-    name: Linux Build + Snap
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    name: Linux Build (${{ matrix.arch }})
     timeout-minutes: 90
     env:
       VITE_DROPBOX_APP_KEY: ${{ vars.VITE_DROPBOX_APP_KEY || secrets.VITE_DROPBOX_APP_KEY }}
@@ -120,10 +130,20 @@ jobs:
           esac
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             VERSION="${TAG#v}"
+            case "$ARCH" in
+              aarch64)
+                APPIMAGE_NAME="Mindwtr-arm64-${VERSION}.AppImage"
+                ZSYNC_PATTERN="Mindwtr-arm64-*.AppImage.zsync"
+                ;;
+              *)
+                APPIMAGE_NAME="Mindwtr-${VERSION}-${ARCH}.AppImage"
+                ZSYNC_PATTERN="Mindwtr-*-${ARCH}.AppImage.zsync"
+                ;;
+            esac
             {
               echo "version=${VERSION}"
-              echo "appimage_name=Mindwtr-${VERSION}-${ARCH}.AppImage"
-              echo "update_information=gh-releases-zsync|dongdongbh|Mindwtr|latest|Mindwtr-*-${ARCH}.AppImage.zsync"
+              echo "appimage_name=${APPIMAGE_NAME}"
+              echo "update_information=gh-releases-zsync|dongdongbh|Mindwtr|latest|${ZSYNC_PATTERN}"
             } >> "$GITHUB_OUTPUT"
             echo "Stable release ${TAG}: the AppImage embeds update information and ships a .zsync file."
           else
@@ -150,15 +170,29 @@ jobs:
             amd64) RUNNER_ARCH="x86_64" ;;
             arm64) RUNNER_ARCH="aarch64" ;;
           esac
+          case "$RUNNER_ARCH" in
+            x86_64)
+              APPIMAGETOOL_SHA256="$APPIMAGETOOL_X86_64_SHA256"
+              APPIMAGE_RUNTIME_SHA256="$APPIMAGE_RUNTIME_X86_64_SHA256"
+              ;;
+            aarch64)
+              APPIMAGETOOL_SHA256="$APPIMAGETOOL_AARCH64_SHA256"
+              APPIMAGE_RUNTIME_SHA256="$APPIMAGE_RUNTIME_AARCH64_SHA256"
+              ;;
+            *)
+              echo "::error::No pinned appimagetool or AppImage runtime for ${RUNNER_ARCH}."
+              exit 1
+              ;;
+          esac
 
-          TOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage"
-          RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-x86_64"
+          TOOL_URL="https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-${RUNNER_ARCH}.AppImage"
+          RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/${APPIMAGE_RUNTIME_VERSION}/runtime-${RUNNER_ARCH}"
           TOOL_WORKDIR="$(mktemp -d)"
           TOOL_PATH="$TOOL_WORKDIR/appimagetool.AppImage"
-          RUNTIME_PATH="$TOOL_WORKDIR/runtime-x86_64"
+          RUNTIME_PATH="$TOOL_WORKDIR/runtime"
           METAINFO_SOURCE="$GITHUB_WORKSPACE/apps/desktop/src-tauri/linux/Mindwtr.metainfo.xml"
           curl -fsSL "$TOOL_URL" -o "$TOOL_PATH"
-          printf '%s  appimagetool.AppImage\n' "$APPIMAGETOOL_X86_64_SHA256" \
+          printf '%s  appimagetool.AppImage\n' "$APPIMAGETOOL_SHA256" \
             > "$TOOL_WORKDIR/appimagetool.sha256"
           (
             cd "$TOOL_WORKDIR"
@@ -166,7 +200,7 @@ jobs:
           )
           echo "Downloading AppImage type2 runtime ${APPIMAGE_RUNTIME_VERSION} from release commit ${APPIMAGE_RUNTIME_COMMIT}"
           curl -fsSL "$RUNTIME_URL" -o "$RUNTIME_PATH"
-          printf '%s  runtime-x86_64\n' "$APPIMAGE_RUNTIME_X86_64_SHA256" \
+          printf '%s  runtime\n' "$APPIMAGE_RUNTIME_SHA256" \
             > "$TOOL_WORKDIR/runtime.sha256"
           (
             cd "$TOOL_WORKDIR"
@@ -346,10 +380,14 @@ jobs:
               amd64) ARCH="x86_64" ;;
               arm64) ARCH="aarch64" ;;
             esac
+            case "$ARCH" in
+              aarch64) APPIMAGE_ASSET="Mindwtr-arm64-${VERSION}.AppImage" ;;
+              *) APPIMAGE_ASSET="Mindwtr-${VERSION}-${ARCH}.AppImage" ;;
+            esac
 
-            cp "$APPIMAGE_PATH" "release-artifacts/Mindwtr-${VERSION}-${ARCH}.AppImage"
+            cp "$APPIMAGE_PATH" "release-artifacts/${APPIMAGE_ASSET}"
             if [ -f "${APPIMAGE_PATH}.zsync" ]; then
-              cp "${APPIMAGE_PATH}.zsync" "release-artifacts/Mindwtr-${VERSION}-${ARCH}.AppImage.zsync"
+              cp "${APPIMAGE_PATH}.zsync" "release-artifacts/${APPIMAGE_ASSET}.zsync"
             fi
           fi
 
@@ -365,6 +403,9 @@ jobs:
           find apps/desktop/src-tauri/target -type f \( -name "*.deb" -o -name "*.rpm" \) -print0 | while IFS= read -r -d '' f; do
             base="$(basename "$f")"
             target="$(release_asset_name "$base")"
+            case "$target" in
+              mindwtr-*.aarch64.rpm) target="mindwtr-arm64-${target#mindwtr-}" ;;
+            esac
             cp "$f" "release-artifacts/$target"
           done
 
@@ -372,6 +413,7 @@ jobs:
         shell: bash
 
       - name: Build Snap
+        if: matrix.arch == 'x86_64'
         timeout-minutes: 15
         id: snap_build
         continue-on-error: true
@@ -410,7 +452,7 @@ jobs:
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: release-linux
+          name: release-linux-${{ matrix.arch }}
           path: release-artifacts/*
           if-no-files-found: warn
           retention-days: 28

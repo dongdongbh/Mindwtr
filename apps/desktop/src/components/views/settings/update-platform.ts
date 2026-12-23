@@ -33,7 +33,13 @@ type PreferredDownloadUrlArgs = {
 type RecommendedDownloadArgs = {
   installSource: InstallSource;
   linuxFlavor: LinuxFlavor | null;
+  linuxArch?: string | null;
   updateInfo: UpdateInfo | null;
+};
+
+const LINUX_ASSET_ARCH_PATTERNS: Record<string, RegExp> = {
+  x86_64: /[._-](x86_64|amd64)[._-]/i,
+  aarch64: /[._-](aarch64|arm64)[._-]/i,
 };
 
 export const resolveLinuxFlavor = (
@@ -104,6 +110,7 @@ export const buildLinuxPostDownloadNotice = ({
 export const resolveRecommendedDownload = ({
   installSource,
   linuxFlavor,
+  linuxArch,
   updateInfo,
 }: RecommendedDownloadArgs): RecommendedDownload | null => {
   if (!updateInfo) return null;
@@ -149,15 +156,22 @@ export const resolveRecommendedDownload = ({
     if (linuxFlavor === "arch") {
       return { label: "AUR" };
     }
+    const archPattern = LINUX_ASSET_ARCH_PATTERNS[linuxArch || "x86_64"];
+    const findLinuxAsset = (pattern: RegExp) =>
+      archPattern
+        ? assets.find(
+            (asset) => pattern.test(asset.name) && archPattern.test(asset.name),
+          )
+        : undefined;
     if (linuxFlavor === "debian") {
-      const asset = findAsset([/\.deb$/i]);
+      const asset = findLinuxAsset(/\.deb$/i);
       return asset?.url ? { label: ".deb", url: asset.url } : null;
     }
     if (linuxFlavor === "rpm") {
-      const asset = findAsset([/\.rpm$/i]);
+      const asset = findLinuxAsset(/\.rpm$/i);
       return asset?.url ? { label: ".rpm", url: asset.url } : null;
     }
-    const asset = findAsset([/\.AppImage$/i]);
+    const asset = findLinuxAsset(/\.AppImage$/i);
     return asset?.url ? { label: ".AppImage", url: asset.url } : null;
   }
 
@@ -183,11 +197,9 @@ export const resolvePreferredDownloadUrl = ({
   }
   if (updateInfo.platform === "linux") {
     if (linuxFlavor === "arch") return null;
-    if (linuxFlavor === "debian" || linuxFlavor === "rpm") {
-      return (
-        recommendedDownload?.url ?? updateInfo.releaseUrl ?? GITHUB_RELEASES_URL
-      );
-    }
+    return (
+      recommendedDownload?.url ?? updateInfo.releaseUrl ?? GITHUB_RELEASES_URL
+    );
   }
   return (
     recommendedDownload?.url ??

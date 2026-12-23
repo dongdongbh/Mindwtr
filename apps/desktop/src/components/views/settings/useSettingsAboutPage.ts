@@ -268,8 +268,14 @@ export function useSettingsAboutPage({
         [installSource, linuxFlavor, t.downloadAURHint, t.linuxUpdateHint],
     );
     const recommendedDownload = useMemo<RecommendedDownload | null>(
-        () => resolveRecommendedDownload({ installSource, linuxFlavor, updateInfo }),
-        [installSource, linuxFlavor, updateInfo],
+        () =>
+            resolveRecommendedDownload({
+                installSource,
+                linuxFlavor,
+                linuxArch: linuxDistro?.arch,
+                updateInfo,
+            }),
+        [installSource, linuxDistro?.arch, linuxFlavor, updateInfo],
     );
     const preferredDownloadUrl = useMemo(
         () =>
