@@ -12,15 +12,15 @@ A native RC makes three files:
 
 | File | Gradle task | ABIs | Signing key | Where it goes |
 | --- | --- | --- | --- | --- |
-| `mindwtr-<version>.aab` | `:app:bundlePlayRelease` | arm64-v8a, armeabi-v7a | EAS upload key | Play internal and beta |
-| `mindwtr-<version>.apk` | `:app:assemblePlayRelease` | arm64-v8a, armeabi-v7a | EAS upload key | GitHub prerelease |
+| `mindwtr-<version>.aab` | `:app:bundlePlayRelease` | arm64-v8a, armeabi-v7a | Play upload key | Play internal and beta |
+| `mindwtr-<version>.apk` | `:app:assemblePlayRelease` | arm64-v8a, armeabi-v7a | Play upload key | GitHub prerelease |
 | `mindwtr-<version>-foss.apk` | `:app:assembleFossRelease`, through `apps/android-native/scripts/build-foss-apk.sh` | arm64-v8a | Maintainer release key, applied by `apksigner` after the unsigned build | GitHub prerelease |
 
 An ABI (application binary interface) is a processor type that a native library is built for. The sets match what RN ships today.
 
 `scripts/ci/build-android-native-release.sh <aab|apk|foss> <output-dir>` builds and checks each file. It first checks that `RELEASE_VERSION` (the tag without `v`) and `RELEASE_VERSION_CODE` equal the committed native version (see **Version source** below). For the AAB and the APK, it runs Gradle in `apps/android-native/android` with the signing key. For FOSS, it runs the FOSS entry point (see **FOSS build** below) and then signs the unsigned APK with `apksigner`. Then it checks:
 
-- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known EAS or maintainer certificate; in a fork, the FOSS workflow reads it from the repository variable `FOSS_EXPECTED_SIGNER_SHA256`, and the build stops if it is not set);
+- the signer certificate SHA-256 equals `EXPECTED_SIGNER_SHA256` (the workflow sets the known Play upload or maintainer certificate; in a fork, the FOSS workflow reads it from the repository variable `FOSS_EXPECTED_SIGNER_SHA256`, and the build stops if it is not set);
 - the APK package name, versionCode, and versionName (with `aapt2 dump badging`);
 - 16 KB alignment of the 64-bit native libraries;
 - for FOSS, that no Google Play library class is in the APK.
@@ -79,7 +79,7 @@ The release planner (`scripts/ci/android-play-release-plan.py`) refuses any vers
 
 | Secret | Used for |
 | --- | --- |
-| `ANDROID_UPLOAD_KEYSTORE_BASE64` | EAS upload keystore, base64 |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64` | Play upload keystore, base64 |
 | `ANDROID_UPLOAD_KEY_ALIAS` | its key alias |
 | `ANDROID_UPLOAD_STORE_PASSWORD` | its keystore password |
 | `ANDROID_UPLOAD_KEY_PASSWORD` | its key password |
@@ -87,16 +87,13 @@ The release planner (`scripts/ci/android-play-release-plan.py`) refuses any vers
 
 The `validate` jobs of `release-rc.yml` and `release.yml` check all eight secrets. When one is missing, the RC stops before any platform builds or publishes.
 
-`eas-cli` 21.5.0 cannot download the keystore without prompts. Export it once by hand:
+The upload keystore lives only in these secrets and in the maintainer's own backup. GitHub cannot read a secret back. To restore the secrets from the backup:
 
-1. Run `tools/eas-cli/node_modules/.bin/eas credentials -p android` in `apps/mobile`.
-2. Choose the `production` build profile.
-3. Choose **Keystore: Manage everything needed to build your project**, then **Download existing keystore**.
-4. Note the keystore password, key alias, and key password that it prints. It saves a `.jks` file in the current folder.
-5. Check the certificate: `keytool -list -v -keystore <file>.jks` must show SHA256 `09:90:2A:7F:33:AE:C0:74:A1:FA:56:42:EF:36:0F:34:9D:AE:6E:8B:67:38:7D:36:B5:23:F9:66:A3:22:0E:F8`.
-6. Run `base64 -w0 <file>.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64`.
-7. Run `gh secret set` for `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_STORE_PASSWORD`, and `ANDROID_UPLOAD_KEY_PASSWORD`.
-8. Delete the `.jks` file.
+1. Check the certificate: `keytool -list -v -keystore <file>.jks` must show SHA256 `09:90:2A:7F:33:AE:C0:74:A1:FA:56:42:EF:36:0F:34:9D:AE:6E:8B:67:38:7D:36:B5:23:F9:66:A3:22:0E:F8`.
+2. Run `base64 -w0 <file>.jks | gh secret set ANDROID_UPLOAD_KEYSTORE_BASE64`.
+3. Run `gh secret set` for `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_STORE_PASSWORD`, and `ANDROID_UPLOAD_KEY_PASSWORD`.
+
+If the key is lost, request an upload key reset on the App integrity page in Play Console. Google re-signs every Play install with its own app signing key, so a new upload key keeps Play updates working. The GitHub `mindwtr-<version>.apk` is signed with the upload key itself, so a new key means users of that APK must uninstall it before they can update.
 
 ## FOSS build (F-Droid and IzzyOnDroid)
 
@@ -116,7 +113,7 @@ The core bundle and the generated widget and shortcut files are byte-identical b
 
 **CI signs with `apksigner sign --alignment-preserved`.** Without that flag, apksigner realigns the APK. Then IzzyOnDroid cannot copy our signature onto its unsigned rebuild with `apksigcopier`, and the reproducibility check fails.
 
-**The build-tools lock overrides two transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile and EAS locks already use, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
+**The build-tools lock overrides two transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile lock already uses, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
 
 The React Native Android build (`apps/mobile/scripts/android_build.sh`) refuses version 1.4.0 and later. So an old store recipe fails loudly instead of shipping a React Native 1.4.x.
 

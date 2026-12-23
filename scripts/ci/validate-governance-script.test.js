@@ -17,7 +17,6 @@ const GOVERNANCE_COMMANDS = [
   "node scripts/ci/validate-workflow-json-newlines.js",
   "node scripts/ci/check-package-lock-sync.js packages/core/package.json packages/core/package-lock.json --check-overrides",
   "node scripts/ci/check-package-lock-sync.js apps/desktop/package.json apps/desktop/package-lock.json --check-overrides",
-  "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run",
   "python3 scripts/ci/prepare-google-play-listing-metadata.test.py",
   "python3 scripts/ci/prepare-google-play-listing-metadata.py",
   "node scripts/ci/check-changelog-length.js",

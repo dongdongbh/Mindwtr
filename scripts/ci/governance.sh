@@ -46,7 +46,6 @@ main() {
     node scripts/ci/check-package-lock-sync.js apps/desktop/package.json apps/desktop/package-lock.json --check-overrides
   }
   run "Package-lock override sync check" node -- package_lock_sync
-  run "EAS CLI lock install check" npm -- npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run
   play_listing_metadata() {
     python3 scripts/ci/prepare-google-play-listing-metadata.test.py
     python3 scripts/ci/prepare-google-play-listing-metadata.py \

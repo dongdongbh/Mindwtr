@@ -150,17 +150,6 @@ test("Linux AppImage repair pins and verifies appimagetool and its runtime", () 
   expect(runtimeUseIndex).toBeGreaterThan(runtimeChecksumIndex);
 });
 
-test("the isolated EAS CLI stays repository-locked", () => {
-  const manifest = JSON.parse(read("tools/eas-cli/package.json"));
-  const lock = JSON.parse(read("tools/eas-cli/package-lock.json"));
-
-  expect(manifest.dependencies["eas-cli"]).toBe("21.5.0");
-  expect(lock.packages["node_modules/eas-cli"].version).toBe("21.5.0");
-  expect(read("scripts/ci/governance.sh")).toContain(
-    "npm ci --prefix tools/eas-cli --ignore-scripts --legacy-peer-deps --dry-run",
-  );
-});
-
 test("Apple release workflows execute the locked Fastlane bundle", () => {
   const gemfile = read("Gemfile");
   const lockfile = read("Gemfile.lock");

@@ -39,7 +39,7 @@ const MINIMATCH_ADVISORY = "GHSA-g3hv-75wg-m249";
 const MINIMATCH_ESCAPE_ADVISORY = "GHSA-c859-jr93-m5j4";
 const TAR_ADVISORIES = Object.keys(AUDIT_EXCEPTIONS.tar.advisories);
 const BUN_ADVISORIES = [...IMAGE_SIZE_ADVISORIES, GLOB_ADVISORY, GLOB_BRACE_ROOT_ADVISORY, MINIMATCH_ADVISORY, MINIMATCH_ESCAPE_ADVISORY, ...TAR_ADVISORIES];
-const profiles = {mobile: "apps/mobile", eas: "tools/eas-cli", desktop: "apps/desktop", "android-native": "apps/android-native/build-tools"};
+const profiles = {mobile: "apps/mobile", desktop: "apps/desktop", "android-native": "apps/android-native/build-tools"};
 const bunLockText = readFileSync("bun.lock", "utf8");
 const parsedBunLock = (() => {
   const parsed = ts.parseConfigFileTextToJson("bun.lock", bunLockText);
@@ -66,7 +66,6 @@ const REQUIRED_PULL_REQUEST_PATHS = [
   "scripts/ci/validate-npm-audit.js",
   "scripts/ci/audit-build-tool-topology.json",
   "scripts/ci/check-audit-exception-upstreams.js",
-  "tools/eas-cli/package.json",
   "apps/android-native/build-tools/package.json",
   ".bun-version",
   "scripts/ci/check-bun-runtime-advisories.mjs",
@@ -266,7 +265,7 @@ const allowedReport = (profile) => {
       "minimatch",
     ], nodes: ["node_modules/glob"]};
   }
-  if (profile === "mobile" || profile === "eas") {
+  if (profile === "mobile") {
     vulnerabilities.tar = {name: "tar", severity: "high", nodes: ["node_modules/tar"], via: Object.entries(AUDIT_EXCEPTIONS.tar.advisories)
       .map(([id, {range, severity}]) => advisory("tar", id, range, severity))};
   }
@@ -573,19 +572,17 @@ test("every locked glob and minimatch consumer in bun.lock sits inside a guarded
   ]);
 });
 
-test("the desktop, eas and android-native npm audits each run through their exact validator profile", () => {
+test("the desktop and android-native npm audits each run through their exact validator profile", () => {
   const run = parse(readFileSync(".github/workflows/dependency-audit.yml", "utf8")).jobs["bun-audit"].steps
     .find((step) => step.name === "Audit shipped npm package locks").run;
   for (const line of [
     'npm audit --prefix apps/desktop --audit-level=low --json > "$desktop_audit_report"',
     'bun scripts/ci/validate-npm-audit.js "$desktop_audit_report" desktop',
     "npm audit --prefix packages/core --audit-level=low\n",
-    'npm audit --prefix tools/eas-cli --audit-level=low --json > "$eas_audit_report"',
-    'bun scripts/ci/validate-npm-audit.js "$eas_audit_report" eas',
     'npm audit --prefix apps/android-native/build-tools --audit-level=low --json > "$android_native_audit_report"',
     'bun scripts/ci/validate-npm-audit.js "$android_native_audit_report" android-native',
   ]) expect(run).toContain(line);
-  expect(run.match(/validate-(?:mobile-)?npm-audit\.js/g)).toHaveLength(3);
+  expect(run.match(/validate-(?:mobile-)?npm-audit\.js/g)).toHaveLength(2);
 });
 
 test("topology closure follows peer dependencies", () => {
