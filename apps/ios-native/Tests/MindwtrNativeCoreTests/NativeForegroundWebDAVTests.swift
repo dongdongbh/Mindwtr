@@ -888,14 +888,14 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         await host.close()
     }
 
-    private func slowCalendarPushStartBundle() throws -> URL {
+    private func slowHostMethodBundle(_ method: String) throws -> URL {
         let suffix = """
         ;(() => {
-            const start = MindwtrHost.iosCalendarPushStart, poll = MindwtrHost.poll, tickets = new Map();
+            const original = MindwtrHost.\(method), poll = MindwtrHost.poll, tickets = new Map();
             let next = 1000000000;
-            MindwtrHost.iosCalendarPushStart = function () {
+            MindwtrHost.\(method) = function (...args) {
                 const id = String(++next);
-                setTimeout(() => { tickets.set(id, start.call(MindwtrHost)); }, 1500);
+                setTimeout(() => { tickets.set(id, original.apply(MindwtrHost, args)); }, 1500);
                 return id;
             };
             MindwtrHost.poll = function (id) {
@@ -905,7 +905,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             };
         })();
         """
-        let selected = root.appendingPathComponent("slow-calendar-push-start-" + UUID().uuidString.lowercased() + ".js")
+        let selected = root.appendingPathComponent("slow-" + method + "-" + UUID().uuidString.lowercased() + ".js")
         try (String(contentsOf: bundle, encoding: .utf8) + "\n" + suffix).write(to: selected, atomically: true, encoding: .utf8)
         return selected
     }
@@ -914,7 +914,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         try await seed()
         let setup = core()
         try await openAndTest(setup); try await save(setup); await setup.close()
-        let host = core(selectedBundle: try slowCalendarPushStartBundle())
+        let host = core(selectedBundle: try slowHostMethodBundle("iosCalendarPushStart"))
         _ = try await host.start()
         let statusBefore = try manifestObject()["@mindwtr_local_sync_status_v1"] as? String
         let gate = remote.holdNextRequest()
@@ -936,6 +936,89 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertNotEqual(statusAfter, statusBefore, "The sync saves its status instead of being refused inside the calendar push owner")
         XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success")
         _ = try await host.calendarPush(.start)
+        await host.close()
+    }
+
+    private func settingsActionDuringASync(slowing method: String, prepare: () throws -> Void = {},
+                                           _ action: @escaping @Sendable (CoreHost) async throws -> String) async throws -> String {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        try prepare()
+        let host = core(selectedBundle: try slowHostMethodBundle(method))
+        _ = try await host.start()
+        let statusBefore = try manifestObject()["@mindwtr_local_sync_status_v1"] as? String
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The stored cycle must reach the network")
+        let settings = Task { try await action(host) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        gate.release.signal()
+        let synced = try object(await operation.value)
+        XCTAssertEqual(synced["ok"] as? Bool, true, "The sync settles cleanly while a settings action waits for it")
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
+        let statusAfter = try XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String)
+        XCTAssertNotEqual(statusAfter, statusBefore, "The sync saves its status instead of being refused inside the settings owner")
+        XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success")
+        let value = try await settings.value
+        XCTAssertEqual(try markers("v1.4.1/ios-settings-wait-for-sync").count, 1, "The settings action logs once that it waited for the sync")
+        _ = try await action(host)
+        await host.close()
+        return value
+    }
+
+    func testCalendarSubscriptionOptionsDuringASyncWaitForTheSyncThenLoad() async throws {
+        let options = try object(await settingsActionDuringASync(slowing: "calendarSubscriptionSettingOptions") {
+            try await $0.getCalendarSubscriptionOptions()
+        })
+        XCTAssertNotNil(options["model"] as? [String: Any])
+    }
+
+    func testDeviceCalendarSettingDuringASyncWaitsForTheSyncThenSaves() async throws {
+        let disabled: [String: Any] = ["enabled": false, "selectAll": true, "selectedCalendarIds": [], "areaIdsByCalendar": [:]]
+        let enabled: [String: Any] = ["enabled": true, "selectAll": true, "selectedCalendarIds": [], "areaIdsByCalendar": [:]]
+        let raw = try json(["requestId": UUID().uuidString.lowercased(), "edit": ["type": "deviceCalendars", "before": disabled, "value": enabled]])
+        let saved = try object(await settingsActionDuringASync(slowing: "deviceCalendarSettingPrepare", prepare: {
+            var stored = try manifestObject()
+            stored["mindwtr-system-calendar-settings"] = try json(disabled)
+            try Data(json(stored).utf8).write(to: manifest)
+        }) { try await $0.setDeviceCalendarSetting(requestJSON: raw) })
+        XCTAssertEqual(saved["open"] as? String, "device")
+    }
+
+    func testAIRequestTimeoutOptionsDuringASyncWaitAndLeaveTheSyncIntact() async throws {
+        let outcome = try await settingsActionDuringASync(slowing: "iosAIRequestTimeoutOptions") {
+            do { _ = try await $0.readAIReadmittedSettingOptions(NativeAIRequestTimeoutRequest.self); return "loaded" }
+            catch { return error.localizedDescription }
+        }
+        XCTAssertFalse(outcome.contains("Device settings storage is unavailable"), "The AI owner runs after the sync instead of being refused by it")
+    }
+
+    func testManualPullStartedWhileAnAITimeoutSaveIsOpenWaitsForTheSaveThenRuns() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core()
+        _ = try await host.start()
+        let options = try await host.readAIReadmittedSettingOptions(NativeAIRequestTimeoutRequest.self)
+        let request = NativeAIRequestTimeoutRequest(requestId: UUID().uuidString.lowercased(), value: 60, expected: options.expected)
+        let held = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let saving = Task {
+            try await host.setAIReadmittedSetting(request, readmission: {
+                held.signal()
+                await withCheckedContinuation { continuation in DispatchQueue.global().async { release.wait(); continuation.resume() } }
+                return true
+            })
+        }
+        XCTAssertEqual(held.wait(timeout: .now() + 30), .success, "The AI timeout save holds its owner open")
+        let operation = Task { try await host.foregroundSync(command: "syncPull", requestJSON: "{}") }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        release.signal()
+        let saved = try await saving.value
+        XCTAssertEqual(saved.value, 60)
+        let synced = try object(await operation.value)
+        XCTAssertEqual(synced["ok"] as? Bool, true, "The manual pull waits for the save instead of being refused as busy")
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
         await host.close()
     }
 

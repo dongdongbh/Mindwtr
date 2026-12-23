@@ -2172,6 +2172,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
     }
 
+    private func takeBusyAfterSync(_ currentHost: CoreHost) async -> Bool {
+        var waitedForSync = false
+        while !Task.isCancelled {
+            let syncOpen = syncRunning
+            if !syncOpen, !(await currentHost.syncTurnOpen()), !Task.isCancelled, !busy, !syncRunning {
+                busy = true
+                if waitedForSync {
+                    _ = try? await currentHost.call("logLine", argumentsJSON: json(["Native iOS settings waited for sync", #"{"releaseCheck":"v1.4.1/ios-settings-wait-for-sync"}"#]))
+                }
+                return true
+            }
+            if syncOpen || !busy { waitedForSync = true }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return false
+    }
+
     private func quietCurrentOperation() {
         guard busy, !busyQuiet else { return }
         busyQuiet = true
@@ -13829,13 +13846,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard settingsAITextTask == nil, !busy, let request = owner.request, let session = owner.session,
               aiTextConfigurationCurrent(owner, page: owner.page) else { return }
         let page = owner.page, wasUncertain = retryNeeded
-        busy = true; settingsAITextError = nil; settingsAITextNotice = nil
+        settingsAITextError = nil; settingsAITextNotice = nil
         settingsAITextTask = Task { [weak self] in
             guard let self else { return }
+            let tookBusy = await self.takeBusyAfterSync(owner.host)
             defer {
                 if self.settingsAITextOwner === owner { self.settingsAITextTask = nil }
-                self.finishOperation()
+                if tookBusy { self.finishOperation() }
             }
+            guard tookBusy else { return }
             do {
                 let outcome = try await owner.host.setAITextConfigurationV2(session: session, request: request, readmission: { [weak self] in
                     guard let self else { return false }
@@ -14079,13 +14098,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let attempt = owner.extraBodyAttempt, aiTextConfigurationCurrent(owner, page: attempt.page),
               owner.session == attempt.session, settingsAITextTask == nil, !busy else { return }
         let wasUncertain = retryNeeded
-        busy = true; settingsAITextExtraBodyError = nil; settingsAITextNotice = nil
+        settingsAITextExtraBodyError = nil; settingsAITextNotice = nil
         settingsAITextTask = Task { [weak self] in
             guard let self else { return }
+            let tookBusy = await self.takeBusyAfterSync(owner.host)
             defer {
                 if self.settingsAITextOwner === owner { self.settingsAITextTask = nil }
-                if self.host === owner.host { self.finishOperation() }
+                if tookBusy, self.host === owner.host { self.finishOperation() }
             }
+            guard tookBusy else { return }
             do {
                 _ = try await owner.host.saveAITextExtraBody(session: attempt.session, attempt: attempt.id,
                                                            value: attempt.value, expected: attempt.expected)
@@ -14152,13 +14173,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               let options = settingsAITextOptions else { return }
         let page = owner.page
         discardAITextDiscoveredModels()
-        busy = true; settingsAITextError = nil; settingsAITextNotice = nil
+        settingsAITextError = nil; settingsAITextNotice = nil
         settingsAITextTask = Task { [weak self] in
             guard let self else { return }
+            let tookBusy = await self.takeBusyAfterSync(owner.host)
             defer {
                 if self.settingsAITextOwner === owner { self.settingsAITextTask = nil }
-                self.finishOperation()
+                if tookBusy { self.finishOperation() }
             }
+            guard tookBusy else { return }
             do {
                 let notice: String
                 switch operation {
@@ -14341,15 +14364,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               host === currentHost, ready, settingsAIPresented, selectedSurface == .settings,
               !appLock.concealed, UIApplication.shared.applicationState == .active else { return }
         let operation = UUID(), session = settingsAISession, wasUncertain = retryNeeded
-        settingsAIWriteOperationID = operation; busy = true; setAIReadmittedSettingSaveFailed(write.setting, false)
+        settingsAIWriteOperationID = operation; setAIReadmittedSettingSaveFailed(write.setting, false)
         settingsAITask = Task { [weak self] in
             guard let self else { return }
+            let tookBusy = await self.takeBusyAfterSync(currentHost)
             defer {
                 if self.settingsAIWriteOperationID == operation {
                     self.settingsAIWriteOperationID = nil; self.settingsAITask = nil
-                    self.finishOperation()
+                    if tookBusy { self.finishOperation() }
                 }
             }
+            guard tookBusy else { return }
             do {
                 let accepted = try await write.save(on: currentHost, readmission: { [weak self] in
                     guard let self else { return false }
@@ -18097,10 +18122,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarSettingOwner = owner
         calendarSettingOwnerHost = currentHost
         calendarSettingError = nil
-        busy = true
         calendarSettingTask = Task { [weak self] in
             guard let self else { return }
             var request = capturedRequest
+            let tookBusy = await self.takeBusyAfterSync(currentHost)
             defer {
                 if self.calendarSettingOwner == owner {
                     if let localFile, self.calendarFileImportClaim?.id == localFile.claim.id {
@@ -18116,7 +18141,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         waiter.continuation.resume(returning: false)
                     }
                     if kind == .push { self.calendarPushSettingSuspended = false }
-                    self.finishOperation()
+                    if tookBusy { self.finishOperation() }
                     #if DEBUG && targetEnvironment(simulator)
                     self.publishCalendarPushFixtureState()
                     #endif
@@ -18130,6 +18155,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                 }
             }
+            guard tookBusy else { return }
             do {
                 var grant = grantOnly
                 var reply: String?

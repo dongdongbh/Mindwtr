@@ -2025,6 +2025,23 @@ public final class CoreHost: @unchecked Sendable {
 
 
     public func foregroundSync(command: String, requestJSON: String) async throws -> String {
+        try await afterSettingsSave { try await self.foregroundSyncOnce(command: command, requestJSON: requestJSON) }
+    }
+
+    public func syncTurnOpen() async -> Bool {
+        (try? await performOnce(reminderOwned: true, appleRemindersOwned: true) { $0.activeSyncTurn != nil }) ?? false
+    }
+
+    private func afterSettingsSave(_ start: () async throws -> String) async throws -> String {
+        while true {
+            do { return try await start() }
+            catch let refusal as CoreHostRejection where refusal.message == "NOT_READY: Sync is busy (settings-saving)" {
+                try await Task.sleep(nanoseconds: 50_000_000)
+            }
+        }
+    }
+
+    private func foregroundSyncOnce(command: String, requestJSON: String) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
         let id = UUID(), token = NativeAttachmentCancellation()
@@ -2321,6 +2338,12 @@ public final class CoreHost: @unchecked Sendable {
     }
 
     public func foregroundDirectorySyncSettings(command: String, requestJSON: String, pickedBookmark: Data? = nil) async throws -> String {
+        try await afterSettingsSave {
+            try await self.foregroundDirectorySyncSettingsOnce(command: command, requestJSON: requestJSON, pickedBookmark: pickedBookmark)
+        }
+    }
+
+    private func foregroundDirectorySyncSettingsOnce(command: String, requestJSON: String, pickedBookmark: Data?) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
         let id = UUID(), token = NativeAttachmentCancellation()
@@ -3758,6 +3781,32 @@ public final class CoreHost: @unchecked Sendable {
 
     private func perform<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, interleavedWrite: Bool? = nil,
         _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
+        var waitedForSync = false
+        while true {
+            let result: Result<T, Error>
+            do {
+                result = .success(try await performOnce(reminderOwned: reminderOwned, appleRemindersOwned: appleRemindersOwned,
+                    interleavedWrite: interleavedWrite, work))
+            } catch is SettingsWaitForSync {
+                waitedForSync = true
+                try await Task.sleep(nanoseconds: 100_000_000)
+                continue
+            } catch { result = .failure(error) }
+            if waitedForSync {
+                _ = try? await performOnce { [self] in
+                    try $0.call("logLine", argumentsJSON: json(["Native iOS settings waited for sync", #"{"releaseCheck":"v1.4.1/ios-settings-wait-for-sync"}"#]))
+                }
+            }
+            return try result.get()
+        }
+    }
+
+    private func json(_ value: Any) throws -> String {
+        String(decoding: try JSONSerialization.data(withJSONObject: value), as: UTF8.self)
+    }
+
+    private func performOnce<T: Sendable>(reminderOwned: Bool = false, appleRemindersOwned: Bool = false, interleavedWrite: Bool? = nil,
+        _ work: @escaping @Sendable (Engine) throws -> T) async throws -> T {
         let cancellation = reminderOwned ? nil : NativeAttachmentCancellation(), request = UUID()
         if let cancellation { localAttachmentRequests.register(cancellation, id: request) }
         defer { if cancellation != nil { localAttachmentRequests.remove(request) } }
@@ -3803,6 +3852,8 @@ private struct PendingCommand: Codable {
     var editorDraft: EditorDraftAttempt? = nil
     var voiceFiles: NativeVoiceFileSettlement? = nil
 }
+
+private struct SettingsWaitForSync: Error {}
 
 private enum TerminalResult: Codable {
     case success(String)
@@ -6311,6 +6362,7 @@ private final class Engine: @unchecked Sendable {
         if activeSyncTurn != nil, operation == .start || operation == .run {
             throw CoreHostRejection(message: "NOT_READY: Sync is busy (invoking)")
         }
+        if operation == .setting { try requireNoSyncForSettings() }
         try requireCalendarAdmission()
         if let retained = retainedCalendarPushTurn {
             try requireCalendarPushSettlement(retained)
@@ -7581,6 +7633,7 @@ private final class Engine: @unchecked Sendable {
         return envelope
     }
     private func withDeviceCalendarSettingOwner<T>(_ work: () throws -> T) throws -> T {
+        try requireNoSyncForSettings()
         guard deviceCalendarSettingTurn == nil, started, !closed, !localRequests.isClosing, lockFD >= 0,
               !recoveryActivationPending || pending?.method == "deviceCalendarSettingCommit",
               retainedOrdinaryTurn == nil, projectFileAddTurn == nil, projectDownloadTurn == nil,
@@ -7779,6 +7832,7 @@ private final class Engine: @unchecked Sendable {
         return envelope
     }
     private func withCalendarSubscriptionSettingOwner<T>(operation: CalendarSubscriptionOperation = .metadata, _ work: () throws -> T) throws -> T {
+        try requireNoSyncForSettings()
         guard calendarSubscriptionSettingTurn == nil, deviceCalendarSettingTurn == nil, calendarAccessTurn == nil,
               started, !closed, !localRequests.isClosing, lockFD >= 0,
               !recoveryActivationPending || pending?.method == operation.commitMethod,
@@ -8269,6 +8323,7 @@ private final class Engine: @unchecked Sendable {
     }
     func beginAIModelDiscovery(_ id: UUID, request: NativeModelDiscoveryRequest,
                                cancellation: NativeAttachmentCancellation) throws -> NativeHTTPJobs {
+        try requireNoSyncForSettings()
         guard aiConfigurationTurn == nil, aiConfigurationConsentRetry == nil else { throw Self.aiModelDiscoveryUnavailable }
         try requireCalendarAdmission(); try cancellation.check()
         let session: AIConfigurationSession, voiceBinding: VoiceBinding?
@@ -8417,6 +8472,7 @@ private final class Engine: @unchecked Sendable {
     }
     func aiTextSensitive(session id: UUID, op: String, value: String?, attempt: UUID? = nil, expected: [String: Any], version: Int = 1,
         cancellation: NativeAttachmentCancellation) throws -> String {
+        try requireNoSyncForSettings()
         let extraBody = op == "read-extra-body" || op == "save-extra-body"
         guard aiConfigurationConsentRetry == nil else { throw HostFailure("NOT_READY: AI consent recording requires its selected retry") }
         let session = try requireAIConfigurationSession(id)
@@ -8530,6 +8586,7 @@ private final class Engine: @unchecked Sendable {
         return request
     }
     private func makeAITextConfigurationTurn(_ id: UUID, requestJSON: String?, cancellation: NativeAttachmentCancellation, retry: Bool, version: Int = 1) throws {
+        try requireNoSyncForSettings()
         guard taskAITurn == nil else { throw NativeTaskAIJSON.unavailable }
         guard !aiTextConfigurationRetired, aiConfigurationTurn == nil, aiReadmittedSettingTurn == nil, aiTextConfigurationTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0,
               let runtime = context, let storage = deviceStorage, let connection = database, let library = calendarPushDatabaseBinding,
@@ -8629,6 +8686,7 @@ private final class Engine: @unchecked Sendable {
         }
     }
     func beginAITextConfiguration(_ id: UUID, requestJSON: String, cancellation: NativeAttachmentCancellation) throws -> (replay: String?, retry: Bool) {
+        try requireNoSyncForSettings()
         guard aiConfigurationConsentRetry == nil || pending != nil else {
             throw CoreHostRejection(message: "NOT_READY: AI consent recording requires its selected retry")
         }
@@ -8779,6 +8837,7 @@ private final class Engine: @unchecked Sendable {
     }
     private func makeAIReadmittedSettingTurn(_ setting: NativeAIReadmittedSetting, _ id: UUID, requestJSON: String?,
                                              cancellation: NativeAttachmentCancellation, retry: Bool) throws {
+        try requireNoSyncForSettings()
         guard taskAITurn == nil else { throw NativeTaskAIJSON.unavailable }
         guard aiTextConfigurationTurn == nil, aiConfigurationTurn == nil, !aiReadmittedSettingRetired.contains(setting), aiReadmittedSettingTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0,
               let runtime = context, let connection = database, let library = calendarPushDatabaseBinding,
@@ -8854,6 +8913,7 @@ private final class Engine: @unchecked Sendable {
     }
     func beginAIReadmittedSetting(_ setting: NativeAIReadmittedSetting, _ id: UUID, requestJSON: String,
                                   cancellation: NativeAttachmentCancellation) throws -> (replay: String?, retry: Bool) {
+        try requireNoSyncForSettings()
         guard aiTextConfigurationTurn == nil, aiConfigurationTurn == nil, aiReadmittedSettingTurn == nil, started, !closed, !recoveryActivationPending, lockFD >= 0 else {
             throw CoreHostRejection(message: "NOT_READY: " + setting.subject + " edit is unavailable")
         }
@@ -27350,6 +27410,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
         case "Native iOS calendar push waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
+        case "Native iOS settings waited for sync":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-unlock-read-before-sync", tokens: ["outcome"])
         case "Native iOS Sync action refused":
@@ -31058,8 +31120,14 @@ private final class Engine: @unchecked Sendable {
         }
     }
 
+    private func requireNoSyncForSettings() throws {
+        if activeSyncTurn != nil { throw SettingsWaitForSync() }
+    }
+
     private func foregroundSyncBusyReason() throws -> String? {
         if activeSyncTurn != nil || invoking { return "invoking" }
+        if aiTextConfigurationTurn != nil || aiReadmittedSettingTurn != nil { return "settings-saving" }
+        if !turnAdmission.active.isDisjoint(with: .deviceStorageExclusive) { return "settings" }
         if foregroundCleanupCancellation != nil || foregroundCleanupActive { return "cleanup" }
         if pending != nil { return "pending" }
         if projectFileAddTurn != nil || projectDownloadTurn != nil { return "project-file" }
