@@ -138,7 +138,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'Deutsch',
         nonLatin: false,
-        translatedKeyFloor: 2503,
+        translatedKeyFloor: 3464,
     },
     ru: {
         loadSync: () => require('./locales/ru') as typeof import('./locales/ru'),

@@ -57,6 +57,15 @@
     "observations": [
      "manage: in German: the new-area hint, the new-person hint, the open-reference-link label and the person editor title and placeholders show German instead of their English fallback."
     ]
+   },
+   {
+    "base": "7369aa60e",
+    "command": "cd apps/mobile && MINDWTR_DUMP_SETTINGS_SCREENS=<file> TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with German Review as Überprüfung and the missing German settings strings filled; only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "menu: search in German",
+     "general: language",
+     "manage: in German"
+    ]
    }
   ]
  },
@@ -2360,7 +2369,7 @@
      "Allgemein",
      "Darstellung, Sprache, Anzeige",
      "GTD",
-     "Erfassen, Review, Aufgabeneditor",
+     "Erfassen, Überprüfung, Aufgabeneditor",
      "Verwalten",
      "Bereiche, Kontexte, Schlagwörter",
      "Benachrichtigungen",
@@ -2390,11 +2399,11 @@
       ],
       [
        "GTD",
-       "Erfassen, Review, Aufgabeneditor",
+       "Erfassen, Überprüfung, Aufgabeneditor",
        "ListChecks",
        false,
        null,
-       "GTD. Erfassen, Review, Aufgabeneditor"
+       "GTD. Erfassen, Überprüfung, Aufgabeneditor"
       ],
       [
        "Verwalten",
@@ -5316,7 +5325,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Revision",
+     "Überprüfung",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",
@@ -5366,7 +5375,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Revision",
+     "Überprüfung",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",
@@ -5530,7 +5539,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Revision",
+     "Überprüfung",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",
@@ -24490,7 +24499,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -24546,7 +24555,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
@@ -24777,7 +24786,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -24833,7 +24842,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
@@ -25073,7 +25082,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -25129,7 +25138,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
@@ -25354,7 +25363,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -25410,7 +25419,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
@@ -25662,7 +25671,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -25718,7 +25727,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
@@ -25943,7 +25952,7 @@
      "Verwalten",
      "Bereiche",
      "3",
-     "Unassigned",
+     "Nicht zugewiesen",
      "Wird für Aufgaben und Projekte ohne Bereich verwendet.",
      "Home",
      "Work",
@@ -25999,7 +26008,7 @@
       false
      ],
      [
-      "Bearbeiten: Unassigned",
+      "Bearbeiten: Nicht zugewiesen",
       false
      ],
      [
