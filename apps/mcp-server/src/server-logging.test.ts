@@ -304,6 +304,19 @@ describe('MCP error logs', () => {
     }
   }, 30_000);
 
+  test('an internal error also names the kind of error, never its message or path', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'argdir-internal-'));
+    try {
+      writeFileSync(join(dir, 'mindwtr.db'), 'not a database '.repeat(400));
+      const run = await runStdioSession(['--db', join(dir, 'mindwtr.db')], { MINDWTR_MCP_DEBUG: '1' }, READ_CALLS.slice(0, 1));
+      const failure = run.records.find((record) => record.message.startsWith('Tool execution failed'));
+      expect(failure?.context).toEqual({ code: 'internal_error', error: 'SQLITE_NOTADB' });
+      expect(JSON.stringify(failure)).not.toContain('argdir-internal');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   test('a database that fails to close logs the kind of error without its message or stack', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-close-log-'));
     try {

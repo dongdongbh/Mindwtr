@@ -132,7 +132,8 @@ const logDebug = (message: string, context?: Record<string, unknown>) => writeMc
 
 const describeErrorKind = (error: unknown): string => {
   const { code } = Object(error) as { code?: unknown };
-  const text = `${String(code)} ${error instanceof Error ? error.message : String(error)}`;
+  if (typeof code === 'string' && /^[A-Z][A-Z0-9_]+$/.test(code)) return code;
+  const text = error instanceof Error ? error.message : String(error);
   return /\bSQLITE_[A-Z_]+/.exec(text)?.[0] ?? (error instanceof Error ? error.name : 'unknown');
 };
 
@@ -236,7 +237,10 @@ const createToolErrorHandling = (onToolCall?: ToolCallLogger) => <TInput>(
     return response;
   } catch (error) {
     const code = getMindwtrToolErrorCode(error);
-    writeMcpLog('error', `Tool execution failed: ${scope}`, { code });
+    writeMcpLog('error', `Tool execution failed: ${scope}`, {
+      code,
+      ...(code === 'internal_error' ? { error: describeErrorKind(error) } : {}),
+    });
     onToolCall?.(scope, code, elapsedMs(startedAt));
     return createMcpErrorResponse(error);
   }
