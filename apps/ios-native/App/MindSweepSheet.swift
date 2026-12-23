@@ -1,8 +1,10 @@
+import MindwtrNativeCore
 import SwiftUI
 
 struct MindSweepSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var inputFocused: Bool
 
@@ -49,7 +51,7 @@ struct MindSweepSheet: View {
         }
         .background(palette.bg.ignoresSafeArea())
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { model.closeMindSweep() }
     }
 
@@ -209,5 +211,6 @@ struct MindSweepSheet: View {
         }
         .buttonStyle(.plain).disabled(!enabled)
         .accessibilityIdentifier(id)
+        .frame(maxWidth: fillWidth && !windowLayout.opensTaskInSheet ? NativeWindowLayout.buttonWidth : nil)
     }
 }

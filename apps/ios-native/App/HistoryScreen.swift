@@ -605,6 +605,11 @@ struct HistoryScreen: View {
         }
         .buttonStyle(.plain).disabled(!model.historyActionsEnabled)
         .accessibilityIdentifier(project ? "archive-project-" + row.text("id") : "archive-task-" + group + "-" + row.text("id"))
+        .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 12) {
+            searchFocused = false
+            Task { if project { await model.openProject(item) } else { await model.openTask(row.text("id")) } }
+        })
+        .modifier(OpenTaskTrait(model: model, id: row.text("id")))
     }
 
     private func archiveCompletedTaskCard(_ item: CoreObject) -> some View {
@@ -635,6 +640,7 @@ struct HistoryScreen: View {
                 }
                 .buttonStyle(.plain).disabled(!model.historyActionsEnabled)
                 .accessibilityIdentifier(project ? "archive-project-" + row.text("id") : "archive-task-" + group + "-" + row.text("id"))
+                .modifier(OpenTaskTrait(model: model, id: row.text("id")))
                 if editableCompletion {
                     Button { openCompletedAt(row, archived: true, group: group) } label: {
                         Text(item.text("dateLabel")).rnFont(12).italic()
@@ -660,6 +666,10 @@ struct HistoryScreen: View {
         .fixedSize(horizontal: false, vertical: true).padding(16).frame(minHeight: 44)
         .background(palette.row, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
+        .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 12) {
+            searchFocused = false
+            Task { if project { await model.openProject(item) } else { await model.openTask(row.text("id")) } }
+        })
     }
 
     private func inlineMarkdown(_ source: String) -> AttributedString {
@@ -939,6 +949,7 @@ private struct HistoryTaskCompletedAtDialog: View {
 struct HistoryPanel: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @FocusState private var focusedField: String?
     private var isFilter: Bool { model.historyPanel == "filters" }
     private var menuPrefix: String { model.historyArchived ? "archived" : "done" }
@@ -947,7 +958,7 @@ struct HistoryPanel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: isFilter ? .bottom : .center) {
+            ZStack(alignment: isFilter ? windowLayout.panelAlignment : .center) {
                 Button { close() } label: { Color.black.opacity(isFilter ? 0.35 : 0.28).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier(model.historyPrefix + "-panel-dismiss")
@@ -975,7 +986,7 @@ struct HistoryPanel: View {
                     }
                 }
                 .padding(isFilter ? 16 : 12)
-                .frame(maxWidth: isFilter ? 860 : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
+                .frame(maxWidth: isFilter ? windowLayout.panelWidth : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
                 .fixedSize(horizontal: false, vertical: !isFilter)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: isFilter ? 24 : 16))
                 .overlay(RoundedRectangle(cornerRadius: isFilter ? 24 : 16).stroke(palette.border, lineWidth: 1))

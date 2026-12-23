@@ -1421,7 +1421,7 @@ private struct AppLockRoot: View {
                 } else {
                     InboxScreen(model: model)
                         .overlay(alignment: .bottomTrailing) {
-                            if model.taskRecoveryAvailable {
+                            if model.taskRecoveryAvailable && !(model.taskPresented && model.taskPaneAvailable) {
                                 Button(recoveryOpenTitle) { model.showTaskRecovery() }
                                     .buttonStyle(.borderedProminent)
                                     .padding(.trailing, 16).padding(.bottom, 74)

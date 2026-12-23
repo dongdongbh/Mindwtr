@@ -25,10 +25,6 @@ public enum NativeBoardDragGeometry {
         public init(frame: CGRect, clip: CGRect? = nil) { self.frame = frame; self.clip = clip }
     }
 
-    public static func columnsSideBySide(horizontalRegular: Bool, verticalRegular: Bool) -> Bool {
-        horizontalRegular && verticalRegular
-    }
-
     public struct SideBySideMetrics: Equatable {
         public let columnWidth: CGFloat
         public let gap: CGFloat

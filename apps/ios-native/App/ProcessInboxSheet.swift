@@ -4,6 +4,7 @@ import UIKit
 struct ProcessInboxSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @FocusState private var focusedField: String?
     @State private var notesOpen = false
     @State private var pickingField: String?
@@ -47,7 +48,7 @@ struct ProcessInboxSheet: View {
         }
         .background(palette.bg.ignoresSafeArea())
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
+        .accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { Task { await model.closeProcessInbox() } }
         .onChange(of: view.text("taskId")) { _ in notesOpen = false; pickingField = nil }
         .onChange(of: pickingField) { field in if field != nil { model.retireProcessInboxAI() } }
@@ -197,6 +198,7 @@ private extension ProcessInboxPart {
         }
         .buttonStyle(.plain).disabled(id == "process-inbox-finish" ? !model.processInboxCloseEnabled : !enabled)
         .accessibilityIdentifier(id)
+        .modifier(ButtonWidthLimit())
     }
 }
 

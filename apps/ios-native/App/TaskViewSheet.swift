@@ -59,6 +59,7 @@ struct TaskViewSheet: View {
     @State private var checklistAppendRefocus = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.windowLayout) private var windowLayout
     private var value: CoreObject { model.taskView }
     private var strings: CoreObject { model.strings }
     private var busy: Bool { model.busy }
@@ -122,6 +123,11 @@ struct TaskViewSheet: View {
         let fileOpenID = model.taskFileOpenPresentation?.id
         ZStack {
             taskContent
+                .onKeyPress(.escape) {
+                    guard model.taskPaneAvailable, !modalPresented, !closeDisabled, !discardConfirm else { return .ignored }
+                    requestClose()
+                    return .handled
+                }
                 .accessibilityElement(children: modalPresented ? .ignore : .contain)
                 .accessibilityHidden(modalPresented)
             if !model.taskDestinationKind.isEmpty {
@@ -140,6 +146,7 @@ struct TaskViewSheet: View {
                 TaskBackdatedCompletionDialog(model: model, palette: palette, initial: initial,
                     close: { backdatedCompletion = nil })
             }
+            if model.taskPaneAvailable, let item = fieldSheet { fieldCard(item) }
             if model.taskLinkSheetActive { taskLinkDialog }
             if model.taskPromotionPresented { TaskPromotionDialog(model: model, palette: palette) }
             if let ownerID = model.taskAIAnswerID, !model.taskAIAnswer.isEmpty {
@@ -171,27 +178,12 @@ struct TaskViewSheet: View {
         .onAppear { model.taskSheetLocalCover(navigationLocallyCovered) }
         .onChange(of: navigationLocallyCovered) { _, covered in model.taskSheetLocalCover(covered) }
         .onDisappear { model.taskSheetLocalCover(false) }
-        .sheet(item: $fieldSheet, onDismiss: {
-            datePickerID = ""
-            Task { await model.settleTaskTokenRows() }
-        }) { item in
-            TaskEditorFieldSheet(
-                model: model,
-                palette: palette,
-                field: item.id,
-                pickerID: $datePickerID,
-                pickerValue: $datePickerValue,
-                beforeAction: endEditingBeforeAction,
-                openMonthlyCustom: { custom in
-                    fieldSheet = nil
-                    model.retireTaskAI()
-                    monthlyCustom = custom
-                },
-                close: { fieldSheet = nil }
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+        .sheet(item: Binding(get: { model.taskPaneAvailable ? nil : fieldSheet }, set: { fieldSheet = $0 }), onDismiss: fieldSheetClosed) { item in
+            fieldSheetContent(item)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
+        .onChange(of: fieldSheet == nil) { _, closed in if closed, model.taskPaneAvailable { fieldSheetClosed() } }
         .sheet(item: Binding(get: { model.taskSharePayload }, set: { if $0 == nil { model.dismissTaskShare() } })) { payload in
             TaskActivitySheet(payload: payload)
         }
@@ -287,6 +279,46 @@ struct TaskViewSheet: View {
         }
     }
 
+    private func fieldSheetClosed() {
+        datePickerID = ""
+        Task { await model.settleTaskTokenRows() }
+    }
+
+    private func fieldSheetContent(_ item: TaskEditorFieldSheetItem) -> some View {
+        TaskEditorFieldSheet(
+            model: model,
+            palette: palette,
+            field: item.id,
+            pickerID: $datePickerID,
+            pickerValue: $datePickerValue,
+            beforeAction: endEditingBeforeAction,
+            openMonthlyCustom: { custom in
+                fieldSheet = nil
+                model.retireTaskAI()
+                monthlyCustom = custom
+            },
+            close: { fieldSheet = nil }
+        )
+    }
+
+    private func fieldCard(_ item: TaskEditorFieldSheetItem) -> some View {
+        ZStack {
+            Button {
+                endEditingBeforeAction()
+                fieldSheet = nil
+            } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
+                .buttonStyle(.plain).ignoresSafeArea().keyboardShortcut(.escape, modifiers: [])
+                .accessibilityLabel(strings.text("common.close")).accessibilityIdentifier("task-editor-sheet-dismiss")
+            fieldSheetContent(item)
+                .frame(maxWidth: 480, maxHeight: 560)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(palette.border, lineWidth: 1))
+                .padding(16)
+        }
+        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape) { fieldSheet = nil }
+    }
+
     private var taskContent: some View {
         VStack(spacing: 0) {
             HStack {
@@ -294,6 +326,7 @@ struct TaskViewSheet: View {
                     AppIcon(name: "x", size: 22).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(closeDisabled)
+                .keyboardShortcut(model.taskPaneAvailable && !modalPresented ? KeyboardShortcut(.escape, modifiers: []) : nil)
                 .accessibilityLabel(strings.text("common.close")).accessibilityIdentifier("task-view-close")
                 Spacer()
                 if !model.taskEditor.isEmpty {
@@ -447,6 +480,7 @@ struct TaskViewSheet: View {
                         }
                     }
                     .padding(20)
+                    .frame(maxWidth: windowLayout.readingColumn).frame(maxWidth: .infinity)
                     .padding(.bottom, keyboardHeight > 0 ? Self.keyboardSuggestionBarAllowance : 0)
                     .background(EnclosingScrollViewFinder(box: editorScrollBox))
                 }
@@ -481,8 +515,9 @@ struct TaskViewSheet: View {
                     scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-                    guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
-                    keyboardHeight = max(0, UIScreen.main.bounds.maxY - frame.minY)
+                    guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                          let window = editorScrollBox.view?.window else { return }
+                    keyboardHeight = max(0, window.bounds.maxY - window.convert(frame, from: window.screen.coordinateSpace).minY)
                     scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
@@ -497,10 +532,14 @@ struct TaskViewSheet: View {
         .foregroundStyle(palette.text).background(palette.card)
         .tint(palette.tint)
         .interactiveDismissDisabled(frozen || model.taskDirty || ownedCloseDecision || modalPresented)
-        .background(TaskSheetDismissAttempt {
-            guard !closeDisabled, !discardConfirm, model.taskDirty || ownedCloseDecision else { return }
-            requestClose()
-        }.frame(width: 0, height: 0).accessibilityHidden(true))
+        .background {
+            if !model.taskPaneAvailable {
+                TaskSheetDismissAttempt {
+                    guard !closeDisabled, !discardConfirm, model.taskDirty || ownedCloseDecision else { return }
+                    requestClose()
+                }.frame(width: 0, height: 0).accessibilityHidden(true)
+            }
+        }
         .alert(strings.text(ownedCloseDecision ? "taskEdit.finishDraft" : "taskEdit.discardChanges"), isPresented: $discardConfirm) {
             Button(strings.text("common.discard"), role: .destructive) {
                 endEditingBeforeAction()
@@ -613,7 +652,7 @@ struct TaskViewSheet: View {
         guard let input = Self.firstResponder(in: scrollView) else { return .missing }
         let row = input.convert(input.bounds, to: nil)
         let viewport = scrollView.convert(scrollView.bounds, to: nil)
-        let keyboardTop = keyboardHeight > 0 ? UIScreen.main.bounds.maxY - keyboardHeight : viewport.maxY
+        let keyboardTop = keyboardHeight > 0 ? (scrollView.window?.bounds.maxY ?? viewport.maxY) - keyboardHeight : viewport.maxY
         let visibleTop = viewport.minY, visibleBottom = min(viewport.maxY, keyboardTop)
         guard visibleBottom - visibleTop > row.height else { return .covered }
         let targetTop = visibleTop + (visibleBottom - visibleTop - row.height) * 0.3
@@ -4554,7 +4593,7 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
                 let reply = await self.parent.read("markdownToolbarActions", [:])
                 let actions = (reply ?? [:]).objects("actions").compactMap(NativeMarkdownToolbar.Action.init)
                 guard !actions.isEmpty else { self.actionsRequested = false; return }
-                let toolbar = NativeMarkdownToolbar(actions: actions, undoLabel: reply?.text("undoLabel") ?? "",
+                let toolbar = NativeMarkdownToolbar(width: self.view?.window?.bounds.width ?? 390, actions: actions, undoLabel: reply?.text("undoLabel") ?? "",
                     palette: self.parent.palette, apply: { [weak self] in self?.apply($0) }, undo: { [weak self] in self?.undo() })
                 toolbar.setUndoEnabled(self.history.canUndo)
                 self.toolbar = toolbar
@@ -4636,7 +4675,7 @@ final class NativeMarkdownToolbar: UIView {
     private var styledSize: CGFloat = 0
     private var textColor: UIColor = .label
     private var secondaryColor: UIColor = .secondaryLabel
-    private let barHeight: CGFloat
+    private var barHeight: CGFloat
     private let referenceShadow = UIView()
     private let referenceCard = UIView()
     private let referenceHandle = UIView()
@@ -4685,9 +4724,8 @@ final class NativeMarkdownToolbar: UIView {
         }
     }
 
-    init(actions: [Action], undoLabel: String, palette: AppPalette, apply: @escaping (String) -> Void, undo: @escaping () -> Void) {
+    init(width: CGFloat, actions: [Action], undoLabel: String, palette: AppPalette, apply: @escaping (String) -> Void, undo: @escaping () -> Void) {
         self.actions = actions
-        let width = UIScreen.main.bounds.width
         barHeight = NativeMarkdownToolbar.buttonSize(width: width, count: actions.count) + 8
         super.init(frame: CGRect(x: 0, y: 0, width: width, height: barHeight))
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -4793,7 +4831,8 @@ final class NativeMarkdownToolbar: UIView {
         super.layoutSubviews()
         let size = Self.buttonSize(width: bounds.width, count: actions.count)
         if size != styledSize { style(size) }
-        let line = 1 / max(1, window?.screen.scale ?? UIScreen.main.scale)
+        if barHeight != size + 8 { barHeight = size + 8; invalidateIntrinsicContentSize() }
+        let line = 1 / max(1, traitCollection.displayScale)
         let top = max(0, bounds.height - barHeight)
         let card = referenceHeight
         referenceCard.layer.borderWidth = line

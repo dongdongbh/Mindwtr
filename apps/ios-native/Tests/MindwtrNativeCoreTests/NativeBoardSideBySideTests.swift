@@ -27,11 +27,14 @@ final class NativeBoardSideBySideTests: XCTestCase {
         return reason
     }
 
-    func testBoardColumnsSitSideBySideOnlyInARegularByRegularWindow() {
-        XCTAssertTrue(Geometry.columnsSideBySide(horizontalRegular: true, verticalRegular: true), "iPad full screen")
-        XCTAssertFalse(Geometry.columnsSideBySide(horizontalRegular: true, verticalRegular: false), "large iPhone in landscape")
-        XCTAssertFalse(Geometry.columnsSideBySide(horizontalRegular: false, verticalRegular: true), "iPad Slide Over or narrow Split View")
-        XCTAssertFalse(Geometry.columnsSideBySide(horizontalRegular: false, verticalRegular: false), "iPhone in landscape")
+    func testBoardColumnsSitSideBySideOnlyInAWideWindow() {
+        let compact = { (width: CGFloat, height: CGFloat, phone: Bool) in
+            NativeWindowLayout(NativeWindow(size: CGSize(width: width, height: height), bottom: 21, phone: phone)).compact
+        }
+        XCTAssertFalse(compact(834, 1_210, false), "iPad full screen")
+        XCTAssertTrue(compact(956, 440, true), "large iPhone in landscape")
+        XCTAssertTrue(compact(375, 1_210, false), "iPad Slide Over or narrow Split View")
+        XCTAssertTrue(compact(844, 390, true), "iPhone in landscape")
     }
 
     func testSideBySideColumnsShareTheWidthOrKeepAReadableMinimum() {

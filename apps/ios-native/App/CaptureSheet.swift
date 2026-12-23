@@ -12,6 +12,8 @@ struct CaptureSheet: View {
     @State private var importingText = false
     private var copy: CoreObject { model.capture.object("text") }
 
+    @Environment(\.windowLayout) private var windowLayout
+
     var body: some View {
         ZStack(alignment: .bottom) {
             if !model.captureLinesConfirmationPresented {
@@ -21,8 +23,12 @@ struct CaptureSheet: View {
                         .scrollDismissesKeyboard(.immediately)
                     footer
                 }
-                .background { CaptureCorners().fill(palette.card).ignoresSafeArea(edges: .bottom) }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                .background {
+                    if windowLayout.compact { CaptureCorners().fill(palette.card).ignoresSafeArea(edges: .bottom) }
+                    else { RoundedRectangle(cornerRadius: 20).fill(palette.card) }
+                }
+                .padding(.vertical, windowLayout.compact ? 0 : 12)
+                .frame(maxHeight: .infinity, alignment: windowLayout.panelAlignment)
                 .accessibilityHidden(model.contextPickerPresented)
             }
             if model.contextPickerPresented {
@@ -338,7 +344,7 @@ struct CaptureSheet: View {
         }
         .padding(.horizontal, 16).padding(.bottom, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card.ignoresSafeArea(edges: .bottom))
+        .background((windowLayout.compact ? palette.card : Color.clear).ignoresSafeArea(edges: .bottom))
     }
 
     @ViewBuilder private var captureCopilot: some View {

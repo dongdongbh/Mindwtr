@@ -1,3 +1,386 @@
 import XCTest
 
-extension FoundationUITests {}
+extension FoundationUITests {
+    private var largeSeed: String {
+        seedDocument(tasks: (1...14).map { seedTask("large-\($0)", "Large task \($0)") }
+            + [seedTask("large-next", "Large next", status: "next", ["projectId": "large-project", "isFocusedToday": true]),
+               seedTask("large-waiting", "Large waiting", status: "waiting"), seedTask("large-someday", "Large someday", status: "someday"),
+               seedTask("large-reference", "Large reference", status: "reference")],
+            projects: [seedProject("large-project", "Large project")])
+    }
+
+    private func largeWait(_ element: XCUIElement, _ timeout: TimeInterval = 20, _ line: UInt = #line) {
+        guard !element.waitForExistence(timeout: timeout) else { return }
+        largeShot("missing")
+        XCTFail("Missing \(element)", line: line)
+    }
+
+    private func largeShot(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name; shot.lifetime = .keepAlways; add(shot)
+    }
+
+    private func largePose(_ app: XCUIApplication, _ angle: Double, _ orientation: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = orientation
+        XCUIDevice.shared.hinge?.angle = angle
+        Thread.sleep(forTimeInterval: 2.5)
+    }
+
+    private func largeKey(_ usage: UInt32) {
+        typealias Make = @convention(c) (AnyClass, Selector, UInt32, UInt32, Double) -> AnyObject
+        typealias Send = @convention(c) (AnyObject, Selector, AnyObject, UnsafeMutableRawPointer?) -> Bool
+        let make = NSSelectorFromString("deviceEventWithPage:usage:duration:"), send = NSSelectorFromString("performDeviceEvent:error:")
+        guard let type = NSClassFromString("XCDeviceEvent"), let maker = class_getClassMethod(type, make),
+              let sender = class_getInstanceMethod(XCUIDevice.self, send) else { return XCTFail("No hardware key support") }
+        let event = unsafeBitCast(method_getImplementation(maker), to: Make.self)(type, make, 0x07, usage, 0.05)
+        XCTAssertTrue(unsafeBitCast(method_getImplementation(sender), to: Send.self)(XCUIDevice.shared, send, event, nil))
+    }
+
+    private var largeTwoPanes: (Double, UIDeviceOrientation) {
+        XCUIDevice.shared.hinge == nil ? (0, .landscapeLeft) : (.pi, .portrait)
+    }
+
+    private func largeApp(_ seed: String, fail: Int = 0) throws -> XCUIApplication {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone && XCUIDevice.shared.hinge == nil, "Needs an iPad or a folding phone")
+        continueAfterFailure = false
+        let (app, _) = seededApp(seed, arguments: ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        if fail > 0 { failCommit(app, "draftCommit", count: fail) }
+        XCUIDevice.shared.orientation = largeTwoPanes.1
+        XCUIDevice.shared.hinge?.angle = largeTwoPanes.0
+        app.launch()
+        largeWait(app.buttons["tab-focus"], 60)
+        largeWait(app.buttons["task-title-large-1"], 30)
+        return app
+    }
+
+    private func largeType(_ app: XCUIApplication, _ text: String) {
+        let title = app.textFields["task-editor-title"]
+        largeWait(title)
+        title.tap()
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText(text)
+    }
+
+    private func largeSettled(_ title: XCUIElement, _ value: String, _ line: UInt = #line) {
+        expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: title)
+        waitForExpectations(timeout: 20)
+    }
+
+    func testLargeListAndTaskShareTheWindowAndARowTapSavesTheDraft() throws {
+        let app = try largeApp(largeSeed)
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        largeShot("two-panes-placeholder")
+        app.buttons["task-title-large-1"].tap()
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large task 1")
+        let row = app.buttons["task-title-large-1"], other = app.buttons["task-title-large-2"]
+        XCTAssertTrue(row.isHittable && other.isHittable)
+        XCTAssertTrue(row.isSelected)
+        XCTAssertFalse(other.isSelected)
+        largeType(app, " edited")
+        largeSettled(title, "Large task 1 edited")
+        largeShot("two-panes-draft")
+        other.tap()
+        largeSettled(title, "Large task 2")
+        expectation(for: NSPredicate(format: "label == %@", "Large task 1 edited"), evaluatedWith: row)
+        waitForExpectations(timeout: 20)
+        XCTAssertTrue(other.isSelected)
+        XCTAssertFalse(row.isSelected)
+        largeShot("two-panes-second-task")
+        let last = app.buttons["task-title-large-14"]
+        for _ in 0..<4 where !(last.exists && last.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.8)).press(forDuration: 0.05,
+                thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        let place = last.frame.minY
+        last.tap()
+        largeSettled(title, "Large task 14")
+        XCTAssertEqual(last.frame.minY, place, accuracy: 1)
+        largeShot("two-panes-scrolled")
+        app.buttons["task-view-close"].tap()
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        app.terminate()
+    }
+
+    func testLargeRefusedSaveKeepsTheFirstTaskOpen() throws {
+        let app = try largeApp(largeSeed, fail: 3)
+        app.buttons["task-title-large-1"].tap()
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        app.buttons["task-title-large-2"].tap()
+        largeWait(app.staticTexts["task-view-error"], 30)
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        largeShot("refused-save")
+        app.buttons["tab-focus"].tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        XCTAssertTrue(app.staticTexts["task-view-error"].exists)
+        app.terminate()
+    }
+
+    func testLargeListActionSavesTheDraftAndKeepsTheTaskOpen() throws {
+        let app = try largeApp(largeSeed)
+        app.buttons["task-title-large-1"].tap()
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large task 1")
+        largeType(app, " starred")
+        app.buttons["tab-focus"].tap()
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        app.buttons["tab-inbox"].tap()
+        largeWait(app.buttons["task-title-large-1"])
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 starred")
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1 starred")
+        largeType(app, " again")
+        app.buttons["task-status-large-2"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        largeWait(app.buttons["task-status-next"].firstMatch)
+        largeShot("row-status-menu")
+        app.buttons["task-status-next"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["task-title-large-2"].waitForNonExistence(timeout: 20))
+        largeSettled(title, "Large task 1 starred again")
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 starred again")
+        largeShot("list-action-keeps-task")
+        app.terminate()
+    }
+
+    func testLargeKeyboardMovesOpensAndCloses() throws {
+        try XCTSkipIf(XCUIDevice.shared.hinge != nil, "The iPhone Duo simulator drops hardware key events")
+        let app = try largeApp(largeSeed)
+        largeKey(0x51)
+        largeKey(0x51)
+        largeShot("keyboard-cursor")
+        largeKey(0x28)
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large task 2")
+        largeKey(0x29)
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        for _ in 0..<14 { largeKey(0x51) }
+        largeKey(0x28)
+        largeSettled(title, "Large task 14")
+        largeShot("keyboard-last-row")
+        largeType(app, " typed")
+        largeSettled(title, "Large task 14 typed")
+        largeKey(0x29)
+        largeWait(app.buttons["task-editor-discard"].firstMatch)
+        largeShot("keyboard-escape-draft")
+        app.buttons["task-editor-keep-editing"].firstMatch.tap()
+        XCTAssertEqual(title.value as? String, "Large task 14 typed")
+        app.terminate()
+    }
+
+    func testLargeEveryPoseShowsEveryDestination() throws {
+        let app = try largeApp(largeSeed)
+        let folds = XCUIDevice.shared.hinge != nil
+        let poses: [(String, Double, UIDeviceOrientation)] = folds
+            ? [("open", .pi, .portrait), ("open-tall", .pi, .landscapeLeft), ("closed", 0, .portrait), ("closed-wide", 0, .landscapeLeft)]
+            : [("portrait", 0, .portrait), ("landscape", 0, .landscapeLeft)]
+        for (name, angle, orientation) in poses {
+            largePose(app, angle, orientation)
+            app.buttons["tab-focus"].tap()
+            largeWait(app.buttons["task-title-large-next"])
+            largeShot(name + "-focus")
+            let menu = app.buttons["tab-menu"], sidebar = app.scrollViews["window-sidebar"].exists
+            for id in ["tab-inbox", "capture-open"] { XCTAssertTrue(app.buttons[id].isHittable, name + " " + id) }
+            for (id, marker) in [("projects", "project-row-large-project"), ("waiting", "task-title-large-waiting"), ("someday", "task-title-large-someday"),
+                                 ("reference", "task-title-large-reference"), ("contexts", ""), ("calendar", ""), ("board", ""),
+                                 ("history", ""), ("trash", ""), ("settings", "")] {
+                if !sidebar { menu.tap() }
+                let entry = app.buttons["menu-" + id]
+                largeWait(entry)
+                if id == "projects", !sidebar { largeShot(name + "-menu") }
+                entry.tap()
+                Thread.sleep(forTimeInterval: 1.5)
+                if marker.hasPrefix("task-title") { largeWait(app.buttons[marker]) }
+                largeShot(name + "-" + id)
+            }
+            app.buttons["tab-inbox"].tap()
+            largeWait(app.buttons["task-title-large-1"])
+            app.buttons["task-title-large-1"].tap()
+            largeWait(app.textFields["task-editor-title"])
+            largeShot(name + "-task")
+            app.buttons["task-view-close"].tap()
+            app.buttons["capture-open"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            largeShot(name + "-capture")
+            app.buttons["capture-close"].firstMatch.tap()
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
+    func testLargeFoldAndTurnKeepTheTextFocusAndOpenTask() throws {
+        let app = try largeApp(largeSeed)
+        let folds = XCUIDevice.shared.hinge != nil
+        app.buttons["task-title-large-3"].tap()
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large task 3")
+        largeType(app, " typed")
+        let poses: [(String, Double, UIDeviceOrientation)] = folds
+            ? [("closed", 0, .portrait), ("open", .pi, .portrait), ("open-tall", .pi, .landscapeLeft), ("bent-tall", .pi * 0.6, .landscapeLeft),
+               ("bent", .pi * 0.6, .portrait), ("closed-wide", 0, .landscapeLeft), ("open-again", .pi, .portrait)]
+            : [("portrait", 0, .portrait), ("landscape", 0, .landscapeLeft), ("portrait-again", 0, .portrait)]
+        for (index, pose) in poses.enumerated() {
+            largePose(app, pose.1, pose.2)
+            largeShot("fold-" + pose.0)
+            let focused = title.value(forKey: "hasKeyboardFocus") as? Bool ?? false
+            XCTAssertTrue(focused, pose.0)
+            title.typeText("\(index)")
+            XCTAssertEqual(title.value as? String, "Large task 3 typed" + (0...index).map(String.init).joined(), pose.0)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
+    func testLargeBentFoldKeepsControlsOffTheFold() throws {
+        try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
+        let app = try largeApp(largeSeed)
+        app.buttons["task-title-large-1"].tap()
+        largeWait(app.textFields["task-editor-title"])
+        for (name, orientation, fold) in [("bent", UIDeviceOrientation.portrait, CGRect(x: 456, y: 0, width: 39, height: 669)),
+                                          ("bent-tall", .landscapeLeft, CGRect(x: 0, y: 456, width: 669, height: 39))] {
+            largePose(app, .pi * 0.6, orientation)
+            func check(_ stage: String) {
+                largeShot(name + "-" + stage)
+                let crossing = app.buttons.allElementsBoundByIndex.filter { $0.exists && $0.isHittable && $0.frame.intersects(fold) }
+                XCTAssertTrue(crossing.isEmpty, "\(name) \(stage) \(crossing.map { "\($0.identifier) \($0.frame)" })")
+            }
+            check("task")
+            app.buttons["capture-open"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            check("capture")
+            app.buttons["capture-close"].firstMatch.tap()
+            app.buttons["tab-menu"].tap()
+            Thread.sleep(forTimeInterval: 1.5)
+            check("menu")
+            app.buttons["menu-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
+            XCTAssertTrue(app.buttons["menu-dismiss"].waitForNonExistence(timeout: 10), name)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
+    func testLargeOpenFieldCardSurvivesAFoldAndATurn() throws {
+        let app = try largeApp(largeSeed)
+        app.buttons["task-title-large-1"].tap()
+        largeWait(app.buttons["task-editor-row-dueDate"])
+        app.buttons["task-editor-row-dueDate"].tap()
+        let card = app.buttons["task-editor-sheet-dismiss"]
+        largeWait(card)
+        largeShot("field-card")
+        let folds = XCUIDevice.shared.hinge != nil
+        let poses: [(Double, UIDeviceOrientation)] = folds ? [(0, .portrait), (.pi, .landscapeLeft), (.pi, .portrait)] : [(0, .portrait), (0, .landscapeLeft)]
+        for (index, pose) in poses.enumerated() {
+            largePose(app, pose.0, pose.1)
+            XCTAssertTrue(card.exists, "\(index)")
+            largeShot("field-card-\(index)")
+        }
+        if folds { app.navigationBars.buttons.firstMatch.tap() } else { largeKey(0x29) }
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["task-editor-title"].value as? String, "Large task 1")
+        app.terminate()
+    }
+
+    func testLargeSidebarHidesAndComesBack() throws {
+        let app = try largeApp(largeSeed)
+        try XCTSkipIf(app.frame.width < 1_100, "Needs a window at least 1,100 points wide")
+        let sidebar = app.scrollViews["window-sidebar"]
+        if !sidebar.exists { app.buttons["sidebar-toggle"].tap() }
+        largeWait(sidebar)
+        app.buttons["sidebar-toggle"].tap()
+        XCTAssertTrue(sidebar.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["tab-menu"].isHittable)
+        largeShot("sidebar-hidden")
+        app.terminate()
+        app.launch()
+        largeWait(app.buttons["tab-menu"], 60)
+        XCTAssertFalse(sidebar.exists)
+        app.buttons["sidebar-toggle"].tap()
+        largeWait(sidebar)
+        app.terminate()
+    }
+
+    func testLargeNavigationStaysBesideAGuidedFlow() throws {
+        let app = try largeApp(largeSeed)
+        app.buttons["inbox-process-primary"].tap()
+        largeWait(app.descendants(matching: .any)["process-inbox-progress"].firstMatch)
+        largeShot("guided-process")
+        XCTAssertTrue(app.buttons["tab-focus"].isHittable)
+        app.buttons["tab-focus"].tap()
+        largeWait(app.buttons["task-title-large-next"])
+        XCTAssertFalse(app.buttons["process-inbox-close"].exists)
+        app.terminate()
+    }
+
+    func testLargeProjectAndBoardOpenTheTaskBesideThem() throws {
+        let app = try largeApp(largeSeed)
+        func open(_ id: String) {
+            if !app.scrollViews["window-sidebar"].exists { app.buttons["tab-menu"].tap() }
+            largeWait(app.buttons["menu-" + id])
+            app.buttons["menu-" + id].tap()
+        }
+        open("projects")
+        largeWait(app.staticTexts["Large project"].firstMatch)
+        app.staticTexts["Large project"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-next"])
+        app.buttons["task-title-large-next"].tap()
+        let title = app.textFields["task-editor-title"]
+        largeSettled(title, "Large next")
+        largeShot("project-task")
+        largeType(app, " moved")
+        open("board")
+        let card = app.buttons["board-task-large-1"].firstMatch
+        largeWait(card)
+        XCTAssertFalse(title.exists)
+        card.tap()
+        largeSettled(title, "Large task 1")
+        largeShot("board-task")
+        XCTAssertEqual(card.isHittable, app.frame.width >= 1_100)
+        app.terminate()
+    }
+
+    func testLargeRightToLeftKeepsTheHardwareEdge() throws {
+        try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
+        let (app, _) = seededApp(largeSeed, arguments: ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_EG"])
+        XCUIDevice.shared.orientation = .portrait
+        XCUIDevice.shared.hinge?.angle = .pi
+        app.launch()
+        largeWait(app.buttons["task-title-large-1"], 60)
+        XCTAssertGreaterThan(app.buttons["tab-focus"].frame.minX, 800)
+        app.buttons["task-title-large-1"].tap()
+        largeWait(app.textFields["task-editor-title"])
+        largeShot("right-to-left")
+        XCTAssertGreaterThan(app.buttons["task-title-large-1"].frame.minX, app.textFields["task-editor-title"].frame.maxX)
+        largePose(app, .pi * 0.6, .portrait)
+        largeShot("right-to-left-bent")
+        XCTAssertGreaterThanOrEqual(app.buttons["task-title-large-1"].frame.minX, 495)
+        XCTAssertLessThanOrEqual(app.buttons["task-view-close"].frame.maxX, 456)
+        app.terminate()
+    }
+
+    func testLargeClosedPanelTakesNoMoreTaps() throws {
+        let app = try largeApp(largeSeed)
+        let sweep = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inbox-mind-sweep-")).firstMatch
+        for (open, close) in [(sweep, "mind-sweep-close"), (app.buttons["inbox-sort-open"], "inbox-sort-dismiss"),
+                              (app.buttons["area-open"], "area-dismiss")] {
+            for _ in 0..<2 {
+                largeWait(open)
+                open.tap()
+                let closing = app.buttons[close]
+                largeWait(closing, 5)
+                closing.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: close == "mind-sweep-close" ? 0.5 : 0.04)).tap()
+            }
+        }
+        for (tab, row) in [("tab-focus", "task-title-large-next"), ("tab-inbox", "task-title-large-2")] {
+            app.buttons[tab].tap()
+            largeWait(app.buttons[row].firstMatch, 10)
+            app.buttons[row].firstMatch.tap()
+            largeWait(app.textFields["task-editor-title"], 5)
+            app.buttons["task-view-close"].tap()
+            app.buttons[row].firstMatch.tap()
+            largeWait(app.textFields["task-editor-title"], 5)
+        }
+        app.terminate()
+    }
+}

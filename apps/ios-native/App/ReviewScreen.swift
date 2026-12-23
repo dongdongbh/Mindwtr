@@ -237,6 +237,7 @@ private struct ReviewScopeOption: View {
 struct ReviewGuideScreen: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     private var view: CoreObject { model.reviewGuide }
     private var content: CoreObject { view.object("content") }
     private var labels: CoreObject { view.object("labels") }
@@ -344,6 +345,7 @@ struct ReviewGuideScreen: View {
                     if model.busy { ProgressView().frame(maxWidth: .infinity).padding(12) }
                 }
                 .padding(16)
+                .frame(maxWidth: windowLayout.guidedColumn).frame(maxWidth: .infinity)
             }
             .accessibilityIdentifier("review-guide-content-" + content.text("step"))
             .refreshable { await model.pullToRefresh() }
@@ -353,7 +355,7 @@ struct ReviewGuideScreen: View {
         }
         .foregroundStyle(palette.text).background(palette.bg.ignoresSafeArea())
         .edgeSwipeBack(allowed: { !model.busy && !model.retryNeeded && !model.reviewProjectTaskPresented }) { await model.closeReviewGuide() }
-        .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+        .accessibilityElement(children: .contain).accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { Task { await model.closeReviewGuide() } }
         .accessibilityHidden(model.reviewProjectTaskPresented)
         .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } }
@@ -868,7 +870,7 @@ struct ReviewGuideScreen: View {
                     palette: palette, id: "review-guide-next") { Task { await model.moveReview("next") } }
             }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .trailing).background(palette.card)
+        .padding(14).frame(maxWidth: windowLayout.guidedColumn, alignment: .trailing).frame(maxWidth: .infinity).background(palette.card)
         .overlay(alignment: .top) { palette.border.frame(height: 1) }
     }
 }

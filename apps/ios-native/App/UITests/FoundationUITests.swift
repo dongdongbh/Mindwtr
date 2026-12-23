@@ -8986,7 +8986,8 @@ final class FoundationUITests: XCTestCase {
         continueAfterFailure = false
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", boardSeedLibrary(app, tasks), "-AppleLanguages", "(en-US)",
-                               "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light"]
+                               "-AppleLocale", "en_US", "-AppleInterfaceStyle", "Light",
+                               "-mindwtr:view:sidebarHidden:v1", "<true/>"]
         app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
         boardSelectAllAreas(app); boardOpen(app)
         return app

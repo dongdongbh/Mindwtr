@@ -11,7 +11,7 @@ struct SearchScreen: View {
 
     private var options: CoreObject { model.searchView.object("filterOptions") }
     private var presentation: CoreObject { options.object("presentation") }
-    private var filtersEnabled: Bool { !model.searchFilters.isEmpty && !model.busy && !model.retryNeeded && !model.taskPresented }
+    private var filtersEnabled: Bool { !model.searchFilters.isEmpty && !model.busy && !model.retryNeeded && !model.taskCoversList }
     private var hasSearch: Bool { !model.searchView.text("query").isEmpty || model.searchView.flag("hasActiveFilters") }
 
     var body: some View {
@@ -86,7 +86,7 @@ struct SearchScreen: View {
                 TextField(model.label("search.placeholder"), text: Binding(get: { model.searchQuery }, set: model.setSearchQuery))
                     .rnFont(16).frame(minHeight: 44).focused($inputFocused).submitLabel(.search)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .disabled(model.retryNeeded || model.taskPresented)
+                    .disabled(model.retryNeeded || model.taskCoversList)
                     .onSubmit { inputFocused = false }
                     .accessibilityLabel(model.label("search.title")).accessibilityIdentifier("search-input")
                 if !model.searchQuery.isEmpty {
@@ -250,10 +250,16 @@ struct SearchScreen: View {
                 .accessibilityLabel(row.object("meta").text("accessibilityLabel").isEmpty
                     ? row.text("title") : row.object("meta").text("accessibilityLabel"))
                 .accessibilityIdentifier("search-task-" + row.text("id"))
+                .modifier(OpenTaskTrait(model: model, id: row.text("id")))
             } else { taskText(row) }
         }
         .padding(12).background(palette.card, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
+        .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 8) {
+            guard opensEditor else { return }
+            inputFocused = false
+            Task { await model.openSearchTask(row.text("id")) }
+        })
     }
 
     private func taskText(_ row: CoreObject) -> some View {

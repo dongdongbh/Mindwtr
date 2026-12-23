@@ -39,6 +39,11 @@ extension NativeWindow {
 public struct NativePanes: Equatable, Sendable {
     public var primary: CGRect
     public var detail: CGRect?
+
+    public init(primary: CGRect, detail: CGRect? = nil) {
+        self.primary = primary
+        self.detail = detail
+    }
 }
 
 public struct NativeWindowLayout: Equatable, Sendable {
@@ -112,10 +117,10 @@ public struct NativeWindowLayout: Equatable, Sendable {
     public func panes(_ kind: NativeScreenKind) -> NativePanes {
         switch kind {
         case .guided:
-            guard let fold = verticalFold else { return NativePanes(primary: content, detail: nil) }
-            return NativePanes(primary: span(fold.maxX, content.maxX), detail: nil)
+            guard let fold = verticalFold else { return NativePanes(primary: content) }
+            return NativePanes(primary: span(fold.maxX, content.maxX))
         case .list:
-            guard splits else { return NativePanes(primary: content, detail: nil) }
+            guard splits else { return NativePanes(primary: content) }
             if let fold = verticalFold {
                 return NativePanes(primary: span(content.minX, fold.minX), detail: span(fold.maxX, content.maxX))
             }
@@ -126,7 +131,7 @@ public struct NativeWindowLayout: Equatable, Sendable {
                 return NativePanes(primary: span(content.minX, fold.minX), detail: span(fold.maxX, content.maxX))
             }
             let remaining = content.width - Self.wideDetailWidth
-            guard splits, remaining >= Self.wideContentWidth else { return NativePanes(primary: content, detail: nil) }
+            guard splits, remaining >= Self.wideContentWidth else { return NativePanes(primary: content) }
             return NativePanes(primary: span(content.minX, content.minX + remaining), detail: span(content.minX + remaining, content.maxX))
         }
     }
@@ -135,6 +140,14 @@ public struct NativeWindowLayout: Equatable, Sendable {
         guard let fold = window.bentFold else { return CGRect(origin: .zero, size: window.size) }
         if fold.width >= fold.height { return CGRect(x: 0, y: content.minY, width: window.size.width, height: content.height) }
         return CGRect(x: fold.maxX, y: 0, width: window.size.width - fold.maxX, height: window.size.height)
+    }
+
+    public var outsideDialogArea: CGRect? {
+        guard let fold = window.bentFold else { return nil }
+        let size = window.size, area = dialogArea
+        if fold.height > fold.width { return CGRect(x: 0, y: 0, width: area.minX, height: size.height) }
+        return area.minY > 0 ? CGRect(x: 0, y: 0, width: size.width, height: area.minY)
+            : CGRect(x: 0, y: area.maxY, width: size.width, height: size.height - area.maxY)
     }
 
     private func span(_ from: CGFloat, _ to: CGFloat) -> CGRect {

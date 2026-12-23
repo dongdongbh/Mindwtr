@@ -1082,13 +1082,14 @@ struct TaskRowDestinationDialog: View {
 struct ReferencePanel: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @FocusState private var focusedField: String?
     private var isFilter: Bool { model.referencePanel == "filters" }
     private var isSort: Bool { model.referencePanel == "sort" }
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: isFilter ? .bottom : .center) {
+            ZStack(alignment: isFilter ? windowLayout.panelAlignment : .center) {
                 Button { close() } label: { Color.black.opacity(isFilter ? 0.35 : 0.28).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier("reference-panel-dismiss").disabled(model.busy || model.retryNeeded)
@@ -1115,7 +1116,7 @@ struct ReferencePanel: View {
                     }
                 }
                 .padding(isFilter ? 16 : 12)
-                .frame(maxWidth: isFilter ? 860 : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
+                .frame(maxWidth: isFilter ? windowLayout.panelWidth : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
                 .fixedSize(horizontal: false, vertical: !isFilter)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: isFilter ? 24 : 16))
                 .overlay(RoundedRectangle(cornerRadius: isFilter ? 24 : 16).stroke(palette.border, lineWidth: 1))

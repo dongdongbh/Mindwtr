@@ -32,6 +32,9 @@ struct InboxScreen: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var bottomSafeInset: CGFloat = 0
     @State private var keptTabAccessibilityProbe = ""
+    @State private var window = NativeWindow.phone
+    @State private var keyboardShown = false
+    @AppStorage("mindwtr:view:sidebarHidden:v1") private var sidebarHidden = false
     private var palette: AppPalette { AppPalette(theme: model.theme, system: systemScheme) }
     private var menuListPrefix: String {
         model.selectedSurface == .savedSearch ? "saved-search" : model.selectedSurface == .widgetList ? "widget-list" : model.selectedSurface == .contexts ? "contexts" : model.selectedSurface == .trash ? "trash" : model.selectedSurface == .history ? "history" : model.selectedSurface == .reference ? "reference" : model.selectedSurface == .someday ? "someday" : "waiting"
@@ -160,12 +163,12 @@ struct InboxScreen: View {
         AnyView(Group {
             if model.selectedSurface != .settings, let waiting = model.syncWaitingNotice { SyncWaitingNoticeRow(text: waiting, palette: palette) }
             if !model.referenceProjectNextActionPresented { taskActionNoticeView }
-            if let notice = model.taskReferenceCopyNotice, !model.taskPresented {
+            if let notice = model.taskReferenceCopyNotice, !model.taskCoversList {
                 Text(notice).rnFont(14).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-copy-notice")
             }
-            if !model.projectDeleteNotice.isEmpty && !model.taskPresented {
+            if !model.projectDeleteNotice.isEmpty && !model.taskCoversList {
                 HStack(spacing: 12) {
                     Text(model.projectDeleteNotice.text("message")).rnFont(14)
                         .accessibilityIdentifier("project-delete-notice")
@@ -184,7 +187,7 @@ struct InboxScreen: View {
                 .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 .foregroundStyle(palette.text).background(palette.filter)
             }
-            if !model.linkNotice.isEmpty && !model.taskPresented {
+            if !model.linkNotice.isEmpty && !model.taskCoversList {
                 VStack(alignment: .leading, spacing: 2) {
                     if !model.linkNotice.text("title").isEmpty {
                         Text(model.linkNotice.text("title")).rnFont(14, .semibold)
@@ -195,7 +198,7 @@ struct InboxScreen: View {
                 .foregroundStyle(palette.text).background(palette.filter)
                 .accessibilityElement(children: .combine).accessibilityIdentifier("link-notice")
             }
-            if !model.projectDuplicateNotice.isEmpty && !model.taskPresented {
+            if !model.projectDuplicateNotice.isEmpty && !model.taskCoversList {
                 Text(model.projectDuplicateNotice.text("message")).rnFont(14)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(palette.text).background(palette.filter)
@@ -224,138 +227,91 @@ struct InboxScreen: View {
         if pull != bottomSafeInset { bottomSafeInset = pull }
     }
 
+    private var layout: NativeWindowLayout {
+        var current = window
+        current.sidebarHidden = sidebarHidden
+        return NativeWindowLayout(current)
+    }
+
+    private var windowNavigationShown: Bool { !layout.opensTaskInSheet }
+    private var bottomBarInset: CGFloat {
+        windowNavigationShown && layout.navigation == .bottomBar && !keyboardShown ? NativeWindowLayout.bottomBarHeight : 0
+    }
+    private var modalPresented: Bool {
+        model.capturePresented || model.areaPickerPresented || model.menuPanelPresented || model.rowTaskDatesPresented
+            || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented
+            || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented
+            || !model.focusPanel.isEmpty || (model.selectedSurface == .board && model.boardFiltersPresented)
+            || (model.selectedSurface == .calendar && (model.calendarItemPresented || model.calendarComposerPresented))
+            || (model.selectedSurface == .review && model.reviewPickerPresented)
+    }
+    private var primaryDisabled: Bool {
+        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || !model.focusPanel.isEmpty || (model.selectedSurface == .review
+                && (model.reviewGuidePresented || model.reviewPickerPresented))
+    }
+    private var primaryHidden: Bool {
+        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
+                || (model.selectedSurface == .review && (model.reviewGuidePresented || model.reviewPickerPresented))
+            || (model.taskPresented && model.taskHidesList)
+    }
+
+    private func recordWindow(_ measured: NativeWindow) {
+        recordBottomSafeInset(measured.bottom)
+        let next = NativeWindowLayout(measured).opensTaskInSheet ? .phone : measured
+        if next != window { window = next }
+        settleTaskPlacement()
+    }
+
+    private func shownPanes(_ layout: NativeWindowLayout) -> NativePanes {
+        let kind = model.windowScreenKind
+        return kind == .wide && !model.taskPresented ? NativePanes(primary: layout.content) : layout.panes(kind)
+    }
+
+    private func settleTaskPlacement() {
+        let layout = layout
+        if !model.taskPresented, model.taskPaneAvailable == layout.opensTaskInSheet { model.taskPaneAvailable = !layout.opensTaskInSheet }
+        let hidesList = model.taskPaneAvailable && layout.panes(model.windowScreenKind).detail == nil
+        if model.taskHidesList != hidesList { model.taskHidesList = hidesList }
+    }
+
     var body: some View {
+        let layout = layout, panes = shownPanes(layout)
         ZStack(alignment: .bottom) {
             palette.bg.ignoresSafeArea()
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { recordBottomSafeInset(proxy.safeAreaInsets.bottom) }
-                    .onChange(of: proxy.safeAreaInsets.bottom) { recordBottomSafeInset($0) }
+            WindowReader(phone: UIDevice.current.userInterfaceIdiom == .phone, changed: recordWindow)
+            primaryPane.modifier(WindowArea(area: panes.primary, window: window, bottomBar: bottomBarInset))
+            guidedFlows.modifier(WindowArea(area: layout.panes(.guided).primary, window: window, bottomBar: bottomBarInset))
+            if model.taskPaneAvailable { detailPane(panes).modifier(WindowArea(area: panes.detail ?? layout.content, window: window, bottomBar: bottomBarInset)) }
+            if windowNavigationShown {
+                windowNavigation
+                ListKeys(model: model, enabled: !modalPresented && !model.guidedFlowPresented && !(model.taskPresented && model.taskHidesList))
             }
-            .ignoresSafeArea(.keyboard)
-            .accessibilityHidden(true)
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottom) {
-                    VStack(spacing: 0) {
-                        TaskCardListValuesProvider(model: model, content: primarySurfaceContent)
-                        surfaceNotices
-                    }
-                    .allowsHitTesting(!model.morePresented && !model.inboxGroupPresented && !model.inboxFiltersPresented && !(model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented))
-                    .accessibilityElement(children: model.menuPanelPresented ? .ignore : .contain)
-                    .accessibilityHidden(model.menuPanelPresented)
-                    .environment(\.edgeSwipeBackBlocked, model.morePresented || !model.somedayPanel.isEmpty || !model.referencePanel.isEmpty || model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || !model.historyPanel.isEmpty || model.capturePresented || model.areaPickerPresented || model.taskPresented || model.inboxFiltersPresented)
-                    if model.morePresented { MoreMenuSheet(model: model, palette: palette) }
-                    if !model.somedayPanel.isEmpty { SomedayPanel(model: model, palette: palette) }
-                    if !model.referencePanel.isEmpty { ReferencePanel(model: model, palette: palette) }
-                    if model.inboxSortPresented { TaskListSortPanel(model: model, palette: palette, caller: .inbox) }
-                    if model.contextsSortPresented { TaskListSortPanel(model: model, palette: palette, caller: .contexts) }
-                    if model.inboxGroupPresented { InboxGroupPanel(model: model, palette: palette) }
-                    if !model.historyPanel.isEmpty { HistoryPanel(model: model, palette: palette) }
-                }
-                if model.selectedSurface != .search && model.selectedSurface != .project && model.selectedSurface != .waiting
-                    && model.selectedSurface != .someday && model.selectedSurface != .reference && model.selectedSurface != .history
-                    && model.selectedSurface != .trash && model.selectedSurface != .savedSearch && model.selectedSurface != .widgetList
-                    && (model.selectedSurface != .contexts || model.quickAccessView == "contexts")
-                    && model.selectedSurface != .settings {
-                    InboxTabBar(model: model, palette: palette, bottomSafeInset: bottomSafeInset).disabled(model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || model.inboxFiltersPresented)
-                        .accessibilityHidden(model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || model.inboxFiltersPresented)
-                }
+            if modalPresented, let uncovered = layout.outsideDialogArea {
+                Color.black.opacity(0.35).ignoresSafeArea().contentShape(Rectangle()).accessibilityHidden(true)
+                    .modifier(WindowArea(area: uncovered, window: window))
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(model.morePresented || model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented ? .isModal : [])
-            .overlay(alignment: .bottom) {
-                if !model.settingsSyncPresented { SyncErrorToastOverlay(model: model, palette: palette).padding(.bottom, 64) }
-            }
-            .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || !model.focusPanel.isEmpty || (model.selectedSurface == .review
-                && (model.reviewGuidePresented || model.reviewPickerPresented)))
-            .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
-                || (model.selectedSurface == .review && (model.reviewGuidePresented || model.reviewPickerPresented)))
-            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLockConcealed {
-                InboxBulkTagDialog(model: model, palette: palette)
-            }
-            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLockConcealed {
-                InboxBulkRemoveTagDialog(model: model, palette: palette)
-            }
-            if model.bulkOrganizeVisible {
-                AnyView(InboxBulkOrganizeDialog(model: model, palette: palette))
-            }
-            if model.selectedSurface == .board && model.boardFiltersPresented {
-                BoardFiltersSheet(model: model, palette: palette)
-            }
-            if !model.focusPanel.isEmpty {
-                FocusControlsPanel(model: model, palette: palette)
-                    .disabled(model.focusSavedFilterPresented).accessibilityHidden(model.focusSavedFilterPresented)
-            }
-            if model.focusSavedFilterPresented { FocusSavedFilterDialog(model: model, palette: palette) }
-            if model.savedSearchWritePresented { SavedSearchWriteDialog(model: model, palette: palette) }
-            if model.selectedSurface == .review && model.reviewGuidePresented {
-                ReviewGuideScreen(model: model, palette: palette)
-                    .safeAreaInset(edge: .top) {
-                        VStack(spacing: 0) {
-                            TaskRowMutationRetryBanners(model: model, palette: palette)
-                            if model.taskActionNotice.text("source") == "rowDelete" { taskActionNoticeView }
-                        }
-                    }
-                    .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.mindSweepPresented || model.processInboxPresented)
-                    .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.areaPickerPresented || model.taskPresented || model.mindSweepPresented || model.processInboxPresented)
-                    .environment(\.edgeSwipeBackBlocked, model.reviewPickerPresented || model.capturePresented || model.areaPickerPresented || model.taskPresented || model.inboxFiltersPresented)
-            }
-            if model.selectedSurface == .review && model.reviewPicker == .start {
-                ReviewStartPicker(model: model, palette: palette)
-            }
-            if model.selectedSurface == .review && model.reviewPicker == .scope {
-                ReviewScopePicker(model: model, palette: palette)
-            }
-            if model.selectedSurface == .calendar && model.calendarItemPresented {
-                CalendarItemSheet(model: model, palette: palette)
-            }
-            if model.selectedSurface == .calendar && model.calendarComposerPresented {
-                CalendarComposerSheet(model: model, palette: palette)
-            }
-            if model.mindSweepPresented {
-                MindSweepSheet(model: model, palette: palette)
-            }
-            if model.processInboxPresented {
-                ProcessInboxSheet(model: model, palette: palette)
-                    .disabled(model.taskPresented).accessibilityHidden(model.taskPresented)
-            }
-            RefreshControlSettlerHost(model: model)
-            if model.capturePresented {
-                Color.black.opacity(0.35).ignoresSafeArea()
-                    .onTapGesture { model.requestCaptureClose() }
-                CaptureSheet(model: model, palette: palette)
-                    .frame(maxWidth: 860)
-            }
-            if model.areaPickerPresented {
-                GeometryReader { geometry in
-                    ZStack(alignment: .bottom) {
-                        Button { model.closeAreaPicker() } label: {
-                            Color.black.opacity(0.35).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).ignoresSafeArea().modifier(ModelDisabled { model.busy || model.retryNeeded })
-                        .accessibilityLabel(model.label("common.close")).accessibilityIdentifier("area-dismiss")
-                        areaSheet(maxHeight: geometry.size.height * 0.7, bottomInset: geometry.safeAreaInsets.bottom)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                }
-            }
-            if model.rowTaskDatesPresented { AnyView(TaskRowDatesDialog(model: model, palette: palette).id(model.rowTaskDatesPresentationID)) }
-            if model.rowTaskDestinationPresented { AnyView(rowTaskDestinationContent) }
-            if model.taskChecklistMovePresented { AnyView(TaskChecklistMoveDialog(model: model, palette: palette)) }
-            if model.rowTaskBackdatePresented { AnyView(rowTaskBackdateContent) }
-            if model.referenceProjectNextActionPresented {
-                VStack(spacing: 0) {
-                    ReferenceProjectNextActionPrompt(model: model, palette: palette)
-                    taskActionNoticeView
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityAddTraits(.isModal)
-            }
+            dialogs.modifier(WindowArea(area: layout.dialogArea, window: window))
+        }
+        .environment(\.windowLayout, layout)
+        .onChange(of: model.taskPresented) { _, presented in
+            settleTaskPlacement()
+            if !presented, model.taskPaneAvailable { model.navigationReplayTaskSheetDismissed() }
+        }
+        .onChange(of: layout) { _, _ in settleTaskPlacement() }
+        .onChange(of: model.windowScreenKind) { _, _ in settleTaskPlacement() }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+            .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification))) { note in
+            guard !layout.opensTaskInSheet, let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let shown = frame.height > 100 && frame.minY < window.size.height - 1
+            if shown != keyboardShown { keyboardShown = shown }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            if keyboardShown { keyboardShown = false }
         }
         .foregroundStyle(palette.text)
         .tint(palette.tint)
         .preferredColorScheme(model.theme.text("scheme").isEmpty ? nil : palette.dark ? .dark : .light)
-        .sheet(isPresented: Binding(get: { model.taskPresented }, set: { if !$0 && !model.appLock.concealed { model.closeTask() } }),
+        .sheet(isPresented: Binding(get: { model.taskPresented && !model.taskPaneAvailable }, set: { if !$0 && !model.appLock.concealed { model.closeTask() } }),
                onDismiss: { model.navigationReplayTaskSheetDismissed() }) {
             TaskViewSheet(model: model, palette: palette)
                 .presentationDetents([.large])
@@ -391,6 +347,172 @@ struct InboxScreen: View {
                 await model.refresh()
             }
         }
+    }
+
+    private func detailPane(_ panes: NativePanes) -> AnyView {
+        AnyView(PanelStack {
+            if model.taskPresented {
+                TaskViewSheet(model: model, palette: palette)
+                    .id(model.taskPresentationID)
+                    .background(palette.bg.ignoresSafeArea())
+            } else if panes.detail != nil && model.ready {
+                TaskPanePlaceholder(model: model, palette: palette).background(palette.bg.ignoresSafeArea())
+            }
+        }
+        .overlay(alignment: .leading) { if panes.detail != nil { palette.border.frame(width: 0.5).ignoresSafeArea() } }
+        .accessibilityElement(children: .contain)
+        .accessibilityHidden(modalPresented)
+        .allowsHitTesting(model.taskPresented || panes.detail != nil))
+    }
+
+    private var windowNavigation: AnyView {
+        AnyView(WindowNavigationFrame(layout: layout, window: window, palette: palette) {
+            if layout.navigation == .sidebar {
+                WindowSidebar(model: model, palette: palette) { sidebarHidden = true }
+            } else {
+                InboxTabBar(model: model, palette: palette, bottomSafeInset: bottomSafeInset, vertical: layout.navigation != .bottomBar,
+                            showSidebar: layout.sidebarFits ? { sidebarHidden = false } : nil)
+            }
+        }
+        .accessibilityHidden(modalPresented))
+    }
+
+    private var primaryPane: AnyView {
+        AnyView(Group {
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottom) {
+                    VStack(spacing: 0) {
+                        TaskCardListValuesProvider(model: model, content: primarySurfaceContent)
+                        surfaceNotices
+                    }
+                    .allowsHitTesting(!model.morePresented && !model.inboxGroupPresented && !model.inboxFiltersPresented && !(model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented))
+                    .accessibilityElement(children: model.menuPanelPresented ? .ignore : .contain)
+                    .accessibilityHidden(model.menuPanelPresented)
+                    .environment(\.edgeSwipeBackBlocked, model.morePresented || !model.somedayPanel.isEmpty || !model.referencePanel.isEmpty || model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || !model.historyPanel.isEmpty || model.capturePresented || model.areaPickerPresented || model.taskCoversList || model.taskHidesList || model.inboxFiltersPresented)
+                    if layout.opensTaskInSheet { listPanels }
+                }
+                if layout.opensTaskInSheet && model.selectedSurface != .search && model.selectedSurface != .project && model.selectedSurface != .waiting
+                    && model.selectedSurface != .someday && model.selectedSurface != .reference && model.selectedSurface != .history
+                    && model.selectedSurface != .trash && model.selectedSurface != .savedSearch && model.selectedSurface != .widgetList
+                    && (model.selectedSurface != .contexts || model.quickAccessView == "contexts")
+                    && model.selectedSurface != .settings {
+                    InboxTabBar(model: model, palette: palette, bottomSafeInset: bottomSafeInset).disabled(model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || model.inboxFiltersPresented)
+                        .accessibilityHidden(model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented || model.inboxFiltersPresented)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(model.morePresented || model.inboxSortPresented || model.contextsSortPresented || model.inboxGroupPresented ? .isModal : [])
+            .overlay(alignment: .bottom) {
+                if !model.settingsSyncPresented { SyncErrorToastOverlay(model: model, palette: palette).padding(.bottom, 64) }
+            }
+            .disabled(primaryDisabled)
+            .accessibilityHidden(primaryHidden)
+        })
+    }
+
+    private var guidedFlows: AnyView {
+        AnyView(PanelStack {
+            if model.selectedSurface == .review && model.reviewGuidePresented {
+                ReviewGuideScreen(model: model, palette: palette)
+                    .safeAreaInset(edge: .top) {
+                        VStack(spacing: 0) {
+                            TaskRowMutationRetryBanners(model: model, palette: palette)
+                            if model.taskActionNotice.text("source") == "rowDelete" { taskActionNoticeView }
+                        }
+                    }
+                    .disabled(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.mindSweepPresented || model.processInboxPresented)
+                    .accessibilityHidden(model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || model.areaPickerPresented || model.taskPresented || model.mindSweepPresented || model.processInboxPresented)
+                    .environment(\.edgeSwipeBackBlocked, model.reviewPickerPresented || model.capturePresented || model.areaPickerPresented || model.taskPresented || model.inboxFiltersPresented)
+            }
+            if model.mindSweepPresented {
+                MindSweepSheet(model: model, palette: palette)
+            }
+            if model.processInboxPresented {
+                ProcessInboxSheet(model: model, palette: palette)
+                    .disabled(model.taskPresented).accessibilityHidden(model.taskPresented)
+            }
+        })
+    }
+
+    private var listPanels: AnyView {
+        AnyView(PanelStack(alignment: .bottom) {
+            if model.morePresented { MoreMenuSheet(model: model, palette: palette) }
+            if !model.somedayPanel.isEmpty { SomedayPanel(model: model, palette: palette) }
+            if !model.referencePanel.isEmpty { ReferencePanel(model: model, palette: palette) }
+            if model.inboxSortPresented { TaskListSortPanel(model: model, palette: palette, caller: .inbox) }
+            if model.contextsSortPresented { TaskListSortPanel(model: model, palette: palette, caller: .contexts) }
+            if model.inboxGroupPresented { InboxGroupPanel(model: model, palette: palette) }
+            if !model.historyPanel.isEmpty { HistoryPanel(model: model, palette: palette) }
+        })
+    }
+
+    private var dialogs: AnyView {
+        AnyView(PanelStack(alignment: .bottom) {
+            if !layout.opensTaskInSheet { listPanels }
+            if model.inboxBulkTagPresented && model.selectedSurface == .inbox && !model.appLockConcealed {
+                InboxBulkTagDialog(model: model, palette: palette)
+            }
+            if model.inboxBulkRemovePresented && model.selectedSurface == .inbox && !model.appLockConcealed {
+                InboxBulkRemoveTagDialog(model: model, palette: palette)
+            }
+            if model.bulkOrganizeVisible {
+                AnyView(InboxBulkOrganizeDialog(model: model, palette: palette))
+            }
+            if model.selectedSurface == .board && model.boardFiltersPresented {
+                BoardFiltersSheet(model: model, palette: palette)
+            }
+            if !model.focusPanel.isEmpty {
+                FocusControlsPanel(model: model, palette: palette)
+                    .disabled(model.focusSavedFilterPresented).accessibilityHidden(model.focusSavedFilterPresented)
+            }
+            if model.focusSavedFilterPresented { FocusSavedFilterDialog(model: model, palette: palette) }
+            if model.savedSearchWritePresented { SavedSearchWriteDialog(model: model, palette: palette) }
+            if model.selectedSurface == .review && model.reviewPicker == .start {
+                ReviewStartPicker(model: model, palette: palette)
+            }
+            if model.selectedSurface == .review && model.reviewPicker == .scope {
+                ReviewScopePicker(model: model, palette: palette)
+            }
+            if model.selectedSurface == .calendar && model.calendarItemPresented {
+                CalendarItemSheet(model: model, palette: palette)
+            }
+            if model.selectedSurface == .calendar && model.calendarComposerPresented {
+                CalendarComposerSheet(model: model, palette: palette)
+            }
+            RefreshControlSettlerHost(model: model)
+            if model.capturePresented {
+                Color.black.opacity(0.35).ignoresSafeArea()
+                    .onTapGesture { model.requestCaptureClose() }
+                CaptureSheet(model: model, palette: palette)
+                    .frame(maxWidth: layout.panelWidth)
+                    .frame(maxHeight: layout.compact ? nil : .infinity)
+            }
+            if model.areaPickerPresented {
+                GeometryReader { geometry in
+                    ZStack(alignment: layout.panelAlignment) {
+                        Button { model.closeAreaPicker() } label: {
+                            Color.black.opacity(0.35).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).ignoresSafeArea().modifier(ModelDisabled { model.busy || model.retryNeeded })
+                        .accessibilityLabel(model.label("common.close")).accessibilityIdentifier("area-dismiss")
+                        areaSheet(maxHeight: geometry.size.height * 0.7, bottomInset: layout.compact ? geometry.safeAreaInsets.bottom : 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: layout.panelAlignment)
+                }
+            }
+            if model.rowTaskDatesPresented { AnyView(TaskRowDatesDialog(model: model, palette: palette).id(model.rowTaskDatesPresentationID)) }
+            if model.rowTaskDestinationPresented { AnyView(rowTaskDestinationContent) }
+            if model.taskChecklistMovePresented { AnyView(TaskChecklistMoveDialog(model: model, palette: palette)) }
+            if model.rowTaskBackdatePresented { AnyView(rowTaskBackdateContent) }
+            if model.referenceProjectNextActionPresented {
+                VStack(spacing: 0) {
+                    ReferenceProjectNextActionPrompt(model: model, palette: palette)
+                    taskActionNoticeView
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityAddTraits(.isModal)
+            }
+        })
     }
 
     private var rowTaskDestinationContent: some View {
@@ -438,7 +560,7 @@ struct InboxScreen: View {
     }
 
     @ViewBuilder private var taskActionNoticeView: some View {
-        if !model.taskActionNotice.isEmpty && !model.taskPresented {
+        if !model.taskActionNotice.isEmpty && !model.taskCoversList {
                             VStack(alignment: .leading, spacing: 8) {
                                 if model.taskActionNotice.text("operation").hasSuffix("BulkDelete") {
                                     Text(model.label("common.done")).rnFont(14, .semibold)
@@ -483,10 +605,10 @@ struct InboxScreen: View {
         .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, max(20, bottomInset + 12))
         .frame(maxHeight: maxHeight, alignment: .bottom)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 860, alignment: .leading)
+        .frame(maxWidth: layout.panelWidth, alignment: .leading)
         .background(palette.card, in: RoundedRectangle(cornerRadius: 24))
         .overlay(RoundedRectangle(cornerRadius: 24).stroke(palette.border, lineWidth: 1))
-        .background(alignment: .bottom) { palette.card.frame(height: 24).ignoresSafeArea(edges: .bottom) }
+        .background(alignment: .bottom) { if layout.compact { palette.card.frame(height: 24).ignoresSafeArea(edges: .bottom) } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.closeAreaPicker() }
@@ -706,12 +828,13 @@ private struct KeptTabSurfaces: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(palette.bg)
-        .background(KeptTabListAccessibility(listID: "\(surface)-scroll", covered: surface != selected || model.morePresented))
+        .background(KeptTabListAccessibility(listID: "\(surface)-scroll", covered: surface != selected || model.morePresented || (model.taskPresented && model.taskHidesList)))
         .opacity(surface == selected ? 1 : 0)
         .zIndex(surface == selected ? 1 : 0)
         .accessibilityElement(children: surface != selected ? .ignore : .contain)
         .accessibilityHidden(surface != selected)
         .allowsHitTesting(surface == selected)
+        .environment(\.listRowsShown, surface == selected)
     }
 }
 
@@ -1037,6 +1160,7 @@ private struct InboxSurface: View {
         }
         .buttonStyle(.plain).modifier(ModelDisabled { label.isEmpty || !model.ready || model.busyShown || model.retryNeeded })
         .accessibilityIdentifier(isMindSweep ? "inbox-mind-sweep-primary" : "inbox-process-primary")
+        .modifier(ButtonWidthLimit())
         .padding(.horizontal, 16).padding(.top, 6)
     }
 
@@ -1704,9 +1828,13 @@ private struct InboxTabBar: View {
     let model: CoreModel
     let palette: AppPalette
     let bottomSafeInset: CGFloat
+    var vertical = false
+    var showSidebar: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 0) {
+        let axis = vertical ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        axis {
+            if let showSidebar { SidebarToggle(model: model, palette: palette, action: showSidebar) }
             tab("target", label: model.label("tab.next"), surface: .focus)
             tab("inbox", label: model.label("tab.inbox"), surface: .inbox)
             Button { Task { await model.openCapture() } } label: {
@@ -1717,12 +1845,11 @@ private struct InboxTabBar: View {
                     .offset(y: -4)
                     .frame(maxWidth: .infinity, minHeight: 56).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(ModelDisabled { !model.ready || model.busyShown || model.retryNeeded || (model.selectedSurface == .inbox && model.inboxSelectionMode)
-                || (model.selectedSurface == .project && model.projectSelectionMode) })
+            .buttonStyle(.plain).modifier(ModelDisabled { !model.captureOffered })
             .accessibilityLabel(model.label("nav.addTask"))
             .accessibilityIdentifier("capture-open")
             quickAccessTab
-            Button { model.endContextsInput(); Task { await model.toggleMore() } } label: {
+            Button { model.endContextsInput(); model.navigate { await $0.toggleMore() } } label: {
                 VStack(spacing: 2) {
                     AppIcon(name: "menu", size: model.morePresented ? 26 : 24).opacity(model.morePresented ? 1 : 0.65)
                         .overlay(alignment: .topTrailing) { menuSyncBadge }
@@ -1737,12 +1864,11 @@ private struct InboxTabBar: View {
             .accessibilityIdentifier("tab-menu")
             .accessibilityAddTraits(model.morePresented ? .isSelected : [])
         }
-        .frame(minHeight: 66)
+        .frame(minHeight: vertical ? nil : 66)
         .disabled(model.unassignedAreaColorActive || model.settingsAreaCreatePresented)
-
-        .padding(.bottom, -min(12, bottomSafeInset))
-        .background(palette.card.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { palette.border.frame(height: 0.5) }
+        .padding(.bottom, vertical ? 0 : -min(12, bottomSafeInset))
+        .background { if !vertical { palette.card.ignoresSafeArea(edges: .bottom) } }
+        .overlay(alignment: .top) { if !vertical { palette.border.frame(height: 0.5) } }
     }
 
     @ViewBuilder private var menuSyncBadge: some View {
@@ -1765,7 +1891,7 @@ private struct InboxTabBar: View {
 
     private func tab(_ icon: String, label: String, surface: CoreModel.Surface? = nil) -> some View {
         let selected = surface == model.selectedSurface
-        return Button { if let surface { Task { await model.selectSurface(surface) } } } label: {
+        return Button { if let surface { model.navigate { await $0.selectSurface(surface) } } } label: {
             VStack(spacing: 2) {
                 AppIcon(name: icon, size: selected ? 26 : 24).opacity(selected ? 1 : 0.65)
                 Text(label).rnFont(10, selected ? .bold : .semibold, maxScale: 1.15).lineLimit(1)
@@ -1785,12 +1911,12 @@ private struct InboxTabBar: View {
             || (model.quickAccessView == "calendar" && model.selectedSurface == .calendar)
             || (model.quickAccessView == "board" && model.selectedSurface == .board)
             || (model.quickAccessView == "contexts" && model.selectedSurface == .contexts)
-        return Button { Task {
-            if model.quickAccessView == "review" { await model.openReview() }
-            else if model.quickAccessView == "calendar" { await model.openCalendar() }
-            else if model.quickAccessView == "board" { await model.openBoard() }
-            else if model.quickAccessView == "contexts" { await model.openContexts() }
-            else { await model.openProjects() }
+        return Button { model.navigate {
+            if $0.quickAccessView == "review" { await $0.openReview() }
+            else if $0.quickAccessView == "calendar" { await $0.openCalendar() }
+            else if $0.quickAccessView == "board" { await $0.openBoard() }
+            else if $0.quickAccessView == "contexts" { await $0.openContexts() }
+            else { await $0.openProjects() }
         } } label: {
             VStack(spacing: 2) {
                 quickAccessIcon(selected: selected).opacity(selected ? 1 : 0.65)
@@ -3111,6 +3237,7 @@ struct TaskCard: View {
         .background(sequenceAvailable && !focusHighlight ? palette.sequenceCueFill : palette.row, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(focusHighlight ? palette.tint : sequenceAvailable ? palette.sequenceCueBorder : palette.border,
                                                            lineWidth: focusHighlight ? palette.focusRowBorderWidth(increasedContrast: colorSchemeContrast == .increased) : 1))
+        .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 14, open: openTask))
         .modifier(TaskRowSwipeTray(host: swipeHost, actions: swipeActions, identity: displayedSwipeIdentity,
             rowID: row.text("id"), palette: palette, enabled: swipeCandidate,
             closeGeneration: swipeCloseGeneration, layoutDirection: hostLayoutDirection, activate: activateSwipe,
@@ -3237,7 +3364,7 @@ struct TaskCard: View {
 
     private func activateSwipe(_ action: CoreObject, identity: String) {
         if model.heldWhileBusy({ activateSwipe(action, identity: identity) }) { return }
-        if model.heldForOpenTask({ model in performSwipe(action, displayed: model.settledRow(row)) }) { return }
+        if model.heldForOpenTask(reopeningFirst: true, { model in performSwipe(action, displayed: model.settledRow(row)) }) { return }
         let actions = swipeActions
         guard identity == swipeReadIdentity, swipeEnabled, action.flag("enabled"),
               (actions.objects("swipeRight") + actions.objects("swipeLeft")).contains(where: {
@@ -3447,7 +3574,7 @@ struct TaskCard: View {
             return
         }
         beforeAction?()
-        if model.heldForOpenTask({ _ in submitInlineChecklistInput() }) { return }
+        if model.heldForOpenTask(reopeningFirst: true, { _ in submitInlineChecklistInput() }) { return }
         let displayed = row, view = checklistView, input = checklistInput, identity = checklistIdentity
         Task {
             let accepted = await model.submitInlineChecklist(displayed, view: view, title: input)
@@ -3540,6 +3667,7 @@ struct TaskCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
                 .frame(minHeight: 44).contentShape(Rectangle()).onTapGesture { openTask() }
                 .accessibilityIdentifier("task-title-" + row.text("id"))
+                .modifier(OpenTaskTrait(model: model, id: row.text("id")))
                 .accessibilityAction { openTask() }
             if !showDetails && !meta.text("descriptionPreview").isEmpty {
                 Image(systemName: "text.alignleft").font(.system(size: 12)).foregroundStyle(palette.secondary)
@@ -3702,12 +3830,13 @@ private struct FocusOrderItem: Identifiable {
 private struct ReferenceProjectNextActionPrompt: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     private let prefix = "reference-project-next-action"
     private var options: CoreObject { model.referenceProjectNextActionOptions }
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Color.black.opacity(0.35).ignoresSafeArea()
                     .onTapGesture { model.dismissReferenceProjectNextAction() }
                     .accessibilityHidden(true)
@@ -3788,7 +3917,7 @@ private struct ReferenceProjectNextActionPrompt: View {
                     .disabled(model.busy || model.referenceProjectNextActionPending).accessibilityIdentifier(prefix + "-skip")
                 }
                 .rnFont(14).padding(16)
-                .frame(maxWidth: 860, maxHeight: geometry.size.height * 0.94, alignment: .topLeading)
+                .frame(maxWidth: windowLayout.panelWidth, maxHeight: geometry.size.height * 0.94, alignment: .topLeading)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 20))
                 .overlay(RoundedRectangle(cornerRadius: 20).stroke(palette.border)
                     .allowsHitTesting(false).accessibilityHidden(true))

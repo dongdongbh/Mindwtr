@@ -320,6 +320,7 @@ struct SomedayPanel: View {
     @State private var taskFocusedOnce = false
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     private var menu: CoreObject { model.someday.object("menu") }
     private var isFilter: Bool { model.somedayPanel == "filters" }
     private var isCreate: Bool { model.somedayPanel == "newSection" }
@@ -329,7 +330,7 @@ struct SomedayPanel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: isFilter ? .bottom : .center) {
+            ZStack(alignment: isFilter ? windowLayout.panelAlignment : .center) {
                 Button { close() } label: { Color.black.opacity(isFilter ? 0.35 : 0.28).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier("someday-panel-dismiss")
@@ -362,7 +363,7 @@ struct SomedayPanel: View {
                     }
                 }
                 .padding(isFilter ? 16 : 12)
-                .frame(maxWidth: isFilter ? 860 : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
+                .frame(maxWidth: isFilter ? windowLayout.panelWidth : 440, maxHeight: geometry.size.height * 0.82, alignment: .top)
                 .fixedSize(horizontal: false, vertical: !isFilter)
                 .background {
                     RoundedRectangle(cornerRadius: isFilter ? 24 : 16)

@@ -5,6 +5,7 @@ import UIKit
 struct FocusControlsPanel: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @State private var expanded: Set<String> = []
     @FocusState private var focusedField: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -20,7 +21,7 @@ struct FocusControlsPanel: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Button { close() } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().accessibilityLabel(model.label("common.close"))
                     .accessibilityIdentifier("focus-controls-dismiss")
@@ -50,7 +51,7 @@ struct FocusControlsPanel: View {
                         .accessibilityIdentifier("focus-controls-close")
                     }
                 }
-                .padding(16).frame(maxWidth: 860, maxHeight: geometry.size.height * 0.82)
+                .padding(16).frame(maxWidth: windowLayout.panelWidth, maxHeight: geometry.size.height * 0.82)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 24))
                 .overlay(RoundedRectangle(cornerRadius: 24).stroke(palette.border, lineWidth: 1))
             }

@@ -322,7 +322,7 @@ struct CalendarScreen: View {
             TextField(text.text("schedulePlaceholder"), text: Binding(get: { model.calendarQuery }, set: model.setCalendarQuery))
                 .rnFont(14).textInputAutocapitalization(.never).autocorrectionDisabled().focused($queryFocused)
                 .accessibilityLabel(text.text("schedulePlaceholder")).accessibilityIdentifier("calendar-query")
-                .disabled(model.retryNeeded || model.taskPresented || model.calendarItemPresented)
+                .disabled(model.retryNeeded || model.taskCoversList || model.calendarItemPresented)
             if !model.calendarQuery.isEmpty {
                 Button { model.setCalendarQuery("") } label: {
                     AppIcon(name: "x", size: 16).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -1041,6 +1041,7 @@ struct CalendarItemSheet: View {
 struct CalendarComposerSheet: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.windowLayout) private var windowLayout
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private enum TimeField: Hashable { case start, end }
     @FocusState private var focusedTime: TimeField?
@@ -1053,7 +1054,7 @@ struct CalendarComposerSheet: View {
 
     var body: some View {
         GeometryReader { geometry in
-            ZStack(alignment: .bottom) {
+            ZStack(alignment: windowLayout.panelAlignment) {
                 Button { close() } label: { Color.black.opacity(0.35).contentShape(Rectangle()) }
                     .buttonStyle(.plain).ignoresSafeArea().disabled(model.busy || model.retryNeeded)
                     .accessibilityLabel(model.label("common.close"))
@@ -1206,9 +1207,10 @@ struct CalendarComposerSheet: View {
                     .padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: 520, maxHeight: geometry.size.height * 0.82, alignment: .bottom)
-                .background(palette.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
+                .background(palette.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: windowLayout.compact ? 0 : 16,
+                                                                     bottomTrailingRadius: windowLayout.compact ? 0 : 16, topTrailingRadius: 16))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: windowLayout.panelAlignment)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { close() }
         }
