@@ -189,7 +189,7 @@ fun QuickList(model: InboxViewModel, modifier: Modifier) = with(model) {
 @Composable
 fun MenuHeader(title: String, enabled: Boolean, onBack: () -> Unit, area: InboxViewModel? = null, right: (@Composable () -> Unit)? = null) {
     val c = LocalTheme.current.colors
-    Row(Modifier.fillMaxWidth().height(52.dp).background(c.cardBg).hairline(c.border, top = false).padding(horizontal = 8.dp),
+    Row(Modifier.fillMaxWidth().height(52.dp).background(c.cardBg).hairline(c.border, top = false).clearOfFold().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val back = t("common.back")
         Box(Modifier.size(40.dp).clickable(enabled = enabled, role = Role.Button, onClick = onBack)

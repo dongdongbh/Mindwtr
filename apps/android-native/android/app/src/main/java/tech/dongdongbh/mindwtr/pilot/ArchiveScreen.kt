@@ -148,6 +148,7 @@ private fun ArchivedTask(model: InboxViewModel, item: MenuItem, labels: JSONObje
         val shown = model.showsBeside(row.id) && !selecting
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(shape).background(c.taskItemBg).then(if (shown) Modifier.background(theme.tintWash) else Modifier)
             .rnBorder(if (selecting && isSelected) 2.dp else 1.dp, if (shown || (selecting && isSelected)) c.tint else c.border, shape)
+            .listRow(model.writable && !model.busy && model.failedAction == null)
             .clickable(enabled = model.writable && !model.busy && model.failedAction == null) {
                 if (selecting) toggleSelected(row.id) else model.openEditor(row.id)
             }

@@ -168,7 +168,7 @@ private fun ActionButton(icon: ImageVector, label: String, enabled: Boolean, des
     val c = theme.colors
     val shape = RoundedCornerShape(12.dp)
     val material = theme.isMaterial
-    Row(Modifier.fade(if (dimmed) 0.45f else 1f).padding(bottom = 12.dp).fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(if (material) theme.filledBg else theme.processWash)
+    Row(Modifier.fade(if (dimmed) 0.45f else 1f).padding(bottom = 12.dp).wideButton().heightIn(min = 44.dp).clip(shape).background(if (material) theme.filledBg else theme.processWash)
         .then(if (material) Modifier else Modifier.rnBorder(1.dp, c.tint, shape))
         .clearAndSetSemantics { contentDescription = description; role = Role.Button; if (enabled) onClick { action(); true } else disabled() }
         .clickable(enabled = enabled, onClick = action).padding(horizontal = 16.dp),

@@ -157,7 +157,7 @@ private fun TimeSpentCard(flow: CompletedAtModel, open: JSONObject) {
     val words = open.getJSONObject("timeSpent")
     BackHandler { flow.close() }
     Box(Modifier.fillMaxSize().phoneImePadding().background(theme.menuScrim).semantics { testTagsAsResourceId = true }
-        .pointerInput(Unit) { detectTapGestures { flow.close() } }.dialogImeFrame().padding(24.dp), contentAlignment = Alignment.Center) {
+        .pointerInput(Unit) { detectTapGestures { flow.close() } }.dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).testTag("completed-at-card")) {

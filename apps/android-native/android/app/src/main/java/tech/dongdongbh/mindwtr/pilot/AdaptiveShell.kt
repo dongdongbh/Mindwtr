@@ -87,7 +87,7 @@ internal fun Modifier.within(frame: WindowFrame, window: AdaptiveWindow): Modifi
 @Composable
 private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFrame, content: @Composable BoxScope.() -> Unit) {
     val open = remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open) {
+    CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalAcrossFold provides window.acrossFold(frame), LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open) {
         Box(Modifier.zIndex(if (open.intValue > 0) 1f else 0f).then(if (window.framed) Modifier.within(frame, window) else Modifier.fillMaxSize()), content = content)
     }
 }
@@ -267,8 +267,8 @@ private fun SidebarTile(model: InboxViewModel, item: JSONObject, shown: String?)
     val theme = LocalTheme.current
     val id = item.getString("id")
     val dot = coreColorOrNull(model.syncBadge.color).takeIf { id == "settings" }
-    SidebarItem(item.getString("label"), item.icon() ?: Lucide.Circle, shown == id, model.menu.opens(id) && model.menu.idle,
-        theme.identityColorOrNull(item.getString("iconColor")), dot) { model.menu.openTile(id) }
+    SidebarItem(item.getString("label"), item.icon() ?: Lucide.Circle, shown == id, model.menu.opens(id),
+        theme.identityColorOrNull(item.getString("iconColor")), dot) { if (model.menu.idle) model.menu.openTile(id) }
 }
 
 

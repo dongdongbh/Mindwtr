@@ -131,7 +131,7 @@ fun NextActionPrompt(model: InboxViewModel) {
     val addDisabled = !canAdd || submitting
     BackHandler { next.close() }
     Box(Modifier.fillMaxSize().phoneImePadding().background(theme.menuScrim).semantics { testTagsAsResourceId = true }
-        .pointerInput(Unit) { detectTapGestures { next.close() } }.dialogImeFrame().padding(20.dp),
+        .pointerInput(Unit) { detectTapGestures { next.close() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         val title = prompt.getString("title")

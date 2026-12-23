@@ -1925,7 +1925,7 @@ private fun WaitingPrompt(model: InboxViewModel, text: String, locked: Boolean) 
     val theme = LocalTheme.current
     val c = theme.colors
     BackHandler { closeWaitingPrompt() }
-    Box(Modifier.fillMaxSize().paneScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeWaitingPrompt() } }.dialogImeFrame().padding(20.dp),
+    Box(Modifier.fillMaxSize().paneScrim(theme.pickerScrim).pointerInput(Unit) { detectTapGestures { closeWaitingPrompt() } }.dialogFrame().padding(20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)

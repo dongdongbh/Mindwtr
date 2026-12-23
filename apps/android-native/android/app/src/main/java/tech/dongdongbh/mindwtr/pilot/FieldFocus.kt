@@ -10,11 +10,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextRange
 
@@ -63,5 +71,34 @@ internal fun Modifier.keepsFocus(id: String?, enabled: Boolean, focus: FocusRequ
     return focusRequester(focus).onFocusChanged {
         if (it.isFocused) kept.field = id
         focused = it.isFocused
+    }
+}
+
+
+private const val STOPS_INSIDE_A_ROW = 4
+private var focusedRow: Any? = null
+
+
+@Composable
+internal fun Modifier.listRow(enabled: Boolean): Modifier {
+    if (LocalPaneFrame.current == null) return this
+    val manager = LocalFocusManager.current
+    val focus = remember { FocusRequester() }
+    val row = remember { Any() }
+    val ready by rememberUpdatedState(enabled)
+    var owed by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled, owed) {
+        if (!enabled || !owed) return@LaunchedEffect
+        owed = false
+        runCatching { focus.requestFocus() }
+    }
+    return focusRequester(focus).onFocusChanged {
+        if (it.isFocused) focusedRow = row
+        else if (focusedRow === row) { focusedRow = null; owed = !ready }
+    }.onPreviewKeyEvent { event ->
+        val way = when (event.key) { Key.DirectionDown -> FocusDirection.Down; Key.DirectionUp -> FocusDirection.Up; else -> null }
+        if (way == null || event.type != KeyEventType.KeyDown || focusedRow !== row || !manager.moveFocus(way)) return@onPreviewKeyEvent false
+        repeat(STOPS_INSIDE_A_ROW) { if (focusedRow == null) manager.moveFocus(way) }
+        true
     }
 }

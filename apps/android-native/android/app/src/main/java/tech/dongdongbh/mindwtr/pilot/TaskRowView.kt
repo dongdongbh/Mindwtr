@@ -200,7 +200,7 @@ fun TaskRowItem(
                         Text(task.title, style = rnText(15, 500, 20).copy(textDirection = if (meta.rtl) TextDirection.Rtl else TextDirection.Ltr),
                             color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             textAlign = if (meta.rtl) TextAlign.Right else TextAlign.Left,
-                            modifier = Modifier.weight(1f).testTag("task-row")
+                            modifier = Modifier.weight(1f).testTag("task-row").listRow(canEdit)
                                 .combinedClickable(enabled = canEdit, onClickLabel = t(if (!selecting) "common.edit" else if (picked) "task.deselect" else "task.select"),
                                     onLongClickLabel = actions?.longPressLabel, onLongClick = longPress) { onTap() }
                                 .semantics {

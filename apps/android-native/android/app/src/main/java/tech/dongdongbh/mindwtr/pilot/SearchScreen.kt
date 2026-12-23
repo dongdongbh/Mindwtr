@@ -300,7 +300,7 @@ private fun ResultRow(segments: List<Pair<String, Boolean>>, title: String, subt
     val shape = RoundedCornerShape(8.dp)
     Row(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).then(if (shown) Modifier.background(LocalTheme.current.tintWash).semantics { selected = true } else Modifier)
         .rnBorder(1.dp, if (shown) c.tint else c.border, shape)
-        .then(if (opens) Modifier.clickable(enabled = enabled, onClick = onClick) else Modifier)
+        .then(if (opens) Modifier.listRow(enabled).clickable(enabled = enabled, onClick = onClick) else Modifier)
         .padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         leading()
         Column(Modifier.weight(1f)) {
@@ -418,7 +418,7 @@ private fun SaveSearchDialog(model: InboxViewModel, state: SearchState, name: St
 
     val owed = failedAction != null || state.submitted != null
     BackHandler(enabled = !owed) { if (!busy) showSaveSearch(null) }
-    Box(Modifier.fillMaxSize().paneScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { } }.dialogImeFrame().padding(24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().paneScrim(theme.menuScrim).pointerInput(Unit) { detectTapGestures { } }.dialogFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {

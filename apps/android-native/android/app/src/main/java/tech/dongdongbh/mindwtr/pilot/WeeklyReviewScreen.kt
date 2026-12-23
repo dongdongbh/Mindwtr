@@ -310,7 +310,7 @@ private fun LazyListScope.weeklyContent(model: InboxViewModel, shown: MenuPage, 
                         Text(count, style = rnText(18, 600), color = c.text)
                         Text(labels.getString("inboxHint"), style = rnText(14, 400, 20), color = c.secondaryText)
                         val process = labels.getString("processInbox")
-                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(theme.filledBg)
+                        Row(Modifier.wideButton().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(theme.filledBg)
                             .clickable(enabled = menu.idle, role = Role.Button) { model.openProcessing() }.semantics { contentDescription = process }
                             .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

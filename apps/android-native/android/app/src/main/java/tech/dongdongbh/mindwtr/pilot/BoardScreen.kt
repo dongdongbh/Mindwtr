@@ -137,7 +137,7 @@ private fun FilterBar(model: InboxViewModel, shown: BoardPage) = with(model.menu
     val bar = shown.view.getJSONObject("bar")
     val active = bar.getBoolean("active")
     val searching = bar.getBoolean("searchActive")
-    Row(Modifier.fillMaxWidth().hairline(c.border, top = false).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
+    Row(Modifier.fillMaxWidth().hairline(c.border, top = false).clearOfFold().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val placeholder = bar.getString("searchPlaceholder")
         val value = board.typed ?: bar.getString("searchQuery")
@@ -398,7 +398,7 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
                         customActions = swipeActions.map { (side, label) -> CustomAccessibilityAction(label) { run(if (side == "left") "duplicate" else "trash"); true } } + moveActions
                     } else disabled()
                 }
-                .clickable(press, null, enabled = canEdit) { model.openEditor(id) }
+                .listRow(canEdit).clickable(press, null, enabled = canEdit) { model.openEditor(id) }
                 .pointerInput(id, canEdit, "hold") {
                     if (!canEdit) return@pointerInput
                     detectDragGesturesAfterLongPress(

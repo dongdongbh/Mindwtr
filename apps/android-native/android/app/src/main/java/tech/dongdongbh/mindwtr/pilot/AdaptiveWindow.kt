@@ -103,6 +103,8 @@ data class AdaptiveWindow(
     fun contentDialogs(pane: WindowFrame): WindowFrame = if (activeFeature != null) (if (folded) foldHalf(pane, activeFeature) else pane)
         else WindowFrame(0f, 0f, width, height)
 
+    fun acrossFold(pane: WindowFrame): WindowEdges = if (activeFeature != null) insideFrame(pane, contentDialogs(pane)) else WindowEdges()
+
     fun dialogPlace(area: WindowFrame): DialogPlace? {
         if (!framed) return null
         val card = area.centered(min(DIALOG_MAX_WIDTH, area.width - 2 * DIALOG_SIDE_GAP))
@@ -268,6 +270,8 @@ fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float, railItemsAtTop: 
 val LocalMoreSheetFrame = compositionLocalOf<MoreSheetFrame?> { null }
 
 val LocalPaneFrame = compositionLocalOf<WindowFrame?> { null }
+
+val LocalAcrossFold = compositionLocalOf { WindowEdges() }
 
 val LocalDialogPlace = compositionLocalOf<DialogPlace?> { null }
 

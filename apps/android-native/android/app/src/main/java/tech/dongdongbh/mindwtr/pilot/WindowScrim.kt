@@ -98,11 +98,7 @@ fun Modifier.phoneImePadding(): Modifier = if (LocalDialogPlace.current == null)
 
 
 @Composable
-fun Modifier.dialogImeFrame(): Modifier = if (LocalDialogPlace.current == null) this else windowImePadding()
-
-
-@Composable
-fun Modifier.dialogFrame(): Modifier = LocalDialogPlace.current?.edges?.let { absolutePadding(it.left.dp, it.top.dp, it.right.dp, it.bottom.dp) } ?: this
+fun Modifier.dialogFrame(): Modifier = if (LocalDialogPlace.current == null) this else windowImePadding()
 
 
 @Composable
@@ -112,6 +108,10 @@ fun Modifier.dialogSafePadding(): Modifier = if (LocalDialogPlace.current == nul
 @Composable
 fun Modifier.fullscreenDialog(color: Color): Modifier = if (LocalDialogPlace.current == null) fillMaxSize().background(color).systemBarsPadding().imePadding()
     else fillMaxSize().windowImePadding().clip(RoundedCornerShape(16.dp)).background(color).consumeWindowInsets(WindowInsets.ime)
+
+
+@Composable
+fun Modifier.clearOfFold(): Modifier = LocalAcrossFold.current.let { absolutePadding(left = it.left.dp, right = it.right.dp) }
 
 
 @Composable

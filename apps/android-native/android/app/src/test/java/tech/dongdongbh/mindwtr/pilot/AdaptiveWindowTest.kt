@@ -185,6 +185,12 @@ class AdaptiveWindowTest {
         val bent = resolveAdaptiveWindow(851f, 883f, snapshot = snapshot(851f, 883f, hinge(425f, 0f, 427f, 883f, vertical = true)))
         assertEquals(PaneFrames(bent.contentFrame, null), bent.panes(PaneContent.Board, false))
         assertEquals(bent.panes(PaneContent.List, true), bent.panes(PaneContent.Board, true))
+        val pad = bent.acrossFold(bent.contentFrame)
+        val header = WindowFrame(bent.contentFrame.x + pad.left, 0f, bent.contentFrame.width - pad.left - pad.right, 52f)
+        assertTrue("$header", header.x + header.width <= 425f || header.x >= 427f)
+        assertEquals(WindowEdges(), bent.acrossFold(bent.panes(PaneContent.List, false).content!!))
+        val flat = resolveAdaptiveWindow(1280f, 800f)
+        assertEquals(WindowEdges(), flat.acrossFold(flat.contentFrame))
     }
 
     @Test fun aBentVerticalFoldGivesEachPaneOneHalf() {
