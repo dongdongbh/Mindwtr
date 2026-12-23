@@ -254,7 +254,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'Nederlands',
         nonLatin: false,
-        translatedKeyFloor: 603,
+        translatedKeyFloor: 3464,
     },
     fa: {
         loadSync: () => require('./locales/fa') as typeof import('./locales/fa'),

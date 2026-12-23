@@ -82,6 +82,12 @@
             "value" : "휴식"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauze"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -646,6 +652,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "체크리스트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklist"
           }
         },
         "pl" : {
@@ -1786,6 +1798,12 @@
             "value" : "집중"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -2779,6 +2797,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "일시정지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeren"
           }
         },
         "pl" : {
@@ -4062,6 +4086,12 @@
             "value" : "재설정"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resetten"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5200,6 +5230,12 @@
             "value" : "시작"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5907,6 +5943,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "할 일"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taak"
           }
         },
         "pl" : {
@@ -6908,6 +6950,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "집중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
           }
         },
         "pl" : {
