@@ -345,8 +345,8 @@ export type MobileSyncAttachmentsPort = {
 export type MobileSyncCloudKitPort = {
   isAvailable(): boolean;
   ensureReady(options: { signal: AbortSignal }): Promise<void>;
-  read(options: { signal: AbortSignal }): Promise<AppData | null>;
-  write(data: AppData, options: { signal: AbortSignal }): Promise<void>;
+  read(options: { signal: AbortSignal; activationProbe?: boolean }): Promise<AppData | null>;
+  write(data: AppData, options: { signal: AbortSignal; activationProbe?: boolean }): Promise<void>;
   commitReadPosition?(): Promise<void>;
   syncAttachments(data: AppData, signal: AbortSignal, options: {
     activationProbe: boolean;
@@ -2329,11 +2329,11 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
         },
         cloudKitRead: async () => {
           this.cloudKitReadPositionPending = true;
-          return cloudKit.read({ signal: this.requestAbortController.signal });
+          return cloudKit.read({ signal: this.requestAbortController.signal, activationProbe: this.activationProbe });
         },
         cloudKitWrite: async (sanitized) => {
           this.cloudKitReadPositionPending = true;
-          await cloudKit.write(sanitized, { signal: this.requestAbortController.signal });
+          await cloudKit.write(sanitized, { signal: this.requestAbortController.signal, activationProbe: this.activationProbe });
         },
         resolveDropboxToken: (forceRefresh) => this.runDropboxTransientRetry(
           () => this.resolveDropboxAccessToken(forceRefresh),

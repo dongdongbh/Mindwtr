@@ -13,10 +13,10 @@ export type NativeCloudKitRequest =
     | { op: 'deleteRecords'; recordType: NativeCloudKitRecordType; recordIDs: string[] };
 export type NativeCloudKitCall = (request: NativeCloudKitRequest, signal: AbortSignal) => Promise<string>;
 export type NativeCloudKitAccountStatus = 'available' | 'noAccount' | 'restricted' | 'temporarilyUnavailable' | 'unknown';
-type Options = { signal?: AbortSignal };
+type Options = { signal?: AbortSignal; activationProbe?: boolean };
 export type NativeCloudKitBaselineStore = { load(): Promise<string | null>; save(value: string): Promise<void> };
 export type NativeCloudKitReadPositionStore = NativeCloudKitBaselineStore & { clear(): Promise<void> };
-export type NativeCloudKitReadOutcome = 'first-read' | 'unchanged' | 'changed' | 'token-expired' | 'zone-gone';
+export type NativeCloudKitReadOutcome = 'first-read' | 'unchanged' | 'changed' | 'token-expired' | 'zone-gone' | 'probe-kept';
 export type NativeCloudKitRecordsOptions = {
     baselineStore?: NativeCloudKitBaselineStore;
     readPositionStore?: NativeCloudKitReadPositionStore;
@@ -100,6 +100,7 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
     recordsOptions: NativeCloudKitRecordsOptions = {}) => {
     let subscribed = false;
     let uncommittedPosition: string | undefined;
+    let probeRead: { position: string; remote: AppData } | undefined;
     const baselineStore = recordsOptions.baselineStore ?? memoryStore();
     const positionStore = recordsOptions.readPositionStore ?? memoryStore();
     const loadBaseline = async () => parseCloudKitWriteBaseline(await baselineStore.load().catch(() => null));
@@ -179,6 +180,42 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
             uncommittedPosition = changes.changeToken;
         }
     };
+    const changedRead = async (signal: AbortSignal): Promise<AppData | null> => {
+        const saved = await positionStore.load().catch(() => null);
+        if (!saved) return readEverything(signal, 'first-read');
+        let changes: ChangeSet;
+        try {
+            changes = changeSet(await request({ op: 'fetchChangedIDs', changeToken: saved }, signal));
+        } catch (error) {
+            if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
+            await forgetReadPosition();
+            await baselineStore.save(serializeCloudKitWriteBaseline(emptyCloudKitWriteBaseline()));
+            await done({ op: 'ensureZone' }, signal);
+            return readEverything(signal, 'zone-gone');
+        }
+        if (changes.tokenExpired) {
+            await forgetReadPosition();
+            const remote = await readEverything(signal, 'token-expired');
+            await baselineStore.save(serializeCloudKitWriteBaseline(forgetCloudKitVanishedRecords(await loadBaseline())));
+            return remote;
+        }
+        if (changes.changeToken) uncommittedPosition = changes.changeToken;
+        if (changes.changeToken && !hasChanges(changes)) {
+            recordsOptions.onReadChecked?.({ outcome: 'unchanged' });
+            return null;
+        }
+        recordsOptions.onReadChecked?.({ outcome: 'changed' });
+        return fullRead(signal);
+    };
+    const keptProbeRead = async (kept: { position: string; remote: AppData }, signal: AbortSignal): Promise<AppData | null> => {
+        let changes: ChangeSet;
+        try { changes = changeSet(await request({ op: 'fetchChangedIDs', changeToken: kept.position }, signal)); }
+        catch { abort(signal); return null; }
+        if (changes.tokenExpired || !changes.changeToken || hasChanges(changes)) return null;
+        uncommittedPosition = changes.changeToken;
+        recordsOptions.onReadChecked?.({ outcome: 'probe-kept' });
+        return kept.remote;
+    };
     return {
         accountStatus,
         ensureReady: async (options: Options = {}): Promise<void> => {
@@ -197,31 +234,13 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
         read: async (options: Options = {}): Promise<AppData | null> => {
             const signal = options.signal ?? new AbortController().signal;
             uncommittedPosition = undefined;
-            const saved = await positionStore.load().catch(() => null);
-            if (!saved) return readEverything(signal, 'first-read');
-            let changes: ChangeSet;
-            try {
-                changes = changeSet(await request({ op: 'fetchChangedIDs', changeToken: saved }, signal));
-            } catch (error) {
-                if ((error as { code?: unknown } | null)?.code !== 'ERR_CLOUDKIT_ZONE_GONE') throw error;
-                await forgetReadPosition();
-                await baselineStore.save(serializeCloudKitWriteBaseline(emptyCloudKitWriteBaseline()));
-                await done({ op: 'ensureZone' }, signal);
-                return readEverything(signal, 'zone-gone');
-            }
-            if (changes.tokenExpired) {
-                await forgetReadPosition();
-                const remote = await readEverything(signal, 'token-expired');
-                await baselineStore.save(serializeCloudKitWriteBaseline(forgetCloudKitVanishedRecords(await loadBaseline())));
-                return remote;
-            }
-            if (changes.changeToken) uncommittedPosition = changes.changeToken;
-            if (changes.changeToken && !hasChanges(changes)) {
-                recordsOptions.onReadChecked?.({ outcome: 'unchanged' });
-                return null;
-            }
-            recordsOptions.onReadChecked?.({ outcome: 'changed' });
-            return fullRead(signal);
+            const kept = probeRead;
+            probeRead = undefined;
+            if (!options.activationProbe) return (kept && await keptProbeRead(kept, signal)) || changedRead(signal);
+            const remote = await changedRead(signal);
+            if (remote && uncommittedPosition) probeRead = { position: uncommittedPosition, remote: JSON.parse(JSON.stringify(remote)) as AppData };
+            uncommittedPosition = undefined;
+            return remote;
         },
         commitReadPosition: async (): Promise<void> => {
             const position = uncommittedPosition;
@@ -230,6 +249,9 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
         },
         write: async (data: AppData, options: Options = {}): Promise<void> => {
             const signal = options.signal ?? new AbortController().signal;
+            const probe = options.activationProbe ? probeRead : undefined;
+            probeRead = undefined;
+            if (probe) uncommittedPosition = probe.position;
             abort(signal);
             const snapshot = toRemoteSyncDocument(document(JSON.parse(boundedJSON(JSON.stringify(data))), 'local'));
             let baseline = await loadBaseline();
@@ -256,10 +278,14 @@ export const createNativeCloudKitRecords = (call: NativeCloudKitCall, onSubscrip
                     baseline = await keep(recordCloudKitRowsDeleted(baseline, deletion.recordType, deletion.ids));
                 }
                 if (plan.saves.length > 0 || plan.deletes.length > 0) await adoptOwnUploadPosition(baseline, signal);
+                abort(signal);
+                if (!probe) return;
+                if (plan.saves.length === 0 && plan.deletes.length === 0) probeRead = probe;
+                else if (uncommittedPosition && uncommittedPosition !== probe.position) probeRead = { position: uncommittedPosition, remote: snapshot };
             } finally {
+                if (probe) uncommittedPosition = undefined;
                 reportTrimmed(trimmed);
             }
-            abort(signal);
         },
     };
 };

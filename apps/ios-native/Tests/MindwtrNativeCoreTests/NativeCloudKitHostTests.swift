@@ -18,9 +18,13 @@ private actor CloudKitHostSDK {
     private(set) var writes: [String] = []
     private(set) var events: [String] = []
     private(set) var fallbackReleased = false
+    private let tracksChanges: Bool
+    private var serial = 0
+    private var changeLog: [(serial: Int, type: String, row: [String: Any])] = []
 
-    init(status: String = "available", tasks: String = "[]", fault: ReadFault = .none, entered: XCTestExpectation? = nil) {
-        self.status = status; readFault = fault; self.entered = entered
+    init(status: String = "available", tasks: String = "[]", fault: ReadFault = .none, entered: XCTestExpectation? = nil,
+         tracksChanges: Bool = false) {
+        self.status = status; readFault = fault; self.entered = entered; self.tracksChanges = tracksChanges
         records = ["MindwtrTask": tasks, "MindwtrProject": "[]", "MindwtrSection": "[]", "MindwtrArea": "[]", "MindwtrPerson": "[]", "MindwtrSettings": "[]"]
     }
     func request(_ raw: String) async throws -> String {
@@ -41,15 +45,34 @@ private actor CloudKitHostSDK {
             if type == .section, readFault == .failed { throw HostFailure("Synthetic partial CloudKit query failure") }
             if type == .section, readFault == .malformed { return "{\"records\":[],\"partial\":true}" }
             return records[type.rawValue] ?? "[]"
-        case .fetchChanges:
+        case .fetchChanges(let token, let idsOnly):
             calls.append("fetchChanges")
-            return #"{"changeToken":null,"deletedIDs":{},"records":{},"tokenExpired":false}"#
+            guard tracksChanges else { return #"{"changeToken":null,"deletedIDs":{},"records":{},"tokenExpired":false}"# }
+            return try changesSince(token, idsOnly: idsOnly)
         case .saveRecords(let type, let json):
-            calls.append("save:" + type.rawValue); writes.append(raw); records[type.rawValue] = json; return "[]"
+            calls.append("save:" + type.rawValue); writes.append(raw); records[type.rawValue] = json
+            if tracksChanges, let rows = try NativeJSON.jsonObject(with: Data(json.utf8)) as? [[String: Any]] {
+                for row in rows { serial += 1; changeLog.append((serial, type.rawValue, row)) }
+            }
+            return "[]"
         case .deleteRecords(let type, _): calls.append("delete:" + type.rawValue); writes.append(raw); return "null"
         case .saveAttachmentAsset, .fetchAttachmentAsset:
             throw HostFailure("This records-only fixture has no assets")
         }
+    }
+    private func changesSince(_ token: String?, idsOnly: Bool) throws -> String {
+        let since = token.flatMap { Data(base64Encoded: $0) }.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+        var latest: [String: (type: String, row: [String: Any])] = [:]
+        for entry in changeLog where entry.serial > since {
+            guard let id = entry.row["id"] as? String else { continue }
+            latest[entry.type + "/" + id] = (entry.type, entry.row)
+        }
+        var changed: [String: [[String: Any]]] = [:]
+        for entry in latest.values {
+            changed[entry.type, default: []].append(idsOnly ? ["id": entry.row["id"] ?? ""] : entry.row)
+        }
+        return try cloudKitHostJSON(["changeToken": Data(String(serial).utf8).base64EncodedString(),
+            "deletedIDs": [String: Any](), "records": changed, "tokenExpired": false] as [String: Any])
     }
     func cancel() {
         events.append("cancel")
@@ -269,6 +292,22 @@ final class NativeCloudKitHostTests: XCTestCase {
         let records = try XCTUnwrap(NativeJSON.jsonObject(with: Data(saved.utf8)) as? [[String: Any]])
         XCTAssertEqual(records.filter { $0["id"] as? String == "cloudkit-remote-inbox" }.count, 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
+    }
+
+    func testTurningCloudKitOnDownloadsEachRecordTypeOnceAndTheNextSyncReadsOnlyChanges() async throws {
+        let sdk = CloudKitHostSDK(tasks: try remoteTask(), tracksChanges: true), (host, database, _) = try makeHost(sdk, backend: "off")
+        _ = try await host.start()
+        _ = try value(await host.foregroundSync(command: "openSyncSettings", requestJSON: "{}"))
+        let selected = try value(await host.foregroundSync(command: "selectSyncBackend", requestJSON:
+            cloudKitHostJSON(["requestId": UUID().uuidString.lowercased(), "option": "cloudkit"])))
+        assertNoErrorToasts(selected)
+        assertNoErrorToasts(try value(await sync(host)))
+        assertNoErrorToasts(try value(await sync(host)))
+        XCTAssertEqual(try taskRows(database).map { $0["id"] as? String }, ["cloudkit-remote-inbox"])
+        let calls = await sdk.calls
+        for type in ["MindwtrTask", "MindwtrProject", "MindwtrSection", "MindwtrArea", "MindwtrPerson", "MindwtrSettings"] {
+            XCTAssertEqual(calls.filter { $0 == "fetch:" + type }.count, 1, "Full fetches of " + type)
+        }
     }
 
     func testFailedOrPartialReadNeverPublishesRemoteOrChangesLocalTasks() async throws {

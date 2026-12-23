@@ -728,6 +728,12 @@ const iosCloudKitRecords = createNativeCloudKitRecords(iosCloudKitCall, () => {
         clear: () => keyValue.remove(CLOUDKIT_READ_POSITION_STORAGE_KEY),
     },
     onReadChecked: (fields) => {
+        if (fields.outcome === 'probe-kept') {
+            void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+                message: 'Native iOS CloudKit sync used the iCloud activation read instead of downloading again',
+                context: { releaseCheck: 'v1.4.1/ios-icloud-probe-position-kept', outcome: 'probe-kept' } }, { force: true }))().catch(() => {});
+            return;
+        }
         void (async () => diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
             message: 'Native iOS CloudKit read checked for changes since the last sync',
             context: { releaseCheck: 'v1.4.0/ios-cloudkit-changes-read', ...fields } }, { force: true }))().catch(() => {});

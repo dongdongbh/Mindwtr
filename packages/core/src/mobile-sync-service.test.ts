@@ -1400,6 +1400,65 @@ describe('mobile sync service behind fake ports', () => {
     expect(release).toHaveBeenCalledTimes(2);
   });
 
+  describe('iCloud activation probe read position', () => {
+    const withCloudKit = (failWrite = false) => {
+      const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'off' } });
+      const events: string[] = [];
+      const readFlags: Array<boolean | undefined> = [];
+      const writeFlags: Array<boolean | undefined> = [];
+      fake.host.cloudKit = {
+        isAvailable: () => true,
+        ensureReady: async () => undefined,
+        read: async (options) => { readFlags.push(options.activationProbe); events.push('read'); return emptyData(); },
+        write: async (_data, options) => {
+          writeFlags.push(options.activationProbe);
+          events.push('write');
+          if (failWrite) throw new Error('CloudKit operation failed');
+        },
+        commitReadPosition: async () => { events.push('commit'); },
+        syncAttachments: async () => false,
+      };
+      fake.host.localData.saveData = async (data) => { fake.saved.push(data); events.push('save'); };
+      return { fake, events, readFlags, writeFlags };
+    };
+    const probe = { activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' as const } };
+
+    it('tells the port which read and write belong to the probe and never commits the probe position', async () => {
+      const { fake, events, readFlags, writeFlags } = withCloudKit();
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, probe)).resolves.toMatchObject({ success: true });
+
+      expect(readFlags).toEqual([true]);
+      expect(writeFlags).toEqual([true]);
+      expect(events).not.toContain('commit');
+      expect(events).not.toContain('save');
+    });
+
+    it('commits the kept probe position once, in the sync that merges and saves its data', async () => {
+      const { fake, events, readFlags } = withCloudKit();
+      const service = createMobileSyncService(fake.host);
+      await service.performMobileSync(undefined, probe);
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      events.length = 0;
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+
+      expect(readFlags).toEqual([true, false]);
+      expect(events.filter((event) => event === 'commit')).toHaveLength(1);
+      expect(events.indexOf('commit')).toBeGreaterThan(events.indexOf('save'));
+    });
+
+    it('never commits a probe that fails after its read', async () => {
+      const { fake, events } = withCloudKit(true);
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, probe)).resolves.toMatchObject({ success: false });
+
+      expect(events).toEqual(['read', 'write']);
+    });
+  });
+
   it('does nothing in sandbox mode', async () => {
     const fake = createFakeHost({ values: WEBDAV_VALUES });
     fake.host.core!.isSandboxMode = () => true;

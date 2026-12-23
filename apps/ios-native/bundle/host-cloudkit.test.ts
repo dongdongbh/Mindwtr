@@ -615,6 +615,101 @@ describe('foreground native CloudKit records adapter', () => {
             expect(fake.calls.slice(0, 2).map((request) => request.op)).toEqual(['fetchChangedIDs', 'fetchAllRecords']);
             expect(fake.calls[0]).toEqual({ op: 'fetchChangedIDs', changeToken: null });
         });
+
+        describe('turning iCloud on', () => {
+            const probe = { activationProbe: true };
+            const probeCycle = async (fake: ReturnType<typeof server>, value: AppData) => {
+                const read = await fake.port.read(probe);
+                await fake.port.write(value, probe);
+                return read;
+            };
+            const fullReads = (fake: ReturnType<typeof server>) => fake.ops().filter((op) => op === 'fetchAllRecords').length;
+
+            it('downloads everything once: the sync after a kept probe uses the probe read and saves its position', async () => {
+                const fake = server();
+                fake.peerSave('MindwtrTask', versioned('peer'));
+                const merged = library([versioned('a'), versioned('peer')]);
+                expect((await probeCycle(fake, merged))?.tasks.map((row) => row.id)).toEqual(['peer']);
+                expect(fake.state.position).toBeNull();
+                fake.reset();
+
+                const read = await fake.cycle(merged, false);
+
+                expect(read?.tasks.map((row) => row.id).sort()).toEqual(['a', 'peer']);
+                expect(fullReads(fake)).toBe(0);
+                expect(fake.saves()).toEqual([]);
+                expect(fake.reads).toEqual([{ outcome: 'probe-kept' }]);
+                expect(fake.state.position).toBeNull();
+                await fake.port.commitReadPosition();
+                expect(fake.state.position).toBe(btoa(String(fake.state.serial)));
+            });
+
+            it('uses the probe read when the probe had nothing to send', async () => {
+                const fake = server();
+                const value = library([versioned('peer')]);
+                await fake.cycle(value, false);
+                fake.state.position = null;
+                fake.reset();
+                await probeCycle(fake, value);
+                expect(fake.saves()).toEqual([]);
+                fake.reset();
+
+                expect((await fake.cycle(value))?.tasks.map((row) => row.id)).toEqual(['peer']);
+                expect(fullReads(fake)).toBe(0);
+                expect(fake.reads).toEqual([{ outcome: 'probe-kept' }]);
+            });
+
+            it('reads everything again when another device changed iCloud after the probe', async () => {
+                const fake = server();
+                fake.peerSave('MindwtrTask', versioned('peer'));
+                await probeCycle(fake, library([versioned('a'), versioned('peer')]));
+                fake.peerSave('MindwtrTask', versioned('b', 2));
+                fake.reset();
+
+                const read = await fake.cycle(library([versioned('a'), versioned('peer'), versioned('b', 2)]));
+
+                expect(read?.tasks.map((row) => row.id).sort()).toEqual(['a', 'b', 'peer']);
+                expect(fullReads(fake)).toBe(6);
+                expect(fake.reads).toEqual([{ outcome: 'first-read' }]);
+            });
+
+            it('reads everything again after a probe whose upload failed', async () => {
+                const fake = server();
+                fake.peerSave('MindwtrTask', versioned('peer'));
+                await fake.port.read(probe);
+                fake.state.zoneGone = true;
+                await expect(fake.port.write(library([versioned('a'), versioned('peer')]), probe)).rejects.toThrow();
+                fake.state.zoneGone = false;
+                fake.reset();
+
+                await fake.cycle(library([versioned('a'), versioned('peer')]));
+
+                expect(fullReads(fake)).toBe(6);
+                expect(fake.reads).toEqual([{ outcome: 'first-read' }]);
+            });
+
+            it('never saves the read position of a dropped probe', async () => {
+                const fake = server();
+                fake.peerSave('MindwtrTask', versioned('peer'));
+                await probeCycle(fake, library([versioned('a'), versioned('peer')]));
+                await fake.port.commitReadPosition();
+
+                expect(fake.state.position).toBeNull();
+            });
+
+            it('uses a probe read once', async () => {
+                const fake = server();
+                fake.peerSave('MindwtrTask', versioned('peer'));
+                const merged = library([versioned('a'), versioned('peer')]);
+                await probeCycle(fake, merged);
+                await fake.port.read();
+                fake.reset();
+
+                await fake.port.read();
+
+                expect(fullReads(fake)).toBe(6);
+            });
+        });
     });
 
     describe('a task purged by RN 1.3.8 on the same iCloud zone', () => {
