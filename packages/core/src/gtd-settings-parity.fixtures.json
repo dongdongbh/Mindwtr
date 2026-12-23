@@ -63,7 +63,7 @@
     ]
    },
    {
-    "base": "7369aa60e",
+    "base": "ad010254a",
     "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with German Review as Überprüfung, Shown and Hidden as Angezeigt and Ausgeblendet, and the German task editor strings filled; only the observations below were replaced, and every other observation matched the frozen one",
     "observations": [
      "hub: in German",

@@ -15,7 +15,7 @@
     ]
    },
    {
-    "base": "7369aa60ea08175104548e33f9ecade9d72ee26f",
+    "base": "ad010254a51266627849c11bedda26c1fd240259",
     "change": "German Review reads Überprüfung (was Revision), so the weekly review and evening review rows use the new word. Every other observation matched the frozen one.",
     "command": "cd apps/mobile && MINDWTR_DUMP_NOTIFICATIONS_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx",
     "observations": [

@@ -59,7 +59,7 @@
     ]
    },
    {
-    "base": "7369aa60e",
+    "base": "ad010254a",
     "command": "cd apps/mobile && MINDWTR_DUMP_SETTINGS_SCREENS=<file> TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with German Review as Überprüfung and the missing German settings strings filled; only the observations below were replaced, and every other observation matched the frozen one",
     "observations": [
      "menu: search in German",
