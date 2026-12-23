@@ -413,6 +413,7 @@ export const csOverrides: Record<string, string> = {
         'list.density': 'Hustota',
         'common.offline': 'Bez připojení',
         'taskEdit.checklist': 'Kontrolní seznam',
+        'taskEdit.checklistChangesDropped': 'Některé změny kontrolního seznamu nešlo obnovit, protože se seznam změnil. Napsaný text zůstal jako nová položka.',
         'savedFilters.saveTitle': "Uložit filtr",
         'savedFilters.namePlaceholder': "Název filtru",
         'savedFilters.moveEarlier': "Posunout doleva",

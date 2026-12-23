@@ -122,6 +122,7 @@ import { resolveLanguageFromLocale } from './i18n/i18n-storage';
 import type { Language } from './i18n/i18n-types';
 import type { Area, Attachment, ChecklistItem, Project, RecurrenceWeekday, RelativeStartOffsetUnit, Task, TaskPriority, TaskStatus, TimeEstimate } from './types';
 import { generateUUID } from './uuid';
+import { isNativeInboxResume, ontoLatestInboxTask, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
 import {
     isNativeInboxWriteRequest,
     prepareNativeInboxWrite,
@@ -3790,6 +3791,7 @@ export type NativeInboxProcessingView = ProcessInboxStepView & {
 
     suggestionRevision: number;
     aiClarify: { label: string; working: string } | null;
+    session?: NativeInboxSessionState;
 };
 
 
@@ -3991,6 +3993,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             taskId: task.id,
             progress: { ...progress, label: formatProcessInboxProgressLabel(t, progress.processed, progress.total) },
             draft: entry.draft,
+            ...(entry.mergeSyncedChanges ? { session: { opened: entry.base, answers: entry.answers } } : {}),
             aiClarify: state.settings.ai?.enabled === true ? { label: t('taskEdit.aiClarify'), working: t('ai.working') } : null,
             ...buildProcessInboxStepView({
                 task,
@@ -4030,13 +4033,44 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         return { ok: true, value: { entry, task } };
     };
 
+    const takeStepInput = (
+        entry: InboxProcessingEntry,
+        task: Task,
+        input: { edit?: ProcessInboxDraftEdit; mode?: ProcessInboxMode; reload?: boolean },
+    ): NativeHostResult<null> => {
+        if (input.reload === true && inboxTaskRevision(task) !== entry.taskRevision) {
+            entry.draft = reloadProcessInboxDraft(entry.draft, task, processInboxDefaultAreaId());
+            entry.taskRevision = inboxTaskRevision(task);
+            entry.base = task;
+            void logInfo('Inbox processing reloaded the edited task', {
+                scope: 'inbox', force: true, context: { releaseCheck: 'v1.3.8/inbox-processing-editor-reload' },
+            });
+        }
+        const sectionEdit = input.edit?.type === 'setSection' ? input.edit.value : null;
+        if (sectionEdit !== null
+            && useTaskStore.getState().sections.find((section) => section.id === sectionEdit)?.projectId !== entry.draft.projectId) {
+            return fail('INVALID_INPUT', 'The section is not in the chosen project');
+        }
+        if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined
+            && (input.edit.expectedSuggestionRevision !== entry.suggestionRevision || entry.draft.convertToProject
+                || task.projectId || task.areaId || !resolveSuggestedArea(input.edit.value, useTaskStore.getState().areas, entry.draft))) {
+            return fail('INVALID_INPUT', 'The suggested Area is no longer available for this task');
+        }
+        if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined) logAcceptedAIArea();
+        if (input.edit?.type === 'setArea' || input.edit?.type === 'selectProject'
+            || (input.edit?.type === 'set' && input.edit.field === 'title')) entry.suggestionRevision++;
+        if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
+        if (input.mode) entry.mode = input.mode;
+        return { ok: true, value: null };
+    };
+
     const result = (entry: InboxProcessingEntry, notice: ProcessInboxNotice | null, toast: NativeInboxProcessingResult['toast']): NativeInboxProcessingResult => (
         { view: buildView(entry), notice, toast }
     );
 
-    const writeFailure = (message: string | undefined): NativeHostResult<never> => {
+    const writeFailure = (message: string | undefined, entry?: InboxProcessingEntry): NativeHostResult<never> => {
         const failure = useTaskStore.getState().persistenceFailure;
-        return fail(failure ? 'SAVE_FAILED' : 'ACTION_FAILED', failure?.message ?? message ?? 'Process Inbox write failed');
+        return fail(failure ? 'SAVE_FAILED' : entry?.mergeSyncedChanges ? 'INVALID_INPUT' : 'ACTION_FAILED', failure?.message ?? message ?? 'Process Inbox write failed');
     };
 
 
@@ -4088,6 +4122,12 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     ) => {
         const { state, plan, queue, parseTitle } = context();
         const t = deps.t();
+        const opened = entry.base;
+        const merged = entry.mergeSyncedChanges ? ontoLatestInboxTask(entry, task, processInboxDefaultAreaId()) : null;
+        if (merged) {
+            entry.base = merged.base;
+            entry.draft = merged.draft;
+        }
         const title = entry.draft.title.trim() || task.title;
 
         const undoReceipt: NativeInboxDecisionUndo | undefined = committed ? {
@@ -4114,7 +4154,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             named = matched;
         }
         const outcome = await commitProcessInboxDecision(kind, {
-            task,
+            task: merged?.task ?? task,
             draft: entry.draft,
             plan,
             settings: state.settings,
@@ -4132,7 +4172,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                         const latest = id === base.id ? useTaskStore.getState()._tasksById.get(id) : undefined;
 
                         const synced = latest ? (Object.keys(updates) as Array<keyof Task>)
-                            .filter((field) => JSON.stringify(latest[field] ?? null) !== JSON.stringify(base[field] ?? null)).sort() : [];
+                            .filter((field) => JSON.stringify(latest[field] ?? null) !== JSON.stringify(opened[field] ?? null)).sort() : [];
                         const written = await saveTaskDraftOntoLatest(id, base, updates, {
                             write: (taskId, next) => useTaskStore.getState().updateTask(taskId, next),
                             read: (taskId) => (taskId === base.id ? useTaskStore.getState()._tasksById.get(taskId) : undefined),
@@ -4157,7 +4197,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         entry.draft = outcome.draft;
         if (!outcome.ok) {
             if (outcome.reason === 'write-failed' || outcome.reason === 'project-create-failed' || outcome.reason === null) {
-                return writeFailure(outcome.notice?.message);
+                return writeFailure(outcome.notice?.message, entry);
             }
             return { ok: true as const, value: { notice: outcome.notice, toast: null, wrote: false } };
         }
@@ -4222,7 +4262,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             return { ok: true, value: { taskId: input.taskId } };
         },
 
-        startInboxProcessing(input: { mode?: ProcessInboxMode; mergeSyncedChanges?: boolean; includeDetails?: boolean } = {}): NativeHostResult<{
+        startInboxProcessing(input: { mode?: ProcessInboxMode; mergeSyncedChanges?: boolean; includeDetails?: boolean; resume?: NativeInboxResume } = {}): NativeHostResult<{
             sessionId: string | null;
             queue: { total: number; taskIds: string[] };
             view: NativeInboxProcessingView | null;
@@ -4236,9 +4276,14 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (input.mergeSyncedChanges !== undefined && typeof input.mergeSyncedChanges !== 'boolean') {
                 return fail('INVALID_INPUT', 'mergeSyncedChanges must be a boolean');
             }
+            const { resume } = input;
+            if (resume !== undefined && !isNativeInboxResume(resume)) return fail('INVALID_INPUT', 'resume must be a stored Process Inbox item');
+            if (resume && input.mergeSyncedChanges !== true) return fail('INVALID_INPUT', 'Only a session that merges synced changes can resume');
             const { queue } = context();
+            const first = resume ? queue.find((task) => task.id === resume.taskId) : queue[0];
+            if (resume && !first) return fail('STALE_REVISION', 'The item you had open has left the Inbox');
             const taskIds = queue.slice(0, NATIVE_HOST_MAX_WINDOW).map((task) => task.id);
-            if (queue.length === 0) return { ok: true, value: { sessionId: null, queue: { total: 0, taskIds }, view: null } };
+            if (!first) return { ok: true, value: { sessionId: null, queue: { total: 0, taskIds }, view: null } };
             if (sessions.size >= 4) {
                 const oldestSaved = Array.from(sessions.values()).find((session) => !owesSave(session));
                 if (!oldestSaved) return busy();
@@ -4246,19 +4291,23 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             }
             const entry: InboxProcessingEntry = {
                 id: generateUUID(),
-                mode: input.mode ?? 'guided',
-                session: startProcessInboxSession(queue),
-                answers: { ...INITIAL_PROCESS_INBOX_ANSWERS },
-                draft: createProcessInboxDraft(queue[0], processInboxDefaultAreaId()),
-                suggestionRevision: 0,
-                taskRevision: inboxTaskRevision(queue[0]),
-                base: queue[0],
+                mode: resume?.mode ?? input.mode ?? 'guided',
+                session: startProcessInboxSession([first]),
+                answers: resume?.answers ?? { ...INITIAL_PROCESS_INBOX_ANSWERS },
+                draft: resume?.draft ?? createProcessInboxDraft(first, processInboxDefaultAreaId()),
+                suggestionRevision: resume?.suggestionRevision ?? 0,
+                taskRevision: inboxTaskRevision(resume?.opened ?? first),
+                base: resume?.opened ?? first,
                 mergeSyncedChanges: input.mergeSyncedChanges === true,
                 progress: { total: 0, processed: 0 },
                 ended: false,
                 requests: new Map(),
                 prepared: new Map(),
             };
+            for (const waiting of resume?.waiting ?? []) {
+                const { edit, ...rest } = waiting;
+                if (edit === undefined || isValidInboxEdit(edit)) takeStepInput(entry, first, { ...rest, edit });
+            }
             sessions.set(entry.id, entry);
             return { ok: true, value: { sessionId: entry.id, queue: { total: queue.length, taskIds }, view: buildView(entry)! } };
         },
@@ -4310,29 +4359,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             const checked = current(input);
             if (!checked.ok) return checked;
             const { entry, task } = checked.value;
-            if (input.reload === true && inboxTaskRevision(task) !== entry.taskRevision) {
-                entry.draft = reloadProcessInboxDraft(entry.draft, task, processInboxDefaultAreaId());
-                entry.taskRevision = inboxTaskRevision(task);
-                entry.base = task;
-                void logInfo('Inbox processing reloaded the edited task', {
-                    scope: 'inbox', force: true, context: { releaseCheck: 'v1.3.8/inbox-processing-editor-reload' },
-                });
-            }
-            const sectionEdit = input.edit?.type === 'setSection' ? input.edit.value : null;
-            if (sectionEdit !== null
-                && useTaskStore.getState().sections.find((section) => section.id === sectionEdit)?.projectId !== entry.draft.projectId) {
-                return fail('INVALID_INPUT', 'The section is not in the chosen project');
-            }
-            if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined
-                && (input.edit.expectedSuggestionRevision !== entry.suggestionRevision || entry.draft.convertToProject
-                    || task.projectId || task.areaId || !resolveSuggestedArea(input.edit.value, useTaskStore.getState().areas, entry.draft))) {
-                return fail('INVALID_INPUT', 'The suggested Area is no longer available for this task');
-            }
-            if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined) logAcceptedAIArea();
-            if (input.edit?.type === 'setArea' || input.edit?.type === 'selectProject'
-                || (input.edit?.type === 'set' && input.edit.field === 'title')) entry.suggestionRevision++;
-            if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
-            if (input.mode) entry.mode = input.mode;
+            const taken = takeStepInput(entry, task, input);
+            if (!taken.ok) return taken;
             return { ok: true, value: buildView(entry)! };
         },
 
@@ -4371,10 +4399,10 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                         try {
                             projectId = (await projects.addProject(submit.title, submit.color, submit.props))?.id ?? null;
                         } catch (error) {
-                            return writeFailure(error instanceof Error ? error.message : String(error));
+                            return writeFailure(error instanceof Error ? error.message : String(error), entry);
                         }
                         if (projects.made.stale) return fail('STALE_REVISION', 'The project this request created is gone');
-                        if (!projectId) return writeFailure(useTaskStore.getState().error ?? undefined);
+                        if (!projectId) return writeFailure(useTaskStore.getState().error ?? undefined, entry);
                     }
                     entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: projectId }, plan);
                     return { ok: true, value: { notice: null, toast: null, wrote: submit.type === 'create' } };

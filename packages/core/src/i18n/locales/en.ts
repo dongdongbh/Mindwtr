@@ -535,6 +535,7 @@ export const en: Record<string, string> = {
         'taskEdit.aiAssistant': 'AI assistant',
         'task.dateIssue.startAfterDue': 'Starts after due date',
         'taskEdit.checklist': 'Checklist',
+        'taskEdit.checklistChangesDropped': 'Some checklist changes could not be restored because the list changed. Text you typed is kept as a new item.',
         'taskEdit.dragChecklistItem': "Drag to reorder",
         'taskEdit.checklistItemActions': "Checklist item actions",
         'taskEdit.moveChecklistTop': "Move to top",

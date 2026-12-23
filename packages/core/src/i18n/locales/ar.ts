@@ -372,6 +372,7 @@ export const arOverrides: Record<string, string> = {
         'priority.urgent': 'عاجل',
         'taskEdit.editTask': 'تحرير المهمة',
         'taskEdit.checklist': 'قائمة التحقق',
+        'taskEdit.checklistChangesDropped': 'تعذرت استعادة بعض التغييرات على قائمة التحقق لأن القائمة تغيرت. النص الذي كتبته محفوظ كعنصر جديد.',
         'savedFilters.saveTitle': "حفظ الفلتر",
         'savedFilters.namePlaceholder': "اسم الفلتر",
         'savedFilters.moveEarlier': "نقل للأمام",

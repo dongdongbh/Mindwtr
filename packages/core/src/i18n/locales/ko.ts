@@ -527,6 +527,7 @@ export const koOverrides: Record<string, string> = {
 
         'taskEdit.editTask': '할 일 편집',
         'taskEdit.checklist': '체크리스트',
+        'taskEdit.checklistChangesDropped': '목록이 바뀌어 체크리스트 변경 사항 일부를 복원하지 못했습니다. 입력한 텍스트는 새 항목으로 보관됩니다.',
         'taskEdit.dragChecklistItem': "드래그하여 순서 변경",
         'taskEdit.checklistItemActions': "체크리스트 항목 작업",
         'taskEdit.moveChecklistTop': "맨 위로 이동",

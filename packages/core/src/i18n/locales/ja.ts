@@ -539,6 +539,7 @@ export const jaOverrides: Record<string, string> = {
         'taskEdit.aiAssistant': 'AI アシスタント',
         'task.dateIssue.startAfterDue': '開始日が期限より後になっています',
         'taskEdit.checklist': 'チェックリスト',
+        'taskEdit.checklistChangesDropped': 'リストが変わったため、チェックリストの一部の変更を復元できませんでした。入力したテキストは新しい項目として残しています。',
         'taskEdit.dragChecklistItem': "ドラッグして並べ替え",
         'taskEdit.checklistItemActions': "チェックリスト項目の操作",
         'taskEdit.moveChecklistTop': "先頭に移動",

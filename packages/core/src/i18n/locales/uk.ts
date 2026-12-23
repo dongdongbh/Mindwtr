@@ -536,6 +536,7 @@ export const ukOverrides: Record<string, string> = {
     "taskEdit.aiAssistant": "AI помічник",
     "task.dateIssue.startAfterDue": "Починається після закінчення терміну",
     "taskEdit.checklist": "Контрольний список",
+    "taskEdit.checklistChangesDropped": "Деякі зміни контрольного списку не вдалося відновити, бо список змінився. Введений текст збережено як новий пункт.",
     'savedFilters.saveTitle': "Зберегти фільтр",
     'savedFilters.namePlaceholder': "Назва фільтра",
     'savedFilters.moveEarlier': "Перемістити ліворуч",

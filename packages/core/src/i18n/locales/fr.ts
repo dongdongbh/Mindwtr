@@ -436,6 +436,7 @@ export const frOverrides: Record<string, string> = {
 
         'taskEdit.editTask': 'Modifier la tâche',
         'taskEdit.checklist': 'Liste de contrôle',
+        'taskEdit.checklistChangesDropped': 'Certaines modifications de la liste de contrôle n’ont pas pu être restaurées, car la liste a changé. Le texte saisi est conservé comme nouvel élément.',
         'taskEdit.dragChecklistItem': "Faire glisser pour réorganiser",
         'taskEdit.checklistItemActions': "Actions de l’élément de liste",
         'taskEdit.moveChecklistTop': "Déplacer en haut",

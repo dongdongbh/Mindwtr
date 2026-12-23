@@ -102,10 +102,10 @@ internal object Workspace {
             .map { File(scratch, it) }.all { !it.exists() || it.deleteRecursively() }
 
 
-    fun store(context: Context): RequestStore = object : RequestStore {
+    fun store(context: Context, key: String = REQUEST_KEY): RequestStore = object : RequestStore {
         private val prefs = context.getSharedPreferences(BOOT_PREFS, Context.MODE_PRIVATE)
-        override fun read(): String? = prefs.getString(REQUEST_KEY, null)
-        override fun write(value: String?): Boolean = prefs.edit().apply { if (value == null) remove(REQUEST_KEY) else putString(REQUEST_KEY, value) }.commit()
+        override fun read(): String? = prefs.getString(key, null)
+        override fun write(value: String?): Boolean = prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.commit()
     }
 
 

@@ -659,7 +659,7 @@ class CoreHost(
     fun saveSearch(json: String): JSONObject = callAsync("saveSearch", json)
 
 
-    fun startInboxProcessing(mode: String): JSONObject = callAsync("inboxStart", mode)
+    fun startInboxProcessing(mode: String, resume: String = ""): JSONObject = callAsync("inboxStart", mode, resume)
 
 
     fun inboxProcessingStep(json: String): JSONObject = callAsync("inboxStep", json)
@@ -1037,6 +1037,14 @@ class CoreHost(
 
     private fun netCheck() {
         val port = debugFault("net_check").ifEmpty { return }
+        debugFault("net_stop_ms").toLongOrNull()?.let { waitMs ->
+            Thread({
+                Thread.sleep(waitMs)
+                runCatching { callAsync("netDeadline", port, "stuck", deadlineMs = 1_500L) }
+                    .onFailure { Log.i(TAG, "Native Android net deadline stuck: ${it.message}") }
+            }, "mindwtr-net-stop").start()
+            return
+        }
         runCatching { callAsync("netCheck", port, deadlineMs = NETWORK_DEADLINE_MS) }
             .onSuccess { Log.i(TAG, "Native Android net check $it") }
             .onFailure { Log.w(TAG, "Native Android net check failed", it) }
@@ -1275,6 +1283,7 @@ class CoreHost(
         val cause = failure?.javaClass?.simpleName ?: "drain-timeout"
         Log.w(TAG, "Native Android core host stopped after a deadline releaseCheck=v1.4.0/android-core-expire-stop method=$method cause=$cause")
         runCatching { stopRecord.save(method, cause) }
+        onEvent?.invoke(JSONObject().put("type", "hostStopped").put("message", reason).toString())
         return IllegalStateException(reason)
     }
 

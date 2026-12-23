@@ -70,6 +70,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -85,6 +86,9 @@ fun readProcessingMode(prefs: SharedPreferences): String =
 val STEP_KINDS = setOf("inboxCommit", "inboxSkip")
 
 
+internal fun cannotResumeInbox(message: String?): Boolean = listOf("STALE_REVISION", "INVALID_INPUT").any { message?.startsWith(it) == true }
+
+
 data class InboxProcessing(
     val sessionId: String,
     val view: JSONObject,
@@ -98,7 +102,16 @@ data class InboxProcessing(
 
     fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
-    } ?: JSONObject.NULL)
+    } ?: JSONObject.NULL).put("edits", JSONArray(edits))
+
+
+    val canResume: Boolean get() = view.optJSONObject("session") != null
+
+
+    fun resume(): JSONObject = view.getJSONObject("session").let { session ->
+        JSONObject().put("taskId", taskId).put("opened", session.opt("opened")).put("answers", session.opt("answers")).put("mode", view.opt("mode"))
+            .put("draft", view.opt("draft")).put("suggestionRevision", view.opt("suggestionRevision")).put("waiting", JSONArray(edits))
+    }
 
     companion object {
 
@@ -110,14 +123,17 @@ data class InboxProcessing(
                 val patch = action.getJSONObject("patch")
                 FailedAction(action.getString("kind"), action.getString("id"), action.getString("title"),
                     patch = patch.keys().asSequence().associateWith<String, String?> { patch.getString(it) })
-            }, hidden = saved.optBoolean("hidden"))
+            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits")).also { flow ->
+                require(flow.taskId.isNotEmpty() && flow.step.isNotEmpty() && flow.view.optJSONObject("draft") != null) { "The stored Process Inbox item is not complete" }
+            }
     }
 }
 
 
 class ProcessingStore(private val dir: File) {
-    private val file = File(dir, "processing")
-    fun read(): InboxProcessing? = runCatching { InboxProcessing.restore(JSONObject(file.readText())) }.getOrNull()
+    val file = File(dir, "processing")
+    fun read(unreadable: (Throwable) -> Unit = {}): InboxProcessing? =
+        if (!file.exists()) null else runCatching { InboxProcessing.restore(JSONObject(file.readText())) }.onFailure(unreadable).getOrNull()
     fun write(state: JSONObject) {
         dir.mkdirs()
         val partial = File(dir, "processing-partial")

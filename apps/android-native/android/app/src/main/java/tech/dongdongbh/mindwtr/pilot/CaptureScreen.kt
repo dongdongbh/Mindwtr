@@ -175,7 +175,7 @@ fun CaptureDraft.asOneTask(plan: JSONObject): CaptureDraft = copy(text = plan.ge
 
 
 class CaptureStore(private val dir: File) {
-    private val file = File(dir, "capture")
+    val file = File(dir, "capture")
     fun read(): CaptureDraft? = runCatching { CaptureDraft.restore(JSONObject(file.readText())) }.getOrNull()
     fun write(state: JSONObject) {
         dir.mkdirs()

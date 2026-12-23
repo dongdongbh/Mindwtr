@@ -517,6 +517,7 @@ export const idOverrides: Record<string, string> = {
     'taskEdit.aiAssistant': 'Asisten AI',
     'task.dateIssue.startAfterDue': 'Mulai setelah tenggat',
     'taskEdit.checklist': 'Daftar periksa',
+    'taskEdit.checklistChangesDropped': 'Beberapa perubahan daftar periksa tidak dapat dipulihkan karena daftarnya berubah. Teks yang Anda ketik disimpan sebagai item baru.',
     'taskEdit.dragChecklistItem': "Seret untuk mengurutkan ulang",
     'taskEdit.checklistItemActions': "Tindakan item daftar periksa",
     'taskEdit.moveChecklistTop': "Pindahkan ke paling atas",

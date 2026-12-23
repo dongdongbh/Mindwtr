@@ -509,6 +509,7 @@ export const huOverrides: Record<string, string> = {
     'taskEdit.aiAssistant': 'AI asszisztens',
     'task.dateIssue.startAfterDue': 'A kezdés a határidő után van',
     'taskEdit.checklist': 'Ellenőrzőlista',
+    'taskEdit.checklistChangesDropped': 'Az ellenőrzőlista néhány módosítását nem sikerült visszaállítani, mert a lista megváltozott. A beírt szöveg új elemként megmaradt.',
     'savedFilters.saveTitle': "Szűrő mentése",
     'savedFilters.namePlaceholder': "Szűrő neve",
     'savedFilters.moveEarlier': "Mozgatás balra",

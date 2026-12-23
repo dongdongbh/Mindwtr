@@ -2761,6 +2761,7 @@ export const itOverrides: Record<string, string> = {
         "tab.next": "Adesso",
         'tab.menu': 'Menù',
         "taskEdit.checklist": "Checklist",
+        "taskEdit.checklistChangesDropped": "Non è stato possibile ripristinare alcune modifiche alla checklist perché la lista è cambiata. Il testo che hai scritto è conservato come nuovo elemento.",
         'savedFilters.saveTitle': "Salva filtro",
         'savedFilters.namePlaceholder': "Nome del filtro",
         'savedFilters.moveEarlier': "Sposta a sinistra",

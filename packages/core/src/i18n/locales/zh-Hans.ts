@@ -576,6 +576,7 @@ export const zhHans: Record<string, string> = {
         'taskEdit.conflictKeepMine': '保留我的',
         'taskEdit.resizeEditorPane': '调整任务编辑器宽度',
         'taskEdit.checklist': '清单',
+        'taskEdit.checklistChangesDropped': '清单已发生变化，部分清单修改无法恢复。你输入的文字已保留为新条目。',
         'taskEdit.dragChecklistItem': "拖动以调整顺序",
         'taskEdit.checklistItemActions': "清单项操作",
         'taskEdit.moveChecklistTop': "移到顶部",

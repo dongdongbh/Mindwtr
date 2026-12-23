@@ -31,7 +31,7 @@ class TaskEditorChecklistTest {
 
     @Test fun aRestoredDraftSavesAgainstTheChecklistItStartedFrom() {
         val edited = TaskEditor.open(model(opened), moreOpen = false).withChecklist(renamed)
-        val restored = TaskEditor.restore(model(synced), JSONObject(edited.state().toString()))
+        val restored = TaskEditor.restore(model(synced), JSONObject(edited.state().toString())).editor
 
         val half = JSONObject(restored.checklistSave)
         assertEquals(JSONArray(opened).toString(), half.getJSONArray("base").toString())

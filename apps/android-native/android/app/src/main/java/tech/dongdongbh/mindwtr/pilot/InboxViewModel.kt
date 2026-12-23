@@ -91,6 +91,8 @@ private fun withRequestId(action: FailedAction, owed: FailedAction?) =
 private val FEED_LISTS = mapOf("calendar" to "calendar", "weeklyReview" to "weekly", "dailyReview" to "daily")
 internal val UPDATE_REFUSALS = listOf("STALE_REVISION", "INVALID_INPUT", "TASK_NOT_FOUND")
 
+internal fun taskIsGone(failure: Throwable) = failure.message?.startsWith("TASK_NOT_FOUND") == true
+
 
 private const val REREAD_COVERED_MS = 1_000L
 
@@ -155,18 +157,39 @@ fun JSONObject.taskRows(): List<TaskRow> = getJSONArray("rows").let { items ->
 }
 
 
-private class EditorDrafts(private val dir: File) {
-    private fun file(key: String) = File(dir, "editor-$key.json")
-    fun read(key: String): JSONObject? = runCatching { JSONObject(file(key).readText()) }.getOrNull()
-    fun write(key: String, state: JSONObject) {
-        dir.mkdirs()
-        val partial = File(dir, "editor-$key.json.partial")
-        FileOutputStream(partial).use { out -> out.write(state.toString().toByteArray()); out.fd.sync() }
-        check(partial.renameTo(file(key))) { "Cannot save the editor draft" }
-    }
-    fun delete(key: String) { file(key).delete() }
+internal class EditorDrafts(private val dir: File) {
+    private var seenBy: Pair<EditorModel, File>? = null
 
-    fun deleteExcept(key: String?) { dir.listFiles()?.forEach { if (it.name != "editor-$key.json") it.delete() } }
+    fun file(key: String) = File(dir, "editor-$key.json")
+    fun read(key: String): JSONObject? = runCatching { JSONObject(file(key).readText()) }.getOrNull()?.also { state ->
+        state.put("seen", runCatching { JSONObject(File(dir, state.getString("seenFile")).readText()) }.getOrNull())
+    }
+    fun write(key: String, state: JSONObject, model: EditorModel?) {
+        val before = seenBy
+        if (model != null && before?.first !== model) {
+            val file = File(dir, "seen-${UUID.randomUUID()}.json")
+            write(file, model.seen)
+            seenBy = model to file
+        }
+        write(file(key), state.put("seenFile", seenBy?.second?.name.takeIf { model != null }))
+        if (seenBy !== before) before?.second?.delete()
+    }
+    private fun write(file: File, value: JSONObject) {
+        dir.mkdirs()
+        val partial = File(dir, "${file.name}.partial")
+        FileOutputStream(partial).use { out -> out.write(value.toString().toByteArray()); out.fd.sync() }
+        check(partial.renameTo(file)) { "Cannot save the editor draft" }
+    }
+    fun delete(key: String) {
+        file(key).delete()
+        seenBy?.second?.delete()
+        seenBy = null
+    }
+
+    fun deleteExcept(key: String?) {
+        val kept = key?.let { setOf(file(it).name, read(it)?.optString("seenFile")) }.orEmpty()
+        dir.listFiles()?.forEach { if (it.name !in kept) it.delete() }
+    }
 }
 
 private const val PAGE = 50
@@ -282,6 +305,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     var editor by mutableStateOf<TaskEditor?>(null); private set
     private val drafts = EditorDrafts(Workspace.dir(app, "editor", sandboxed))
+    private val waitingDrafts = WaitingDrafts(Workspace.store(app, WaitingDrafts.STORE_KEY), Workspace.marker(sandboxed))
 
     private var editorKey: String? = saved.get<String>("editorKey")
 
@@ -462,6 +486,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
             }
 
+            "hostStopped" -> if (error == null) error = event.getString("message")
             "calendarFeed" -> if (menu.list == FEED_LISTS[event.optString("slot")]) menu.whenIdle { if (writable) menu.refresh() }
             "toast" -> showToast(event, event.optString("action").ifEmpty { null }) { if (event.optString("open") == "sync") menu.openSyncSettings() }
 
@@ -547,16 +572,41 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         viewModelScope.launch { while (true) { kotlinx.coroutines.delay(ARCHIVE_RETENTION_MS); runArchiveRetention() } }
         saved["projectRequestId"] = projectRequestId
         val at = depth()
+        val resumed = WaitingDrafts.open { draft ->
+            waitingDrafts.drafts[draft]?.takeIf { value ->
+                when (draft) {
+                    "editorKey" -> drafts.read(value as String) != null
+                    "capturing" -> captureStore.read() != null
+                    "captureModal" -> captureModal.hasDraft
+                    else -> processingStore.read() != null
+                }
+            }
+        }.let { stored -> if (waitingDrafts.brokeTheStart) emptyMap<String, Any>().also { setAsideDrafts(stored); holdDrafts(it) } else stored }
+        resumed.forEach { (draft, value) -> saved[draft] = value }
+        editorKey = saved.get<String>("editorKey")
         val savedDraft = editorKey?.let(drafts::read)
         drafts.deleteExcept(if (savedDraft != null) editorKey else null)
         if (savedDraft == null) keepKey(null)
 
-        val storedProcessing = processingStore.read()
+        val storedProcessing = processingStore.read { Log.w(CoreHost.TAG, "Stored Process Inbox item not readable ${it.javaClass.simpleName}") }
         val reopenProcessing = storedProcessing?.takeIf { saved.get<Boolean>("processing") == true }
+        val stoppedFlow = storedProcessing?.takeIf { "processing" in resumed || (reopenProcessing != null && it.pending == null) }
+            ?.takeIf { !it.hidden && it.canResume }
 
 
         val storedCapture = captureStore.read()
         val reopenCapture = storedCapture?.takeIf { saved.get<Boolean>("capturing") == true || it.pending != null }
+        val asked = WaitingDrafts.open { draft ->
+            when (draft) {
+                "editorKey" -> editorKey
+                "capturing" -> reopenCapture != null
+                "captureModal" -> captureModal.reopens
+                else -> stoppedFlow != null
+            }
+        }
+        val waitForOwedSave = { runtime: CoreHost, pending: ProcessCoreHost.PendingFailure ->
+            ui { host = runtime; restore(pending, storedProcessing, storedCapture); holdDrafts(WaitingDrafts.open { draft -> asked[draft].takeUnless { isOpen(draft) } }); keepRoutes() }
+        }
 
         main.postDelayed({ if (holdSplash()) { slowStart = true; host?.let { logSlowStart(it, "read") } } }, SPLASH_CAP_MS)
         Thread({
@@ -573,25 +623,26 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 applySyncedChoices(runtime, prefs)
 
                 lock.boot(runtime)
-                ProcessCoreHost.failure?.let { pending -> ui { host = runtime; restore(pending, storedProcessing, storedCapture); keepRoutes() }; return@Thread }
+                ProcessCoreHost.failure?.let { pending -> waitForOwedSave(runtime, pending); return@Thread }
 
-                val lastRoute = if (freshStart && harnessStart.isEmpty() && entries.head == null) runCatching { runtime.sessionRestoreRead().optJSONObject("route") }
+                val lastRoute = if (freshStart && harnessStart.isEmpty() && entries.head == null && resumed.isEmpty()) runCatching { runtime.sessionRestoreRead().optJSONObject("route") }
                     .onFailure { Log.w(CoreHost.TAG, "Last screen not read ${failureForLog(it)}") }.getOrNull() else null
 
                 val lists = try {
                     read(runtime, at, screen)
                 } catch (failure: Throwable) {
 
-                    ProcessCoreHost.failure?.let { pending -> ui { host = runtime; restore(pending, storedProcessing, storedCapture); keepRoutes() }; return@Thread }
+                    ProcessCoreHost.failure?.let { pending -> waitForOwedSave(runtime, pending); return@Thread }
                     throw failure
                 }
 
                 val sheet = runCatching { menu.readSheet(runtime) }.getOrNull()
 
-                val restored = savedDraft?.let { draft ->
-                    runCatching { withView(runtime, TaskEditor.restore(readEditor(runtime, draft.getString("id")), draft)) }
-                        .onFailure { Log.w(CoreHost.TAG, "Editor draft not restored ${failureForLog(it)}") }.getOrNull()
-                }
+                if (resumed.isNotEmpty()) waitingDrafts.startOpening()
+                val read = readDrafts(runtime, savedDraft, stoppedFlow)
+                if (resumed.isNotEmpty()) runtime.logLine("Native Android drafts resumed after Restart releaseCheck=v1.4.1/android-restart-keeps-drafts",
+                    JSONObject().put("releaseCheck", "v1.4.1/android-restart-keeps-drafts").put("editor", read.editor?.isSuccess == true)
+                        .put("capture", "capturing" in resumed || "captureModal" in resumed).put("processing", read.flow?.isSuccess == true).put("kept", read.unread.isNotEmpty()))
                 ui {
                     host = runtime; showLists(lists, ++issued); writable = true; loading = false
 
@@ -606,16 +657,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     voice.refreshDefault()
                     if (screen != Screen.Inbox) ProcessCoreHost.startDeferredSync()
                     main.postDelayed({ ProcessCoreHost.startDeferredSync("boot-timeout") }, SYNC_FALLBACK_MS)
-                    restored?.let { resumeEditor(it, savedDraft.optJSONObject("pending")) }
+                    val unread = showDrafts(read)
 
                     pumpEdits()
 
                     runArchiveRetention()
-                    if (reopenProcessing != null) resumeProcessing(reopenProcessing) else processingStore.delete()
+                    if (stoppedFlow == null) { if (reopenProcessing != null) resumeProcessing(reopenProcessing) else keepProcessing(null) }
                     if (reopenCapture != null) resumeCapture(reopenCapture) else captureStore.delete()
 
                     menu.start(sheet)
                     captureModal.resume()
+                    holdDrafts(unread)
 
                     if (entries.head == null) lastRoute?.let { entries.openRestored(it.getString("pathname"), it.optJSONObject("params") ?: JSONObject()) }
                     keepRoutes()
@@ -631,6 +683,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 Log.e(CoreHost.TAG, "Core boot failed", failure)
 
                 ui {
+                    holdDrafts(asked)
                     error = failure.message ?: failure.javaClass.simpleName
                     loading = false
                 }
@@ -714,6 +767,113 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (switched) focused(target)
     }
 
+    fun storeProcessing() {
+        runCatching { processing?.let { processingStore.write(it.state()) } }.onFailure { Log.w(CoreHost.TAG, "Process Inbox not kept ${failureForLog(it)}") }
+    }
+
+
+    fun restart() {
+        storeProcessing()
+        waitingDrafts.hold(waitingDrafts.drafts + WaitingDrafts.open { saved.get<Any>(it) })
+        Workspace.restart(getApplication())
+    }
+
+
+    private fun isOpen(draft: String) = when (draft) {
+        "editorKey" -> editor != null
+        "capturing" -> capture != null
+        "captureModal" -> captureModal.open != null
+        else -> processing != null
+    }
+
+
+    private fun holdDrafts(drafts: Map<String, Any>) {
+        waitingDrafts.hold(drafts)
+        if ("editorKey" in drafts) keepKey(null)
+    }
+
+
+    private fun setAsideDrafts(stored: Map<String, Any>) {
+        val unopened = Workspace.dir(getApplication(), "unopened-drafts", sandboxed)
+        stored.forEach { (draft, value) ->
+            saved.remove<Any>(draft)
+            WaitingDrafts.setAside(when (draft) {
+                "editorKey" -> drafts.file(value as String)
+                "capturing" -> captureStore.file
+                "captureModal" -> captureModal.file
+                else -> processingStore.file
+            }, unopened)
+        }
+        if ("editorKey" in stored) keepKey(null)
+        Log.w(CoreHost.TAG, "Stored drafts not opened again drafts=${stored.keys.joinToString(",")}")
+    }
+
+
+    private class ReadDrafts(val editor: Result<RestoredEditor>?, val flow: Result<InboxProcessing?>?) {
+        val unread get() = listOfNotNull(
+            "editorKey".takeIf { editor?.exceptionOrNull()?.let { !taskIsGone(it) } == true },
+            "processing".takeIf { flow?.exceptionOrNull()?.let { !cannotResumeInbox(it.message) } == true })
+    }
+
+
+    private fun readDrafts(runtime: CoreHost, stored: JSONObject?, flow: InboxProcessing?) = ReadDrafts(
+        stored?.let { draft ->
+            runCatching { TaskEditor.restore(readEditor(runtime, draft.getString("id")), draft).let { restored -> restored.copy(editor = withView(runtime, restored.editor)) } }
+                .onFailure { failure -> Log.w(CoreHost.TAG, "Editor draft not restored ${failureForLog(failure)}") }
+        },
+        flow?.let {
+            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString())) }
+                .onFailure { failure -> Log.w(CoreHost.TAG, "Process Inbox not resumed ${failureForLog(failure)}") }
+        })
+
+
+    private fun showDrafts(read: ReadDrafts): Map<String, Any> {
+        val unread = WaitingDrafts.open { draft -> if (draft !in read.unread) null else if (draft == "editorKey") editorKey else true }
+        read.editor?.onSuccess {
+            resumeEditor(it.editor, it.owedSave)
+            if (it.changesDropped) showToast(null, t("taskEdit.checklistChangesDropped"))
+        }?.onFailure { if (taskIsGone(it)) { keepEditor(null); showToast(null, t("task.linkNotFound"), "warning") } }
+        if (read.flow != null && "processing" !in unread) {
+            val ended = read.flow.exceptionOrNull()?.message.orEmpty()
+            if (ended.startsWith("INVALID_INPUT")) setAsideDrafts(mapOf("processing" to true))
+            keepProcessing(read.flow.getOrNull())
+            if (ended.startsWith("STALE_REVISION")) showToast(null, ended.substringAfter(": "), "warning")
+        }
+        return unread
+    }
+
+
+    private fun openWaitingDrafts() {
+        val waiting = waitingDrafts.drafts
+        if (waiting.isEmpty()) return
+        perform { runtime ->
+            val key = waiting["editorKey"] as? String
+            val read = readDrafts(runtime, key?.let(drafts::read), processingStore.read().takeIf { "processing" in waiting })
+            ui {
+                key?.let(::keepKey)
+                var unread = showDrafts(read)
+                if (unread.isNotEmpty() && !Workspace.hostStopped) {
+                    val failure = (if ("editorKey" in unread) read.editor else read.flow)?.exceptionOrNull()
+                    showToast(null, failure?.message.orEmpty().substringAfter(": "), "warning")
+                    if (key != null && "editorKey" in unread) setAsideDrafts(mapOf("editorKey" to key))
+                    unread = unread - "editorKey"
+                }
+                if ("capturing" in waiting) captureStore.read()?.let(::resumeCapture)
+                if ("captureModal" in waiting) captureModal.resume()
+                holdDrafts(unread)
+                pumpEdits()
+            }
+        }
+    }
+
+
+    internal fun keptForRestart(failure: Throwable): Boolean {
+        if (!Workspace.hostStopped) return false
+        error = failure.message ?: failure.javaClass.simpleName
+        return true
+    }
+
+
     private fun keepKey(key: String?) {
         editorKey = key
         saved["editorKey"] = key
@@ -734,7 +894,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             state.put("pending", JSONObject().put("base", JSONObject(it.base)).put("patch", JSONObject(it.patch)).put("checklist", it.title).put("requestId", it.requestId)
                 .put("attachments", it.attachments))
         }
-        drafts.write(key, state)
+        drafts.write(key, state, value.model.takeIf { value.dirty || value.pending.isNotEmpty() })
     }
 
 
@@ -851,6 +1011,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
 
     fun openEditor(id: String, routeTab: String? = null) {
+        if ("editorKey" in waitingDrafts) return openWaitingDrafts()
         if (editor?.id != id) paneSettle.request(SettleGoal.Keep) { readAndOpen(id, routeTab) }
     }
 
@@ -962,6 +1123,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (error != null && error == editRefusal) error = null
                 editRefusal = null
             }.onFailure { failure ->
+                if (keptForRestart(failure)) return@background
 
 
                 Log.w(CoreHost.TAG, "Editor edit refused", failure)
@@ -1871,6 +2033,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun openCapture(auto: AutoRecord = AutoRecord.OFF, projectId: String? = openProjectId, sectionId: String? = null) {
         if (capture != null) return
+        if ("capturing" in waitingDrafts || "captureModal" in waitingDrafts) return openWaitingDrafts()
         val initialProps = projectId?.let { id -> JSONObject().put("projectId", id).apply { sectionId?.let { put("sectionId", it) } } }
         perform { runtime ->
             val view = runtime.openQuickCapture(initialProps)
@@ -1881,6 +2044,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun openProjectCapture(projectId: String, sectionId: String? = null) {
         if (capture != null || captureModal.open != null) return
+        if ("capturing" in waitingDrafts || "captureModal" in waitingDrafts) return openWaitingDrafts()
         val initialProps = JSONObject().put("projectId", projectId).put("status", "next").put("sectionId", sectionId)
         val params = JSONObject().put("initialProps", initialProps.toString())
             .put("returnTo", "/projects-screen?projectId=${android.net.Uri.encode(projectId)}")
@@ -1996,6 +2160,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
                 keepCapture(if (now.text != current.text) answered.reading() else answered)
             }.onFailure { failure ->
+                if (keptForRestart(failure)) return@background
 
                 Log.w(CoreHost.TAG, "Capture request refused", failure)
                 showToast(null, (failure.message ?: failure.javaClass.simpleName).substringAfter(": "), "warning")
@@ -2334,9 +2499,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun openProcessing(): Unit = leaveTask { startProcessing() }
 
-    private fun startProcessing() = perform { runtime ->
-        val started = InboxProcessing.started(runtime.startInboxProcessing(processingMode))
-        ui { keepProcessing(started) }
+    private fun startProcessing() {
+        if ("processing" in waitingDrafts) return openWaitingDrafts()
+        perform { runtime ->
+            val started = InboxProcessing.started(runtime.startInboxProcessing(processingMode))
+            ui { keepProcessing(started) }
+        }
     }
 
 
@@ -2385,6 +2553,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val now = processing?.takeIf { it.sessionId == current.sessionId && it.edits.firstOrNull() === next } ?: return@background pumpStep()
             reply.onSuccess { view -> keepProcessing(now.copy(view = view, edits = now.edits.drop(1)), persist = false) }
                 .onFailure { failure ->
+                    if (keptForRestart(failure)) return@background
 
 
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
@@ -2849,6 +3018,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                         if (action.kind !in EDITOR_OWNED_KINDS) rereadTaskBeside()
                     }
                     finished?.invoke()
+                    if (action != null && failedAction == null) openWaitingDrafts()
                 }
             }
         }, "mindwtr-action").start()

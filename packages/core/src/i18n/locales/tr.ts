@@ -388,6 +388,7 @@ export const trOverrides: Record<string, string> = {
         'priority.urgent': 'Acil',
         'taskEdit.editTask': 'Görevi Düzenle',
         'taskEdit.checklist': 'Kontrol listesi',
+        'taskEdit.checklistChangesDropped': 'Liste değiştiği için kontrol listesindeki bazı değişiklikler geri yüklenemedi. Yazdığınız metin yeni bir öğe olarak saklandı.',
         'savedFilters.saveTitle': "Filtreyi kaydet",
         'savedFilters.namePlaceholder': "Filtre adı",
         'savedFilters.moveEarlier': "Sola taşı",

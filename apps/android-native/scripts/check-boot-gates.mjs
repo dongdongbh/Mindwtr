@@ -1131,7 +1131,7 @@ assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
 
 assert.equal(code(model).match(/\bperform\(action\)/g).length, 17, 'complete, its Undo, a Process Inbox decision\'s Undo, editor save, Reset checklist, task star, project star, status, project create, area filter, saved search, Process Inbox answer, the storage retry, the journal replay\'s retry, and the capture popup\'s capture, lines and picker create');
-assert.equal(code(model).match(/\bperform\s*\{/g).length, 10, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
+assert.equal(code(model).match(/\bperform\s*\{/g).length, 11, 'the stored drafts that wait, editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
 assert.equal(code(model).match(/\breadThenPump\(::performThen, ::ui, ::pumpCapture,/g).length, 2, 'Import .txt and Create as one task start the popup\'s waiting edit and Save once busy has cleared');
 assert.match(model, /internal fun performThen\(finished: \(\) -> Unit, work: \(CoreHost\) -> Unit\) \{ tryPerform\(finished = finished, work = work\) \}/);
 
@@ -1155,7 +1155,7 @@ assert.match(model, /private fun refreshAll\(synced: Boolean = false\) \{\s+val 
 assert.match(model, /AfterCommandReads\.Read\.AllLists -> background\(Part\.entries, \{ runtime -> read\(runtime, at\) \}, done, ::showLists\)/);
 
 assert.match(model, /try \{\s+debugProperty\("delay_action_ms"\)\.toLongOrNull\(\)\?\.let\(Thread::sleep\)\s+work\(runtime\); done = true\s+\}/);
-assert.match(model, /ui \{\s+busy = false\s+if \(\(done \|\| stale\) && action != null\) \{\s+refreshAll\(\)\s+if \(action\.kind !in EDITOR_OWNED_KINDS\) rereadTaskBeside\(\)\s+\}\s+finished\?\.invoke\(\)\s+\}/);
+assert.match(model, /ui \{\s+busy = false\s+if \(\(done \|\| stale\) && action != null\) \{\s+refreshAll\(\)\s+if \(action\.kind !in EDITOR_OWNED_KINDS\) rereadTaskBeside\(\)\s+\}\s+finished\?\.invoke\(\)\s+if \(action != null && failedAction == null\) openWaitingDrafts\(\)\s+\}/);
 assert.doesNotMatch(code(model.slice(model.indexOf('fun add()'), model.indexOf('fun openEditor('))), /read\(runtime/);
 
 
@@ -1180,13 +1180,13 @@ assert.match(rowUi, /val canComplete = writable && !busy &&\s*\(failedAction == 
 assert.match(model, /private var editorKey: String\? = saved\.get<String>\("editorKey"\)/);
 assert.doesNotMatch(code(model), /saved\["editor(?!Key)/, 'no editor model or draft in the Bundle');
 assert.match(model, /EditorDrafts\(Workspace\.dir\(app, "editor", sandboxed\)\)/);
-assert.match(model, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(state\.toString\(\)\.toByteArray\(\)\); out\.fd\.sync\(\) \}\s+check\(partial\.renameTo\(file\(key\)\)\)/);
+assert.match(model, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(value\.toString\(\)\.toByteArray\(\)\); out\.fd\.sync\(\) \}\s+check\(partial\.renameTo\(file\)\)/);
 assert.match(model, /TaskEditor\.restore\(readEditor\(runtime, draft\.getString\("id"\)\), draft\)/);
 assert.match(editorUi, /put\("bases", JSONObject\(edited\.keys\.associateWith \{ base\(it\) \}\)\)/);
 
 assert.match(model, /val action = saveDraftAction\(current\)\s+val saving = current\.startingSave\(pendingSave, action\)\s+pendingSave = action\s+keepEditor\(saving\)\s+sendDraft\(action\)/);
 
-assert.match(model, /pendingSave\?\.let \{\s+state\.put\("pending", JSONObject\(\)\.put\("base", JSONObject\(it\.base\)\)\.put\("patch", JSONObject\(it\.patch\)\)\.put\("checklist", it\.title\)\.put\("requestId", it\.requestId\)\s+\.put\("attachments", it\.attachments\)\)\s+\}\s+drafts\.write\(key, state\)/);
+assert.match(model, /pendingSave\?\.let \{\s+state\.put\("pending", JSONObject\(\)\.put\("base", JSONObject\(it\.base\)\)\.put\("patch", JSONObject\(it\.patch\)\)\.put\("checklist", it\.title\)\.put\("requestId", it\.requestId\)\s+\.put\("attachments", it\.attachments\)\)\s+\}\s+drafts\.write\(key, state, value\.model\.takeIf \{ value\.dirty \|\| value\.pending\.isNotEmpty\(\) \}\)/);
 assert.match(model, /val action = FailedAction\("saveDraft", restored\.id, pending\.optString\("checklist"\), base = map\("base"\), patch = map\("patch"\),\s+requestId = pending\.optString\("requestId"\), attachments = pending\.optString\("attachments"\)\)\s+failedAction = action\s+pendingSave = action\s+keepEditor\(restored\)\s+sendDraft\(action\)/);
 
 assert.match(editorUi, /val dirty get\(\) = patch\.isNotEmpty\(\) \|\| waiting \|\| checklistChanged \|\| attachmentsChanged/);
@@ -1308,7 +1308,7 @@ assert.match(guard, /\.also \{ ok -> hasRows = ok && hasDataRows\(copy\) \}/, 't
 
 
 assert.match(hostEntry, /contract\.saveTaskDraft\(\{ \.\.\.JSON\.parse\(json\), mergeSyncedChanges: globalThis\.__mindwtrHostPlatform !== 'ios' \}\)/);
-assert.match(hostEntry, /contract\.startInboxProcessing\(\{ mode: mode as 'guided' \| 'quick', mergeSyncedChanges: globalThis\.__mindwtrHostPlatform !== 'ios' \}\)/);
+assert.match(hostEntry, /contract\.startInboxProcessing\(\{ mode: mode as 'guided' \| 'quick', mergeSyncedChanges: globalThis\.__mindwtrHostPlatform !== 'ios',\s+\.\.\.\(resume \? \{ resume: JSON\.parse\(resume\) \} : \{\}\) \}\)/);
 assert.match(hostEntry, /legacyCheck\(legacyState: string, legacyBackup: string\): string \{\s*return submit\(async \(\) => \{\s*const state = JSON\.parse\(legacyState\) as LegacyState;\s*assertNativeLegacyBackupSafe\(\{ jsonAhead: state\.jsonAhead, backupJson: state\.backupPresent \? legacyBackup : null \}\);/);
 
 
@@ -1366,7 +1366,8 @@ assert.match(model, /pending\.editor\?\.let\(::keepEditor\)/);
 
 assert.match(model, /focus = pending\.focus\s+focusRevision = pending\.focus\?\.revision\.orEmpty\(\)\s+projects = pending\.projects\s+keepProject\(pending\.project\?\.projectId\)\s+project = pending\.project\s+show\(pending\.screen\)/);
 
-assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> ui \{ host = runtime; restore\(pending, storedProcessing, storedCapture\); keepRoutes\(\) \}/g).length, 2);
+assert.match(model, /val waitForOwedSave = \{ runtime: CoreHost, pending: ProcessCoreHost\.PendingFailure ->\s+ui \{ host = runtime; restore\(pending, storedProcessing, storedCapture\); holdDrafts\(WaitingDrafts\.open \{ draft -> asked\[draft\]\.takeUnless \{ isOpen\(draft\) \} \}\); keepRoutes\(\) \}/, 'drafts that cannot open while a save is owed wait for it');
+assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> waitForOwedSave\(runtime, pending\); return@Thread \}/g).length, 2);
 assert.match(model, /runtime\.completeTask\(id, taskRevision\)\s+acknowledged\(action\)/);
 const sendDraftFn = model.slice(model.indexOf('private fun sendDraft('), model.indexOf('\n    fun reloadEditor('));
 assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+val tryAgain = !refusedUnwritten\(action\.kind, failure\.message\.orEmpty\(\)\)\s+if \(!tryAgain\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+ui \{ paneSettle\.refused\(owner\?\.session, tryAgain\) \}\s+throw failure\s+\}\s+acknowledged\(action\)\s+val fresh = if \(owner != null && staysAfterSave\(owner\)\) runCatching \{ readEditor\(runtime, action\.id\) \}\.getOrNull\(\) else null\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) \{/);
@@ -1563,7 +1564,8 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
     assert.match(coreHost, /private fun settleTimedOut\(call: Call, drained: String\) \{\s+val reply = JSONObject\(drained\)\s+val settled = record\(call, reply\)/);
     assert.match(coreHost, /private fun resumeHostCalls\(\) \{\s+checkNotNull\(context\)\.globalObject\.getJSFunction\("__resumeHostCalls"\)\.call\(\)\s+schedulePump\(\)\s+\}/);
     assert.match(coreHost, /private fun stopAfterExpiry\(call: Call, failure: Throwable\?\) \{\s+call\.done\.completeExceptionally\(stopAfterDeadline\(call\.method, failure\)\)\s+closeOnEngine\(\)\s+\}/);
-    assert.match(coreHost, /private fun stopAfterDeadline\(method: String, failure: Throwable\?\): IllegalStateException \{[\s\S]{0,120}?stopped = reason[\s\S]{0,500}?runCatching \{ stopRecord\.save\(method, cause\) \}\s+return IllegalStateException\(reason\)\s+\}/, 'a stop is kept on disk for the next start to log');
+    assert.match(coreHost, /private fun stopAfterDeadline\(method: String, failure: Throwable\?\): IllegalStateException \{[\s\S]{0,120}?stopped = reason[\s\S]{0,500}?runCatching \{ stopRecord\.save\(method, cause\) \}\s+onEvent\?\.invoke\(JSONObject\(\)\.put\("type", "hostStopped"\)\.put\("message", reason\)\.toString\(\)\)\s+return IllegalStateException\(reason\)\s+\}/, 'a stop is kept on disk for the next start to log, and the open screen hears of it at once');
+    assert.match(model, /"hostStopped" -> if \(error == null\) error = event\.getString\("message"\)/, 'the warning shows without another action');
     assert.match(coreHost, /try \{\s+record\(call, result\)\s+call\.done\.complete\(replyValue\(result\)\)/, 'an answered call settles through the same record as a timed-out one');
     assert.match(coreHost, /for \(call in calls\.toList\(\)\) \{\s+val answer = if \(call\.holdsReply\) null else answerOrPending\(\{ call\("poll", call\.id\) as String\? \}\)/, 'a poll that throws still lets the call reach its deadline');
     assert.match(coreHost, /calls \+= call\s+runCatching \{\s+call\.deadlineCheck = executor\.schedule\(\{ pollCalls\(\) \}, call\.deadlineMs, TimeUnit\.MILLISECONDS\)/, 'a waiting call is checked at its deadline even with no pump due');
@@ -1614,6 +1616,10 @@ assert.match(coreHost, /fun debugProperty\(name: String\): String \{\s*if \(!Bui
 
 assert.equal([activity, model, owner, editorUi, focusUi, projectsUi, labelsKt, captureUi].join('\n').match(/debugProperty\(/g).length, 6);
 assert.match(model, /private val harnessStart = debugProperty\("start_tab"\)/);
+assert.match(model, /fun storeProcessing\(\) \{\s+runCatching \{ processing\?\.let \{ processingStore\.write\(it\.state\(\)\) \} \}[^\n]+\s+\}\s+fun restart\(\) \{\s+storeProcessing\(\)\s+waitingDrafts\.hold\(waitingDrafts\.drafts \+ WaitingDrafts\.open \{ saved\.get<Any>\(it\) \}\)\s+Workspace\.restart\(getApplication\(\)\)\s+\}/, 'Restart names the open drafts before the process ends');
+assert.match(model, /resumed\.forEach \{ \(draft, value\) -> saved\[draft\] = value \}\s+editorKey = saved\.get<String>\("editorKey"\)\s+val savedDraft = editorKey\?\.let\(drafts::read\)/, 'the record is used before unnamed drafts are deleted');
+assert.equal(code(model).match(/if \(keptForRestart\(failure\)\) return@background/g).length, 3, 'a stopped host drops no typed edit in the task, Add Task or Process Inbox');
+assert.match(captureModalModel, /if \(shell\.keptForRestart\(failure\)\) return@background/);
 assert.match(model, /if \(BuildConfig\.DEBUG\) debugProperty\("session_age_ms"\)\.toLongOrNull\(\) \?: 0L else 0L/);
 assert.match(owner, /if \(BuildConfig\.DEBUG && runtime != null && debugProperty\("appsearch_dump"\) == "1"\)/);
 
@@ -2117,7 +2123,12 @@ assert.match(model, /keepEditor\(current\.queued\(edit\.toString\(\), field\)\)\
 assert.match(model, /keepEditor\(now\.viewed\(step\.view, sent\)\.copy\(pending = now\.pending\.drop\(1\)\)\.withChecklist\(step\.checklist \?: now\.checklist\)\)/);
 assert.match(editorUi, /\.put\("edits", JSONArray\(\)\.apply \{ pending\.forEach/);
 assert.match(editorUi, /val edits = saved\.optJSONArray\("edits"\)/);
-assert.match(model, /restored\?\.let \{ resumeEditor\(it, savedDraft\.optJSONObject\("pending"\)\) \}\s+pumpEdits\(\)/);
+assert.match(model, /resumeEditor\(it\.editor, it\.owedSave\)\s+if \(it\.changesDropped\) showToast\(null, t\("taskEdit\.checklistChangesDropped"\)\)\s+\}\?\.onFailure \{ if \(taskIsGone\(it\)\) \{ keepEditor\(null\); showToast\(null, t\("task\.linkNotFound"\), "warning"\) \} \}/, 'a reopened task says when a checklist change could not be kept or the task is gone');
+assert.match(model, /\|\| \(reopenProcessing != null && it\.pending == null\) \}/, 'Process Inbox opens again after Android ends the app, as it does after Restart');
+assert.match(model, /if \(resumed\.isNotEmpty\(\)\) waitingDrafts\.startOpening\(\)\s+val read = readDrafts\(runtime, savedDraft, stoppedFlow\)/, 'a start counts before it opens the stored drafts');
+assert.match(model, /captureModal\.resume\(\)\s+holdDrafts\(unread\)/, 'only the drafts that did not open stay named for the next start');
+assert.match(model, /holdDrafts\(asked\)\s+error = failure/, 'a start that stops early keeps the drafts for the next one');
+assert.equal(code(model).match(/ in waitingDrafts\) return openWaitingDrafts\(\)/g).length, 4, 'a waiting draft opens before another one can take its file');
 
 assert.match(model, /error = editRefusal\s+saveQueued = false/);
 assert.match(editorUi, /LaunchedEffect\(coreValue\) \{ if \(!pending\) text = coreValue \}/);
@@ -2566,7 +2577,7 @@ assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBann
 assert.match(banner, /val shown = shownFailure\(message, Workspace\.hostStopped\)[\s\S]*?Text\(shown\.message,[\s\S]*?liveRegion = LiveRegionMode\.Assertive[\s\S]*?if \(shown\.restart\) RestartButton\(\) else action\(\)/, 'a stopped host replaces every banner\'s message and action with the translated warning and Restart');
 {
     const root = activity.slice(activity.indexOf('setContent {'), activity.indexOf('override fun onResume()'));
-    assert.match(root, /CompositionLocalProvider\(LocalFailureBanners provides banners\)/);
+    assert.match(root, /CompositionLocalProvider\(LocalFailureBanners provides banners, LocalRestart provides model::restart\)/);
     const order = ['AdaptiveShell(model, window, panes)', 'FailureBannerHost(banners, window)', 'PomodoroPicker(model)', 'StartupPromptOverlays(model)'].map((text) => root.indexOf(text));
     assert(order.every((index, i) => index > (i ? order[i - 1] : -1)), `the banner floats over every screen and under RN's modals ${order}`);
     assert.match(shellUi, /else if \(listed != null\) MenuScreenHost\(model, listed\)\s+else TabScreens\(model, window\)/, 'every screen sits in the shell, under the banner');
@@ -2804,7 +2815,7 @@ for (const [fn, js] of [['startInboxProcessing', 'inboxStart'], ['inboxProcessin
     ['skipInboxProcessingTask', 'inboxSkip'], ['endInboxProcessing', 'inboxEnd']]) {
     assert.match(coreHost, new RegExp(`fun ${fn}\\([^)]*\\): JSONObject = callAsync\\("${js}"`), `CoreHost.${fn} reaches host method ${js}`);
 }
-assert.match(hostEntry, /inboxStart\(mode: string\): string \{\s*return submit\(async \(\) => \{\s*requireSaved\(\);/);
+assert.match(hostEntry, /inboxStart\(mode: string, resume = ''\): string \{\s*return submit\(async \(\) => \{\s*requireSaved\(\);/);
 assert.match(hostEntry, /inboxStep\(json: string\): string \{\s*return submit\(async \(\) => \{\s*requireSaved\(\);\s*return unwrap\(contract\.getInboxProcessingStep\(JSON\.parse\(json\)\)\);/);
 assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxCommit', await contract\.commitInboxProcessingStep\(JSON\.parse\(json\)\)\)\);/);
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
@@ -3756,7 +3767,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(lockKt, /val row = runtime\.appLock\(\)\s+val on = row\.getBoolean\("value"\)\s+shell\.ui \{ enabled = on; locked = on; relock\.delayMinutes = row\.optInt\("relockDelayMinutes"\) \}/);
 
 
-    assert.match(activity, /MindwtrTheme\(if \(model\.loading\) null else ThemeChoice\.current\) \{ AppLockGate\(model\) \{ CompositionLocalProvider\(LocalFailureBanners provides banners\) \{ with\(model\) \{/);
+    assert.match(activity, /MindwtrTheme\(if \(model\.loading\) null else ThemeChoice\.current\) \{ AppLockGate\(model\) \{ CompositionLocalProvider\(LocalFailureBanners provides banners, LocalRestart provides model::restart\) \{ with\(model\) \{/);
     assert.match(lockKt, /if \(model\.lock\.locked && !model\.loading\) AppLockScreen\(model\) else screens\.SaveableStateProvider\("app", content\)/);
 
 
@@ -4538,7 +4549,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(model, /openEditor = \{ taskId -> menu\.whenIdle \{ openEditor\(taskId, "task"\) \} \}/);
 
 
-    assert.match(captureModalUi, /if \(model\.failedAction != null\) FailureBanner\(model\.error\.orEmpty\(\)\) \{ OwedRetry\(model\) \}/);
+    assert.match(captureModalUi, /if \(model\.failedAction != null \|\| \(model\.error != null && Workspace\.hostStopped\)\) FailureBanner\(model\.error\.orEmpty\(\)\) \{ OwedRetry\(model\) \}/);
 
 
     assert.match(captureModalUi, /view\.getJSONObject\("help"\)\.text\("text"\)\?\.let \{ Text\(it, style = rnText\(12, 400\), color = c\.secondaryText\) \}/);
@@ -11120,7 +11131,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(viewModel, /fun saveCapture\(openAfterSave: Boolean\) \{\s+val current = capture \?: return\s+if \(voice\.state\.busy\) return\s+if \(current\.requests\.isNotEmpty\(\) \|\| captureInFlight != null\) \{[\s\S]*?return\s+\}\s+if \(voice\.state\.held && !busy\) \{\s+keepCapture\(current\.copy\(queuedSave = null\), persist = false\)\s+if \(voice\.saveHeld\(current\.text, current\.options, openAfterSave\)\) return/);
     assert.match(viewModel, /saved = \{ reply -> finishCapture\(/);
     assert.match(activity, /val label = t\(if \(model\.voice\.defaultAudio\) "quickAdd\.audioCaptureLabel" else "nav\.addTask"\)/);
-    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\) \}/);
+    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\); model\.storeProcessing\(\) \}/);
     assert.match(source('EntryPoints.kt'), /openedCapture\(it, capture\.getString\("text"\), AutoRecord\.forCaptureLink\(url\)\)/);
 }
 {

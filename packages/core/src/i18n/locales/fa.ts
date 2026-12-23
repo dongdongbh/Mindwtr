@@ -528,6 +528,7 @@ export const faOverrides: Record<string, string> = {
         'taskEdit.aiAssistant': 'دستیار هوش مصنوعی',
         'task.dateIssue.startAfterDue': 'شروع بعد از تاریخ سررسید است',
         'taskEdit.checklist': 'چک‌لیست',
+        'taskEdit.checklistChangesDropped': 'برخی تغییرات چک‌لیست بازیابی نشد، چون فهرست تغییر کرده است. متنی که نوشتید به‌عنوان یک مورد جدید نگه داشته شد.',
         'savedFilters.saveTitle': "ذخیرهٔ فیلتر",
         'savedFilters.namePlaceholder': "نام فیلتر",
         'savedFilters.moveEarlier': "انتقال به جلو",

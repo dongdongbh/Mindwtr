@@ -511,6 +511,7 @@ export const daOverrides: Record<string, string> = {
     'taskEdit.aiAssistant': 'AI assistent',
     'task.dateIssue.startAfterDue': 'Starter efter forfaldsdato',
     'taskEdit.checklist': 'Tjekliste',
+    'taskEdit.checklistChangesDropped': 'Nogle ændringer i tjeklisten kunne ikke gendannes, fordi listen er ændret. Den tekst, du skrev, er gemt som et nyt punkt.',
     'savedFilters.saveTitle': "Gem filter",
     'savedFilters.namePlaceholder': "Filternavn",
     'savedFilters.moveEarlier': "Flyt til venstre",

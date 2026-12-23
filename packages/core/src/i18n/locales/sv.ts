@@ -528,6 +528,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.aiAssistant': 'AI-assistent',
         'task.dateIssue.startAfterDue': 'Startar efter förfallodatum',
         'taskEdit.checklist': 'Checklista',
+        'taskEdit.checklistChangesDropped': 'Vissa ändringar i checklistan kunde inte återställas eftersom listan har ändrats. Texten du skrev finns kvar som en ny punkt.',
         'savedFilters.saveTitle': "Spara filter",
         'savedFilters.namePlaceholder': "Filternamn",
         'savedFilters.moveEarlier': "Flytta åt vänster",

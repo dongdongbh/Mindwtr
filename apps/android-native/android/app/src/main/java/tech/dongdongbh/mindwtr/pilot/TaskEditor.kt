@@ -284,6 +284,18 @@ class EditorModel(val source: String) {
 
     fun edited(model: JSONObject, field: JSONObject?) = of(model, content, field)
 
+    val seen: JSONObject get() = JSONObject().put("draft", reply.getJSONObject("draft")).put("scheduleBase", scheduleBase).put("recurrenceBase", recurrenceBase)
+        .put("checklistBase", content.getJSONArray("checklistBase")).put("taskRevision", taskRevision)
+
+
+    fun asSeen(seen: JSONObject): EditorModel = EditorModel(JSONObject(source).apply {
+        val draft = getJSONObject("model").getJSONObject("draft")
+        val before = seen.getJSONObject("draft")
+        before.keys().forEach { field -> if (draft.has(field)) draft.put(field, before.get(field)) }
+        for (base in listOf("scheduleBase", "recurrenceBase")) getJSONObject("model").put(base, seen.optJSONObject(base))
+        getJSONObject("content").put("checklistBase", seen.getJSONArray("checklistBase")).put("taskRevision", seen.getString("taskRevision"))
+    }.toString())
+
     companion object {
         fun of(model: JSONObject, content: JSONObject, field: JSONObject? = null) =
             EditorModel(JSONObject().put("model", model).put("content", content).apply { field?.let { put("field", it) } }.toString())
@@ -438,6 +450,24 @@ data class EditorSuggestions(val text: String, val draftValue: String, val match
 }
 
 
+private fun rowIds(checklist: String): List<String> = JSONArray(checklist).objects().map { it.getString("id") }
+
+private fun rowTitles(checklist: String): List<String> = JSONArray(checklist).objects().map { it.getString("title") }
+
+private fun withoutRows(checklist: String, gone: Set<String>): String =
+    JSONArray(JSONArray(checklist).objects().filter { it.getString("id") !in gone }).toString()
+
+internal fun byRowId(edit: String, checklist: String): String {
+    val sent = checklistEditOf(edit)?.takeIf { it.has("index") || it.has("from") } ?: return edit
+    val index = sent.optInt("index", sent.optInt("from"))
+    val row = rowIds(checklist).getOrNull(index) ?: return edit
+    if (sent.has("to")) sent.put("step", sent.getInt("to") - index)
+    return JSONObject().put("checklist", sent.put("itemId", row).apply { remove("index"); remove("from"); remove("to") }).toString()
+}
+
+
+data class RestoredEditor(val editor: TaskEditor, val changesDropped: Boolean, val owedSave: JSONObject? = null)
+
 internal fun checklistEditOf(edit: String): JSONObject? = edit.takeIf { it.isNotEmpty() }?.let { JSONObject(it).optJSONObject("checklist") }
 
 
@@ -562,7 +592,7 @@ data class TaskEditor(
     fun queued(edit: String, field: String?): TaskEditor {
         val checklist = checklistEditOf(edit)
         if (checklist != null && (checklist.has("index") || checklist.has("from")) && checklistStructurePending) return this
-        return copy(pending = pending + PendingEdit(nextSeq, edit, field), nextSeq = nextSeq + 1)
+        return copy(pending = pending + PendingEdit(nextSeq, byRowId(edit, checklistNow), field), nextSeq = nextSeq + 1)
     }
 
     fun pendingFor(field: String) = pending.any { it.field == field }
@@ -609,6 +639,38 @@ data class TaskEditor(
         main = main?.plus(fresh.mainFields.orEmpty()), moreOpen = moreOpen)
 
 
+    private fun withTextAsNewRows(texts: Collection<String>, dropped: Boolean): RestoredEditor =
+        RestoredEditor(texts.map { it.trim() }.filter { it.isNotEmpty() && it !in rowTitles(checklistNow) }.fold(this) { editor, text ->
+            editor.queued(JSONObject().put("checklist", JSONObject().put("kind", "append").put("title", text)).toString(), CHECKLIST_ADD)
+        }, dropped)
+
+
+    private fun typedOntoUnknownValues(): RestoredEditor {
+        val unknown = TOKEN_FIELDS.filter { it in inputs && it !in bases && unresolved(it) }.associateWith { draftLiteral("") }
+        val known = copy(bases = bases + unknown, pending = pending.map { if (checklist == null) it else it.copy(edit = byRowId(it.edit, checklist)) })
+        val (lost, kept) = known.pending.partition { edit -> checklistEditOf(edit.edit)?.let { it.has("index") || it.has("from") } == true }
+        val texts = lost.mapNotNull { edit -> checklistEditOf(edit.edit)!!.let { sent -> sent.optString("text").takeIf { sent.has("text") }?.let { sent.optInt("index") to it } } }
+        return known.copy(pending = kept).withTextAsNewRows(texts.toMap().values, lost.isNotEmpty())
+    }
+
+
+    private fun withoutGoneRows(present: Set<String>, alreadyDropped: Boolean): RestoredEditor {
+        val before = JSONArray(checklistFrom ?: model.checklistBase).objects().associate { it.getString("id") to (it.getString("title") to it.getBoolean("isCompleted")) }
+        val gone = before.keys - present
+        if (gone.isEmpty()) return RestoredEditor(this, alreadyDropped)
+        val changed = JSONArray(checklistNow).objects().associate { it.getString("id") to (it.getString("title") to it.getBoolean("isCompleted")) }
+            .filter { (id, row) -> id in gone && row != before[id] }
+        val (lost, kept) = pending.partition { checklistEditOf(it.edit)?.optString("itemId") in gone }
+        val sent = lost.mapNotNull { checklistEditOf(it.edit) }.filter { it.getString("kind") != "remove" }
+            .filterNot { it.getString("kind") == "insertAfter" && it.optString("text", before.getValue(it.getString("itemId")).first) == before.getValue(it.getString("itemId")).first }
+        val texts = (changed.mapValues { it.value.first } + sent.filter { it.has("text") }.associate { it.getString("itemId") to it.getString("text") })
+            .filter { (id, text) -> text != before.getValue(id).first }
+        return copy(model = model.asSeen(model.seen.put("checklistBase", JSONArray(withoutRows(model.checklistBase, gone)))),
+            checklist = checklist?.let { withoutRows(it, gone) }, checklistFrom = checklistFrom?.let { withoutRows(it, gone) }, pending = kept)
+            .withTextAsNewRows(texts.values, alreadyDropped || changed.isNotEmpty() || sent.isNotEmpty())
+    }
+
+
     fun state(): JSONObject = JSONObject().put("id", id).put("edited", JSONObject(edited)).put("bases", JSONObject(edited.keys.associateWith { base(it) }))
         .put("inputs", JSONObject(inputs)).put("resolved", JSONObject(resolved)).put("waitingFor", waitingFor ?: JSONObject.NULL)
         .put("edits", JSONArray().apply { pending.forEach { put(JSONObject().put("seq", it.seq).put("edit", it.edit).put("field", it.field ?: JSONObject.NULL)) } })
@@ -625,7 +687,25 @@ data class TaskEditor(
         fun open(model: EditorModel, moreOpen: Boolean) = TaskEditor(model, emptyMap(), moreOpen = moreOpen)
 
 
-        fun restore(model: EditorModel, saved: JSONObject): TaskEditor {
+        fun restore(fresh: EditorModel, saved: JSONObject): RestoredEditor {
+            val seen = saved.optJSONObject("seen")
+            val restored = read(if (seen == null) fresh else fresh.asSeen(seen), saved)
+            val known = if (seen == null) restored.typedOntoUnknownValues() else RestoredEditor(restored, false)
+            val present = rowIds(fresh.checklistBase).toSet()
+            return known.editor.withoutGoneRows(present, known.changesDropped).copy(owedSave = saved.optJSONObject("pending")?.let { owedWithNewRows(it, present) })
+        }
+
+        private fun owedWithNewRows(owed: JSONObject, present: Set<String>): JSONObject {
+            val change = owed.optString("checklist").takeIf { it.isNotEmpty() }?.let(::JSONObject) ?: return owed
+            val gone = change.getJSONArray("base").objects().associate { it.getString("id") to it.getString("title") }.filterKeys { it !in present }
+            val value = change.getJSONArray("value").objects().map { row ->
+                val before = gone[row.getString("id")]
+                if (before == null || before == row.getString("title")) row else JSONObject(row.toString()).put("id", UUID.randomUUID().toString())
+            }
+            return JSONObject(owed.toString()).put("checklist", change.put("value", JSONArray(value)).toString())
+        }
+
+        private fun read(model: EditorModel, saved: JSONObject): TaskEditor {
             fun map(name: String) = saved.getJSONObject(name).let { m -> m.keys().asSequence().associateWith { m.getString(it) } }
 
             val edits = saved.optJSONArray("edits")?.objects().orEmpty().map {

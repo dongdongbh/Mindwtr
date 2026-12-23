@@ -439,6 +439,7 @@ export const deOverrides: Record<string, string> = {
 
         'taskEdit.editTask': 'Aufgabe bearbeiten',
         'taskEdit.checklist': 'Checkliste',
+        'taskEdit.checklistChangesDropped': 'Einige Änderungen an der Checkliste konnten nicht wiederhergestellt werden, weil sich die Liste geändert hat. Dein Text steht jetzt als neuer Eintrag in der Liste.',
         'taskEdit.dragChecklistItem': "Zum Neuordnen ziehen",
         'taskEdit.checklistItemActions': "Aktionen für Checklisteneintrag",
         'taskEdit.moveChecklistTop': "Ganz nach oben",

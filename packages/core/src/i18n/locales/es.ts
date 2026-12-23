@@ -509,6 +509,7 @@ export const esOverrides: Record<string, string> = {
 'taskEdit.aiAssistant': "Asistente de IA",
 'task.dateIssue.startAfterDue': "Empieza después de la fecha de vencimiento",
 'taskEdit.checklist': "Lista de verificación",
+'taskEdit.checklistChangesDropped': "Algunos cambios de la lista de verificación no se pudieron restaurar porque la lista cambió. El texto que escribiste se conserva como un elemento nuevo.",
 'taskEdit.dragChecklistItem': "Arrastrar para reordenar",
 'taskEdit.checklistItemActions': "Acciones del elemento de la lista",
 'taskEdit.moveChecklistTop': "Mover al principio",

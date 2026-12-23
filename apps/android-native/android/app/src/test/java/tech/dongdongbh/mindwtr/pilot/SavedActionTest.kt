@@ -104,7 +104,7 @@ class SavedActionTest {
 
     @Test fun theChosenStepSurvivesARestartWithItsSave() {
         for (choice in chosen) {
-            val restored = TaskEditor.restore(model, JSONObject(choice.state().toString()))
+            val restored = TaskEditor.restore(model, JSONObject(choice.state().toString())).editor
             assertEquals(choice.afterSave, restored.afterSave)
             assertEquals(choice.followAfterSave, restored.followAfterSave)
         }

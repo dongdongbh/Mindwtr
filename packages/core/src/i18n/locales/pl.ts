@@ -382,6 +382,7 @@ export const plOverrides: Record<string, string> = {
         'priority.urgent': 'Pilne',
         'taskEdit.editTask': 'Edytuj zadanie',
         'taskEdit.checklist': 'Lista kontrolna',
+        'taskEdit.checklistChangesDropped': 'Nie udało się przywrócić niektórych zmian na liście kontrolnej, ponieważ lista się zmieniła. Wpisany tekst został zachowany jako nowa pozycja.',
         'savedFilters.saveTitle': "Zapisz filtr",
         'savedFilters.namePlaceholder': "Nazwa filtra",
         'savedFilters.moveEarlier': "Przenieś w lewo",

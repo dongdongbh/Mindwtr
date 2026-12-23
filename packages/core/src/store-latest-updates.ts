@@ -54,7 +54,7 @@ export const batchUpdateTasksFromLatest = (
 });
 
 
-const mergeTokenList = (base: readonly string[] = [], draft: readonly string[] = [], latest: readonly string[] = []): string[] => {
+export const mergeTokenList = (base: readonly string[] = [], draft: readonly string[] = [], latest: readonly string[] = []): string[] => {
     const removed = new Set(base.filter((token) => !draft.includes(token)));
     const kept = latest.filter((token) => !removed.has(token));
     return [...kept, ...draft.filter((token) => !base.includes(token) && !kept.includes(token))];

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -179,7 +178,7 @@ class MainActivity : FragmentActivity() {
                 if (isFinishing) MicrophonePermissionPrompt.answered(false)
             }
 
-            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) { VoiceCapture.recorder?.leave(); model.voice.left() }
+            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) { VoiceCapture.recorder?.leave(); model.voice.left(); model.storeProcessing() }
             if (event == Lifecycle.Event.ON_DESTROY && GmailConsentPrompt.picker === pickGmail) {
                 GmailConsentPrompt.picker = null
                 GmailConsentPrompt.consent = null
@@ -199,7 +198,7 @@ class MainActivity : FragmentActivity() {
             ReportDrawnWhen { model.firstContentReady() }
 
 
-            MindwtrTheme(if (model.loading) null else ThemeChoice.current) { AppLockGate(model) { CompositionLocalProvider(LocalFailureBanners provides banners) { with(model) {
+            MindwtrTheme(if (model.loading) null else ThemeChoice.current) { AppLockGate(model) { CompositionLocalProvider(LocalFailureBanners provides banners, LocalRestart provides model::restart) { with(model) {
                 val theme = LocalTheme.current
                 val c = theme.colors
                 LaunchedEffect(c.bg, theme.isDark) { this@MainActivity.applySystemBars(c.bg.toArgb(), theme.isDark) }
@@ -407,6 +406,8 @@ class FailureBannerContent(message: String, action: @Composable RowScope.() -> U
     var action by mutableStateOf(action)
 }
 
+val LocalRestart = staticCompositionLocalOf<() -> Unit> { error("Restart needs the app's view model") }
+
 val LocalFailureBanners = staticCompositionLocalOf<FailureBannerSlot<FailureBannerContent>?> { null }
 
 
@@ -440,8 +441,7 @@ internal const val RESTART_ENGLISH = "Restart"
 
 @Composable
 private fun RestartButton() {
-    val context = LocalContext.current
-    RetryButton({ Workspace.restart(context) }, true, "host-restart", Labels.loadedOr("common.restart", RESTART_ENGLISH))
+    RetryButton(LocalRestart.current, true, "host-restart", Labels.loadedOr("common.restart", RESTART_ENGLISH))
 }
 
 

@@ -470,6 +470,7 @@ export const viOverrides: Record<string, string> = {
 
         'taskEdit.editTask': 'Chỉnh sửa nhiệm vụ',
         'taskEdit.checklist': 'Danh sách kiểm tra',
+        'taskEdit.checklistChangesDropped': 'Không thể khôi phục một số thay đổi của danh sách kiểm tra vì danh sách đã thay đổi. Văn bản bạn đã nhập được giữ lại thành một mục mới.',
         'savedFilters.saveTitle': "Lưu bộ lọc",
         'savedFilters.namePlaceholder': "Tên bộ lọc",
         'savedFilters.moveEarlier': "Di chuyển sang trái",

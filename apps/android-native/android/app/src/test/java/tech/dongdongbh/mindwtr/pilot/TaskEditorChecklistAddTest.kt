@@ -35,8 +35,8 @@ class TaskEditorChecklistAddTest {
         assertTrue(typed.dirty)
         assertFalse(opened.copy(checklistAdd = "   ").dirty)
 
-        assertEquals("Buy milk", TaskEditor.restore(model, typed.state()).checklistAdd)
-        assertEquals("", TaskEditor.restore(model, opened.state().apply { remove("checklistAdd") }).checklistAdd)
+        assertEquals("Buy milk", TaskEditor.restore(model, typed.state()).editor.checklistAdd)
+        assertEquals("", TaskEditor.restore(model, opened.state().apply { remove("checklistAdd") }).editor.checklistAdd)
     }
 
     @Test fun saveQueuesTheTypedItemAsCoreAppendAndEmptiesTheField() {

@@ -7124,10 +7124,11 @@ globalThis.MindwtrHost = {
     },
 
 
-    inboxStart(mode: string): string {
+    inboxStart(mode: string, resume = ''): string {
         return submit(async () => {
             requireSaved();
-            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', mergeSyncedChanges: globalThis.__mindwtrHostPlatform !== 'ios' }));
+            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', mergeSyncedChanges: globalThis.__mindwtrHostPlatform !== 'ios',
+                ...(resume ? { resume: JSON.parse(resume) } : {}) }));
         });
     },
     inboxStartDetailed(mode: string): string {

@@ -379,6 +379,7 @@ export const hiOverrides: Record<string, string> = {
         'priority.urgent': 'अति आवश्यक',
         'taskEdit.editTask': 'कार्य संपादित करें',
         'taskEdit.checklist': 'जांच सूची',
+        'taskEdit.checklistChangesDropped': 'जांच सूची के कुछ बदलाव वापस नहीं लाए जा सके, क्योंकि सूची बदल गई है। आपका लिखा हुआ टेक्स्ट एक नए आइटम के रूप में रखा गया है।',
         'savedFilters.saveTitle': "फ़िल्टर सहेजें",
         'savedFilters.namePlaceholder': "फ़िल्टर का नाम",
         'savedFilters.moveEarlier': "बाएँ ले जाएँ",

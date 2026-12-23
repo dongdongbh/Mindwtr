@@ -576,6 +576,7 @@ export const zhHant: Record<string, string> = {
         'taskEdit.conflictKeepMine': '保留我的',
         'taskEdit.resizeEditorPane': '調整任務編輯器寬度',
         'taskEdit.checklist': '清單',
+        'taskEdit.checklistChangesDropped': '清單已變更，部分清單修改無法還原。你輸入的文字已保留為新項目。',
         'taskEdit.dragChecklistItem': "拖曳以調整順序",
         'taskEdit.checklistItemActions': "清單項操作",
         'taskEdit.moveChecklistTop': "移到頂部",

@@ -379,6 +379,7 @@ export const ruOverrides: Record<string, string> = {
         'priority.urgent': 'Срочный',
         'taskEdit.editTask': 'Редактировать задачу',
         'taskEdit.checklist': 'Контрольный список',
+        'taskEdit.checklistChangesDropped': 'Некоторые изменения контрольного списка не удалось восстановить, потому что список изменился. Введённый текст сохранён как новый пункт.',
         'savedFilters.saveTitle': "Сохранить фильтр",
         'savedFilters.namePlaceholder': "Название фильтра",
         'savedFilters.moveEarlier': "Переместить влево",

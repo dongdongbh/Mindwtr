@@ -1547,6 +1547,7 @@ export const nlOverrides: Record<string, string> = {
     "taskEdit.aiAssistant": "AI-assistent",
     "task.dateIssue.startAfterDue": "Begint na de deadline",
     "taskEdit.checklist": "Checklist",
+    "taskEdit.checklistChangesDropped": "Sommige wijzigingen in de checklist konden niet worden hersteld omdat de lijst is gewijzigd. De tekst die je hebt getypt, is bewaard als nieuw item.",
     "taskEdit.title": "Taak",
     "taskEdit.editorLayoutHelpLabel": "Hulp bij editorindeling",
     "taskEdit.editorLayoutHelpText": "Je kunt bepalen welke velden hier verschijnen via Instellingen -> GTD -> Indeling taakeditor.",

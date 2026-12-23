@@ -374,6 +374,7 @@ export const ptOverrides: Record<string, string> = {
 
         'taskEdit.editTask': 'Editar tarefa',
         'taskEdit.checklist': 'Lista de verificação',
+        'taskEdit.checklistChangesDropped': 'Algumas alterações da lista de verificação não puderam ser restauradas porque a lista mudou. O texto que você digitou foi mantido como um novo item.',
         'savedFilters.saveTitle': "Salvar filtro",
         'savedFilters.namePlaceholder': "Nome do filtro",
         'savedFilters.moveEarlier': "Mover para a esquerda",

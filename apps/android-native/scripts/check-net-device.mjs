@@ -220,7 +220,7 @@ export const verify = async (steps, state, secretFile, log, { check, fail }) => 
 };
 
 const main = async () => {
-    const { bootFailure, check, connect, evidenced, fail, Stopped, tab, tagged } = await import('./device.mjs');
+    const { bootFailure, check, connect, evidenced, fail, inboxCount, inEditor, inList, Stopped, tab, tagged } = await import('./device.mjs');
     const [serial, apkArg] = process.argv.slice(2);
     if (!serial) {
         console.error('usage: node check-net-device.mjs <adb-serial> [apk]');
@@ -242,7 +242,7 @@ const main = async () => {
     const ACTIVITY = `${PKG}/${PKG}.MainActivity`;
     const TAG = 'MindwtrNativeDev';
     const UI_FILE = '/data/local/tmp/mindwtr-native-dev-ui.xml';
-    const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'net_check', 'net_max_bytes'];
+    const PROPS = ['fail_commit', 'delay_before_ms', 'delay_after_ms', 'net_check', 'net_max_bytes', 'net_stop_ms', 'boot_delay_ms'];
 
     const device = connect({ serial, pkg: PKG, uiFile: UI_FILE, adb: adbBin });
     const { sh, adbRaw, home, front, pid } = device;
@@ -281,9 +281,9 @@ const main = async () => {
             for (let i = 0; i < 20; i += 1, await sleep(500)) if (pid()) return pid();
             return fail('the app did not start');
         })();
-        const logLine = async (text, ms) => {
+        const logLine = async (text, ms, processId = appPid) => {
             for (const deadline = Date.now() + ms; Date.now() < deadline; await sleep(1000)) {
-                const log = device.logs(appPid, TAG);
+                const log = device.logs(processId, TAG);
                 const failed = log.split('\n').find((entry) => entry.includes('Native Android net check failed'));
                 if (failed) fail(`the app's net check failed: ${failed}`);
                 const found = log.split('\n').find((entry) => entry.includes(text));
@@ -313,6 +313,64 @@ const main = async () => {
         check(stopRecord() === '', `Restart started a new process (${appPid} -> ${restarted}) that opened normally and took the kept stop`);
         const diagnostics = (() => { try { return adbRaw('shell', `run-as ${PKG} cat files/logs/mindwtr.log`).toString('utf8'); } catch { return ''; } })();
         console.log(`info - Diagnostics log ${diagnostics.includes('Native Android core host stopped after a deadline') ? 'holds' : 'does not hold (diagnostics logging may be off)'} the stop line`);
+        const title = `87${String(Date.now()).slice(-8)}`;
+        const atInbox = () => device.waitFor('the Inbox', (current) => !inEditor(current) && Number.isFinite(inboxCount(current)), 60_000);
+        await device.capture(title);
+        const surfaces = [
+            ['the open task', 'task-editor-title', async () => device.tap(inList(await device.reveal(title), title) ?? fail(`row ${title} is not in the Inbox`))],
+            ['Add Task', 'capture-title', () => device.type(title)],
+            ['Process Inbox', 'process-title', async () => device.tap((await device.toTop()).find((node) => node['content-desc']?.startsWith(`${en['inbox.processButton']} (`)))],
+        ];
+        for (const [name, tag, open] of surfaces) {
+            sh(`am force-stop ${PKG}`);
+            for (let i = 0; i < 20 && !front().includes(`${home}/`); i += 1) await sleep(500);
+            setProp('net_check', String(port));
+            setProp('net_stop_ms', '60000');
+            device.launch(ACTIVITY);
+            await atInbox();
+            const stoppedPid = pid();
+            await open();
+            const typeInto = async (text) => {
+                await device.focusAtEnd(tagged(await device.waitFor(`${name}'s text field`, (current) => Boolean(tagged(current, tag))), tag));
+                sh(`input text ${text}`);
+            };
+            await typeInto('kept');
+            await device.waitFor(`the text typed into ${name}`, (current) => tagged(current, tag)?.text.endsWith('kept'), 10_000);
+            console.log(`info - ${name}: ${await logLine('Native Android net deadline stuck:', 90_000, stoppedPid)}`);
+            setProp('net_check', '');
+            setProp('net_stop_ms', '');
+            await typeInto('too');
+            const warned = await device.waitFor(`the stop warning over ${name}`, (current) => Boolean(tagged(current, 'host-restart')), 30_000);
+            const failedStart = name === 'Process Inbox';
+            if (failedStart) setProp('boot_delay_ms', '30000');
+            await device.tap(tagged(warned, 'host-restart'));
+            for (let i = 0; i < 60 && (!pid() || pid() === stoppedPid); i += 1) await sleep(500);
+            check(Boolean(pid()) && pid() !== stoppedPid, `Restart over ${name} started a new process`);
+            if (failedStart) {
+                const failedPid = pid();
+                await sleep(3000);
+                check(!tagged(await device.screen(), tag), `${name} is not open yet when the first start ends early`);
+                sh(`run-as ${PKG} kill -9 ${failedPid}`);
+                for (let i = 0; i < 20 && pid() === failedPid; i += 1) await sleep(500);
+                setProp('boot_delay_ms', '');
+                device.launch(ACTIVITY);
+            }
+            const kept = await device.waitFor(`${name} again after Restart`, (current) => Boolean(tagged(current, tag)), 60_000);
+            check(tagged(kept, tag).text.endsWith('kepttoo'), `${name} holds the typed text after Restart${failedStart ? ' and a start that ended early' : ''}: ${tagged(kept, tag).text}`);
+        }
+        const typedBefore = tagged(await device.screen(), 'process-title').text;
+        await device.focusAtEnd(tagged(await device.screen(), 'process-title'));
+        sh('input text home');
+        await device.waitFor('the text typed before leaving Process Inbox', (current) => tagged(current, 'process-title')?.text === `${typedBefore}home`, 10_000);
+        const leftPid = pid();
+        sh('input keyevent 3');
+        for (let i = 0; i < 20 && !front().includes(`${home}/`); i += 1) await sleep(500);
+        await sleep(2000);
+        sh(`run-as ${PKG} kill -9 ${leftPid}`);
+        for (let i = 0; i < 20 && pid() === leftPid; i += 1) await sleep(500);
+        device.launch(ACTIVITY);
+        const back = await device.waitFor('Process Inbox again after Android ended the app', (current) => Boolean(tagged(current, 'process-title')), 60_000);
+        check(pid() !== leftPid && tagged(back, 'process-title').text === `${typedBefore}home`, `Process Inbox holds the typed text after Android ended the app: ${tagged(back, 'process-title').text}`);
         console.log('Net device check passed');
     } catch (error) {
         evidenced(error);
