@@ -687,6 +687,25 @@ describe('cloud-backed MCP service', () => {
     });
   });
 
+  test('a conflict the server refuses with 409 is a validation error with the server message', async () => {
+    let refusal = '';
+    const service = createCloudService({
+      url: 'https://mindwtr.example.com',
+      token: 'cloud-token',
+      fetcher: async () => new Response(JSON.stringify({ error: refusal }), { status: 409 }),
+    });
+    const conflicts: [string, () => Promise<unknown>][] = [
+      ['Area name already exists', () => service.updateArea({ id: 'area-1', name: 'Work' })],
+      ['Cannot move section between inactive projects', () => service.updateSection({ id: 'section-1', title: 'Moved' })],
+      ['Focus limit reached', () => service.updateTask({ id: 'task-next', isFocusedToday: true })],
+      ['Focus limit reached', () => service.completeTask('task-next')],
+    ];
+    for (const [message, write] of conflicts) {
+      refusal = message;
+      await expect(write()).rejects.toMatchObject({ code: 'validation_error', message });
+    }
+  });
+
   test('rejects unsupported cloud writes with clear errors', async () => {
     const service = createCloudService({
       url: 'https://mindwtr.example.com',

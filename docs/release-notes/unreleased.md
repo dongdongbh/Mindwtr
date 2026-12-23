@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- MCP with self-hosted Cloud: when the server refuses a change because it conflicts, such as an area name that is already used, the assistant now gets a validation error with the reason. Before, it looked like a server fault that was worth retrying.
 - MCP: error lines in the server log now hold only the tool name and the error code. Before, they could hold a refused link, a mistyped date command or a task id. The debug request lines show `:id` in place of an id. The assistant still gets the full message.
 - Self-hosted Cloud: a task created as Reference through the REST API or MCP no longer keeps its dates, priority, repeat and Today star, the same as in the apps.
 - MCP: completing or editing a deleted task, project, section, area or person now answers that it was not found and changes nothing. Before, completing a deleted repeating task created its next task again. Restoring a deleted task still works.
