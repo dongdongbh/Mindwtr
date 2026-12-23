@@ -1,7 +1,6 @@
 
 export const nlOverrides: Record<string, string> = {
     'keybindings.goForward': 'Vooruit',
-    'keybindings.toggleSidebar': 'Zijbalk tonen of verbergen',
     'taskEdit.remindersLabel': 'Herinneringen',
     'taskEdit.moreFields': 'Meer velden ({{count}})',
     'taskEdit.contextsAndTags': 'Contexten en tags',
