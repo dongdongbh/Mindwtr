@@ -113,7 +113,7 @@ The core bundle and the generated widget and shortcut files are byte-identical b
 
 **CI signs with `apksigner sign --alignment-preserved`.** Without that flag, apksigner realigns the APK. Then IzzyOnDroid cannot copy our signature onto its unsigned rebuild with `apksigcopier`, and the reproducibility check fails.
 
-**The build-tools lock overrides two transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile lock already uses, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
+**The build-tools lock overrides three transitive packages.** `uuid` is 14.0.0, the same override as the root and mobile. `plist` is 5.0.1, the first release without GHSA-rwwr-mcmf-whxp; only `xcode` loads it, through `simple-plist`, and the Android build never does. `glob` is 13.0.6. `@expo/config-plugins` 54 needs `glob ^13`, and no 13.x release is free of the glob advisories. 13.0.6 is the version the mobile lock already uses, so the `android-native` profile in `scripts/ci/validate-npm-audit.js` accepts the same reviewed glob and minimatch advisories. These tools run only at build time and do not ship in the APK.
 
 The React Native Android build (`apps/mobile/scripts/android_build.sh`) refuses version 1.4.0 and later. So an old store recipe fails loudly instead of shipping a React Native 1.4.x.
 
