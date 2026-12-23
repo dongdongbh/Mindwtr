@@ -13,6 +13,7 @@ internal class PaneSettle(
     private val save: () -> Unit,
     private val close: () -> Unit,
     private val whenIdle: (() -> Unit) -> Unit,
+    private val dropSavedStep: () -> Unit,
     private val log: (SettleGoal, String) -> Unit,
 ) {
     private class Step(val goal: SettleGoal, val refused: () -> Unit, val then: () -> Unit)
@@ -63,7 +64,8 @@ internal class PaneSettle(
         }
     }
 
-    fun refused(session: String?) {
+    fun refused(session: String?, tryAgain: Boolean = false) {
+        if (!tryAgain) dropSavedStep()
         val stopped = waiting?.takeIf { it.session == session } ?: return
         waiting = null
         refusedSession = session

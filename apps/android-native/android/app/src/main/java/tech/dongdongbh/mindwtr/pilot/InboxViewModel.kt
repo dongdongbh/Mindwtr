@@ -315,6 +315,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (owed != null) error = owed
         },
         whenIdle = { then -> menu.whenIdle(then) },
+        dropSavedStep = {
+            editor?.let { open -> open.withoutStepAfterSave().takeIf { it !== open }?.let(::keepEditor) }
+        },
         log = { goal, outcome ->
             val fields = JSONObject().put("releaseCheck", "v1.4.1/android-pane-settle").put("goal", goal.name.lowercase()).put("outcome", outcome).put("beside", taskBeside)
             anyTime({ it.logLine("Native Android open task settled before the next step releaseCheck=v1.4.1/android-pane-settle", fields) }, {})
@@ -735,7 +738,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    private fun resumeEditor(restored: TaskEditor, pending: JSONObject?) {
+    private fun resumeEditor(draft: TaskEditor, pending: JSONObject?) {
+        val restored = if (pending == null) draft.withoutStepAfterSave() else draft
         keepEditor(restored)
         if (restored.previewCompletionSeq != null && pending == null) saveQueued = true
         if (pending == null || failedAction != null) return
@@ -1192,25 +1196,32 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val next = paneSettle.saved(current.session)
             if (!kept) closeEditor()
             linkAfterSave(current, current, previewCompletion = false)?.let(::followTaskTarget)
+            editorMenu.saved(current.id, current.afterSave)
             next?.invoke()
             return
         }
         if (busy) { saveQueued = true; return }
         if (failedAction != null && failedAction != saveDraftAction(current)) return paneSettle.refused(current.session)
         val action = saveDraftAction(current)
+        val saving = current.startingSave(pendingSave, action)
         pendingSave = action
-        keepEditor(current)
+        keepEditor(saving)
         sendDraft(action)
     }
 
 
     private fun staysAfterSave(open: TaskEditor): Boolean = paneSettle.keeps(open.session,
-        unasked = taskBeside && open.followAfterSave == null && open.previewCompletionSeq == null && !editorMenu.actsAfterSave)
+        unasked = taskBeside && !open.stepAfterSave && open.previewCompletionSeq == null)
 
     fun saveAndLeave() = if (taskBeside) leaveTask {} else saveEditor()
 
     fun saveEditorThenOpening(link: JSONObject) {
         editor?.let { keepEditor(it.savingThenOpening(link)) }
+        saveEditor()
+    }
+
+    fun saveEditorThen(action: SavedAction) {
+        editor?.let { keepEditor(it.savingThen(action)) }
         saveEditor()
     }
 
@@ -1230,11 +1241,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             try {
                 runtime.saveTaskDraft(action.id, draftJson(action.base), draftJson(action.patch), action.title, action.attachments, action.requestId)
             } catch (failure: Exception) {
-                if (UPDATE_REFUSALS.any { failure.message?.startsWith(it) == true }) ui {
+                val tryAgain = !refusedUnwritten(action.kind, failure.message.orEmpty())
+                if (!tryAgain) ui {
                     pendingSave = null; failedAction = null
                     editor?.let { keepEditor(it.copy(previewCompletionSeq = null)) }
                 }
-                ui { paneSettle.refused(owner?.session) }
+                ui { paneSettle.refused(owner?.session, tryAgain) }
                 throw failure
             }
             acknowledged(action)
@@ -1253,12 +1265,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     runtime.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh!!.taskRevision)
                     val next = paneSettle.saved(kept.session)
                     renewEditor(kept, fresh)
-                    editorMenu.saved(action.id)
+                    editorMenu.saved(action.id, owner?.afterSave)
                     next?.invoke()
                 } else if (!previewCompletion || editor?.session == owner?.session) {
                     val link = linkAfterSave(owner, editor, previewCompletion)
                     val next = paneSettle.saved(owner?.session)
-                    editorMenu.saved(action.id)
+                    editorMenu.saved(action.id, owner?.afterSave)
                     closeEditor(settle = false)
                     next?.invoke()
                     link?.let { target -> menu.whenIdle {

@@ -465,6 +465,7 @@ data class TaskEditor(
     val checklistAdd: String = "",
     val previewCompletionSeq: Long? = null,
     val followAfterSave: String? = null,
+    val afterSave: SavedAction? = null,
 ) {
     val id get() = model.id
     val readOnly get() = model.readOnly
@@ -535,7 +536,16 @@ data class TaskEditor(
 
     fun typed(field: String, text: String) = copy(inputs = inputs + (field to text))
 
-    fun savingThenOpening(link: JSONObject) = copy(followAfterSave = link.toString())
+    fun savingThenOpening(link: JSONObject) = copy(followAfterSave = link.toString(), afterSave = null)
+
+    fun savingThen(action: SavedAction) = copy(followAfterSave = null, afterSave = action)
+
+    val stepAfterSave get() = followAfterSave != null || afterSave != null
+
+    fun withoutStepAfterSave() = if (stepAfterSave) copy(followAfterSave = null, afterSave = null) else this
+
+    fun startingSave(owed: FailedAction?, next: FailedAction) =
+        if (owed == null || owed.requestId == next.requestId) this else withoutStepAfterSave()
 
 
     val checklistStructurePending get() = pending.any { queued ->
@@ -608,6 +618,8 @@ data class TaskEditor(
         .put("checklistFrom", checklistFrom ?: JSONObject.NULL)
         .put("checklistAdd", checklistAdd)
         .put("previewCompletionSeq", previewCompletionSeq ?: JSONObject.NULL)
+        .put("followAfterSave", followAfterSave ?: JSONObject.NULL)
+        .put("afterSave", afterSave?.let { JSONObject().put("kind", it.kind).put("title", it.title ?: JSONObject.NULL) } ?: JSONObject.NULL)
 
     companion object {
         fun open(model: EditorModel, moreOpen: Boolean) = TaskEditor(model, emptyMap(), moreOpen = moreOpen)
@@ -629,7 +641,9 @@ data class TaskEditor(
 
                 checklistFrom = saved.optString("checklistFrom").takeIf { saved.has("checklistFrom") && !saved.isNull("checklistFrom") },
                 checklistAdd = saved.optString("checklistAdd"),
-                previewCompletionSeq = saved.optLong("previewCompletionSeq").takeIf { saved.has("previewCompletionSeq") && !saved.isNull("previewCompletionSeq") })
+                previewCompletionSeq = saved.optLong("previewCompletionSeq").takeIf { saved.has("previewCompletionSeq") && !saved.isNull("previewCompletionSeq") },
+                followAfterSave = saved.optString("followAfterSave").takeIf { saved.has("followAfterSave") && !saved.isNull("followAfterSave") },
+                afterSave = saved.optJSONObject("afterSave")?.let { SavedAction(it.getString("kind"), if (it.isNull("title")) null else it.getString("title")) })
         }
     }
 }

@@ -15,7 +15,7 @@ class PaneSettleTest {
     private var saves = 0
     private val idle = ArrayDeque<() -> Unit>()
     private val events = mutableListOf<String>()
-    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it },
+    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, {},
         { goal, outcome -> events += "$goal $outcome" })
 
     private fun drain() { while (idle.isNotEmpty()) idle.removeFirst()() }

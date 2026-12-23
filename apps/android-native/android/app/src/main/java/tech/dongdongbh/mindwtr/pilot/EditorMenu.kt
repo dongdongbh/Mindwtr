@@ -80,6 +80,9 @@ internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((Stri
     whenIdle { readRevision { revision -> whenIdle { send(revision) } } }
 
 
+data class SavedAction(val kind: String, val title: String?)
+
+
 class EditorMenuModel(private val shell: InboxViewModel) {
 
     var open by mutableStateOf(false)
@@ -93,10 +96,6 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     var layoutHelp by mutableStateOf(false)
 
     private val expandedFrom = mutableMapOf<String, String?>()
-
-    private var afterSave: Triple<String, String, String?>? = null
-
-    val actsAfterSave: Boolean get() = afterSave != null
 
     internal fun choose(action: EditorMenuAction, context: Context) {
         open = false
@@ -164,7 +163,6 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         promoteTitle = null
         expand = false
         layoutHelp = false
-        afterSave = null
     }
 
 
@@ -172,8 +170,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     private fun afterSaving(editor: TaskEditor, kind: String, title: String?) {
         if (!editor.dirty && !shell.editsPending) return dispatch(editor.id, editor.model.taskRevision, kind, title)
-        afterSave = Triple(editor.id, kind, title)
-        shell.saveEditor()
+        shell.saveEditorThen(SavedAction(kind, title))
     }
 
     private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) {
@@ -183,18 +180,16 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     }
 
 
-    fun saved(id: String) {
-        val (owner, kind, title) = afterSave ?: return
-        afterSave = null
-        if (owner != id) return
+    fun saved(id: String, action: SavedAction?) {
+        if (action == null) return
         runSavedAction(shell.menu::whenIdle,
             readRevision = { use -> shell.perform { runtime ->
                 val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
                 shell.ui { use(revision) }
             } },
             send = { revision ->
-                Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=$kind")
-                dispatch(id, revision, kind, title)
+                Log.i(CoreHost.TAG, "Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action action=${action.kind}")
+                dispatch(id, revision, action.kind, action.title)
             })
     }
 
