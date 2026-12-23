@@ -250,9 +250,14 @@ export async function openMindwtrDb(options: DbOptions = {}) {
       db.prepare(`PRAGMA ${sql}`).run();
     }
   };
-  runPragma('journal_mode = WAL');
-  runPragma('foreign_keys = ON');
-  runPragma('busy_timeout = 5000');
+  try {
+    runPragma('journal_mode = WAL');
+    runPragma('foreign_keys = ON');
+    runPragma('busy_timeout = 5000');
+  } catch (error) {
+    closeDb(db);
+    throw error;
+  }
 
   return { db, path };
 }
