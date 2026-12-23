@@ -1902,7 +1902,6 @@
     "webdavPutJson",
     "webdavPutSyncDocument",
     "withAIRequestStopNotifications",
-    "withAttachmentSettingsPatch",
     "withCalendarProjectedLabel",
     "withRetry",
     "withSupportPromptShown",

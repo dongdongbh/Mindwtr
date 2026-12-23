@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppData, Attachment } from './types';
+import { holdRestoreUndoAttachments, resetRestoreUndoAttachmentHold, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
+import { runMobileAttachmentCleanup } from './mobile-attachment-cleanup';
+import { clearIdleSyncCycleSnapshot, runSharedSyncCycle } from './sync-run';
 import { createMobileAttachmentFiles } from './mobile-attachment-files';
 import { createMobileAttachmentCommon, type MobileAttachmentCommonHost } from './mobile-attachment-common';
 import { createMobileAttachmentAvailability } from './mobile-attachment-availability';
@@ -202,17 +205,15 @@ describe('shared CloudKit attachment sync', () => {
         expect(input.tasks[0].attachments?.[0].deletedAt).toBeUndefined();
     });
 
-    it('retains pending delete settings on failure and removes only confirmed CloudKit keys', async () => {
+    it.each([
+        { phase: 'prepare' as const },
+        { phase: 'post-merge' as const },
+        { phase: 'post-merge' as const, activationProbe: true },
+    ])('never deletes an iCloud file during the transfer pass (%o)', async (options) => {
         const f = setup(), input = document();
-        input.settings.attachments = { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:old-1' }, { cloudKey: 'other-backend/key' }] };
-        const before = structuredClone(input);
-        f.remove.mockRejectedValueOnce(new Error('Synthetic delete failure'));
-        await expect(f.sync(input)).rejects.toThrow('Synthetic delete failure');
-        expect(input).toEqual(before);
-        const result = await f.sync(input);
-        expect(f.remove).toHaveBeenLastCalledWith(['old-1'], { signal: undefined });
-        expect(result && result.settings.attachments?.pendingRemoteDeletes).toEqual([{ cloudKey: 'other-backend/key' }]);
-        expect(input).toEqual(before);
+        input.settings.attachments = { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:old-1' }] };
+        expect(await f.sync(input, undefined, options)).toBe(false);
+        expect(f.remove).not.toHaveBeenCalled();
     });
 
     it('cleans pre-install scratch and propagates fatal cancellation without recording reconciliation', async () => {
@@ -225,5 +226,144 @@ describe('shared CloudKit attachment sync', () => {
         await expect(f.sync(input, controller.signal)).rejects.toBe(cancelled);
         expect(f.install).not.toHaveBeenCalled(); expect(f.markReconciled).not.toHaveBeenCalled();
         expect(f.memory.read(f.fetchAsset.mock.calls[0][1])).toBeUndefined(); expect(input).toEqual(before);
+    });
+});
+
+describe('iCloud attachment deletes in a full sync', () => {
+    const LATER = '2026-10-30T13:00:00.000Z';
+    const SYNC_AT = '2026-10-30T14:00:00.000Z';
+    const stored = () => attachment({ cloudKey: 'cloudkit:attachment-1', fileHash: hash(LOCAL) });
+    const editedElsewhere = (): AppData => ({
+        ...document(stored()),
+        tasks: [{ ...document(stored()).tasks[0], title: 'Edited later', updatedAt: LATER, rev: 5, revBy: 'device-2' }],
+    });
+    const deletedForeverHere = (): AppData => {
+        const live = { ...document(stored()).tasks[0], rev: 1, revBy: 'device-1' };
+        return {
+            ...document(),
+            tasks: [{ ...live, deletedAt: NOW, purgedAt: NOW, rev: 3 }],
+            settings: settingsWithPurgedParentAttachmentDeletes({}, [live], [], new Set([live.id]), new Set()),
+        };
+    };
+    const turnedIntoProjectElsewhere = (): AppData => ({
+        ...document(),
+        tasks: [{ ...document(stored()).tasks[0], deletedAt: NOW, rev: 2, revBy: 'device-2' }],
+        projects: [{ id: 'project-1', title: 'Synthetic project', status: 'active', color: '#fff', order: 0, tagIds: [],
+            createdAt: NOW, updatedAt: LATER, rev: 1, revBy: 'device-2', attachments: [stored()] }],
+    });
+
+    const device = (local: AppData, remote: AppData) => {
+        const f = setup();
+        const disk = { data: structuredClone(local) };
+        const cloud = { data: structuredClone(remote) };
+        const events: string[] = [];
+        f.memory.put(TARGET, LOCAL);
+        f.remove.mockImplementation(async (names) => { events.push(`delete ${names.join()}`); });
+        const cleanup = { signal: new AbortController().signal, logSyncWarning: vi.fn() };
+        const run = async () => {
+            clearIdleSyncCycleSnapshot();
+            return runSharedSyncCycle({
+                options: { manual: true }, now: () => new Date(SYNC_AT),
+                storage: {
+                    readPersistedLocal: async () => structuredClone(disk.data),
+                    persistLocal: async (data) => { events.push('save'); disk.data = structuredClone(data); },
+                    persistSyncStatus: async () => {}, readFastSyncState: async () => null, writeFastSyncState: async () => {},
+                    injectExternalCalendars: async (data) => data, persistExternalCalendars: async () => {},
+                },
+                notifier: { setStep() {}, logInfo() {}, logWarning() {}, logWarningExtra() {}, sanitizeLogMessage: (message) => message,
+                    logSyncError: async () => null, logMergeSummary() {} },
+                store: { getLastDataChangeAt: () => 1, getInMemorySnapshot: () => structuredClone(disk.data),
+                    captureInMemorySnapshot: () => structuredClone(disk.data), flushPendingSave: async () => {}, setUiError() {},
+                    getSettings: () => disk.data.settings },
+                hooks: {
+                    setupCycle: async () => ({ kind: 'ready', backend: 'cloudkit', cloudProvider: 'selfhosted', fastSyncScope: null, locationScope: null,
+                        io: {
+                            readRemote: async () => structuredClone(cloud.data),
+                            writeRemote: async (data) => { cloud.data = structuredClone(data); return null; },
+                            readRemoteFingerprint: async () => null,
+                            syncAttachments: (data, helpers) => f.sync(data, undefined, { phase: helpers.phase, activationProbe: helpers.activationProbe }),
+                        } }),
+                    requestFollowUp() {}, formatErrorMessage: (error) => String(error),
+                    runAttachmentCleanup: async (data, context) => {
+                        const result = await runMobileAttachmentCleanup({
+                            appData: data, backend: 'cloudkit', webdavConfig: null, cloudConfig: null, cloudProvider: 'selfhosted', fetcher: fetch,
+                            signal: cleanup.signal, ensureLocalSnapshotFresh: () => context.ensureLocalSnapshotFresh(),
+                            deleteDropboxAttachment: async () => {}, isRemoteMissingError: () => false,
+                            logSyncInfo: () => {}, logSyncWarning: cleanup.logSyncWarning,
+                        }, { fs: f.memory.fs, deleteCloudKitAttachmentAssets: f.remove });
+                        return { data: result.appData, invalidateFastSyncState: result.shouldInvalidateFastSyncState };
+                    },
+                    finalizeErrorStatus: async () => {}, finalizeSuccess: async () => {},
+                },
+                policy: { preSyncAttachmentsBeforeFastCheck: false, enableReadCheckSkip: false, postMergeAttachmentErrorPolicy: 'warn',
+                    attachmentPhasesEnabled: true },
+            });
+        };
+        const pending = () => disk.data.settings.attachments?.pendingRemoteDeletes;
+        const cleanupIsDue = () => { disk.data.settings.attachments!.lastCleanupAt = undefined; };
+        return { ...f, disk, events, run, pending, cleanup, cleanupIsDue };
+    };
+
+    afterEach(() => resetRestoreUndoAttachmentHold());
+
+    it.each([
+        ['edited', editedElsewhere],
+        ['turned into a project', turnedIntoProjectElsewhere],
+    ])('keeps the file when the task deleted here was %s on another device', async (_name, remote) => {
+        const d = device(deletedForeverHere(), remote());
+        expect(await d.run()).toMatchObject({ success: true });
+        expect(d.remove).not.toHaveBeenCalled();
+        expect([...d.disk.data.tasks, ...d.disk.data.projects].some((owner) => !owner.deletedAt && owner.attachments?.length)).toBe(true);
+        expect(d.pending()).toBeUndefined();
+    });
+
+    it('deletes the file once, after the merged data is saved, when no row uses it', async () => {
+        const local = deletedForeverHere(), d = device(local, document(stored()));
+        await d.run();
+        expect(d.remove.mock.calls).toEqual([[['attachment-1'], expect.anything()]]);
+        expect(d.events.indexOf('save')).toBeGreaterThanOrEqual(0);
+        expect(d.events.indexOf('save')).toBeLessThan(d.events.indexOf('delete attachment-1'));
+        expect(d.pending()).toBeUndefined();
+        await d.run();
+        expect(d.remove).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits while an Undo still holds the file, then deletes it', async () => {
+        const d = device(deletedForeverHere(), document(stored()));
+        holdRestoreUndoAttachments({ localUris: new Set(), cloudKeys: new Set(['cloudkit:attachment-1']) });
+        await d.run();
+        expect(d.remove).not.toHaveBeenCalled();
+        expect(d.pending()).toMatchObject([{ cloudKey: 'cloudkit:attachment-1' }]);
+        resetRestoreUndoAttachmentHold();
+        d.cleanupIsDue();
+        await d.run();
+        expect(d.remove).toHaveBeenCalledTimes(1);
+        expect(d.pending()).toBeUndefined();
+    });
+
+    it('keeps a failed delete, counts the attempt and tries it again', async () => {
+        const local = document();
+        local.settings.attachments = { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:old-1' }, { cloudKey: 'attachments/other-backend.txt' }] };
+        const d = device(local, document());
+        d.remove.mockRejectedValueOnce(new Error('Synthetic delete failure'));
+        expect(await d.run()).toMatchObject({ success: true });
+        expect(d.pending()).toMatchObject([
+            { cloudKey: 'cloudkit:old-1', attempts: 1 }, { cloudKey: 'attachments/other-backend.txt', attempts: 0 },
+        ]);
+        expect(d.cleanup.logSyncWarning).toHaveBeenCalledTimes(1);
+        d.cleanupIsDue();
+        await d.run();
+        expect(d.remove).toHaveBeenCalledTimes(2);
+        expect(d.pending()).toMatchObject([{ cloudKey: 'attachments/other-backend.txt', attempts: 0 }]);
+    });
+
+    it('does not count a cancelled delete as a failed attempt', async () => {
+        const local = document();
+        local.settings.attachments = { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:old-1' }] };
+        const d = device(local, document()), controller = new AbortController();
+        d.cleanup.signal = controller.signal;
+        d.remove.mockImplementation(async () => { controller.abort(); throw new Error('Synthetic cancelled'); });
+        await d.run();
+        expect(d.pending()).toEqual([{ cloudKey: 'cloudkit:old-1' }]);
     });
 });

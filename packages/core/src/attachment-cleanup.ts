@@ -178,6 +178,7 @@ export type AttachmentCleanupLifecycleOptions = {
 
 
     shouldRetainRemoteAttachment?: (target: AttachmentCleanupRemoteTarget) => boolean;
+    canDeleteRemoteAttachment?: (target: AttachmentCleanupRemoteTarget) => boolean;
     now?: () => string;
     maxAttachmentTargets?: number;
     beforeEachAttachment?: () => void | Promise<void>;
@@ -465,8 +466,13 @@ export async function runAttachmentCleanupLifecycle(
     const liveResourceReferences = findLiveAttachmentResourceReferences(options.appData);
     const remoteCleanupTargets = new Map<string, AttachmentCleanupRemoteTarget>();
     const heldPendingRemoteDeletes: PendingRemoteAttachmentDelete[] = [];
+    let liveRemoteFilesKept = 0;
+    let remoteFilesDeleted = 0;
     for (const pending of previousPendingByCloudKey.values()) {
-        if (isAttachmentCloudResourceReferenced(pending, liveResourceReferences)) continue;
+        if (isAttachmentCloudResourceReferenced(pending, liveResourceReferences)) {
+            liveRemoteFilesKept += 1;
+            continue;
+        }
         if (held && isAttachmentCloudResourceReferenced(pending, held)) {
             heldPendingRemoteDeletes.push(pending);
             continue;
@@ -569,13 +575,18 @@ export async function runAttachmentCleanupLifecycle(
     let processedRemoteTargetCount = 0;
     for (const target of remoteCleanupTargets.values()) {
         const previous = previousPendingByCloudKey.get(target.cloudKey);
+        const keepPending = () => nextPendingRemoteDeletesByCloudKey.set(target.cloudKey, {
+            cloudKey: target.cloudKey,
+            title: target.title,
+            attempts: previous?.attempts ?? 0,
+            lastErrorAt: previous?.lastErrorAt,
+        });
+        if (options.canDeleteRemoteAttachment?.(target) === false) {
+            keepPending();
+            continue;
+        }
         if (processedRemoteTargetCount >= maxAttachmentTargets) {
-            nextPendingRemoteDeletesByCloudKey.set(target.cloudKey, {
-                cloudKey: target.cloudKey,
-                title: target.title,
-                attempts: previous?.attempts ?? 0,
-                lastErrorAt: previous?.lastErrorAt,
-            });
+            keepPending();
             continue;
         }
         processedRemoteTargetCount += 1;
@@ -586,18 +597,14 @@ export async function runAttachmentCleanupLifecycle(
             continue;
         }
         if (!deleteRemoteAttachment) {
-            nextPendingRemoteDeletesByCloudKey.set(target.cloudKey, {
-                cloudKey: target.cloudKey,
-                title: target.title,
-                attempts: previous?.attempts ?? 0,
-                lastErrorAt: previous?.lastErrorAt,
-            });
+            keepPending();
             continue;
         }
 
         await options.beforeEachRemoteDelete?.();
         try {
             await deleteRemoteAttachment(target);
+            remoteFilesDeleted += 1;
             clearedCloudKeys.add(target.cloudKey);
         } catch (error) {
 
@@ -616,6 +623,15 @@ export async function runAttachmentCleanupLifecycle(
                 lastErrorAt: lastCleanupAt,
             });
         }
+    }
+
+    if (liveRemoteFilesKept > 0 || remoteFilesDeleted > 0) {
+        try {
+            logInfo('Attachment cleanup settled remote files after the merge', {
+                scope: 'attachments', force: true,
+                context: { releaseCheck: 'v1.4.1/attachment-remote-delete-after-merge', deleted: remoteFilesDeleted, keptLive: liveRemoteFilesKept },
+            });
+        } catch { }
     }
 
     if (reachedBatchLimit && Number.isFinite(maxAttachmentTargets)) {

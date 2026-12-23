@@ -3264,6 +3264,24 @@ describe('SyncService testability hooks', () => {
         expect(cleanupError).toEqual(new Error('stop after queue proof'));
     });
 
+    it('runs manual cleanup for iCloud as a full sync, so no iCloud file goes before the merge', async () => {
+        __syncServiceTestUtils.setDependenciesForTests({
+            isTauriRuntime: () => true,
+            invoke: vi.fn(async (command: string) => {
+                if (command === 'get_sync_backend') return 'cloudkit';
+                throw new Error(`unexpected command: ${command}`);
+            }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+        });
+        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+
+        try {
+            await SyncService.cleanupAttachmentsNow();
+            expect(performSync).toHaveBeenCalledWith({ manual: true, ignorePendingRemoteWriteBackoff: true });
+        } finally {
+            performSync.mockRestore();
+        }
+    });
+
     it('holds the store write gate through manual cleanup\'s save and publication, then refreshes after it', async () => {
         const events: string[] = [];
         const data = { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} } satisfies AppData;

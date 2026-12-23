@@ -332,7 +332,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'itemsAtTop', 'desktopWindow', 'desktopPointer',
     'writer',
     'rule', 'monthCount',
-    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved',
+    'typedActions', 'checklistActions', 'projectDatesSet', 'projectAttachments', 'conversion', 'keptRows', 'keptRemoved', 'deleted', 'keptLive',
     'hashed',
     'errorName',
     'interface', 'pathStatus', 'expensive', 'constrained', 'reused', 'privateAddress', 'suppressed', 'queuedMs',

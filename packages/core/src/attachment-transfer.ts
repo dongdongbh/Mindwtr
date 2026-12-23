@@ -346,15 +346,6 @@ export const applyAttachmentPatches = (
 };
 
 
-export const withAttachmentSettingsPatch = (
-    appData: AppData,
-    attachmentSettings: AttachmentSettings | undefined,
-): AppData => (
-    attachmentSettings === undefined
-        ? appData
-        : { ...appData, settings: { ...appData.settings, attachments: attachmentSettings } }
-);
-
 const defaultResolveLocalPath = (uri: string): string => {
     if (!/^file:\/\//i.test(uri)) return uri;
     try {

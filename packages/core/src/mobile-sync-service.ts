@@ -287,6 +287,7 @@ export type MobileSyncAttachmentCleanupOptions = {
   cloudConfig: MobileCloudSyncConfig | null;
   cloudProvider: CloudProvider;
   fetcher: typeof fetch;
+  signal?: AbortSignal;
   ensureLocalSnapshotFresh: () => void;
   assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
   deleteDropboxAttachment: (cloudKey: string, ensureBeforeProviderDelete: () => void) => Promise<void>;
@@ -1892,6 +1893,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             cloudConfig: this.cloudConfig,
             cloudProvider: this.cloudProvider,
             fetcher: this.fetchWithAbort,
+            signal: this.requestAbortController.signal,
             ensureLocalSnapshotFresh: () => context.ensureLocalSnapshotFresh(),
             assertRemoteMutationFenceHeld: context.assertRemoteMutationFenceHeld,
             deleteDropboxAttachment: (cloudKey, ensureBeforeProviderDelete) =>

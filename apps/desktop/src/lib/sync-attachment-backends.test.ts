@@ -2929,7 +2929,7 @@ describe('desktop sync attachment backends', () => {
         });
     });
 
-    it('uploads local attachments to CloudKit and flushes CloudKit pending deletes', async () => {
+    it('uploads local attachments to CloudKit and leaves pending deletes to the cleanup step', async () => {
         const bytes = new Uint8Array([1, 2, 3]);
         const logSyncWarning = vi.fn();
         const appData: AppData = {
@@ -2958,14 +2958,7 @@ describe('desktop sync attachment backends', () => {
             projects: [],
             sections: [],
             areas: [],
-            settings: {
-                attachments: {
-                    pendingRemoteDeletes: [
-                        { cloudKey: 'cloudkit:old-attachment' },
-                        { cloudKey: 'attachments/legacy-file.jpg' },
-                    ],
-                },
-            },
+            settings: { attachments: { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:old-attachment' }] } },
         };
         const deps: AttachmentBackendDeps = {
             getTauriFetch: vi.fn(),
@@ -2980,7 +2973,6 @@ describe('desktop sync attachment backends', () => {
         fsMocks.mkdir.mockResolvedValue(undefined);
         fsMocks.exists.mockResolvedValue(true);
         fsMocks.readFile.mockResolvedValue(bytes);
-        cloudKitMocks.deleteCloudKitAttachmentAssets.mockResolvedValue(undefined);
         cloudKitMocks.saveCloudKitAttachmentAsset.mockResolvedValue({
             recordName: 'attachment-1',
             attachmentId: 'attachment-1',
@@ -2994,7 +2986,7 @@ describe('desktop sync attachment backends', () => {
         const result = expectFoldedData(await syncCloudKitAttachments(appData, deps));
 
         const attachment = result.tasks[0].attachments?.[0];
-        expect(cloudKitMocks.deleteCloudKitAttachmentAssets).toHaveBeenCalledWith(['old-attachment']);
+        expect(cloudKitMocks.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
         expect(cloudKitMocks.saveCloudKitAttachmentAsset).toHaveBeenCalledWith(
             'attachment-1',
             expect.stringMatching(/^\/app-data\/mindwtr\/attachments\/\.upload-attachment-1-/),
@@ -3013,11 +3005,7 @@ describe('desktop sync attachment backends', () => {
         expect(attachment?.cloudKey).toBe('cloudkit:attachment-1');
         expect(attachment?.localStatus).toBe('available');
         expect(attachment?.size).toBe(3);
-        expect(result.settings.attachments?.pendingRemoteDeletes).toEqual([
-            { cloudKey: 'attachments/legacy-file.jpg' },
-        ]);
-
-        expect(appData.settings.attachments?.pendingRemoteDeletes).toHaveLength(2);
+        expect(result.settings).toBe(appData.settings);
         expect(appData.tasks[0].attachments?.[0]?.cloudKey).toBeUndefined();
         expect(logSyncWarning).not.toHaveBeenCalled();
     });
@@ -3048,8 +3036,7 @@ describe('desktop sync attachment backends', () => {
             fsMocks.stat.mockResolvedValue({ mtime: new Date(1000), size: 3 });
             syncFsMocks.exists.mockResolvedValue(false);
             coreMocks.webdavFileExists.mockResolvedValue(false);
-            cloudKitMocks.deleteCloudKitAttachmentAssets.mockResolvedValue(undefined);
-            cloudKitMocks.saveCloudKitAttachmentAsset.mockResolvedValue({
+                cloudKitMocks.saveCloudKitAttachmentAsset.mockResolvedValue({
                 recordName: 'attachment-1',
                 attachmentId: 'attachment-1',
                 ownerType: 'task',
@@ -3113,13 +3100,13 @@ describe('desktop sync attachment backends', () => {
             expect(appData.tasks[0].attachments?.[0]?.cloudKey).toBeUndefined();
         });
 
-        it('cloudkit, including the pending-remote-delete flush', async () => {
+        it('cloudkit, without touching pending remote deletes', async () => {
             const appData = frozenData();
             const result = expectFoldedData(await syncCloudKitAttachments(appData, frozenDeps(), postMergeHelpers()));
             expect(result.tasks[0].attachments?.[0]?.cloudKey).toBe('cloudkit:attachment-1');
-            expect(result.settings.attachments?.pendingRemoteDeletes).toEqual([]);
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
+            expect(result.settings).toBe(appData.settings);
             expect(appData.tasks[0].attachments?.[0]?.cloudKey).toBeUndefined();
-            expect(appData.settings.attachments?.pendingRemoteDeletes).toHaveLength(1);
         });
     });
 

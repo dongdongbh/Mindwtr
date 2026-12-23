@@ -1,5 +1,5 @@
-import type { AppData, Attachment, AttachmentSettings } from './types';
-import { applyAttachmentPatches, collectAttachmentsById as collectAttachments, reportProgress, withAttachmentSettingsPatch } from './attachment-transfer';
+import type { AppData, Attachment } from './types';
+import { applyAttachmentPatches, collectAttachmentsById as collectAttachments, reportProgress } from './attachment-transfer';
 import { buildCloudKitAttachmentKey, parseCloudKitAttachmentKey } from './cloudkit-attachments';
 import { markAttachmentUnrecoverable, validateAttachmentForUpload } from './attachment-validation';
 import { extractExtension } from './attachment-paths';
@@ -39,7 +39,7 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
         statAttachmentFile, writeBytesSafely, getWebdavDownloadBackoff, setWebdavDownloadBackoff, clearWebdavDownloadBackoff } = files;
     const { createAttachmentDownloadStagePath, deleteAttachmentDownloadStageBestEffort, installStagedAttachmentDownload,
         migrateAttachmentsLocallyBeforeSync, runMobileAttachmentLifecycle } = common;
-    const { deleteAttachmentAssets: deleteCloudKitAttachmentAssets, fetchAttachmentAsset: fetchCloudKitAttachmentAsset,
+    const { fetchAttachmentAsset: fetchCloudKitAttachmentAsset,
         isAttachmentNotFoundError: isCloudKitAttachmentNotFoundError, saveAttachmentAsset: saveCloudKitAttachmentAsset } = cloudKit;
 
     type AttachmentOwner = {
@@ -115,30 +115,6 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
         if (Number.isFinite(metadata.size ?? NaN)) attachment.size = metadata.size;
     };
 
-    const flushPendingCloudKitDeletes = async (
-        appData: AppData,
-        signal?: AbortSignal,
-    ): Promise<AttachmentSettings | undefined> => {
-        const pendingDeletes = appData.settings.attachments?.pendingRemoteDeletes ?? [];
-        const recordNames: string[] = [];
-        const remaining = [];
-
-        for (const pending of pendingDeletes) {
-            const recordName = parseCloudKitAttachmentKey(pending.cloudKey);
-            if (recordName) recordNames.push(recordName);
-            else remaining.push(pending);
-        }
-
-        if (recordNames.length === 0) return undefined;
-        assertAttachmentSyncNotAborted(signal);
-        await deleteCloudKitAttachmentAssets(recordNames, { signal });
-
-        return {
-            ...(appData.settings.attachments ?? {}),
-            pendingRemoteDeletes: remaining.length > 0 ? remaining : undefined,
-        };
-    };
-
     const syncCloudKitAttachments = async (
         appData: AppData,
         signal?: AbortSignal,
@@ -148,14 +124,13 @@ export const createMobileCloudKitAttachmentSync = ({ files, common, cloudKit }: 
         const attachmentsDir = await getAttachmentsDir();
         if (!attachmentsDir) return false;
 
-        const settingsPatch = await flushPendingCloudKitDeletes(appData, signal);
         const fold = (patches: Map<string, Attachment>): AppData | false => {
-            const next = withAttachmentSettingsPatch(applyAttachmentPatches(appData, patches), settingsPatch);
+            const next = applyAttachmentPatches(appData, patches);
             return next !== appData ? next : false;
         };
 
         const attachmentsById = collectAttachments(appData);
-        if (attachmentsById.size === 0) return fold(new Map());
+        if (attachmentsById.size === 0) return false;
         const allPatches = await migrateAttachmentsLocallyBeforeSync(
             attachmentsById, signal, undefined, undefined, options.activationProbe,
         );

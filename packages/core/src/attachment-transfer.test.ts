@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AppData, Attachment, AttachmentSettings, Project, Task } from './types';
+import type { AppData, Attachment, Project, Task } from './types';
 import {
     AttachmentUploadTooLargeError,
     AttachmentUploadSizeUnavailableError,
@@ -11,7 +11,6 @@ import {
     resetUnhashableAttachmentStatsForTests,
     runAttachmentTransferLifecycle,
     validateAttachmentHash,
-    withAttachmentSettingsPatch,
     type AttachmentTransferLifecycleOptions,
 } from './attachment-transfer';
 import { setSha256HexProvider } from './attachment-hash';
@@ -1581,30 +1580,6 @@ describe('applyAttachmentPatches', () => {
 
         expect(next.tasks[0].rev).toBe(7);
         expect(next.tasks[0].updatedAt).toBe('2026-01-01T00:00:00.000Z');
-    });
-});
-
-describe('withAttachmentSettingsPatch', () => {
-    it('returns the input document unchanged for an undefined patch', () => {
-        const data = makeData({ settings: { attachments: { pendingRemoteDeletes: [] } } });
-        expect(withAttachmentSettingsPatch(data, undefined)).toBe(data);
-    });
-
-    it('swaps in the next attachment settings without touching the input', () => {
-        const data = makeData({
-            settings: {
-                theme: 'dark',
-                attachments: { pendingRemoteDeletes: [{ cloudKey: 'attachments/a.txt', attempts: 1 }] },
-            } as AppData['settings'],
-        });
-        const nextSettings: AttachmentSettings = { pendingRemoteDeletes: [] };
-
-        const next = withAttachmentSettingsPatch(data, nextSettings);
-
-        expect(next).not.toBe(data);
-        expect(next.settings.attachments).toBe(nextSettings);
-        expect((next.settings as { theme?: string }).theme).toBe('dark');
-        expect(data.settings.attachments?.pendingRemoteDeletes).toHaveLength(1);
     });
 });
 

@@ -3287,7 +3287,7 @@ export class SyncService {
         if (!isTauriRuntimeEnv()) return;
         const backend = await SyncService.getSyncBackend();
         const cloudProvider = backend === 'cloud' ? await SyncService.getCloudProvider() : null;
-        if (backend === 'webdav' || (backend === 'cloud' && cloudProvider === 'dropbox')) {
+        if (backend === 'webdav' || backend === 'cloudkit' || (backend === 'cloud' && cloudProvider === 'dropbox')) {
 
 
             const result = await SyncService.performSync({

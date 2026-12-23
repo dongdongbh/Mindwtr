@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type AppData } from '@mindwtr/core';
+import { holdRestoreUndoAttachments, resetRestoreUndoAttachmentHold, type AppData } from '@mindwtr/core';
 
 import {
     cleanupAttachmentTempFiles,
@@ -17,6 +17,11 @@ const fsMocks = vi.hoisted(() => ({
 const invokeNative = vi.hoisted(() => vi.fn());
 const appLog = vi.hoisted(() => ({ logInfo: vi.fn(), logWarn: vi.fn() }));
 
+const cloudKitMocks = vi.hoisted(() => ({
+    deleteCloudKitAttachmentAssets: vi.fn(),
+    isCloudKitAvailable: vi.fn(() => true),
+}));
+
 const coreMocks = vi.hoisted(() => ({
     webdavDeleteFile: vi.fn(),
     webdavDeleteFileVersioned: vi.fn(),
@@ -33,6 +38,7 @@ vi.mock('@mindwtr/core', async (importOriginal) => ({
 vi.mock('@tauri-apps/plugin-fs', () => fsMocks);
 vi.mock('./tauri-invoke', () => ({ invokeNative }));
 vi.mock('./app-log', () => appLog);
+vi.mock('./cloudkit-sync', () => cloudKitMocks);
 vi.mock('./managed-paths', () => ({
     getManagedDataDir: async () => '/new-profile',
     getManagedPath: async (...segments: string[]) => ['/new-profile', ...segments].join('/'),
@@ -272,6 +278,87 @@ describe('desktop attachment cleanup freshness', () => {
         expect(coreMocks.webdavDeleteFileVersioned).toHaveBeenCalledTimes(1);
         expect(result.appData.tasks[0]?.attachments?.[0]?.cloudKey).toBeUndefined();
         expect(result.shouldInvalidateFastSyncState).toBe(true);
+    });
+
+    describe('iCloud files', () => {
+        const at = '2026-10-30T12:00:00.000Z';
+        const file = () => ({
+            id: 'attachment-1', kind: 'file' as const, title: 'kept.pdf', uri: '', cloudKey: 'cloudkit:attachment-1', createdAt: at, updatedAt: at,
+        });
+        const task = (patch: Partial<AppData['tasks'][number]> = {}): AppData['tasks'][number] => ({
+            id: 'task-1', title: 'Task', status: 'next', tags: [], contexts: [], createdAt: at, updatedAt: at, attachments: [file()], ...patch,
+        });
+        const pendingDelete = (patch: Partial<AppData> = {}): AppData => ({
+            ...buildData(),
+            settings: { attachments: { pendingRemoteDeletes: [{ cloudKey: 'cloudkit:attachment-1' }] } },
+            ...patch,
+        });
+        const cleanup = (data: AppData, deps = buildDeps()) => (
+            cleanupOrphanedAttachments(data, 'cloudkit', deps, { ensureLocalSnapshotFresh: vi.fn() })
+        );
+
+        beforeEach(() => {
+            fsMocks.readDir.mockResolvedValue([]);
+            cloudKitMocks.isCloudKitAvailable.mockReturnValue(true);
+            cloudKitMocks.deleteCloudKitAttachmentAssets.mockReset().mockResolvedValue(undefined);
+        });
+        afterEach(() => resetRestoreUndoAttachmentHold());
+
+        it.each([
+            ['a task that another device edited', pendingDelete({ tasks: [task()] })],
+            ['a project that another device made from the task', pendingDelete({
+                tasks: [task({ deletedAt: at, purgedAt: at, attachments: undefined })],
+                projects: [{ id: 'project-1', title: 'Project', status: 'active', color: '#fff', order: 0, tagIds: [], createdAt: at, updatedAt: at, attachments: [file()] }],
+            })],
+        ])('keeps the file that %s still uses', async (_name, data) => {
+            const result = await cleanup(data);
+
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
+            expect(result.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+        });
+
+        it('deletes an unused file once and leaves the pending delete of another backend alone', async () => {
+            const data = pendingDelete({ settings: { attachments: { pendingRemoteDeletes: [
+                { cloudKey: 'attachments/other-backend.pdf' }, { cloudKey: 'cloudkit:attachment-1' },
+            ] } } });
+
+            const first = await cleanup(data);
+            await cleanup(first.appData);
+
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets.mock.calls).toEqual([[['attachment-1']]]);
+            expect(first.appData.settings.attachments?.pendingRemoteDeletes).toMatchObject([
+                { cloudKey: 'attachments/other-backend.pdf', attempts: 0 },
+            ]);
+        });
+
+        it('waits while an Undo still holds the file', async () => {
+            holdRestoreUndoAttachments({ localUris: new Set(), cloudKeys: new Set(['cloudkit:attachment-1']) });
+            const held = await cleanup(pendingDelete());
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
+
+            resetRestoreUndoAttachmentHold();
+            await cleanup(held.appData);
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps a failed delete, counts the attempt and tries it again', async () => {
+            cloudKitMocks.deleteCloudKitAttachmentAssets.mockRejectedValueOnce(new Error('Synthetic delete failure'));
+            const failed = await cleanup(pendingDelete());
+            expect(failed.appData.settings.attachments?.pendingRemoteDeletes).toMatchObject([
+                { cloudKey: 'cloudkit:attachment-1', attempts: 1 },
+            ]);
+
+            const retried = await cleanup(failed.appData);
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).toHaveBeenCalledTimes(2);
+            expect(retried.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+        });
+
+        it('keeps the pending delete when iCloud is unavailable', async () => {
+            cloudKitMocks.isCloudKitAvailable.mockReturnValue(false);
+            const result = await cleanup(pendingDelete());
+            expect(cloudKitMocks.deleteCloudKitAttachmentAssets).not.toHaveBeenCalled();
+            expect(result.appData.settings.attachments?.pendingRemoteDeletes).toMatchObject([{ cloudKey: 'cloudkit:attachment-1', attempts: 0 }]);
+        });
     });
 
     it('names the error class and sanitized message when a remote delete fails', async () => {
