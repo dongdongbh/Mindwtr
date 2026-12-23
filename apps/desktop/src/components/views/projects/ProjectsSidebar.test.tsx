@@ -479,8 +479,8 @@ describe('ProjectsSidebar', () => {
     it('expands project tasks individually and together in project order', () => {
         const tasks = {
             a: [
-                { ...buildTask('two', 'Second', 'next', 'a'), projectOrder: 2 },
-                { ...buildTask('one', 'First', 'next', 'a'), projectOrder: 1 },
+                { ...buildTask('a-later', 'Second', 'next', 'a'), order: 2 },
+                { ...buildTask('b-earlier', 'First', 'next', 'a'), order: 1 },
             ],
             b: [buildTask('three', 'Waiting', 'waiting', 'b')],
         };
@@ -496,6 +496,26 @@ describe('ProjectsSidebar', () => {
         fireEvent.click(screen.getByText('Collapse all'));
         expect(screen.queryByText('First')).toBeNull();
         expect(screen.queryByText('Waiting')).toBeNull();
+    });
+
+    it.each([
+        ['manual order', undefined, ['Plan 1', 'Plan 2', 'Pack 1', 'Pack 2', 'Loose']],
+        ['the saved due date sort', 'due', ['Plan 2', 'Plan 1', 'Pack 2', 'Pack 1', 'Loose']],
+    ] as const)('lists tasks by section with %s', (_name, taskSortBy, expected) => {
+        const section = (id: string, order: number) => ({ id, title: id, projectId: 'a', order, createdAt: now, updatedAt: now });
+        useTaskStore.setState({ _allSections: [section('pack', 1), section('plan', 0)] });
+        const tasks = { a: [
+            { ...buildTask('1', 'Loose', 'next', 'a'), order: 0 },
+            { ...buildTask('2', 'Plan 1', 'next', 'a'), order: 1, sectionId: 'plan' },
+            { ...buildTask('3', 'Pack 1', 'next', 'a'), order: 2, sectionId: 'pack' },
+            { ...buildTask('4', 'Plan 2', 'next', 'a'), order: 3, sectionId: 'plan', dueDate: '2026-09-02' },
+            { ...buildTask('5', 'Pack 2', 'next', 'a'), order: 4, sectionId: 'pack', dueDate: '2026-09-03' },
+        ] };
+        renderSidebarWithSpy(vi.fn(), [{ ...buildProject('a', 'Alpha', 0), taskSortBy }],
+            buildProjectTaskSummaryById(tasks), vi.fn(), {}, new Map(Object.entries(tasks)));
+        fireEvent.click(screen.getByRole('button', { name: 'Alpha (5)' }));
+        expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(expected);
+        useTaskStore.setState({ _allSections: [] });
     });
 
     it('opens a listed task in its project (#1116)', () => {

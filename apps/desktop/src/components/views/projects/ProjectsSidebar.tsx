@@ -6,7 +6,7 @@ import { isImeComposing } from '../../../lib/ime';
 import { FocusStarIcon } from '../../FocusStarIcon';
 import { SortableProjectRow } from './SortableRows';
 import { LIST_END_GAP } from '../list/list-toolbar';
-import { compareTasksByProjectOrder, isTaskActionable, type Task, einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
+import { getOpenTasksInProjectPageOrder, type Task, einkSafeColor, formatI18nTemplate, useTaskStore, isFocusedProjectMissingNextAction, tFallback, type Area, type Project, type ProjectTaskSummary } from '@mindwtr/core';
 import { queueKeyboardMove, type KeyboardMove, type ReorderDirection } from '../../../lib/keyboard-reorder';
 import { ProjectAreaDropZone } from './project-area-dnd';
 import { useMenuKeyboard } from '../../../hooks/use-menu-keyboard';
@@ -166,8 +166,17 @@ export function ProjectsSidebar({
     onToggleCollapsed,
     onMoveProject,
 }: ProjectsSidebarProps) {
-    const theme = useTaskStore((state) => state.settings.theme);
+    const settings = useTaskStore((state) => state.settings);
+    const theme = settings.theme;
+    const sectionsById = useTaskStore((state) => state._sectionsById);
     const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+    const listedTasksByProjectId = useMemo(() => new Map(
+        groupedActiveProjects.flatMap(([, areaProjects]) => areaProjects)
+            .filter((project) => expanded.has(project.id))
+            .map((project) => [project.id, getOpenTasksInProjectPageOrder({
+                project, projectTasks: tasksByProjectId?.get(project.id) ?? [], sectionsById, settings,
+            })]),
+    ), [expanded, groupedActiveProjects, sectionsById, settings, tasksByProjectId]);
     const expandable = useMemo(() => groupedActiveProjects.flatMap(([, projects]) =>
         projects.filter(({ id }) => projectTaskSummaryById.get(id)?.activeTaskCount).map(({ id }) => id)
     ), [groupedActiveProjects, projectTaskSummaryById]);
@@ -790,8 +799,7 @@ export function ProjectsSidebar({
                                                             </div>
                                                             {expanded.has(project.id) && tasksByProjectId && (
                                                                 <ul className="space-y-1 pb-2 pl-12 pr-2 text-xs text-muted-foreground">
-                                                                    {tasksByProjectId.get(project.id)?.filter(isTaskActionable)
-                                                                        .sort(compareTasksByProjectOrder).map((task) => (
+                                                                    {listedTasksByProjectId.get(project.id)?.map((task) => (
                                                                             <li key={task.id}>
                                                                                 <button type="button" data-project-selection-ignore="true"
                                                                                     className="w-full break-words rounded px-1 text-left hover:bg-muted hover:text-foreground"
