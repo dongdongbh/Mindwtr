@@ -550,7 +550,7 @@ struct TaskViewSheet: View {
             if !readOnly && (model.taskAttachmentState == .none || model.taskAttachmentState == .active) {
                 Button(strings.text("common.save")) {
                     endEditingBeforeAction()
-                    Task { await model.saveTask() }
+                    Task { await model.saveTaskAndClose() }
                 }
                 .disabled(operationFrozen || readOnly || model.taskPersonCreateNeedsReview)
                 .keyboardShortcut(.defaultAction)

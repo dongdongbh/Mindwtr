@@ -591,6 +591,27 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeTryAgainAfterCloseAndSaveClosesTheTask() throws {
+        let app = try largeApp(largeSeed, fail: 3)
+        let title = app.textFields["task-editor-title"], failure = app.staticTexts["task-view-error"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " closed")
+        app.buttons["task-view-close"].tap()
+        largeWait(app.buttons["task-editor-save-close"].firstMatch)
+        app.buttons["task-editor-save-close"].firstMatch.tap()
+        largeWait(failure, 30)
+        for _ in 1...4 where failure.exists {
+            app.buttons["Try again"].firstMatch.tap()
+            _ = failure.waitForNonExistence(timeout: 5)
+        }
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(title.exists)
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 closed")
+        app.terminate()
+    }
+
     func testLargeAScreenChangeDuringASaveRunsAfterTheListAction() throws {
         let app = try largeApp(largeSeed, extra: ["--native-save-busy-hold"])
         let title = app.textFields["task-editor-title"], focus = app.buttons["tab-focus"], inbox = app.buttons["tab-inbox"]

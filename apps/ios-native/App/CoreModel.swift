@@ -2316,6 +2316,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var taskHidesList = false
     private(set) var taskPresentationID = 0
     private(set) var taskSettling = false
+    @ObservationIgnored private var saveClosesTask = false
     @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, action: SettledAction)?
     @ObservationIgnored private var leavingGuidedFlow = false
     @ObservationIgnored private var taskReopenOwed: (id: String, surface: Surface, moreFields: Bool)?
@@ -2375,14 +2376,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return true
     }
 
+    func saveTaskAndClose() async {
+        saveClosesTask = true
+        await saveTask()
+    }
+
     func saveOpenTask() async {
+        saveClosesTask = false
         if !taskHidesList, heldForOpenTask({ _ in }) { return }
         guard taskCoversList || taskHidesList else { return }
         await saveTask()
     }
 
     private func dismissRetriedTask() {
-        let kept = taskPresented && !taskCoversList && !taskHidesList ? (viewedTaskID, selectedSurface, taskMoreFieldsOpen) : nil
+        let kept = !saveClosesTask && taskPresented && !taskCoversList && !taskHidesList ? (viewedTaskID, selectedSurface, taskMoreFieldsOpen) : nil
         dismissTask()
         taskReopenOwed = kept
     }
@@ -41182,6 +41189,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             dismissTask(refreshCaller: false, resumeProcessing: false)
         }
         taskReopenOwed = nil
+        saveClosesTask = false
         taskRereadOwed = false
         taskLoadedDraft = [:]
         cancelTaskPromotion()
