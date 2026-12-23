@@ -848,8 +848,13 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             _ = try await host.call(method, argumentsJSON: arguments)
             XCTAssertLessThan(Date().timeIntervalSince(started), 0.2, "\(method) must not wait for the stalled sync")
         }
-        _ = try await host.calendarPush(.start)
-        XCTAssertFalse(syncFinished.isSet, "Interleaved calendar push startup must not cancel the stalled sync's HTTP request")
+        do {
+            _ = try await host.calendarPush(.start)
+            XCTFail("Calendar push startup must wait for the stalled sync")
+        } catch {
+            XCTAssertEqual((error as? CoreHostRejection)?.message, "NOT_READY: Sync is busy (invoking)")
+        }
+        XCTAssertFalse(syncFinished.isSet, "A refused calendar push startup must not cancel the stalled sync's HTTP request")
         let missingProject = try json(["projectId": UUID().uuidString.lowercased(), "offset": 0, "limit": 50, "showCompleted": false, "completedCollapsed": true])
         _ = try? await host.call("menuRead", argumentsJSON: json(["projectDetailView", missingProject]))
         let afterFailure = Date()
@@ -880,6 +885,57 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertEqual(pulled["success"] as? Bool, true)
         let remoteData = String(decoding: try XCTUnwrap(remote.bytes("/sync/data.json")), as: UTF8.self)
         XCTAssertTrue(remoteData.contains(title), "The next sync uploads the write")
+        await host.close()
+    }
+
+    private func slowCalendarPushStartBundle() throws -> URL {
+        let suffix = """
+        ;(() => {
+            const start = MindwtrHost.iosCalendarPushStart, poll = MindwtrHost.poll, tickets = new Map();
+            let next = 1000000000;
+            MindwtrHost.iosCalendarPushStart = function () {
+                const id = String(++next);
+                setTimeout(() => { tickets.set(id, start.call(MindwtrHost)); }, 1500);
+                return id;
+            };
+            MindwtrHost.poll = function (id) {
+                if (Number(id) <= 1000000000) return poll.call(MindwtrHost, id);
+                const ticket = tickets.get(id);
+                return ticket === undefined ? null : poll.call(MindwtrHost, ticket);
+            };
+        })();
+        """
+        let selected = root.appendingPathComponent("slow-calendar-push-start-" + UUID().uuidString.lowercased() + ".js")
+        try (String(contentsOf: bundle, encoding: .utf8) + "\n" + suffix).write(to: selected, atomically: true, encoding: .utf8)
+        return selected
+    }
+
+    func testSlowCalendarPushStartDuringASyncLeavesTheSyncRequestsAdmitted() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core(selectedBundle: try slowCalendarPushStartBundle())
+        _ = try await host.start()
+        let statusBefore = try manifestObject()["@mindwtr_local_sync_status_v1"] as? String
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncStored", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The stored cycle must reach the network")
+        let push = Task { try await host.calendarPush(.start) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        gate.release.signal()
+        do {
+            _ = try await push.value
+            XCTFail("Calendar push startup must wait for the running sync")
+        } catch {
+            XCTAssertEqual((error as? CoreHostRejection)?.message, "NOT_READY: Sync is busy (invoking)")
+        }
+        let synced = try object(await operation.value)
+        XCTAssertEqual(synced["ok"] as? Bool, true, "The sync settles cleanly while a slow calendar push start is refused")
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
+        let statusAfter = try XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String)
+        XCTAssertNotEqual(statusAfter, statusBefore, "The sync saves its status instead of being refused inside the calendar push owner")
+        XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success")
+        _ = try await host.calendarPush(.start)
         await host.close()
     }
 

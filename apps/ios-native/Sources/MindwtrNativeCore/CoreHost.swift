@@ -6308,6 +6308,9 @@ private final class Engine: @unchecked Sendable {
             guard started, !closed, context != nil else { throw NativeCalendarWriteError.unavailable }
             return try invoke("iosCalendarPushStop", arguments: [], localCancellation: cancellation)
         }
+        if activeSyncTurn != nil, operation == .start || operation == .run {
+            throw CoreHostRejection(message: "NOT_READY: Sync is busy (invoking)")
+        }
         try requireCalendarAdmission()
         if let retained = retainedCalendarPushTurn {
             try requireCalendarPushSettlement(retained)
@@ -27343,6 +27346,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-return-releases-sync-busy", tokens: ["operation"])
         case "Native iOS Reminders import waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
+        case "Native iOS calendar push waited for sync":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
         case "Native iOS unlocked screen read before startup sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-unlock-read-before-sync", tokens: ["outcome"])
         case "Native iOS Sync action refused":

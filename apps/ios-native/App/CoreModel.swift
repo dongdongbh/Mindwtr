@@ -2736,6 +2736,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var calendarPushSettingSuspended = false
     private var calendarPushReadmitAfterBusy = false
     private var calendarPushRestartRequested = false
+    private var calendarPushWaitedForSync = false
     private var calendarPushFullPending = false
     private var calendarPushIDsPending: [Data: String] = [:]
     private var calendarPushWakeTicket: UInt64 = 0
@@ -10892,6 +10893,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !busy, !taskSavePending, !taskRecoverySaving, !taskRecoveryHydrating, !taskRecoveryStartupCorrupt,
               !projectFileAddPending, !projectFileAvailabilityPending, !projectNotesWritePending,
               projectNotesFlushTask == nil, projectAttachmentDownloadOwner == nil, !calendarSettingActive else { return }
+        guard syncChangeTask == nil, foregroundSyncOwner == nil else { calendarPushWaitedForSync = true; return }
+        let waitedForSync = calendarPushWaitedForSync
+        calendarPushWaitedForSync = false
         let owner = CalendarPushLifecycleOwner(id: UUID(), host: observed, token: token, generation: calendarPushGeneration)
         let full = calendarPushFullPending, ids = Array(calendarPushIDsPending.values)
         let hasBatch = calendarPushWakeTicket != calendarPushAttemptedTicket && (full || !ids.isEmpty)
@@ -10913,6 +10917,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard self.calendarPushLifecycleCurrent(owner) else { throw CancellationError() }
                 try await self.ensureCalendarPushObservation(owner.host, token: owner.token)
                 guard self.calendarPushLifecycleCurrent(owner) else { throw CancellationError() }
+                if waitedForSync {
+                    _ = try? await owner.host.call("logLine", argumentsJSON: self.json([
+                        "Native iOS calendar push waited for sync",
+                        #"{"releaseCheck":"v1.4.1/ios-calendar-push-after-sync"}"#,
+                    ]))
+                }
                 let raw = try await self.invokeCalendarPush(owner.host, .start)
                 guard self.calendarPushLifecycleCurrent(owner), let value = raw.data(using: .utf8),
                       let enabled = try JSONSerialization.jsonObject(with: value, options: .fragmentsAllowed) as? NSNumber,
@@ -10932,6 +10942,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard self.host === owner.host, self.completedStartupToken == owner.token else { return }
 
                 if hasBatch { self.mergeCalendarPushBatch(full ? nil : ids) }
+                if (error as? CoreHostRejection)?.message.hasPrefix("NOT_READY: Sync is busy") == true {
+                    self.calendarPushWakeTicket &+= 1
+                    return
+                }
                 if !Task.isCancelled, self.calendarPushLifecycleCurrent(owner) {
                     self.calendarPushLifecycleError = self.label("settings.feedback.actionFailed")
                 }
@@ -11989,6 +12003,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         observeLeaveSync()
         admitRequestedRefresh()
         admitAppleRemindersAutoImport()
+        admitCalendarPushLifecycle()
         observeSyncBadge()
         if deferred, foregroundSyncSceneActive {
             if let requeue, foregroundSyncIntent == nil {
