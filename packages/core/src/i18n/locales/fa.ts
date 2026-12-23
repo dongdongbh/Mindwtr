@@ -202,6 +202,8 @@ export const faOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'پیش‌نمایش',
     'settings.gtdMobile.taskOpenEdit': 'ویرایش',
     'common.retry': "تلاش دوباره",
+    'common.restart': "راه‌اندازی دوباره",
+    'common.appStopped': "Mindwtr دیگر پاسخ نمی‌دهد. برای ادامه، Mindwtr را دوباره راه‌اندازی کنید.",
 
     'viewSections.moveToSection': "انتقال به بخش…",
     'viewSections.moved': "به {section} منتقل شد ({count})",
@@ -1971,7 +1973,7 @@ export const faOverrides: Record<string, string> = {
         'settings.taskEditorLayoutDesc': 'انتخاب کنید هنگام ویرایش کار کدام فیلدها نمایش داده شوند، از جمله اولویت و برآورد زمان.',
         'settings.taskEditorLayoutHint': 'برای تغییر وضعیت یک فیلد ضربه بزنید. برای تغییر ترتیب، دستگیره را بکشید. فیلدهای پنهان زیر «بیشتر» یا وقتی از قبل محتوا دارند نمایش داده می‌شوند.',
         'settings.taskEditorDefaultOpen': 'باز کردن بخش‌ها به‌طور پیش‌فرض',
-        'settings.taskEditorInHeader': 'در سربرگ',
+        'settings.taskEditorInHeader': 'در بالا',
         'settings.weeklyReview': 'مرور هفتگی',
         'settings.weeklyReviewDesc': 'یادآوری مرور هفتگی را در زمان انتخابی خود دریافت کنید.',
         'settings.weeklyReviewDay': 'روز مرور',

@@ -156,6 +156,7 @@ android {
             dimension = "channel"
             buildConfigField("boolean", "FOSS", "true")
             buildConfigField("String", "DROPBOX_APP_KEY", "\"\"")
+            proguardFile("proguard-foss.pro")
 
             buildConfigField("String", "ANALYTICS_HEARTBEAT_CHANNEL", quoted(rnHeartbeatChannel ?: if (rnHeartbeatUrl.isNotEmpty()) "fdroid" else ""))
         }

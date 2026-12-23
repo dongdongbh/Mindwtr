@@ -2799,6 +2799,12 @@
             "value" : "집중"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4938,6 +4944,12 @@
             "value" : "수집함"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inbox"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5216,6 +5228,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "위치"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Locatie"
           }
         },
         "pl" : {
@@ -8930,6 +8948,12 @@
             "value" : "프로젝트"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -9296,7 +9320,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revision"
+            "value" : "Durchsicht"
           }
         },
         "es" : {
@@ -9356,7 +9380,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nalezen"
+            "value" : "Review"
           }
         },
         "pl" : {
@@ -10497,6 +10521,12 @@
             "value" : "태그"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tags"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
@@ -10632,6 +10662,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "할 일"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taak"
           }
         },
         "pl" : {

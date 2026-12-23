@@ -511,6 +511,12 @@
             "value" : "집중"
           }
         },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus"
+          }
+        },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",

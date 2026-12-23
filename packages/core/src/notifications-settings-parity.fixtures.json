@@ -13,6 +13,15 @@
      "in German on an English phone, dates follow the app language",
      "in English on a German phone"
     ]
+   },
+   {
+    "base": "ad010254a51266627849c11bedda26c1fd240259",
+    "change": "German Review reads Durchsicht (was Revision), so the weekly review and evening review rows use the new word. Every other observation matched the frozen one.",
+    "command": "cd apps/mobile && MINDWTR_DUMP_NOTIFICATIONS_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/notifications-settings-screen.parity.test.tsx",
+    "observations": [
+     "in German with day-month-year dates",
+     "in German on an English phone, dates follow the app language"
+    ]
    }
   ]
  },
@@ -14256,7 +14265,7 @@
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14266,7 +14275,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14276,7 +14285,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14291,7 +14300,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14316,17 +14325,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14358,7 +14367,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14368,19 +14377,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Dienstag",
+      "Tag der Durchsicht|Dienstag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14390,7 +14399,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14448,7 +14457,7 @@
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14458,7 +14467,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14468,7 +14477,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14483,7 +14492,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14508,17 +14517,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14550,7 +14559,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14560,19 +14569,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Dienstag",
+      "Tag der Durchsicht|Dienstag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14582,7 +14591,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14591,7 +14600,7 @@
     "modal": {
      "texts": [
       [
-       "Revisionstag",
+       "Tag der Durchsicht",
        "#0f172a",
        1
       ],
@@ -14722,7 +14731,7 @@
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14732,7 +14741,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14742,7 +14751,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14757,7 +14766,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14782,17 +14791,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -14824,7 +14833,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -14834,19 +14843,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Sonntag",
+      "Tag der Durchsicht|Sonntag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -14856,7 +14865,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]
@@ -14923,7 +14932,7 @@
       1
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       "#0f172a",
       1
      ],
@@ -14933,7 +14942,7 @@
       1
      ],
      [
-      "Revisionstag",
+      "Tag der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14943,7 +14952,7 @@
       1
      ],
      [
-      "Revisionszeit",
+      "Uhrzeit der Durchsicht",
       "#0f172a",
       1
      ],
@@ -14958,7 +14967,7 @@
       1
      ],
      [
-      "Morgendlicher Überblick und abendliche Revision‑Erinnerungen.",
+      "Morgendlicher Überblick und Erinnerung an die abendliche Durchsicht.",
       "#64748b",
       1
      ],
@@ -14983,17 +14992,17 @@
       0.5
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       "#0f172a",
       1
      ],
      [
-      "Zeit für abendliche Revision: 20:00",
+      "Uhrzeit am Abend: 20:00",
       "#64748b",
       1
      ],
      [
-      "Zeit für abendliche Revision",
+      "Uhrzeit am Abend",
       "#0f172a",
       0.5
      ],
@@ -15025,7 +15034,7 @@
       false
      ],
      [
-      "Wöchentliche Revision",
+      "Wochendurchsicht",
       true,
       false
      ],
@@ -15035,19 +15044,19 @@
       false
      ],
      [
-      "Abendliche Revision",
+      "Abendliche Durchsicht",
       false,
       false
      ]
     ],
     "rows": [
      [
-      "Revisionstag|Sonntag",
+      "Tag der Durchsicht|Sonntag",
       false,
       false
      ],
      [
-      "Revisionszeit|18:00",
+      "Uhrzeit der Durchsicht|18:00",
       false,
       false
      ],
@@ -15057,7 +15066,7 @@
       false
      ],
      [
-      "Zeit für abendliche Revision|20:00",
+      "Uhrzeit am Abend|20:00",
       true,
       false
      ]

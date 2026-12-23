@@ -61,6 +61,14 @@
      "task editor: in German",
      "task editor: an unreadable open mode"
     ]
+   },
+   {
+    "base": "ad010254a",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with German Review as Durchsicht, Shown and Hidden as Angezeigt and Ausgeblendet, and the German task editor strings filled; only the observations below were replaced, and every other observation matched the frozen one",
+    "observations": [
+     "hub: in German",
+     "task editor: in German"
+    ]
    }
   ],
   "projected": "2026-10-01: New Focus toggle label, description, and default-on switch were inserted into hub observations from the current shared GTD model and RN row; test execution was not requested."
@@ -3848,15 +3856,15 @@
      "Pomodoro-Timer",
      "Den optionalen Pomodoro-Timer in der Fokus-Ansicht aktivieren.",
      "Standard-Planungszeit",
-     "Optional. Füllt die manuellen Felder für Beginn, Fällig und Revision vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.",
+     "Optional. Füllt die manuellen Felder für Beginn, Fällig und Wiedervorlage vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.",
      "Heutiges Fokus-Limit",
      "Maximale Anzahl an Aufgaben, die Du für den heutigen Fokus mit einem Stern markieren kannst.",
      "1",
      "3",
      "5",
      "10",
-     "Include tasks starting today in Today",
-     "Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.",
+     "Heute beginnende Aufgaben in „Heute“ einbeziehen",
+     "Der Beginn steuert weiterhin die Verfügbarkeit. Wenn aus, erscheinen verfügbare Aufgaben in Nächste Aktionen, außer sie sind fällig, überfällig oder manuell zum Fokus hinzugefügt.",
      "Standard-Projektablauf",
      "Gilt nur beim Erstellen neuer Projekte. Vorhandene Projekte behalten ihren aktuellen Ablauf.",
      "Parallel",
@@ -3867,8 +3875,8 @@
      "Wähle, welche Felder standardmäßig angezeigt werden.",
      "Erfassungs-Standardwerte",
      "Auswählen ob die Schnelleingabe mit Text oder Audio beginnen soll.",
-     "Revisionsschritte",
-     "Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Revision erscheinen.",
+     "Schritte der Durchsicht",
+     "Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
      "Eingang verarbeiten",
      "Passe den Eingangs-Arbeitsablauf an die Art und Weise an, wie Du Aufgaben bearbeiten möchtest."
     ],
@@ -3919,7 +3927,7 @@
       false
      ],
      [
-      "Revisionsschritte|Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Revision erscheinen.",
+      "Schritte der Durchsicht|Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
       false,
       false
      ],
@@ -3936,7 +3944,7 @@
       false
      ],
      [
-      "Include tasks starting today in Today",
+      "Heute beginnende Aufgaben in „Heute“ einbeziehen",
       true,
       false
      ]
@@ -16193,19 +16201,19 @@
      "Einfach",
      "7",
      "Beschreibung",
-     "Gezeigt",
+     "Angezeigt",
      "Status",
-     "Gezeigt",
+     "Angezeigt",
      "Projekt",
-     "Gezeigt",
+     "Angezeigt",
      "Bereich",
-     "Gezeigt",
+     "Angezeigt",
      "Projektabschnitt",
-     "Versteckt",
+     "Ausgeblendet",
      "Fälligkeitsdatum",
-     "Gezeigt",
+     "Angezeigt",
      "Kontexte",
-     "Gezeigt",
+     "Angezeigt",
      "Terminplanung",
      "3",
      "Organisation",
@@ -16256,7 +16264,7 @@
       false
      ],
      [
-      "Beschreibung|Gezeigt",
+      "Beschreibung|Angezeigt",
       false,
       false
      ],
@@ -16266,7 +16274,7 @@
       false
      ],
      [
-      "Status|Gezeigt",
+      "Status|Angezeigt",
       false,
       false
      ],
@@ -16276,7 +16284,7 @@
       false
      ],
      [
-      "Projekt|Gezeigt",
+      "Projekt|Angezeigt",
       false,
       false
      ],
@@ -16286,7 +16294,7 @@
       false
      ],
      [
-      "Bereich|Gezeigt",
+      "Bereich|Angezeigt",
       false,
       false
      ],
@@ -16296,7 +16304,7 @@
       false
      ],
      [
-      "Projektabschnitt|Versteckt",
+      "Projektabschnitt|Ausgeblendet",
       false,
       false
      ],
@@ -16306,7 +16314,7 @@
       false
      ],
      [
-      "Fälligkeitsdatum|Gezeigt",
+      "Fälligkeitsdatum|Angezeigt",
       false,
       false
      ],
@@ -16316,7 +16324,7 @@
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Kontexte|Angezeigt",
       false,
       false
      ],
@@ -16367,19 +16375,19 @@
      "Einfach",
      "7",
      "Beschreibung",
-     "Gezeigt",
+     "Angezeigt",
      "Status",
-     "Gezeigt",
+     "Angezeigt",
      "Projekt",
-     "Gezeigt",
+     "Angezeigt",
      "Bereich",
-     "Gezeigt",
+     "Angezeigt",
      "Projektabschnitt",
-     "Versteckt",
+     "Ausgeblendet",
      "Fälligkeitsdatum",
-     "Gezeigt",
+     "Angezeigt",
      "Kontexte",
-     "Gezeigt",
+     "Angezeigt",
      "Terminplanung",
      "3",
      "Organisation",
@@ -16430,7 +16438,7 @@
       false
      ],
      [
-      "Beschreibung|Gezeigt",
+      "Beschreibung|Angezeigt",
       false,
       false
      ],
@@ -16440,7 +16448,7 @@
       false
      ],
      [
-      "Status|Gezeigt",
+      "Status|Angezeigt",
       false,
       false
      ],
@@ -16450,7 +16458,7 @@
       false
      ],
      [
-      "Projekt|Gezeigt",
+      "Projekt|Angezeigt",
       false,
       false
      ],
@@ -16460,7 +16468,7 @@
       false
      ],
      [
-      "Bereich|Gezeigt",
+      "Bereich|Angezeigt",
       false,
       false
      ],
@@ -16470,7 +16478,7 @@
       false
      ],
      [
-      "Projektabschnitt|Versteckt",
+      "Projektabschnitt|Ausgeblendet",
       false,
       false
      ],
@@ -16480,7 +16488,7 @@
       false
      ],
      [
-      "Fälligkeitsdatum|Gezeigt",
+      "Fälligkeitsdatum|Angezeigt",
       false,
       false
      ],
@@ -16490,7 +16498,7 @@
       false
      ],
      [
-      "Kontexte|Gezeigt",
+      "Kontexte|Angezeigt",
       false,
       false
      ],

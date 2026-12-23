@@ -196,6 +196,8 @@ export const jaOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'プレビュー',
     'settings.gtdMobile.taskOpenEdit': '編集',
     'common.retry': "再試行",
+    'common.restart': "再起動",
+    'common.appStopped': "Mindwtr が応答しなくなりました。続けるには Mindwtr を再起動してください。",
 
     'viewSections.moveToSection': "セクションに移動…",
     'viewSections.moved': "{section}に移動しました（{count}）",

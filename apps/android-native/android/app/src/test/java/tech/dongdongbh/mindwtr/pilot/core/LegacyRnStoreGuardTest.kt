@@ -84,4 +84,34 @@ class LegacyRnStoreGuardTest {
         database(dataDir, "CREATE TABLE tasks (id TEXT)", "CREATE TABLE settings (id TEXT)", "INSERT INTO settings VALUES ('s')")
         assertFalse(preflight(dataDir))
     }
+
+    private fun nativeCheckpoint(dataDir: File) = File(dataDir, "files/SQLite/mindwtr.db.prewrite").writeBytes(byteArrayOf(0))
+
+    @Test fun afterTheNativeCheckpointExistsTheGuardNoLongerCopiesTheDatabase() = withDataDir { dataDir ->
+        database(dataDir, "CREATE TABLE tasks (id TEXT)", "INSERT INTO tasks VALUES ('t')")
+        nativeCheckpoint(dataDir)
+        val inspection = LegacyRnStoreGuard.inspect(dataDir, blockedScratch(dataDir))
+        assertEquals("no copy is made, so a full disk no longer blocks the start", null, inspection.blocked)
+        assertFalse(inspection.preflight)
+    }
+
+    @Test fun afterTheNativeCheckpointExistsTheBackupCheckStillSeesWhetherTheDatabaseHasRows() = withDataDir { dataDir ->
+        reconciledWithBackup(dataDir)
+        database(dataDir, "CREATE TABLE tasks (id TEXT)", "CREATE TABLE settings (id TEXT)")
+        nativeCheckpoint(dataDir)
+        assertTrue("an empty database still checks the backup", preflight(dataDir))
+        database(dataDir, "INSERT INTO settings VALUES ('s')")
+        assertFalse("a row skips the check", preflight(dataDir))
+    }
+
+    @Test fun afterTheNativeCheckpointExistsAMissingDatabaseStillBlocksAndADamagedOneFailsAtTheNativeCheck() = withDataDir { dataDir ->
+        File(dataDir, "files/SQLite").mkdirs()
+        nativeCheckpoint(dataDir)
+        File(dataDir, "shared_prefs").mkdirs()
+        File(dataDir, "shared_prefs/rn.xml").writeText("<map/>")
+        assertEquals("database-missing", LegacyRnStoreGuard.inspect(dataDir, File(dataDir, "cache/legacy-rn-guard")).blocked)
+
+        val damaged = File(dataDir, "files/SQLite/mindwtr.db").apply { writeText("not a database") }
+        assertTrue("the native integrity check refuses the damaged database", runCatching { SqliteBridge(damaged).ensureRecoveryCheckpoint() }.isFailure)
+    }
 }

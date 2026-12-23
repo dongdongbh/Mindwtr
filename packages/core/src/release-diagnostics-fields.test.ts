@@ -171,7 +171,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'forwardedEventCount',
 
 
-    'method',
+    'method', 'cause', 'dropped', 'settled', 'databaseCheck',
 
 
     'retainedSectionCount',

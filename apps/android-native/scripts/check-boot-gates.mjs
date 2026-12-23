@@ -1295,8 +1295,12 @@ assert.match(hostEntry, /legacyCheck\(legacyState: string, legacyBackup: string\
 
 const originalUses = [...guard.matchAll(/\b(asyncStorage|database|file|source)\.(\w+)/g)].map(([, name, member]) => `${name}.${member}`);
 assert.deepEqual([...new Set(originalUses)].sort(), ['asyncStorage.exists', 'asyncStorage.path', 'database.exists', 'database.parentFile',
-    'file.name', 'file.path', 'source.copyTo', 'source.exists', 'source.name']);
-assert.equal(guard.match(/BundledSQLiteDriver\(\)\.open\(/g).length, 2);
+    'database.path', 'file.name', 'file.path', 'source.copyTo', 'source.exists', 'source.name']);
+assert.equal(guard.match(/BundledSQLiteDriver\(\)\.open\(/g).length, 3);
+assert.equal(guard.match(/database\.path/g).length, 1);
+assert.match(decision.slice(decision.indexOf('if (File(dataDir, NATIVE_CHECKPOINT).exists()) {'), decision.indexOf('queryCopy(database, scratch)')),
+    /databaseCheck = "native"\s*hasRows = runCatching \{ BundledSQLiteDriver\(\)\.open\(database\.path, SQLITE_OPEN_READONLY\)\.use\(::hasDataRows\) \}/,
+    'the guard opens the live database only read-only, and only once the native checkpoint shows the native app owns it');
 assert.match(guard, /BundledSQLiteDriver\(\)\.open\(File\(scratch, file\.name\)\.path\)/);
 
 
@@ -1314,7 +1318,7 @@ assert.match(rnCheckpoint, /if \(!checkpoint\.exists\(\)\)[\s\S]*listOf\("", "-w
 assert.match(guard, /RN_STATE_CHECKPOINT = "files\/SQLite\/RKStorage\.prewrite"/);
 
 assert.doesNotMatch(code(kotlinFiles.join('\n')), /merge|JSONObject\((state\.)?backup|JSONArray\((state\.)?backup/i);
-assert.match(guard, /return Opened\(database, bootState\.toString\(\), state\.backup \?: "", state\.language, state\.theme, preflight\)/);
+assert.match(guard, /return Opened\(database, bootState\.toString\(\), state\.backup \?: "", state\.language, state\.theme, preflight, inspection\.databaseCheck\)/);
 
 assert.match(guard, /private const val LANGUAGE = "mindwtr-language"/);
 assert.match(guard, /listOf\(JSON_AHEAD, RECONCILED, BACKUP_VERSION, LANGUAGE, THEME\)/);
@@ -1536,16 +1540,16 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
     assert.match(coreHost, /writeQueue\.close\(\)\.forEach \{ it\.done\.completeExceptionally/);
     assert.match(coreHost, /private fun expire\(call: Call\) \{\s+call\.deadlineCheck\?\.cancel\(false\)\s+writeQueue\.expire\(/);
     assert.match(coreHost, /private fun cancelExpired\(call: Call\): String\? \{\s+call\("cancel", call\.id\)\s+return pumpUntil\(call\.id, DRAIN_MS\)\s+\}/);
-    assert.match(coreHost, /private fun resumeAfterExpiry\(call: Call, drained: String\) \{\s+settleTimedOut\(call, drained\)\s+resumeHostCalls\(\)\s+call\.done\.completeExceptionally\(TimedOut\(call\.method, drained\)\)\s+\}/, 'a timed-out call that drained settles its journal entry from the drained reply before the next write starts');
+    assert.match(coreHost, /private fun resumeAfterExpiry\(call: Call, drained: String\) \{\s+settleTimedOut\(call, drained\)\s+resumeHostCalls\(\)\s+try \{\s+call\.done\.complete\(replyValue\(drainedReply\(call\.method, drained, journaled = call\.entry != null\)\)\)\s+\} catch \(timedOut: TimedOut\) \{\s+call\.done\.completeExceptionally\(timedOut\)\s+\}\s+\}/, 'a timed-out call that drained settles its journal entry from the drained reply before the next write starts, and answers with that reply when it succeeded');
     assert.match(coreHost, /private fun settleTimedOut\(call: Call, drained: String\) \{\s+val reply = JSONObject\(drained\)\s+val settled = record\(call, reply\)/);
     assert.match(coreHost, /private fun resumeHostCalls\(\) \{\s+checkNotNull\(context\)\.globalObject\.getJSFunction\("__resumeHostCalls"\)\.call\(\)\s+schedulePump\(\)\s+\}/);
     assert.match(coreHost, /private fun stopAfterExpiry\(call: Call, failure: Throwable\?\) \{\s+call\.done\.completeExceptionally\(stopAfterDeadline\(call\.method, failure\)\)\s+closeOnEngine\(\)\s+\}/);
-    assert.match(coreHost, /private fun stopAfterDeadline\(method: String, failure: Throwable\?\): IllegalStateException \{[\s\S]{0,120}?stopped = reason[\s\S]{0,300}?return IllegalStateException\(reason\)\s+\}/);
+    assert.match(coreHost, /private fun stopAfterDeadline\(method: String, failure: Throwable\?\): IllegalStateException \{[\s\S]{0,120}?stopped = reason[\s\S]{0,500}?runCatching \{ stopRecord\.save\(method, cause\) \}\s+return IllegalStateException\(reason\)\s+\}/, 'a stop is kept on disk for the next start to log');
     assert.match(coreHost, /try \{\s+record\(call, result\)\s+call\.done\.complete\(replyValue\(result\)\)/, 'an answered call settles through the same record as a timed-out one');
     assert.match(coreHost, /for \(call in calls\.toList\(\)\) \{\s+val answer = if \(call\.holdsReply\) null else answerOrPending\(\{ call\("poll", call\.id\) as String\? \}\)/, 'a poll that throws still lets the call reach its deadline');
     assert.match(coreHost, /calls \+= call\s+runCatching \{\s+call\.deadlineCheck = executor\.schedule\(\{ pollCalls\(\) \}, call\.deadlineMs, TimeUnit\.MILLISECONDS\)/, 'a waiting call is checked at its deadline even with no pump due');
     assert.match(coreHost, /private fun finish\(call: Call, result: JSONObject\) \{\s+call\.deadlineCheck\?\.cancel\(false\)/, 'an answered call\'s deadline check is cancelled');
-    assert.match(coreHost, /val answer = pumpUntil\(id, deadlineMs\) \?: run \{\s+var stop: IllegalStateException\? = null\s+val drained = drainOrStop\(\{ call\("cancel", id\); pumpUntil\(id, DRAIN_MS\) \}, \{ resumeHostCalls\(\) \}\) \{\s+stop = stopAfterDeadline\(method, it\)\s+closeOnEngine\(\)\s+\}\s+throw drained\?\.let \{ TimedOut\(method, it\) \} \?: checkNotNull\(stop\)\s+\}/, 'a nested call whose cancel, drain or resume throws stops the host as a queued one does');
+    assert.match(coreHost, /val answer = pumpUntil\(id, deadlineMs\)\?\.let\(::JSONObject\) \?: run \{\s+var stop: IllegalStateException\? = null\s+val drained = drainOrStop\(\{ call\("cancel", id\); pumpUntil\(id, DRAIN_MS\) \}, \{ resumeHostCalls\(\) \}\) \{\s+stop = stopAfterDeadline\(method, it\)\s+closeOnEngine\(\)\s+\}\s+drainedReply\(method, drained \?: throw checkNotNull\(stop\), journaled = method in WriteJournal\.WRITES && !WriteJournal\.unjournaled\(method, args\.toList\(\)\)\)\s+\}/, 'a nested call whose cancel, drain or resume throws stops the host as a queued one does');
     assert.equal(coreHost.match(/pumpUntil\(/g).length, 4, 'a call pumps itself only through pumpUntil: a nested one, and a drain');
     assert.match(coreHost, /callAsync\("netCheck", port, deadlineMs = NETWORK_DEADLINE_MS\)/);
     assert.match(hostIo, /response\.use \{ read\(id, it, redirect, reported\) \}/);
@@ -1556,7 +1560,7 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
     assert.equal(/CONNECT_TIMEOUT_MS = ([\d_]+L)/.exec(hostIo)[1], /CONNECT_TIMEOUT_MS = ([\d_]+L)/.exec(rnClient)[1]);
     assert.match(hostIo, /\.connectTimeout\(CONNECT_TIMEOUT_MS, TimeUnit\.MILLISECONDS\)/);
     assert.match(coreHost, /if \(io\.busy\(\)\) io\.await\(if \(delay < 0\) 25L else minOf\(delay, 25L\)\)\s+else if \(delay > 0\) Thread\.sleep\(minOf\(delay, 25L\)\)/);
-    assert.match(coreHost, /\(if \(activationOwed\) callAsync\("bootRecovery", legacyState, legacyBackup, "journaled", storageBudget\(\), deadlineMs = bootDeadline\)\s+else callAsync\("boot", legacyState, legacyBackup, "journaled", storageBudget\(\), deadlineMs = bootDeadline\)\)\.also \{ netCheck\(\) \}/);
+    assert.match(coreHost, /\(if \(activationOwed\) callAsync\("bootRecovery", legacyState, legacyBackup, "journaled", storageBudget\(\), deadlineMs = bootDeadline\)\s+else callAsync\("boot", legacyState, legacyBackup, "journaled", storageBudget\(\), deadlineMs = bootDeadline\)\)\.also \{\s+logPreviousStop\(\)\s+netCheck\(\)\s+\}/);
     assert.match(coreHost, /val port = debugFault\("net_check"\)\.ifEmpty \{ return \}/, 'the net check is debug-only');
 
     const rnConfig = /NETWORK_SECURITY_CONFIG_XML = `([\s\S]*?)`;/.exec(readFileSync(resolve(app, '../mobile/plugins/android-network-security-config.js'), 'utf8'))[1];
@@ -2486,7 +2490,7 @@ assert.match(activity, /Text\(t\(label\), style = rnText\(10, if \(active\) 700 
 assert.match(activity, /private fun RowScope\.TabItem\(model: InboxViewModel, tab: Screen, icon: ImageVector, label: String = tab\.label\)/);
 assert.match(model, /enum class Screen\(val label: String\) \{ Inbox\("tab\.inbox"\), Focus\("tab\.next"\), Projects\("nav\.projects"\) \}/);
 
-assert.match(activity, /\} else if \(!writable\) \{[^}]*Text\(error\.orEmpty\(\), color = MaterialTheme\.colorScheme\.error, modifier = Modifier\.testTag\("boot-failure"\)\.padding\(24\.dp\)\)\s*\} else \{/);
+assert.match(activity, /\} else if \(!writable\) \{\s+val shown = shownFailure\(error\.orEmpty\(\), Workspace\.hostStopped\)\s+Text\(shown\.message, color = MaterialTheme\.colorScheme\.error, modifier = Modifier\.testTag\("boot-failure"\)\.padding\(24\.dp\)\)\s+if \(shown\.restart\) Box\(Modifier\.padding\(horizontal = 24\.dp\)\) \{ RestartButton\(\) \}\s*\} else \{/, 'a stopped host shows the translated warning and Restart on the start screen');
 assert.match(activity, /if \(open != null && writable\) Box\(Modifier\.fillMaxSize\(\)\) \{\s+TaskEditorScreen\(model, open\)/);
 
 
@@ -2517,7 +2521,13 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 const banner = activity.slice(activity.indexOf('class FailureBannerSlot'), activity.indexOf('private fun TabBar('));
 assert.match(banner, /fun FailureBanner\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{\s*val slot = LocalFailureBanners\.current \?: return FailureBannerCard\(message, action\)[\s\S]{0,400}DisposableEffect\(slot, content\) \{ val remove = slot\.put\(content\); onDispose\(remove\) \}/);
 assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBannerContent>\) \{\s*val shown = slot\.shown \?: return\s*Box\(Modifier\.fillMaxWidth\(\)\.zIndex\(100f\)\.windowInsetsPadding\(WindowInsets\.safeDrawing\.only\(WindowInsetsSides\.Top\)\)\s*\.semantics \{ testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f \}/);
-assert.match(banner, /Text\(message,[\s\S]*?liveRegion = LiveRegionMode\.Assertive/);
+{
+    const en = readFileSync(resolve(app, '../../packages/core/src/i18n/locales/en.ts'), 'utf8');
+    const english = (key) => new RegExp(`'${key.replace('.', '\\.')}': "([^"]+)"`).exec(en)[1];
+    assert.equal(/internal const val STOPPED_ENGLISH = "([^"]+)"/.exec(activity)[1], english('common.appStopped'), 'a host that stops before its labels load shows en.ts\'s stop message');
+    assert.equal(/internal const val RESTART_ENGLISH = "([^"]+)"/.exec(activity)[1], english('common.restart'));
+}
+assert.match(banner, /val shown = shownFailure\(message, Workspace\.hostStopped\)[\s\S]*?Text\(shown\.message,[\s\S]*?liveRegion = LiveRegionMode\.Assertive[\s\S]*?if \(shown\.restart\) RestartButton\(\) else action\(\)/, 'a stopped host replaces every banner\'s message and action with the translated warning and Restart');
 {
     const root = activity.slice(activity.indexOf('setContent {'), activity.indexOf('override fun onResume()'));
     assert.match(root, /CompositionLocalProvider\(LocalFailureBanners provides banners\)/);
@@ -10836,7 +10846,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 {
     const activity = source('MainActivity.kt');
     assert.match(activity, /fun FailureBannerCard\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{[\s\S]{0,900}\.shadow\(8\.dp, shape\)\.clip\(shape\)\.background\(c\.cardBg\)\.rnBorder\(1\.dp, c\.danger, shape\)/);
-    assert.match(activity, /fun RetryButton\(onClick: \(\) -> Unit, enabled: Boolean, tag: String\? = null\)/);
+    assert.match(activity, /fun RetryButton\(onClick: \(\) -> Unit, enabled: Boolean, tag: String\? = null, label: String = t\("common\.retry"\)\)/);
     const all = ['MainActivity.kt', 'DailyReviewScreen.kt', 'MenuWidgets.kt', 'MindSweep.kt', 'TaskEditor.kt', 'WeeklyReviewScreen.kt'].map(source).join('\n');
     assert.doesNotMatch(all, /TextButton\([^\n]*\) \{ Text\(t\("common\.retry"\)\) \}/);
 }

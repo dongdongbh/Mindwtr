@@ -169,6 +169,8 @@ export const en: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Preview',
     'settings.gtdMobile.taskOpenEdit': 'Edit',
     'common.retry': "Try again",
+    'common.restart': "Restart",
+    'common.appStopped': "Mindwtr stopped responding. Restart Mindwtr to keep working.",
 
     'viewSections.moveToSection': "Move to section…",
     'viewSections.moved': "Moved to {section} ({count})",
