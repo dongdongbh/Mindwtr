@@ -371,19 +371,19 @@ export const createCorePersistenceService = (
     },
     updateTask: async ({ id, updates }) => writeTask(
       'update task',
-      (state) => {
-        if (typeof updates !== 'function') return state.updateTask(id, updates);
-
-
-        const current = state._allTasks.find((task) => task.id === id);
-        return state.updateTask(id, current ? updates(current) : {});
+      async (state) => {
+        const current = requireLive(state._allTasks, id, 'Task');
+        return state.updateTask(id, typeof updates === 'function' ? updates(current) : updates);
       },
       () => core.useTaskStore.getState()._allTasks.find((task) => task.id === id),
       `Task not found after update: ${id}`,
     ),
     completeTask: async (id) => writeTask(
       'complete task',
-      (state) => state.updateTask(id, { status: 'done' } as Partial<Task>),
+      async (state) => {
+        requireLive(state._allTasks, id, 'Task');
+        return state.updateTask(id, { status: 'done' });
+      },
       () => core.useTaskStore.getState()._allTasks.find((task) => task.id === id),
       `Task not found after complete: ${id}`,
     ),
@@ -401,13 +401,10 @@ export const createCorePersistenceService = (
     ),
     updateProject: async ({ id, updates }) => runWriteTransaction(async () => {
       const state = await session.open();
-      const current = state._allProjects.find((project) => project.id === id);
-      const resolvedUpdates = typeof updates !== 'function'
-        ? updates
-        : current ? updates(current) : {};
+      const current = requireLive(state._allProjects, id, 'Project');
       ensureActionSucceeded(
         'update project',
-        await state.updateProject(id, resolvedUpdates),
+        await state.updateProject(id, typeof updates === 'function' ? updates(current) : updates),
       );
       await session.save();
       const updated = core.useTaskStore.getState()._allProjects.find((project) => project.id === id);
@@ -415,6 +412,12 @@ export const createCorePersistenceService = (
       return updated as Project;
     }),
   };
+};
+
+const requireLive = <T extends { id: string; deletedAt?: string }>(rows: readonly T[], id: string, label: string): T => {
+  const row = rows.find((candidate) => candidate.id === id && !candidate.deletedAt);
+  if (!row) throw new NotFoundError(`${label} not found`);
+  return row;
 };
 
 const isDuplicateColumnError = (error: unknown): boolean => {
@@ -512,6 +515,7 @@ const ensureCoreReady = async (options: DbOptions) => {
         }),
         updateSection: async ({ id, updates }) => runWriteTransaction(async () => {
           const state = await session.open();
+          requireLive(state._allSections, id, 'Section');
           ensureActionSucceeded('update section', await state.updateSection(id, updates));
           await session.save();
           const updated = core.useTaskStore.getState()._allSections.find((section) => section.id === id);
@@ -538,6 +542,7 @@ const ensureCoreReady = async (options: DbOptions) => {
         }),
         updateArea: async ({ id, updates }) => runWriteTransaction(async () => {
           const state = await session.open();
+          requireLive(state._allAreas, id, 'Area');
           ensureActionSucceeded('update area', await state.updateArea(id, updates));
           await session.save();
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
@@ -563,6 +568,7 @@ const ensureCoreReady = async (options: DbOptions) => {
         }),
         updatePerson: async ({ id, updates }) => runWriteTransaction(async () => {
           const state = await session.open();
+          requireLive(state._allPeople, id, 'Person');
           ensureActionSucceeded('update person', await state.updatePerson(id, updates));
           await session.save();
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
@@ -571,6 +577,7 @@ const ensureCoreReady = async (options: DbOptions) => {
         }),
         renamePerson: async ({ id, name, updateTasks }) => runWriteTransaction(async () => {
           const state = await session.open();
+          requireLive(state._allPeople, id, 'Person');
           ensureActionSucceeded('rename person', await state.renamePerson(id, name, { updateTasks }));
           await session.save();
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
