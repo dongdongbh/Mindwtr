@@ -1,6 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
 import org.json.JSONObject
+import java.io.File
 
 
 internal class WriteQueue<T : Any>(private val isWrite: (T) -> Boolean) {
@@ -79,3 +80,18 @@ internal fun dropUnacceptedWrite(journal: WriteJournal?, entry: WriteJournal.Ent
 
 internal fun <R : Any> answerOrPending(poll: () -> R?, failed: (Exception) -> Unit): R? =
     try { poll() } catch (failure: Exception) { failed(failure); null }
+
+
+internal class HostStopRecord(private val file: File) {
+    fun save(method: String, cause: String) {
+        file.parentFile?.mkdirs()
+        file.writeText(JSONObject().put("method", method).put("cause", cause).toString())
+    }
+
+    fun take(): JSONObject? {
+        if (!file.isFile) return null
+        val stop = runCatching { JSONObject(file.readText()) }.getOrNull()
+        file.delete()
+        return stop?.let { JSONObject().put("method", it.optString("method")).put("cause", it.optString("cause")) }
+    }
+}

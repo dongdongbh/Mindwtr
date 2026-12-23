@@ -220,7 +220,7 @@ export const verify = async (steps, state, secretFile, log, { check, fail }) => 
 };
 
 const main = async () => {
-    const { check, connect, evidenced, fail, Stopped } = await import('./device.mjs');
+    const { bootFailure, check, connect, evidenced, fail, Stopped, tab, tagged } = await import('./device.mjs');
     const [serial, apkArg] = process.argv.slice(2);
     if (!serial) {
         console.error('usage: node check-net-device.mjs <adb-serial> [apk]');
@@ -231,6 +231,7 @@ const main = async () => {
     const adbBin = process.env.ADB ?? '/home/dd/Android/Sdk/platform-tools/adb';
     const aapt2 = process.env.AAPT2 ?? '/home/dd/Android/Sdk/build-tools/36.1.0/aapt2';
     const PKG = 'tech.dongdongbh.mindwtr.nativeclient.dev';
+    const { en } = await import(resolve(app, '../../packages/core/src/i18n/locales/en.ts'));
 
     const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
     if (apkPackage !== PKG) {
@@ -297,6 +298,21 @@ const main = async () => {
 
         await sleep(8_000);
         await verify(JSON.parse(line.slice(line.indexOf('{'))), server.state, secretFile, device.logs(appPid, TAG), { check, fail });
+
+        const stopRecord = () => { try { return adbRaw('shell', `run-as ${PKG} cat files/logs/host-stop.json`).toString('utf8'); } catch { return ''; } };
+        const record = stopRecord();
+        check(JSON.parse(record || '{}').method === 'netDeadline' && JSON.parse(record).cause === 'drain-timeout', `the stop is kept for the next start: ${record}`);
+        const stopped = await device.waitFor('the stop warning with Restart', (current) => Boolean(tagged(current, 'host-restart')), 30_000);
+        check(bootFailure(stopped) === en['common.appStopped'], `the start screen shows the translated stop warning instead of the raw error: ${bootFailure(stopped)}`);
+        await device.tap(tagged(stopped, 'host-restart'));
+        const restarted = await (async () => {
+            for (let i = 0; i < 60; i += 1, await sleep(500)) if (pid() && pid() !== appPid) return pid();
+            return fail('Restart did not start a new process');
+        })();
+        await device.waitFor('the app after Restart', (current) => Boolean(tab(current, en['tab.inbox'])), 60_000);
+        check(stopRecord() === '', `Restart started a new process (${appPid} -> ${restarted}) that opened normally and took the kept stop`);
+        const diagnostics = (() => { try { return adbRaw('shell', `run-as ${PKG} cat files/logs/mindwtr.log`).toString('utf8'); } catch { return ''; } })();
+        console.log(`info - Diagnostics log ${diagnostics.includes('Native Android core host stopped after a deadline') ? 'holds' : 'does not hold (diagnostics logging may be off)'} the stop line`);
         console.log('Net device check passed');
     } catch (error) {
         evidenced(error);

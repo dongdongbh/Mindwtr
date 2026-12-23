@@ -206,6 +206,20 @@ class WriteQueueTest {
         assertTrue("a call that is not a journaled write stays a timeout even when it ignored the cancel", read is TimedOut)
     }
 
+    @Test fun aHostStopIsKeptOnDiskUntilTheNextStartTakesItOnce() {
+        val file = java.io.File(folder.newFolder("logs"), "host-stop.json")
+        val record = HostStopRecord(file)
+        assertNull("no stop before one happened", record.take())
+        record.save("captureSubmit", "drain-timeout")
+        val stop = checkNotNull(HostStopRecord(file).take()) { "the next process reads the stop" }
+        assertEquals("captureSubmit", stop.getString("method"))
+        assertEquals("drain-timeout", stop.getString("cause"))
+        assertNull("a stop is reported once", HostStopRecord(file).take())
+        file.writeText("{not json")
+        assertNull("an unreadable record reports nothing", record.take())
+        assertFalse("and is removed", file.exists())
+    }
+
     private companion object {
         const val OK = """{"ok":true,"value":null}"""
     }
