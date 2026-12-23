@@ -233,7 +233,7 @@ describe('TimelineView (#1111)', () => {
         expect(screen.getByRole('button', { name: 'Status' })).toHaveFocus();
         fireEvent.click(screen.getByRole('button', { name: 'Day' }));
         expect(JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}')).toEqual({
-            zoom: 'day', statuses: ['waiting', 'done'],
+            zoom: 'day', statuses: ['waiting', 'done'], foldedProjects: [],
         });
         view.unmount();
         renderTimeline();
@@ -791,5 +791,76 @@ describe('TimelineView (#1111)', () => {
         expect(taskActions).toHaveLength(1);
         expect(taskActions[0]).toHaveAccessibleName(/Accessible task.*Start date: .+Due date: .+/);
         expect(barFor('accessible')?.querySelector('[data-testid="timeline-move-task"]')).toHaveAccessibleName(/Move task dates.*Accessible task.*Start date/);
+    });
+});
+
+describe('TimelineView project folding (#1715)', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ zoom: 'day' }));
+        setStore({
+            projects: [
+                { id: 'p1', title: 'Undated project', status: 'active', order: 0, createdAt: iso(-60), updatedAt: iso(-60) } as Project,
+                { id: 'p2', title: 'Dated project', status: 'active', order: 1024, startDate: iso(0).slice(0, 10), dueDate: iso(8).slice(0, 10), createdAt: iso(-60), updatedAt: iso(-60) } as Project,
+            ],
+            tasks: [
+                makeTask({ id: 't1', title: 'First step', projectId: 'p1', startTime: iso(1), dueDate: iso(2) }),
+                makeTask({ id: 't2', title: 'Second step', projectId: 'p1', startTime: iso(3), dueDate: iso(5) }),
+                makeTask({ id: 't3', title: 'Dated step', projectId: 'p2', startTime: iso(1), dueDate: iso(4) }),
+            ],
+        });
+    });
+
+    const foldButton = (title: string) => screen.getByRole('button', { name: `Show tasks: ${title}` });
+    const savedFolds = () => JSON.parse(window.localStorage.getItem('mindwtr:view:timeline:v1') ?? '{}').foldedProjects;
+
+    it('folds a project into one summary bar spanning its tasks and remembers the fold on this device', () => {
+        const view = renderTimeline();
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'true');
+        expect(projectBarFor('p1')).toBeNull();
+
+        fireEvent.click(foldButton('Undated project'));
+
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(rowLabels()).toEqual(['Undated project', 'Dated project', 'Dated step']);
+        expect(barFor('t1')).toBeNull();
+        expect(projectBarFor('p1')?.dataset.variant).toBe('summary');
+        expect(projectBarDays('p1')).toEqual({ from: 1, days: 5 });
+        expect(projectBarFor('p1')?.querySelector('[data-testid="timeline-move-project"]')).toBeNull();
+        expect(screen.getByText('3 tasks')).toBeInTheDocument();
+        expect(savedFolds()).toEqual(['p1']);
+
+        view.unmount();
+        renderTimeline();
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(barFor('t1')).toBeNull();
+    });
+
+    it('keeps a dated project bar editable when folded, and collapses or expands every project at once', () => {
+        renderTimeline();
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+        expect(rowLabels()).toEqual(['Undated project', 'Dated project']);
+        expect(bars()).toHaveLength(0);
+        expect(projectBarDays('p2')).toEqual({ from: 0, days: 9 });
+        expect(projectBarFor('p2')?.querySelector('[data-testid="timeline-move-project"]')).not.toBeNull();
+        expect(savedFolds()).toEqual(['p1', 'p2']);
+        const collapseAll = screen.getByRole('button', { name: 'Collapse all' });
+        expect(collapseAll).toBeEnabled();
+        collapseAll.focus();
+        fireEvent.click(collapseAll);
+        expect(savedFolds()).toEqual(['p1', 'p2']);
+        expect(collapseAll).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Expand all' }));
+        expect(rowLabels()).toEqual(['Undated project', 'First step', 'Second step', 'Dated project', 'Dated step']);
+        expect(savedFolds()).toEqual([]);
+        expect(screen.getByRole('button', { name: 'Expand all' })).toBeEnabled();
+    });
+
+    it('keeps only text ids from a saved fold list', () => {
+        window.localStorage.setItem('mindwtr:view:timeline:v1', JSON.stringify({ zoom: 'day', foldedProjects: ['p2', 7, null, 'p2'] }));
+        renderTimeline();
+        expect(foldButton('Dated project')).toHaveAttribute('aria-expanded', 'false');
+        expect(foldButton('Undated project')).toHaveAttribute('aria-expanded', 'true');
     });
 });

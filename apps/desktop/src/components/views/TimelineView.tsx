@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { addDays, differenceInCalendarDays, startOfDay } from 'date-fns';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { DndContext, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection } from '@dnd-kit/core';
@@ -95,10 +95,11 @@ type TimelineStatus = (typeof TIMELINE_STATUSES)[number];
 type TimelinePersistedViewState = {
     zoom: TimelineZoom;
     statuses: TimelineStatus[];
+    foldedProjects: string[];
 };
 
 const DEFAULT_TIMELINE_VIEW_STATE: TimelinePersistedViewState = {
-    zoom: 'week', statuses: ['inbox', 'next', 'waiting', 'someday'],
+    zoom: 'week', statuses: ['inbox', 'next', 'waiting', 'someday'], foldedProjects: [],
 };
 
 function sanitizeTimelineViewState(
@@ -115,6 +116,9 @@ function sanitizeTimelineViewState(
         statuses: statuses.length > 0 || (Array.isArray(parsed.statuses) && parsed.statuses.length === 0)
             ? statuses : fallback.statuses,
         zoom: ZOOM_LEVELS.includes(parsed.zoom as TimelineZoom) ? parsed.zoom as TimelineZoom : fallback.zoom,
+        foldedProjects: Array.isArray(parsed.foldedProjects)
+            ? [...new Set(parsed.foldedProjects.filter((id): id is string => typeof id === 'string'))]
+            : fallback.foldedProjects,
     };
 }
 
@@ -210,6 +214,9 @@ type TimelineRow =
         project: Project | undefined;
 
         span: { lo: number; hi: number } | undefined;
+        spanFromTasks: boolean;
+        taskCount: number;
+        folded: boolean;
     }
     | { kind: 'task'; key: string; task: Task; color: string | undefined; lo: number; hi: number; single: boolean };
 
@@ -234,6 +241,7 @@ export function TimelineView() {
     );
     const zoom = persistedViewState.zoom;
     const statuses = persistedViewState.statuses;
+    const foldedProjectIds = React.useMemo(() => new Set(persistedViewState.foldedProjects), [persistedViewState.foldedProjects]);
     const tasks = statuses.includes('done') ? allTasks : activeTasks;
     const statusLabel = (status: TimelineStatus) => t(status === 'done' ? 'list.done' : `status.${status}`);
     const statusFilterLabel = t('taskEdit.statusLabel');
@@ -397,7 +405,7 @@ export function TimelineView() {
 
     const timelineRows = React.useMemo(() => {
         perf.trackUseMemo();
-        if (!range) return { rows: [] as TimelineRow[], earlierOmitted: 0, laterOmitted: 0 };
+        if (!range) return { rows: [] as TimelineRow[], taskRowCount: 0, foldableProjectIds: [] as string[], earlierOmitted: 0, laterOmitted: 0 };
         const dayIndex = (day: Date) => differenceInCalendarDays(day, range.from);
         const byProject = new Map<string, TimelineRow[]>();
         let earlierOmitted = 0;
@@ -454,6 +462,8 @@ export function TimelineView() {
         if (noProjectRows) projectGroups.push({ project: undefined, rows: noProjectRows });
 
         const flattened: TimelineRow[] = [];
+        const foldableProjectIds: string[] = [];
+        let taskRowCount = 0;
         for (const group of projectGroups) {
             if (group.project) {
                 const rowsById = new Map(group.rows.map((row) => [row.key, row]));
@@ -476,15 +486,14 @@ export function TimelineView() {
 
             const projectSpan = group.project ? projectSpans.get(group.project.id) : undefined;
             let span: { lo: number; hi: number } | undefined;
+            let taskLo = Number.POSITIVE_INFINITY;
+            let taskHi = Number.NEGATIVE_INFINITY;
+            for (const row of group.rows) {
+                if (row.kind !== 'task') continue;
+                if (row.lo < taskLo) taskLo = row.lo;
+                if (row.hi > taskHi) taskHi = row.hi;
+            }
             if (projectSpan) {
-                let taskLo = Number.POSITIVE_INFINITY;
-                let taskHi = Number.NEGATIVE_INFINITY;
-                for (const row of group.rows) {
-                    if (row.kind !== 'task') continue;
-                    if (row.lo < taskLo) taskLo = row.lo;
-                    if (row.hi > taskHi) taskHi = row.hi;
-                }
-
 
                 const from = projectSpan.start
                     ? dayIndex(projectSpan.start)
@@ -506,6 +515,14 @@ export function TimelineView() {
                     continue;
                 }
             }
+            const foldable = Boolean(group.project) && group.rows.length > 0;
+            const folded = foldable && foldedProjectIds.has(group.project!.id);
+            const spanFromTasks = folded && !span;
+            if (spanFromTasks) {
+                span = { lo: Math.max(0, taskLo), hi: Math.min(range.days - 1, taskHi) };
+            }
+            if (foldable) foldableProjectIds.push(group.project!.id);
+            taskRowCount += group.rows.length;
             flattened.push({
                 kind: 'group',
                 key: `group:${group.project?.id ?? 'none'}`,
@@ -513,15 +530,23 @@ export function TimelineView() {
                 color: groupColor,
                 project: group.project,
                 span,
+                spanFromTasks,
+                taskCount: group.rows.length,
+                folded,
             });
-            flattened.push(...group.rows);
+            if (!folded) flattened.push(...group.rows);
         }
-        return { rows: flattened, earlierOmitted, laterOmitted };
-    }, [allSections, areaById, datedTasks, projectById, projectSpans, range, sections, settings, t]);
+        return { rows: flattened, taskRowCount, foldableProjectIds, earlierOmitted, laterOmitted };
+    }, [allSections, areaById, datedTasks, foldedProjectIds, projectById, projectSpans, range, sections, settings, t]);
 
-    const { rows, earlierOmitted, laterOmitted } = timelineRows;
+    const { rows, taskRowCount, foldableProjectIds, earlierOmitted, laterOmitted } = timelineRows;
     const omittedCount = earlierOmitted + laterOmitted;
-    const taskRowCount = React.useMemo(() => rows.reduce((count, row) => (row.kind === 'task' ? count + 1 : count), 0), [rows]);
+    const toggleProjectFold = (projectId: string) => setPersistedViewState((current) => ({
+        ...current,
+        foldedProjects: current.foldedProjects.includes(projectId)
+            ? current.foldedProjects.filter((id) => id !== projectId)
+            : [...current.foldedProjects, projectId],
+    }));
     const hasDatedWork = datedTasks.length > 0 || projectSpans.size > 0;
     const hasRows = Boolean(range) && rows.length > 0;
     const { dayWidth, trackWidth, fitted } = resolveTimelineTrack(
@@ -764,6 +789,22 @@ export function TimelineView() {
                 >
                     <div className={gutterClassName} style={{ width: GUTTER_WIDTH }}>
                     {handle}
+                    {project && row.taskCount > 0 ? (
+                        <button
+                            type="button"
+                            data-testid="timeline-fold-project"
+                            data-project-id={project.id}
+                            aria-expanded={!row.folded}
+                            aria-label={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
+                            title={`${t('timeline.toggleProjectTasks')}: ${row.label}`}
+                            onClick={() => toggleProjectFold(project.id)}
+                            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        >
+                            {row.folded
+                                ? <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                                : <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />}
+                        </button>
+                    ) : <span className="w-5 shrink-0" />}
                     {project ? (
 
 
@@ -798,9 +839,10 @@ export function TimelineView() {
                             <div
                                 data-testid="timeline-project-bar"
                                 data-project-id={project.id}
+                                data-variant={row.spanFromTasks ? 'summary' : 'bar'}
                                 title={row.label}
-                                aria-hidden={editable ? undefined : true}
-                                onClick={editable ? undefined : () => goToProject(project.id)}
+                                aria-hidden={editable && !row.spanFromTasks ? undefined : true}
+                                onClick={editable && !row.spanFromTasks ? undefined : () => goToProject(project.id)}
                                 className="group/timeline-bar absolute z-10 cursor-pointer rounded-[3px] shadow-sm transition-[filter] hover:brightness-110"
                                 style={{
                                     left: Math.max(0, displayedSpan.lo) * dayWidth,
@@ -808,9 +850,10 @@ export function TimelineView() {
                                     height: PROJECT_BAR_HEIGHT,
                                     top: (ROW_HEIGHT - PROJECT_BAR_HEIGHT) / 2,
                                     backgroundColor: row.color || 'hsl(var(--primary))',
+                                    opacity: row.spanFromTasks ? 0.55 : undefined,
                                 }}
                             >
-                                {renderDateControls(target, { start: project.startDate, due: project.dueDate },
+                                {!row.spanFromTasks && renderDateControls(target, { start: project.startDate, due: project.dueDate },
                                     Boolean(project.startDate && differenceInCalendarDays(safeParseDate(project.startDate)!, range!.from) >= 0),
                                     Boolean(project.dueDate && differenceInCalendarDays(safeParseDate(project.dueDate)!, range!.from) < range!.days),
                                     () => goToProject(project.id))}
@@ -1059,6 +1102,27 @@ export function TimelineView() {
                         )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                        {foldableProjectIds.length > 0 && (
+                            <div className="flex items-center rounded-md border border-border bg-card p-0.5">
+                                <button
+                                    type="button"
+                                    onClick={() => setPersistedViewState((current) => ({
+                                        ...current,
+                                        foldedProjects: [...new Set([...current.foldedProjects, ...foldableProjectIds])],
+                                    }))}
+                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    {t('review.collapseEverything')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPersistedViewState((current) => ({ ...current, foldedProjects: [] }))}
+                                    className="rounded px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                >
+                                    {t('timeline.expandAll')}
+                                </button>
+                            </div>
+                        )}
                         <div ref={statusFilterRef}>
                             <button
                                 ref={statusTriggerRef}

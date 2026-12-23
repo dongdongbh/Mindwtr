@@ -113,6 +113,8 @@ export const svOverrides: Record<string, string> = {
     "timeline.reorderProject": "Ändra projektets ordning",
     "timeline.reorderConflict": "Ordningen har ändrats på annat håll. Försök igen.",
     "timeline.reorderFailed": "Det gick inte att spara den nya ordningen. Försök igen.",
+    "timeline.toggleProjectTasks": "Visa uppgifter",
+    "timeline.expandAll": "Expandera alla",
     "timeline.reorderInstructions": "Tryck på Mellanslag för att välja en rad, Upp eller Ner för att flytta den inom gruppen, Mellanslag för att släppa eller Escape för att avbryta.",
     "task.addToChecklist": "Lägg till i checklista…",
     "task.addChecklistItem": "Lägg till checklistepunkt…",

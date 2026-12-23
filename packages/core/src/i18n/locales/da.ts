@@ -108,6 +108,8 @@ export const daOverrides: Record<string, string> = {
     "timeline.reorderProject": "Omarranger projekt",
     "timeline.reorderConflict": "Rækkefølgen er ændret et andet sted. Prøv igen.",
     "timeline.reorderFailed": "Den nye rækkefølge kunne ikke gemmes. Prøv igen.",
+    "timeline.toggleProjectTasks": "Vis opgaver",
+    "timeline.expandAll": "Udvid alle",
     "timeline.reorderInstructions": "Tryk på Mellemrum for at vælge en række, Op eller Ned for at flytte den i gruppen, Mellemrum for at slippe eller Escape for at annullere.",
     "task.addToChecklist": "Føj til tjekliste…",
     "task.addChecklistItem": "Tilføj tjeklistepunkt…",

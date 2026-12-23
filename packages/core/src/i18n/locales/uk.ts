@@ -129,6 +129,8 @@ export const ukOverrides: Record<string, string> = {
     "timeline.reorderProject": "Змінити порядок проєкту",
     "timeline.reorderConflict": "Порядок змінено в іншому місці. Спробуйте ще раз.",
     "timeline.reorderFailed": "Не вдалося зберегти новий порядок. Спробуйте ще раз.",
+    "timeline.toggleProjectTasks": "Показати завдання",
+    "timeline.expandAll": "Розгорнути все",
     "timeline.reorderInstructions": "Натисніть Пробіл, щоб вибрати рядок, Вгору або Вниз для переміщення в групі, Пробіл для розміщення або Escape для скасування.",
     "task.addToChecklist": "Додати до контрольного списку…",
     "task.addChecklistItem": "Додати пункт контрольного списку…",
