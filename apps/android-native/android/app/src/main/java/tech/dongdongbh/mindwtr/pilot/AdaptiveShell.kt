@@ -85,9 +85,10 @@ internal fun Modifier.within(frame: WindowFrame, window: AdaptiveWindow): Modifi
 
 
 @Composable
-private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFrame, content: @Composable BoxScope.() -> Unit) {
+private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFrame, toasts: Boolean, content: @Composable BoxScope.() -> Unit) {
     val open = remember { mutableIntStateOf(0) }
-    CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalAcrossFold provides window.acrossFold(frame), LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open) {
+    CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalAcrossFold provides window.acrossFold(frame), LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open,
+        LocalPaneToasts provides toasts) {
         Box(Modifier.zIndex(if (open.intValue > 0) 1f else 0f).then(if (window.framed) Modifier.within(frame, window) else Modifier.fillMaxSize()), content = content)
     }
 }
@@ -101,6 +102,9 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
     val searching = search
     val listed = menu.screen
     val beside = panes.content != null && open != null
+    val popup = capture?.takeIf { window.isExpanded || (open == null && flow == null && searching == null) }
+    val railSheet = menu.sheet && window.navigation == NavigationKind.Rail
+    val paneToasts = popup == null && !railSheet
     SideEffect { placeTaskBeside(beside); menu.sidebarShown = window.navigation == NavigationKind.Sidebar }
 
     val screens = rememberSaveableStateHolder()
@@ -111,7 +115,7 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
     Box(Modifier.fillMaxSize().background(c.bg)) {
         if (window.isExpanded) NavigationPane(model, window)
         panes.content?.let { frame -> key("content") {
-            Pane(window, frame, window.contentDialogs(frame)) {
+            Pane(window, frame, window.contentDialogs(frame), paneToasts) {
                 screens.SaveableStateProvider(shown) {
                     if (flow != null) ProcessInboxScreen(model, flow)
                     else if (searching != null) SearchScreen(model, searching)
@@ -121,20 +125,25 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
             }
         } }
         panes.task?.let { frame -> key("task") {
-            Pane(window, frame, frame) {
+            Pane(window, frame, frame, paneToasts) {
                 if (open != null) {
                     key(open.id) { KeepsFieldFocus { TaskEditorScreen(model, open) } }
-                    if (!beside) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
+                    if (!beside || searching != null) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
                 } else TaskPlaceholder()
                 if (panes.content != null && !window.folded) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(1.dp).background(c.border))
             }
         } }
         val area = window.contentDialogs(panes.content ?: panes.task ?: window.contentFrame)
         CompositionLocalProvider(LocalDialogPlace provides window.dialogPlace(area)) {
-            if (menu.sheet && window.navigation == NavigationKind.Rail) {
+            if (railSheet) {
                 CompositionLocalProvider(LocalMoreSheetFrame provides moreSheetFrame(window, 0f, rememberRailPlacement().itemsAtTop)) { MoreSheet(model) }
+                if (popup == null) (panes.content ?: panes.task)?.let { frame ->
+                    Pane(window, frame, frame, toasts = true) {
+                        ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = toastBottomAboveNavigationBar()))
+                    }
+                }
             }
-            if (window.isExpanded || (open == null && flow == null && searching == null)) capture?.let { draft ->
+            popup?.let { draft ->
                 Box(Modifier.fillMaxSize().navigationBarsPadding().semantics { testTagsAsResourceId = true }) { CapturePopup(model, draft) }
             }
         }

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +113,10 @@ fun Modifier.fullscreenDialog(color: Color): Modifier = if (LocalDialogPlace.cur
 
 @Composable
 fun Modifier.clearOfFold(): Modifier = LocalAcrossFold.current.let { absolutePadding(left = it.left.dp, right = it.right.dp) }
+
+
+@Composable
+fun Modifier.toastInPane(): Modifier = if (LocalPaneFrame.current == null) this else imePadding().fillMaxWidth().clearOfFold().wrapContentWidth()
 
 
 @Composable

@@ -273,6 +273,8 @@ val LocalPaneFrame = compositionLocalOf<WindowFrame?> { null }
 
 val LocalAcrossFold = compositionLocalOf { WindowEdges() }
 
+val LocalPaneToasts = compositionLocalOf { true }
+
 val LocalDialogPlace = compositionLocalOf<DialogPlace?> { null }
 
 

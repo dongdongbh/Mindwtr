@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -120,7 +121,7 @@ fun MoreSheet(model: InboxViewModel) = with(model.menu) {
     LaunchedEffect(Unit) { offset.animateTo(0f, tween(220)) }
     val dismiss = { scope.launch { offset.animateTo(hidden, tween(180)); closeSheet() }; Unit }
     BackHandler { dismiss() }
-    Box(Modifier.fillMaxSize().testTag("more-sheet")) {
+    Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("more-sheet")) {
         val close = t("common.close")
         Box(Modifier.fillMaxSize().background(theme.sheetScrim).clickable(role = Role.Button) { dismiss() }.semantics { contentDescription = close })
         val frame = LocalMoreSheetFrame.current
