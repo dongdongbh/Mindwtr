@@ -1798,12 +1798,18 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
     val focusManager = LocalFocusManager.current
     val shape = RoundedCornerShape(10.dp)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(autoFocus) { if (autoFocus) focus.requestFocus() }
+    val kept = LocalFieldFocus.current
+    LaunchedEffect(autoFocus) { if (autoFocus && kept?.field != (description ?: tag)) focus.requestFocus() }
 
 
     val reveal = remember { BringIntoViewRequester() }
     val viewport = LocalFormViewport.current
     var focused by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) {
+        if (wasFocused && !focused) blurred?.invoke()
+        wasFocused = focused
+    }
     var size by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(focused, viewport) {
         if (focused && viewport > 0) reveal.bringIntoView(Rect(0f, 0f, size.width.toFloat(), focusRevealBottom(size.height, viewport)))
@@ -1829,7 +1835,7 @@ private fun EditorInput(value: String, onChange: (String) -> Unit, placeholder: 
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         modifier = Modifier.bringIntoViewRequester(reveal).onSizeChanged { size = it }
             .keepsFocus(description ?: tag, enabled, focus, field.selection, field.text.length) { field = field.copy(selection = it) }
-            .onFocusChanged { if (focused && !it.isFocused) { commit?.invoke(); blurred?.invoke() }; focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp)
+            .onFocusChanged { if (focused && !it.isFocused) commit?.invoke(); focused = it.isFocused }.fillMaxWidth().heightIn(min = minHeight.dp)
             .then(if (plain) Modifier else Modifier.clip(shape).background(c.inputBg).rnBorder(1.dp, c.border, shape))
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
