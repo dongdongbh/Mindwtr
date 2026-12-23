@@ -2,6 +2,7 @@ import {
   buildTaskFocusEligibilityContext,
   filterTasksBySearch,
   getTaskFocusEligibility,
+  isTaskActionable,
   PRIORITY_RANK,
   safeParseDate,
   taskMatchesQuery,
@@ -135,7 +136,7 @@ export const applyMcpTaskSearchAndView = (
     sections: [...(snapshot.sections ?? [])],
   });
   const wanted = input.view === 'blocked' ? 'sequential' : input.view === 'deferred' ? 'deferred' : 'eligible';
-  return searched.filter((task) => getTaskFocusEligibility(task, { tasks: eligibilityTasks, ...context }).reason === wanted);
+  return searched.filter((task) => isTaskActionable(task) && getTaskFocusEligibility(task, { tasks: eligibilityTasks, ...context }).reason === wanted);
 };
 
 export function evaluateMcpTaskListQuery(
