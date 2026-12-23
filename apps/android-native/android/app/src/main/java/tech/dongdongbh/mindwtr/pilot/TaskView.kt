@@ -68,7 +68,6 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -165,7 +164,7 @@ fun TaskViewTab(model: InboxViewModel, editor: TaskEditor, locked: Boolean, pick
     val draftKey = draftJson(editor.fullDraft()) + editor.checklistNow + editor.attachments.orEmpty()
     LaunchedEffect(editor.id, draftKey, busy, failedAction) { if (!busy && failedAction == null) readTaskView() }
     val view = taskView?.takeIf { it.getString("id") == editor.id }
-    Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp).testTag("task-view")) {
+    Column(modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp).taskColumn().testTag("task-view")) {
         if (view == null) return@Column
         view.menuText("readOnlyHint")?.let { Text(it, style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 16.dp)) }
         val labels = view.getJSONObject("markdownLabels")
@@ -386,7 +385,7 @@ private fun ChecklistAddInput(model: InboxViewModel, add: JSONObject, enabled: B
     BasicTextField(text, model::typeChecklistAdd, enabled = enabled, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text), cursorBrush = SolidColor(c.tint),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { model.submitChecklistAdd() }),
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal).focusRequester(focus).onFocusChanged { adding = it.isFocused }
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(reveal).keepsFocus("checklist-add", enabled, focus).onFocusChanged { adding = it.isFocused }
             .semantics { contentDescription = label }.testTag("view-checklist-add").heightIn(min = 48.dp).padding(start = 26.dp),
         decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) { if (text.isEmpty()) Text(placeholder, style = rnText(14, 400), color = c.secondaryText); inner() } })
 }
@@ -691,7 +690,7 @@ private fun ChecklistItemRow(model: InboxViewModel, editor: TaskEditor, field: J
             keyboardActions = KeyboardActions(onNext = {
                 if (model.editor?.checklistStructurePending != true) editChecklist(JSONObject().put("kind", "insertAfter").put("index", index).put("text", text), typed)
             }),
-            modifier = Modifier.weight(1f).focusRequester(focus).onFocusChanged { typing = it.isFocused }.semantics { contentDescription = inputLabel }.testTag("checklist-item-input"),
+            modifier = Modifier.weight(1f).keepsFocus("checklist:$id", !locked, focus, input.selection, input.text.length) { input = input.copy(selection = it) }.onFocusChanged { typing = it.isFocused }.semantics { contentDescription = inputLabel }.testTag("checklist-item-input"),
             decorationBox = { inner -> Box { if (text.isEmpty()) Text(placeholder, style = rnText(16, 400), color = c.secondaryText); inner() } })
         val remove = "${t("common.delete")}: ${item.getString("orderTitle")}"
         val drop = { beforeRemove(); editChecklist(JSONObject().put("kind", "remove").put("index", index)) }

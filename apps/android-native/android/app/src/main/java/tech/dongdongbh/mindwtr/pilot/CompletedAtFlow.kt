@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -157,8 +156,8 @@ private fun TimeSpentCard(flow: CompletedAtModel, open: JSONObject) {
     val focus = LocalFocusManager.current
     val words = open.getJSONObject("timeSpent")
     BackHandler { flow.close() }
-    Box(Modifier.fillMaxSize().imePadding().background(theme.menuScrim).semantics { testTagsAsResourceId = true }
-        .pointerInput(Unit) { detectTapGestures { flow.close() } }.padding(24.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().phoneImePadding().background(theme.menuScrim).semantics { testTagsAsResourceId = true }
+        .pointerInput(Unit) { detectTapGestures { flow.close() } }.dialogImeFrame().padding(24.dp), contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(16.dp)
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape)
             .pointerInput(Unit) { detectTapGestures { } }.padding(16.dp).testTag("completed-at-card")) {

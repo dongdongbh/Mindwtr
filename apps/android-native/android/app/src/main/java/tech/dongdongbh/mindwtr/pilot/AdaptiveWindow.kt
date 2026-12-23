@@ -24,11 +24,26 @@ import kotlin.math.max
 import kotlin.math.min
 
 
-const val EXPANDED_NAV_MIN_WIDTH = 840f
+const val EXPANDED_NAV_MIN_WIDTH = 600f
 const val EXPANDED_NAV_MIN_USABLE_HEIGHT = 480f
-const val EXPANDED_CONTENT_MIN_WIDTH = 600f
+const val SIDEBAR_MIN_WIDTH = 1100f
+const val SIDEBAR_WIDTH = 240f
+const val TWO_PANE_MIN_CONTENT_WIDTH = 640f
+const val PANE_MAX_TEXT_SCALE = 1.35f
+const val LIST_PANE_SHARE = 0.4f
+const val LIST_PANE_MIN_WIDTH = 320f
+const val LIST_PANE_MAX_WIDTH = 400f
+const val FOLD_HALF_MIN_WIDTH = 240f
+const val TASK_PANE_WIDTH = 400f
+const val WIDE_SCREEN_MIN_WIDTH = 480f
 const val ADAPTIVE_HINGE_ACTION_GAP = 8f
 const val COMPACT_ACTION_PANE_MIN_HEIGHT = 260f
+const val FLOW_MAX_WIDTH = 640f
+const val TASK_TEXT_MAX_WIDTH = 600f
+const val DIALOG_MAX_WIDTH = 560f
+const val BUTTON_MAX_WIDTH = 480f
+const val DIALOG_SIDE_GAP = 8f
+const val DIALOG_END_GAP = 12f
 
 data class WindowFrame(val x: Float, val y: Float, val width: Float, val height: Float)
 
@@ -39,6 +54,12 @@ data class FoldFeature(val left: Float, val top: Float, val right: Float, val bo
     val active: Boolean get() = separating || fullOcclusion
 }
 
+enum class NavigationKind { TabBar, Rail, Sidebar }
+
+enum class PaneContent { List, Wide, Board, Flow }
+
+data class PaneFrames(val content: WindowFrame?, val task: WindowFrame?)
+
 data class WindowSnapshot(val width: Float, val height: Float, val features: List<FoldFeature>)
 
 data class AdaptiveWindow(
@@ -48,17 +69,81 @@ data class AdaptiveWindow(
     val insets: WindowEdges,
     val usableWidth: Float,
     val usableHeight: Float,
-    val isExpanded: Boolean,
+    val navigation: NavigationKind,
     val railOnRight: Boolean,
     val navigationWidth: Float,
     val navigationFrame: WindowFrame,
     val navigationActionFrame: WindowFrame,
     val activeFeature: FoldFeature?,
     val foregroundFrame: WindowFrame,
-)
+    val contentFrame: WindowFrame,
+    val listAndDetail: Pair<WindowFrame, WindowFrame>?,
+    val sidebarFits: Boolean,
+) {
+    val isExpanded: Boolean get() = navigation != NavigationKind.TabBar
+    val framed: Boolean get() = isExpanded || activeFeature != null
+    val folded: Boolean get() = activeFeature?.vertical == true
+
+    fun panes(content: PaneContent, taskOpen: Boolean): PaneFrames {
+        val single = if (folded) foldHalf(contentFrame, activeFeature!!) else contentFrame
+        val covered = if (taskOpen) PaneFrames(null, single) else null
+        return when (content) {
+            PaneContent.List -> listAndDetail?.let { PaneFrames(it.first, it.second) } ?: covered ?: PaneFrames(single, null)
+            PaneContent.Flow -> covered ?: PaneFrames(if (isExpanded) single.centered(FLOW_MAX_WIDTH) else single, null)
+            PaneContent.Wide, PaneContent.Board -> when {
+                content == PaneContent.Board && !taskOpen && isExpanded -> PaneFrames(contentFrame, null)
+                folded -> panes(PaneContent.List, taskOpen)
+                !taskOpen -> PaneFrames(contentFrame, null)
+                !isExpanded || contentFrame.width - TASK_PANE_WIDTH < WIDE_SCREEN_MIN_WIDTH -> covered!!
+                else -> contentFrame.split(contentFrame.width - TASK_PANE_WIDTH, railOnRight).let { PaneFrames(it.first, it.second) }
+            }
+        }
+    }
+
+    fun contentDialogs(pane: WindowFrame): WindowFrame = if (activeFeature != null) (if (folded) foldHalf(pane, activeFeature) else pane)
+        else WindowFrame(0f, 0f, width, height)
+
+    fun dialogPlace(area: WindowFrame): DialogPlace? {
+        if (!framed) return null
+        val card = area.centered(min(DIALOG_MAX_WIDTH, area.width - 2 * DIALOG_SIDE_GAP))
+        val top = max(area.y, insets.top) + DIALOG_END_GAP
+        val bottom = min(area.y + area.height, height - insets.bottom) - DIALOG_END_GAP
+        return DialogPlace(width, height, card.copy(y = top, height = max(0f, bottom - top)))
+    }
+}
+
+data class DialogPlace(val windowWidth: Float, val windowHeight: Float, val card: WindowFrame) {
+    val edges: WindowEdges get() = insideFrame(WindowFrame(0f, 0f, windowWidth, windowHeight), card)
+}
 
 data class MoreSheetFrame(val bottom: Float, val left: Float, val maxHeight: Float, val width: Float, val top: Float? = null)
 
+
+private fun WindowFrame.centered(max: Float): WindowFrame = if (width <= max) this else copy(x = x + (width - max) / 2, width = max)
+
+private fun WindowFrame.split(startWidth: Float, rtl: Boolean): Pair<WindowFrame, WindowFrame> {
+    val endWidth = width - startWidth
+    return if (rtl) copy(x = x + endWidth, width = startWidth) to copy(width = endWidth)
+    else copy(width = startWidth) to copy(x = x + startWidth, width = endWidth)
+}
+
+private fun foldSides(frame: WindowFrame, fold: FoldFeature): Pair<WindowFrame, WindowFrame> {
+    val right = frame.x + frame.width
+    val foldLeft = fold.left.coerceIn(frame.x, right)
+    val foldRight = fold.right.coerceIn(foldLeft, right)
+    return frame.copy(width = foldLeft - frame.x) to frame.copy(x = foldRight, width = right - foldRight)
+}
+
+private fun foldHalf(frame: WindowFrame, fold: FoldFeature): WindowFrame =
+    foldSides(frame, fold).let { (left, right) -> if (left.width > right.width) left else right }
+
+private fun listAndDetail(content: WindowFrame, scale: Float, fold: FoldFeature?, rtl: Boolean): Pair<WindowFrame, WindowFrame>? = when {
+    fold == null -> content.takeIf { it.width >= TWO_PANE_MIN_CONTENT_WIDTH * min(scale, PANE_MAX_TEXT_SCALE) }
+        ?.let { it.split((it.width * LIST_PANE_SHARE).coerceIn(LIST_PANE_MIN_WIDTH, LIST_PANE_MAX_WIDTH), rtl) }
+    !fold.vertical -> null
+    else -> foldSides(content, fold).let { (left, right) -> if (rtl) right to left else left to right }
+        .takeIf { (list, detail) -> min(list.width, detail.width) >= FOLD_HALF_MIN_WIDTH }
+}
 
 private fun intersectionArea(feature: FoldFeature, width: Float, height: Float): Float {
     val left = max(0f, min(width, feature.left))
@@ -118,12 +203,11 @@ private fun Float.positive(fallback: Float) = if (isFinite() && this > 0f) this 
 private fun Float.nonNegative() = if (isFinite()) max(0f, this) else 0f
 
 fun resolveAdaptiveWindow(width: Float, height: Float, fontScale: Float = 1f, insets: WindowEdges = WindowEdges(), rtl: Boolean = false,
-                          snapshot: WindowSnapshot? = null): AdaptiveWindow {
+                          snapshot: WindowSnapshot? = null, sidebarHidden: Boolean = false): AdaptiveWindow {
     val w = width.positive(390f)
     val h = height.positive(844f)
     val scale = max(1f, fontScale.positive(1f))
     val edges = WindowEdges(insets.top.nonNegative(), insets.right.nonNegative(), insets.bottom.nonNegative(), insets.left.nonNegative())
-    val navigationWidth = if (scale > 1.15f) 104f else 88f
     val usableWidth = max(0f, w - edges.left - edges.right)
     val baseUsableHeight = max(0f, h - edges.top - edges.bottom)
     val matches = snapshot != null && run {
@@ -132,15 +216,29 @@ fun resolveAdaptiveWindow(width: Float, height: Float, fontScale: Float = 1f, in
         widthMatches && (orientationMatches || h < snapshot.height - 48f)
     }
     val feature = activeFoldFeature(snapshot.takeIf { matches }, w, h)
-    val featureWidth = if (feature?.vertical == true) max(0f, feature.right - feature.left) + ADAPTIVE_HINGE_ACTION_GAP * 2 else 0f
     val safe = WindowFrame(edges.left, edges.top, usableWidth, baseUsableHeight)
     val foreground = feature?.let { splitAroundFeature(safe, it, rtl) } ?: safe
     val navigationFrame = if (feature != null && !feature.vertical) foreground else safe
     val usableHeight = navigationFrame.height
-    val expanded = w >= EXPANDED_NAV_MIN_WIDTH && usableHeight >= EXPANDED_NAV_MIN_USABLE_HEIGHT &&
-        usableWidth - navigationWidth - featureWidth >= EXPANDED_CONTENT_MIN_WIDTH * min(scale, 1.35f)
-    return AdaptiveWindow(w, h, scale, edges, usableWidth, usableHeight, expanded, rtl, navigationWidth, navigationFrame,
-        feature?.let { actionFrame(safe, it, rtl, expanded) } ?: safe, feature, foreground)
+    val expanded = w >= EXPANDED_NAV_MIN_WIDTH && usableHeight >= EXPANDED_NAV_MIN_USABLE_HEIGHT
+    val horizontalFold = feature?.takeIf { !it.vertical }
+    val pane = if (horizontalFold == null) WindowFrame(edges.left, 0f, usableWidth, h)
+        else if (foreground.y > horizontalFold.top) WindowFrame(edges.left, foreground.y, usableWidth, max(0f, h - foreground.y))
+        else WindowFrame(edges.left, 0f, usableWidth, foreground.y + foreground.height)
+    fun beside(width: Float) = pane.split(width, rtl).second
+    val sidebarContent = beside(SIDEBAR_WIDTH)
+    val sidebarFits = expanded && w >= SIDEBAR_MIN_WIDTH && sidebarContent.width >= TWO_PANE_MIN_CONTENT_WIDTH * min(scale, PANE_MAX_TEXT_SCALE) &&
+        (feature?.vertical != true || listAndDetail(sidebarContent, scale, feature, rtl) != null)
+    val navigation = when {
+        !expanded -> NavigationKind.TabBar
+        sidebarFits && !sidebarHidden -> NavigationKind.Sidebar
+        else -> NavigationKind.Rail
+    }
+    val navigationWidth = if (navigation == NavigationKind.Sidebar) SIDEBAR_WIDTH else if (scale > 1.15f) 104f else 88f
+    val content = if (expanded) beside(navigationWidth) else pane
+    return AdaptiveWindow(w, h, scale, edges, usableWidth, usableHeight, navigation, rtl, navigationWidth, navigationFrame,
+        feature?.let { actionFrame(safe, it, rtl, expanded) } ?: safe, feature, foreground, content,
+        if (expanded) listAndDetail(content, scale, feature, rtl) else null, sidebarFits)
 }
 
 fun insideFrame(bounds: WindowFrame, frame: WindowFrame) = WindowEdges(
@@ -169,6 +267,10 @@ fun moreSheetFrame(layout: AdaptiveWindow, tabBarHeight: Float, railItemsAtTop: 
 
 val LocalMoreSheetFrame = compositionLocalOf<MoreSheetFrame?> { null }
 
+val LocalPaneFrame = compositionLocalOf<WindowFrame?> { null }
+
+val LocalDialogPlace = compositionLocalOf<DialogPlace?> { null }
+
 
 private fun Activity.foldFeatures(density: Float): Flow<List<FoldFeature>> = WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { info ->
     info.displayFeatures.filterIsInstance<FoldingFeature>().map { feature ->
@@ -180,7 +282,7 @@ private fun Activity.foldFeatures(density: Float): Flow<List<FoldFeature>> = Win
 
 
 @Composable
-fun rememberAdaptiveWindow(): AdaptiveWindow {
+fun rememberAdaptiveWindow(sidebarHidden: Boolean = false): AdaptiveWindow {
     val density = LocalDensity.current
     val activity = LocalContext.current as? Activity
     val features = remember(activity, density.density) { activity?.foldFeatures(density.density) ?: emptyFlow() }.collectAsState(emptyList()).value
@@ -191,5 +293,5 @@ fun rememberAdaptiveWindow(): AdaptiveWindow {
     val direction = LocalLayoutDirection.current
     val insets = WindowEdges(bars.getTop(density) / density.density, bars.getRight(density, direction) / density.density,
         bars.getBottom(density) / density.density, bars.getLeft(density, direction) / density.density)
-    return resolveAdaptiveWindow(width, height, density.fontScale, insets, direction == LayoutDirection.Rtl, WindowSnapshot(width, height, features))
+    return resolveAdaptiveWindow(width, height, density.fontScale, insets, direction == LayoutDirection.Rtl, WindowSnapshot(width, height, features), sidebarHidden)
 }

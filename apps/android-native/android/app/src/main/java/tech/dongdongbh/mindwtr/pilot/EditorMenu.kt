@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -199,7 +198,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
 
     private fun save(editor: TaskEditor) = editorActionSave(editor)
 
-    fun deleteRow(taskId: String, taskRevision: String) = send(taskId, taskRevision, JSONObject().put("kind", "delete"))
+    fun deleteRow(taskId: String, taskRevision: String): Unit =
+        shell.settleOpenTask(taskId) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }
 
     private fun send(taskId: String, taskRevision: String, kind: JSONObject) {
         val requestId = UUID.randomUUID().toString()
@@ -310,7 +310,7 @@ fun EditorMoreButton(model: InboxViewModel, editor: TaskEditor) = with(model) {
 private fun MenuOverlay(dismiss: () -> Unit, content: @Composable () -> Unit) {
     MindwtrDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = dismiss).imePadding()
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.4f)).clickable(onClick = dismiss).paneImePadding()
             .semantics { testTagsAsResourceId = true }, contentAlignment = Alignment.Center) { content() }
     }
 }

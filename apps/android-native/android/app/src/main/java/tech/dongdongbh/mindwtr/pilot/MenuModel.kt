@@ -51,6 +51,9 @@ enum class MenuScreen(val title: String) {
 }
 
 
+private const val SIDEBAR_HIDDEN_KEY = "sidebarHidden"
+
+
 data class ProjectReturn(val tab: Screen, val menu: MenuScreen?, val search: SearchState? = null)
 
 internal fun projectReturnFrom(tab: Screen, menu: MenuScreen?, projectsTab: Boolean, openProject: String?, kept: ProjectReturn?,
@@ -188,6 +191,19 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     var more by mutableStateOf<MenuPage?>(null); private set
 
+    var sidebarShown = false
+
+    var sidebarHidden by mutableStateOf(prefs.getBoolean(SIDEBAR_HIDDEN_KEY, false)); private set
+
+    fun toggleSidebar() {
+        sidebarHidden = !sidebarHidden
+        prefs.edit().putBoolean(SIDEBAR_HIDDEN_KEY, sidebarHidden).apply()
+    }
+
+    val savedSearchId: String get() = own("savedSearch").optString("id")
+
+    val listDialogOpen: Boolean get() = dialog != null || calendar.composer != null || calendar.sheet != null || board.sheet != null
+
     var quickAccess by mutableStateOf(saved.get<String>("quickAccess")); private set
 
     val quickView: String get() = quickAccess?.takeIf { it == "review" || it == "contexts" || it == "calendar" } ?: "projects"
@@ -306,7 +322,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun openTile(id: String) {
+    fun openTile(id: String): Unit = shell.leaveTask {
         when (id) {
             "waiting" -> open(MenuScreen.Waiting)
             "someday" -> open(MenuScreen.Someday)
@@ -329,47 +345,47 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     private fun isSavedSearch(id: String) = more?.collection("savedSearches")?.any { it.getString("id") == id && it.getString("route").startsWith("/saved-search/") } == true
 
 
-    fun openSyncSettings() {
+    fun openSyncSettings(): Unit = shell.leaveTask {
         open(MenuScreen.Settings)
         settings.push("sync")
     }
 
 
-    fun openSettingsScreen(screen: String, onboardingHandoff: Boolean = false) {
+    fun openSettingsScreen(screen: String, onboardingHandoff: Boolean = false): Unit = shell.leaveTask {
         open(MenuScreen.Settings)
         settings.push(screen)
         if (onboardingHandoff) settings.editLocal { put("onboardingHandoff", true) }
     }
 
 
-    fun openAISettings() {
+    fun openAISettings(): Unit = shell.leaveTask {
         open(MenuScreen.Settings)
         settings.push("ai")
     }
 
 
-    fun openSavedSearch(id: String) {
+    fun openSavedSearch(id: String): Unit = shell.leaveTask {
         editOwn("savedSearch") { put("id", id) }
         open(MenuScreen.SavedSearch)
     }
 
 
-    fun openWidgetList(id: String) {
+    fun openWidgetList(id: String): Unit = shell.leaveTask {
         editOwn("widgetList") { put("id", id) }
         open(MenuScreen.WidgetList)
     }
 
 
-    fun openMindSweep() {
+    fun openMindSweep(): Unit = shell.leaveTask {
         saved["screenFrom"] = screen?.name
         sweep.reset()
         open(MenuScreen.MindSweep)
     }
 
 
-    fun openProjects(projectId: String?, search: SearchState? = null) {
+    fun openProjects(projectId: String?, search: SearchState? = null): Unit = shell.leaveTask {
         val back = projectId?.let { projectReturnFrom(shell.screen, screen, quickView == "projects", shell.openProjectId, shell.projectReturn, search) }
-        if (quickView == "projects") { closeSheet(); leave(null); shell.show(Screen.Projects) } else open(MenuScreen.Projects)
+        if (quickView == "projects") { closeSheet(); shell.uncoverScreens(); leave(null); shell.show(Screen.Projects) } else open(MenuScreen.Projects)
         projectId?.let(shell::openProject)
         shell.keepProjectReturn(back)
     }
@@ -383,13 +399,13 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun openContexts(token: String) {
+    fun openContexts(token: String): Unit = shell.leaveTask {
         editOwn("contexts") { put("tokens", JSONArray(listOf(token))) }
-        if (quickView == "contexts") { closeSheet(); leave(null); shell.show(Screen.Projects); reload() } else open(MenuScreen.Contexts)
+        if (quickView == "contexts") { closeSheet(); shell.uncoverScreens(); leave(null); shell.show(Screen.Projects); reload() } else open(MenuScreen.Contexts)
     }
 
 
-    fun openReview(id: String) {
+    fun openReview(id: String): Unit = shell.leaveTask {
         saved["reviewFrom"] = screen?.name
         keepOwn(id, JSONObject())
         open(if (id == "daily") MenuScreen.Daily else MenuScreen.Weekly)
@@ -398,12 +414,13 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     fun openRoute(route: String): Boolean {
         val (target, tab) = ROUTES[route] ?: return false
-        open(target, tab)
+        shell.leaveTask { open(target, tab) }
         return true
     }
 
     private fun open(target: MenuScreen, tab: String? = null) {
         closeSheet()
+        shell.uncoverScreens()
         shell.closeRowChecklists()
 
         if (target == MenuScreen.Review) editOwn("review") { remove("expandedAreaIds"); remove("expandedProjectIds"); remove("selected") }
@@ -440,8 +457,9 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun closeScreen() {
+    fun closeScreen(): Unit = shell.leaveTask { leaveScreen() }
 
+    private fun leaveScreen() {
         if (screen == MenuScreen.Settings && settings.back()) return
         val flow = screen == MenuScreen.Weekly || screen == MenuScreen.Daily
 
@@ -456,6 +474,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     fun toTabs() {
         closeSheet()
+        if (screen == MenuScreen.MindSweep) sweep.forget()
         if (screen != null) leave(null)
     }
 
@@ -478,12 +497,13 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
 
     fun showTab(tab: String) {
-        if (tab == historyTab) return
-        keepTab(tab)
-        loaded = null
-        keepDialog(null)
-        readHistory()
-        reload()
+        if (tab != historyTab) shell.leaveTask {
+            keepTab(tab)
+            loaded = null
+            keepDialog(null)
+            readHistory()
+            reload()
+        }
     }
 
 
@@ -685,7 +705,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
 
     fun refresh(done: () -> Unit = {}) {
-        if (sheet) readMore()
+        if (sheet || sidebarShown) readMore()
 
         val list = list ?: return done()
         if (list == "calendar") return calendar.refresh().also { done() }

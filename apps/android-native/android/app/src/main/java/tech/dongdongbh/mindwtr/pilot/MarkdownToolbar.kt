@@ -354,7 +354,7 @@ internal fun MarkdownToolbar(model: InboxViewModel, draft: MarkdownDraft, store:
     if (shown == null || !draft.focused || !WindowInsets.isImeVisible) return
     val c = LocalTheme.current.colors
 
-    val width = LocalConfiguration.current.screenWidthDp
+    val width = LocalDialogPlace.current?.card?.width?.toInt() ?: LocalConfiguration.current.screenWidthDp
     val button = ((width - 16 - 18 - 2 * (shown.size - 1)) / (shown.size + 1)).coerceIn(32, 40)
     val iconSize = (button * 0.58f).roundToInt().coerceIn(18, 22)
     val fontSize = (button * 0.36f).roundToInt().coerceIn(12, 14)

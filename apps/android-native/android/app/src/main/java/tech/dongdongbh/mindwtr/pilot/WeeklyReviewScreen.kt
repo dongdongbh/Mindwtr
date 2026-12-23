@@ -231,7 +231,7 @@ private fun ReviewAnalysisCard(model: InboxViewModel, labels: JSONObject) {
             Text(labels.getString("aiDesc"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.weight(1f))
         }
 
-        PrimaryButton(labels.getString(if (running) "aiRunning" else "aiRun"), Modifier.padding(top = 12.dp).fillMaxWidth().testTag("review-ai-run"), !running) { ai.runAnalysis() }
+        PrimaryButton(labels.getString(if (running) "aiRunning" else "aiRun"), Modifier.padding(top = 12.dp).wideButton().testTag("review-ai-run"), !running) { ai.runAnalysis() }
         analysis.error?.let { Text(it, style = rnText(14, 400), color = c.danger, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp).testTag("review-ai-error")) }
         if (analysis.ran && !running && analysis.suggestions.isEmpty() && analysis.error == null) {
             Text(labels.getString("aiEmpty"), style = rnText(14, 400), color = c.secondaryText, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
@@ -258,7 +258,7 @@ private fun ReviewAnalysisCard(model: InboxViewModel, labels: JSONObject) {
             }
         }
         if (analysis.suggestions.isNotEmpty()) {
-            PrimaryButton("${labels.getString("aiApply")} (${analysis.selected.size})", Modifier.padding(top = 12.dp).fillMaxWidth().testTag("review-ai-apply"),
+            PrimaryButton("${labels.getString("aiApply")} (${analysis.selected.size})", Modifier.padding(top = 12.dp).wideButton().testTag("review-ai-apply"),
                 reviewAIApplyEnabled(model.menu.idle, analysis.selected, analysis.suggestions)) { ai.applySuggestions() }
         }
     }
@@ -673,7 +673,7 @@ fun WeeklyProjectCompletePrompt(model: InboxViewModel, completion: JSONObject) {
     val details = model.projectDetails
     val enabled = model.menu.idle
     BackHandler { details.dismissReviewCompletion() }
-    Box(Modifier.fillMaxSize().windowScrim(theme.promptScrim).pointerInput(Unit) { detectTapGestures { } }.padding(horizontal = 20.dp),
+    Box(Modifier.fillMaxSize().windowScrim(theme.promptScrim).pointerInput(Unit) { detectTapGestures { } }.dialogFrame().padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(12.dp)
         Column(Modifier.fillMaxWidth().clip(shape).background(c.cardBg).rnBorder(1.dp, c.border, shape).padding(16.dp).testTag("review-complete-project-prompt")) {

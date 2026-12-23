@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
+import tech.dongdongbh.mindwtr.pilot.SavedRevision
 import android.icu.text.Collator
 import android.icu.text.RuleBasedCollator
 import android.icu.util.ULocale
@@ -1036,7 +1037,10 @@ class CoreHost(
     }
 
 
-    private fun callAsync(method: String, vararg args: Any?, deadlineMs: Long = deadline(method, args.toList())): JSONObject {
+    @Volatile internal var savedRevision: SavedRevision? = null
+
+    private fun callAsync(method: String, vararg given: Any?, deadlineMs: Long = deadline(method, given.toList())): JSONObject {
+        val args = savedRevision?.applied(given) ?: given
         if (method != "widgetsRefresh" && method != "saveWarm") lastCallAt = SystemClock.uptimeMillis()
         val done = CompletableFuture<JSONObject>()
         val wait = {

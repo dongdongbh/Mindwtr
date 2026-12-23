@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
 fun RowScope.MenuTab(model: InboxViewModel) {
     val theme = LocalTheme.current
     val c = theme.colors
-    val open = model.menu.sheet
+    val open = model.menu.sheet || model.menu.screen != null
     val color = if (open) c.tabIconSelected else c.tabIconDefault
     val menuLabel = t("tab.menu")
     val syncLabel = when (model.syncBadge.state) {
@@ -104,7 +104,7 @@ fun RowScope.MenuTab(model: InboxViewModel) {
 }
 
 
-private fun JSONObject.icon(): ImageVector? = Ionicons.bySymbol[getString("icon")]
+internal fun JSONObject.icon(): ImageVector? = Ionicons.bySymbol[getString("icon")]
 
 
 @OptIn(ExperimentalLayoutApi::class)

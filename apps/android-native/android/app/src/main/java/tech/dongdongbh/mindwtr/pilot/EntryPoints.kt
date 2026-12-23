@@ -171,7 +171,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
 
 
     val workOpen: Boolean get() = with(shell) {
-        !editorClean || processing?.hidden == false || capture != null || captureModal.open != null
+        editorHoldsEntries || processing?.hidden == false || capture != null || captureModal.open != null
             || menu.dialog != null || menu.focusControls.dialog != null || menu.calendar.composer != null || search?.saveName != null
             || menu.screen == MenuScreen.MindSweep
 
@@ -263,6 +263,9 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
         if (!ready || locked || (workOpen && reply.optJSONObject("contextAutomation") == null)) {
             lifecycle.deferred(entry)
             return
+        }
+        if (!shell.editorClean && reply.optJSONObject("contextAutomation") == null) return shell.paneSettle.request(SettleGoal.Close, { lifecycle.deferred(entry) }) {
+            opened(entry, reply, view)
         }
         open(reply, view, runCatching { JSONObject(entry.input).optString("url").ifEmpty { null } }.getOrNull())
         lifecycle.opened(entry)

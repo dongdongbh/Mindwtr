@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.ui.semantics.customActions
@@ -474,8 +475,9 @@ private fun ProjectOpenTasks(model: InboxViewModel, tasks: List<ProjectOpenTask>
     val c = LocalTheme.current.colors
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 6.dp)) {
         for (task in tasks) {
+            val shown = model.showsBeside(task.id)
             Text(task.title, style = rnText(14, 400), color = c.secondaryText, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp))
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(6.dp)).then(if (shown) Modifier.background(LocalTheme.current.tintWash).semantics { selected = true } else Modifier)
                     .clickable(enabled = model.writable && model.failedAction == null, role = Role.Button) { model.openEditor(task.id) }
                     .padding(horizontal = 8.dp).wrapContentHeight().testTag("project-open-task-${task.id}"))
         }
@@ -681,7 +683,7 @@ private fun ProjectDetailList(model: InboxViewModel, modifier: Modifier) = with(
         }
 
 
-        val listState = remember(openProjectId) { LazyListState() }
+        val listState = rememberSaveable(openProjectId, saver = LazyListState.Saver) { LazyListState() }
         val gettingStarted = detail?.gettingStarted != null
         LaunchedEffect(openProjectId, gettingStarted) { if (gettingStarted && listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0) }
 
