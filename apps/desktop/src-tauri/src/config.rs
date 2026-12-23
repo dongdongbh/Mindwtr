@@ -876,7 +876,7 @@ fn merge_config(base: &mut AppConfigToml, overrides: AppConfigToml) {
     *base = object_as_config(merged);
 }
 
-fn read_config_before_legacy_secret_migration(
+pub(crate) fn read_config_before_legacy_secret_migration(
     app: &tauri::AppHandle,
 ) -> Result<AppConfigToml, String> {
     let config_path = get_config_path(app);
@@ -2216,7 +2216,7 @@ where
     update_dropbox_credential_state_unlocked(app, update)
 }
 
-fn migrate_legacy_secrets(
+pub(crate) fn migrate_legacy_secrets(
     app: &tauri::AppHandle,
     config: &mut AppConfigToml,
 ) -> Result<(), String> {
