@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -116,7 +117,20 @@ fun Modifier.clearOfFold(): Modifier = LocalAcrossFold.current.let { absolutePad
 
 
 @Composable
-fun Modifier.toastInPane(): Modifier = if (LocalPaneFrame.current == null) this else imePadding().fillMaxWidth().clearOfFold().wrapContentWidth()
+private fun Modifier.clearOfCrossedFold(): Modifier {
+    val fold = LocalCrossedFold.current ?: return this
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            val top = coordinates?.positionInWindow()?.y ?: 0f
+            placeable.place(0, foldShift(top.toDp().value, placeable.height.toDp().value, fold).dp.roundToPx())
+        }
+    }
+}
+
+
+@Composable
+fun Modifier.toastInPane(): Modifier = if (LocalPaneFrame.current == null) this else imePadding().fillMaxWidth().clearOfFold().wrapContentWidth().clearOfCrossedFold()
 
 
 @Composable

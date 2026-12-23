@@ -352,7 +352,7 @@ internal fun TabScreens(model: InboxViewModel, window: AdaptiveWindow) = with(mo
                         Screen.Projects -> if (quick) QuickList(model, Modifier.fillMaxSize()) else ProjectsTab(model, Modifier.fillMaxSize())
                     }
 
-                    if (menu.sheet && !railed) MoreSheet(model)
+                    if (menu.sheet && !railed) CompositionLocalProvider(LocalMoreSheetFrame provides if (window.crossedFold == null) null else moreSheetFrame(window, tabBarHeight(window.insets.bottom.dp).value)) { MoreSheet(model) }
                 }
                 if (!railed && !projectOpen) TabBar(model)
             }

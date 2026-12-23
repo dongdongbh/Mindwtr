@@ -1078,7 +1078,8 @@ assert.match(shellUi, /val paneToasts = popup == null && !railSheet/, 'the panes
 assert.deepEqual([...shellUi.matchAll(/ Pane\(window, frame, [^\n]*?, (paneToasts|toasts = true)\) \{/g)].map(([, toasts]) => toasts), ['paneToasts', 'paneToasts', 'toasts = true']);
 assert.match(rowUi, /fun ToastCard\(model: InboxViewModel, modifier: Modifier\) \{\s+if \(!LocalPaneToasts\.current\) return/);
 assert.match(rowUi, /modifier\.toastInPane\(\)\.padding\(horizontal = 16\.dp\)\.widthIn\(max = 520\.dp\)/);
-assert.match(scrimUi, /fun Modifier\.toastInPane\(\): Modifier = if \(LocalPaneFrame\.current == null\) this else imePadding\(\)\.fillMaxWidth\(\)\.clearOfFold\(\)\.wrapContentWidth\(\)/, 'a toast in a pane stays above the keyboard and off a bent fold; a phone toast is unchanged');
+assert.match(scrimUi, /fun Modifier\.toastInPane\(\): Modifier = if \(LocalPaneFrame\.current == null\) this else imePadding\(\)\.fillMaxWidth\(\)\.clearOfFold\(\)\.wrapContentWidth\(\)\.clearOfCrossedFold\(\)/, 'a toast in a pane stays above the keyboard and off a bent fold; a phone toast is unchanged');
+assert.match(scrimUi, /placeable\.place\(0, foldShift\(top\.toDp\(\)\.value, placeable\.height\.toDp\(\)\.value, fold\)\.dp\.roundToPx\(\)\)/);
 assert.match(source('CaptureScreen.kt'), /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.paneImePadding\(\)\.padding\(bottom = 16\.dp\)\)/, 'the capture sheet shows its own toast above the keyboard');
 assert.match(activity, /if \(!projectOpen\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
 assert.doesNotMatch(activity + shellUi, /ORIENTATION_LANDSCAPE/, 'no tab screen hides its header in landscape');
@@ -2530,7 +2531,7 @@ for (const bar of [tabBar, tabRail]) {
     assert.deepEqual([...bar.matchAll(/TabItem\(model, Screen\.(\w+)|CaptureButton\(model\)|MenuTab\(model\)/g)]
         .map(([whole, tab]) => tab ?? (whole.startsWith('Capture') ? 'capture' : 'menu')), ['Focus', 'Inbox', 'capture', 'Projects', 'menu']);
 }
-assert.match(activity, /val railed = window\.isExpanded[\s\S]*?if \(menu\.sheet && !railed\) MoreSheet\(model\)\s+\}\s+if \(!railed && !projectOpen\) TabBar\(model\)/, 'a window 600 dp or wider has no bottom tabs');
+assert.match(activity, /val railed = window\.isExpanded[\s\S]*?if \(menu\.sheet && !railed\) [^\n]*MoreSheet\(model\) \}\s+\}\s+if \(!railed && !projectOpen\) TabBar\(model\)/, 'a window 600 dp or wider has no bottom tabs');
 assert.match(shellUi, /if \(window\.isExpanded\) NavigationPane\(model, window\)/);
 assert.match(shellUi, /if \(window\.navigation == NavigationKind\.Sidebar\) Sidebar\(model\) else TabRail\(model, window\)/);
 assert.match(windowUi, /val isExpanded: Boolean get\(\) = navigation != NavigationKind\.TabBar/);
@@ -3095,8 +3096,11 @@ for (const [name, text] of Object.entries({ menuModel, ...menuScreens })) {
 assert.equal(moreUi.match(/\.clearAndSetSemantics \{\s+contentDescription = label; role = Role\.Button\s+if \(enabled\) onClick \{ model\.menu\.openTile\(id\); true \} else disabled\(\)\s+\}\s+\.clickable\(enabled = enabled\) \{ model\.menu\.openTile\(id\) \}/g)?.length, 2, "an unbuilt tile is disabled and dimmed on its labelled node; a built one is dimmed only while a command runs or a retry is owed");
 assert.equal(moreUi.match(/\.fade\(if \(enabled\) 1f else 0\.45f\)/g)?.length, 2, 'both tile kinds dim at 45% while disabled');
 assert.match(menuModel, /fun opens\(id: String\) = id in setOf\("waiting", "someday", "reference", "history", "projects", "review", "contexts", "trash", "calendar", "board", "settings"\)/);
-assert.match(activity, /if \(menu\.sheet && !railed\) MoreSheet\(model\)/);
-assert.match(shellUi, /Modifier\.zIndex\(if \(open\.intValue > 0\) 1f else 0f\)\.then\(if \(window\.framed\) Modifier\.within\(frame, window\) else Modifier\.fillMaxSize\(\)\)/, 'on a bent phone-size window the tabs and the More sheet stay in the pane on one side of the fold');
+assert.match(activity, /if \(menu\.sheet && !railed\) CompositionLocalProvider\(LocalMoreSheetFrame provides if \(window\.crossedFold == null\) null else moreSheetFrame\(window, tabBarHeight\(window\.insets\.bottom\.dp\)\.value\)\) \{ MoreSheet\(model\) \}/, 'a phone keeps its bottom More sheet; where the screen runs across a bent fold, the sheet opens in one half, above the tab bar');
+assert.match(shellUi, /Modifier\.zIndex\(if \(open\.intValue > 0\) 1f else 0f\)\.then\(if \(window\.framed\) Modifier\.within\(frame, window\) else Modifier\.fillMaxSize\(\)\)/, 'a screen stays in its pane, and rises above the other panes only while it dims the window');
+assert.match(windowUi, /val horizontalFold = feature\?\.takeIf \{ !it\.vertical && crossedFold == null \}/, 'below 600 dp the screen runs across a bent horizontal fold; a wider one stays in the larger half');
+assert.match(windowUi, /val area = if \(crossedFold == null\) pane else pane\.copy\(y = foregroundFrame\.y, height = foregroundFrame\.height\)/, 'every dialog stays inside one half of a fold that the screen runs across');
+assert.match(shellUi, /LocalCrossedFold provides window\.crossedFold/);
 assert.match(windowUi, /val framed: Boolean get\(\) = isExpanded \|\| activeFeature != null/);
 assert.match(windowUi, /val single = if \(folded\) foldHalf\(contentFrame, activeFeature!!\) else contentFrame/);
 assert.match(shellUi, /else if \(listed != null\) MenuScreenHost\(model, listed\)/);

@@ -213,6 +213,44 @@ class AdaptiveWindowTest {
         assertEquals(PaneFrames(WindowFrame(88f, 308f, 795f, 543f), null), bottom.panes(PaneContent.List, false))
     }
 
+    private val flip = resolveAdaptiveWindow(380f, 820f, insets = WindowEdges(top = 40f, bottom = 24f), snapshot = snapshot(380f, 820f, hinge(0f, 410f, 380f, 410f, vertical = false)))
+
+    @Test fun belowSixHundredTheScreenRunsAcrossABentHorizontalFold() {
+        val whole = WindowFrame(0f, 0f, 380f, 820f)
+        for (content in PaneContent.entries) {
+            assertEquals(PaneFrames(whole, null), flip.panes(content, false))
+            assertEquals(PaneFrames(null, whole), flip.panes(content, true))
+        }
+        assertEquals(410f, flip.crossedFold!!.top)
+        val tabletop = resolveAdaptiveWindow(841f, 674f, snapshot = snapshot(841f, 674f, hinge(0f, 333f, 841f, 341f, vertical = false)))
+        assertEquals(PaneFrames(WindowFrame(0f, 0f, 841f, 325f), null), tabletop.panes(PaneContent.List, false))
+        assertNull(tabletop.crossedFold)
+    }
+
+    @Test fun belowSixHundredDialogsStayAboveTheFoldAndTheMoreSheetBelowIt() {
+        for (area in listOf(flip.panes(PaneContent.List, true).task!!, flip.contentDialogs(flip.contentFrame))) {
+            assertEquals(WindowFrame(8f, 52f, 364f, 338f), flip.dialogPlace(area)!!.card)
+        }
+        val tabBar = 78f
+        val more = moreSheetFrame(flip, tabBar)!!
+        assertTrue("$more", 820f - tabBar - more.bottom - more.maxHeight >= 418f)
+    }
+
+    @Test fun aFoldNearTheTopOrTheTabBarStillLeavesTheLargerPart() {
+        fun content(fold: Float) = resolveAdaptiveWindow(380f, 820f, snapshot = snapshot(380f, 820f, hinge(0f, fold, 380f, fold, vertical = false))).contentFrame
+        assertEquals(WindowFrame(0f, 0f, 380f, 752f), content(760f))
+        assertEquals(WindowFrame(0f, 108f, 380f, 712f), content(100f))
+    }
+
+    @Test fun aToastOnTheFoldMovesAboveIt() {
+        val fold = flip.crossedFold!!
+        assertEquals(0f, foldShift(600f, 60f, fold))
+        assertEquals(0f, foldShift(342f, 60f, fold))
+        assertEquals(-38f, foldShift(380f, 60f, fold))
+        assertEquals(-74f, foldShift(416f, 60f, fold))
+        assertEquals(0f, foldShift(418f, 60f, fold))
+    }
+
     @Test fun aSameWidthImeShrunkWindowKeepsTheHinge() {
         val layout = resolveAdaptiveWindow(900f, 400f, snapshot = snapshot(900f, 674f, hinge(446f, 0f, 454f, 674f, vertical = true)))
         assertFalse(layout.isExpanded)

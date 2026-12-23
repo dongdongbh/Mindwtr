@@ -69,7 +69,8 @@ A **separating fold** is a hinge that is bent or that hides pixels.
 
 - Flat, the split ignores the crease.
 - With a bent vertical fold, the list and the detail take one half each, and the split sits on the fold. No control sits on the fold.
-- With a bent horizontal fold, the app uses one pane in the larger half.
+- With a bent horizontal fold in a window 600 wide or more, the app uses one pane in the larger half.
+- With a bent horizontal fold in a window narrower than 600, the screen keeps its full height. The list, the open task and other screen content run across the fold. Dialogs, sheets and the capture sheet stay inside one half: the More sheet below the fold, all others above it. The tab bar and messages do not sit on the fold. If the space above or below the fold is under 260 high, the app uses one pane in the larger part.
 - Scrolling lists may run across a flat crease.
 
 ## 8. Dialogs and capture
@@ -93,4 +94,4 @@ On a simulator or emulator, each app also proves:
 2. Type into a task, then tap another row. The first task holds the text.
 3. A refused save keeps the first task open.
 4. Every navigation entry is reachable at every size.
-5. No control crosses a bent fold.
+5. No control crosses a bent fold. In a window narrower than 600 with a horizontal fold, this covers fixed controls: the top bar, the tab bar, messages, dialogs and sheets. Screen content may cross.

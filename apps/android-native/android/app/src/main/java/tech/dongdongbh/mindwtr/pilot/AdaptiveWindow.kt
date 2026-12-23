@@ -79,6 +79,7 @@ data class AdaptiveWindow(
     val contentFrame: WindowFrame,
     val listAndDetail: Pair<WindowFrame, WindowFrame>?,
     val sidebarFits: Boolean,
+    val crossedFold: FoldFeature?,
 ) {
     val isExpanded: Boolean get() = navigation != NavigationKind.TabBar
     val framed: Boolean get() = isExpanded || activeFeature != null
@@ -105,8 +106,9 @@ data class AdaptiveWindow(
 
     fun acrossFold(pane: WindowFrame): WindowEdges = if (activeFeature != null) insideFrame(pane, contentDialogs(pane)) else WindowEdges()
 
-    fun dialogPlace(area: WindowFrame): DialogPlace? {
+    fun dialogPlace(pane: WindowFrame): DialogPlace? {
         if (!framed) return null
+        val area = if (crossedFold == null) pane else pane.copy(y = foregroundFrame.y, height = foregroundFrame.height)
         val card = area.centered(min(DIALOG_MAX_WIDTH, area.width - 2 * DIALOG_SIDE_GAP))
         val top = max(area.y, insets.top) + DIALOG_END_GAP
         val bottom = min(area.y + area.height, height - insets.bottom) - DIALOG_END_GAP
@@ -116,6 +118,11 @@ data class AdaptiveWindow(
 
 data class DialogPlace(val windowWidth: Float, val windowHeight: Float, val card: WindowFrame) {
     val edges: WindowEdges get() = insideFrame(WindowFrame(0f, 0f, windowWidth, windowHeight), card)
+}
+
+fun foldShift(top: Float, height: Float, fold: FoldFeature): Float {
+    val highestBottom = fold.top - ADAPTIVE_HINGE_ACTION_GAP
+    return if (top + height > highestBottom && top < fold.bottom + ADAPTIVE_HINGE_ACTION_GAP) highestBottom - height - top else 0f
 }
 
 data class MoreSheetFrame(val bottom: Float, val left: Float, val maxHeight: Float, val width: Float, val top: Float? = null)
@@ -219,11 +226,16 @@ fun resolveAdaptiveWindow(width: Float, height: Float, fontScale: Float = 1f, in
     }
     val feature = activeFoldFeature(snapshot.takeIf { matches }, w, h)
     val safe = WindowFrame(edges.left, edges.top, usableWidth, baseUsableHeight)
-    val foreground = feature?.let { splitAroundFeature(safe, it, rtl) } ?: safe
+    val aboveFold = feature?.let { safe.copy(height = it.top - ADAPTIVE_HINGE_ACTION_GAP - safe.y) } ?: safe
+    val crossedFold = feature?.takeIf {
+        !it.vertical && w < EXPANDED_NAV_MIN_WIDTH && aboveFold.height >= COMPACT_ACTION_PANE_MIN_HEIGHT &&
+            safe.y + safe.height - it.bottom - ADAPTIVE_HINGE_ACTION_GAP >= COMPACT_ACTION_PANE_MIN_HEIGHT
+    }
+    val foreground = if (crossedFold != null) aboveFold else feature?.let { splitAroundFeature(safe, it, rtl) } ?: safe
     val navigationFrame = if (feature != null && !feature.vertical) foreground else safe
     val usableHeight = navigationFrame.height
     val expanded = w >= EXPANDED_NAV_MIN_WIDTH && usableHeight >= EXPANDED_NAV_MIN_USABLE_HEIGHT
-    val horizontalFold = feature?.takeIf { !it.vertical }
+    val horizontalFold = feature?.takeIf { !it.vertical && crossedFold == null }
     val pane = if (horizontalFold == null) WindowFrame(edges.left, 0f, usableWidth, h)
         else if (foreground.y > horizontalFold.top) WindowFrame(edges.left, foreground.y, usableWidth, max(0f, h - foreground.y))
         else WindowFrame(edges.left, 0f, usableWidth, foreground.y + foreground.height)
@@ -240,7 +252,7 @@ fun resolveAdaptiveWindow(width: Float, height: Float, fontScale: Float = 1f, in
     val content = if (expanded) beside(navigationWidth) else pane
     return AdaptiveWindow(w, h, scale, edges, usableWidth, usableHeight, navigation, rtl, navigationWidth, navigationFrame,
         feature?.let { actionFrame(safe, it, rtl, expanded) } ?: safe, feature, foreground, content,
-        if (expanded) listAndDetail(content, scale, feature, rtl) else null, sidebarFits)
+        if (expanded) listAndDetail(content, scale, feature, rtl) else null, sidebarFits, crossedFold)
 }
 
 fun insideFrame(bounds: WindowFrame, frame: WindowFrame) = WindowEdges(
@@ -272,6 +284,8 @@ val LocalMoreSheetFrame = compositionLocalOf<MoreSheetFrame?> { null }
 val LocalPaneFrame = compositionLocalOf<WindowFrame?> { null }
 
 val LocalAcrossFold = compositionLocalOf { WindowEdges() }
+
+val LocalCrossedFold = compositionLocalOf<FoldFeature?> { null }
 
 val LocalPaneToasts = compositionLocalOf { true }
 
