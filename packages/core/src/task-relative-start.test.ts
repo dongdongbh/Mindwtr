@@ -1,8 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { computeRelativeStartTime, normalizeRelativeStartOffset, resolveRelativeStartUpdates } from './task-relative-start';
+import localApiMatrix from './fixtures/relative-start-local-api-matrix.json';
+import type { RelativeStartOffset } from './types';
 
 describe('relative task starts', () => {
+    it('matches the table of cases that the desktop Local API must reproduce', () => {
+        for (const { timeZone, dueDate, offset, startTime } of localApiMatrix) {
+            vi.stubEnv('TZ', timeZone);
+            expect(computeRelativeStartTime(dueDate, offset as RelativeStartOffset) ?? null, `${timeZone} ${dueDate} ${offset.amount} ${offset.unit}`)
+                .toBe(startTime);
+        }
+        vi.unstubAllEnvs();
+    });
+
     it('accepts a zero offset (start on the due date) but rejects positive amounts', () => {
         expect(normalizeRelativeStartOffset({ amount: 0, unit: 'day' })).toEqual({ amount: 0, unit: 'day' });
         expect(normalizeRelativeStartOffset({ amount: -0, unit: 'day' })).toEqual({ amount: 0, unit: 'day' });

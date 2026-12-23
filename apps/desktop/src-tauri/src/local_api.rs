@@ -910,6 +910,7 @@ pub(crate) fn api_error_response(error: String) -> ApiResponse {
         return ApiResponse::error(404, error);
     }
     if error.starts_with("Task status conflict:")
+        || error.starts_with("Task relative start conflict:")
         || error.starts_with("Project update conflict:")
         || error.starts_with("Area update conflict:")
         || error.starts_with("Focus limit of ")
@@ -4534,6 +4535,61 @@ fn parse_schedule_value(raw: &str) -> RecurrenceResult<ScheduleValue> {
     }
 }
 
+fn parse_precise_instant(raw: &str) -> RecurrenceResult<ScheduleValue> {
+    OffsetDateTime::parse(raw, &Rfc3339)
+        .ok()
+        .and_then(crate::local_query::local_wall)
+        .map(|wall| ScheduleValue {
+            form: ScheduleForm::Instant,
+            wall,
+        })
+        .ok_or(RecurrenceNeedsApp)
+}
+
+fn earliest_local_instant(wall: PrimitiveDateTime) -> Option<OffsetDateTime> {
+    let wall_as_utc = wall.assume_utc();
+    let with_offset_in_effect_at = |sample: OffsetDateTime| {
+        let offset = crate::local_query::local_wall(sample)?.assume_utc() - sample;
+        wall_as_utc.checked_sub(offset)
+    };
+    let before = with_offset_in_effect_at(wall_as_utc.checked_sub(time::Duration::days(1))?)?;
+    let after = with_offset_in_effect_at(wall_as_utc.checked_add(time::Duration::days(1))?)?;
+    [before, after]
+        .into_iter()
+        .find(|instant| crate::local_query::local_wall(*instant) == Some(wall))
+        .or(Some(before))
+}
+
+fn day_text(date: Date) -> String {
+    format!(
+        "{:04}-{:02}-{:02}",
+        date.year(),
+        u8::from(date.month()),
+        date.day()
+    )
+}
+
+fn floating_text(wall: PrimitiveDateTime) -> String {
+    format!(
+        "{}T{:02}:{:02}",
+        day_text(wall.date()),
+        wall.hour(),
+        wall.minute()
+    )
+}
+
+fn instant_text(instant: OffsetDateTime) -> String {
+    let utc = instant.to_offset(time::UtcOffset::UTC);
+    format!(
+        "{}T{:02}:{:02}:{:02}.{:03}Z",
+        day_text(utc.date()),
+        utc.hour(),
+        utc.minute(),
+        utc.second(),
+        utc.millisecond()
+    )
+}
+
 fn exact_local_instant(wall: PrimitiveDateTime) -> RecurrenceResult<OffsetDateTime> {
     let instant = crate::local_query::local_instant(wall).ok_or(RecurrenceNeedsApp)?;
     let shows_wall =
@@ -4567,32 +4623,31 @@ impl ScheduleValue {
     }
 
     fn to_iso(self) -> RecurrenceResult<String> {
-        let date = self.wall.date();
-        let day = format!(
-            "{:04}-{:02}-{:02}",
-            date.year(),
-            u8::from(date.month()),
-            date.day()
-        );
         Ok(match self.form {
-            ScheduleForm::DateOnly => day,
+            ScheduleForm::DateOnly => day_text(self.wall.date()),
             ScheduleForm::Floating => {
                 self.instant()?;
-                format!("{day}T{:02}:{:02}", self.wall.hour(), self.wall.minute())
+                floating_text(self.wall)
             }
-            ScheduleForm::Instant => {
-                let utc = self.instant()?.to_offset(time::UtcOffset::UTC);
-                format!(
-                    "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-                    utc.year(),
-                    u8::from(utc.month()),
-                    utc.day(),
-                    utc.hour(),
-                    utc.minute(),
-                    utc.second(),
-                    utc.millisecond()
-                )
-            }
+            ScheduleForm::Instant => instant_text(self.instant()?),
+        })
+    }
+
+    fn shifted_on_the_clock(self, shift: time::Duration) -> Option<String> {
+        if self.form == ScheduleForm::DateOnly {
+            let date = self.wall.date().checked_add(shift)?;
+            return (date.year() >= 0).then(|| day_text(date));
+        }
+        let due_wall = if self.form == ScheduleForm::Floating {
+            crate::local_query::local_wall(earliest_local_instant(self.wall)?)?
+        } else {
+            self.wall
+        };
+        let start = earliest_local_instant(due_wall.checked_add(shift)?)?;
+        let start_wall = crate::local_query::local_wall(start)?;
+        (start_wall.year() >= 0).then(|| match self.form {
+            ScheduleForm::Instant => instant_text(start),
+            _ => floating_text(start_wall),
         })
     }
 
@@ -5880,7 +5935,7 @@ fn apply_task_patch_internal(
             reject_actionable_task_in_archived_project(task, &sanitized, live_containers)?;
         }
     }
-    resolve_relative_start_patch(task, &mut sanitized);
+    resolve_relative_start_patch(task, &mut sanitized)?;
     let series_id = task
         .get("recurrence")
         .and_then(Value::as_object)
@@ -6216,12 +6271,15 @@ fn valid_relative_start_offset(value: &Value) -> bool {
             .is_some_and(|unit| matches!(unit, "minute" | "hour" | "day" | "week"))
 }
 
-fn resolve_relative_start_patch(task: &Map<String, Value>, patch: &mut Map<String, Value>) {
+fn resolve_relative_start_patch(
+    task: &Map<String, Value>,
+    patch: &mut Map<String, Value>,
+) -> Result<(), String> {
     let has_due_date = patch.contains_key("dueDate");
     let has_start_time = patch.contains_key("startTime");
     let has_offset = patch.contains_key("relativeStartOffset");
     if !has_due_date && !has_start_time && !has_offset {
-        return;
+        return Ok(());
     }
 
     let next_due_date = if has_due_date {
@@ -6238,84 +6296,65 @@ fn resolve_relative_start_patch(task: &Map<String, Value>, patch: &mut Map<Strin
             .get("relativeStartOffset")
             .filter(|offset| valid_relative_start_offset(offset))
             .zip(next_due_date)
-            .and_then(|(offset, due_date)| compute_relative_start_time(due_date, offset));
+            .map(|(offset, due_date)| compute_relative_start_time(due_date, offset))
+            .transpose()?
+            .flatten();
         if let Some(start_time) = computed {
             patch.insert("startTime".to_string(), Value::String(start_time));
         } else {
             patch.insert("relativeStartOffset".to_string(), Value::Null);
         }
-        return;
+        return Ok(());
     }
 
     if meaningful_start_edit {
         patch.insert("relativeStartOffset".to_string(), Value::Null);
-        return;
+        return Ok(());
     }
 
     let existing_offset = task
         .get("relativeStartOffset")
         .filter(|offset| valid_relative_start_offset(offset));
-    if has_due_date {
-        if let Some((offset, start_time)) =
-            existing_offset
-                .zip(next_due_date)
-                .and_then(|(offset, due_date)| {
-                    compute_relative_start_time(due_date, offset)
-                        .map(|start_time| (offset.clone(), start_time))
-                })
-        {
+    if let Some(offset) = existing_offset.filter(|_| has_due_date) {
+        let start_time = next_due_date
+            .map(|due_date| compute_relative_start_time(due_date, offset))
+            .transpose()?
+            .flatten();
+        if let Some(start_time) = start_time {
             patch.insert("startTime".to_string(), Value::String(start_time));
-            patch.insert("relativeStartOffset".to_string(), offset);
-        } else if existing_offset.is_some() {
+            patch.insert("relativeStartOffset".to_string(), offset.clone());
+        } else {
             patch.insert("relativeStartOffset".to_string(), Value::Null);
         }
     }
+    Ok(())
 }
 
-fn compute_relative_start_time(due_date: &str, offset: &Value) -> Option<String> {
-    let offset = offset.as_object()?;
-    let amount = offset.get("amount")?.as_i64()?;
-    let unit = offset.get("unit")?.as_str()?;
-    if let Some(date) = parse_iso_date_bytes(due_date.as_bytes()) {
-        let days = match unit {
-            "day" => amount,
-            "week" => amount.checked_mul(7)?,
-            _ => return None,
-        };
-        let computed = date.checked_add(time::Duration::days(days))?;
-        if !(0..=9999).contains(&computed.year()) {
-            return None;
-        }
-        return Some(format!(
-            "{:04}-{:02}-{:02}",
-            computed.year(),
-            u8::from(computed.month()),
-            computed.day()
-        ));
+fn compute_relative_start_time(due_date: &str, offset: &Value) -> Result<Option<String>, String> {
+    let conflict = || {
+        "Task relative start conflict: the start cannot be computed from this due date; set it in the app"
+            .to_string()
+    };
+    let amount = offset["amount"].as_i64().ok_or_else(conflict)?;
+    let unit = offset["unit"].as_str().ok_or_else(conflict)?;
+    let due = parse_schedule_value(due_date)
+        .or_else(|_| parse_precise_instant(due_date))
+        .map_err(|_| conflict())?;
+    if due.form == ScheduleForm::DateOnly && matches!(unit, "minute" | "hour") {
+        return Ok(None);
     }
-
-    let due = OffsetDateTime::parse(due_date, &Rfc3339).ok()?;
-    let duration = match unit {
+    let shift = match unit {
         "minute" => time::Duration::minutes(amount),
         "hour" => time::Duration::hours(amount),
         "day" => time::Duration::days(amount),
-        "week" => time::Duration::days(amount.checked_mul(7)?),
-        _ => return None,
+        "week" => time::Duration::weeks(amount),
+        _ => return Err(conflict()),
     };
-    let computed = due.checked_add(duration)?.to_offset(time::UtcOffset::UTC);
-    if !(0..=9999).contains(&computed.year()) {
-        return None;
+    let start = due.shifted_on_the_clock(shift).ok_or_else(conflict)?;
+    if due.form == ScheduleForm::Floating {
+        log::info!("Desktop Local API relative start computed from a local due time extra.releaseCheck=v1.4.1/local-api-relative-start unit={unit}");
     }
-    Some(format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        computed.year(),
-        u8::from(computed.month()),
-        computed.day(),
-        computed.hour(),
-        computed.minute(),
-        computed.second(),
-        computed.millisecond()
-    ))
+    Ok(Some(start))
 }
 
 pub(crate) fn valid_iso_date_like(value: &str) -> bool {
@@ -11458,6 +11497,102 @@ mod tests {
             task["relativeStartOffset"],
             json!({ "amount": -2, "unit": "day" })
         );
+    }
+
+    #[test]
+    fn local_api_relative_start_uses_a_local_due_time() {
+        let mut task = json!({
+            "id": "task-1", "title": "Scheduled", "status": "next",
+            "tags": [], "contexts": [], "rev": 1,
+            "dueDate": "2026-12-25T09:00",
+            "createdAt": "2026-07-31T10:00:00Z", "updatedAt": "2026-07-31T10:00:00Z"
+        })
+        .as_object()
+        .expect("task object")
+        .clone();
+
+        apply_task_patch(
+            &mut task,
+            json!({ "relativeStartOffset": { "amount": -1, "unit": "day" } })
+                .as_object()
+                .expect("patch object"),
+            "device-a",
+        )
+        .expect("relative start patch");
+
+        assert_eq!(task["startTime"], "2026-12-24T09:00");
+        assert_eq!(
+            task["relativeStartOffset"],
+            json!({ "amount": -1, "unit": "day" })
+        );
+    }
+
+    #[test]
+    fn local_api_relative_start_refuses_a_due_date_it_cannot_read() {
+        for due_date in ["2026-12-25 09:00", "2026-12-25T09:00+0200", "soon"] {
+            let mut task = json!({
+                "id": "task-1", "title": "Scheduled", "status": "next",
+                "tags": [], "contexts": [], "rev": 1, "dueDate": due_date,
+                "createdAt": "2026-07-31T10:00:00Z", "updatedAt": "2026-07-31T10:00:00Z"
+            })
+            .as_object()
+            .expect("task object")
+            .clone();
+            let original = task.clone();
+
+            let error = apply_task_patch(
+                &mut task,
+                json!({ "relativeStartOffset": { "amount": -1, "unit": "day" } })
+                    .as_object()
+                    .expect("patch object"),
+                "device-a",
+            )
+            .expect_err(due_date);
+
+            assert_eq!(api_error_response(error).status, 409, "{due_date}");
+            assert_eq!(task, original, "{due_date}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn local_api_relative_start_matches_core_in_isolated_timezone_processes() {
+        const MARKER: &str = "MINDWTR_RELATIVE_START_TZ_CHILD";
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/fixtures/relative-start-local-api-matrix.json"
+        ))
+        .expect("relative start cases");
+        let Ok(time_zone) = std::env::var(MARKER) else {
+            let time_zones = cases
+                .iter()
+                .filter_map(|case| case["timeZone"].as_str())
+                .collect::<HashSet<_>>();
+            assert_eq!(time_zones.len(), 2);
+            for time_zone in time_zones {
+                let status = std::process::Command::new(std::env::current_exe().expect("test binary"))
+                    .arg("local_api::tests::local_api_relative_start_matches_core_in_isolated_timezone_processes")
+                    .args(["--exact", "--nocapture"])
+                    .env(MARKER, time_zone)
+                    .env("TZ", time_zone)
+                    .status()
+                    .expect("child test process");
+                assert!(status.success(), "{time_zone}");
+            }
+            return;
+        };
+        let differences = cases
+            .iter()
+            .filter(|case| case["timeZone"] == time_zone.as_str())
+            .filter_map(|case| {
+                let actual = compute_relative_start_time(
+                    case["dueDate"].as_str().expect("due date"),
+                    &case["offset"],
+                );
+                (actual != Ok(case["startTime"].as_str().map(str::to_string)))
+                    .then(|| format!("{case} gave {actual:?}"))
+            })
+            .collect::<Vec<_>>();
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 
     #[test]
