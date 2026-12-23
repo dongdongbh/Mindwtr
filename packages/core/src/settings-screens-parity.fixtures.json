@@ -60,7 +60,7 @@
    },
    {
     "base": "ad010254a",
-    "command": "cd apps/mobile && MINDWTR_DUMP_SETTINGS_SCREENS=<file> TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with German Review as Überprüfung and the missing German settings strings filled; only the observations below were replaced, and every other observation matched the frozen one",
+    "command": "cd apps/mobile && MINDWTR_DUMP_SETTINGS_SCREENS=<file> TZ=UTC bunx vitest run components/settings/settings.parity.test.tsx, with German Review as Durchsicht and the missing German settings strings filled; only the observations below were replaced, and every other observation matched the frozen one",
     "observations": [
      "menu: search in German",
      "general: language",
@@ -2369,7 +2369,7 @@
      "Allgemein",
      "Darstellung, Sprache, Anzeige",
      "GTD",
-     "Erfassen, Überprüfung, Aufgabeneditor",
+     "Erfassen, Durchsicht, Aufgabeneditor",
      "Verwalten",
      "Bereiche, Kontexte, Schlagwörter",
      "Benachrichtigungen",
@@ -2399,11 +2399,11 @@
       ],
       [
        "GTD",
-       "Erfassen, Überprüfung, Aufgabeneditor",
+       "Erfassen, Durchsicht, Aufgabeneditor",
        "ListChecks",
        false,
        null,
-       "GTD. Erfassen, Überprüfung, Aufgabeneditor"
+       "GTD. Erfassen, Durchsicht, Aufgabeneditor"
       ],
       [
        "Verwalten",
@@ -5325,7 +5325,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Überprüfung",
+     "Durchsicht",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",
@@ -5375,7 +5375,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Überprüfung",
+     "Durchsicht",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",
@@ -5539,7 +5539,7 @@
      "Aufgabenalter anzeigen",
      "Zeigt in den Aufgaben-Metadaten an, wie lange die Erstellung einer Aufgabe zurückliegt.",
      "Schnellzugriff-Ansicht",
-     "Überprüfung",
+     "Durchsicht",
      "Datenschutz",
      "App-Sperre",
      "Gerätesperre beim Öffnen von Mindwtr oder beim Zurückkehren zur App verlangen. Das schützt die App-Ansicht, nicht die Datenbank auf dem Gerät.",

@@ -64,7 +64,7 @@
    },
    {
     "base": "ad010254a",
-    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with German Review as Überprüfung, Shown and Hidden as Angezeigt and Ausgeblendet, and the German task editor strings filled; only the observations below were replaced, and every other observation matched the frozen one",
+    "command": "cd apps/mobile && MINDWTR_DUMP_GTD_SETTINGS=<file> TZ=UTC bunx vitest run components/settings/gtd-settings-screen.parity.test.tsx, with German Review as Durchsicht, Shown and Hidden as Angezeigt and Ausgeblendet, and the German task editor strings filled; only the observations below were replaced, and every other observation matched the frozen one",
     "observations": [
      "hub: in German",
      "task editor: in German"
@@ -3856,7 +3856,7 @@
      "Pomodoro-Timer",
      "Den optionalen Pomodoro-Timer in der Fokus-Ansicht aktivieren.",
      "Standard-Planungszeit",
-     "Optional. Füllt die manuellen Felder für Beginn, Fällig und Überprüfung vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.",
+     "Optional. Füllt die manuellen Felder für Beginn, Fällig und Wiedervorlage vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.",
      "Heutiges Fokus-Limit",
      "Maximale Anzahl an Aufgaben, die Du für den heutigen Fokus mit einem Stern markieren kannst.",
      "1",
@@ -3875,8 +3875,8 @@
      "Wähle, welche Felder standardmäßig angezeigt werden.",
      "Erfassungs-Standardwerte",
      "Auswählen ob die Schnelleingabe mit Text oder Audio beginnen soll.",
-     "Überprüfungsschritte",
-     "Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Überprüfung erscheinen.",
+     "Schritte der Durchsicht",
+     "Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
      "Eingang verarbeiten",
      "Passe den Eingangs-Arbeitsablauf an die Art und Weise an, wie Du Aufgaben bearbeiten möchtest."
     ],
@@ -3927,7 +3927,7 @@
       false
      ],
      [
-      "Überprüfungsschritte|Wähle, welche optionalen Schritte in der täglichen und wöchentlichen Überprüfung erscheinen.",
+      "Schritte der Durchsicht|Wähle, welche optionalen Schritte in der Tages- und Wochendurchsicht erscheinen.",
       false,
       false
      ],

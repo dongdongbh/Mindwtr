@@ -3505,7 +3505,7 @@ export const koOverrides: Record<string, string> = {
     "settings.syncMobile.webdavOriginRejected": "WebDAV 서버가 요청 출처를 거부했습니다(401).",
     "settings.syncMobile.pleaseSetUpSyncFirst": "먼저 동기화를 설정하세요",
     "settings.syncMobile.iosFolderFallbackTitle": "폴더를 선택할 수 없나요?",
-    "settings.syncMobile.iosFolderFallbackMessage": "일부 저장소 앱(Google Drive, OneDrive, 오운클라우드…)은 iOS에서 폴더 선택을 허용하지 않습니다. 대신 해당 앱에 저장된 Mindwtr 백업 JSON 파일을 선택할 수 있습니다. 먼저 \"백업 내보내기\"로 그곳에 파일을 저장한 다음, 다음 화면에서 그 파일을 선택하세요. Mindwtr가 그 파일을 통해 동기화합니다.",
+    "settings.syncMobile.iosFolderFallbackMessage": "일부 저장소 앱(Google Drive, OneDrive, ownCloud…)은 iOS에서 폴더 선택을 허용하지 않습니다. 대신 해당 앱에 저장된 Mindwtr 백업 JSON 파일을 선택할 수 있습니다. 먼저 \"백업 내보내기\"로 그곳에 파일을 저장한 다음, 다음 화면에서 그 파일을 선택하세요. Mindwtr가 그 파일을 통해 동기화합니다.",
     "settings.syncMobile.iosFolderFallbackConfirm": "백업 파일 선택",
     "obsidian.filesUpdated": "Obsidian 파일 {{count}}개를 업데이트했습니다.",
     "onboarding.help": "도움말",
