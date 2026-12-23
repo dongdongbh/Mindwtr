@@ -613,7 +613,7 @@ export const svOverrides: Record<string, string> = {
         'taskEdit.contextsAndTags': 'Kontexter och taggar',
         'taskEdit.addContextsOrTags': 'Lägg till kontexter eller taggar',
         'taskEdit.startChip': 'Start: {{date}}',
-        'taskEdit.dueChip': 'Frist: {{date}}',
+        'taskEdit.dueChip': 'Förfallodag: {{date}}',
         'taskEdit.reviewChip': 'Genomgång: {{date}}',
         'taskEdit.tagsPlaceholder': '#brådskande, #idé',
         'taskEdit.timeEstimateLabel': 'Tidsuppskattning',
