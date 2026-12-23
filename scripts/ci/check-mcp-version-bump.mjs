@@ -76,11 +76,31 @@ export function checkMcpVersionBump(cwd = process.cwd(), env = process.env) {
   };
 }
 
+const DOCKER_VERSION_PATTERNS = {
+  'docker/mcp/Dockerfile': /^ARG MCP_VERSION=(\S+)$/gm,
+  'docker/mcp/toolhive.yaml': /^\s*image:\s*ghcr\.io\/dongdongbh\/mindwtr-mcp:(\S+)$/gm,
+};
+
+export function checkMcpDockerVersions(cwd = process.cwd()) {
+  const expected = JSON.parse(readFileSync(join(cwd, MCP_PACKAGE_PATH), 'utf8')).version;
+  const mismatches = Object.entries(DOCKER_VERSION_PATTERNS).flatMap(([path, pattern]) => {
+    const versions = [...readFileSync(join(cwd, path), 'utf8').matchAll(pattern)].map((match) => match[1]);
+    const found = versions.length > 0 ? versions : ['no version'];
+    return found.filter((version) => version !== expected).map((version) => `${path}: expected ${expected}, got ${version}`);
+  });
+  return mismatches.length > 0
+    ? { status: 'fail', message: mismatches.join('; ') }
+    : { status: 'pass', message: `the Dockerfile and the ToolHive example name ${expected}` };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const result = checkMcpVersionBump();
-  if (result.status === 'fail') {
-    console.error(`::error::${result.message}`);
-    process.exit(1);
+  const results = { 'version bump': checkMcpVersionBump(), 'Docker version': checkMcpDockerVersions() };
+  for (const [name, { status, message }] of Object.entries(results)) {
+    if (status === 'fail') {
+      console.error(`::error::${message}`);
+      process.exitCode = 1;
+      continue;
+    }
+    console.log(`${status === 'skip' ? 'SKIP' : 'OK'} MCP ${name} check: ${message}`);
   }
-  console.log(`${result.status === 'skip' ? 'SKIP' : 'OK'} MCP version bump check: ${result.message}`);
 }

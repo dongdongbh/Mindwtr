@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { checkMcpVersionBump, gitEnvForDirectory } from './check-mcp-version-bump.mjs';
+import { checkMcpDockerVersions, checkMcpVersionBump, gitEnvForDirectory } from './check-mcp-version-bump.mjs';
 
 const roots = [];
 
@@ -99,5 +99,35 @@ describe('check-mcp-version-bump', () => {
     const result = checkMcpVersionBump(root, { CI: 'true', GITHUB_REPOSITORY: 'someone/Mindwtr' });
     expect(result.status).toBe('skip');
     expect(result.message).toContain('someone/Mindwtr');
+  });
+});
+
+describe('checkMcpDockerVersions', () => {
+  const dockerfile = (build, runtime) => `FROM bun AS build\nARG MCP_VERSION=${build}\nFROM node AS runtime\nARG MCP_VERSION=${runtime}\n`;
+  const toolhive = (image) => `spec:\n  image: ${image}\n`;
+  const check = (dockerfileText, toolhiveText) => {
+    const root = createRepo();
+    writeRepoFile(root, 'docker/mcp/Dockerfile', dockerfileText);
+    writeRepoFile(root, 'docker/mcp/toolhive.yaml', toolhiveText);
+    return checkMcpDockerVersions(root);
+  };
+  const image = 'ghcr.io/dongdongbh/mindwtr-mcp';
+
+  it('passes when the Dockerfile and the ToolHive example name the package version', () => {
+    expect(check(dockerfile('1.1.0', '1.1.0'), toolhive(`${image}:1.1.0`)).status).toBe('pass');
+  });
+
+  it.each([
+    ['the build stage', dockerfile('1.0.9', '1.1.0'), toolhive(`${image}:1.1.0`), 'docker/mcp/Dockerfile: expected 1.1.0, got 1.0.9'],
+    ['the runtime stage', dockerfile('1.1.0', '1.0.9'), toolhive(`${image}:1.1.0`), 'docker/mcp/Dockerfile: expected 1.1.0, got 1.0.9'],
+    ['a Dockerfile without a version', 'FROM node\n', toolhive(`${image}:1.1.0`), 'docker/mcp/Dockerfile: expected 1.1.0, got no version'],
+    ['the ToolHive image', dockerfile('1.1.0', '1.1.0'), toolhive(`${image}:1.0.9`), 'docker/mcp/toolhive.yaml: expected 1.1.0, got 1.0.9'],
+    ['a ToolHive image without a tag', dockerfile('1.1.0', '1.1.0'), toolhive(image), 'docker/mcp/toolhive.yaml: expected 1.1.0, got no version'],
+  ])('fails on a different version in %s', (_name, dockerfileText, toolhiveText, message) => {
+    expect(check(dockerfileText, toolhiveText)).toEqual({ status: 'fail', message });
+  });
+
+  it('accepts the files of this repository', () => {
+    expect(checkMcpDockerVersions().status).toBe('pass');
   });
 });
