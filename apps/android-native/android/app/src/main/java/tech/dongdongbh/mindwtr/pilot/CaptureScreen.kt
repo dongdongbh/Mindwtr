@@ -3,6 +3,7 @@ package tech.dongdongbh.mindwtr.pilot
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.unit.max
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -389,7 +390,8 @@ fun CapturePopup(model: InboxViewModel, draft: CaptureDraft) = with(model) {
             if (!landscape) footer()
         }
 
-        ToastCard(model, Modifier.align(Alignment.BottomCenter).paneImePadding().padding(bottom = 16.dp))
+        val keyboardTop = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+        ToastCard(model, Modifier.align(Alignment.BottomCenter).windowImePadding().padding(bottom = 16.dp + (navigation - keyboardTop).coerceAtLeast(0.dp)))
         draft.picker?.let { picker -> view.child("picker")?.takeIf { it.getString("kind") == picker.getString("kind") }?.let { CapturePicker(model, draft, it, locked) } }
         draft.confirm?.let { LinesConfirm(model, it, locked) }
     }
