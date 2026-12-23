@@ -164,6 +164,11 @@ data class CaptureDraft(
 }
 
 
+internal fun <Engine, Reply> readThenPump(perform: (finished: () -> Unit, work: (Engine) -> Unit) -> Unit, ui: (() -> Unit) -> Unit, pump: () -> Unit,
+                                          read: (Engine) -> Reply, keep: (Reply) -> Unit) =
+    perform(pump) { engine -> val reply = read(engine); ui { keep(reply) } }
+
+
 fun CaptureDraft.asOneTask(plan: JSONObject): CaptureDraft = copy(text = plan.getString("text"), confirm = null, lineIds = emptyList(),
     linesText = null, queuedSave = "save",
     requests = requests + JSONObject().put("edit", JSONObject().put("type", "setNote").put("value", plan.getString("note"))))

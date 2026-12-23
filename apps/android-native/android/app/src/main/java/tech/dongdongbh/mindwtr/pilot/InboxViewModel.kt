@@ -2074,20 +2074,19 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         val current = capture ?: return
         if (current.lineIds.isEmpty() || current.pending != null || busy || failedAction != null) return
         val request = JSONObject().put("text", current.linesText ?: current.text).put("note", current.options.optString("note")).toString()
-        perform { runtime ->
-            val plan = runtime.menuRead("captureOneTask", request)
-            ui { capture?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keepCapture(it.asOneTask(plan)); pumpCapture() } }
+        readThenPump(::performThen, ::ui, ::pumpCapture, { runtime -> runtime.menuRead("captureOneTask", request) }) { plan ->
+            capture?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keepCapture(it.asOneTask(plan)) }
         }
     }
 
 
     fun importCaptureText(uri: android.net.Uri) {
         if (capture == null) return
-        perform { runtime ->
+        readThenPump(::performThen, ::ui, ::pumpCapture, { runtime ->
             val text = getApplication<Application>().readPickedText(uri)
-            val plan = runtime.menuRead("captureImport", JSONObject().put("text", text ?: JSONObject.NULL).toString())
-            ui {
-                val current = capture ?: return@ui
+            runtime.menuRead("captureImport", JSONObject().put("text", text ?: JSONObject.NULL).toString())
+        }) { plan ->
+            capture?.let { current ->
                 when (plan.getString("kind")) {
                     "confirmLines" -> keepCapture(current.copy(confirm = plan.getJSONObject("confirm"), linesText = plan.getString("text"),
                         lineIds = List(plan.getInt("lineCount")) { UUID.randomUUID().toString() }))
@@ -2775,6 +2774,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     internal fun perform(action: FailedAction? = null, work: (CoreHost) -> Unit) {
         tryPerform(action, work = work)
     }
+
+
+    internal fun performThen(finished: () -> Unit, work: (CoreHost) -> Unit) { tryPerform(finished = finished, work = work) }
 
 
     internal fun tryPerform(action: FailedAction? = null, finished: (() -> Unit)? = null, work: (CoreHost) -> Unit): Boolean {

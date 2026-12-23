@@ -201,9 +201,8 @@ class CaptureModalModel(private val shell: InboxViewModel, private val saved: Sa
         val current = open ?: return
         if (current.lineIds.isEmpty() || current.pending != null || shell.busy || shell.failedAction != null) return
         val request = JSONObject().put("text", current.draft.getString("text")).put("note", current.draft.getString("description")).toString()
-        shell.perform { runtime ->
-            val plan = runtime.menuRead("captureOneTask", request)
-            shell.ui { open?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keep(it.asOneTask(plan)); pump() } }
+        readThenPump(shell::performThen, shell::ui, ::pump, { runtime -> runtime.menuRead("captureOneTask", request) }) { plan ->
+            open?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keep(it.asOneTask(plan)) }
         }
     }
 

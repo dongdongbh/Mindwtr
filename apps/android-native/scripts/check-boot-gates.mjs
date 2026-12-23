@@ -1128,7 +1128,9 @@ assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
 
 assert.equal(code(model).match(/\bperform\(action\)/g).length, 17, 'complete, its Undo, a Process Inbox decision\'s Undo, editor save, Reset checklist, task star, project star, status, project create, area filter, saved search, Process Inbox answer, the storage retry, the journal replay\'s retry, and the capture popup\'s capture, lines and picker create');
-assert.equal(code(model).match(/\bperform\s*\{/g).length, 12, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit, Import .txt, Create as one task');
+assert.equal(code(model).match(/\bperform\s*\{/g).length, 10, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
+assert.equal(code(model).match(/\breadThenPump\(::performThen, ::ui, ::pumpCapture,/g).length, 2, 'Import .txt and Create as one task start the popup\'s waiting edit and Save once busy has cleared');
+assert.match(model, /internal fun performThen\(finished: \(\) -> Unit, work: \(CoreHost\) -> Unit\) \{ tryPerform\(finished = finished, work = work\) \}/);
 
 
 const backgroundFn = code(model.slice(model.indexOf('internal fun <T> background('), model.indexOf('internal fun perform(')));
@@ -4236,7 +4238,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(entryKt, /getStringExtra\(CoreNotifications\.EXTRA_OPEN\)\?\.let \{ data -> return@runCatching JSONObject\(\)\.put\("kind", "notification"\)\.put\("data", JSONObject\(data\)\) \}/);
     assert.match(hostEntry, /^\s+captureImport: \(input\) => contract\.planQuickCaptureImport\(input\),$/m);
     assert.match(hostEntry, /^\s+captureOneTask: \(input\) => contract\.planQuickCaptureOneTask\(input\),$/m);
-    assert.match(model, /val plan = runtime\.menuRead\("captureOneTask", request\)/);
+    assert.match(model, /readThenPump\(::performThen, ::ui, ::pumpCapture, \{ runtime -> runtime\.menuRead\("captureOneTask", request\) \}\) \{ plan ->/);
     assert.match(captureUi, /DialogAction\(confirm\.getString\("cancelLabel"\)[^\n]+\n\s+DialogAction\(confirm\.getString\("oneTaskLabel"\)[^\n]+createCaptureOneTask\)\n\s+DialogAction\(confirm\.getString\("confirmLabel"\)/);
     assert.ok(hostEntry.includes("releaseCheck: 'v1.3.3/native-android-entry-point', kind, outcome }"));
 
@@ -4248,7 +4250,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(captureUi, /rememberLauncherForActivityResult\(ActivityResultContracts\.OpenDocument\(\)\) \{ uri -> uri\?\.let\(::importCaptureText\) \}/);
     assert.match(captureUi, /ImportTextButton\(!locked\) \{ importText\.launch\(arrayOf\("text\/plain"\)\) \}/);
     assert.match(captureUi, /\.clearAndSetSemantics \{ contentDescription = label; role = Role\.Button; testTag = "capture-import-text"; if \(enabled\) onClick \{ pick\(\); true \} else disabled\(\) \}/);
-    assert.match(model, /perform \{ runtime ->\s+val text = getApplication<Application>\(\)\.readPickedText\(uri\)\s+val plan = runtime\.menuRead\("captureImport"/);
+    assert.match(model, /readThenPump\(::performThen, ::ui, ::pumpCapture, \{ runtime ->\s+val text = getApplication<Application>\(\)\.readPickedText\(uri\)\s+runtime\.menuRead\("captureImport"/);
     assert.match(model, /FailedAction\("captureLines", current\.lineIds\.first\(\), current\.linesText \?: current\.text,/);
     for (const key of ['quickAdd.bulkImportTextFile', 'quickAdd.bulkImportTextFileLabel']) assert(labelKeys.includes(key), `LABEL_KEYS lacks ${key}`);
 
