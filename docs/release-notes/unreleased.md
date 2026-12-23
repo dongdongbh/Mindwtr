@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop and web app: in Timeline, a task with only a due date, and a project with only a due date and no dated tasks, now show as a diamond on that day with the title beside it, instead of a short bar. Drag a task's diamond to move its due date (#1715).
 - Desktop and web app: in Timeline, click the arrow before a project name to fold its tasks into one bar, from the project's start to its due date, or from its first task to its last when the project has no dates. Collapse all and Expand all in the toolbar fold or open every project at once. Each device remembers which projects you folded (#1715).
 - iOS: turning on iCloud sync now downloads your iCloud data once instead of twice. The check that runs when you turn it on now hands what it read to the first sync, unless iCloud changed in between.
 - Desktop, iOS and Android: Settings › Sync › Encryption no longer shows Upgrade sync encryption when there is nothing to upgrade. The button hides once this device turns encryption on, changes the passphrase or runs an upgrade. If you upgraded with an earlier version, tap Upgrade sync encryption once more: when the server is already upgraded, it changes nothing there and the button goes away. The button comes back if a sync finds a file in the old format, or if this device no longer has its saved passphrase (#1673).

@@ -72,6 +72,8 @@ const DAY_WIDTH: Record<TimelineZoom, number> = { day: 32, week: 12, month: 4 };
 const MIN_BAR_WIDTH = 10;
 
 const MARKER_WIDTH = 12;
+const MIN_DEADLINE_LABEL_WIDTH = 24;
+const DEADLINE_LABEL_GAP = 6;
 const MARKER_HEIGHT = 12;
 const ROW_HEIGHT = 30;
 const BAR_HEIGHT = 10;
@@ -215,10 +217,11 @@ type TimelineRow =
 
         span: { lo: number; hi: number } | undefined;
         spanFromTasks: boolean;
+        deadline: boolean;
         taskCount: number;
         folded: boolean;
     }
-    | { kind: 'task'; key: string; task: Task; color: string | undefined; lo: number; hi: number; single: boolean };
+    | { kind: 'task'; key: string; task: Task; color: string | undefined; lo: number; hi: number; single: boolean; deadline: boolean };
 
 export function TimelineView() {
     const perf = usePerformanceMonitor('TimelineView');
@@ -429,7 +432,7 @@ export function TimelineView() {
             const color = getTaskAccentColor(task, projectById, areaById, settings?.theme);
             const key = task.projectId && projectById.has(task.projectId) ? task.projectId : '';
             const list = byProject.get(key);
-            const row: TimelineRow = { kind: 'task', key: task.id, task, color, lo, hi, single };
+            const row: TimelineRow = { kind: 'task', key: task.id, task, color, lo, hi, single, deadline: a === null };
             if (list) list.push(row);
             else byProject.set(key, [row]);
         }
@@ -531,6 +534,7 @@ export function TimelineView() {
                 project: group.project,
                 span,
                 spanFromTasks,
+                deadline: Boolean(projectSpan && !projectSpan.start && group.rows.length === 0),
                 taskCount: group.rows.length,
                 folded,
             });
@@ -759,6 +763,32 @@ export function TimelineView() {
         );
     };
 
+    const renderDeadlineLabel = (markerLeft: number, title: string) => {
+        const rightLabelLeft = markerLeft + MARKER_WIDTH + DEADLINE_LABEL_GAP;
+        const rightRoom = trackWidth - rightLabelLeft;
+        const leftRoom = markerLeft - DEADLINE_LABEL_GAP;
+        const placement = rightRoom >= MIN_DEADLINE_LABEL_WIDTH
+            ? { left: rightLabelLeft, maxWidth: rightRoom }
+            : leftRoom >= MIN_DEADLINE_LABEL_WIDTH
+                ? { left: 0, width: leftRoom, textAlign: 'right' as const }
+                : null;
+        if (!placement) return null;
+        return (
+            <span
+                data-testid="timeline-deadline-label"
+                aria-hidden="true"
+                className="pointer-events-none absolute z-10 truncate whitespace-nowrap text-[11px] leading-none text-muted-foreground"
+                style={{ ...placement, top: (ROW_HEIGHT - 11) / 2 }}
+            >
+                {title}
+            </span>
+        );
+    };
+    const markerLeftForDay = (day: number) => Math.min(
+        Math.max(0, day * dayWidth + (dayWidth - MARKER_WIDTH) / 2),
+        Math.max(0, trackWidth - MARKER_WIDTH),
+    );
+
     const renderRow = (row: TimelineRow, index: number, handle: React.ReactNode) => {
         if (row.kind === 'group') {
             const project = row.project;
@@ -835,7 +865,31 @@ export function TimelineView() {
                     )}
                     </div>
                     <div className="relative min-w-0 flex-1 bg-muted/60">
-                        {displayedSpan && project && target && (
+                        {displayedSpan && project && target && row.deadline && (
+                            <>
+                                <div
+                                    data-testid="timeline-project-bar"
+                                    data-project-id={project.id}
+                                    data-variant="deadline"
+                                    title={row.label}
+                                    aria-hidden={editable ? undefined : true}
+                                    onClick={editable ? undefined : () => goToProject(project.id)}
+                                    className="group/timeline-bar absolute z-10 rotate-45 cursor-pointer rounded-[2px] shadow-sm transition-[filter] hover:brightness-110"
+                                    style={{
+                                        left: markerLeftForDay(displayedSpan.lo),
+                                        width: MARKER_WIDTH,
+                                        height: MARKER_HEIGHT,
+                                        top: (ROW_HEIGHT - MARKER_HEIGHT) / 2,
+                                        backgroundColor: row.color || 'hsl(var(--primary))',
+                                    }}
+                                >
+                                    {renderDateControls(target, { start: project.startDate, due: project.dueDate }, false, false,
+                                        () => goToProject(project.id))}
+                                </div>
+                                {renderDeadlineLabel(markerLeftForDay(displayedSpan.lo), row.label)}
+                            </>
+                        )}
+                        {displayedSpan && project && target && !row.deadline && (
                             <div
                                 data-testid="timeline-project-bar"
                                 data-project-id={project.id}
@@ -876,12 +930,9 @@ export function TimelineView() {
             : Math.max(MIN_BAR_WIDTH, (drawingHi - drawingLo + 1) * dayWidth);
         const width = Math.min(naturalWidth, trackWidth);
         const barHeight = row.single ? MARKER_HEIGHT : BAR_HEIGHT;
-        const naturalLeft = row.single
-            ? drawingLo * dayWidth + (dayWidth - MARKER_WIDTH) / 2
-            : drawingLo * dayWidth;
-
-
-        const left = Math.min(Math.max(0, naturalLeft), Math.max(0, trackWidth - width));
+        const left = row.single
+            ? markerLeftForDay(drawingLo)
+            : Math.min(Math.max(0, drawingLo * dayWidth), Math.max(0, trackWidth - width));
 
 
         const tint = taskBarTint(row.color);
@@ -924,13 +975,16 @@ export function TimelineView() {
                     <div
                         data-testid="timeline-bar"
                         data-task-id={row.task.id}
-                        data-variant={row.single ? 'mini' : 'bar'}
+                        data-variant={row.deadline ? 'deadline' : row.single ? 'mini' : 'bar'}
                         title={row.task.title}
                         aria-hidden={editable ? undefined : true}
                         onClick={editable ? undefined : () => setOpenTaskId(row.task.id)}
 
 
-                        className="group/timeline-bar absolute z-10 cursor-pointer rounded-full transition-[filter] hover:brightness-110"
+                        className={cn(
+                            'group/timeline-bar absolute z-10 cursor-pointer transition-[filter] hover:brightness-110',
+                            row.deadline ? 'rotate-45 rounded-[2px]' : 'rounded-full',
+                        )}
                         style={{
                             left,
                             width,
@@ -944,6 +998,7 @@ export function TimelineView() {
                             !row.single && row.lo >= 0, !row.single && row.hi < range!.days,
                             () => setOpenTaskId(row.task.id))}
                     </div>
+                    {row.deadline && renderDeadlineLabel(left, row.task.title)}
                 </div>
             </div>
         );

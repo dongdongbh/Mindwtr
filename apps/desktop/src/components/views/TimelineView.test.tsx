@@ -139,7 +139,7 @@ describe('TimelineView (#1111)', () => {
         expect(screen.getByRole('group', { name: 'Timeline zoom' })).toBeInTheDocument();
     });
 
-    it('draws a compact mini-bar for a task dated on only one side', () => {
+    it('draws a compact mini-bar for a start-only task and a deadline diamond for a due-only task (#1715)', () => {
         setStore({
             tasks: [
                 makeTask({ id: 'start-only', title: 'Start only', startTime: iso(1) }),
@@ -148,8 +148,15 @@ describe('TimelineView (#1111)', () => {
         });
         renderTimeline();
         expect(barFor('start-only')?.dataset.variant).toBe('mini');
-        expect(barFor('due-only')?.dataset.variant).toBe('mini');
+        expect(barFor('due-only')?.dataset.variant).toBe('deadline');
         expect(barFor('start-only')?.style.width).toBe('12px');
+        expect(barFor('due-only')?.style.width).toBe('12px');
+        const labels = screen.getAllByTestId('timeline-deadline-label');
+        expect(labels.map((label) => label.textContent)).toEqual(['Due only']);
+        expect(labels[0]).toHaveAttribute('aria-hidden', 'true');
+        expect(barFor('due-only')?.contains(labels[0])).toBe(false);
+        expect(barFor('due-only')?.querySelector('[data-testid="timeline-move-task"]')).toHaveAccessibleName(/Move task dates.*Due only.*Due time/);
+        expect(barFor('due-only')?.querySelector('[data-testid^="timeline-resize-"]')).toBeNull();
     });
 
     it('contains compact task markers on the final day of the axis', () => {
@@ -512,6 +519,22 @@ describe('TimelineView (#1111)', () => {
             expect(bars()).toHaveLength(0);
         });
 
+        it('draws a project with only a due date and no dated tasks as a deadline diamond (#1715)', () => {
+            setStore({
+                tasks: [makeTask({ id: 'undated', title: 'No dates yet', projectId: 'p1' })],
+                projects: [projectWithDates({ dueDate: iso(3).slice(0, 10) })],
+            });
+            renderTimeline();
+
+            const marker = projectBarFor('p1');
+            expect(marker?.dataset.variant).toBe('deadline');
+            expect(marker?.style.width).toBe('12px');
+            expect(Number.parseFloat(marker?.style.left ?? '0')).toBe(3 * 32 + (32 - 12) / 2);
+            expect(screen.getByTestId('timeline-deadline-label')).toHaveTextContent('Rebuild the deck');
+            expect(marker?.querySelector('[data-testid="timeline-move-project"]')).toBeNull();
+            expect(marker).toHaveAttribute('aria-hidden', 'true');
+        });
+
         it('shows nothing for an undated project whose tasks are undated too', () => {
             setStore({
                 tasks: [makeTask({ id: 'undated', title: 'No dates yet', projectId: 'p1' })],
@@ -608,7 +631,7 @@ describe('TimelineView (#1111)', () => {
             });
             renderTimeline();
 
-            expect(barFor('mini')?.dataset.variant).toBe('mini');
+            expect(barFor('mini')?.dataset.variant).toBe('deadline');
             expect(barFor('mini')?.style.backgroundColor).toBe('rgba(0, 255, 0, 0.25)');
 
             expect(barFor('accent')?.style.backgroundColor).toBe('hsl(var(--primary) / 0.25)');
