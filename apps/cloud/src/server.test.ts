@@ -2425,6 +2425,24 @@ describe('cloud server api', () => {
         expect((await read.json()).task.checklist).toEqual([{ id: 'c1', title: 'Real item', isCompleted: false }]);
     });
 
+    test('PATCH with null view sections stores an empty map, so a sync can tell a removed section from an old app version', async () => {
+        for (const [collection, itemKey] of [['tasks', 'task'], ['projects', 'project']] as const) {
+            const send = async (method: 'POST' | 'PATCH', path: string, body: unknown) => {
+                const response = await fetch(`${baseUrl}/v1/${path}`, {
+                    method, headers: { ...authHeaders, 'content-type': 'application/json' }, body: JSON.stringify(body),
+                });
+                expect(response.ok).toBe(true);
+                return (await response.json() as Record<string, Task>)[itemKey]!;
+            };
+            const created = await send('POST', collection, { title: 'In a section', props: { viewSectionIds: { someday: 'books' } } });
+            expect(created.viewSectionIds).toEqual({ someday: 'books' });
+            await send('PATCH', `${collection}/${created.id}`, { viewSectionIds: null });
+            const stored = await fetch(`${baseUrl}/v1/data`, { headers: authHeaders });
+            const item = (await stored.json() as AppData)[collection].find((row) => row.id === created.id);
+            expect(item?.viewSectionIds).toEqual({});
+        }
+    });
+
     test('whole-document sync and stored data accept id-less and plain text checklist items', async () => {
         const document = (checklist: unknown) => ({
             tasks: [{ ...makeTestTask({ id: 'checklist-task', title: 'Groceries' }), checklist }],

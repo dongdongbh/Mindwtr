@@ -959,7 +959,7 @@ export function buildProcessInboxUndoRestoreUpdates(task: Task): Partial<Task> {
         status: task.status,
         projectId: task.projectId,
         sectionId: task.sectionId,
-        viewSectionIds: task.viewSectionIds ? { ...task.viewSectionIds } : undefined,
+        viewSectionIds: Object.keys(task.viewSectionIds ?? {}).length > 0 ? { ...task.viewSectionIds } : undefined,
         areaId: task.areaId,
         contexts: [...task.contexts],
         tags: [...task.tags],

@@ -2,7 +2,7 @@ import { canCarryWaitingSince } from './task-status';
 import type { AppData, Project, Section, Task } from './types';
 
 export type OlderPeerEffect = 'keep' | 'not-a-conflict' | 'no-upload';
-export type OlderPeerAbsence = 'undefined-or-null' | 'undefined' | 'missing-key';
+export type OlderPeerAbsence = 'undefined-or-null' | 'undefined';
 
 export type OlderPeerField<T> = {
     field: keyof T & string;
@@ -25,7 +25,7 @@ export const TASK_OLDER_PEER_FIELDS: readonly OlderPeerField<Task>[] = [
     { field: 'waitingSince', keepWhen: (winner, other) => canCarryWaitingSince(winner.status, winner) && wasStillWaiting(winner, other) },
     { field: 'dueReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
     { field: 'startReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
-    { field: 'viewSectionIds', keepWhen: always, absence: 'missing-key', effects: ['keep'], keepOnPurged: true },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true },
 ];
 
 export const hasSamePersistedOperationIdentity = (
@@ -40,7 +40,7 @@ export const hasSamePersistedOperationIdentity = (
 export const PROJECT_OLDER_PEER_FIELDS: readonly OlderPeerField<Project>[] = [
     { field: 'repeatAfterCount', keepWhen: hasSamePersistedOperationIdentity },
     { field: 'repeatAfterUnit', keepWhen: hasSamePersistedOperationIdentity },
-    { field: 'viewSectionIds', keepWhen: always, absence: 'missing-key', effects: ['keep'], keepOnPurged: true },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true },
     { field: 'calendarReference', keepWhen: always, absence: 'undefined', effects: ['keep'] },
     { field: 'perSectionFlow', keepWhen: always, absence: 'undefined', effects: ['keep'] },
 ];
@@ -70,7 +70,6 @@ const isAbsent = (value: unknown): boolean => value === undefined || value === n
 const fieldOf = <T>(item: T, field: string): unknown => (item as Record<string, unknown>)[field];
 
 const lacks = <T>(item: T, { field, absence = 'undefined-or-null' }: OlderPeerField<T>): boolean => {
-    if (absence === 'missing-key') return !Object.prototype.hasOwnProperty.call(item, field);
     const value = fieldOf(item, field);
     return absence === 'undefined' ? value === undefined : isAbsent(value);
 };
@@ -93,6 +92,12 @@ export const keepOlderPeerFields = <T>(
     }
     return kept;
 };
+
+export const keepsUnsetViewSections = <T>(before: T, after: T): boolean => (
+    Object.prototype.hasOwnProperty.call(before, 'viewSectionIds')
+    && fieldOf(before, 'viewSectionIds') === undefined
+    && fieldOf(after, 'viewSectionIds') !== undefined
+);
 
 export const differsOnlyByOlderPeerFields = <T>(
     fields: readonly OlderPeerField<T>[],

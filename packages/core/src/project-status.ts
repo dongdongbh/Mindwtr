@@ -1,6 +1,7 @@
 import { sameShallowRecord } from './shallow-identity';
 import { normalizeCancellationTimestamp } from './task-status';
 import type { Project } from './types';
+import { withStoredViewSectionClear } from './view-section-clear';
 
 const hasOwnField = (value: object, field: PropertyKey): boolean => (
     Object.prototype.hasOwnProperty.call(value, field)
@@ -35,7 +36,7 @@ export function normalizeProjectUpdate(
     updates: Partial<Project>,
 ): Partial<Project> {
 
-    let adjustedUpdates = { ...updates };
+    let adjustedUpdates = { ...withStoredViewSectionClear(project, updates) };
     delete adjustedUpdates.archivedAt;
     if (hasOwnField(updates, 'cancelledAt')) {
         const cancelledAt = normalizeCancellationTimestamp(updates.cancelledAt);

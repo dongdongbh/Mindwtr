@@ -5974,7 +5974,9 @@ fn apply_task_patch_internal(
     }
     let cancelling = has_non_empty_string(&sanitized, "cancelledAt");
     for (key, value) in sanitized {
-        if value.is_null() {
+        if value.is_null() && key == "viewSectionIds" && task.contains_key(&key) {
+            task.insert(key, json!({}));
+        } else if value.is_null() {
             task.remove(&key);
         } else {
             task.insert(key, value);
@@ -12062,6 +12064,31 @@ mod tests {
         )
         .expect("explicit status task");
         assert_eq!(explicit["status"], "inbox");
+    }
+
+    #[test]
+    fn null_view_sections_patch_stores_an_empty_map_only_over_an_existing_map() {
+        for (before, expected) in [
+            (Some(json!({"someday": "books"})), Some(json!({}))),
+            (Some(json!({})), Some(json!({}))),
+            (None, None),
+        ] {
+            let mut task =
+                json!({"id":"task", "status":"someday", "title":"Task", "tags":[], "contexts":[]})
+                    .as_object()
+                    .unwrap()
+                    .clone();
+            if let Some(before) = before {
+                task.insert("viewSectionIds".to_string(), before);
+            }
+            apply_task_patch(
+                &mut task,
+                json!({"viewSectionIds": null}).as_object().unwrap(),
+                "device-a",
+            )
+            .unwrap();
+            assert_eq!(task.get("viewSectionIds").cloned(), expected);
+        }
     }
 
     #[test]
