@@ -2231,7 +2231,7 @@ final class FoundationUITests: XCTestCase {
 
     private enum EncryptionStage { case off, on, locked }
 
-    private func localWebDAV(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> (base: String, user: String, password: String) {
+    func localWebDAV(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> (base: String, user: String, password: String) {
         guard let raw = ProcessInfo.processInfo.environment[variable] else {
             throw XCTSkip("Needs the run's local WebDAV fixture server in " + variable)
         }
@@ -2243,7 +2243,7 @@ final class FoundationUITests: XCTestCase {
         return (parts[0], parts[1], parts[2])
     }
 
-    private func localWebDAVCollection(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> String {
+    func localWebDAVCollection(_ variable: String = "MINDWTR_LOCAL_WEBDAV") throws -> String {
         let server = try localWebDAV(variable)
         let collection = server.base + "/" + UUID().uuidString.lowercased() + "/"
         var request = URLRequest(url: try XCTUnwrap(URL(string: collection)), timeoutInterval: 10)
@@ -2846,7 +2846,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); task371OpenSync(app, flow: flow)
     }
 
-    private func task322OpenSync(_ app: XCUIApplication, expectsOff: Bool = true) {
+    func task322OpenSync(_ app: XCUIApplication, expectsOff: Bool = true) {
         if !app.buttons["settings-back"].exists {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu")
@@ -2871,7 +2871,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["sync-reload"].exists, "Reload settings shows only with typed fields or a page that needs a reload")
     }
 
-    private func task322WebDav(_ app: XCUIApplication) {
+    func task322WebDav(_ app: XCUIApplication) {
         let option = app.buttons["sync-option-webdav"]
         revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-webdav")
@@ -2880,7 +2880,7 @@ final class FoundationUITests: XCTestCase {
         waitForExpectations(timeout: 15)
     }
 
-    private func task322Type(_ app: XCUIApplication, _ id: String, _ text: String, secure: Bool = false) {
+    func task322Type(_ app: XCUIApplication, _ id: String, _ text: String, secure: Bool = false) {
         let field = secure ? app.secureTextFields[id] : app.textFields[id]
         boardEnabled(field, timeout: 30)
         revealPagedElement(app, field, in: app.scrollViews["sync-screen"])
@@ -10279,7 +10279,7 @@ final class FoundationUITests: XCTestCase {
         attachHierarchy("PROBE " + step)
     }
 
-    private func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
+    func boardEnabled(_ query: XCUIElement, timeout: TimeInterval = 10) {
         let element = query.firstMatch
         if !element.exists, !element.waitForExistence(timeout: timeout) {
             attachHierarchy("Missing " + String(describing: element)); XCTFail("Element did not appear: \(element)")
@@ -10350,7 +10350,7 @@ final class FoundationUITests: XCTestCase {
         waitForFrameToSettle(element)
     }
 
-    private func boardTap(_ app: XCUIApplication, _ id: String) {
+    func boardTap(_ app: XCUIApplication, _ id: String) {
         let element = app.buttons.matching(identifier: id).firstMatch
         boardEnabled(element)
         if id.hasPrefix("menu-"), !element.isHittable,
@@ -10464,7 +10464,7 @@ final class FoundationUITests: XCTestCase {
         return top
     }
 
-    private func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
+    func revealPagedElement(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, more: String = "", ready: XCUIElement? = nil, outerEdge: Bool = false, requireHittable: Bool = true, settle: Bool = false) {
         XCTAssertTrue(scroll.exists || scroll.waitForExistence(timeout: 10))
         func visibleViewport() -> CGRect {
             let pinnedCaptureFooter = scroll.identifier == "capture-scroll" && element.exists
@@ -14752,7 +14752,7 @@ final class FoundationUITests: XCTestCase {
     }
 
 
-    private func task442Reveal(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, requireEnabled: Bool = true) {
+    func task442Reveal(_ app: XCUIApplication, _ element: XCUIElement, in scroll: XCUIElement, requireEnabled: Bool = true) {
         XCTAssertTrue(scroll.waitForExistence(timeout: 10))
         func viewport() -> CGRect {
             var frame = scroll.frame.intersection(app.frame)

@@ -645,4 +645,254 @@ extension FoundationUITests {
         XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 second")
         app.terminate()
     }
+
+    private func largeConnectSync(_ app: XCUIApplication) throws -> String {
+        let server = try localWebDAV(), collection = try localWebDAVCollection()
+        largeMenu(app, "settings")
+        task442Reveal(app, app.buttons["settings-sync"], in: app.scrollViews["settings-scroll"])
+        app.buttons["settings-sync"].tap()
+        largeWait(app.buttons["sync-option-webdav"])
+        app.buttons["sync-option-webdav"].tap()
+        let page = app.scrollViews["sync-screen"]
+        for (field, text) in [(app.textFields["sync-url"], collection), (app.textFields["sync-username"], server.user),
+                              (app.secureTextFields["sync-password"], server.password)] {
+            revealPagedElement(app, field, in: page)
+            field.tap()
+            field.typeText(text + "\n")
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        }
+        revealPagedElement(app, app.buttons["sync-save"], in: page)
+        boardTap(app, "sync-save")
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        let deadline = Date().addingTimeInterval(60)
+        while try largeRemote(collection) == nil, Date() < deadline { Thread.sleep(forTimeInterval: 1) }
+        app.buttons["tab-inbox"].tap()
+        largeWait(app.buttons["task-title-large-1"])
+        return collection
+    }
+
+    private func largeRemoteRequest(_ collection: String, body: Data? = nil) throws -> Data? {
+        let server = try localWebDAV()
+        var request = URLRequest(url: try XCTUnwrap(URL(string: collection + "data.json")), timeoutInterval: 10)
+        request.httpMethod = body == nil ? "GET" : "PUT"
+        request.httpBody = body
+        request.setValue("Basic " + Data((server.user + ":" + server.password).utf8).base64EncodedString(), forHTTPHeaderField: "Authorization")
+        let done = expectation(description: "Remote library")
+        nonisolated(unsafe) var found: Data?
+        URLSession.shared.dataTask(with: request) { data, response, _ in
+            if let status = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= status { found = data ?? Data() }
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        return found
+    }
+
+    private func largeRemote(_ collection: String) throws -> [String: Any]? {
+        try largeRemoteRequest(collection).flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    private func largeChangeRemote(_ collection: String, _ id: String, _ change: [String: Any]) throws {
+        var library = try XCTUnwrap(try largeRemote(collection))
+        var tasks = try XCTUnwrap(library["tasks"] as? [[String: Any]])
+        let index = try XCTUnwrap(tasks.firstIndex { $0["id"] as? String == id })
+        let revision: [String: Any] = ["rev": (tasks[index]["rev"] as? Int ?? 0) + 50, "revBy": "another-device", "updatedAt": seedRecent(0)]
+        tasks[index].merge(revision.merging(change) { $1 }) { $1 }
+        library["tasks"] = tasks
+        XCTAssertNotNil(try largeRemoteRequest(collection, body: JSONSerialization.data(withJSONObject: library)))
+    }
+
+    private func largeLeaveAndReturn(_ app: XCUIApplication) {
+        Thread.sleep(forTimeInterval: 31)
+        let other = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        other.activate()
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 20) || app.state == .runningBackgroundSuspended)
+        app.activate()
+        largeWait(app.buttons["tab-inbox"])
+    }
+
+    private func largeRemoteTitle(_ index: Int) -> [String: Any] { ["title": "Large task 1 remote \(index)"] }
+
+    func testLargeASyncRenewsTheCleanTaskAndNeverADraft() throws {
+        _ = try localWebDAV()
+        let app = try largeApp(largeSeed)
+        let collection = try largeConnectSync(app), title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        try largeChangeRemote(collection, "large-1", largeRemoteTitle(1))
+        largeLeaveAndReturn(app)
+        expectation(for: NSPredicate(format: "value == %@", "Large task 1 remote 1"), evaluatedWith: title)
+        waitForExpectations(timeout: 60)
+        largeShot("sync-renewed-task")
+
+        try largeChangeRemote(collection, "large-1", ["deletedAt": seedRecent(0)])
+        largeLeaveAndReturn(app)
+        XCTAssertTrue(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch.waitForExistence(timeout: 60))
+        XCTAssertFalse(title.exists)
+        largeShot("sync-removed-task")
+
+        app.buttons["task-title-large-2"].tap()
+        largeSettled(title, "Large task 2")
+        largeType(app, " typed")
+        try largeChangeRemote(collection, "large-2", ["title": "Large task 2 remote"])
+        app.buttons["capture-open"].tap()
+        largeWait(app.textViews["capture-input"])
+        app.textViews["capture-input"].typeText("Large captured")
+        app.buttons["capture-save"].tap()
+        Thread.sleep(forTimeInterval: 20)
+        XCTAssertEqual(title.value as? String, "Large task 2 typed")
+        largeShot("sync-kept-draft")
+        app.terminate()
+    }
+
+    func testLargeASyncWhileTheTaskCoversTheListShowsWhenTheListReturns() throws {
+        _ = try localWebDAV()
+        let app = try largeApp(largeSeed)
+        try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
+        let collection = try largeConnectSync(app), title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largePose(app, 0, .portrait)
+        XCTAssertFalse(app.buttons["task-title-large-2"].exists && app.buttons["task-title-large-2"].isHittable)
+        try largeChangeRemote(collection, "large-1", largeRemoteTitle(2))
+        app.buttons["capture-open"].tap()
+        largeWait(app.textViews["capture-input"])
+        app.textViews["capture-input"].typeText("Large captured")
+        app.buttons["capture-save"].tap()
+        Thread.sleep(forTimeInterval: 20)
+        largeShot("sync-while-covered")
+        largePose(app, .pi, .portrait)
+        expectation(for: NSPredicate(format: "value == %@", "Large task 1 remote 2"), evaluatedWith: title)
+        waitForExpectations(timeout: 30)
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 remote 2")
+        largeShot("sync-after-unfold")
+        app.terminate()
+    }
+
+    func testLargeAReminderSavesTheDraftAndOpensItsTask() throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let due = Date().addingTimeInterval(120)
+        let app = try largeApp(seedDocument(
+            tasks: [seedTask("large-1", "Large task 1"), seedTask("large-due", "Large due", status: "next", ["dueDate": formatter.string(from: due)])],
+            settings: ["notificationsEnabled": true]))
+        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard"), title = app.textFields["task-editor-title"]
+        largeMenu(app, "settings")
+        task442Reveal(app, app.buttons["settings-notifications"], in: app.scrollViews["settings-scroll"])
+        app.buttons["settings-notifications"].tap()
+        let allowed = app.switches["notifications-notificationsEnabled"]
+        largeWait(allowed)
+        for _ in 0..<2 {
+            boardEnabled(allowed, timeout: 30)
+            allowed.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+            if system.buttons["Allow"].waitForExistence(timeout: 5) { system.buttons["Allow"].tap() }
+        }
+        boardEnabled(allowed, timeout: 30)
+        XCTAssertEqual(allowed.value as? String, "1")
+        app.buttons["tab-inbox"].tap()
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        let banner = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Large due")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 150))
+        largeShot("reminder-banner")
+        banner.tap()
+        largeSettled(title, "Large due")
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 kept")
+        largeShot("reminder-opened")
+        app.terminate()
+    }
+
+    func testLargeFilteringAndFoldingKeepTheDraft() throws {
+        let app = try largeApp(seedDocument(tasks: [
+            seedTask("large-1", "Large task 1"), seedTask("large-next", "Large next", status: "next", ["isFocusedToday": true]),
+            seedTask("large-away", "Large away", status: "next", ["contexts": ["@away"], "isFocusedToday": true])]))
+        let title = app.textFields["task-editor-title"], row = app.buttons["task-title-large-next"]
+        app.buttons["tab-focus"].tap()
+        largeWait(row)
+        row.tap()
+        largeSettled(title, "Large next")
+        largeType(app, " kept")
+        app.buttons["focus-section-focus"].tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.value as? String, "Large next kept")
+        largeShot("folded-with-task")
+        app.buttons["focus-section-focus"].tap()
+        largeWait(row)
+        for id in ["focus-filters-open", "focus-filter-tokens", "focus-filter-token-@away", "focus-filter-picker-back", "focus-controls-close"] {
+            largeWait(app.buttons[id])
+            app.buttons[id].tap()
+        }
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.value as? String, "Large next kept")
+        largeShot("filtered-with-task")
+        app.buttons["task-editor-save"].tap()
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        largeSettled(title, "Large next kept")
+        app.terminate()
+    }
+
+    func testLargeAnotherProjectKeepsTheText() throws {
+        let app = try largeApp(largeProjectsSeed), title = app.textFields["task-editor-title"]
+        largeMenu(app, "projects")
+        largeWait(app.staticTexts["Large one"].firstMatch)
+        app.staticTexts["Large one"].firstMatch.tap()
+        largeWait(app.buttons["task-title-large-a"])
+        app.buttons["task-title-large-a"].tap()
+        largeSettled(title, "Large a")
+        largeType(app, " text")
+        task454OpenInRunningApp("mindwtr-native-dev://open?project=large-two")
+        largeWait(app.buttons["task-title-large-b"])
+        XCTAssertFalse(title.exists)
+        task454OpenInRunningApp("mindwtr-native-dev://open?project=large-one")
+        largeWait(app.buttons["task-title-large-a"])
+        XCTAssertEqual(app.buttons["task-title-large-a"].label, "Large a text")
+        app.terminate()
+    }
+
+    func testLargeTheNavigationLeavesEverySettingsPage() throws {
+        let app = try largeApp(largeSeed)
+        for page in ["sync", "notifications", "general", "gtd", "data", "manage", "about"] {
+            largeMenu(app, "settings")
+            let row = app.buttons["settings-" + page]
+            task442Reveal(app, row, in: app.scrollViews["settings-scroll"])
+            row.tap()
+            XCTAssertTrue(row.waitForNonExistence(timeout: 20), page)
+            largeWait(app.buttons["tab-inbox"])
+            if page == "sync" { largeShot("sync-page-with-navigation") }
+            app.buttons["tab-inbox"].tap()
+            largeWait(app.buttons["task-title-large-1"])
+            largeMenu(app, "settings")
+            XCTAssertTrue(app.scrollViews["settings-scroll"].waitForExistence(timeout: 20), page)
+            app.buttons["tab-inbox"].tap()
+            largeWait(app.buttons["task-title-large-1"])
+        }
+        app.terminate()
+    }
+
+    func testLargeARowTappedDuringASaveOpensAfterIt() throws {
+        let app = try largeApp(largeSeed, extra: ["--native-save-busy-hold"]), title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " saved")
+        app.buttons["task-editor-save"].tap()
+        app.buttons["task-title-large-3"].tap()
+        largeSettled(title, "Large task 3")
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 saved")
+        app.terminate()
+    }
+
+    func testLargeARowTappedDuringARefusedSaveIsDropped() throws {
+        let app = try largeApp(largeSeed, fail: 3, extra: ["--native-save-busy-hold"]), title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        app.buttons["task-editor-save"].tap()
+        app.buttons["task-title-large-3"].tap()
+        largeWait(app.staticTexts["task-view-error"], 30)
+        Thread.sleep(forTimeInterval: 4)
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        XCTAssertTrue(app.staticTexts["task-view-error"].exists)
+        app.terminate()
+    }
 }

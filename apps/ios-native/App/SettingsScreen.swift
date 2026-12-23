@@ -767,21 +767,11 @@ struct SettingsScreen: View {
 
     private func settingsGoBack() async {
         renameFocused = false
-        if model.settingsRemindersPresented { model.closeAppleRemindersSettings() }
-        else if model.settingsSyncPresented { syncField = nil; await model.closeSyncSettings() }
-        else if model.settingsDataPresented { model.closeDiagnostics(owner: model.settingsDiagnosticsOwner) }
-        else if model.settingsGtdPresented { await model.closeGtdSettings(); gtdTimeFocused = false; pomodoroDurationFocused = nil }
-        else if model.settingsFeedbackPresented { model.closeFeedbackSettings() }
-        else if model.settingsAboutPresented { model.closeAboutSettings() }
-        else if model.settingsNotificationsPresented { model.closeNotificationSettings() }
-        else if model.settingsVoicePresented { model.closeVoiceSettings() }
-        else if model.settingsAITextPresented { model.closeAITextConfiguration() }
-        else if model.settingsAIPresented { model.retireAISettingsPage() }
-        else if model.settingsCalendarPresented { calendarSubscriptionField = nil; model.closeCalendarSettings() }
-        else if model.settingsGeneralPresented { model.closeGeneralSettings() }
-        else if model.settingsManagePresented { model.closeManageSettings() }
-        else if model.settingsAdvancedPresented { model.closeAdvancedSettings() }
-        else { await model.closeSettings() }
+        if model.settingsSyncPresented { syncField = nil }
+        if model.settingsCalendarPresented { calendarSubscriptionField = nil }
+        await model.closeOpenSettingsPage()
+        gtdTimeFocused = false
+        pomodoroDurationFocused = nil
     }
 
     private var settingsBody: some View {

@@ -2221,7 +2221,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if selectedSurface == .review, reviewCurrentShown != reviewCurrent { reviewCurrentShown = reviewCurrent }
     }
 
-    private func operationBusy(shown: Bool) -> Bool { shown ? busyShown : busy }
+    private func operationBusy(shown: Bool) -> Bool { shown ? busyShown && !taskSettling : busy }
 
     func userMessage(_ failure: Error) -> String {
         let raw = failure.localizedDescription
@@ -2304,7 +2304,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
         guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
         let replaying = CoreModel.heldTapOrigin
-        heldTap.hold(action, context: heldTapContext, now: .now, replaying: replaying)
+        if taskSettling { requestAfterSettling = (false, .now, { _ in await action() }) }
+        else { heldTap.hold(action, context: heldTapContext, now: .now, replaying: replaying) }
         showQuietOperation()
         if replaying == nil { logTapDuringSync("held") }
         return true
@@ -2318,7 +2319,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var taskPresentationID = 0
     private(set) var taskSettling = false
     @ObservationIgnored private var saveClosesTask = false
-    @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, action: SettledAction)?
+    @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, askedAt: ContinuousClock.Instant, action: SettledAction)?
     @ObservationIgnored private var leavingGuidedFlow = false
     @ObservationIgnored private var taskReopenOwed: (id: String, surface: Surface, moreFields: Bool)?
     @ObservationIgnored private var taskRereadOwed = false
@@ -2354,7 +2355,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func heldForOpenTask(reopeningFirst: Bool = false, _ action: @escaping SettledAction) -> Bool {
-        if taskSettling { requestAfterSettling = (reopeningFirst, action); return true }
+        if taskSettling { requestAfterSettling = (reopeningFirst, .now, action); return true }
         guard taskPresented, !taskCoversList else { return false }
         endTaskEditing()
         guard !taskRestsBesideList else { return false }
@@ -2364,11 +2365,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let settled = await self.settleOpenTask()
             if settled, reopeningFirst { await self.finishReopeningSettledTask() }
             self.taskSettling = false
-            let next = self.requestAfterSettling
+            let limit = NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime
+            let next = self.requestAfterSettling.flatMap { ContinuousClock.now - $0.askedAt < limit ? $0 : nil }
             self.requestAfterSettling = nil
             if settled { await action(self) }
             if settled, let next {
-                await self.waitUntilCalm(ContinuousClock.now + NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime)
+                await self.waitUntilCalm(ContinuousClock.now + limit)
                 if next.reopeningFirst { await self.finishReopeningSettledTask() }
                 await next.action(self)
             }
@@ -2396,7 +2398,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func navigate(_ action: @escaping SettledAction) {
-        guard guidedFlowPresented else { Task { await action(self) }; return }
+        guard guidedFlowPresented else {
+            if openSettingsPages > 0, heldForOpenTask({ $0.navigate(action) }) { return }
+            Task {
+                guard await leaveSettingsPages() else {
+                    _ = heldWhileBusy { [weak self] in self?.navigate(action) }
+                    return
+                }
+                await action(self)
+            }
+            return
+        }
         if heldWhileBusy({ [weak self] in self?.navigate(action) }) { return }
         guard !leavingGuidedFlow else { return }
         leavingGuidedFlow = true
@@ -2418,6 +2430,41 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard !guidedFlowPresented else { return }
             await action(self)
         }
+    }
+
+    private var openSettingsPages: Int {
+        [settingsRemindersPresented, settingsSyncPresented, settingsDataPresented, settingsGtdPresented,
+         settingsGtdArchivePresented, settingsGtdReviewPresented, settingsGtdInboxPresented, settingsGtdCapturePresented,
+         settingsGtdPomodoroPresented, settingsGtdTaskEditorPresented, settingsFeedbackPresented, settingsAboutPresented,
+         settingsNotificationsPresented, settingsVoicePresented, settingsAITextPresented, settingsAIPresented,
+         settingsCalendarPresented, settingsGeneralPresented, settingsManagePresented, settingsAdvancedPresented].filter { $0 }.count
+    }
+
+    private func leaveSettingsPages() async -> Bool {
+        while openSettingsPages > 0 {
+            let open = openSettingsPages
+            await closeOpenSettingsPage()
+            if openSettingsPages >= open { return false }
+        }
+        return true
+    }
+
+    func closeOpenSettingsPage() async {
+        if settingsRemindersPresented { closeAppleRemindersSettings() }
+        else if settingsSyncPresented { await closeSyncSettings() }
+        else if settingsDataPresented { closeDiagnostics(owner: settingsDiagnosticsOwner) }
+        else if settingsGtdPresented { await closeGtdSettings() }
+        else if settingsFeedbackPresented { closeFeedbackSettings() }
+        else if settingsAboutPresented { closeAboutSettings() }
+        else if settingsNotificationsPresented { closeNotificationSettings() }
+        else if settingsVoicePresented { closeVoiceSettings() }
+        else if settingsAITextPresented { closeAITextConfiguration() }
+        else if settingsAIPresented { retireAISettingsPage() }
+        else if settingsCalendarPresented { closeCalendarSettings() }
+        else if settingsGeneralPresented { closeGeneralSettings() }
+        else if settingsManagePresented { closeManageSettings() }
+        else if settingsAdvancedPresented { closeAdvancedSettings() }
+        else { await closeSettings() }
     }
 
     func endTaskEditing() {
