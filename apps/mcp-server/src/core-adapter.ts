@@ -1,4 +1,4 @@
-import type { AppSettings } from '@mindwtr/core';
+import type { AppData, AppSettings, SqliteAdapter } from '@mindwtr/core';
 
 import type { Area, Person, Project, Section, Task } from './queries.js';
 import { createBunSqliteClient, ensureMindwtrDbPath, loadNodeSqlite, type DbOptions } from './db.js';
@@ -55,8 +55,12 @@ type CoreModule = {
   SqliteAdapter: new (
     client: unknown,
     options?: { rejectConcurrentWrites?: boolean },
-  ) => { ensureSchema: () => Promise<void> };
+  ) => SqliteAdapter;
+  areSameStoredRows: (left?: readonly object[], right?: readonly object[]) => boolean;
+  isSameStoredContent: (left: object, right: object) => boolean;
 };
+
+type StoreState = ReturnType<CoreStore['getState']>;
 
 type SerializedAsyncQueue = {
   run: <T>(fn: () => Promise<T> | T) => Promise<T>;
@@ -231,7 +235,7 @@ const flushCoreSave = async (core: Pick<CoreModule, 'flushPendingSave'>): Promis
   }
 };
 
-const reloadStore = async (core: Pick<CoreModule, 'useTaskStore'>): Promise<ReturnType<CoreStore['getState']>> => {
+const reloadStore = async (core: Pick<CoreModule, 'useTaskStore'>): Promise<StoreState> => {
   try {
     await core.useTaskStore.getState().fetchData({ throwOnError: true });
   } catch (error) {
@@ -239,6 +243,68 @@ const reloadStore = async (core: Pick<CoreModule, 'useTaskStore'>): Promise<Retu
     throw toStorageError(error);
   }
   return core.useTaskStore.getState();
+};
+
+export type StoreWriteSession = {
+  open: () => Promise<StoreState>;
+  save: () => Promise<void>;
+};
+
+const createPlainWriteSession = (core: CoreModule): StoreWriteSession => ({
+  open: () => reloadStore(core),
+  save: () => flushCoreSave(core),
+});
+
+const createEmptyWriteSkippingSession = (core: CoreModule) => {
+  let opened: StoreState | null = null;
+  let skippedSave = false;
+
+  const isUnchangedLibrary = (data: AppData): boolean => opened !== null
+    && core.areSameStoredRows(opened._allTasks, data.tasks)
+    && core.areSameStoredRows(opened._allProjects, data.projects)
+    && core.areSameStoredRows(opened._allSections, data.sections)
+    && core.areSameStoredRows(opened._allAreas, data.areas)
+    && core.areSameStoredRows(opened._allPeople, data.people)
+    && core.isSameStoredContent(opened.settings, data.settings);
+
+  class EmptyWriteSkippingAdapter extends core.SqliteAdapter {
+    override async saveData(...args: Parameters<SqliteAdapter['saveData']>): Promise<void> {
+      if (isUnchangedLibrary(args[0])) {
+        skippedSave = true;
+        return;
+      }
+      await super.saveData(...args);
+    }
+
+    override async saveTask(...args: Parameters<SqliteAdapter['saveTask']>): Promise<void> {
+      const stored = opened?._allTasks.find((task) => task.id === args[0].id);
+      if (stored && core.isSameStoredContent(stored, args[0])) {
+        skippedSave = true;
+        return;
+      }
+      await super.saveTask(...args);
+    }
+  }
+
+  const session: StoreWriteSession = {
+    open: async () => {
+      opened = null;
+      skippedSave = false;
+      await reloadStore(core);
+      await flushCoreSave(core);
+      opened = core.useTaskStore.getState();
+      return opened;
+    },
+    save: async () => {
+      await flushCoreSave(core);
+      if (!skippedSave) return;
+      skippedSave = false;
+      await reloadStore(core);
+      logDiagnostic('MCP skipped an empty write', { releaseCheck: 'v1.4.1/mcp-empty-write-skipped' });
+    },
+  };
+  const closeSession = (): void => { opened = null; };
+  return { Adapter: EmptyWriteSkippingAdapter, session, closeSession };
 };
 
 type PersistenceContractService = Pick<
@@ -253,6 +319,7 @@ const runDirectly: WriteTransactionRunner = (operation) => operation();
 export const createCorePersistenceService = (
   core: CoreModule,
   runWriteTransaction: WriteTransactionRunner = runDirectly,
+  session: StoreWriteSession = createPlainWriteSession(core),
 ): PersistenceContractService => {
   const writeTask = async (
     action: string,
@@ -261,7 +328,7 @@ export const createCorePersistenceService = (
     notFoundMessage: string,
   ): Promise<TaskWriteResult> => {
     return runWriteTransaction(async () => {
-      const state = await reloadStore(core);
+      const state = await session.open();
 
       let applied: CoreActionResult | undefined;
       let directSaveCount = 0;
@@ -280,10 +347,10 @@ export const createCorePersistenceService = (
       const task = findTask();
       if (!task) throw new NotFoundError(notFoundMessage);
       try {
-        await core.flushPendingSave();
-        return task;
+        await session.save();
+        return findTask() ?? task;
       } catch (error) {
-        if (directSaveCount === 0) throw toStorageError(error);
+        if (directSaveCount === 0) throw error;
         return { ...task, storageWarning: getTaskStorageWarning(error) };
       }
     });
@@ -333,7 +400,7 @@ export const createCorePersistenceService = (
       `Task not found after restore: ${id}`,
     ),
     updateProject: async ({ id, updates }) => runWriteTransaction(async () => {
-      const state = await reloadStore(core);
+      const state = await session.open();
       const current = state._allProjects.find((project) => project.id === id);
       const resolvedUpdates = typeof updates !== 'function'
         ? updates
@@ -342,7 +409,7 @@ export const createCorePersistenceService = (
         'update project',
         await state.updateProject(id, resolvedUpdates),
       );
-      await flushCoreSave(core);
+      await session.save();
       const updated = core.useTaskStore.getState()._allProjects.find((project) => project.id === id);
       if (!updated) throw new NotFoundError(`Project not found after update: ${id}`);
       return updated as Project;
@@ -390,7 +457,8 @@ const ensureCoreReady = async (options: DbOptions) => {
 
       await ensureOrderNumColumn('tasks');
       await ensureOrderNumColumn('projects');
-      const sqliteAdapter = new core.SqliteAdapter(client, { rejectConcurrentWrites: !coreReadonly });
+      const { Adapter, session, closeSession } = createEmptyWriteSkippingSession(core);
+      const sqliteAdapter = new Adapter(client, { rejectConcurrentWrites: !coreReadonly });
       await sqliteAdapter.ensureSchema();
       core.setStorageAdapter(sqliteAdapter);
       core.setOutsideWriterLabel(MCP_WRITER_LABEL);
@@ -402,10 +470,10 @@ const ensureCoreReady = async (options: DbOptions) => {
       coreLoadedDbPath = resolvedPath;
       const runWriteTransaction: WriteTransactionRunner = coreReadonly
         ? runDirectly
-        : (operation) => withMcpWriteLock(resolvedPath, operation);
+        : (operation) => withMcpWriteLock(resolvedPath, () => operation().finally(closeSession));
 
       coreService = {
-        ...createCorePersistenceService(core, runWriteTransaction),
+        ...createCorePersistenceService(core, runWriteTransaction, session),
         getQuickAddSnapshot: async () => runWriteTransaction(async () => {
           const current = await reloadStore(core);
           return {
@@ -417,102 +485,102 @@ const ensureCoreReady = async (options: DbOptions) => {
           };
         }),
         addProject: async ({ title, color, props }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           const created = await state.addProject(title, color, props);
           if (!created) throwCreateFailed('Failed to create project.');
-          await flushCoreSave(core);
+          await session.save();
           const saved = core.useTaskStore.getState()._allProjects.find((project) => project.id === created.id);
           if (!saved) throw new NotFoundError(`Project not found after create: ${created.id}`);
           return saved as Project;
         }),
         deleteProject: async (id) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('delete project', await state.deleteProject(id));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allProjects.find((project) => project.id === id);
           if (!updated) throw new NotFoundError(`Project not found after delete: ${id}`);
           return updated as Project;
         }),
         addSection: async ({ projectId, title, props }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           const created = await state.addSection(projectId, title, props);
           if (!created) throwCreateFailed('Failed to create section.');
-          await flushCoreSave(core);
+          await session.save();
           const saved = core.useTaskStore.getState()._allSections.find((section) => section.id === created.id);
           if (!saved) throw new NotFoundError(`Section not found after create: ${created.id}`);
           return saved as Section;
         }),
         updateSection: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('update section', await state.updateSection(id, updates));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allSections.find((section) => section.id === id);
           if (!updated) throw new NotFoundError(`Section not found after update: ${id}`);
           return updated as Section;
         }),
         deleteSection: async (id) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('delete section', await state.deleteSection(id));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allSections.find((section) => section.id === id);
           if (!updated) throw new NotFoundError(`Section not found after delete: ${id}`);
           return updated as Section;
         }),
         addArea: async ({ name, props }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           const existing = core.isManageAreaNameTaken('newArea', name, state.areas);
           const created = await state.addArea(name, props);
           if (!created) throwCreateFailed('Failed to create area.');
-          await flushCoreSave(core);
+          await session.save();
           const saved = core.useTaskStore.getState()._allAreas.find((area) => area.id === created.id);
           if (!saved) throw new NotFoundError(`Area not found after create: ${created.id}`);
           return existing ? { ...saved, existing: true } : saved;
         }),
         updateArea: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('update area', await state.updateArea(id, updates));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
           if (!updated) throw new NotFoundError(`Area not found after update: ${id}`);
           return updated as Area;
         }),
         deleteArea: async (id) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('delete area', await state.deleteArea(id));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
           if (!updated) throw new NotFoundError(`Area not found after delete: ${id}`);
           return updated as Area;
         }),
         addPerson: async ({ name, props }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           const created = await state.addPerson(name, props);
           if (!created) throwCreateFailed('Failed to create person.');
-          await flushCoreSave(core);
+          await session.save();
           const saved = core.useTaskStore.getState()._allPeople.find((person) => person.id === created.id);
           if (!saved) throw new NotFoundError(`Person not found after create: ${created.id}`);
           return saved as Person;
         }),
         updatePerson: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('update person', await state.updatePerson(id, updates));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
           if (!updated) throw new NotFoundError(`Person not found after update: ${id}`);
           return updated as Person;
         }),
         renamePerson: async ({ id, name, updateTasks }) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('rename person', await state.renamePerson(id, name, { updateTasks }));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
           if (!updated) throw new NotFoundError(`Person not found after rename: ${id}`);
           return updated as Person;
         }),
         deletePerson: async (id) => runWriteTransaction(async () => {
-          const state = await reloadStore(core);
+          const state = await session.open();
           ensureActionSucceeded('delete person', await state.deletePerson(id));
-          await flushCoreSave(core);
+          await session.save();
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
           if (!updated) throw new NotFoundError(`Person not found after delete: ${id}`);
           return updated as Person;

@@ -40,6 +40,7 @@ import {
     TASK_SORT_BY_VALUES,
     useTaskStore,
     type AppData,
+    type Area,
     type Project,
     type Section,
     type Task,
@@ -5779,6 +5780,73 @@ describe('cloud server api', () => {
         expect(secondComplete.updatedAt).toBe(firstComplete.updatedAt);
         expect(secondComplete.completedAt).toBe(firstComplete.completedAt);
         expect(await dataEtag()).toBe(etagAfterFirstComplete);
+    });
+
+    test('an empty project, section or area write keeps every revision and the data ETag', async () => {
+        const send = async <T,>(method: string, path: string, body: unknown): Promise<T> => {
+            const response = await fetch(`${baseUrl}/v1/${path}`, {
+                method, headers: { ...authHeaders, 'content-type': 'application/json' }, body: JSON.stringify(body),
+            });
+            expect(response.ok).toBe(true);
+            return await response.json() as T;
+        };
+        const dataEtag = async (): Promise<string | null> => (
+            (await fetch(`${baseUrl}/v1/data`, { method: 'HEAD', headers: authHeaders })).headers.get('etag')
+        );
+        const { area } = await send<{ area: Area }>('POST', 'areas', { name: 'Home', props: { color: '#111111' } });
+        const { project } = await send<{ project: Project }>('POST', 'projects', { title: 'Garden', props: { areaId: area.id, supportNotes: 'Seeds' } });
+        const { project: house } = await send<{ project: Project }>('POST', 'projects', { title: 'House' });
+        const { section } = await send<{ section: Section }>('POST', 'sections', { title: 'Spring', projectId: house.id });
+        await send('POST', 'tasks', { title: 'Dig', props: { projectId: project.id } });
+        await send('PATCH', `projects/${project.id}`, { status: 'archived' });
+        const archived = (await send<{ project: Project }>('PATCH', `projects/${project.id}`, { supportNotes: 'Seeds and soil' })).project;
+        const etag = await dataEtag();
+
+        const emptyWrites: [string, string, Record<string, unknown>, object][] = [
+            ['projects', project.id, { title: '  Garden ', status: 'archived', areaId: area.id, dueDate: null }, archived],
+            ['sections', section.id, { title: ' Spring', projectId: house.id }, section],
+            ['areas', area.id, { name: 'Home ', color: '#111111', icon: null }, area],
+        ];
+        for (const [collection, id, body, expected] of emptyWrites) {
+            const reply = await send<Record<string, object>>('PATCH', `${collection}/${id}`, body);
+            expect(Object.values(reply)[0]).toEqual(expected);
+            expect(await dataEtag()).toBe(etag);
+        }
+
+        expect((await send<{ project: Project }>('PATCH', `projects/${project.id}`, { order: 7 })).project).toMatchObject({ order: 7, rev: archived.rev! + 1 });
+        expect((await send<{ area: Area }>('PATCH', `areas/${area.id}`, { icon: 'home' })).area).toMatchObject({ icon: 'home', rev: area.rev! + 1 });
+        expect(await dataEtag()).not.toBe(etag);
+    });
+
+    test('purging a deleted project is a real write once, and purging it again changes nothing', async () => {
+        const purgedAt = '2026-12-02T09:00:00.000Z';
+        const base = { createdAt: '2026-12-01T09:00:00.000Z', updatedAt: purgedAt, rev: 1, revBy: 'phone' };
+        const headers = { ...authHeaders, 'content-type': 'application/json' };
+        const put = await fetch(`${baseUrl}/v1/data`, {
+            method: 'PUT',
+            headers,
+            body: JSON.stringify({
+                tasks: [],
+                projects: [{ id: 'gone', title: 'Gone', status: 'active', color: '#111111', order: 0, tagIds: [], deletedAt: purgedAt, ...base }],
+                sections: [{ id: 'late', title: 'Deleted offline', projectId: 'gone', order: 0, deletedAt: purgedAt, ...base }],
+                areas: [], people: [], settings: {},
+            }),
+        });
+        expect(put.ok).toBe(true);
+        const stored = async (): Promise<AppData> => await (await fetch(`${baseUrl}/v1/data`, { headers: authHeaders })).json() as AppData;
+        const purge = async (): Promise<void> => {
+            const response = await fetch(`${baseUrl}/v1/projects/gone`, { method: 'PATCH', headers, body: JSON.stringify({ purgedAt }) });
+            expect(response.status).toBe(200);
+        };
+        const before = await stored();
+        expect(before.projects[0]).toMatchObject({ id: 'gone', rev: 1 });
+        expect(before.sections[0]).toMatchObject({ id: 'late', title: 'Deleted offline', rev: 1 });
+        await purge();
+        const afterFirstPurge = await stored();
+        expect(afterFirstPurge.projects[0]).toMatchObject({ id: 'gone', purgedAt, rev: 2 });
+        expect(afterFirstPurge.sections[0]).toMatchObject({ id: 'late', title: '', rev: 2 });
+        await purge();
+        expect(await stored()).toEqual(afterFirstPurge);
     });
 
     test('rejects reserved fields on task creation', async () => {

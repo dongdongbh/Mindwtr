@@ -5,6 +5,7 @@ import { basename, join } from 'path';
 import {
     applyCapturedProject,
     applyProjectLifecycleTransition,
+    areSameStoredRows,
     areSyncPayloadsEqual,
     buildCaptureTaskProps,
     buildHttpRemoteFileFingerprint,
@@ -16,6 +17,7 @@ import {
     filterProjectsBySearch,
     generateUUID,
     getNextProjectOrder,
+    isSameStoredContent,
     isTaskFutureFocusCandidate,
     keepSyncedSettingsStamps,
     mergeAppDataWithStats,
@@ -435,10 +437,17 @@ type EntityBodyResult =
     | { ok: false; response: Response };
 
 const isResponse = (value: unknown): value is Response => value instanceof Response;
-const logEmptyTaskWriteSkipped = (operation: string): void => logInfo('Cloud skipped an empty task write', {
+const logEmptyWriteSkipped = (operation: string): void => logInfo('Cloud skipped an empty write', {
     releaseCheck: 'v1.4.1/cloud-empty-write-skipped',
     operation,
 });
+const hasSameStoredRows = (before: AppData, after: AppData): boolean => (
+    areSameStoredRows(before.tasks, after.tasks)
+    && areSameStoredRows(before.projects, after.projects)
+    && areSameStoredRows(before.sections, after.sections)
+    && areSameStoredRows(before.areas, after.areas)
+    && isSameStoredContent(before.settings, after.settings)
+);
 const isWrappedEntityPatchResult = <T extends CloudEntity>(
     value: unknown,
 ): value is WrappedEntityPatchResult<T> => (
@@ -544,11 +553,15 @@ const handleEntityRoute = async <T extends CloudEntity>(
             if (ifMatch !== null && !ifMatchAccepts(ifMatch, buildEntityEtag(route, collection[idx]))) {
                 return { kind: 'refuse', response: errorResponse('Entity changed; refresh and retry', 412) };
             }
+            const before = { ...data };
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
             if (isResponse(patchResult)) return { kind: 'refuse', response: patchResult };
             const wrappedPatchResult = isWrappedEntityPatchResult<T>(patchResult);
-            if (wrappedPatchResult && patchResult.unchanged) {
-                logEmptyTaskWriteSkipped('patch');
+            const unchanged = wrappedPatchResult
+                ? patchResult.unchanged
+                : isSameStoredContent(collection[idx], patchResult) && hasSameStoredRows(before, data);
+            if (unchanged) {
+                logEmptyWriteSkipped('patch');
                 return { kind: 'unchanged', response: entityJsonResponse(route, collection[idx]) };
             }
             collection[idx] = wrappedPatchResult ? patchResult.entity : patchResult as T;
@@ -1547,7 +1560,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                     };
                                 }
                                 if (planned.unchanged) {
-                                    logEmptyTaskWriteSkipped(action);
+                                    logEmptyWriteSkipped(action);
                                     return {
                                         kind: 'unchanged',
                                         response: jsonResponse({ task: data.tasks.find((item) => item.id === taskId) }),
