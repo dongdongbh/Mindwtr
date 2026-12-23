@@ -88,6 +88,24 @@ final class NativeWindowLayoutTests: XCTestCase {
         XCTAssertFalse(propped.opensTaskInSheet)
     }
 
+    func testANarrowWindowKeepsItsHeightAcrossABentHorizontalFold() {
+        func bent(_ width: CGFloat, _ height: CGFloat, foldY: CGFloat) -> NativeWindowLayout {
+            NativeWindowLayout(NativeWindow(size: CGSize(width: width, height: height), top: 50, bottom: 34,
+                                            bentFold: CGRect(x: 0, y: foldY, width: width, height: 40)))
+        }
+        let narrow = bent(466, 951, foldY: 455.5)
+        XCTAssertEqual(narrow.panes(.list), NativePanes(primary: CGRect(x: 0, y: 0, width: 466, height: 951)))
+        XCTAssertEqual(narrow.dialogArea, CGRect(x: 0, y: 0, width: 466, height: 455.5))
+        XCTAssertEqual(narrow.outsideDialogArea, CGRect(x: 0, y: 455.5, width: 466, height: 495.5))
+        XCTAssertEqual(bent(599, 951, foldY: 455.5).content.height, 951)
+        XCTAssertEqual(bent(600, 951, foldY: 455.5).content.height, 455.5)
+        XCTAssertEqual(bent(466, 951, foldY: 309).content.height, 602)
+        XCTAssertEqual(bent(466, 951, foldY: 310).content.height, 951)
+        let low = bent(466, 951, foldY: 330)
+        XCTAssertEqual(low.dialogArea, CGRect(x: 0, y: 370, width: 466, height: 581))
+        XCTAssertEqual(low.outsideDialogArea, CGRect(x: 0, y: 0, width: 466, height: 370))
+    }
+
     func testLargerTextNeedsMoreRoomBeforeTwoPanesUpToTheCap() {
         XCTAssertNotNil(layout(834, 1_210, scale: 1.17).panes(.list).detail)
         XCTAssertNil(layout(834, 1_210, scale: 1.2).panes(.list).detail)

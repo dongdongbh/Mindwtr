@@ -57,6 +57,7 @@ public struct NativeWindowLayout: Equatable, Sendable {
     public static let guidedWidth: CGFloat = 640
     public static let readingWidth: CGFloat = 600
     public static let buttonWidth: CGFloat = 480
+    public static let usableHalfHeight: CGFloat = 260
 
     public let navigation: NativeNavigationStyle
     public let navigationWidth: CGFloat
@@ -66,6 +67,7 @@ public struct NativeWindowLayout: Equatable, Sendable {
     public let opensTaskInSheet: Bool
     public let sidebarFits: Bool
     private let window: NativeWindow
+    private let largerHalf: CGRect?
 
     public init(_ window: NativeWindow) {
         self.window = window
@@ -102,8 +104,15 @@ public struct NativeWindowLayout: Equatable, Sendable {
             splits = false
             let bar = navigation == .bottomBar ? Self.bottomBarHeight : 0
             let above = fold.minY - window.top, below = window.size.height - window.bottom - bar - fold.maxY
-            if above >= below { area.size.height = fold.minY }
-            else { area.origin.y = fold.maxY; area.size.height = window.size.height - fold.maxY }
+            let half = above >= below ? CGRect(x: 0, y: 0, width: window.size.width, height: fold.minY)
+                : CGRect(x: 0, y: fold.maxY, width: window.size.width, height: window.size.height - fold.maxY)
+            if window.size.width >= 600 || min(above, below) < Self.usableHalfHeight {
+                area.origin.y = half.minY
+                area.size.height = half.height
+            }
+            largerHalf = half
+        } else {
+            largerHalf = nil
         }
         content = area
         self.splits = splits
@@ -138,7 +147,7 @@ public struct NativeWindowLayout: Equatable, Sendable {
 
     public var dialogArea: CGRect {
         guard let fold = window.bentFold else { return CGRect(origin: .zero, size: window.size) }
-        if fold.width >= fold.height { return CGRect(x: 0, y: content.minY, width: window.size.width, height: content.height) }
+        if let largerHalf { return largerHalf }
         return CGRect(x: fold.maxX, y: 0, width: window.size.width - fold.maxX, height: window.size.height)
     }
 
