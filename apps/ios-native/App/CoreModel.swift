@@ -2304,7 +2304,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func heldWhileBusy(_ action: @escaping HeldTapAction) -> Bool {
         guard busy, ready, !retryNeeded, !appLockConcealed, !appLockAuthenticating else { return false }
         let replaying = CoreModel.heldTapOrigin
-        if taskSettling { requestAfterSettling = (false, .now, { _ in await action() }) }
+        if taskSettling { requestAfterSettling = (false, .now + NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime, { _ in await action() }) }
         else { heldTap.hold(action, context: heldTapContext, now: .now, replaying: replaying) }
         showQuietOperation()
         if replaying == nil { logTapDuringSync("held") }
@@ -2319,7 +2319,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var taskPresentationID = 0
     private(set) var taskSettling = false
     @ObservationIgnored private var saveClosesTask = false
-    @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, askedAt: ContinuousClock.Instant, action: SettledAction)?
+    @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, expires: ContinuousClock.Instant?, action: SettledAction)?
     @ObservationIgnored private var leavingGuidedFlow = false
     @ObservationIgnored private var taskReopenOwed: (id: String, surface: Surface, moreFields: Bool)?
     @ObservationIgnored private var taskRereadOwed = false
@@ -2355,7 +2355,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func heldForOpenTask(reopeningFirst: Bool = false, _ action: @escaping SettledAction) -> Bool {
-        if taskSettling { requestAfterSettling = (reopeningFirst, .now, action); return true }
+        if taskSettling { requestAfterSettling = (reopeningFirst, nil, action); return true }
         guard taskPresented, !taskCoversList else { return false }
         endTaskEditing()
         guard !taskRestsBesideList else { return false }
@@ -2365,12 +2365,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let settled = await self.settleOpenTask()
             if settled, reopeningFirst { await self.finishReopeningSettledTask() }
             self.taskSettling = false
-            let limit = NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime
-            let next = self.requestAfterSettling.flatMap { ContinuousClock.now - $0.askedAt < limit ? $0 : nil }
+            let next = self.requestAfterSettling.flatMap { $0.expires.map { ContinuousClock.now < $0 } ?? true ? $0 : nil }
             self.requestAfterSettling = nil
             if settled { await action(self) }
             if settled, let next {
-                await self.waitUntilCalm(ContinuousClock.now + limit)
+                await self.waitUntilCalm(ContinuousClock.now + NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime)
                 if next.reopeningFirst { await self.finishReopeningSettledTask() }
                 await next.action(self)
             }
@@ -2440,8 +2439,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
          settingsCalendarPresented, settingsGeneralPresented, settingsManagePresented, settingsAdvancedPresented].filter { $0 }.count
     }
 
+    var settingsBackDisabled: Bool {
+        settingsSyncChecking || settingsSyncRestartRequired || (!settingsDataPresented && ((busy && !settingsAboutCanCancel && !settingsCalendarCanCancel && !settingsAICanCancel && !settingsSyncCanLeaveRunning && !settingsCanLeaveWhileSyncRuns) || retryNeeded || somedaySectionRenamePending
+                          || somedaySectionRenameAwaitingRefresh
+                          || somedaySectionDeletePending || somedaySectionDeleteAwaitingRefresh
+                          || somedaySectionOrderActive || unassignedAreaColorActive
+                          || notificationSettingActive || (calendarSettingActive && !settingsCalendarCanCancel) || (settingsGtdPresented ? gtdWorkflowPending : generalPreferenceActive) || settingsTaxonomyActive || settingsPersonDeleteActive || settingsAreaDeleteActive || settingsAreaEditActive
+                          || settingsPersonCreatePresented || settingsPersonEditPresented))
+    }
+
     private func leaveSettingsPages() async -> Bool {
         while openSettingsPages > 0 {
+            guard !settingsBackDisabled else { return false }
             let open = openSettingsPages
             await closeOpenSettingsPage()
             if openSettingsPages >= open { return false }

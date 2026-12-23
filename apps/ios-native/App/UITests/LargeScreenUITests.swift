@@ -235,6 +235,29 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeFoldAndTurnKeepThePlaceInTheList() throws {
+        let app = try largeApp(seedDocument(tasks: (1...60).map { seedTask("large-\($0)", "Large task \($0)") }))
+        let folds = XCUIDevice.shared.hinge != nil, row = app.buttons["task-title-large-40"]
+        for _ in 0..<30 where !row.isHittable {
+            let visible = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-title-large-'")).allElementsBoundByIndex.filter(\.isHittable)
+            guard visible.count > 4 else { return XCTFail("The list shows \(visible.count) rows") }
+            visible[visible.count - 3].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.05, thenDragTo: visible[1].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .default, thenHoldForDuration: 0.2)
+        }
+        row.tap()
+        largeSettled(app.textFields["task-editor-title"], "Large task 40")
+        largeShot("place-before")
+        let away: [(Double, UIDeviceOrientation)] = folds ? [(0, .portrait), (.pi * 0.6, .portrait), (0, .landscapeLeft)] : [(0, .portrait)]
+        for (index, pose) in away.enumerated() {
+            largePose(app, pose.0, pose.1)
+            largePose(app, .pi, folds ? .portrait : .landscapeLeft)
+            largeShot("place-after-\(index)")
+            XCTAssertTrue(row.isHittable, "\(index)")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
     func testLargeBentFoldKeepsControlsOffTheFold() throws {
         try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
         let app = try largeApp(largeSeed)
@@ -258,6 +281,16 @@ extension FoundationUITests {
             check("menu")
             app.buttons["menu-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
             XCTAssertTrue(app.buttons["menu-dismiss"].waitForNonExistence(timeout: 10), name)
+            if name == "bent" {
+                app.buttons["task-status-large-2"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                largeWait(app.buttons["task-complete"].firstMatch)
+                app.buttons["task-complete"].firstMatch.tap()
+                let undo = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-' AND identifier ENDSWITH '-undo'")).firstMatch
+                largeWait(undo)
+                let message = undo.frame
+                largeShot("bent-message")
+                XCTAssertFalse(message.isEmpty || message.intersects(fold), "\(message)")
+            }
         }
         XCUIDevice.shared.orientation = .portrait
         app.terminate()
@@ -691,6 +724,17 @@ extension FoundationUITests {
         try largeRemoteRequest(collection).flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     }
 
+    private func largeRemoteHas(_ collection: String, _ title: String) throws {
+        let deadline = Date().addingTimeInterval(90)
+        func arrived() throws -> Bool {
+            (try largeRemote(collection)?["tasks"] as? [[String: Any]] ?? []).contains { $0["title"] as? String == title }
+        }
+        while try !arrived() {
+            guard Date() < deadline else { return XCTFail("No sync sent \(title)") }
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
     private func largeChangeRemote(_ collection: String, _ id: String, _ change: [String: Any]) throws {
         var library = try XCTUnwrap(try largeRemote(collection))
         var tasks = try XCTUnwrap(library["tasks"] as? [[String: Any]])
@@ -738,13 +782,16 @@ extension FoundationUITests {
         largeWait(app.textViews["capture-input"])
         app.textViews["capture-input"].typeText("Large captured")
         app.buttons["capture-save"].tap()
-        Thread.sleep(forTimeInterval: 20)
+        largeLeaveAndReturn(app)
         XCTAssertEqual(title.value as? String, "Large task 2 typed")
         largeShot("sync-kept-draft")
+        app.buttons["task-editor-save"].tap()
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        try largeRemoteHas(collection, "Large captured")
         app.terminate()
     }
 
-    func testLargeASyncWhileTheTaskCoversTheListShowsWhenTheListReturns() throws {
+    func testLargeASyncThatWaitsBehindTheTaskShowsWhenTheListReturns() throws {
         _ = try localWebDAV()
         let app = try largeApp(largeSeed)
         try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
@@ -758,12 +805,14 @@ extension FoundationUITests {
         largeWait(app.textViews["capture-input"])
         app.textViews["capture-input"].typeText("Large captured")
         app.buttons["capture-save"].tap()
-        Thread.sleep(forTimeInterval: 20)
+        XCTAssertTrue(app.textViews["capture-input"].waitForNonExistence(timeout: 20))
+        XCTAssertEqual(title.value as? String, "Large task 1")
         largeShot("sync-while-covered")
         largePose(app, .pi, .portrait)
         expectation(for: NSPredicate(format: "value == %@", "Large task 1 remote 2"), evaluatedWith: title)
         waitForExpectations(timeout: 30)
         XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 remote 2")
+        try largeRemoteHas(collection, "Large captured")
         largeShot("sync-after-unfold")
         app.terminate()
     }

@@ -756,15 +756,6 @@ struct SettingsScreen: View {
     @FocusState private var calendarSubscriptionField: CalendarSubscriptionField?
 
 
-    private var settingsBackDisabled: Bool {
-        model.settingsSyncChecking || model.settingsSyncRestartRequired || (!model.settingsDataPresented && ((model.busy && !model.settingsAboutCanCancel && !model.settingsCalendarCanCancel && !model.settingsAICanCancel && !model.settingsSyncCanLeaveRunning && !model.settingsCanLeaveWhileSyncRuns) || model.retryNeeded || model.somedaySectionRenamePending
-                          || model.somedaySectionRenameAwaitingRefresh
-                          || model.somedaySectionDeletePending || model.somedaySectionDeleteAwaitingRefresh
-                          || model.somedaySectionOrderActive || model.unassignedAreaColorActive
-                          || model.notificationSettingActive || (model.calendarSettingActive && !model.settingsCalendarCanCancel) || (model.settingsGtdPresented ? model.gtdWorkflowPending : model.generalPreferenceActive) || model.settingsTaxonomyActive || model.settingsPersonDeleteActive || model.settingsAreaDeleteActive || model.settingsAreaEditActive
-                          || model.settingsPersonCreatePresented || model.settingsPersonEditPresented))
-    }
-
     private func settingsGoBack() async {
         renameFocused = false
         if model.settingsSyncPresented { syncField = nil }
@@ -785,7 +776,7 @@ struct SettingsScreen: View {
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(settingsBackDisabled)
+                .disabled(model.settingsBackDisabled)
                 .accessibilityLabel(model.label("common.back"))
                 .accessibilityIdentifier(model.settingsRemindersPresented ? "apple-reminders-back" : model.settingsSyncPresented ? "sync-back" : model.settingsDataPresented ? "diagnostics-back" : model.settingsGtdPomodoroPresented ? "gtd-pomodoro-back" : model.settingsGtdArchivePresented ? "gtd-archive-back" : model.settingsGtdTaskEditorPresented ? "gtd-taskEditor-back" : model.settingsGtdCapturePresented ? "gtd-capture-back" : model.settingsGtdInboxPresented ? "gtd-inbox-back" : model.settingsGtdReviewPresented ? "gtd-review-back" : model.settingsGtdPresented ? "gtd-back" : model.settingsFeedbackPresented ? "feedback-back" : model.settingsAboutPresented ? "about-back" : model.settingsNotificationsPresented ? "notifications-back" : model.settingsVoicePresented ? "voice-settings-back" : model.settingsAITextPresented ? "ai-text-back" : model.settingsAIPresented ? "ai-summary-back" : model.settingsCalendarPresented ? "calendar-settings-back" : model.settingsGeneralPresented ? "general-back" : model.settingsManagePresented ? "manage-back" : model.settingsAdvancedPresented ? "advanced-back" : "settings-back")
                 if model.settingsRemindersPresented {
@@ -857,7 +848,7 @@ struct SettingsScreen: View {
             else { menuContent }
         }
         .background(palette.bg)
-        .edgeSwipeBack(allowed: { !settingsBackDisabled }, back: settingsGoBack)
+        .edgeSwipeBack(allowed: { !model.settingsBackDisabled }, back: settingsGoBack)
     }
 
     private var syncMissingFilesPresented: Binding<Bool> {
