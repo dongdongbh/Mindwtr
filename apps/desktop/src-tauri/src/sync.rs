@@ -8053,6 +8053,65 @@ mod tests {
     }
 
     #[test]
+    fn enable_leaves_no_plaintext_copy_of_a_leftover_sync_temp() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        seed_transition_folder(dir.path());
+        let moved_aside = b"leftover staged generation".to_vec();
+        let unmoved = br#"{"tasks":[{"id":"partial"#.to_vec();
+        fs::write(
+            dir.path().join("data.json.tmp.stale-1700000000000"),
+            &moved_aside,
+        )
+        .expect("moved-aside temp");
+        fs::write(dir.path().join("data.json.tmp"), &unmoved).expect("unmoved temp");
+
+        let material =
+            enable_sync_encryption_in_dir(dir.path(), "correct horse battery").expect("enable");
+
+        let mut kept = Vec::new();
+        for entry in fs::read_dir(dir.path()).expect("list sync dir") {
+            let path = entry.expect("entry").path();
+            let name = path.file_name().unwrap().to_str().unwrap().to_string();
+            if !name.starts_with(DATA_FILE_NAME) {
+                continue;
+            }
+            let bytes = fs::read(&path).expect("read sync file");
+            assert!(
+                !matches!(
+                    inspect_sync_artifact(&bytes),
+                    SyncArtifactInspection::Plaintext
+                ),
+                "{name} stayed plaintext after enable"
+            );
+            if name.starts_with("data.json.enc.tmp.stale-") {
+                kept.push(
+                    decrypt_sync_document(&bytes, &material.key).expect("kept temp decrypts"),
+                );
+            }
+        }
+        kept.sort();
+        let mut expected = vec![moved_aside, unmoved];
+        expected.sort();
+        assert_eq!(kept, expected);
+
+        write_sync_file_to_dir_with(
+            dir.path(),
+            serde_json::json!({"tasks": [{"id": "after-enable"}]}),
+            None,
+            SyncFileCrypto::Enabled(&material),
+        )
+        .expect("encrypted write beside the kept temps");
+        let again =
+            enable_sync_encryption_in_dir(dir.path(), "correct horse battery").expect("re-run");
+        assert_eq!(again.key, material.key);
+        let next =
+            change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "second pass")
+                .expect("change passphrase beside the kept temps");
+        disable_sync_encryption_in_dir(dir.path(), &next.key)
+            .expect("disable beside the kept temps");
+    }
+
+    #[test]
     fn an_interrupted_enable_leaves_both_generations_and_a_re_run_completes() {
         let dir = tempfile::tempdir().expect("temp dir");
         seed_transition_folder(dir.path());
@@ -20579,6 +20638,108 @@ struct EnableTransitionPreflight {
     recovered_by_salt: HashMap<[u8; SALT_LEN], SyncKeyMaterial>,
 }
 
+fn seal_plaintext_generation_as(
+    document: &SyncDocumentGeneration,
+    target: &Path,
+    material: &SyncKeyMaterial,
+) -> Result<String, String> {
+    let bytes = &document.bytes;
+    let target_version = if transition_regular_file_exists(target)? {
+        let existing = fs::read(target)
+            .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
+        let plain = decrypt_sync_document(&existing, &material.key)
+            .map_err(|error| terminal_error(error))?;
+        if plain != *bytes {
+            return Err(SYNC_FILE_WRITE_CONFLICT.to_string());
+        }
+        transition_artifact_fingerprint(&existing)
+    } else {
+        let sealed =
+            encrypt_sync_document(bytes, material).map_err(|error| terminal_error(error))?;
+        write_and_verify(target, &sealed, None, |written| {
+            let plain = decrypt_sync_document(written, &material.key)
+                .map_err(|error| terminal_error(error))?;
+            if plain == *bytes {
+                Ok(())
+            } else {
+                Err(SYNC_FILE_WRITE_CONFLICT.to_string())
+            }
+        })?;
+        transition_artifact_fingerprint(&sealed)
+    };
+    remove_transition_artifact_if_version(&document.path, &document.version, target)?;
+    Ok(target_version)
+}
+
+fn leftover_plaintext_sync_temps(sync_dir: &Path) -> Result<Vec<SyncDocumentGeneration>, String> {
+    let temp = format!("{DATA_FILE_NAME}.tmp");
+    let stale_prefix = format!("{temp}.stale-");
+    let mut paths = Vec::new();
+    for entry in transition_directory_entries(sync_dir)? {
+        let entry = entry.map_err(|error| {
+            format!(
+                "Failed to enumerate an entry in sync transition directory {}: {error}",
+                sync_dir.display()
+            )
+        })?;
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
+        if name == temp || name.starts_with(&stale_prefix) {
+            let path = entry.path();
+            if transition_regular_file_exists(&path)? {
+                paths.push(path);
+            }
+        }
+    }
+    paths.sort();
+    let mut leftovers = Vec::new();
+    for path in paths {
+        let leftover = snapshot_sync_document(path)?;
+        if matches!(
+            inspect_sync_artifact(&leftover.bytes),
+            SyncArtifactInspection::Plaintext
+        ) {
+            leftovers.push(leftover);
+        }
+    }
+    Ok(leftovers)
+}
+
+fn seal_leftover_plaintext_sync_temps(
+    sync_dir: &Path,
+    material: &SyncKeyMaterial,
+) -> Result<(), String> {
+    let temp = format!("{DATA_FILE_NAME}.tmp");
+    let sealed_temp = format!("{}.tmp", encrypted_artifact_name(DATA_FILE_NAME));
+    let leftovers = leftover_plaintext_sync_temps(sync_dir)?;
+    for leftover in &leftovers {
+        let stale_suffix = leftover
+            .path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .and_then(|name| name.strip_prefix(&temp))
+            .filter(|suffix| !suffix.is_empty())
+            .map(str::to_string)
+            .unwrap_or_else(|| {
+                let millis = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|elapsed| elapsed.as_millis())
+                    .unwrap_or_default();
+                format!(".stale-{millis}")
+            });
+        let target = sync_dir.join(format!("{sealed_temp}{stale_suffix}"));
+        seal_plaintext_generation_as(leftover, &target, material)?;
+    }
+    if !leftovers.is_empty() {
+        log::info!(
+            "Sync encryption enable sealed leftover temp files extra.releaseCheck=v1.4.1/desktop-enable-seals-leftover-temp sealed={}",
+            leftovers.len()
+        );
+    }
+    Ok(())
+}
+
 fn preflight_enable_transition(
     sync_dir: &Path,
     passphrase: &str,
@@ -20768,31 +20929,7 @@ where
                 continue;
             };
             let target = sync_dir.join(encrypted_artifact_name(name));
-            let sealed =
-                encrypt_sync_document(&bytes, &material).map_err(|error| terminal_error(error))?;
-            let target_version = if transition_regular_file_exists(&target)? {
-                let existing = fs::read(&target)
-                    .map_err(|error| format!("Failed to read {}: {error}", target.display()))?;
-                let plain = decrypt_sync_document(&existing, &material.key)
-                    .map_err(|error| terminal_error(error))?;
-                if plain != *bytes {
-                    return Err(SYNC_FILE_WRITE_CONFLICT.to_string());
-                }
-                transition_artifact_fingerprint(&existing)
-            } else {
-                write_and_verify(&target, &sealed, None, |written| {
-                    let plain = decrypt_sync_document(written, &material.key)
-                        .map_err(|error| terminal_error(error))?;
-                    if plain == *bytes {
-                        Ok(())
-                    } else {
-                        Err(SYNC_FILE_WRITE_CONFLICT.to_string())
-                    }
-                })?;
-                transition_artifact_fingerprint(&sealed)
-            };
-
-            remove_transition_artifact_if_version(path, &document.version, &target)?;
+            let target_version = seal_plaintext_generation_as(document, &target, &material)?;
             set_expected_managed_sync_document_generation(
                 &mut generation,
                 &target,
@@ -20800,6 +20937,7 @@ where
             )?;
             set_expected_managed_sync_document_generation(&mut generation, path, None)?;
         }
+        seal_leftover_plaintext_sync_temps(sync_dir, &material)?;
         require_no_managed_plaintext_document_generations(&generation)?;
         revalidate_sync_lock(&lock, sync_dir)?;
         finalize(&lock, &material, &generation)?;
