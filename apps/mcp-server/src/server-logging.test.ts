@@ -1,5 +1,5 @@
 import { describe, expect, spyOn, test } from 'bun:test';
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer, type Server } from 'http';
 import type { AddressInfo } from 'net';
@@ -301,6 +301,40 @@ describe('MCP error logs', () => {
       expect(run.records.filter((record) => record.message === 'Backend request').map((record) => record.context.path)).toContain('/v1/tasks/:id/complete');
     } finally {
       cloud.server.close();
+    }
+  }, 30_000);
+
+  test('a database that fails to close logs the kind of error without its message or stack', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-close-log-'));
+    try {
+      writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+      const script = `
+        import { Database } from 'bun:sqlite';
+        import { startMcpServer } from './src/index.ts';
+        await startMcpServer(['--db', ${JSON.stringify(join(dir, 'mindwtr.db'))}, '--write', '--nowait']);
+        setTimeout(() => {
+          Database.prototype.close = () => { throw new Error('close failed at /private/argpath-one'); };
+          process.emit('SIGTERM');
+        }, 1500);
+      `;
+      const requests = [
+        { id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'close-log', version: '1' } } },
+        { method: 'notifications/initialized' },
+        { id: 2, method: 'tools/call', params: { name: 'mindwtr_add_task', arguments: { title: 'Saved before the close' } } },
+      ];
+      const child = spawnSync(process.execPath, ['-e', script], {
+        cwd: packageRoot,
+        input: requests.map((request) => `${JSON.stringify({ jsonrpc: '2.0', ...request })}\n`).join(''),
+        encoding: 'utf8',
+        timeout: 15_000,
+      });
+      const closeLines = child.stderr.split('\n').filter((line) => line.includes('Failed to close database connection'));
+      expect(child.stdout).toContain('Saved before the close');
+      expect(closeLines.length > 0).toBe(true);
+      expect(closeLines.map((line) => JSON.parse(line).context)).toEqual(closeLines.map(() => ({ error: 'Error' })));
+      expect(child.stderr).not.toContain('argpath-one');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
 });

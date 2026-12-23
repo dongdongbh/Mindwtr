@@ -1138,7 +1138,7 @@ const attachLifecycleHandlers = (service: MindwtrService, onShutdown?: () => voi
     try {
       await service.close();
     } catch (error) {
-      logError('Failed to close database connection', error);
+      logErrorKind('Failed to close database connection', error);
     }
   };
 
