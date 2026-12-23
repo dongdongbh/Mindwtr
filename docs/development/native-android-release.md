@@ -25,7 +25,7 @@ An ABI (application binary interface) is a processor type that a native library 
 - 16 KB alignment of the 64-bit native libraries;
 - for FOSS, that no Google Play library class is in the APK.
 
-The release build runs R8. R8 shrinks the code, removes unused resources, and renames classes and methods to short names (obfuscation). For each APK, the script also writes R8's mapping file next to it, compressed with gzip: `mindwtr-<version>-mapping.txt.gz` and `mindwtr-<version>-foss-mapping.txt.gz`. The mapping file lists the original name of each renamed class and method. These files are public release assets. The AAB carries its own mapping, and Play reads it from there.
+The release build runs R8. R8 shrinks the code and removes unused resources. In the Play build (the AAB and the GitHub APK), R8 also renames classes and methods to short names (obfuscation). The FOSS build keeps the original names: only the FOSS flavor adds `apps/android-native/android/app/proguard-foss.pro`, which holds `-dontobfuscate`. We promised IzzyOnDroid this in #682. For each APK, the script also writes R8's mapping file next to it, compressed with gzip: `mindwtr-<version>-mapping.txt.gz` and `mindwtr-<version>-foss-mapping.txt.gz`. The mapping file lists the original name of each renamed class and method, and the original line numbers of code that R8 moved. These files are public release assets. The AAB carries its own mapping, and Play reads it from there.
 
 The Play AAB and the GitHub APK need different diagnostic heartbeat channels. So the workflow runs Gradle twice in one job. The second run reuses the first run's compiled outputs.
 
@@ -133,18 +133,18 @@ For the FOSS APK alone, run `bash apps/android-native/scripts/build-foss-apk.sh`
 
 ## Read an obfuscated stack trace
 
-R8 renames classes and methods in release builds. A crash in logcat then shows names such as `a.b.c(SourceFile:12)`. Play Console shows readable crash reports, because Play reads the mapping from the AAB. For a GitHub or F-Droid APK, download the mapping file of the same version and type from the GitHub release, then run:
+R8 renames classes and methods in the Play build. A crash in logcat then shows names such as `a.b.c(SourceFile:12)`. Play Console shows readable crash reports, because Play reads the mapping from the AAB. For a GitHub Play APK, download the mapping file of the same version from the GitHub release, then run:
 
 ```sh
-gunzip mindwtr-<version>-foss-mapping.txt.gz
-$ANDROID_HOME/cmdline-tools/latest/bin/retrace mindwtr-<version>-foss-mapping.txt trace.txt
+gunzip mindwtr-<version>-mapping.txt.gz
+$ANDROID_HOME/cmdline-tools/latest/bin/retrace mindwtr-<version>-mapping.txt trace.txt
 ```
 
-IzzyOnDroid ships the GitHub FOSS APK only when its own rebuild matches it byte for byte, so the FOSS mapping file fits the IzzyOnDroid APK. F-Droid builds and signs its own APK. The FOSS mapping file fits that APK only when F-Droid's build matches ours.
+A FOSS stack trace shows the original class and method names. R8 still inlines small methods into their callers, so a FOSS trace can lack the inlined frames and show changed line numbers. Run `retrace` with `mindwtr-<version>-foss-mapping.txt` to get them back. IzzyOnDroid ships the GitHub FOSS APK only when its own rebuild matches it byte for byte, so the FOSS mapping file fits the IzzyOnDroid APK. F-Droid builds and signs its own APK. The FOSS mapping file fits that APK only when F-Droid's build matches ours.
 
 The Diagnostics log has no stack traces. Its `error=` fields hold exception class names. `apps/android-native/android/app/proguard-rules.pro` keeps the names of exception classes, so these fields stay readable without a mapping file.
 
-R8 also renames Google Play library classes. So the dex scan in `verify_foss_no_google_services.py` can miss one. The Gradle task `checkFossDependencies` checks the FOSS dependency list, and it still catches them.
+The FOSS build keeps class names, so the dex scan in `verify_foss_no_google_services.py` sees every Google Play library class by its real name. The Gradle task `checkFossDependencies` also checks the FOSS dependency list.
 
 ## Update checks in a native RC
 

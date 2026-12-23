@@ -119,3 +119,12 @@ test("CI signs the FOSS APK without realigning it, so apksigcopier can move the 
   expect(foss).toContain("--alignment-preserved");
   expect(foss).not.toContain("zipalign");
 });
+
+test("R8 keeps class names only in the FOSS build, so IzzyOnDroid's rebuild and the Google class scan read original names (#682)", () => {
+  const gradle = read("apps/android-native/android/app/build.gradle.kts");
+  const flavor = (name) => gradle.slice(gradle.indexOf(`create("${name}") {`), gradle.indexOf("}", gradle.indexOf(`create("${name}") {`)));
+  expect(read("apps/android-native/android/app/proguard-foss.pro")).toBe("-dontobfuscate\n");
+  expect(flavor("foss")).toContain('proguardFile("proguard-foss.pro")');
+  expect(flavor("play")).not.toContain("proguard");
+  expect(read("apps/android-native/android/app/proguard-rules.pro")).not.toContain("-dontobfuscate");
+});
