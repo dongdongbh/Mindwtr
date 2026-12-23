@@ -3092,7 +3092,7 @@ struct TaskCard: View {
             .frame(minHeight: 44).contentShape(Rectangle())
             if !hideStatusBadge && !meta.text("statusLabel").isEmpty {
                 Button {
-                    openRowStatusMenu(row)
+                    model.withSettledRow(row) { openRowStatusMenu($0) }
                 } label: {
                     AppIcon(name: statusIconName(row.text("status")), size: 20).foregroundStyle(statusColor).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
@@ -3237,11 +3237,16 @@ struct TaskCard: View {
 
     private func activateSwipe(_ action: CoreObject, identity: String) {
         if model.heldWhileBusy({ activateSwipe(action, identity: identity) }) { return }
-        let displayed = row, actions = swipeActions
+        if model.heldForOpenTask({ model in performSwipe(action, displayed: model.settledRow(row)) }) { return }
+        let actions = swipeActions
         guard identity == swipeReadIdentity, swipeEnabled, action.flag("enabled"),
               (actions.objects("swipeRight") + actions.objects("swipeLeft")).contains(where: {
                   NSDictionary(dictionary: $0).isEqual(to: action)
               }) else { return }
+        performSwipe(action, displayed: row)
+    }
+
+    private func performSwipe(_ action: CoreObject, displayed: CoreObject) {
         guard let activation = model.captureTaskRowSwipeActivation(displayed) else { return }
         swipeCloseGeneration += 1
         if action.text("id") == "organize" {
@@ -3296,11 +3301,11 @@ struct TaskCard: View {
                     model.taskStatusMenuPresented = false
                 }
             }
-        } else { readDefaultStatusOptions() }
+        } else { readDefaultStatusOptions(displayed) }
     }
 
-    private func readDefaultStatusOptions() {
-        let displayed = row, identity = checklistIdentity, readID = UUID()
+    private func readDefaultStatusOptions(_ displayed: CoreObject) {
+        let identity = checklistIdentity, readID = UUID()
         defaultStatusReadID = readID; defaultStatusMenu = true
         statusRow = displayed; statusOptions = [:]; checklistMoveEntry = [:]
         statusOptionsTask = Task {
@@ -3371,7 +3376,10 @@ struct TaskCard: View {
                 Button {
                     beforeAction?(); checklistInputFocused = false
                     let displayed = row, view = checklistView
-                    Task { await model.submitInlineChecklist(displayed, view: view, itemID: entry.text("id"), completed: !entry.flag("completed")) }
+                    model.withSettledRow(displayed) { settled in
+                        guard settled.text("taskRevision") == displayed.text("taskRevision") else { loadInlineChecklist(displayed: settled); return }
+                        Task { await model.submitInlineChecklist(displayed, view: view, itemID: entry.text("id"), completed: !entry.flag("completed")) }
+                    }
                 } label: {
                     HStack(alignment: .top, spacing: 8) {
                         NativeMarkdownChecklistMarker(bullet: false, completed: entry.flag("completed"), palette: palette)
@@ -3439,6 +3447,7 @@ struct TaskCard: View {
             return
         }
         beforeAction?()
+        if model.heldForOpenTask({ _ in submitInlineChecklistInput() }) { return }
         let displayed = row, view = checklistView, input = checklistInput, identity = checklistIdentity
         Task {
             let accepted = await model.submitInlineChecklist(displayed, view: view, title: input)
@@ -3545,7 +3554,7 @@ struct TaskCard: View {
             if focusStarShown {
                 Button {
                     beforeAction?()
-                    Task { await model.setTaskFocus(row) }
+                    model.withSettledRow(row) { settled in Task { await model.setTaskFocus(settled) } }
                 } label: {
                     AppFocusStar(focused: row.flag("isFocusedToday"), palette: palette, size: 20)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
