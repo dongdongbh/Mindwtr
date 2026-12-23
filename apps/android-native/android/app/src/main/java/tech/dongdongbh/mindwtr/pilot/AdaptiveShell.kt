@@ -128,7 +128,7 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
             Pane(window, frame, frame, paneToasts) {
                 if (open != null) {
                     key(open.id) { KeepsFieldFocus { TaskEditorScreen(model, open) } }
-                    if (!beside || searching != null) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
+                    if (!beside) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
                 } else TaskPlaceholder()
                 if (panes.content != null && !window.folded) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(1.dp).background(c.border))
             }

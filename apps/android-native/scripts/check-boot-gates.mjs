@@ -10765,7 +10765,8 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(model, /editorMenu\.promoteTitle != null/);
 
 
-    assert.match(shellUi, /if \(!beside \|\| searching != null\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.navigationBarsPadding\(\)\.imePadding\(\)\.padding\(bottom = 16\.dp\)\)/, 'a task open beside Search still shows the toasts of its own menu, since the search screen draws none');
+    assert.match(shellUi, /if \(!beside\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.navigationBarsPadding\(\)\.imePadding\(\)\.padding\(bottom = 16\.dp\)\)/, 'the task pane shows a toast only while the task covers the list, so a toast never shows twice');
+    assert.match(searchUi, /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.navigationBarsPadding\(\)\.imePadding\(\)\.padding\(bottom = 16\.dp\)\) \}\s+if \(state\.filtersOpen && view != null\) FilterSheet/, 'Search shows toasts above the keyboard, as every list does, and its sheets cover them');
     assert.match(menuKt, /shell\.menu\.whenIdle \{ shell\.menu\.openProjects\(projectId\) \}/);
     assert.match(menuKt, /if \(editor\.patch\.keys\.any \{ it in RECURRENCE_FIELDS \}\) editor\.model\.recurrenceBase/);
 }
