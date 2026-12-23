@@ -1,13 +1,14 @@
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
-import { spawn } from 'child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs';
+import { spawn, spawnSync } from 'child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { setTimeout as waitFor } from 'timers/promises';
 import { fileURLToPath } from 'url';
 
 import { closeDb, ensureMindwtrDbPath, openMindwtrDb } from './db.js';
+import { createService } from './service.js';
 
 const tempDirs: string[] = [];
 const originalPlatform = process.platform;
@@ -41,7 +42,66 @@ afterEach(() => {
   }
 });
 
+const runInAnotherProcess = (dbPath: string, body: string): object | null => {
+  const script = `import { Database } from 'bun:sqlite'; const db = new Database(${JSON.stringify(dbPath)}); db.exec('PRAGMA busy_timeout = 5000'); ${body}`;
+  const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr);
+  return JSON.parse(result.stdout || 'null');
+};
+
 describe('mcp db bootstrap', () => {
+  test('keeps the app and MCP edits after the server built the database itself', async () => {
+    const dir = createTempDir();
+    const dbPath = join(dir, 'mindwtr.db');
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => undefined);
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: { deviceId: 'desktop' } }));
+    const service = createService({ dbPath, readonly: false });
+    let seenByMcp: string[] = [];
+    try {
+      await service.addTask({ title: 'MCP first' });
+      for (const index of [1, 2, 3]) {
+        runInAnotherProcess(dbPath, `db.run("INSERT INTO tasks (id, title, status, tags, contexts, createdAt, updatedAt, rev, revBy) VALUES ('app-${index}', 'App ${index}', 'next', '[]', '[]', '2026-12-02T09:00:00.000Z', '2026-12-02T09:00:00.000Z', 1, 'desktop')")`);
+        await service.addTask({ title: `MCP ${index}` });
+      }
+      seenByMcp = (await service.listTasks({ status: 'next' })).map((task) => task.title).sort();
+    } finally {
+      await service.close();
+      warnSpy.mockRestore();
+    }
+    expect(runInAnotherProcess(dbPath, `console.log(JSON.stringify({
+      integrity: db.query('PRAGMA integrity_check').all(),
+      titles: db.query('SELECT title FROM tasks ORDER BY title').all().map((row) => row.title),
+    }))`)).toEqual({
+      integrity: [{ integrity_check: 'ok' }],
+      titles: ['App 1', 'App 2', 'App 3', 'MCP 1', 'MCP 2', 'MCP 3', 'MCP first'],
+    });
+    expect(seenByMcp).toEqual(['App 1', 'App 2', 'App 3']);
+  }, 30_000);
+
+  test('leaves no database file open after a service closes', async () => {
+    if (!existsSync('/proc/self/fd')) return;
+    const dir = createTempDir();
+    const dbPath = join(dir, 'mindwtr.db');
+    const warnSpy = spyOn(console, 'warn').mockImplementation(() => undefined);
+    writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], settings: {} }));
+    const service = createService({ dbPath, readonly: false });
+    try {
+      await service.addTask({ title: 'Anything' });
+      await service.listTasks({});
+    } finally {
+      await service.close();
+      warnSpy.mockRestore();
+    }
+    const openFiles = readdirSync('/proc/self/fd').flatMap((descriptor) => {
+      try {
+        return [readlinkSync(`/proc/self/fd/${descriptor}`)];
+      } catch {
+        return [];
+      }
+    });
+    expect(openFiles.filter((path) => path.startsWith(dir))).toEqual([]);
+  }, 30_000);
+
   test('bootstraps a missing sqlite database from sibling data.json', async () => {
     const dir = createTempDir();
     const dbPath = join(dir, 'mindwtr.db');

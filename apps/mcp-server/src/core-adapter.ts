@@ -1,7 +1,7 @@
 import type { AppSettings } from '@mindwtr/core';
 
 import type { Area, Person, Project, Section, Task } from './queries.js';
-import { ensureMindwtrDbPath, loadNodeSqlite, type DbOptions } from './db.js';
+import { createBunSqliteClient, ensureMindwtrDbPath, loadNodeSqlite, type DbOptions } from './db.js';
 import { withMcpWriteLock } from './db-write-lock.js';
 import { NotFoundError, ValidationError } from './errors.js';
 
@@ -128,20 +128,10 @@ const createSqliteClient = async (dbPath: string, readonly: boolean) => {
   if (isBun()) {
     const mod = await import('bun:sqlite');
     const db = readonly ? new mod.Database(dbPath, { readonly: true }) : new mod.Database(dbPath);
-    const run = async (sql: string, params: unknown[] = []) => {
-      db.prepare(sql).run(params);
-    };
-    const all = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-      db.prepare(sql).all(params) as T[];
-    const get = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-      db.prepare(sql).get(params) as T | undefined;
-    const exec = async (sql: string) => {
-      db.exec(sql);
-    };
-    await exec(`PRAGMA busy_timeout = ${CORE_SQLITE_BUSY_TIMEOUT_MS};`);
-    await exec('PRAGMA journal_mode = WAL;');
-    await exec('PRAGMA foreign_keys = ON;');
-    return { client: { run, all, get, exec }, close: () => db.close() };
+    db.exec(`PRAGMA busy_timeout = ${CORE_SQLITE_BUSY_TIMEOUT_MS};`);
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA foreign_keys = ON;');
+    return { client: createBunSqliteClient(db), close: () => db.close() };
   }
 
   const mod = await loadNodeSqlite();

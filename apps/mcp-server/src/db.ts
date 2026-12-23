@@ -3,6 +3,8 @@ import { existsSync, linkSync, mkdirSync, rmSync } from 'fs';
 import { readFile } from 'fs/promises';
 import { basename, dirname, join } from 'path';
 
+import type { Database as BunDatabase } from 'bun:sqlite';
+
 import type { AppData, SqliteClient } from '@mindwtr/core';
 
 import { withMcpWriteLock } from './db-write-lock.js';
@@ -20,7 +22,7 @@ export type DbClient = {
     run: (...args: unknown[]) => { changes?: number };
   };
   pragma?: (sql: string) => void;
-  close: () => void;
+  close: (throwOnError?: boolean) => void;
 };
 
 type CoreModule = {
@@ -70,27 +72,34 @@ export async function loadNodeSqlite() {
   }
 }
 
+export const createBunSqliteClient = (db: BunDatabase): Required<Pick<SqliteClient, 'run' | 'all' | 'get' | 'exec'>> => {
+  const withStatement = <T>(sql: string, use: (statement: ReturnType<BunDatabase['prepare']>) => T): T => {
+    const statement = db.prepare(sql);
+    try {
+      return use(statement);
+    } finally {
+      statement.finalize();
+    }
+  };
+  return {
+    run: async (sql, params = []) => { withStatement(sql, (statement) => statement.run(params)); },
+    all: async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+      withStatement(sql, (statement) => statement.all(params) as T[]),
+    get: async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
+      withStatement(sql, (statement) => statement.get(params) as T | undefined),
+    exec: async (sql) => { db.exec(sql); },
+  };
+};
+
 const createBootstrapSqliteClient = async (dbPath: string) => {
   if (isBun()) {
     const mod = await import('bun:sqlite');
     const db = new mod.Database(dbPath);
-    const run = async (sql: string, params: unknown[] = []) => {
-      db.prepare(sql).run(params);
-    };
-    const all = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-      db.prepare(sql).all(params) as T[];
-    const get = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
-      db.prepare(sql).get(params) as T | undefined;
-    const exec = async (sql: string) => {
-      db.exec(sql);
-    };
-    await exec('PRAGMA journal_mode = WAL;');
-    await exec('PRAGMA foreign_keys = ON;');
-    await exec('PRAGMA busy_timeout = 5000;');
-    return {
-      client: { run, all, get, exec } satisfies SqliteClient,
-      close: () => db.close(),
-    };
+    const client = createBunSqliteClient(db);
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec('PRAGMA busy_timeout = 5000;');
+    return { client, close: () => db.close() };
   }
 
   const mod = await loadNodeSqlite();
@@ -250,7 +259,7 @@ export async function openMindwtrDb(options: DbOptions = {}) {
 
 export function closeDb(db: DbClient) {
   try {
-    db.close();
+    db.close(true);
   } catch {
 
   }

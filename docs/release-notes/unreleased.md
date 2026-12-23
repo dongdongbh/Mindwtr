@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- MCP run from source with Bun: when the server builds `mindwtr.db` from an existing `data.json`, edits made later in the app are no longer lost and the database is no longer damaged. The npm package and the Docker image were not affected.
 - MCP: an AI assistant is no longer told that a new project, area or person was saved when it was not. This could happen when the Mindwtr app wrote to the library at the same moment and the library was briefly locked. The MCP server now reads the library again and repeats the write, or reports the error.
 - MCP: an AI assistant can no longer give a task an empty title. `mindwtr_update_task` now refuses an empty or blank title and keeps the old one. Before, the empty title was saved, and a self-hosted Cloud server then refused every sync of that library until you renamed the task.
 - Desktop and web app: Timeline has a Show unscheduled switch in the toolbar, off by default. Turn it on to list active projects that have no dates yet, with an empty row each. Click a project's name to open it and set its dates. Each device remembers the switch (#1715).
