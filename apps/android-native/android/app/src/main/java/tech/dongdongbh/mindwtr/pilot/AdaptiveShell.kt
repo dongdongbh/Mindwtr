@@ -101,7 +101,7 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
     val searching = search
     val listed = menu.screen
     val beside = panes.content != null && open != null
-    SideEffect { if (taskBeside != beside) taskBeside = beside; menu.sidebarShown = window.navigation == NavigationKind.Sidebar }
+    SideEffect { placeTaskBeside(beside); menu.sidebarShown = window.navigation == NavigationKind.Sidebar }
 
     val screens = rememberSaveableStateHolder()
     val shown = if (flow != null) "processing" else if (searching != null) "search" else listed?.name ?: "tabs"

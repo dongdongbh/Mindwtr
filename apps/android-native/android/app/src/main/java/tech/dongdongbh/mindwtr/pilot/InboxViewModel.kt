@@ -290,6 +290,15 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private var saveQueued = false
 
     var taskBeside by mutableStateOf(false)
+        private set
+
+    private var rereadOwed = false
+
+    fun placeTaskBeside(beside: Boolean) {
+        if (taskBeside == beside) return
+        taskBeside = beside
+        if (beside && rereadOwed) rereadTaskBeside()
+    }
 
     fun showsBeside(taskId: String) = taskBeside && editor?.id == taskId
 
@@ -1273,6 +1282,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private val rereadWhenUncovered = Runnable { rereadTaskBeside() }
 
     private fun rereadTaskBeside() {
+        rereadOwed = editor != null && !taskBeside
         val open = editor?.takeIf { taskBeside && !it.dirty && !editsPending } ?: return
         if (busy) return menu.whenIdle(::rereadTaskBeside)
         if (!editorClean) {
