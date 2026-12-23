@@ -34,13 +34,15 @@ const formatChecklist = (task: Task): string => (task.checklist ?? [])
 const formatRecurrence = (task: Task): string => {
     const recurrence = normalizeRecurrenceForLoad(task.recurrence);
     if (!recurrence) return '';
+    const storedRule = parseRRuleString(recurrence.rrule ?? '');
     const rrule = buildRRuleString(
         recurrence.rule,
         recurrence.byDay,
-        parseRRuleString(recurrence.rrule ?? '').interval,
+        storedRule.interval,
         {
             byMonthDay: recurrence.byMonthDay,
-            byMonth: parseRRuleString(recurrence.rrule ?? '').byMonth,
+            byMonth: storedRule.byMonth,
+            bySetPos: storedRule.bySetPos,
             weekStart: recurrence.weekStart,
             count: recurrence.count,
             until: recurrence.until,

@@ -1164,7 +1164,16 @@ describe('mindwtr csv import', () => {
     it.each([
         ['unparseable text', 'every other Tuesday'],
         ['an unsupported frequency', 'FREQ=HOURLY;INTERVAL=6'],
-        ['an unsupported rule part', 'FREQ=MONTHLY;BYSETPOS=2;BYDAY=TU'],
+        ['an unsupported rule part', 'FREQ=YEARLY;BYWEEKNO=20'],
+        ['several positions', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=1,2'],
+        ['a position of zero', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=0'],
+        ['an empty position', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS='],
+        ['a position that is not a number', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=last'],
+        ['a position that no month reaches', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=40'],
+        ['a position without days', 'FREQ=MONTHLY;BYSETPOS=-1'],
+        ['a position in a weekly rule', 'FREQ=WEEKLY;BYDAY=MO,TH;BYSETPOS=1'],
+        ['a position in a yearly rule', 'FREQ=YEARLY;BYMONTH=3;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1'],
+        ['a position over both weekdays and month days', 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYMONTHDAY=25,26,27;BYSETPOS=-1'],
     ])('imports the task without recurrence and names the row when the rule has %s', (_label, rule) => {
         const csv = buildCsv(['Title', 'Recurrence'], [['Fine row', 'FREQ=DAILY'], ['Odd row', rule]]);
 
