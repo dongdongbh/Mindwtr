@@ -1073,7 +1073,13 @@ assert.match(menuUi, /drawBehind \{ if \(headerStrip\) drawRect\(c\.cardBg, size
 assert.match(editorUi, /"destination" -> PickerDialog\(t\("task\.destination"\), \{ picker = null \}, search = \{/, 'the editor\'s Destination picker has RN\'s search field');
 assert.match(editorUi, /internal fun PickerHeading\(text: String\) \{\s+Text\(text, style = rnText\(16, 700\), color = LocalTheme\.current\.colors\.secondaryText, modifier = Modifier\.padding\(horizontal = 14\.dp, vertical = 10\.dp\)\)/, 'picker headings match PickerItem padding so they do not touch the list border');
 assert.match(activity, /if \(capture == null\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.padding\(bottom = tabToastBottomAboveNavigationBar\(railed \|\| projectOpen\)\)\)/, 'a tab toast sits 12 dp above the tab bar from the screen bottom, as RN\'s overlay does, and above the navigation bar in a full-screen project');
-assert.match(shellUi, /if \(menu\.sheet && window\.navigation == NavigationKind\.Rail\) \{[\s\S]{0,300}?MoreSheet\(model\)[\s\S]*?ToastCard\(model/, 'beside the rail the toast draws above the More card, as RN\'s does');
+assert.match(shellUi, /if \(railSheet\) \{[\s\S]{0,300}?\{ MoreSheet\(model\) \}\s+if \(popup == null\) \(panes\.content \?: panes\.task\)\?\.let \{ frame ->\s+Pane\(window, frame, frame, toasts = true\) \{\s+ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.navigationBarsPadding\(\)\.padding\(bottom = toastBottomAboveNavigationBar\(\)\)\)/, 'beside the rail the toast draws above the More card, as RN\'s does');
+assert.match(shellUi, /val paneToasts = popup == null && !railSheet/, 'the panes hide their own toast while the More card or the capture sheet shows it, so there is never a second one');
+assert.deepEqual([...shellUi.matchAll(/ Pane\(window, frame, [^\n]*?, (paneToasts|toasts = true)\) \{/g)].map(([, toasts]) => toasts), ['paneToasts', 'paneToasts', 'toasts = true']);
+assert.match(rowUi, /fun ToastCard\(model: InboxViewModel, modifier: Modifier\) \{\s+if \(!LocalPaneToasts\.current\) return/);
+assert.match(rowUi, /modifier\.toastInPane\(\)\.padding\(horizontal = 16\.dp\)\.widthIn\(max = 520\.dp\)/);
+assert.match(scrimUi, /fun Modifier\.toastInPane\(\): Modifier = if \(LocalPaneFrame\.current == null\) this else imePadding\(\)\.fillMaxWidth\(\)\.clearOfFold\(\)\.wrapContentWidth\(\)/, 'a toast in a pane stays above the keyboard and off a bent fold; a phone toast is unchanged');
+assert.match(source('CaptureScreen.kt'), /ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.paneImePadding\(\)\.padding\(bottom = 16\.dp\)\)/, 'the capture sheet shows its own toast above the keyboard');
 assert.match(activity, /if \(!projectOpen\) TopBar\(/, 'the tab screens keep the top bar in landscape, as RN always shows its header');
 assert.doesNotMatch(activity + shellUi, /ORIENTATION_LANDSCAPE/, 'no tab screen hides its header in landscape');
 assert.match(activity, /private fun TopBar\(model: InboxViewModel, title: String\) \{\s+val c = LocalTheme\.current\.colors\s+Box\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.background\(c\.cardBg\)\.hairline\(c\.border, top = false\)\s+\.windowInsetsPadding\(WindowInsets\.displayCutout\.only\(WindowInsetsSides\.Horizontal\)\)/,
@@ -2505,7 +2511,7 @@ assert.match(activity, /internal fun RowScope\.TabItem\(model: InboxViewModel, t
 assert.match(model, /enum class Screen\(val label: String\) \{ Inbox\("tab\.inbox"\), Focus\("tab\.next"\), Projects\("nav\.projects"\) \}/);
 
 assert.match(activity, /else if \(writable && !loading\) AdaptiveShell\(model, window, panes\)\s+else Column\([\s\S]{0,400}?\) \{\s+if \(loading\) \{[^{}]*\} else \{\s+val shown = shownFailure\(error\.orEmpty\(\), Workspace\.hostStopped\)\s+Text\(shown\.message, color = MaterialTheme\.colorScheme\.error, modifier = Modifier\.testTag\("boot-failure"\)\.padding\(24\.dp\)\)\s+if \(shown\.restart\) Box\(Modifier\.padding\(horizontal = 24\.dp\)\) \{ RestartButton\(\) \}\s+\}/, 'a stopped host shows the translated warning and Restart on the start screen');
-assert.match(shellUi, /panes\.task\?\.let \{ frame -> key\("task"\) \{\s+Pane\(window, frame, frame\) \{\s+if \(open != null\) \{\s+key\(open\.id\) \{ KeepsFieldFocus \{ TaskEditorScreen\(model, open\) \} \}/);
+assert.match(shellUi, /panes\.task\?\.let \{ frame -> key\("task"\) \{\s+Pane\(window, frame, frame, paneToasts\) \{\s+if \(open != null\) \{\s+key\(open\.id\) \{ KeepsFieldFocus \{ TaskEditorScreen\(model, open\) \} \}/);
 assert.equal(code(activity).match(/AdaptiveShell\(/g).length, 1, 'the task editor, the lists and the menus open only through the shell, which needs a writable library');
 
 
@@ -2514,7 +2520,8 @@ assert.match(activity, /Screen\.Inbox -> InboxList\(model, Modifier\.fillMaxSize
 
 
 assert.match(activity, /CaptureButton\(model\)[\s\S]*?combinedClickable\(role = Role\.Button,\s*onLongClick = \{ model\.menu\.closeSheet\(\); model\.openCapture\(AutoRecord\.OPPOSITE\) \}\) \{ model\.menu\.closeSheet\(\); model\.openCapture\(AutoRecord\.DEFAULT\) \}/);
-assert.match(shellUi, /if \(window\.isExpanded \|\| \(open == null && flow == null && searching == null\)\) capture\?\.let \{ draft ->\s+Box\(Modifier\.fillMaxSize\(\)\.navigationBarsPadding\(\)\.semantics \{ testTagsAsResourceId = true \}\) \{ CapturePopup\(model, draft\) \}/);
+assert.match(shellUi, /val popup = capture\?\.takeIf \{ window\.isExpanded \|\| \(open == null && flow == null && searching == null\) \}/);
+assert.match(shellUi, /popup\?\.let \{ draft ->\s+Box\(Modifier\.fillMaxSize\(\)\.navigationBarsPadding\(\)\.semantics \{ testTagsAsResourceId = true \}\) \{ CapturePopup\(model, draft\) \}/);
 assert.doesNotMatch(code(activity + shellUi + model), /CaptureSheet|createInboxTask|showCapture/, 'the pass-1 capture sheet is gone');
 
 const tabBar = activity.slice(activity.indexOf('private fun TabBar('), activity.indexOf('internal fun RailSlot('));
@@ -2527,13 +2534,15 @@ assert.match(activity, /val railed = window\.isExpanded[\s\S]*?if \(menu\.sheet 
 assert.match(shellUi, /if \(window\.isExpanded\) NavigationPane\(model, window\)/);
 assert.match(shellUi, /if \(window\.navigation == NavigationKind\.Sidebar\) Sidebar\(model\) else TabRail\(model, window\)/);
 assert.match(windowUi, /val isExpanded: Boolean get\(\) = navigation != NavigationKind\.TabBar/);
-assert.match(shellUi, /if \(window\.isExpanded\) NavigationPane\(model, window\)[\s\S]*?if \(menu\.sheet && window\.navigation == NavigationKind\.Rail\) \{\s+CompositionLocalProvider\(LocalMoreSheetFrame provides moreSheetFrame\(window, 0f, rememberRailPlacement\(\)\.itemsAtTop\)\) \{ MoreSheet\(model\) \}/,
+assert.match(shellUi, /val railSheet = menu\.sheet && window\.navigation == NavigationKind\.Rail/);
+assert.match(shellUi, /if \(window\.isExpanded\) NavigationPane\(model, window\)[\s\S]*?if \(railSheet\) \{\s+CompositionLocalProvider\(LocalMoreSheetFrame provides moreSheetFrame\(window, 0f, rememberRailPlacement\(\)\.itemsAtTop\)\) \{ MoreSheet\(model\) \}/,
     'a window 600 dp or wider swaps the bottom tabs for the side rail or the sidebar, and the More sheet floats over the rail');
 assert.match(tabRail, /Column\(Modifier\.fillMaxSize\(\)\.padding\(start = 8\.dp, end = 8\.dp, bottom = 16\.dp\)\s+\.padding\(top = if \(window\.sidebarFits\) 56\.dp else if \(placement\.itemsAtTop\) 8\.dp else 0\.dp\)\s+\.testTag\("tab-rail"\), verticalArrangement = if \(placement\.itemsAtTop\) Arrangement\.Top else Arrangement\.Bottom\)/, 'RN\'s rail: 8 dp sides, 16 dp bottom, items at the bottom; a desktop window or mouse puts them at the top (#1672)');
 assert.match(shellUi, /\.width\(window\.navigationWidth\.dp\)\.height\(frame\.height\.dp\)\.semantics \{ testTagsAsResourceId = true \}\) \{/, 'the rail stays inside the frame that leaves out the system bars');
 assert.match(windowUi, /val navigationFrame = if \(feature != null && !feature\.vertical\) foreground else safe/);
 assert.match(tabRail, /val placement = rememberRailPlacement\(\)/, 'the rail and the More sheet share one placement from the window and the pointer devices');
 assert.match(source('MoreSheet.kt'), /else if \(frame\.top != null\) Modifier\.align\(AbsoluteAlignment\.TopLeft\)\.absolutePadding\(left = frame\.left\.dp, top = frame\.top\.dp\)/, 'with the rail items at the top, the More card opens at the top beside them (#1672)');
+assert.match(source('MoreSheet.kt'), /semantics \{ testTagsAsResourceId = true \}\.testTag\("more-sheet"\)/, 'device checks find the More sheet beside the rail too');
 assert.match(activity, /Row\(Modifier\.fillMaxWidth\(\)\.height\(64\.dp\)\.offset\(y = barLift\)/, 'RN\'s rail items are 64 dp tall');
 assert.match(windowUi, /const val EXPANDED_NAV_MIN_WIDTH = 600f\s+const val EXPANDED_NAV_MIN_USABLE_HEIGHT = 480f\s+const val SIDEBAR_MIN_WIDTH = 1100f\s+const val SIDEBAR_WIDTH = 240f\s+const val TWO_PANE_MIN_CONTENT_WIDTH = 640f/, 'the breakpoints of docs/design/large-screens.md section 3');
 assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max = \(height \* 0\.82f\)\.dp\)/, 'below 600 dp the More sheet stays full width');
@@ -10752,8 +10761,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(model, /editorMenu\.promoteTitle != null/);
 
 
-    assert.match(shellUi, /TaskEditorScreen\(model, open\) \} \}\s+if \(!beside[^\n]*\) ToastCard\(model, /, 'a task that covers the screen shows the toasts of its own menu');
-    assert(/if \(!beside \|\| searching != null\) ToastCard\(model, /.test(shellUi) || /ToastCard\(model, /.test(searchUi), 'a task open beside Search still shows the toasts of its own menu, since the search screen draws none');
+    assert.match(shellUi, /if \(!beside \|\| searching != null\) ToastCard\(model, Modifier\.align\(Alignment\.BottomCenter\)\.navigationBarsPadding\(\)\.imePadding\(\)\.padding\(bottom = 16\.dp\)\)/, 'a task open beside Search still shows the toasts of its own menu, since the search screen draws none');
     assert.match(menuKt, /shell\.menu\.whenIdle \{ shell\.menu\.openProjects\(projectId\) \}/);
     assert.match(menuKt, /if \(editor\.patch\.keys\.any \{ it in RECURRENCE_FIELDS \}\) editor\.model\.recurrenceBase/);
 }
