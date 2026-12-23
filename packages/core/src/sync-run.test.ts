@@ -3262,6 +3262,63 @@ describe('runSharedSyncCycle', () => {
         expect(sliced.remote).toEqual(atOnce.remote);
     });
 
+    it.each([
+        ['a saved', 'merged'],
+        ['an attachment-prepared', 'merged-presynced'],
+    ] as const)('merges %s copy that differs from memory in slices, with the same documents as at once (#853)', async (source, reconcile) => {
+        const count = 300;
+        const at = (minute: number) => `2026-07-12T10:${String(minute).padStart(2, '0')}:00.000Z`;
+        const tasks = (title: string, rev: number, updatedAt: string, deletedAt?: string) => Array.from({ length: count }, (_, index) => ({
+            ...createTask(`t-${index}`, `${title} ${index}`), rev, revBy: title, updatedAt, ...(index % 3 === 0 && deletedAt ? { deletedAt } : {}),
+        }));
+        const other = () => createData([...tasks('saved', 2, at(2)), createTask('t-saved-only', 'Saved only')]);
+        const cycle = async (bindSlices: boolean) => {
+            const bundle = createHarness({
+                local: createData(tasks('memory', 3, at(3), at(3))),
+                remote: createData(tasks('remote', 1, at(1))),
+                ...(source === 'a saved'
+                    ? { storage: { readPersistedLocal: vi.fn(async () => other()) } }
+                    : { policy: { preSyncAttachmentsBeforeFastCheck: true }, io: { syncAttachments: vi.fn(async (_data: AppData, helpers: SyncRunAttachmentHelpers) => (helpers.phase === 'prepare' ? other() : false)) } }),
+            });
+            const sections: string[] = [];
+            const trace = (globalThis as { __mindwtrTraceSection?: (name: string) => void });
+            trace.__mindwtrTraceSection = (name) => { if (name) sections.push(name); };
+            if (bindSlices) bundle.notifier.sliceYield = async () => { sections.push('yield'); };
+            let clock = 0;
+            const now = vi.spyOn(performance, 'now').mockImplementation(() => (clock += 10));
+            try {
+                expect((await bundle.run()).success).toBe(true);
+            } finally {
+                now.mockRestore();
+                delete trace.__mindwtrTraceSection;
+            }
+            const merge = sections.slice(sections.indexOf('sync:reconcileMerge'), sections.lastIndexOf('sync:reconcileMerge') + 1);
+            return { bundle, merge, persisted: bundle.harness.persisted, remote: bundle.harness.remote };
+        };
+        const atOnce = await cycle(false);
+        const sliced = await cycle(true);
+
+        expect(atOnce.merge).toEqual(['sync:reconcileMerge']);
+        expect(sliced.merge.filter((name) => name === 'yield').length).toBeGreaterThan(10);
+        expect(sliced.bundle.harness.infos).toContainEqual({ message: 'Sync local reconcile', extra: expect.objectContaining({
+            reconcile, sliced: 'true', releaseCheck: 'v1.4.1/sliced-reconcile-merge',
+        }) });
+        expect(atOnce.bundle.harness.infos.find((info) => info.extra?.reconcile === reconcile)?.extra).not.toHaveProperty('releaseCheck');
+        expect(sliced.persisted).toEqual(atOnce.persisted);
+        expect(sliced.remote).toEqual(atOnce.remote);
+        expect(sliced.persisted.tasks.find((task) => task.id === 't-0')).toMatchObject({ title: 'memory 0', rev: 3, deletedAt: at(3) });
+        expect(sliced.persisted.tasks.find((task) => task.id === 't-1')).toMatchObject({ title: 'memory 1', rev: 3 });
+        expect(sliced.persisted.tasks.some((task) => task.id === 't-saved-only')).toBe(true);
+
+        const { bundle } = sliced;
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        bundle.storage.readPersistedLocal = vi.fn(async () => cloneAppData(bundle.harness.persisted));
+        bundle.io.syncAttachments = vi.fn(async () => false);
+        const writes = vi.mocked(bundle.io.writeRemote).mock.calls.length;
+        expect((await bundle.run()).success).toBe(true);
+        expect(vi.mocked(bundle.io.writeRemote).mock.calls.length).toBe(writes);
+    });
+
     it('prepares each save\'s rows and store publish in slices before the gate, and never yields from the gate through the publish (D9b W6)', async () => {
         const bundle = createHarness({ remote: createData([createTask('t-local', 'Local task'), createTask('t-remote', 'Remote task')]) });
 

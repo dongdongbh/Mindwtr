@@ -41,7 +41,6 @@ import { purgeExpiredTombstones } from './sync-tombstones';
 import {
     assertNoPendingAttachmentContentReplacements,
     assertNoPendingAttachmentUploads,
-    computeSyncChangeFingerprint,
     computeSyncChangeFingerprintPass,
     findPendingAttachmentUploads,
     hasPendingSyncSideEffects,
@@ -68,7 +67,7 @@ import { runSyncStoreSave } from './store-write-gate';
 import type { SqliteReadToken } from './sqlite-adapter';
 import { buildMergeSummaryLog, buildPendingAttachmentUploadLogExtra } from './sync-log-utils';
 import { CLOCK_SKEW_THRESHOLD_MS } from './sync-types';
-import { appendSyncHistory, mergeAppData, performSyncCycle } from './sync';
+import { appendSyncHistory, mergeAppData, mergeAppDataWithStatsPass, performSyncCycle } from './sync';
 import { restoreDeviceLocalSettings } from './sync-merge-settings';
 import { hasUncompactedPurgedTombstones } from './tombstone-compaction';
 import {
@@ -1023,19 +1022,15 @@ class SharedSyncRunMachine {
         if (this.state.preSyncedLocalData) {
             const preSynced = this.state.preSyncedLocalData;
             const reconcileStart = Date.now();
-            const aligned = computeSyncChangeFingerprint(preSynced) === computeSyncChangeFingerprint(inMemorySnapshot)
+            const aligned = await this.changeFingerprint(preSynced) === await this.changeFingerprint(inMemorySnapshot)
                 && computeAttachmentIdentityDigest(preSynced) === computeAttachmentIdentityDigest(inMemorySnapshot);
 
 
             baseData = restoreDeviceLocalSettings(
-                aligned ? preSynced : mergeAppData(preSynced, inMemorySnapshot),
+                aligned ? preSynced : await this.mergeLocalCopies(preSynced, inMemorySnapshot),
                 inMemorySnapshot,
             );
-            this.notifier.logInfo('Sync local reconcile', {
-                reconcile: aligned ? 'aligned-skip-presynced' : 'merged-presynced',
-                durationMs: String(Date.now() - reconcileStart),
-                tasks: String(baseData.tasks.length),
-            });
+            this.logLocalReconcile(aligned ? 'aligned-skip-presynced' : 'merged-presynced', reconcileStart, baseData);
         } else {
 
             if (this.slicedCycle) await this.store.flushPendingSave();
@@ -1044,23 +1039,15 @@ class SharedSyncRunMachine {
                 : this.storage.readPersistedLocal()));
             if (this.slicedCycle) this.state.localReadToken = this.storage.readTokenOf?.(persisted);
             const reconcileStart = Date.now();
-            const slicer = this.slicer;
-            const aligned = slicer
-                ? await runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(persisted), slicer)
-                    === await runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(inMemorySnapshot), slicer)
-                : traceSection('sync:reconcileCheck', () => computeSyncChangeFingerprint(persisted) === computeSyncChangeFingerprint(inMemorySnapshot));
-            const reconciled = aligned ? persisted : traceSection('sync:reconcileMerge', () => mergeAppData(persisted, inMemorySnapshot));
+            const aligned = await this.changeFingerprint(persisted) === await this.changeFingerprint(inMemorySnapshot);
+            const reconciled = aligned ? persisted : await this.mergeLocalCopies(persisted, inMemorySnapshot);
             baseData = restoreDeviceLocalSettings(reconciled, inMemorySnapshot);
 
 
             matchesDisk = aligned && baseData === reconciled;
 
 
-            this.notifier.logInfo('Sync local reconcile', {
-                reconcile: aligned ? 'aligned-skip' : 'merged',
-                durationMs: String(Date.now() - reconcileStart),
-                tasks: String(baseData.tasks.length),
-            });
+            this.logLocalReconcile(aligned ? 'aligned-skip' : 'merged', reconcileStart, baseData);
         }
         const data = this.options.activationProbe
             ? baseData
@@ -1078,6 +1065,24 @@ class SharedSyncRunMachine {
         return data;
     }
 
+
+    private changeFingerprint(data: AppData): Promise<string> {
+        return runSliced('sync:reconcileCheck', computeSyncChangeFingerprintPass(data), this.slicer);
+    }
+
+    private async mergeLocalCopies(base: AppData, inMemory: AppData): Promise<AppData> {
+        return (await runSliced('sync:reconcileMerge', mergeAppDataWithStatsPass(base, inMemory), this.slicer)).data;
+    }
+
+    private logLocalReconcile(reconcile: string, startedAt: number, data: AppData): void {
+        const merged = reconcile.startsWith('merged');
+        this.notifier.logInfo('Sync local reconcile', {
+            reconcile,
+            durationMs: String(Date.now() - startedAt),
+            tasks: String(data.tasks.length),
+            ...(merged && this.slicer ? { sliced: 'true', releaseCheck: 'v1.4.1/sliced-reconcile-merge' } : {}),
+        });
+    }
 
     private async persistLocalDataWithTracking(data: AppData | (() => AppData)): Promise<AppData> {
         if (this.slicedCycle && !this.state.localReadToken) {
