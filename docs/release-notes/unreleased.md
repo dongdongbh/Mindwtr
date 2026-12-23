@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Self-hosted Cloud: a task created as Reference through the REST API or MCP no longer keeps its dates, priority, repeat and Today star, the same as in the apps.
 - MCP: completing or editing a deleted task, project, section, area or person now answers that it was not found and changes nothing. Before, completing a deleted repeating task created its next task again. Restoring a deleted task still works.
 - MCP: asking for available, deferred or blocked tasks now returns only tasks you can still act on. Before, done, archived and reference tasks could appear in these lists.
 - MCP: after you switch workspaces in the desktop app, the MCP server keeps reading and writing the workspace it opened first, until you restart it. Before, new tasks went to the other workspace while lists still showed the first one. A server that starts before the library exists now finds it at the next request, without a restart.

@@ -31,6 +31,7 @@ import {
     cloudPutJson,
     parseQuickAdd,
     flushPendingSave,
+    getReferenceTaskFieldClears,
     mergeAppData,
     normalizeAppData,
     parseSyncDocument,
@@ -5780,6 +5781,42 @@ describe('cloud server api', () => {
         expect(secondComplete.updatedAt).toBe(firstComplete.updatedAt);
         expect(secondComplete.completedAt).toBe(firstComplete.completedAt);
         expect(await dataEtag()).toBe(etagAfterFirstComplete);
+    });
+
+    test('a task created as Reference is stored the way the apps store it', async () => {
+        const props: Partial<Task> = {
+            status: 'reference',
+            startTime: '2026-12-02',
+            dueDate: '2026-12-30',
+            reviewAt: '2026-12-01',
+            priority: 'high',
+            timeEstimate: '30min',
+            recurrence: { rule: 'weekly', strategy: 'strict' },
+            repeatReminderMinutes: 15,
+            dueReminderLeadMinutes: 30,
+            isFocusedToday: true,
+            description: 'Kept',
+            contexts: ['@home'],
+        };
+        setStorageAdapter({ getData: async () => ({ tasks: [], projects: [], sections: [], areas: [], settings: {} }), saveData: async () => undefined });
+        await useTaskStore.getState().fetchData();
+        const added = await useTaskStore.getState().addTask('Manual', props);
+        const appTask = useTaskStore.getState()._allTasks.find((task) => task.id === added.id)!;
+        await flushPendingSave();
+        resetForTests();
+
+        const response = await fetch(`${baseUrl}/v1/tasks`, {
+            method: 'POST',
+            headers: { ...authHeaders, 'content-type': 'application/json' },
+            body: JSON.stringify({ title: 'Manual', props }),
+        });
+        expect(response.status).toBe(201);
+        const cloudTask = (await response.json()).task as Task;
+        const compared = [...Object.keys(getReferenceTaskFieldClears()), 'description', 'contexts'] as (keyof Task)[];
+        const pick = (task: Task) => Object.fromEntries(compared.map((field) => [field, task[field]]));
+        expect(pick(cloudTask)).toEqual(pick(appTask));
+        expect(cloudTask).toMatchObject({ status: 'reference', description: 'Kept', isFocusedToday: false });
+        expect(cloudTask.dueDate).toBeUndefined();
     });
 
     test('an empty project, section or area write keeps every revision and the data ETag', async () => {

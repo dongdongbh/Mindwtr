@@ -17,6 +17,7 @@ import {
     filterProjectsBySearch,
     generateUUID,
     getNextProjectOrder,
+    getReferenceTaskFieldClears,
     isSameStoredContent,
     isTaskFutureFocusCandidate,
     keepSyncedSettingsStamps,
@@ -718,6 +719,9 @@ const ENTITY_ROUTES: Array<EntityRouteDefinition<any>> = [
                 archivedAt: effectiveStatus === 'archived' ? nowIso : undefined,
                 tags,
                 contexts,
+                ...(parsedStatus === 'reference'
+                    ? getReferenceTaskFieldClears(restProps.dueReminderLeadMinutes, restProps.startReminderLeadMinutes)
+                    : {}),
                 rev: 1,
                 revBy: CLOUD_API_REV_BY,
                 createdAt: nowIso,
