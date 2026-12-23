@@ -538,6 +538,35 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         }
     }
 
+    func testSharedIDRetiresOnlyWhenEveryOtherCopyIsOnAPurgedParent() async throws {
+        let base = root!; defer { root = base }
+        for shape in ["purgedTask", "trashedTask", "trashedTaskRemovedCopy", "secondRemovedProjectCopy"] {
+            try enterCase(shape, below: base); try await seed()
+            let sql = try SQLiteBridge(url: database)
+            let taskCopy = attachment(deleted: shape == "trashedTaskRemovedCopy")
+            if shape == "purgedTask" {
+                _ = try sql.execute("UPDATE tasks SET attachments=?,deletedAt=?,purgedAt=? WHERE id=?", parametersJSON: json([try json([taskCopy]), at, at, taskID]))
+            } else {
+                _ = try sql.execute("UPDATE tasks SET attachments=?,deletedAt=? WHERE id=?", parametersJSON: json([try json([taskCopy]), at, taskID]))
+            }
+            var projectCopy = attachment(); projectCopy["localStatus"] = "missing"
+            for index in 0..<(shape == "secondRemovedProjectCopy" ? 2 : 1) {
+                _ = try sql.execute("INSERT INTO projects(id,title,status,color,attachments,createdAt,updatedAt,rev,revBy) VALUES (?,?,'active','#123456',?,?,?,1,'fixture')",
+                    parametersJSON: json([UUID().uuidString.lowercased(), "Synthetic project \(index)", try json([projectCopy]), at, at]))
+            }
+            if shape == "secondRemovedProjectCopy" {
+                _ = try sql.execute("UPDATE tasks SET purgedAt=? WHERE id=?", parametersJSON: json([at, taskID]))
+            }
+            sql.close()
+            let value = core(); _ = try await value.start(); let before = try rows(), input = try request()
+            let removed = shape == "purgedTask"
+            try assertReply(await value.retireAttachmentCleanup(input), request: input, outcome: removed ? "removed" : "retained")
+            XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), !removed, shape)
+            XCTAssertEqual(try rows(), before, shape); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), shape)
+            await value.close()
+        }
+    }
+
     func testActualOrdinaryPendingCommandKeepsItsSlotAndDeniesCleanup() async throws {
         try await seed()
         let counter = CleanupOwnedJobs(), hooks = NativeAttachmentHostHooks(), faults = HostIOFaults()

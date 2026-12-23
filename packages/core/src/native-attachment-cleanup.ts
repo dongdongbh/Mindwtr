@@ -120,22 +120,38 @@ const candidate = (value: unknown): { attachmentID: string; targetURI: string } 
     if (!exact(value, ['attachmentID', 'targetURI']) || !identifier(value.attachmentID) || !uri(value.targetURI) || !value.targetURI) invalid();
     return value as { attachmentID: string; targetURI: string };
 };
+type Holder = { parentKind: 'task' | 'project'; parent: Parent; attachment: PolicyAttachment };
+const holderOrder = (left: Holder, right: Holder): number => (
+    left.parentKind !== right.parentKind ? (left.parentKind === 'task' ? -1 : 1)
+        : left.parent.id < right.parent.id ? -1 : left.parent.id > right.parent.id ? 1 : 0
+);
+const sharedHolderBesidePurgedCopies = (holders: Holder[], targetURI: string): Holder | undefined => {
+    if (new Set(holders.map((holder) => holder.parent)).size !== holders.length
+        || holders.some((holder) => holder.attachment.kind !== 'file' || holder.attachment.uri !== targetURI)) return undefined;
+    const unpurged = holders.filter((holder) => !holder.parent.purgedAt);
+    if (unpurged.length > 1) return undefined;
+    const bound = unpurged[0] ?? [...holders].sort(holderOrder)[0];
+    return bound.parent.purgedAt || bound.attachment.deletedAt ? bound : undefined;
+};
 const prepare = (raw: unknown, selected: unknown): NativeAttachmentCleanupWitness | null => {
     const data = projection(raw), input = candidate(selected);
-    let match: { parentKind: 'task' | 'project'; parent: Parent; attachment: PolicyAttachment } | undefined;
+    const holders: Holder[] = [];
     for (const parentKind of ['task', 'project'] as const) {
         for (const parent of parentKind === 'task' ? data.tasks : data.projects) {
             for (const entry of parent.attachments) {
-                if (entry.id !== input.attachmentID) continue;
-                if (match) return null;
-                match = { parentKind, parent, attachment: entry };
+                if (entry.id === input.attachmentID) holders.push({ parentKind, parent, attachment: entry });
             }
         }
     }
+    const shared = holders.length > 1;
+    const match = shared ? sharedHolderBesidePurgedCopies(holders, input.targetURI) : holders[0];
     if (!match || match.attachment.kind !== 'file' || match.attachment.uri !== input.targetURI) return null;
-    const eligible = findOrphanedAttachments(data).includes(match.attachment)
-        || findDeletedAttachmentsForFileCleanup(data).includes(match.attachment);
-    if (!eligible || !shouldDeleteAttachmentLocalResource(match.attachment, findLiveAttachmentResourceReferences(data))) return null;
+    const live = findLiveAttachmentResourceReferences(data);
+    const eligible = shared
+        ? shouldDeleteAttachmentLocalResource({ ...match.attachment, localStatus: undefined }, live)
+        : (findOrphanedAttachments(data).includes(match.attachment) || findDeletedAttachmentsForFileCleanup(data).includes(match.attachment))
+            && shouldDeleteAttachmentLocalResource(match.attachment, live);
+    if (!eligible) return null;
     const attachmentJSON = JSON.stringify(match.attachment);
     if (utf8Bytes(attachmentJSON, WITNESS_ATTACHMENT_BYTES) > WITNESS_ATTACHMENT_BYTES) invalid();
     const witness: NativeAttachmentCleanupWitness = {
@@ -150,6 +166,16 @@ const prepare = (raw: unknown, selected: unknown): NativeAttachmentCleanupWitnes
 
 export function prepareNativeAttachmentCleanupWitness(raw: unknown, selected: unknown): NativeAttachmentCleanupWitness | null {
     try { return prepare(raw, selected); } catch { return invalid(); }
+}
+
+
+export function countNativeAttachmentCleanupHolders(raw: unknown, attachmentID: string): number {
+    try {
+        const data = projection(raw);
+        return [...data.tasks, ...data.projects].reduce((count, parent) => (
+            count + parent.attachments.filter((entry) => entry.id === attachmentID).length
+        ), 0);
+    } catch { return invalid(); }
 }
 
 

@@ -99,6 +99,7 @@ import {
     prepareNativeAttachmentDraftDiscardCandidatesV3, prepareNativeAttachmentDraftDiscardCandidatesV4, prepareNativeAttachmentDraftDiscardCandidatesV5,
     prepareNativeAttachmentCleanupWitness,
     isNativeAttachmentCleanupWitnessEligible,
+    countNativeAttachmentCleanupHolders,
     isAttachmentFileInUse,
     planAttachmentOpen,
     getAttachmentResolutionMessage,
@@ -679,6 +680,7 @@ const nativeSync: NativeSync | null = globalThis.__mindwtrHostPlatform !== 'ios'
     : null;
 let iosManualSync: NativeSync | null = null;
 let iosCleanupCallback: ((requestJSON: string) => unknown) | null = null;
+let iosSharedAttachmentRetireAccepted = false;
 let iosDirectorySync: ReturnType<typeof createIosDirectoryFileSync> | null = null;
 const invalidIosEncryptionActionInput = (input: Record<string, unknown>): boolean => {
     const action = input.action;
@@ -812,12 +814,20 @@ const createIosManualSync = (): NativeSync => createNativeSync({ ...nativeSyncBi
                         const requestID = generateUUID();
                         try {
                             if (!iosCleanupCallback) throw new NativeAttachmentCleanupUnconfirmedError();
+                            iosSharedAttachmentRetireAccepted = false;
                             const reply = iosCleanupCallback(JSON.stringify({ version: 1, requestID, attachmentID, targetURI }));
+                            const shared = iosSharedAttachmentRetireAccepted;
+                            iosSharedAttachmentRetireAccepted = false;
                             if (typeof reply !== 'string' || new TextEncoder().encode(reply).byteLength > 1024) throw new Error();
                             const result = JSON.parse(reply) as Record<string, unknown>;
                             if (!result || typeof result !== 'object' || Array.isArray(result)
                                 || Object.keys(result).length !== 3 || result.version !== 1 || result.requestID !== requestID
                                 || !['removed', 'absent', 'retained'].includes(result.outcome as string)) throw new Error();
+                            if (shared && result.outcome === 'removed') {
+                                void diagnosticsLog.append({ ts: new Date().toISOString(), level: 'info', scope: 'native-ios',
+                                    message: 'Native iOS shared attachment file retired',
+                                    context: { releaseCheck: 'v1.4.1/ios-shared-attachment-retired', outcome: 'removed' } }, { force: true }).catch(() => {});
+                            }
                             return result.outcome !== 'retained';
                         } catch { throw new NativeAttachmentCleanupUnconfirmedError(); }
                     },
@@ -7987,13 +7997,15 @@ globalThis.MindwtrHost = {
         retainedCallback: () => string, retireCallback: () => string): string {
         if (globalThis.__mindwtrHostPlatform !== 'ios'
             || typeof retainedCallback !== 'function' || typeof retireCallback !== 'function') throw new Error('INVALID_INPUT');
-        const eligible = isNativeAttachmentCleanupWitnessEligible(
-            attachmentCleanupJson(projectionJSON, 16 * 1024 * 1024), attachmentCleanupJson(witnessJSON, 128 * 1024),
-        );
+        const projection = attachmentCleanupJson(projectionJSON, 16 * 1024 * 1024);
+        const witness = attachmentCleanupJson(witnessJSON, 128 * 1024);
+        const eligible = isNativeAttachmentCleanupWitnessEligible(projection, witness);
         const result: unknown = eligible ? retireCallback() : retainedCallback();
         if (typeof result !== 'string' || result.length > 1024 || new TextEncoder().encode(result).byteLength > 1024) {
             throw new Error('INVALID_INPUT');
         }
+        iosSharedAttachmentRetireAccepted = eligible
+            && countNativeAttachmentCleanupHolders(projection, (witness as { attachmentID: string }).attachmentID) > 1;
         return result;
     },
 

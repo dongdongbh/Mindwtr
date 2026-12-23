@@ -4,7 +4,7 @@ import { flushPendingSave, resetForTests, setStorageAdapter, useTaskStore } from
 import { checklistProjectBlockReason, prepareChecklistProjectConversion, type ProjectConversionOptions } from './checklist-project-conversion';
 import { markMissingLocalAttachmentFiles, runAttachmentCleanupLifecycle, settingsWithPurgedParentAttachmentDeletes } from './attachment-cleanup';
 import { applyAttachmentPatches, collectAttachmentsById } from './attachment-transfer';
-import { prepareNativeAttachmentCleanupWitness } from './native-attachment-cleanup';
+import { isNativeAttachmentCleanupWitnessEligible, prepareNativeAttachmentCleanupWitness } from './native-attachment-cleanup';
 import { mergeAppDataWithStats } from './sync';
 import type { AppData, Attachment, Task } from './types';
 
@@ -294,6 +294,32 @@ describe('task to project review fixes', () => {
         expect(afterPurge.data.projects[0].attachments).toEqual([expect.objectContaining({ id: file.id, deletedAt: now })]);
         expect(await cleanup(afterPurge.data)).toMatchObject({ local: [], remote: [] });
     });
+    it('deletes the shared file through the native iOS witness once the trashed item is purged, after the removed copy was marked missing', async () => {
+        const nativeCleanup = async (appData: AppData) => {
+            const local: string[] = []; const refused: string[] = [];
+            const result = await runAttachmentCleanupLifecycle({ appData, deleteRemoteAttachment: async () => {},
+                deleteLocalAttachment: async attachment => {
+                    const rows = nativeRows(appData);
+                    const witness = prepareNativeAttachmentCleanupWitness(rows, { attachmentID: attachment.id, targetURI: attachment.uri });
+                    (witness && isNativeAttachmentCleanupWitnessEligible(rows, witness) ? local : refused).push(attachment.uri);
+                } });
+            return { local, refused, data: result.appData };
+        };
+        await convertItem(inboxItem(), inboxOptions(['Call']));
+        const project = useTaskStore.getState()._allProjects[0];
+        const now = new Date().toISOString();
+        await useTaskStore.getState().updateProject(project.id, { attachments: project.attachments!.map(a => ({ ...a, deletedAt: now, updatedAt: now })) });
+        const whileInTrash = await nativeCleanup(await snapshot());
+        expect(whileInTrash).toMatchObject({ local: [], refused: [] });
+        expect(whileInTrash.data.projects[0].attachments).toEqual([expect.objectContaining({ id: file.id, localStatus: 'missing' })]);
+        saved = whileInTrash.data;
+        await useTaskStore.getState().fetchData();
+        await useTaskStore.getState().purgeTask('source');
+        const afterPurge = await nativeCleanup(await snapshot());
+        expect(afterPurge).toMatchObject({ local: [file.uri], refused: [] });
+        expect(afterPurge.data.tasks.find(task => task.id === 'source')?.attachments).toEqual([]);
+        expect(await nativeCleanup(afterPurge.data)).toMatchObject({ local: [], refused: [] });
+    });
     it('keeps the project file when the restored item drops its own copy', async () => {
         await convertItem(inboxItem(), inboxOptions(['Call']));
         await useTaskStore.getState().restoreTask('source');
@@ -333,7 +359,7 @@ describe('task to project review fixes', () => {
         expect(taskCopy(missing)).toEqual([removed]);
         expect(missing.projects[0].attachments).toEqual([{ ...file, localStatus: 'missing' }]);
     });
-    it('deletes the shared file only when both rows are gone; the native path waits until one row is left', async () => {
+    it('deletes the shared file only when both rows are gone, on the native iOS witness too', async () => {
         const command = await convertItem(inboxItem(), inboxOptions(['Call']));
         await useTaskStore.getState().purgeTask('source');
         const kept = await cleanup(await snapshot());
@@ -342,7 +368,9 @@ describe('task to project review fixes', () => {
         const now = new Date().toISOString();
         const bothGone: AppData = { ...kept.data, projects: kept.data.projects.map(project => ({ ...project,
             attachments: [{ ...file, deletedAt: now, updatedAt: now }] })) };
-        expect(prepareNativeAttachmentCleanupWitness(nativeRows(bothGone), { attachmentID: file.id, targetURI: file.uri })).toBeNull();
+        expect(prepareNativeAttachmentCleanupWitness(nativeRows(kept.data), { attachmentID: file.id, targetURI: file.uri })).toBeNull();
+        expect(prepareNativeAttachmentCleanupWitness(nativeRows(bothGone), { attachmentID: file.id, targetURI: file.uri }))
+            .toMatchObject({ parentKind: 'project', parentID: command.project.id });
         const deleted = await cleanup(bothGone);
         expect(deleted).toMatchObject({ local: [file.uri], remote: [file.cloudKey] });
         expect(deleted.data.tasks.find(task => task.id === 'source')?.attachments).toEqual([]);

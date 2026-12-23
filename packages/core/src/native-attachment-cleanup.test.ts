@@ -112,7 +112,39 @@ describe('native bounded attachment cleanup witness', () => {
         expect(eligible(projection([pretty, row('unrelated', [{ id: 'unrelated', kind: 'link', uri: 'https://example.invalid', arbitrary: [1, null] }])]), witness)).toBe(true);
     });
 
-    it('conservatively refuses every duplicate selected ID, independent of kind, eligibility or row order', () => {
+    it.each([
+        ['purged task beside a removed project copy', projection([row('task', [{ ...selected, deletedAt: null }], 'purged')], [row('project', [{ ...selected, localStatus: 'missing' }])]), 'project', 'project'],
+        ['purged project beside a removed task copy', projection([row('task', [{ ...selected, localStatus: 'missing' }])], [row('project', [{ ...selected, deletedAt: null }], 'purged')]), 'task', 'task'],
+        ['unstamped removed copy', projection([row('task', [{ ...selected, deletedAt: null }], 'purged')], [row('project', [selected])]), 'project', 'project'],
+        ['every copy purged', projection([row('z', [{ ...selected, deletedAt: null }], 'purged'), row('a', [selected], 'purged')], [row('p', [selected], 'purged')]), 'task', 'a'],
+    ] as const)('accepts a shared ID when every other copy sits on a purged parent: %s', (_case, data, parentKind, parentID) => {
+        const witness = prepare(data, candidate);
+        expect(witness).toMatchObject({ parentKind, parentID, attachmentID: selected.id, targetURI });
+        expect(eligible(data, witness)).toBe(true);
+        const reordered = projection([...data.tasks].reverse(), [...data.projects].reverse());
+        expect(prepare(reordered, candidate)).toEqual(witness);
+    });
+
+    it.each([
+        ['a live copy on an unpurged parent', [row('task', [selected], 'purged')], [row('project', [{ ...selected, deletedAt: null }])]],
+        ['a live copy on a trashed, unpurged parent beside a removed copy', [row('trashed', [{ ...selected, deletedAt: null }])], [row('project', [{ ...selected, localStatus: 'missing' }])]],
+        ['a removed copy on a trashed, unpurged parent beside a removed copy', [row('trashed', [selected])], [row('project', [{ ...selected, localStatus: 'missing' }])]],
+        ['a purged copy with a different uri', [row('task', [{ ...selected, uri: targetURI + '.different' }], 'purged')], [row('project', [selected])]],
+        ['a purged copy with the same name in another app container', [row('task', [{ ...selected, uri: targetURI.replace('11111111-2222-4333-8444-555555555555', 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee') }], 'purged')], [row('project', [selected])]],
+        ['a purged link copy', [row('task', [{ ...selected, kind: 'link' }], 'purged')], [row('project', [selected])]],
+        ['two copies on one purged parent', [row('task', [selected, selected], 'purged')], []],
+        ['an unrelated live reference to the same file', [row('task', [selected], 'purged'), row('other', [{ id: 'other', kind: 'file', uri: targetURI }])], [row('project', [selected])]],
+    ])('refuses a shared ID beside %s', (_case, tasks, projects) => {
+        expect(prepare(projection(tasks, projects), candidate)).toBeNull();
+    });
+
+    it('refuses a shared ID whose unpurged copy is live even when its uri is outside local-file reference tracking', () => {
+        const content = 'content://provider/selected';
+        const data = projection([row('task', [{ ...selected, uri: content }], 'purged')], [row('project', [{ ...selected, uri: content, deletedAt: null }])]);
+        expect(prepare(data, { attachmentID: selected.id, targetURI: content })).toBeNull();
+    });
+
+    it('refuses a duplicate selected ID with a different uri or a second unpurged copy, independent of kind or row order', () => {
         const duplicate = row('duplicate', [{ ...selected, uri: targetURI + '.different' }], 'purged');
         for (const data of [projection([row(), duplicate]), projection([duplicate, row()]), projection([row()], [duplicate]), projection([], [row(), duplicate]), projection([row('parent', [selected, selected])])]) {
             expect(prepare(data, candidate)).toBeNull();
