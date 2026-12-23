@@ -510,7 +510,7 @@ const completeTaskSchema = z.object({
 });
 export const updateTaskSchema = z.object({
   id: z.string(),
-  title: z.string().max(MAX_TASK_TITLE_LENGTH).optional(),
+  title: z.string().trim().min(1, 'Task title is required').max(MAX_TASK_TITLE_LENGTH).optional(),
   status: taskStatusSchema.optional(),
   projectId: z.string().nullable().optional(),
   sectionId: z.string().nullable().optional(),

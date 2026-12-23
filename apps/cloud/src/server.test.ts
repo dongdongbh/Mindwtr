@@ -5723,6 +5723,19 @@ describe('cloud server api', () => {
         expect(followUp?.pushCount).toBe(0);
     });
 
+    test('a blank task title is refused on create and on update, and the stored title stays', async () => {
+        const send = (method: string, url: string, body: unknown) => fetch(url, {
+            method, headers: { ...authHeaders, 'content-type': 'application/json' }, body: JSON.stringify(body),
+        });
+        const created = (await (await send('POST', `${baseUrl}/v1/tasks`, { title: 'Kept title' })).json()).task as Task;
+        for (const title of ['', '   ']) {
+            expect((await send('POST', `${baseUrl}/v1/tasks`, { title })).status).toBe(400);
+            expect((await send('PATCH', `${baseUrl}/v1/tasks/${created.id}`, { title })).status).toBe(400);
+        }
+        const stored = await (await fetch(`${baseUrl}/v1/data`, { headers: authHeaders })).json() as AppData;
+        expect(stored.tasks.map((task) => task.title)).toEqual(['Kept title']);
+    });
+
     test('an empty task write keeps the revision, updatedAt and data ETag', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',

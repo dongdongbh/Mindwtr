@@ -261,7 +261,11 @@ export function normalizeMcpUpdateTaskPatch(
     preserveNull ? value : (value ?? undefined)
   );
   const patch: Record<string, unknown> = {};
-  if (input.title !== undefined) patch.title = input.title;
+  if (input.title !== undefined) {
+    const title = input.title.trim();
+    if (!title) throw new ValidationError('Task title is required');
+    patch.title = title;
+  }
   if (input.status !== undefined) {
     patch.status = options.parseStatus ? options.parseStatus(input.status) : input.status;
   }
