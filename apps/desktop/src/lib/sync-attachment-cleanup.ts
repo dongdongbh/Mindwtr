@@ -203,7 +203,7 @@ export const cleanupOrphanedAttachments = async (
     backend: SyncBackend,
     deps: AttachmentCleanupDeps,
     guards: AttachmentCleanupGuards,
-): Promise<AppData> => {
+): Promise<{ appData: AppData; shouldInvalidateFastSyncState: boolean }> => {
     const maybeYield = createCooperativeYield(4);
     const resolveRemoteDeleteAttachment = async (): Promise<AttachmentCleanupRemoteDelete | undefined> => {
         let webdavConfig: WebDavConfig | null = null;
@@ -344,5 +344,5 @@ export const cleanupOrphanedAttachments = async (
     });
 
     await cleanupAttachmentTempFiles(deps, result.appData);
-    return result.appData;
+    return { appData: result.appData, shouldInvalidateFastSyncState: result.shouldInvalidateFastSyncState };
 };

@@ -209,7 +209,7 @@ describe('desktop attachment cleanup freshness', () => {
         );
 
         expect(fsMocks.remove).not.toHaveBeenCalled();
-        expect(cleaned.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+        expect(cleaned.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
     });
 
     it('deletes a remote orphan without a version on a server that provides no strong ETag', async () => {
@@ -243,8 +243,35 @@ describe('desktop attachment cleanup freshness', () => {
         expect(coreMocks.webdavDeleteFileVersioned).not.toHaveBeenCalled();
         expect(coreMocks.webdavDeleteFile).toHaveBeenCalledTimes(1);
         expect(coreMocks.webdavDeleteFile.mock.calls[0]?.[0]).toBe('https://dav.example.com/mindwtr/attachments/orphan-1.png');
-        expect(result.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+        expect(result.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
         expect(deps.logSyncWarning).not.toHaveBeenCalled();
+    });
+
+    it('reports a cleared cloud key on a deleted attachment, so the sync does not record that copy as matching the remote', async () => {
+        const deletedAt = '2026-09-01T00:00:00.000Z';
+        const appData: AppData = {
+            ...buildData(),
+            tasks: [{
+                id: 'task-1', title: 'Task', status: 'inbox', tags: [], contexts: [],
+                createdAt: deletedAt, updatedAt: deletedAt,
+                attachments: [{
+                    id: 'attachment-1', kind: 'file', title: 'gone.pdf', uri: '/new-profile/attachments/attachment-1.pdf',
+                    cloudKey: 'attachments/attachment-1.pdf', createdAt: deletedAt, updatedAt: deletedAt, deletedAt,
+                }],
+            }],
+            settings: {},
+        };
+        const deps = buildDeps();
+        vi.mocked(deps.getWebDavConfig).mockResolvedValue({ url: 'https://dav.example.com/mindwtr/', username: 'alice' });
+        coreMocks.webdavHeadFile.mockResolvedValue({ exists: true, etag: '"v1"' });
+        coreMocks.webdavDeleteFileVersioned.mockResolvedValue(undefined);
+        invokeNative.mockResolvedValue(true);
+
+        const result = await cleanupOrphanedAttachments(appData, 'webdav', deps, { ensureLocalSnapshotFresh: vi.fn() });
+
+        expect(coreMocks.webdavDeleteFileVersioned).toHaveBeenCalledTimes(1);
+        expect(result.appData.tasks[0]?.attachments?.[0]?.cloudKey).toBeUndefined();
+        expect(result.shouldInvalidateFastSyncState).toBe(true);
     });
 
     it('names the error class and sanitized message when a remote delete fails', async () => {
@@ -321,7 +348,7 @@ describe('desktop attachment cleanup freshness', () => {
 
         expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(25);
         expect(coreMocks.webdavDeleteFileVersioned).toHaveBeenCalledTimes(25);
-        expect(firstPass.settings.attachments?.pendingRemoteDeletes).toEqual([
+        expect(firstPass.appData.settings.attachments?.pendingRemoteDeletes).toEqual([
             pendingRemoteDeletes[25],
         ]);
         expect(deps.logSyncInfo).toHaveBeenCalledWith(
@@ -330,7 +357,7 @@ describe('desktop attachment cleanup freshness', () => {
         );
 
         const secondPass = await cleanupOrphanedAttachments(
-            firstPass,
+            firstPass.appData,
             'webdav',
             deps,
             { ensureLocalSnapshotFresh: vi.fn() },
@@ -338,7 +365,7 @@ describe('desktop attachment cleanup freshness', () => {
 
         expect(coreMocks.webdavHeadFile).toHaveBeenCalledTimes(26);
         expect(coreMocks.webdavDeleteFileVersioned).toHaveBeenCalledTimes(26);
-        expect(secondPass.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
+        expect(secondPass.appData.settings.attachments?.pendingRemoteDeletes).toBeUndefined();
     });
 });
 
@@ -371,7 +398,7 @@ describe('deleteAttachmentFile', () => {
 
         expect(fsMocks.remove).not.toHaveBeenCalled();
         expect(invokeNative).toHaveBeenCalledWith('remove_unreferenced_managed_attachment', { path: deleted.uri, attachmentId: deleted.id });
-        expect(cleaned.tasks[0].attachments).toEqual([deleted]);
+        expect(cleaned.appData.tasks[0].attachments).toEqual([deleted]);
     });
 
     it('removes the profile copy a relocated portable install left under a stale path', async () => {

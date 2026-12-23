@@ -3311,7 +3311,7 @@ export class SyncService {
                 };
                 const data = await invokeSyncNative<AppData>('get_data');
                 ensureLocalSnapshotFresh();
-                const cleaned = await cleanupOrphanedAttachments(
+                const { appData: cleaned } = await cleanupOrphanedAttachments(
                     data,
                     backend,
                     getAttachmentCleanupDeps(),
@@ -3655,7 +3655,7 @@ export class SyncService {
                             return null;
                         }
                         cleanupContext.ensureLocalSnapshotFresh(data);
-                        const cleanedData = await cleanupOrphanedAttachments(
+                        const cleaned = await cleanupOrphanedAttachments(
                             data,
                             context.backend,
                             cleanupDeps,
@@ -3664,9 +3664,15 @@ export class SyncService {
                                 assertRemoteMutationFenceHeld: cleanupContext.assertRemoteMutationFenceHeld,
                             },
                         );
+                        if (orphanedAttachments.length === 0 && cleaned.shouldInvalidateFastSyncState) {
+                            void syncServiceDependencies.logInfo('Attachment cleanup changed synced attachment rows; the next sync runs in full', {
+                                scope: 'sync',
+                                extra: { releaseCheck: 'v1.4.1/desktop-cleanup-fast-state' },
+                            });
+                        }
                         return {
-                            data: cleanedData,
-                            invalidateFastSyncState: orphanedAttachments.length > 0,
+                            data: cleaned.appData,
+                            invalidateFastSyncState: orphanedAttachments.length > 0 || cleaned.shouldInvalidateFastSyncState,
                         };
                     },
                     formatErrorMessage: (error, backend) => formatSyncErrorMessage(error, backend),
