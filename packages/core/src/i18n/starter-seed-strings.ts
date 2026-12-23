@@ -494,11 +494,11 @@ export const STARTER_SEED_STRINGS: Record<Language, Record<string, string>> = {
         "starter.weeklyReview.title": "最初の週次レビューをやってみる",
     },
     "fr": {
-        "starter.focus.check1": "Ouvrir Focus",
+        "starter.focus.check1": "Ouvrir Priorités",
         "starter.focus.check2": "Utilisez l’étoile pour choisir vos tâches prioritaires",
         "starter.focus.check3": "Reportez une tâche pour la masquer jusqu’au moment voulu",
         "starter.focus.desc": "Les Prochaines actions sont des options sur lesquelles vous pouvez agir, pas une promesse de tout finir aujourd’hui. Marquez-en quelques-unes d’une étoile pour les Priorités du jour, puis utilisez Focus uniquement pour replier les autres sections ; À venir est un aperçu. Pour les étapes d’un projet qui doivent suivre un ordre, un projet séquentiel affiche normalement une prochaine action à la fois. Les étoiles et les dates d’échéance ou de revue peuvent néanmoins faire apparaître d’autres éléments dans la vue Priorités du jour.",
-        "starter.focus.title": "Étoilez jusqu’à 3 tâches pour le focus du jour",
+        "starter.focus.title": "Étoilez jusqu’à 3 tâches pour les Priorités du jour",
         "starter.import.check1": "Ouvrir Paramètres -> Données",
         "starter.import.check2": "Importer Todoist, DGT GTD, OmniFocus ou un fichier de sauvegarde",
         "starter.import.check3": "Passer en revue les éléments importés depuis la Boîte de réception",
