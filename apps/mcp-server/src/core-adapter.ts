@@ -17,7 +17,7 @@ type CoreStore = {
     _allSections: Section[];
     _allAreas: Area[];
     _allPeople: Person[];
-    fetchData: () => Promise<void>;
+    fetchData: (options?: { throwOnError?: boolean }) => Promise<void>;
     addTask: (title: string, initialProps?: Partial<Task>) => Promise<CoreActionResult>;
     updateTask: (id: string, updates: Partial<Task>) => Promise<CoreActionResult>;
     deleteTask: (id: string) => Promise<CoreActionResult>;
@@ -113,15 +113,14 @@ let coreClientClose: (() => void) | null = null;
 const CORE_SQLITE_BUSY_TIMEOUT_MS = 5000;
 const MCP_WRITER_LABEL = 'mcp';
 
-const logOutsideWriterDiagnostic = (): void => {
-  process.stderr.write(`${JSON.stringify({
-    ts: new Date().toISOString(),
-    level: 'info',
-    scope: 'mcp',
-    message: 'MCP writes are signed with the MCP writer id',
-    context: { releaseCheck: 'v1.4.1/outside-writer-id', writer: MCP_WRITER_LABEL },
-  })}\n`);
+const logDiagnostic = (message: string, context: Record<string, string>): void => {
+  process.stderr.write(`${JSON.stringify({ ts: new Date().toISOString(), level: 'info', scope: 'mcp', message, context })}\n`);
 };
+
+const logOutsideWriterDiagnostic = (): void => logDiagnostic(
+  'MCP writes are signed with the MCP writer id',
+  { releaseCheck: 'v1.4.1/outside-writer-id', writer: MCP_WRITER_LABEL },
+);
 
 const isBun = () => typeof (globalThis as { Bun?: unknown }).Bun !== 'undefined';
 
@@ -194,6 +193,19 @@ function throwCreateFailed(message: string): never {
   throw new ValidationError(message);
 }
 
+export const isRetryableSqliteWriteError = (error: unknown): boolean => {
+  const normalized = getErrorMessage(error).toLowerCase();
+  return (
+    normalized.includes('sqlite_busy')
+    || normalized.includes('sqlite_locked')
+    || normalized.includes('database is locked')
+    || normalized.includes('database is busy')
+    || normalized.includes('database schema is locked')
+    || normalized.includes('resource busy')
+    || normalized.includes('temporarily unavailable')
+  );
+};
+
 const isSqliteCorruptError = (error: unknown): boolean => {
   const code = typeof error === 'object' && error !== null && 'code' in error
     ? String((error as { code?: unknown }).code).toUpperCase()
@@ -229,6 +241,16 @@ const flushCoreSave = async (core: Pick<CoreModule, 'flushPendingSave'>): Promis
   }
 };
 
+const reloadStore = async (core: Pick<CoreModule, 'useTaskStore'>): Promise<ReturnType<CoreStore['getState']>> => {
+  try {
+    await core.useTaskStore.getState().fetchData({ throwOnError: true });
+  } catch (error) {
+    logDiagnostic('MCP write stopped because the library could not be read again', { releaseCheck: 'v1.4.1/mcp-strict-reload' });
+    throw toStorageError(error);
+  }
+  return core.useTaskStore.getState();
+};
+
 type PersistenceContractService = Pick<
   CoreService,
   'addTask' | 'updateTask' | 'completeTask' | 'deleteTask' | 'restoreTask' | 'updateProject'
@@ -249,21 +271,21 @@ export const createCorePersistenceService = (
     notFoundMessage: string,
   ): Promise<TaskWriteResult> => {
     return runWriteTransaction(async () => {
-      const initialState = core.useTaskStore.getState();
-      try {
-        await initialState.fetchData();
-      } catch (error) {
-        throw toStorageError(error);
-      }
+      const state = await reloadStore(core);
 
-      let tracked: { result: CoreActionResult; saveCount: number };
+      let applied: CoreActionResult | undefined;
+      let directSaveCount = 0;
       try {
-        const state = core.useTaskStore.getState();
-        tracked = await core.runWithImmediateSaveTracking(() => mutate(state));
+        const tracked = await core.runWithImmediateSaveTracking(async () => {
+          applied = await mutate(state);
+        });
+        directSaveCount = tracked.saveCount;
       } catch (error) {
-        throw toStorageError(error);
+        if (!applied || !isRetryableSqliteWriteError(error)) throw toStorageError(error);
+        await flushCoreSave(core);
       }
-      ensureActionSucceeded(action, tracked.result, action !== 'create task');
+      if (!applied) throw new Error(`Failed to ${action}.`);
+      ensureActionSucceeded(action, applied, action !== 'create task');
 
       const task = findTask();
       if (!task) throw new NotFoundError(notFoundMessage);
@@ -271,7 +293,7 @@ export const createCorePersistenceService = (
         await core.flushPendingSave();
         return task;
       } catch (error) {
-        if (tracked.saveCount === 0) throw toStorageError(error);
+        if (directSaveCount === 0) throw toStorageError(error);
         return { ...task, storageWarning: getTaskStorageWarning(error) };
       }
     });
@@ -321,8 +343,7 @@ export const createCorePersistenceService = (
       `Task not found after restore: ${id}`,
     ),
     updateProject: async ({ id, updates }) => runWriteTransaction(async () => {
-      await core.useTaskStore.getState().fetchData();
-      const state = core.useTaskStore.getState();
+      const state = await reloadStore(core);
       const current = state._allProjects.find((project) => project.id === id);
       const resolvedUpdates = typeof updates !== 'function'
         ? updates
@@ -387,7 +408,7 @@ const ensureCoreReady = async (options: DbOptions) => {
 
 
       if (coreLoadedDbPath !== undefined && coreLoadedDbPath !== resolvedPath) core.markNextLoadAsDocumentReplacement();
-      await core.useTaskStore.getState().fetchData();
+      await reloadStore(core);
       coreLoadedDbPath = resolvedPath;
       const runWriteTransaction: WriteTransactionRunner = coreReadonly
         ? runDirectly
@@ -396,9 +417,7 @@ const ensureCoreReady = async (options: DbOptions) => {
       coreService = {
         ...createCorePersistenceService(core, runWriteTransaction),
         getQuickAddSnapshot: async () => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
-          const current = core.useTaskStore.getState();
+          const current = await reloadStore(core);
           return {
             tasks: current.tasks,
             projects: current.projects,
@@ -408,8 +427,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           };
         }),
         addProject: async ({ title, color, props }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           const created = await state.addProject(title, color, props);
           if (!created) throwCreateFailed('Failed to create project.');
           await flushCoreSave(core);
@@ -418,8 +436,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return saved as Project;
         }),
         deleteProject: async (id) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('delete project', await state.deleteProject(id));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allProjects.find((project) => project.id === id);
@@ -427,8 +444,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Project;
         }),
         addSection: async ({ projectId, title, props }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           const created = await state.addSection(projectId, title, props);
           if (!created) throwCreateFailed('Failed to create section.');
           await flushCoreSave(core);
@@ -437,8 +453,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return saved as Section;
         }),
         updateSection: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('update section', await state.updateSection(id, updates));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allSections.find((section) => section.id === id);
@@ -446,8 +461,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Section;
         }),
         deleteSection: async (id) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('delete section', await state.deleteSection(id));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allSections.find((section) => section.id === id);
@@ -455,9 +469,8 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Section;
         }),
         addArea: async ({ name, props }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
-          const existing = core.isManageAreaNameTaken('newArea', name, core.useTaskStore.getState().areas);
+          const state = await reloadStore(core);
+          const existing = core.isManageAreaNameTaken('newArea', name, state.areas);
           const created = await state.addArea(name, props);
           if (!created) throwCreateFailed('Failed to create area.');
           await flushCoreSave(core);
@@ -466,8 +479,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return existing ? { ...saved, existing: true } : saved;
         }),
         updateArea: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('update area', await state.updateArea(id, updates));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
@@ -475,8 +487,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Area;
         }),
         deleteArea: async (id) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('delete area', await state.deleteArea(id));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
@@ -484,8 +495,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Area;
         }),
         addPerson: async ({ name, props }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           const created = await state.addPerson(name, props);
           if (!created) throwCreateFailed('Failed to create person.');
           await flushCoreSave(core);
@@ -494,8 +504,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return saved as Person;
         }),
         updatePerson: async ({ id, updates }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('update person', await state.updatePerson(id, updates));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
@@ -503,8 +512,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Person;
         }),
         renamePerson: async ({ id, name, updateTasks }) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('rename person', await state.renamePerson(id, name, { updateTasks }));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);
@@ -512,8 +520,7 @@ const ensureCoreReady = async (options: DbOptions) => {
           return updated as Person;
         }),
         deletePerson: async (id) => runWriteTransaction(async () => {
-          const state = core.useTaskStore.getState();
-          await state.fetchData();
+          const state = await reloadStore(core);
           ensureActionSucceeded('delete person', await state.deletePerson(id));
           await flushCoreSave(core);
           const updated = core.useTaskStore.getState()._allPeople.find((person) => person.id === id);

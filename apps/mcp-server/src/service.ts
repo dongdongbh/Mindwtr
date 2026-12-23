@@ -47,7 +47,7 @@ import {
   type UpdateTaskInput,
 } from './queries.js';
 import { applyLinkAttachmentsWithResult, buildLinkAttachments, type LinkAttachmentInput } from './link-attachments.js';
-import { closeCoreAdapter, runCoreService, type AreaWriteResult } from './core-adapter.js';
+import { closeCoreAdapter, runCoreService, type AreaWriteResult, isRetryableSqliteWriteError } from './core-adapter.js';
 import { normalizeMcpAddTaskInput, normalizeMcpUpdateTaskPatch } from './task-domain.js';
 import type { ReviewSnapshot } from './review-summary.js';
 
@@ -91,21 +91,6 @@ const SQLITE_WRITE_RETRY_ATTEMPTS = 7;
 const SQLITE_WRITE_RETRY_BASE_DELAY_MS = 100;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-const isRetryableSqliteWriteError = (error: unknown): boolean => {
-  const message = error instanceof Error ? error.message : String(error);
-  const normalized = message.toLowerCase();
-  return (
-    normalized.includes('sqlite_busy')
-    || normalized.includes('sqlite_locked')
-    || normalized.includes('database is locked')
-    || normalized.includes('database is busy')
-    || normalized.includes('database schema is locked')
-    || normalized.includes('resource busy')
-    || normalized.includes('temporarily unavailable')
-  );
-};
-
 
 const runCoreWriteWithRetries = async <T>(
   options: DbOptions,

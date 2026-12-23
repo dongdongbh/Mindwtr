@@ -23,7 +23,7 @@ declare module 'bun:test' {
   }
 
   interface Spy {
-    mockImplementation(fn: (...args: unknown[]) => unknown): Spy;
+    mockImplementation(fn: (...args: any[]) => unknown): Spy;
     mockRestore(): void;
   }
 
@@ -31,6 +31,7 @@ declare module 'bun:test' {
   export const test: (name: string, callback: TestCallback, timeoutMs?: number) => void;
   export const beforeAll: (callback: TestCallback) => void;
   export const afterAll: (callback: TestCallback) => void;
+  export const beforeEach: (callback: TestCallback) => void;
   export const afterEach: (callback: TestCallback) => void;
   export const expect: Expect;
   export const spyOn: (object: object, method: string) => Spy;
