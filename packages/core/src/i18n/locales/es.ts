@@ -199,6 +199,8 @@ export const esOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Vista previa',
     'settings.gtdMobile.taskOpenEdit': 'Editar',
     'common.retry': "Volver a intentar",
+    'common.restart': "Reiniciar",
+    'common.appStopped': "Mindwtr dejó de responder. Reinicia Mindwtr para seguir trabajando.",
 
     'viewSections.moveToSection': "Mover a sección…",
     'viewSections.moved': "Traslado completado a {section} ({count})",

@@ -167,6 +167,8 @@ export const idOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Pratinjau',
     'settings.gtdMobile.taskOpenEdit': 'Edit',
     'common.retry': "Coba lagi",
+    'common.restart': "Mulai ulang",
+    'common.appStopped': "Mindwtr berhenti merespons. Mulai ulang Mindwtr untuk melanjutkan.",
 
     'viewSections.moveToSection': "Pindahkan ke bagian…",
     'viewSections.moved': "Dipindahkan ke {section} ({count})",

@@ -197,6 +197,8 @@ export const daOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Forhåndsvisning',
     'settings.gtdMobile.taskOpenEdit': 'Rediger',
     'common.retry': 'Prøv igen',
+    'common.restart': 'Genstart',
+    'common.appStopped': 'Mindwtr holdt op med at svare. Genstart Mindwtr for at fortsætte.',
     'viewSections.moveToSection': 'Flyt til sektion...',
     'viewSections.moved': 'Flyttet til {section} ({count})',
     'viewSections.moveFailed': 'Kunne ikke flytte opgaver til sektionen.',

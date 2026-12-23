@@ -2486,7 +2486,7 @@ assert.match(activity, /Text\(t\(label\), style = rnText\(10, if \(active\) 700 
 assert.match(activity, /private fun RowScope\.TabItem\(model: InboxViewModel, tab: Screen, icon: ImageVector, label: String = tab\.label\)/);
 assert.match(model, /enum class Screen\(val label: String\) \{ Inbox\("tab\.inbox"\), Focus\("tab\.next"\), Projects\("nav\.projects"\) \}/);
 
-assert.match(activity, /\} else if \(!writable\) \{[^}]*Text\(error\.orEmpty\(\), color = MaterialTheme\.colorScheme\.error, modifier = Modifier\.testTag\("boot-failure"\)\.padding\(24\.dp\)\)\s*\} else \{/);
+assert.match(activity, /\} else if \(!writable\) \{\s+val shown = shownFailure\(error\.orEmpty\(\), Workspace\.hostStopped\)\s+Text\(shown\.message, color = MaterialTheme\.colorScheme\.error, modifier = Modifier\.testTag\("boot-failure"\)\.padding\(24\.dp\)\)\s+if \(shown\.restart\) Box\(Modifier\.padding\(horizontal = 24\.dp\)\) \{ RestartButton\(\) \}\s*\} else \{/, 'a stopped host shows the translated warning and Restart on the start screen');
 assert.match(activity, /if \(open != null && writable\) Box\(Modifier\.fillMaxSize\(\)\) \{\s+TaskEditorScreen\(model, open\)/);
 
 
@@ -2517,7 +2517,13 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 const banner = activity.slice(activity.indexOf('class FailureBannerSlot'), activity.indexOf('private fun TabBar('));
 assert.match(banner, /fun FailureBanner\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{\s*val slot = LocalFailureBanners\.current \?: return FailureBannerCard\(message, action\)[\s\S]{0,400}DisposableEffect\(slot, content\) \{ val remove = slot\.put\(content\); onDispose\(remove\) \}/);
 assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBannerContent>\) \{\s*val shown = slot\.shown \?: return\s*Box\(Modifier\.fillMaxWidth\(\)\.zIndex\(100f\)\.windowInsetsPadding\(WindowInsets\.safeDrawing\.only\(WindowInsetsSides\.Top\)\)\s*\.semantics \{ testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f \}/);
-assert.match(banner, /Text\(message,[\s\S]*?liveRegion = LiveRegionMode\.Assertive/);
+{
+    const en = readFileSync(resolve(app, '../../packages/core/src/i18n/locales/en.ts'), 'utf8');
+    const english = (key) => new RegExp(`'${key.replace('.', '\\.')}': "([^"]+)"`).exec(en)[1];
+    assert.equal(/internal const val STOPPED_ENGLISH = "([^"]+)"/.exec(activity)[1], english('common.appStopped'), 'a host that stops before its labels load shows en.ts\'s stop message');
+    assert.equal(/internal const val RESTART_ENGLISH = "([^"]+)"/.exec(activity)[1], english('common.restart'));
+}
+assert.match(banner, /val shown = shownFailure\(message, Workspace\.hostStopped\)[\s\S]*?Text\(shown\.message,[\s\S]*?liveRegion = LiveRegionMode\.Assertive[\s\S]*?if \(shown\.restart\) RestartButton\(\) else action\(\)/, 'a stopped host replaces every banner\'s message and action with the translated warning and Restart');
 {
     const root = activity.slice(activity.indexOf('setContent {'), activity.indexOf('override fun onResume()'));
     assert.match(root, /CompositionLocalProvider\(LocalFailureBanners provides banners\)/);
@@ -10836,7 +10842,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 {
     const activity = source('MainActivity.kt');
     assert.match(activity, /fun FailureBannerCard\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{[\s\S]{0,900}\.shadow\(8\.dp, shape\)\.clip\(shape\)\.background\(c\.cardBg\)\.rnBorder\(1\.dp, c\.danger, shape\)/);
-    assert.match(activity, /fun RetryButton\(onClick: \(\) -> Unit, enabled: Boolean, tag: String\? = null\)/);
+    assert.match(activity, /fun RetryButton\(onClick: \(\) -> Unit, enabled: Boolean, tag: String\? = null, label: String = t\("common\.retry"\)\)/);
     const all = ['MainActivity.kt', 'DailyReviewScreen.kt', 'MenuWidgets.kt', 'MindSweep.kt', 'TaskEditor.kt', 'WeeklyReviewScreen.kt'].map(source).join('\n');
     assert.doesNotMatch(all, /TextButton\([^\n]*\) \{ Text\(t\("common\.retry"\)\) \}/);
 }

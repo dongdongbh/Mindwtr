@@ -202,6 +202,8 @@ export const svOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Förhandsvisning',
     'settings.gtdMobile.taskOpenEdit': 'Redigera',
     'common.retry': "Försök igen",
+    'common.restart': "Starta om",
+    'common.appStopped': "Mindwtr slutade svara. Starta om Mindwtr för att fortsätta.",
 
     'viewSections.moveToSection': "Flytta till sektion…",
     'viewSections.moved': "Flyttat till {section} ({count})",

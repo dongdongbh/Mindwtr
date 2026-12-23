@@ -199,6 +199,8 @@ export const huOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Előnézet',
     'settings.gtdMobile.taskOpenEdit': 'Szerkesztés',
     'common.retry': "Újrapróbálkozás",
+    'common.restart': "Újraindítás",
+    'common.appStopped': "A Mindwtr nem válaszol. Indítsd újra a Mindwtr-t a folytatáshoz.",
 
     'viewSections.moveToSection': "Áthelyezés szakaszba…",
     'viewSections.moved': "Áthelyezve ide: {section} ({count})",

@@ -89,6 +89,9 @@ class CoreHost(
     companion object {
         const val TAG = "MindwtrNativeDev"
 
+        @Volatile var stoppedInProcess = false
+            private set
+
         const val SAVE_WARM_SLICE = 500
         const val SAVE_WARM_MAX_MS = 30_000L
 
@@ -1241,6 +1244,7 @@ class CoreHost(
     private fun stopAfterDeadline(method: String, failure: Throwable?): IllegalStateException {
         val reason = "Core host stopped: $method did not end after its deadline"
         stopped = reason
+        stoppedInProcess = true
         Log.w(TAG, "Native Android core host stopped after a deadline releaseCheck=v1.4.0/android-core-expire-stop " +
             "method=$method cause=${failure?.javaClass?.simpleName ?: "drain-timeout"}")
         return IllegalStateException(reason)

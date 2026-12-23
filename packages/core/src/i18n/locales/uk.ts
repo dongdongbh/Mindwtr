@@ -233,6 +233,8 @@ export const ukOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Перегляд',
     'settings.gtdMobile.taskOpenEdit': 'Редагування',
     "common.retry": "Спробувати ще раз",
+    "common.restart": "Перезапустити",
+    "common.appStopped": "Mindwtr перестав відповідати. Перезапустіть Mindwtr, щоб продовжити роботу.",
     "viewSections.moveToSection": "Перемістити до розділу…",
     "viewSections.moved": "Переміщено до {section} ({count})",
     "viewSections.moveFailed": "Не вдалося перемістити завдання в розділ.",

@@ -192,6 +192,8 @@ export const zhHans: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': '预览',
     'settings.gtdMobile.taskOpenEdit': '编辑',
     'common.retry': "重试",
+    'common.restart': "重启",
+    'common.appStopped': "Mindwtr 已停止响应。请重启 Mindwtr 以继续使用。",
 
     'viewSections.moveToSection': "移至分区…",
     'viewSections.moved': "已移至{section}（{count}）",

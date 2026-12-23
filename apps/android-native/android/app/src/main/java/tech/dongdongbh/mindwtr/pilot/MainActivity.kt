@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -240,7 +241,9 @@ class MainActivity : FragmentActivity() {
                                 if (slowStart) CircularProgressIndicator(Modifier.padding(24.dp))
                             } else if (!writable) {
 
-                                Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("boot-failure").padding(24.dp))
+                                val shown = shownFailure(error.orEmpty(), Workspace.hostStopped)
+                                Text(shown.message, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("boot-failure").padding(24.dp))
+                                if (shown.restart) Box(Modifier.padding(horizontal = 24.dp)) { RestartButton() }
                             } else {
                                 val adaptive = rememberAdaptiveWindow()
                                 val railed = adaptive.isExpanded
@@ -424,9 +427,26 @@ fun FailureBannerHost(slot: FailureBannerSlot<FailureBannerContent>) {
     }
 }
 
+internal class ShownFailure(val message: String, val restart: Boolean)
+
+internal fun shownFailure(message: String, hostStopped: Boolean): ShownFailure =
+    if (hostStopped) ShownFailure(Labels.loadedOr("common.appStopped", STOPPED_ENGLISH), restart = true) else ShownFailure(message, restart = false)
+
+internal const val STOPPED_ENGLISH = "Mindwtr stopped responding. Restart Mindwtr to keep working."
+internal const val RESTART_ENGLISH = "Restart"
+
+
+@Composable
+private fun RestartButton() {
+    val context = LocalContext.current
+    RetryButton({ Workspace.restart(context) }, true, "host-restart", Labels.loadedOr("common.restart", RESTART_ENGLISH))
+}
+
+
 @Composable
 private fun FailureBannerCard(message: String, action: @Composable RowScope.() -> Unit) {
     val c = LocalTheme.current.colors
+    val shown = shownFailure(message, Workspace.hostStopped)
 
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -436,15 +456,15 @@ private fun FailureBannerCard(message: String, action: @Composable RowScope.() -
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Lucide.TriangleAlert, null, tint = c.danger, modifier = Modifier.size(20.dp))
-        Text(message, style = rnText(14, 400, 19), color = c.text,
+        Text(shown.message, style = rnText(14, 400, 19), color = c.text,
             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Assertive })
-        action()
+        if (shown.restart) RestartButton() else action()
     }
 }
 
 
 @Composable
-fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null) {
+fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null, label: String = t("common.retry")) {
     val theme = LocalTheme.current
     val c = theme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -453,7 +473,7 @@ fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null) {
     Box(Modifier.fade(if (!enabled) 0.65f else if (pressed) 0.82f else 1f).heightIn(min = 40.dp).clip(shape).background(c.tint)
         .clickable(press, null, enabled = enabled, role = Role.Button, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        Text(t("common.retry"), style = rnText(14, 600), color = theme.onAction)
+        Text(label, style = rnText(14, 600), color = theme.onAction)
     }
 }
 

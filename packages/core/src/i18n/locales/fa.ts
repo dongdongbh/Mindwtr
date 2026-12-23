@@ -202,6 +202,8 @@ export const faOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'پیش‌نمایش',
     'settings.gtdMobile.taskOpenEdit': 'ویرایش',
     'common.retry': "تلاش دوباره",
+    'common.restart': "راه‌اندازی دوباره",
+    'common.appStopped': "Mindwtr دیگر پاسخ نمی‌دهد. برای ادامه، Mindwtr را دوباره راه‌اندازی کنید.",
 
     'viewSections.moveToSection': "انتقال به بخش…",
     'viewSections.moved': "به {section} منتقل شد ({count})",
