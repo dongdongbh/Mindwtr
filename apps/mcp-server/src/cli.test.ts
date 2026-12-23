@@ -198,7 +198,7 @@ test('core logs keep severity and sanitized metadata only after MCP startup', ()
   });
   expect(core[1].message).toContain('token=[redacted]');
   expect(core[2].message).toContain('Bearer [redacted]');
-  expect(core[2].context.error).toContain('password=[redacted]');
+  expect(core[2].context).toEqual({ error: 'Error' });
   expect(child.stderr).not.toContain('Private capture');
   expect(child.stderr).not.toContain('password=secret');
   expect(records.filter((record) => record.context?.releaseCheck === 'v1.3.1/mcp-core-log-stderr')).toHaveLength(1);

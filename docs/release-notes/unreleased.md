@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- MCP: error lines in the server log now hold only the tool name and the error code. Before, they could hold a refused link, a mistyped date command or a task id. The debug request lines show `:id` in place of an id. The assistant still gets the full message.
 - Self-hosted Cloud: a task created as Reference through the REST API or MCP no longer keeps its dates, priority, repeat and Today star, the same as in the apps.
 - MCP: completing or editing a deleted task, project, section, area or person now answers that it was not found and changes nothing. Before, completing a deleted repeating task created its next task again. Restoring a deleted task still works.
 - MCP: asking for available, deferred or blocked tasks now returns only tasks you can still act on. Before, done, archived and reference tasks could appear in these lists.

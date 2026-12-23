@@ -1,8 +1,9 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { spawn } from 'child_process';
-import { readFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer, type Server } from 'http';
 import type { AddressInfo } from 'net';
+import { tmpdir } from 'os';
 import { dirname, join, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -126,7 +127,10 @@ const startFakeCloud = async (): Promise<CloudFixture> => {
 
 type StdioRun = { stdout: string[]; stderr: string; records: Array<Record<string, any>>; toolTexts: string[] };
 
-const runStdioSession = async (args: string[], env: Record<string, string>): Promise<StdioRun> => {
+type ToolCall = { name: string; arguments: Record<string, unknown> };
+const READ_CALLS: ToolCall[] = [{ name: 'mindwtr_list_tasks', arguments: {} }, { name: 'mindwtr_list_areas', arguments: {} }];
+
+const runStdioSession = async (args: string[], env: Record<string, string>, calls = READ_CALLS): Promise<StdioRun> => {
   const child = spawn(process.execPath, [join(packageRoot, 'src/cli.ts'), ...args], {
     cwd: packageRoot,
     env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
@@ -167,8 +171,8 @@ const runStdioSession = async (args: string[], env: Record<string, string>): Pro
   try {
     await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'logging-test', version: '1.0' } });
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
-    for (const name of ['mindwtr_list_tasks', 'mindwtr_list_areas']) {
-      const response = await request('tools/call', { name, arguments: {} });
+    for (const call of calls) {
+      const response = await request('tools/call', call);
       toolTexts.push(String(response.result?.content?.[0]?.text ?? ''));
     }
     child.stdin.end();
@@ -176,7 +180,7 @@ const runStdioSession = async (args: string[], env: Record<string, string>): Pro
   } finally {
     if (child.exitCode === null) child.kill('SIGKILL');
   }
-  const records = stderr.split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, any>);
+  const records = stderr.split('\n').filter((line) => line.startsWith('{')).map((line) => JSON.parse(line) as Record<string, any>);
   return { stdout: stdout.filter(Boolean), stderr, records, toolTexts };
 };
 
@@ -242,6 +246,59 @@ describe('MCP Cloud diagnostics over stdio', () => {
       ]);
       expect(run.records.filter((record) => record.level === 'debug')).toEqual([]);
       expect(run.stderr).not.toContain(OTHER_TOKEN);
+    } finally {
+      cloud.server.close();
+    }
+  }, 30_000);
+});
+
+const FAILING_CALLS: ToolCall[] = [
+  { name: 'mindwtr_add_task', arguments: { title: 'argtitle-one', attachments: [{ title: 'arglinktitle-two', uri: '\\\\arghost-three\\share' }] } },
+  { name: 'mindwtr_add_task', arguments: { quickAdd: 'argquick-four /due:argdate-five' } },
+  { name: 'mindwtr_update_task', arguments: { id: 'argid-six', description: 'argnote-seven' } },
+  { name: 'mindwtr_get_task', arguments: { id: 'argid-eight' } },
+  { name: 'mindwtr_complete_task', arguments: { id: 'argid-nine' } },
+  { name: 'mindwtr_delete_section', arguments: { id: 'argid-ten' } },
+  { name: 'mindwtr_update_project', arguments: { id: 'argid-eleven', title: 'argtitle-twelve' } },
+];
+const FAILING_CALL_VALUES = JSON.stringify(FAILING_CALLS).match(/arg[a-z]+-[a-z]+/g)!;
+
+describe('MCP error logs', () => {
+  const expectNoArguments = (run: StdioRun) => {
+    expect(FAILING_CALL_VALUES).toHaveLength(12);
+    expect(FAILING_CALL_VALUES.filter((value) => run.stderr.includes(value))).toEqual([]);
+    expect(run.toolTexts.map((text) => Object.keys(JSON.parse(text)))).toEqual(FAILING_CALLS.map(() => ['error', 'code']));
+    expect(run.toolTexts[0]).toContain('arghost-three');
+    const failures = run.records.filter((record) => record.message.startsWith('Tool execution failed'));
+    expect(failures.map((record) => [record.message, record.context])).toEqual(FAILING_CALLS.map((call, index) => [
+      `Tool execution failed: ${call.name}`, { code: JSON.parse(run.toolTexts[index]!).code },
+    ]));
+  };
+
+  test('SQLite mode names the tool and the error code, never an argument', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-error-logs-'));
+    try {
+      writeFileSync(join(dir, 'data.json'), JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+      const run = await runStdioSession(['--db', join(dir, 'mindwtr.db'), '--write'], { MINDWTR_MCP_DEBUG: '1' }, FAILING_CALLS);
+      expectNoArguments(run);
+      expect(run.toolTexts[1]).toContain('argdate-five');
+      expect(run.records.map((record) => record.message)).toContain('deleteSection skipped: section not found');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+
+  test('Cloud mode names the tool and the error code, and hides ids in request paths', async () => {
+    const cloud = await startFakeCloud();
+    try {
+      const run = await runStdioSession(
+        ['--cloud-url', `${cloud.url}/v1`, '--cloud-allow-insecure-http=true', '--write'],
+        { MINDWTR_MCP_CLOUD_TOKEN: SYNC_TOKEN, MINDWTR_MCP_DEBUG: '1' },
+        FAILING_CALLS,
+      );
+      expectNoArguments(run);
+      expect(cloud.requests.map((request) => request.path)).toContain('/v1/tasks/argid-nine/complete');
+      expect(run.records.filter((record) => record.message === 'Backend request').map((record) => record.context.path)).toContain('/v1/tasks/:id/complete');
     } finally {
       cloud.server.close();
     }
