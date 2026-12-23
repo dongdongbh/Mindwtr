@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,6 +27,14 @@ class StartOrderTest {
         assertEquals(true, run(StartOrder.ingestFailed(left, StartOrder.Drain.Done)))
         assertEquals(listOf("drain", "sync"), events)
         assertEquals(StartOrder.Drain.Unswept, StartOrder.ingestFailed(left, StartOrder.Drain.Unswept))
+    }
+
+    @Test fun capturesSavedNextToAStuckOneAreOwedToTheUpload() {
+        val owed = mutableListOf<Int>()
+        assertEquals(StartOrder.Ingest(saved = 2, left = 1), StartOrder.ingested(JSONObject().put("ingested", 2).put("left", 1), owed::add))
+        assertEquals(StartOrder.Ingest(saved = 0, left = 1), StartOrder.ingested(JSONObject().put("ingested", 0).put("left", 1), owed::add))
+        assertEquals(StartOrder.Ingest(saved = 1, left = 0), StartOrder.ingested(JSONObject().put("ingested", 1).put("left", 0), owed::add))
+        assertEquals(listOf(2, 0, 1), owed)
     }
 
     @Test fun anOwedOrUnreadyIngestStillHoldsTheRestBack() {

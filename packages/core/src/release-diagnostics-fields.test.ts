@@ -254,7 +254,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'goal', 'beside',
 
-    'editor', 'capture', 'processing',
+    'editor', 'capture', 'processing', 'ingested',
 
     'store', 'fallback',
 

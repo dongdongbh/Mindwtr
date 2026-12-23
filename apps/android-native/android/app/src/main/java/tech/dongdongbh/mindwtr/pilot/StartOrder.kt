@@ -1,5 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONObject
+
 
 internal object StartOrder {
 
@@ -21,6 +23,12 @@ internal object StartOrder {
         exists -> null
         else -> true
     }
+
+    data class Ingest(val saved: Int, val left: Int)
+
+
+    fun ingested(reply: JSONObject, oweUpload: (Int) -> Unit): Ingest = Ingest(reply.optInt("ingested"), reply.optInt("left")).also { oweUpload(it.saved) }
+
 
     fun ingestFailed(message: String, drained: Drain): Drain =
         if (message.startsWith("ACTION_FAILED")) drained else Drain.Failed(message)

@@ -7635,7 +7635,7 @@ globalThis.MindwtrHost = {
     },
     ingest(requestId: string): string {
         return submit(async () => taskResult('ingest', await contract.ingestPendingCaptures({ requestId, queue: pendingCaptureQueue, lastApplied: lastAppliedRecord,
-            onTextCaptureSaved: enrichAndroidCaptureTitle })));
+            onTextCaptureSaved: enrichAndroidCaptureTitle, reportLeft: globalThis.__mindwtrHostPlatform !== 'ios' })));
     },
 
 

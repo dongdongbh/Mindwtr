@@ -247,6 +247,29 @@ describe('ingestPendingCaptures', () => {
         expect(queue.stored.size).toBe(0);
     });
 
+    it('tells a host that asks how many captures were saved while one stays queued', async () => {
+        const host = await openScreenHost({ data: {}, record: {}, log: [] });
+        const queue = fakeQueue({
+            [`${CAPTURE_ID}.json`]: { kind: 'text', id: CAPTURE_ID, title: 'Buy milk', source: 'android-quick-capture' },
+            'stuck.json': {},
+        });
+        const read = queue.port.read;
+        queue.port.read = async (name) => { if (name === 'stuck.json') throw new Error('unreadable'); return read(name); };
+        const input = { queue: queue.port, lastApplied: record() };
+
+        expect(value(await host.ingestPendingCaptures({ ...input, requestId: requestId(), reportLeft: true }))).toEqual({ ingested: 1, left: 1 });
+        expect(useTaskStore.getState()._allTasks.filter((entry) => entry.id === CAPTURE_ID)).toHaveLength(1);
+        expect([...queue.stored.keys()]).toEqual(['stuck.json']);
+        expect(value(await host.ingestPendingCaptures({ ...input, requestId: requestId(), reportLeft: true }))).toEqual({ ingested: 0, left: 1 });
+        expect(await host.ingestPendingCaptures({ ...input, requestId: requestId() }))
+            .toEqual({ ok: false, error: { code: 'ACTION_FAILED', message: '1 queued item(s) left for a later drain' } });
+        queue.port.read = read;
+        queue.stored.clear();
+        expect(value(await host.ingestPendingCaptures({ ...input, requestId: requestId() }))).toEqual({ ingested: 0 });
+        expect(await host.ingestPendingCaptures({ ...input, requestId: requestId(), reportLeft: 'yes' as never }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('never lets a later item\'s throw hide an earlier item that landed unfinished', async () => {
         const host = await openScreenHost({ data: { tasks: [task('open')] }, record: {}, log: [] });
 

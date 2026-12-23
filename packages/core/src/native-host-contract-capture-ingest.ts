@@ -85,13 +85,15 @@ export function createCaptureIngestMethods(deps: CaptureIngestDeps) {
             audio?: PendingCaptureAudioPort;
             settleWatchChecklist?: PendingCaptureDrainDeps['settleWatchChecklist'];
             onTextCaptureSaved?: PendingCaptureDrainDeps['onTextCaptureSaved'];
-        }): Promise<NativeHostResult<{ ingested: number }>> {
+            reportLeft?: boolean;
+        }): Promise<NativeHostResult<{ ingested: number; left?: number }>> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             if (!isObjectRecord(input) || typeof input.requestId !== 'string' || !deps.requestIdPattern.test(input.requestId)
                 || !isQueuePort(input.queue) || !isRecordPort(input.lastApplied)
                 || (input.audio !== undefined && !isAudioPort(input.audio))
                 || (input.settleWatchChecklist !== undefined && typeof input.settleWatchChecklist !== 'function')
+                || (input.reportLeft !== undefined && typeof input.reportLeft !== 'boolean')
                 || (input.onTextCaptureSaved !== undefined && typeof input.onTextCaptureSaved !== 'function')) {
                 return fail('INVALID_INPUT', 'A request UUID, a queue with list, read and delete, and a lastApplied record with read and write are required');
             }
@@ -135,6 +137,7 @@ export function createCaptureIngestMethods(deps: CaptureIngestDeps) {
 
             if (unfinished.owed > 0) return fail('SAVE_FAILED', `${unfinished.owed} queued item(s) stored but not yet saved, recorded or removed`);
             if (thrown !== undefined) return fail('ACTION_FAILED', thrown instanceof Error ? thrown.message : String(thrown));
+            if (input.reportLeft) return { ok: true, value: { ingested, left: unfinished.queued } };
             if (unfinished.queued > 0) return fail('ACTION_FAILED', `${unfinished.queued} queued item(s) left for a later drain`);
             return { ok: true, value: { ingested } };
         },
