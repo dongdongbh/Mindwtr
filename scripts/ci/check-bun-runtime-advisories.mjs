@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const parseVersion = (value) => {
-    const match = String(value).trim().match(/^v?(\d+)\.(\d+)\.(\d+)/);
+    const match = String(value).trim().match(/^v?(\d+)\.(\d+)\.(\d+)$/);
     return match ? match.slice(1, 4).map(Number) : null;
 };
 
@@ -13,46 +13,91 @@ const compareVersions = (left, right) => {
     return 0;
 };
 
-const satisfiesRange = (version, range) => {
-    const clauses = String(range).split(',').map((clause) => clause.trim()).filter(Boolean);
-    if (clauses.length === 0) return null;
-    for (const clause of clauses) {
-        const match = clause.match(/^(<=|>=|<|>|=)?\s*(.+)$/);
-        const bound = match && parseVersion(match[2]);
-        if (!bound) return null;
-        const order = compareVersions(version, bound);
-        const operator = match[1] ?? '=';
-        const holds = operator === '<' ? order < 0
-            : operator === '<=' ? order <= 0
-                : operator === '>' ? order > 0
-                    : operator === '>=' ? order >= 0
-                        : order === 0;
-        if (!holds) return false;
+const COMPARISONS = {
+    '<': (order) => order < 0,
+    '<=': (order) => order <= 0,
+    '>': (order) => order > 0,
+    '>=': (order) => order >= 0,
+    '=': (order) => order === 0,
+};
+
+const COMPARATOR = /\s*(<=|>=|<|>|=)?\s*(v?\d+\.\d+\.\d+)(?=[\s,<>=]|$)\s*,?/y;
+
+const parseComparators = (text) => {
+    const comparators = [];
+    COMPARATOR.lastIndex = 0;
+    while (COMPARATOR.lastIndex < text.length) {
+        const match = COMPARATOR.exec(text);
+        if (!match) return null;
+        comparators.push({ operator: match[1] ?? '=', bound: parseVersion(match[2]) });
     }
-    return true;
+    return comparators;
+};
+
+const parseRange = (range) => {
+    const alternatives = [];
+    for (const part of range.split('||')) {
+        const comparators = parseComparators(part.trim());
+        if (!comparators?.length) return null;
+        if (comparators.every(({ operator }) => operator === '=')) {
+            alternatives.push(...comparators.map((comparator) => [comparator]));
+            continue;
+        }
+        const count = (direction) => comparators.filter(({ operator }) => operator.startsWith(direction)).length;
+        if (count('=') > 0 || count('<') > 1 || count('>') > 1) return null;
+        alternatives.push(comparators);
+    }
+    return alternatives;
+};
+
+const parsePatchedVersions = (text) => {
+    const versions = text.split(/,|\|\|/).map((entry) => parseVersion(entry.trim().replace(/^>?=\s*/, '')));
+    return versions.every(Boolean) ? versions : null;
+};
+
+const isBelowFix = (pinned, patchedVersions) => {
+    const sameBranch = patchedVersions.filter(([major, minor]) => major === pinned[0] && minor === pinned[1]);
+    const fixes = sameBranch.length > 0 ? sameBranch : patchedVersions;
+    const requiredFix = fixes.reduce((highest, version) => (compareVersions(version, highest) > 0 ? version : highest));
+    return compareVersions(pinned, requiredFix) < 0;
+};
+
+const assessVulnerability = (pinned, { vulnerable_version_range: rangeText, patched_versions: patchedText }) => {
+    const range = rangeText?.trim();
+    const patched = patchedText?.trim();
+    if (range) {
+        const alternatives = parseRange(range);
+        if (!alternatives) return { unreadable: range };
+        return { affected: alternatives.some((comparators) => comparators
+            .every(({ operator, bound }) => COMPARISONS[operator](compareVersions(pinned, bound)))) };
+    }
+    if (!patched) return { unreadable: 'no versions given' };
+    const patchedVersions = parsePatchedVersions(patched);
+    return patchedVersions ? { affected: isBelowFix(pinned, patchedVersions) } : { unreadable: patched };
 };
 
 export function findUnpatchedBunAdvisories(pinnedVersion, advisories) {
     const pinned = parseVersion(pinnedVersion);
     if (!pinned) throw new Error(`Unreadable pinned Bun version: ${pinnedVersion}`);
-    const unpatched = [];
+    const reported = [];
     for (const advisory of advisories) {
         if (advisory.withdrawn_at) continue;
-        for (const vulnerability of advisory.vulnerabilities ?? []) {
-            const inRange = vulnerability.vulnerable_version_range
-                ? satisfiesRange(pinned, vulnerability.vulnerable_version_range)
-                : null;
-            const patched = parseVersion(vulnerability.patched_versions ?? '');
-            const affected = inRange ?? (patched ? compareVersions(pinned, patched) < 0 : false);
-            if (affected) {
-                unpatched.push({ id: advisory.ghsa_id, severity: advisory.severity, summary: advisory.summary,
-                    patched: vulnerability.patched_versions ?? null });
-                break;
-            }
-        }
+        const vulnerabilities = advisory.vulnerabilities?.length ? advisory.vulnerabilities : [{}];
+        const assessments = vulnerabilities.map((vulnerability) => ({
+            patched: vulnerability.patched_versions ?? null,
+            ...assessVulnerability(pinned, vulnerability),
+        }));
+        const finding = assessments.find(({ affected }) => affected) ?? assessments.find(({ unreadable }) => unreadable);
+        if (!finding) continue;
+        reported.push({ id: advisory.ghsa_id, severity: advisory.severity, summary: advisory.summary,
+            patched: finding.patched, ...(finding.unreadable ? { unreadable: finding.unreadable } : {}) });
     }
-    return unpatched;
+    return reported;
 }
+
+export const describeAdvisory = (pinned) => ({ id, severity, summary, patched, unreadable }) => (unreadable
+    ? `${id} (${severity}) has version text this check cannot read ("${unreadable}"); compare it with Bun ${pinned} by hand and teach the check this form: ${summary}`
+    : `${id} (${severity}) affects Bun ${pinned}; fixed in ${patched}: ${summary}`);
 
 async function main() {
     const pinned = readFileSync('.bun-version', 'utf8').trim();
@@ -65,10 +110,10 @@ async function main() {
         console.log(`Bun ${pinned} has every published security fix.`);
         return;
     }
-    for (const advisory of unpatched) {
-        console.error(`${advisory.id} (${advisory.severity}) affects Bun ${pinned}; fixed in ${advisory.patched}: ${advisory.summary}`);
+    unpatched.map(describeAdvisory(pinned)).forEach((line) => console.error(line));
+    if (unpatched.some(({ unreadable }) => !unreadable)) {
+        console.error('Raise .bun-version and the oven/bun Docker base digests together.');
     }
-    console.error('Raise .bun-version and the oven/bun Docker base digests together.');
     process.exitCode = 1;
 }
 
