@@ -253,6 +253,10 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.later',
         'settings.taskEditorPresentationModal',
         'starter.focus.check1',
+        'nav.review',
+        'tab.review',
+        'review.title',
+        'settings.feedbackWhereReview',
     ],
     ko: [
 

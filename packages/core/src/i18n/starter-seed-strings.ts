@@ -856,11 +856,11 @@ export const STARTER_SEED_STRINGS: Record<Language, Record<string, string>> = {
         "starter.sync.check3": "Voer Verbinding testen uit als dat beschikbaar is, en daarna Nu synchroniseren",
         "starter.sync.desc": "Kies één synchronisatiemethode als je wilt dat desktop en mobiel gegevens delen.",
         "starter.sync.title": "Stel synchronisatie tussen je apparaten in",
-        "starter.weeklyReview.check1": "Open Nalezen",
+        "starter.weeklyReview.check1": "Ga naar Review",
         "starter.weeklyReview.check2": "Maak je Inbox leeg",
         "starter.weeklyReview.check3": "Kies de volgende paar taken en laat de rest wachten",
         "starter.weeklyReview.desc": "Bekijk het project Reparaties in huis en kies het volgende item dat je kunt uitvoeren. Laten rijpen is voor een idee dat je opnieuw wilt overwegen: het blijft in Ooit/Misschien met een evaluatiedatum en komt op die datum terug in Process Inbox als Terug om te verduidelijken. Het wordt niet automatisch een volgende actie. Kijk in Ooit/Misschien of zoek voordat je hetzelfde idee opnieuw vastlegt.",
-        "starter.weeklyReview.title": "Doe je eerste wekelijkse terugblik",
+        "starter.weeklyReview.title": "Doe je eerste wekelijkse review",
     },
     "fa": {
         "starter.focus.check1": "تمرکز را باز کنید",
