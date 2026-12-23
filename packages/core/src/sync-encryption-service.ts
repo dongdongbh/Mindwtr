@@ -883,7 +883,7 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
                 else encrypted = true;
             };
             if (options.full) {
-                for (const entry of entries) if (entry.kind === 'document') note((await port.read(entry.name)).bytes);
+                for (const entry of entries) if (entry.kind === 'document' && !entry.leftover) note((await port.read(entry.name)).bytes);
             }
             const picked = options.full ? attachments : Array.from(new Set([attachments[0], attachments[attachments.length - 1]]))
                 .filter((name): name is string => Boolean(name));

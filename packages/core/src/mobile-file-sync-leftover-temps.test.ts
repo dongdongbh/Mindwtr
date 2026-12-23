@@ -1,0 +1,428 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { consoleLogger, setLogger, type LogPayload } from './logger';
+import { createMobileFileSync, type MobileFileSyncFullHost } from './mobile-file-sync';
+import { defaultSyncCryptoPrimitives, decryptSyncArtifact, deriveSyncKeyMaterial, encryptSyncArtifact, inspectSyncArtifact } from './sync-crypto';
+import { toRemoteSyncDocument } from './sync-document';
+import { createSyncEncryptionStateStore, readSyncLocationScope } from './sync-encryption-local-state';
+import { createSyncEncryptionService } from './sync-encryption-service';
+import { SYNC_BACKEND_KEY, SYNC_PATH_KEY } from './sync-storage-keys';
+import {
+    runChangeSyncEncryptionPassphraseOverRemote,
+    runDisableSyncEncryptionOverRemote,
+    runEnableSyncEncryptionOverRemote,
+    runProvideSyncEncryptionPassphraseOverRemote,
+    runUpgradeSyncEncryptionOverRemote,
+    syncEncryptedArtifactName,
+    syncPlaintextArtifactName,
+    type SyncEncryptionLocalState,
+} from './sync-encryption';
+import type { AppData } from './types';
+
+const PATH_DIR = 'file:///data/user/0/app/files/sync';
+const SAF_ROOT = 'content://com.android.externalstorage.documents/tree/primary%3Async/document/primary%3Async';
+const CHEAP_KDF = { mKib: 8, t: 1, p: 1 };
+const PASSPHRASE = 'correct horse';
+const OTHER_PASSPHRASE = 'battery staple';
+const STALE = 'data.json.tmp.stale-1700000000000';
+const SEALED_STALE = 'data.json.enc.tmp.stale-1700000000000';
+const LEGACY_STALE = 'mindwtr-sync.json.tmp.stale-1700000000001';
+const SEALED_LEGACY_STALE = 'mindwtr-sync.json.enc.tmp.stale-1700000000001';
+const LEFTOVER_TEXT = '{"tasks":[{"id":"leftover","title":"SECRET-TITLE"}]';
+const data: AppData = { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+const DOCUMENT_TEXT = JSON.stringify(toRemoteSyncDocument(data));
+
+const encode = (text: string) => new TextEncoder().encode(text);
+const decode = (bytes: Uint8Array | undefined) => new TextDecoder().decode(bytes);
+
+type Folder = {
+    syncFileUri: string;
+    host: Partial<MobileFileSyncFullHost>;
+    put: (name: string, bytes: Uint8Array) => void;
+    get: (name: string) => Uint8Array | undefined;
+    names: () => string[];
+    refuseCreate: (name: string) => void;
+    refuseRead: (name: string) => void;
+};
+
+const openSafFolder = (): Folder => {
+    const documents = new Map<string, { name: string; bytes: Uint8Array }>();
+    const refused = new Set<string>();
+    const unreadable = new Set<string>();
+    let sequence = 0;
+    const add = (name: string, bytes: Uint8Array) => {
+        sequence += 1;
+        const uri = `${SAF_ROOT}%2F${encodeURIComponent(name)}~${sequence}`;
+        documents.set(uri, { name, bytes });
+        return uri;
+    };
+    const row = (uri: string) => ({ uri, name: documents.get(uri)!.name, size: documents.get(uri)!.bytes.length });
+    const taken = (name: string) => [...documents.values()].some((document) => document.name === name);
+    return {
+        syncFileUri: `${SAF_ROOT}%2Fdata.json`,
+        host: { saf: {
+            listChildren: async () => [...documents.keys()].map(row),
+            stat: async (uri: string) => (documents.has(uri) ? row(uri) : null),
+            readBytes: async (uri: string) => {
+                if (unreadable.has(documents.get(uri)!.name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
+                return { bytes: documents.get(uri)!.bytes, lengthVerified: true };
+            },
+            writeBytes: async (uri: string, bytes: Uint8Array) => { documents.get(uri)!.bytes = bytes; },
+            writeText: async () => undefined,
+            createFile: async (_directory: string, name: string) => {
+                if (refused.has(name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
+                let shown = name;
+                for (let count = 1; taken(shown); count += 1) shown = `${name} (${count})`;
+                return add(shown, new Uint8Array(0));
+            },
+            delete: async (uri: string) => { documents.delete(uri); },
+            rename: async (uri: string, name: string) => {
+                const { bytes } = documents.get(uri)!;
+                documents.delete(uri);
+                return { uri: add(name, bytes), name };
+            },
+        } as unknown as MobileFileSyncFullHost['saf'] },
+        put: (name, bytes) => { add(name, bytes); },
+        get: (name) => [...documents.values()].find((document) => document.name === name)?.bytes,
+        names: () => [...documents.values()].map((document) => document.name).sort(),
+        refuseCreate: (name) => { refused.add(name); },
+        refuseRead: (name) => { unreadable.add(name); },
+    };
+};
+
+const openPathFolder = (): Folder => {
+    const files = new Map<string, Uint8Array>();
+    const refused = new Set<string>();
+    const unreadable = new Set<string>();
+    const uriOf = (name: string) => `${PATH_DIR}/${name}`;
+    return {
+        syncFileUri: uriOf('data.json'),
+        host: { path: {
+            exists: (uri: string) => files.has(uri),
+            info: async (uri: string) => ({ exists: files.has(uri), size: files.get(uri)?.length }),
+            list: async () => [...files.keys()].map((uri) => uri.slice(PATH_DIR.length + 1)),
+            readBytes: async (uri: string) => {
+                if (unreadable.has(uri)) throw new Error('EACCES');
+                return files.get(uri) ?? null;
+            },
+            readText: async (uri: string) => (files.has(uri) ? decode(files.get(uri)) : null),
+            writeBytes: async (uri: string, bytes: Uint8Array) => { files.set(uri, bytes); },
+            createExclusive: async (uri: string) => {
+                if (refused.has(uri)) throw new Error('EACCES');
+                if (files.has(uri)) return 'exists' as const;
+                files.set(uri, new Uint8Array(0));
+                return 'created' as const;
+            },
+            writeCreated: (uri: string, bytes: Uint8Array) => { files.set(uri, bytes); },
+            delete: async (uri: string) => { files.delete(uri); },
+            rename: (uri: string, name: string) => {
+                if (files.has(uriOf(name))) throw new Error('EEXIST');
+                files.set(uriOf(name), files.get(uri)!);
+                files.delete(uri);
+                return uriOf(name);
+            },
+        } as unknown as MobileFileSyncFullHost['path'] },
+        put: (name, bytes) => { files.set(uriOf(name), bytes); },
+        get: (name) => files.get(uriOf(name)),
+        names: () => [...files.keys()].map((uri) => uri.slice(PATH_DIR.length + 1)).sort(),
+        refuseCreate: (name) => { refused.add(uriOf(name)); },
+        refuseRead: (name) => { unreadable.add(uriOf(name)); },
+    };
+};
+
+const sealWith = async (passphrase: string, text: string, saltByte = 7): Promise<Uint8Array> => {
+    const material = await materialOf(passphrase, saltByte);
+    return encryptSyncArtifact(encode(text), material, defaultSyncCryptoPrimitives, { kind: 'document' });
+};
+
+const materialOf = (passphrase: string, saltByte = 7) =>
+    deriveSyncKeyMaterial(passphrase, new Uint8Array(16).fill(saltByte), CHEAP_KDF);
+
+const openWith = async (passphrase: string, bytes: Uint8Array | undefined): Promise<string> => {
+    const inspected = inspectSyncArtifact(bytes!);
+    if (inspected.kind !== 'encrypted') throw new Error('Expected an encrypted file');
+    const material = await deriveSyncKeyMaterial(passphrase, inspected.salt, inspected.params);
+    return decode(await decryptSyncArtifact(bytes!, material.key, defaultSyncCryptoPrimitives, { kind: 'document' }));
+};
+
+const openDevice = (folder: Folder, initial: { key?: Uint8Array; state?: SyncEncryptionLocalState } = {}) => {
+    let key = initial.key ?? null;
+    let state = initial.state ?? null;
+    const lines: LogPayload[] = [];
+    setLogger((line) => { lines.push(line); });
+    const keyCache = {
+        getKey: async () => key, setKey: async (next: Uint8Array) => { key = next; }, clearKey: async () => { key = null; },
+    };
+    const localState = { read: () => state, write: (next: SyncEncryptionLocalState | null) => { state = next; } };
+    const fileSync = createMobileFileSync({
+        os: () => 'android', saf: null, path: null,
+        bookmarks: { supported: () => false, readText: async () => null },
+        log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+        encryption: { localState: {}, flush: async () => undefined, logEvent: () => undefined },
+        crypto: defaultSyncCryptoPrimitives,
+        ...folder.host,
+    } as unknown as MobileFileSyncFullHost);
+    const remote = async () => (await fileSync.createFileSyncEncryptionRemotePort(folder.syncFileUri))!;
+    return {
+        fileSync,
+        state: () => state,
+        leftoverLines: () => lines.filter((line) => line.context?.releaseCheck === 'v1.4.1/mobile-seals-leftover-temp')
+            .map((line) => line.context),
+        enable: async () => runEnableSyncEncryptionOverRemote(PASSPHRASE, await remote(), keyCache, localState,
+            undefined, defaultSyncCryptoPrimitives, CHEAP_KDF),
+        disable: async () => runDisableSyncEncryptionOverRemote(await remote(), keyCache, localState),
+        changePassphrase: async () => runChangeSyncEncryptionPassphraseOverRemote(PASSPHRASE, OTHER_PASSPHRASE, await remote(),
+            keyCache, localState, undefined, defaultSyncCryptoPrimitives, CHEAP_KDF),
+        join: async () => runProvideSyncEncryptionPassphraseOverRemote(PASSPHRASE, 'data.json', await remote(), keyCache, localState),
+        upgrade: async () => runUpgradeSyncEncryptionOverRemote(PASSPHRASE, async () => data, await remote(), keyCache, localState),
+    };
+};
+
+const openService = (folder: Folder) => {
+    const values = new Map<string, string>([[SYNC_BACKEND_KEY, 'file'], [SYNC_PATH_KEY, folder.syncFileUri]]);
+    const secrets = new Map<string, string>();
+    const storage = {
+        getItem: async (name: string) => values.get(name) ?? null,
+        setItem: async (name: string, value: string) => { values.set(name, value); },
+        removeItem: async (name: string) => { values.delete(name); },
+    };
+    const state = createSyncEncryptionStateStore({
+        storage,
+        secureConfig: {
+            getSecureConfigValue: async (name) => secrets.get(name) ?? null,
+            setSecureConfigValue: async (name, value) => { secrets.set(name, value); },
+            deleteSecureConfigValue: async (name) => { secrets.delete(name); },
+        },
+        readActiveScope: () => readSyncLocationScope(storage),
+        log: { info: () => undefined, warn: () => undefined },
+    });
+    const { fileSync } = openDevice(folder);
+    return createSyncEncryptionService<{ id: string }>({
+        storage,
+        state,
+        crypto: defaultSyncCryptoPrimitives,
+        fetch: vi.fn() as unknown as typeof fetch,
+        parseWebdavXml: () => { throw new Error('unused'); },
+        loadWebDavConfig: async () => null,
+        webDavRequestOptions: () => ({}),
+        getDropboxClientId: async () => '',
+        runDropboxAuthorized: (_clientId, operation) => operation('unused'),
+        fileSync: {
+            acquireLease: async (id: string) => ({ id }),
+            openRemotePort: (uri: string) => fileSync.createFileSyncEncryptionRemotePort(uri),
+            revalidateLease: async () => undefined,
+            releaseLease: async () => undefined,
+            isLeaseIdentityLostError: () => false,
+        },
+    });
+};
+
+const expectNothingReadable = (folder: Folder) => {
+    for (const name of folder.names()) expect(decode(folder.get(name)), name).not.toContain('SECRET-TITLE');
+};
+
+afterEach(() => setLogger(consoleLogger));
+
+describe.each([['Android folder access', openSafFolder], ['a plain path', openPathFolder]] as const)(
+    'leftover sync temp files a desktop moved aside, over %s', (_label, openFolder) => {
+        it('encrypts each one when encryption is turned on, and logs only counts', async () => {
+            const folder = openFolder();
+            folder.put('data.json', encode(DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            folder.put(LEGACY_STALE, encode(LEFTOVER_TEXT));
+            const device = openDevice(folder);
+
+            await device.enable();
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, SEALED_LEGACY_STALE].sort());
+            expectNothingReadable(folder);
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_LEGACY_STALE))).toBe(LEFTOVER_TEXT);
+            expect(device.state()?.state).toBe('enabled');
+            expect(device.leftoverLines()).toEqual([
+                { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'enable', sealed: 2, failed: 0 },
+            ]);
+        });
+
+        it('keeps a leftover it cannot open byte for byte, and still encrypts a readable one whose name is taken', async () => {
+            const folder = openFolder();
+            const foreign = await sealWith(OTHER_PASSPHRASE, 'other device');
+            folder.put('data.json', encode(DOCUMENT_TEXT));
+            folder.put(SEALED_STALE, foreign);
+            folder.put('data.json.enc.tmp.stale-2', encode('cut off'));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            const device = openDevice(folder);
+
+            await device.enable();
+
+            expect(folder.get(SEALED_STALE)).toEqual(foreign);
+            expect(decode(folder.get('data.json.enc.tmp.stale-2'))).toBe('cut off');
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, `${SEALED_STALE}-2`, 'data.json.enc.tmp.stale-2'].sort());
+            expect(await openWith(PASSPHRASE, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+        });
+
+        it('finishes an interrupted run that had written the encrypted copy but not removed the readable one', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(SEALED_STALE, await sealWith(PASSPHRASE, LEFTOVER_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            await openDevice(folder).enable();
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+        });
+
+        it('changes the passphrase of a sealed one, encrypts a readable one, and keeps one it cannot open', async () => {
+            const folder = openFolder();
+            folder.put('data.json', encode(DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            const device = openDevice(folder);
+            await device.enable();
+            const foreign = await sealWith('third phrase', 'other device');
+            folder.put('data.json.enc.tmp.stale-3', foreign);
+            folder.put('data.json.tmp.stale-4', encode(LEFTOVER_TEXT));
+
+            await device.changePassphrase();
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, 'data.json.enc.tmp.stale-3', 'data.json.enc.tmp.stale-4'].sort());
+            expectNothingReadable(folder);
+            for (const name of [SEALED_STALE, 'data.json.enc.tmp.stale-4']) {
+                expect(await openWith(OTHER_PASSPHRASE, folder.get(name))).toBe(LEFTOVER_TEXT);
+            }
+            expect(folder.get('data.json.enc.tmp.stale-3')).toEqual(foreign);
+        });
+
+        it('opens a sealed one again when encryption is turned off, and keeps one it cannot open', async () => {
+            const folder = openFolder();
+            const foreign = await sealWith('third phrase', 'other device');
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(SEALED_STALE, await sealWith(PASSPHRASE, LEFTOVER_TEXT));
+            folder.put('data.json.enc.tmp.stale-3', foreign);
+            const device = openDevice(folder, { key: (await materialOf(PASSPHRASE)).key, state: { state: 'enabled' } });
+
+            await device.disable();
+
+            expect(folder.names()).toEqual(['data.json', STALE, 'data.json.enc.tmp.stale-3'].sort());
+            expect(decode(folder.get(STALE))).toBe(LEFTOVER_TEXT);
+            expect(folder.get('data.json.enc.tmp.stale-3')).toEqual(foreign);
+            expect(device.state()).toBeNull();
+        });
+
+        it('encrypts a readable one when a device joins with the passphrase', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            const device = openDevice(folder, { state: { state: 'remote-encrypted-no-key' } });
+
+            expect(await device.join()).toBe('ok');
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+            expect(device.leftoverLines()).toEqual([
+                { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'join', sealed: 1, failed: 0 },
+            ]);
+        });
+
+        it('joins even when a leftover cannot be encrypted, and then keeps the readable file', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            folder.refuseCreate(SEALED_STALE);
+            const device = openDevice(folder, { state: { state: 'remote-encrypted-no-key' } });
+
+            expect(await device.join()).toBe('ok');
+
+            expect(device.state()?.state).toBe('enabled');
+            expect(decode(folder.get(STALE))).toBe(LEFTOVER_TEXT);
+            expect(device.leftoverLines()).toEqual([
+                { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'join', sealed: 0, failed: 1 },
+            ]);
+        });
+
+        it('still reports an upgraded folder as upgraded, and encrypts the readable one', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            const device = openDevice(folder, { state: { state: 'enabled' } });
+
+            expect((await device.upgrade()).outcome).toBe('already-upgraded');
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+        });
+
+        it('refuses to turn encryption on, and changes nothing, when a leftover cannot be read', async () => {
+            const folder = openFolder();
+            folder.put('data.json', encode(DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            folder.refuseRead(STALE);
+            const device = openDevice(folder);
+
+            await expect(device.enable()).rejects.toThrow();
+
+            expect(folder.names()).toEqual(['data.json', STALE].sort());
+            expect(device.state()).toBeNull();
+        });
+
+        it.each([
+            ['off, with a sealed leftover', null, SEALED_STALE],
+            ['on, with a readable leftover', PASSPHRASE, STALE],
+            ['on, with a sealed leftover', PASSPHRASE, SEALED_STALE],
+        ] as const)('reads and writes the library as before when encryption is %s', async (_state, passphrase, leftoverName) => {
+            const folder = openFolder();
+            const material = passphrase ? await materialOf(passphrase) : null;
+            const libraryName = passphrase ? 'data.json.enc' : 'data.json';
+            const leftover = leftoverName === STALE ? encode(LEFTOVER_TEXT) : await sealWith(OTHER_PASSPHRASE, LEFTOVER_TEXT);
+            folder.put(libraryName, passphrase ? await sealWith(passphrase, DOCUMENT_TEXT) : encode(DOCUMENT_TEXT));
+            folder.put(leftoverName, leftover);
+            const state: SyncEncryptionLocalState | undefined = passphrase ? { state: 'enabled' } : undefined;
+            const device = openDevice(folder, { key: material?.key, state });
+
+            const first = await device.fileSync.readSyncFileVersioned(folder.syncFileUri, { material });
+            expect(first.source).toBe('primary');
+            await device.fileSync.writeSyncFile(folder.syncFileUri, { ...data, settings: { weekStart: 'monday' } },
+                { material, expectedFingerprint: first.fingerprint });
+            const second = await device.fileSync.readSyncFileVersioned(folder.syncFileUri, { material });
+
+            expect(second.data.settings.weekStart).toBe('monday');
+            expect(folder.get(leftoverName)).toEqual(leftover);
+            expect(device.state()).toEqual(state ?? null);
+        });
+
+        it('joins through the encryption service with the leftover encrypted', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            const service = openService(folder);
+
+            expect(await service.provideSyncEncryptionPassphrase(PASSPHRASE)).toBe('ok');
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+        });
+
+        it.each([
+            ['plaintext', 'data.json', SEALED_STALE],
+            ['encrypted', 'data.json.enc', STALE],
+        ] as const)('does not make a fully %s folder look partly encrypted', async (found, libraryName, leftoverName) => {
+            const folder = openFolder();
+            folder.put(libraryName, found === 'encrypted' ? await sealWith(PASSPHRASE, DOCUMENT_TEXT) : encode(DOCUMENT_TEXT));
+            folder.put(leftoverName, leftoverName === STALE ? encode(LEFTOVER_TEXT) : await sealWith(OTHER_PASSPHRASE, LEFTOVER_TEXT));
+            expect(await openService(folder).recheckPartlyEncryptedLocation()).toBe(found);
+        });
+
+        it.each([STALE, SEALED_STALE, LEGACY_STALE])('counts %s as an earlier copy, so a missing library is not replaced', async (name) => {
+            const folder = openFolder();
+            folder.put(name, encode(LEFTOVER_TEXT));
+            expect(await openDevice(folder).fileSync.listBlockingRetainedGenerations(folder.syncFileUri)).toEqual([name]);
+        });
+    });
+
+describe('names of leftover sync temp files', () => {
+    it('put the encryption mark before the temp suffix, as the desktop does', () => {
+        for (const [plain, sealed] of [[STALE, SEALED_STALE], [LEGACY_STALE, SEALED_LEGACY_STALE]]) {
+            expect(syncEncryptedArtifactName(plain)).toBe(sealed);
+            expect(syncPlaintextArtifactName(sealed)).toBe(plain);
+        }
+        expect(syncEncryptedArtifactName('https://host/data.json.tmp.stale-1/data.json')).toBe('https://host/data.json.tmp.stale-1/data.json.enc');
+    });
+});

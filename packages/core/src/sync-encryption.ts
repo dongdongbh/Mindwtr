@@ -268,6 +268,8 @@ export type SyncEncryptionRemotePort = {
 
     readHead?(name: string): Promise<Uint8Array | null>;
 
+    listLeftoverDocuments?(): Promise<SyncEncryptionRemoteEntry[]>;
+
 };
 
 export type SyncEncryptionTransitionProgress = { phase: 'attachments' | 'documents'; completed: number; total: number };
@@ -391,11 +393,19 @@ const logEncryptionTransitionLeftovers = (
 };
 
 const KNOWN_ARTIFACT_SUFFIXES = ['.bak', '.tmp', '.previous'];
+const LEFTOVER_TEMP_SUFFIX = /\.tmp\.stale-[^/]*$/;
+
+const isBaseDocumentName = (name: string): boolean =>
+    !LEFTOVER_TEMP_SUFFIX.test(name) && !KNOWN_ARTIFACT_SUFFIXES.some((suffix) => name.endsWith(suffix));
+
+const isBaseEncryptedDocumentName = (name: string): boolean =>
+    !LEFTOVER_TEMP_SUFFIX.test(name) && !KNOWN_ARTIFACT_SUFFIXES.some((suffix) => name.endsWith(`.enc${suffix}`));
 
 
 function splitTrailingSuffixChain(name: string): { stem: string; suffixChain: string } {
-    let stem = name;
-    const peeled: string[] = [];
+    const leftoverSuffix = LEFTOVER_TEMP_SUFFIX.exec(name)?.[0] ?? '';
+    let stem = name.slice(0, name.length - leftoverSuffix.length);
+    const peeled: string[] = leftoverSuffix ? [leftoverSuffix] : [];
     for (;;) {
         const matched = KNOWN_ARTIFACT_SUFFIXES.find((suffix) => stem.endsWith(suffix));
         if (!matched) break;
@@ -506,10 +516,11 @@ const revalidateRemoteInventory = async (
     expected: Map<string, SyncEncryptionRemoteRead>,
     expectedKinds: Map<string, SyncEncryptionRemoteEntryKind>,
     documentPosture: 'encrypted' | 'plaintext',
+    keptAside: ReadonlySet<string>,
 ): Promise<void> => {
     for (const [name, kind] of expectedKinds) {
         const expectedRead = snapshotRemoteRead(expected, name);
-        if (kind !== 'document' || !expectedRead.bytes) continue;
+        if (kind !== 'document' || !expectedRead.bytes || keptAside.has(name)) continue;
         const encryptedName = name.includes('.enc');
         if ((documentPosture === 'encrypted') !== encryptedName) {
             throw new SyncEncryptionRemoteConflictError(
@@ -631,6 +642,99 @@ export function reaffirmRemoteEncryptionNoKey(localState: SyncEncryptionLocalSta
     localState.write(current);
 }
 
+const isEncryptedName = (name: string): boolean => name.includes('.enc');
+
+const contradictsDocumentName = (entry: SyncEncryptionRemoteEntry, bytes: Uint8Array): boolean =>
+    entry.kind === 'document' && (inspectSyncArtifact(bytes).kind === 'encrypted') !== isEncryptedName(entry.name);
+
+const freeLeftoverName = async (
+    snapshot: Map<string, SyncEncryptionRemoteRead>,
+    preferredName: string,
+    holdsSameContent: (bytes: Uint8Array) => Promise<boolean> | boolean,
+): Promise<string> => {
+    for (let copy = 1; ; copy += 1) {
+        const name = copy === 1 ? preferredName : `${preferredName}-${copy}`;
+        const { bytes } = snapshotRemoteRead(snapshot, name);
+        if (!bytes || await holdsSameContent(bytes)) return name;
+    }
+};
+
+const isReadableLeftoverDocument = (
+    entry: SyncEncryptionRemoteEntry,
+    snapshot: Map<string, SyncEncryptionRemoteRead>,
+): boolean => {
+    const { bytes } = snapshotRemoteRead(snapshot, entry.name);
+    return entry.kind === 'document' && entry.leftover === true && !isEncryptedName(entry.name)
+        && bytes !== null && inspectSyncArtifact(bytes).kind === 'plaintext';
+};
+
+const sealLeftoverDocument = async (
+    remote: SyncEncryptionRemotePort,
+    entry: SyncEncryptionRemoteEntry,
+    snapshot: Map<string, SyncEncryptionRemoteRead>,
+    material: SyncKeyMaterial,
+    prims: SyncCryptoPrimitives,
+): Promise<string> => {
+    const source = snapshotRemoteRead(snapshot, entry.name);
+    const sourceVersion = requireExistingRemoteVersion(entry.name, source);
+    const plain = source.bytes!;
+    const holdsSameContent = async (bytes: Uint8Array): Promise<boolean> =>
+        await triesDecryptEntry(bytes, material.key, prims, entry)
+        && bytesEqual(await decryptSyncArtifact(bytes, material.key, prims, entryContext(entry)), plain);
+    const sealedName = await freeLeftoverName(snapshot, syncEncryptedArtifactName(entry.name), holdsSameContent);
+    if (!snapshotRemoteRead(snapshot, sealedName).bytes) {
+        const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
+        snapshot.set(sealedName, await writeVerifiedRemoteBytes(remote, sealedName, sealed, null, async (written) => {
+            if (!(await holdsSameContent(written))) {
+                throw new SyncEncryptionRemoteConflictError(`${sealedName} changed while a leftover file was encrypted`);
+            }
+        }));
+    }
+    await remote.remove(entry.name, sourceVersion);
+    snapshot.set(entry.name, { bytes: null, version: null });
+    return sealedName;
+};
+
+const logSealedLeftoverDocuments = (
+    operation: 'enable' | 'change-passphrase' | 'join' | 'upgrade',
+    counts: { sealed: number; failed: number },
+): void => {
+    if (counts.sealed + counts.failed === 0) return;
+    logInfo('Sync encryption sealed leftover temp files', {
+        scope: 'sync-encryption',
+        category: 'sync',
+        force: true,
+        context: { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation, ...counts },
+    });
+};
+
+const sealLeftoverDocumentsBestEffort = async (
+    operation: 'join' | 'upgrade',
+    remote: SyncEncryptionRemotePort,
+    material: SyncKeyMaterial,
+    prims: SyncCryptoPrimitives,
+): Promise<void> => {
+    const counts = { sealed: 0, failed: 0 };
+    const snapshot = new Map<string, SyncEncryptionRemoteRead>();
+    let entries: SyncEncryptionRemoteEntry[] = [];
+    try {
+        entries = await remote.listLeftoverDocuments?.() ?? [];
+        for (const entry of entries) snapshot.set(entry.name, await remote.read(entry.name));
+    } catch {
+        logSealedLeftoverDocuments(operation, { sealed: 0, failed: Math.max(1, entries.length) });
+        return;
+    }
+    for (const entry of entries.filter((candidate) => isReadableLeftoverDocument(candidate, snapshot))) {
+        try {
+            await sealLeftoverDocument(remote, entry, snapshot, material, prims);
+            counts.sealed += 1;
+        } catch {
+            counts.failed += 1;
+        }
+    }
+    logSealedLeftoverDocuments(operation, counts);
+};
+
 export type EnableRemoteEncryptionResult = { salt: Uint8Array; params: SyncCryptoKdfParams };
 
 
@@ -712,8 +816,6 @@ export async function runEnableSyncEncryptionOverRemote(
     };
 
 
-    const isBaseEncryptedDocument = (name: string) =>
-        !KNOWN_ARTIFACT_SUFFIXES.some((suffix) => name.endsWith(`.enc${suffix}`));
     let baseDocumentMaterial: SyncKeyMaterial | null = null;
     let documentMaterial: SyncKeyMaterial | null = null;
     let attachmentMaterial: SyncKeyMaterial | null = null;
@@ -723,7 +825,7 @@ export async function runEnableSyncEncryptionOverRemote(
         const { bytes } = snapshotRemoteRead(snapshot, entry.name);
         if (!bytes) continue;
         const inspected = inspectSyncArtifact(bytes);
-        if (entry.leftover && (inspected.kind === 'unsupported' || (inspected.kind === 'encrypted'
+        if (entry.leftover && (inspected.kind === 'unsupported' || contradictsDocumentName(entry, bytes) || (inspected.kind === 'encrypted'
             && !(await triesDecryptEntry(bytes, (await recoverMaterialForSalt(inspected.salt, inspected.params)).key, prims, entry))))) {
             keptAside.add(entry.name);
             continue;
@@ -744,7 +846,7 @@ export async function runEnableSyncEncryptionOverRemote(
         if (!attachmentMaterial && entry.kind === 'attachment') attachmentMaterial = candidate;
         if (entry.kind === 'document' && entry.name.includes('.enc')) {
             documentMaterial ??= candidate;
-            if (isBaseEncryptedDocument(entry.name)) baseDocumentMaterial ??= candidate;
+            if (isBaseEncryptedDocumentName(entry.name)) baseDocumentMaterial ??= candidate;
         }
     }
     let material = baseDocumentMaterial ?? documentMaterial ?? attachmentMaterial;
@@ -771,17 +873,17 @@ export async function runEnableSyncEncryptionOverRemote(
         }
     }
 
-    const isBaseDocument = (name: string) => !KNOWN_ARTIFACT_SUFFIXES.some((s) => name.endsWith(s));
     const attachments = entries.filter((e) => e.kind === 'attachment' && !keptAside.has(e.name));
     const encryptedDocuments = entries
-        .filter((entry) => entry.kind === 'document' && entry.name.includes('.enc'))
-        .sort((a, b) => Number(isBaseEncryptedDocument(a.name)) - Number(isBaseEncryptedDocument(b.name)));
+        .filter((entry) => entry.kind === 'document' && isEncryptedName(entry.name) && !keptAside.has(entry.name))
+        .sort((a, b) => Number(isBaseEncryptedDocumentName(a.name)) - Number(isBaseEncryptedDocumentName(b.name)));
+    const leftoverDocuments = entries.filter((entry) => isReadableLeftoverDocument(entry, snapshot));
     const documents = entries
-        .filter((e) => e.kind === 'document' && !e.name.includes('.enc'))
-        .sort((a, b) => Number(isBaseDocument(a.name)) - Number(isBaseDocument(b.name)));
+        .filter((e) => e.kind === 'document' && !isEncryptedName(e.name) && !e.leftover)
+        .sort((a, b) => Number(isBaseDocumentName(a.name)) - Number(isBaseDocumentName(b.name)));
     const expectedKinds = new Map(entries.map((entry) => [entry.name, entry.kind] as const));
 
-    const total = attachments.length + encryptedDocuments.length + documents.length;
+    const total = attachments.length + encryptedDocuments.length + leftoverDocuments.length + documents.length;
     let completed = 0;
     const report = (phase: SyncEncryptionTransitionProgress['phase']) => onProgress?.({ phase, completed, total });
 
@@ -856,6 +958,13 @@ export async function runEnableSyncEncryptionOverRemote(
         completed += 1;
     }
 
+    for (const entry of leftoverDocuments) {
+        report('documents');
+        await ensureTransitionJournal();
+        expectedKinds.set(await sealLeftoverDocument(remote, entry, snapshot, material, prims), 'document');
+        completed += 1;
+    }
+
     for (const entry of documents) {
         report('documents');
         const current = snapshotRemoteRead(snapshot, entry.name);
@@ -895,7 +1004,7 @@ export async function runEnableSyncEncryptionOverRemote(
         completed += 1;
     }
 
-    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted');
+    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted', keptAside);
     await keyCache.setKey(material.key);
     await localState.write({
         state: 'enabled',
@@ -903,6 +1012,7 @@ export async function runEnableSyncEncryptionOverRemote(
         discoveredParams: material.params,
         confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
     });
+    logSealedLeftoverDocuments('enable', { sealed: leftoverDocuments.length, failed: 0 });
     logEncryptionTransitionLeftovers('enable', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size });
     return { salt: material.salt, params: material.params };
 }
@@ -919,11 +1029,10 @@ export async function runDisableSyncEncryptionOverRemote(
     if (!key) throw new Error('sync encryption disable requires a cached key');
 
     const { entries, snapshot } = await captureRemoteEntryVersions(remote);
-    const isBaseEncDocument = (name: string) => !KNOWN_ARTIFACT_SUFFIXES.some((s) => name.endsWith(`.enc${s}`));
     const readableAttachments = entries.filter((e) => e.kind === 'attachment');
     const encDocuments = entries
         .filter((e) => e.kind === 'document' && e.name.includes('.enc'))
-        .sort((a, b) => Number(isBaseEncDocument(a.name)) - Number(isBaseEncDocument(b.name)));
+        .sort((a, b) => Number(isBaseEncryptedDocumentName(a.name)) - Number(isBaseEncryptedDocumentName(b.name)));
     const expectedKinds = new Map(entries.map((entry) => [entry.name, entry.kind] as const));
 
 
@@ -934,7 +1043,7 @@ export async function runDisableSyncEncryptionOverRemote(
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (!current.bytes) continue;
         const inspected = inspectSyncArtifact(current.bytes);
-        if (entry.leftover && (inspected.kind === 'unsupported'
+        if (entry.leftover && (inspected.kind === 'unsupported' || contradictsDocumentName(entry, current.bytes)
             || (inspected.kind === 'encrypted' && !(await triesDecryptEntry(current.bytes, key, prims, entry))))) {
             keptAside.add(entry.name);
             continue;
@@ -954,7 +1063,8 @@ export async function runDisableSyncEncryptionOverRemote(
     }
 
     const attachments = readableAttachments.filter((entry) => !keptAside.has(entry.name));
-    const total = attachments.length + encDocuments.length;
+    const readableDocuments = encDocuments.filter((entry) => !keptAside.has(entry.name));
+    const total = attachments.length + readableDocuments.length;
     let completed = 0;
     const report = (phase: SyncEncryptionTransitionProgress['phase']) => onProgress?.({ phase, completed, total });
 
@@ -989,13 +1099,15 @@ export async function runDisableSyncEncryptionOverRemote(
         completed += 1;
     }
 
-    for (const entry of encDocuments) {
+    for (const entry of readableDocuments) {
         report('documents');
         const current = snapshotRemoteRead(snapshot, entry.name);
         if (current.bytes) {
             const sourceVersion = requireExistingRemoteVersion(entry.name, current);
             const plain = plaintextByName.get(entry.name)!;
-            const plainName = syncPlaintextArtifactName(entry.name);
+            const plainName = entry.leftover
+                ? await freeLeftoverName(snapshot, syncPlaintextArtifactName(entry.name), (bytes) => bytesMatchWithTrailingPadding(bytes, plain))
+                : syncPlaintextArtifactName(entry.name);
             const target = snapshotRemoteRead(snapshot, plainName);
             if (target.bytes) {
                 requireExistingRemoteVersion(plainName, target);
@@ -1019,7 +1131,7 @@ export async function runDisableSyncEncryptionOverRemote(
         completed += 1;
     }
 
-    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'plaintext');
+    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'plaintext', keptAside);
     await localState.write(null);
     await keyCache.clearKey();
     logEncryptionTransitionLeftovers('disable', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size });
@@ -1057,17 +1169,22 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
 
     }
 
-    const isBaseEncDocument = (name: string) => !KNOWN_ARTIFACT_SUFFIXES.some((s) => name.endsWith(`.enc${s}`));
     const { entries, snapshot } = await captureRemoteEntryVersions(remote, nextPassphrase);
     const attachments = entries.filter((e) => e.kind === 'attachment');
     const encDocuments = entries
         .filter((e) => e.kind === 'document' && e.name.includes('.enc'))
-        .sort((a, b) => Number(isBaseEncDocument(a.name)) - Number(isBaseEncDocument(b.name)));
+        .sort((a, b) => Number(isBaseEncryptedDocumentName(a.name)) - Number(isBaseEncryptedDocumentName(b.name)));
     const expectedKinds = new Map(entries.map((entry) => [entry.name, entry.kind] as const));
 
 
+    const leftoverDocuments = entries.filter((entry) => isReadableLeftoverDocument(entry, snapshot));
+    const keptAside = new Set<string>();
     for (const entry of entries) {
-        if (entry.kind !== 'document' || entry.name.includes('.enc')) continue;
+        if (entry.kind !== 'document' || isEncryptedName(entry.name)) continue;
+        if (entry.leftover) {
+            if (!leftoverDocuments.includes(entry)) keptAside.add(entry.name);
+            continue;
+        }
         if (snapshotRemoteRead(snapshot, entry.name).bytes) {
             throw new SyncEncryptionRemoteConflictError(
                 `${entry.name} is a plaintext generation; finish its encryption transition before changing the passphrase`,
@@ -1078,7 +1195,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
     const newSalt = prims.randomBytes(16);
     const newMaterial = await deriveSyncKeyMaterial(nextPassphrase, newSalt, kdfParams, prims);
 
-    const total = attachments.length + encDocuments.length;
+    const total = attachments.length + encDocuments.length + leftoverDocuments.length;
     let completed = 0;
     const report = (phase: SyncEncryptionTransitionProgress['phase']) => onProgress?.({ phase, completed, total });
 
@@ -1103,7 +1220,6 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
 
     const rewrapPlan = new Map<string, Uint8Array | null>();
     const openedAsTarget = new Set<string>();
-    let keptAside = 0;
     let rewrappedWithOriginalName = 0;
     for (const entry of [...attachments, ...encDocuments]) {
         const current = snapshotRemoteRead(snapshot, entry.name);
@@ -1121,7 +1237,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         if (inspected.kind !== 'encrypted') {
             if (entry.leftover) {
                 rewrapPlan.set(entry.name, null);
-                keptAside += 1;
+                keptAside.add(entry.name);
                 continue;
             }
             throw new SyncEncryptionTerminalError(
@@ -1131,7 +1247,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         const recoveredMaterial = await recoverMaterialForSalt(inspected.salt, inspected.params);
         if (entry.leftover && !(await triesDecryptEntry(bytes, recoveredMaterial.key, prims, entry))) {
             rewrapPlan.set(entry.name, null);
-            keptAside += 1;
+            keptAside.add(entry.name);
             continue;
         }
         rewrapPlan.set(
@@ -1170,8 +1286,14 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         await rewrap(entry);
         completed += 1;
     }
+    for (const entry of leftoverDocuments) {
+        report('documents');
+        await ensureTransitionJournal();
+        expectedKinds.set(await sealLeftoverDocument(remote, entry, snapshot, newMaterial, prims), 'document');
+        completed += 1;
+    }
 
-    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted');
+    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted', keptAside);
     await keyCache.setKey(newMaterial.key);
     try {
         await localState.write({
@@ -1196,7 +1318,8 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         }
         throw stateError;
     }
-    logEncryptionTransitionLeftovers('change-passphrase', { keptAside, openedAsTarget: openedAsTarget.size, rewrappedWithOriginalName });
+    logSealedLeftoverDocuments('change-passphrase', { sealed: leftoverDocuments.length, failed: 0 });
+    logEncryptionTransitionLeftovers('change-passphrase', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size, rewrappedWithOriginalName });
 }
 
 
@@ -1403,7 +1526,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
             },
         );
     }
-    const entries = await remote.list();
+    const entries = (await remote.list()).filter((entry) => entry.kind !== 'document' || !entry.leftover);
     const snapshot = new Map<string, SyncEncryptionRemoteRead>([['data.json.enc', canonical]]);
     for (const entry of entries) {
         if (entry.name === 'data.json.enc') continue;
@@ -1427,6 +1550,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
         return true;
     };
     if (everyEntryFormat2 && (!resumingUpgrade || await everyEntryOpensWithKey())) {
+        await sealLeftoverDocumentsBestEffort('upgrade', remote, material, prims);
         await keyCache.setKey(material.key);
         await localState.write({
             state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params, confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
@@ -1621,6 +1745,7 @@ export async function runUpgradeSyncEncryptionOverRemote(
         step('documents');
     }
     await assertLocalUnchanged();
+    await sealLeftoverDocumentsBestEffort('upgrade', remote, material, prims);
     await keyCache.setKey(material.key);
     await localState.write({
         state: 'enabled', discoveredSalt: bytesToHex(material.salt), discoveredParams: material.params, confirmedFormatVersion: SYNC_CRYPTO_FORMAT_VERSION,
@@ -1679,6 +1804,7 @@ export async function runProvideSyncEncryptionPassphraseOverRemote(
         }
         if (wrongPassphrase) return 'wrong-passphrase';
 
+        await sealLeftoverDocumentsBestEffort('join', remote, material, prims);
         await keyCache.setKey(material.key);
         await localState.write({
             state: 'enabled',

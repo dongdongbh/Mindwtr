@@ -508,7 +508,14 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
     };
 
 
+    const LEFTOVER_TEMP_NAME = /^(.+?)(?:\.enc)?\.tmp\.stale-(?!.*\.enc)[^/]+$/;
+    const isLeftoverTempName = (name: string): boolean => {
+        const base = LEFTOVER_TEMP_NAME.exec(name)?.[1];
+        return base === SYNC_FILE_NAME || base === LEGACY_SYNC_FILE_NAME;
+    };
+
     const isSyncDocumentName = (name: string): boolean => {
+        if (isLeftoverTempName(name)) return true;
         const base = name.replace(/\.enc(\.bak|\.tmp|\.previous)?$/, '').replace(/\.(bak|tmp|previous)$/, '');
         return base === SYNC_FILE_NAME || base === LEGACY_SYNC_FILE_NAME || isSeedBackupDocumentName(name);
     };
@@ -522,7 +529,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
 
 
     const isRetainedGenerationName = (name: string): boolean => {
-        if (isTransitionScratchName(name)) return true;
+        if (isTransitionScratchName(name) || isLeftoverTempName(name)) return true;
         if (CANONICAL_SYNC_DOCUMENT_NAMES.has(name) || isSeedBackupDocumentName(name)) return false;
 
 
@@ -796,7 +803,12 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             }
             return Array.from(names)
                 .sort((left, right) => left.localeCompare(right))
-                .map((name) => ({ name, kind: 'document' }));
+                .map((name) => ({ name, kind: 'document', ...(isLeftoverTempName(name) ? { leftover: true } : {}) }));
+        };
+
+        const listLeftoverDocuments = async (): Promise<SyncEncryptionRemoteEntry[]> => {
+            await documents.refresh();
+            return documentEntries().filter((entry) => entry.leftover);
         };
 
         const skippedStage = async (
@@ -1002,6 +1014,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
                 return listed;
             },
             captureInventory,
+            listLeftoverDocuments,
             read,
             write: async (name, bytes, expectedVersion) => {
                 const location = locationFor(name);

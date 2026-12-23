@@ -993,6 +993,17 @@ describe('File Sync encryption transition guards kept while cutting its cost', (
             .toEqual([JSON.stringify(data)]);
     });
 
+    it.each(['decorate', 'duplicate', 'return-existing'] as const)(
+        'encrypts a leftover desktop temp file on a provider that answers a taken name with %s', async (create) => {
+            const folder = safFolder({ create });
+            folder.add(folder.root, 'data.json.tmp.stale-1', encodeText('READABLE-LEFTOVER'));
+            const { outcome } = await enableOver(folder);
+            expect(outcome).toBe('ok');
+            const names = folder.named(folder.root).map((doc) => doc.name).sort();
+            expect(names).toEqual(['attachments', 'data.json.enc', 'data.json.enc.tmp.stale-1']);
+            expect([...folder.docs.values()].some((doc) => decodeText(doc.bytes).includes('READABLE-LEFTOVER'))).toBe(false);
+        });
+
     for (const pathIds of [false, true]) {
         it(`refuses to move aside an attachment a peer replaced with a new document, on a provider proved to rename a taken name${pathIds ? ' and naming documents by path' : ''}`, async () => {
             const folder = safFolder({ pathIds });
