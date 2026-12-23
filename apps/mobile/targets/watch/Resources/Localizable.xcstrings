@@ -4,6 +4,12 @@
     "Break" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استراحة"
+          }
+        },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
@@ -38,6 +44,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ब्रेक"
           }
         },
         "hu" : {
@@ -80,6 +92,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перерыв"
           }
         },
         "sv" : {
@@ -3966,6 +3984,12 @@
     "Reset" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إعادة تعيين"
+          }
+        },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
@@ -4000,6 +4024,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réinitialiser"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "रीसेट करें"
           }
         },
         "hu" : {
@@ -4042,6 +4072,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redefinir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сбросить"
           }
         },
         "sv" : {
@@ -5086,6 +5122,12 @@
     "Start" : {
       "extractionState" : "manual",
       "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بدء"
+          }
+        },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
@@ -5120,6 +5162,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Commencer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शुरू करें"
           }
         },
         "hu" : {
@@ -5162,6 +5210,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iniciar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Начать"
           }
         },
         "sv" : {
@@ -6778,6 +6832,12 @@
             "value" : "Focus"
           }
         },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تركيز"
+          }
+        },
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
@@ -6812,6 +6872,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Concentration"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फोकस"
           }
         },
         "hu" : {
@@ -6854,6 +6920,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Foco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фокус"
           }
         },
         "sv" : {

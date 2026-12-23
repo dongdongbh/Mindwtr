@@ -118,7 +118,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'हिन्दी',
         nonLatin: true,
-        translatedKeyFloor: 1464,
+        translatedKeyFloor: 3464,
     },
     ar: {
         loadSync: () => require('./locales/ar') as typeof import('./locales/ar'),
@@ -128,7 +128,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'العربية',
         nonLatin: true,
-        translatedKeyFloor: 1491,
+        translatedKeyFloor: 3464,
     },
     de: {
         loadSync: () => require('./locales/de') as typeof import('./locales/de'),
@@ -148,7 +148,7 @@ export const LOCALES = {
         mode: 'overrides',
         native: 'Русский',
         nonLatin: true,
-        translatedKeyFloor: 1464,
+        translatedKeyFloor: 3464,
     },
     ja: {
         loadSync: () => require('./locales/ja') as typeof import('./locales/ja'),
