@@ -2277,6 +2277,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTapTestSession = false
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
     @ObservationIgnored private var refreshTestBusyHold = false
+    @ObservationIgnored private var saveTestBusyHold = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
@@ -2285,7 +2286,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var heldTapContext: HeldTapContext {
         HeldTapContext(host: host.map(ObjectIdentifier.init), surface: selectedSurface, sheets: [
-            taskPresented, capturePresented, morePresented, areaPickerPresented, inboxSortPresented, inboxGroupPresented,
+            taskCoversList, capturePresented, morePresented, areaPickerPresented, inboxSortPresented, inboxGroupPresented,
             inboxFiltersPresented, contextsSortPresented, contextsFiltersPresented, calendarComposerPresented, mindSweepPresented,
             processInboxPresented, focusOrderPresented, settingsSyncPresented, reviewGuidePresented, taskStatusMenuPresented,
             !focusPanel.isEmpty,
@@ -2315,6 +2316,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var taskHidesList = false
     private(set) var taskPresentationID = 0
     private(set) var taskSettling = false
+    @ObservationIgnored private var requestAfterSettling: (reopeningFirst: Bool, action: SettledAction)?
     @ObservationIgnored private var leavingGuidedFlow = false
     @ObservationIgnored private var taskReopenOwed: (id: String, surface: Surface, moreFields: Bool)?
     @ObservationIgnored private var taskRereadOwed = false
@@ -2350,8 +2352,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func heldForOpenTask(reopeningFirst: Bool = false, _ action: @escaping SettledAction) -> Bool {
+        if taskSettling { requestAfterSettling = (reopeningFirst, action); return true }
         guard taskPresented, !taskCoversList else { return false }
-        if taskSettling { return true }
         endTaskEditing()
         guard !taskRestsBesideList else { return false }
         taskSettling = true
@@ -2360,10 +2362,29 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             let settled = await self.settleOpenTask()
             if settled, reopeningFirst { await self.finishReopeningSettledTask() }
             self.taskSettling = false
+            let next = self.requestAfterSettling
+            self.requestAfterSettling = nil
             if settled { await action(self) }
+            if settled, let next {
+                await self.waitUntilCalm(ContinuousClock.now + NativeHeldTap<HeldTapContext, HeldTapAction>.lifetime)
+                if next.reopeningFirst { await self.finishReopeningSettledTask() }
+                await next.action(self)
+            }
             self.reopenSettledTask()
         }
         return true
+    }
+
+    func saveOpenTask() async {
+        if !taskHidesList, heldForOpenTask({ _ in }) { return }
+        guard taskCoversList || taskHidesList else { return }
+        await saveTask()
+    }
+
+    private func dismissRetriedTask() {
+        let kept = taskPresented && !taskCoversList && !taskHidesList ? (viewedTaskID, selectedSurface, taskMoreFieldsOpen) : nil
+        dismissTask()
+        taskReopenOwed = kept
     }
 
     func navigate(_ action: @escaping SettledAction) {
@@ -8466,6 +8487,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
                     refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
+                    saveTestBusyHold = arguments.contains("--native-save-busy-hold")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
@@ -42858,6 +42880,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var cancellationResult: CoreObject?
         var addedLinkIDs: [String] = []
         defer { finishOperation() }
+        if saveTestBusyHold { try? await Task.sleep(nanoseconds: 2_000_000_000) }
         do {
             try await resolveTaskEditorInputs()
             try requireOwnedSaveClaim()
@@ -47644,7 +47667,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     taskChecklistWriteRequest = nil
                     retryNeeded = false
                     taskError = nil
-                    dismissTask()
+                    dismissRetriedTask()
                     try await readSelectedSurface()
                     return
                 }
@@ -47660,7 +47683,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 taskRecoverySaving = false
                 retryNeeded = false
-                dismissTask()
+                dismissRetriedTask()
                 try await readSelectedSurface()
                 return
             }
@@ -47681,7 +47704,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     try await acceptTaskChecklistReset(result, id: viewedTaskID, session: taskChecklistSession)
                     return
                 }
-                dismissTask()
+                dismissRetriedTask()
                 try await readSelectedSurface()
                 return
             }
@@ -48433,7 +48456,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskChecklistWriteKind = nil
                 taskChecklistWriteRequest = nil
                 taskError = nil
-                dismissTask()
+                dismissRetriedTask()
             }
             if calendarPreferencePending {
                 guard acknowledgment != nil else { throw CocoaError(.coderValueNotFound) }

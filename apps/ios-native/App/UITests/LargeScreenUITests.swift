@@ -40,10 +40,10 @@ extension FoundationUITests {
         XCUIDevice.shared.hinge == nil ? (0, .landscapeLeft) : (.pi, .portrait)
     }
 
-    private func largeApp(_ seed: String, fail: Int = 0) throws -> XCUIApplication {
+    private func largeApp(_ seed: String, fail: Int = 0, extra: [String] = []) throws -> XCUIApplication {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone && XCUIDevice.shared.hinge == nil, "Needs an iPad or a folding phone")
         continueAfterFailure = false
-        let (app, _) = seededApp(seed, arguments: ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        let (app, _) = seededApp(seed, arguments: extra + ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         if fail > 0 { failCommit(app, "draftCommit", count: fail) }
         XCUIDevice.shared.orientation = largeTwoPanes.1
         XCUIDevice.shared.hinge?.angle = largeTwoPanes.0
@@ -548,6 +548,80 @@ extension FoundationUITests {
         XCTAssertGreaterThan(app.windows.firstMatch.frame.width, 1_000)
         XCTAssertEqual(title.value as? String, "Large task 3 typed")
         XCTAssertTrue(app.buttons["task-title-large-3"].isHittable)
+        app.terminate()
+    }
+
+    func testLargeSaveKeepsTheTaskOpenAndTheCloseDialogClosesIt() throws {
+        let app = try largeApp(largeSeed)
+        let title = app.textFields["task-editor-title"], save = app.buttons["task-editor-save"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " saved")
+        largeWait(save)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 20))
+        largeSettled(title, "Large task 1 saved")
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 saved")
+        largeShot("saved-and-open")
+        largeType(app, " twice")
+        app.buttons["task-view-close"].tap()
+        largeWait(app.buttons["task-editor-save-close"].firstMatch)
+        app.buttons["task-editor-save-close"].firstMatch.tap()
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 saved twice")
+        app.terminate()
+    }
+
+    func testLargeTryAgainKeepsTheTaskOpen() throws {
+        let app = try largeApp(largeSeed, fail: 3)
+        let title = app.textFields["task-editor-title"], failure = app.staticTexts["task-view-error"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " kept")
+        app.buttons["task-editor-save"].tap()
+        largeWait(failure, 30)
+        for _ in 1...4 where failure.exists {
+            app.buttons["Try again"].firstMatch.tap()
+            _ = failure.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(failure.exists)
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        largeSettled(title, "Large task 1 kept")
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 kept")
+        app.terminate()
+    }
+
+    func testLargeAScreenChangeDuringASaveRunsAfterTheListAction() throws {
+        let app = try largeApp(largeSeed, extra: ["--native-save-busy-hold"])
+        let title = app.textFields["task-editor-title"], focus = app.buttons["tab-focus"], inbox = app.buttons["tab-inbox"]
+        let row = app.buttons["task-title-large-next"], star = app.buttons["task-focus-large-next"]
+        focus.tap()
+        largeWait(row)
+        row.tap()
+        largeSettled(title, "Large next")
+        let starred = star.label
+        largeType(app, " first")
+        star.tap()
+        inbox.tap()
+        largeWait(app.buttons["task-title-large-1"])
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        focus.tap()
+        largeWait(row)
+        XCTAssertEqual(row.label, "Large next first")
+        XCTAssertNotEqual(star.label, starred)
+        largeShot("action-then-screen")
+        inbox.tap()
+        largeWait(app.buttons["task-title-large-1"])
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " second")
+        app.buttons["task-editor-save"].tap()
+        focus.tap()
+        largeWait(row)
+        largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)
+        inbox.tap()
+        largeWait(app.buttons["task-title-large-1"])
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 second")
         app.terminate()
     }
 }
