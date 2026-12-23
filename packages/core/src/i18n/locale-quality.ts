@@ -372,6 +372,29 @@ export const allowedEnglishMirrorKeysByLocale: Record<string, readonly string[]>
         'settings.emailCaptureFolder',
         'shareCard.styleMinimal',
     ],
+    pt: [
+        'taskEdit.statusLabel',
+        'projects.statusLabel',
+        'taskEdit.repeatReminderMinutesShort',
+        'bulk.organizeStatus',
+        'settings.dropboxStatus',
+        'settings.backup',
+        'settings.speechProviderParakeet',
+    ],
+    pl: [
+        'tab.menu',
+        'taskEdit.statusLabel',
+        'projects.statusLabel',
+        'taskEdit.repeatReminderMinutesShort',
+        'bulk.organizeStatus',
+        'settings.eink',
+        'settings.sepia',
+        'settings.aiModel',
+        'settings.dropboxStatus',
+        'settings.localApiPort',
+        'settings.emailCapturePort',
+        'settings.emailCaptureFolder',
+    ],
 };
 
 const translatableEnglishPattern = /[A-Za-z]{3,}/;
