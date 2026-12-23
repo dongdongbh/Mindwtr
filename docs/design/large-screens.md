@@ -49,7 +49,8 @@ The app measures the window, never the device model or the orientation. "Content
 - **Unsaved edits are never lost.** Before the app opens another task, or runs a list action on the open task, it saves the open draft. If the save is refused, the open task stays with its error and nothing else happens.
 - Close still offers Save, Discard and Cancel, as on a phone.
 - After a list action changes the open task, the detail pane reads it again. If the action removed the task, the pane shows the placeholder.
-- A task the user opens from a link, a widget or a notification follows the same rule.
+- **Going to another screen** (another navigation entry, another project, or Back out of a project) saves the open draft, closes the task, and then goes there. If the save is refused, the app stays on the current screen with the task and its error. Filters, sorting, folding a section, and capture do not close the task.
+- **Links, widgets and notifications** follow the save-first rule while the task sits beside a list. While the task covers the list, today's phone behavior stays: the draft stays open and the incoming item waits.
 
 ## 6. Changing size
 
