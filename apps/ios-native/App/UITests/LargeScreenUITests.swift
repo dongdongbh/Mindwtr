@@ -354,7 +354,7 @@ extension FoundationUITests {
         let title = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'process-inbox-title' AND (elementType == 49 OR elementType == 52)")).firstMatch
         largeWait(title, 30)
         let opened = title.value as? String ?? ""
-        title.tap(); title.typeText(" typed")
+        title.tap(); title.typeText("typed")
         let typed = title.value as? String ?? ""
         XCTAssertNotEqual(typed, opened)
         app.buttons["tab-focus"].tap()

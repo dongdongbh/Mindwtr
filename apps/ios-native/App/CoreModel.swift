@@ -46720,6 +46720,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var processInboxChoiceTextUnsaved: Bool {
         guard !processInboxView.isEmpty, processInboxAfterRequestID == nil else { return false }
         return processInboxInputs.contains { field, text in
+            if field == "assignedTo" { return !processInboxTextUnsaved && text != processInboxSavedText.text(field) }
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
             if field == "nextAction" { return processInboxOfferedNextAction.map { $0 != text } ?? false }
             return field == "delegateWho" || field.hasPrefix("extra-")

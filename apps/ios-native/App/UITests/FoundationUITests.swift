@@ -41906,6 +41906,43 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close project title", note: "")
     }
 
+    func testClosingProcessInboxAsksBeforeATypedAssignedPersonIsLost() throws {
+        continueAfterFailure = false
+        let app = uiApp(); defer { app.terminate() }
+        let task = seedTask("assigned", "Assigned item", ["assignedTo": "Sam"])
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [task], settings: ["gtd": ["taskEditor": ["hidden": ["location"], "defaultsVersion": 6]]])))
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        let close = app.buttons["process-inbox-close"], discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        let scroll = app.scrollViews["process-inbox-scroll"], assigned = processInboxText(app, "process-inbox-assigned-to")
+        func openAssigned(_ person: String) {
+            boardTap(app, "inbox-process-primary"); boardEnabled(close)
+            for id in ["actionable", "no", "defer", "single"].map({ "process-inbox-choice-" + $0 }) {
+                revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id)
+            }
+            XCTAssertTrue(assigned.waitForExistence(timeout: 10)); revealPagedElement(app, assigned, in: scroll)
+            XCTAssertEqual(assigned.value as? String, person)
+        }
+        func closes(_ message: String) {
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(close.waitForNonExistence(timeout: 20), message)
+        }
+        openAssigned("Sam")
+        closes("Nothing typed, no question")
+        openAssigned("Sam")
+        replaceTextView(assigned, with: "Alex")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10), "Close asks before the typed person is lost")
+        discard.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 20))
+        openAssigned("Sam")
+        replaceTextView(assigned, with: "Alex")
+        scroll.swipeDown(); scroll.swipeDown()
+        let title = processInboxText(app, "process-inbox-title")
+        revealPagedElement(app, title, in: scroll); replaceTextView(title, with: "Assigned typed")
+        closes("The save of the title also saves the person, so there is no question")
+        openAssigned("Alex")
+    }
+
     private func keptInboxTextOutcomes(_ app: XCUIApplication, _ library: String) -> [String] {
         let lines = (staleSyncAppLog(library) ?? []).filter { $0.contains("ios-typed-text-on-leave") && $0.contains("\"kind\":\"inbox\"") }
         return ["restored", "item-changed", "item-gone", "saved-before", "damaged", "failed"].filter { outcome in
@@ -41944,6 +41981,8 @@ extension FoundationUITests {
         boardEnabled(title, timeout: 20)
         replaceProjectNotesText(title, with: "Changed meanwhile")
         boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        if !title.waitForNonExistence(timeout: 5) { boardTap(app, "task-view-close") }
         XCTAssertTrue(title.waitForNonExistence(timeout: 20))
         boardEnabled(app.buttons["inbox-process-primary"], timeout: 30); boardTap(app, "inbox-process-primary")
         XCTAssertTrue(use.waitForExistence(timeout: 15), "A changed item is not overwritten without a question")
