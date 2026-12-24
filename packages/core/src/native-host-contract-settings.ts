@@ -581,18 +581,13 @@ export function createSettingsMethods(deps: SettingsDeps) {
         };
     };
 
-    const buildManage = (openSectionsRaw: string | null) => {
+    const buildManageRows = () => {
         const state = useTaskStore.getState();
         const t = deps.t();
-        const untranslated = manageUntranslated(t);
-        const text = getManageSettingsText(t, untranslated);
-        const open = parseManageOpenSections(openSectionsRaw);
         const areas = sortManageAreas(state.areas);
         const people = sortManagePeople(state.people);
         const counts = getPersonTaskCounts(state._allTasks);
         const { allContexts, allTags } = state.getDerivedState();
-        const somedayCount = sortViewSectionDefinitions(state.settings.gtd?.viewSections?.someday).length;
-        const unassignedColor = state.settings.appearance?.unassignedAreaColor || DEFAULT_AREA_COLOR;
 
         const areaRows: NativeManageAreaRow[] = areas.map((area) => {
             const target = { type: 'area' as const, id: area.id, revision: revisionOf(area) };
@@ -626,16 +621,31 @@ export function createSettingsMethods(deps: SettingsDeps) {
                 return { value, edit: { target, draft: getManageEditorDraft({ type, name: value }) }, delete: target, deleteConfirm: getManageDeleteConfirm(t, value) };
             });
         };
+        return { areas: areaRows, people: personRows, contexts: valueRows('context', allContexts), tags: valueRows('tag', allTags) };
+    };
+
+    let builtManageRows: { revision: string; rows: ReturnType<typeof buildManageRows> } | null = null;
+
+    const manageRows = () => {
+        const revision = manageRevision();
+        if (builtManageRows?.revision !== revision) builtManageRows = { revision, rows: buildManageRows() };
+        return builtManageRows.rows;
+    };
+
+    const buildManageView = (openSectionsRaw: string | null): Omit<NativeManageSettings, 'version' | 'revision'> => {
+        const { settings } = useTaskStore.getState();
+        const t = deps.t();
+        const untranslated = manageUntranslated(t);
+        const text = getManageSettingsText(t, untranslated);
+        const open = parseManageOpenSections(openSectionsRaw);
+        const { areas, people, contexts, tags } = manageRows();
+        const somedayCount = sortViewSectionDefinitions(settings.gtd?.viewSections?.someday).length;
+        const unassignedColor = settings.appearance?.unassignedAreaColor || DEFAULT_AREA_COLOR;
         const counted: Record<ManageSectionKey, number> = {
-            areas: areas.length, somedaySections: somedayCount, people: people.length, contexts: allContexts.length, tags: allTags.length,
-        };
-        const contextRows = valueRows('context', allContexts);
-        const tagRows = valueRows('tag', allTags);
-        const lists: Record<ManageListName, readonly (NativeManageAreaRow | NativeManagePersonRow | NativeManageValueRow)[]> = {
-            areas: areaRows, people: personRows, contexts: contextRows, tags: tagRows,
+            areas: areas.length, somedaySections: somedayCount, people: people.length, contexts: contexts.length, tags: tags.length,
         };
         const changeColor = t('projects.changeColor');
-        const view: Omit<NativeManageSettings, 'version' | 'revision'> = {
+        return {
             title: text.title,
             sections: MANAGE_SECTION_ORDER.map((key) => ({
                 key,
@@ -652,7 +662,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
                     color: unassignedColor,
                     edit: { target: { type: 'unassignedArea' }, draft: getManageEditorDraft({ type: 'unassignedArea', color: unassignedColor }) },
                 },
-                rows: firstWindow(areaRows),
+                rows: firstWindow(areas),
                 empty: areas.length === 0 ? text.areas.empty : null,
                 newArea: {
                     label: text.areas.newLabel,
@@ -664,7 +674,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
             },
             somedaySections: { emptyHint: somedayCount === 0 ? text.somedaySections.emptyHint : null },
             people: {
-                rows: firstWindow(personRows),
+                rows: firstWindow(people),
                 empty: people.length === 0 ? text.people.empty : null,
                 newPerson: {
                     label: text.people.newLabel,
@@ -676,10 +686,10 @@ export function createSettingsMethods(deps: SettingsDeps) {
                     { openReference, openReferenceFailed, editLabel, deleteLabel, countHint }
                 ))(text.people),
             },
-            contexts: { rows: firstWindow(contextRows), empty: allContexts.length === 0 ? text.contexts.empty : null,
+            contexts: { rows: firstWindow(contexts), empty: contexts.length === 0 ? text.contexts.empty : null,
                 create: { label: text.contexts.newLabel, addLabel: text.contexts.addLabel,
                     edit: { target: { type: 'newContext' }, draft: getManageEditorDraft({ type: 'newContext' }) } } },
-            tags: { rows: firstWindow(tagRows), empty: allTags.length === 0 ? text.tags.empty : null,
+            tags: { rows: firstWindow(tags), empty: tags.length === 0 ? text.tags.empty : null,
                 create: { label: text.tags.newLabel, addLabel: text.tags.addLabel,
                     edit: { target: { type: 'newTag' }, draft: getManageEditorDraft({ type: 'newTag' }) } } },
             editor: {
@@ -687,7 +697,6 @@ export function createSettingsMethods(deps: SettingsDeps) {
                 colors: AREA_PRESET_COLORS.map((color) => ({ color, label: `${changeColor}: ${color}` })),
             },
         };
-        return { view, lists };
     };
 
     const readOpenSections = (value: unknown): string | null | undefined => (
@@ -821,8 +830,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
             if (!ready.ok) return ready;
             const openSections = isObjectRecord(input) ? readOpenSections(input.openSections) : undefined;
             if (openSections === undefined) return fail('INVALID_INPUT', 'openSections must be the stored text or null');
-            const { view } = buildManage(openSections);
-            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...view } };
+            return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: manageRevision(), ...buildManageView(openSections) } };
         },
 
 
@@ -841,7 +849,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
             }
             const revision = manageRevision();
             if (input.revision !== revision) return fail('STALE_REVISION', 'Manage changed; read it again');
-            const items = buildManage(null).lists[input.list as ManageListName];
+            const items: readonly (NativeManageAreaRow | NativeManagePersonRow | NativeManageValueRow)[] = manageRows()[input.list as ManageListName];
             return {
                 ok: true,
                 value: { version: NATIVE_HOST_CONTRACT_VERSION, revision, list: input.list as ManageListName, total: items.length, items: page(items, input) },
