@@ -363,6 +363,16 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         },
     )
 
+    private val afterSave = AfterSave(paneSettle,
+        whenIdle = { then -> menu.whenIdle(then) },
+        close = ::closeEditor,
+        follow = { target ->
+            this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
+            followTaskTarget(target)
+        },
+        runMenu = { taskId, action -> editorMenu.saved(taskId, action) },
+    )
+
     internal fun leaveTask(then: () -> Unit): Unit = paneSettle.request(SettleGoal.Close, then = then)
 
     internal fun leaveScreens(then: () -> Unit): Unit = leaveTask { leaveProcessing(then) }
@@ -1374,11 +1384,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (current.waiting || editsPending) { saveQueued = true; return }
         if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) {
             val kept = staysAfterSave(current)
-            val next = paneSettle.saved(current.session)
-            if (!kept) closeEditor()
-            linkAfterSave(current, current, previewCompletion = false)?.let(::followTaskTarget)
-            editorMenu.saved(current.id, current.afterSave)
-            next?.invoke()
+            afterSave.nothingToSave(current, kept)
             return
         }
         if (busy) { saveQueued = true; return }
@@ -1444,20 +1450,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 val kept = editor?.takeIf { fresh != null && it.session == owner?.session && staysAfterSave(it) }
                 if (kept != null) {
                     runtime.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh!!.taskRevision)
-                    val next = paneSettle.saved(kept.session)
-                    renewEditor(kept, fresh)
-                    editorMenu.saved(action.id, owner?.afterSave)
-                    next?.invoke()
+                    afterSave.taskKept(owner, kept) { renewEditor(kept, fresh) }
                 } else if (!previewCompletion || editor?.session == owner?.session) {
-                    val link = linkAfterSave(owner, editor, previewCompletion)
-                    val next = paneSettle.saved(owner?.session)
-                    editorMenu.saved(action.id, owner?.afterSave)
-                    closeEditor(settle = false)
-                    next?.invoke()
-                    link?.let { target -> menu.whenIdle {
-                        this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
-                        followTaskTarget(target)
-                    } }
+                    afterSave.taskClosed(action.id, owner, editor, previewCompletion)
                 }
             }
         }

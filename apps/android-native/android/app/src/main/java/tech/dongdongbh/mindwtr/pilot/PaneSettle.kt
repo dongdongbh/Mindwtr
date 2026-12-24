@@ -84,6 +84,39 @@ internal class PaneSettle(
 }
 
 
+internal class AfterSave(
+    private val settle: PaneSettle,
+    private val whenIdle: (() -> Unit) -> Unit,
+    private val close: (settle: Boolean) -> Unit,
+    private val follow: (JSONObject) -> Unit,
+    private val runMenu: (String, SavedAction?) -> Unit,
+) {
+    fun nothingToSave(open: TaskEditor, kept: Boolean) {
+        val next = settle.saved(open.session)
+        if (!kept) close(true)
+        linkAfterSave(open, open, previewCompletion = false)?.let(follow)
+        runMenu(open.id, open.afterSave)
+        next?.invoke()
+    }
+
+    fun taskKept(owner: TaskEditor?, kept: TaskEditor, renew: () -> Unit) {
+        val next = settle.saved(kept.session)
+        renew()
+        runMenu(kept.id, owner?.afterSave)
+        next?.invoke()
+    }
+
+    fun taskClosed(taskId: String, owner: TaskEditor?, open: TaskEditor?, previewCompletion: Boolean) {
+        val link = linkAfterSave(owner, open, previewCompletion)
+        val next = settle.saved(owner?.session)
+        runMenu(taskId, owner?.afterSave)
+        close(false)
+        next?.invoke()
+        link?.let { target -> whenIdle { follow(target) } }
+    }
+}
+
+
 internal val EDITOR_OWNED_KINDS = setOf("saveDraft", "resetChecklist") + EDITOR_MENU_KINDS + ATTACHMENT_KINDS
 
 internal fun FailedAction.touches(taskId: String, projectId: String): Boolean {
