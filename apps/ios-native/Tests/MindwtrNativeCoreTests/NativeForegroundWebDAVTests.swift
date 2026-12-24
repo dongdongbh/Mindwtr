@@ -2,6 +2,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import Security
+import UserNotifications
 import XCTest
 @testable import MindwtrNativeCore
 
@@ -246,7 +247,9 @@ private actor ForegroundReminderPort: NativeReminderPort {
 
 private actor ForegroundPomodoroPort: NativePomodoroAlarmPort {
     private var pendingValues: [NativePomodoroAlarmObservation] = []
-    func permission() async throws -> NativeNotificationPermission { .observed(status: .authorized, alertEnabled: true) }
+    private var status = UNAuthorizationStatus.authorized
+    func setPermission(_ value: UNAuthorizationStatus) { status = value }
+    func permission() async throws -> NativeNotificationPermission { .observed(status: status, alertEnabled: status == .authorized) }
     func pending(namespace: String) async throws -> [NativePomodoroAlarmObservation] { pendingValues }
     func delivered(namespace: String) async throws -> [NativePomodoroAlarmObservation] { [] }
     func add(_ intentJSON: String, namespace: String, libraryID: String) async throws {
@@ -1170,6 +1173,58 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         try await assertSyncSaved(sync, "Alarm work during the sync leaves the sync intact")
         let proof = try markers("v1.4.1/ios-alarms-during-sync").compactMap { ($0["context"] as? [String: String])?["alarms"] }
         XCTAssertEqual(proof, ["reminders", "pomodoro"])
+        await sync.host.close()
+    }
+
+    private func bundleWithASixSecondNetworkTimeout() throws -> URL {
+        let shorter = ";(() => { const set = globalThis.setTimeout; globalThis.setTimeout = (work, ms) => set(work, ms === 30000 ? 6000 : ms); })();"
+        let selected = root.appendingPathComponent("short-timeout-" + UUID().uuidString.lowercased() + ".js")
+        try (String(contentsOf: bundle, encoding: .utf8) + "\n" + shorter).write(to: selected, atomically: true, encoding: .utf8)
+        return selected
+    }
+
+    private func assertSyncSurvivesAPermissionQuestionOpenLongerThanTheTimeout(answer: UNAuthorizationStatus, outcome: String, alarms: Int) async throws {
+        let asked = expectation(description: "The permission question is open"), answered = ForegroundFlag(), port = ForegroundPomodoroPort()
+        await port.setPermission(.notDetermined)
+        let sync = try await alarmsDuringASync(bundle: bundleWithASixSecondNetworkTimeout()) { faults in
+            faults.pomodoroAlarmPort = port
+            faults.notificationAuthorizationRequest = {
+                asked.fulfill()
+                while !answered.isSet { try await Task.sleep(nanoseconds: 20_000_000) }
+                await port.setPermission(answer)
+            }
+        }
+        let alarm = Task { try await sync.host.reconcilePomodoroAlarms() }
+        await fulfillment(of: [asked], timeout: 10)
+        sync.gate.release.signal()
+        try await Task.sleep(nanoseconds: 8_000_000_000)
+        XCTAssertFalse(sync.finished.isSet, "The sync waits for the answer to the question")
+        answered.set()
+        let settled = try object(await alarm.value), armed = try await port.pending(namespace: namespace)
+        XCTAssertEqual(settled["outcome"] as? String, outcome); XCTAssertEqual(armed.count, alarms)
+        try await assertSyncSaved(sync, "The answer that arrived during the question counts, not the timeout")
+        let read = try object(await sync.host.readPomodoroSession()), state = try object(try XCTUnwrap(read["raw"] as? String))
+        let timer = (state["session"] as? [String: Any])?["timerState"] as? [String: Any]
+        XCTAssertEqual(timer?["isRunning"] as? Bool, true)
+        await sync.host.close()
+    }
+
+    func testAllowingNotificationsAfterTheNetworkTimeoutKeepsTheWaitingSyncAndArmsTheTimer() async throws {
+        try await assertSyncSurvivesAPermissionQuestionOpenLongerThanTheTimeout(answer: .authorized, outcome: "scheduled", alarms: 1)
+    }
+
+    func testRefusingNotificationsAfterTheNetworkTimeoutKeepsTheWaitingSyncAndTheRunningTimer() async throws {
+        try await assertSyncSurvivesAPermissionQuestionOpenLongerThanTheTimeout(answer: .denied, outcome: "retained", alarms: 0)
+    }
+
+    func testAServerThatStaysSilentLongerThanTheTimeoutEndsTheSyncAsAnError() async throws {
+        let sync = try await alarmsDuringASync(bundle: bundleWithASixSecondNetworkTimeout())
+        try await waitUntil(25) { sync.finished.isSet }
+        let ended = try object(await sync.operation.value)
+        XCTAssertEqual((ended["value"] as? [String: Any])?["success"] as? Bool, false)
+        let status = try object(try XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String))
+        XCTAssertEqual(status["lastSyncStatus"] as? String, "error")
+        XCTAssertTrue((status["lastSyncError"] as? String)?.contains("The sync server did not answer") == true, "\(status["lastSyncError"] ?? "none")")
         await sync.host.close()
     }
 
