@@ -11489,7 +11489,7 @@ final class CoreHostTests: XCTestCase {
                 "requestId": UUID().uuidString.lowercased()])])))
             XCTAssertEqual(skipped["kind"] as? String, "saved")
         }
-        for letter in ["a", "\u{6587}"] {
+        for letter in ["a", "\u{6587}", "\u{5b57}"] {
             let title = String(repeating: letter, count: 100_000), note = String(repeating: letter, count: 500_000)
             try await open()
             try await type("title", title); try await type("description", note)
@@ -11505,9 +11505,20 @@ final class CoreHostTests: XCTestCase {
                 catch { XCTAssertEqual(error.localizedDescription, "INVALID_INPUT: " + words) }
             }
         }
-        try await skip()
-        XCTAssertTrue((try storedTask(id)["title"] as? String)?.count == 100_000)
+        let title = String(repeating: "\u{9577}", count: 100_000), note = String(repeating: "\u{9577}", count: 500_000)
+        try await type("title", title); try await type("description", note)
+        faults.beforeSQL = { if $0 == "COMMIT" { throw HostFailure("Injected Process Inbox COMMIT failure") } }
+        await expectFailure("SAVE_FAILED") { try await skip() }
+        XCTAssertGreaterThan(try Data(contentsOf: journal).count, 12_000_000)
+        XCTAssertFalse(try storedTask(id)["description"] as? String == note)
         await core.close()
+        let cold = host(HostIOFaults(), bundleURL: bundle)
+        _ = try await cold.start()
+        if FileManager.default.fileExists(atPath: journal.path) { _ = try await cold.retryPending() }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertTrue(try storedTask(id)["title"] as? String == title)
+        XCTAssertTrue(try storedTask(id)["description"] as? String == note)
+        await cold.close()
     }
 
     func testProcessInboxDetailedSectionFilingPersistsAndInvalidSectionsNeverWrite() async throws {

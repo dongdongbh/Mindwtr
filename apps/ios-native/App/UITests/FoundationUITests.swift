@@ -41801,10 +41801,10 @@ extension FoundationUITests {
         XCTAssertEqual(shown == notes.placeholderValue ? "" : shown, note)
     }
 
-    private func processInboxCloseApp() -> XCUIApplication {
+    private func processInboxCloseApp(language: String = "en") -> XCUIApplication {
         continueAfterFailure = false
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("close-draft", "Close original")])),
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("close-draft", "Close original")], settings: ["language": language])),
                                "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
         return app
     }
@@ -41906,6 +41906,13 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close project title", note: "")
     }
 
+    private func keptInboxTextOutcomes(_ app: XCUIApplication, _ library: String) -> [String] {
+        let lines = (staleSyncAppLog(library) ?? []).filter { $0.contains("ios-typed-text-on-leave") && $0.contains("\"kind\":\"inbox\"") }
+        return ["restored", "item-changed", "item-gone", "saved-before", "damaged", "failed"].filter { outcome in
+            lines.contains { $0.contains("\"outcome\":\"" + outcome + "\"") }
+        }
+    }
+
     func testProcessInboxTextTypedBeforeTheSystemEndsTheAppComesBack() throws {
         let app = processInboxCloseApp(); defer { app.terminate() }
         let use = app.buttons["process-inbox-kept-use"].firstMatch
@@ -41953,6 +41960,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
         openProcessInboxWithNote(app, title: "Kept title", note: "Kept note")
         XCTAssertFalse(use.waitForExistence(timeout: 3), "Saved text is not offered again")
+        XCTAssertEqual(keptInboxTextOutcomes(app, app.launchArguments[1]), ["restored", "item-changed"])
     }
 
     func testProcessInboxTextOfAnItemThatLeftTheInboxIsOfferedToCopy() throws {
@@ -41985,10 +41993,11 @@ extension FoundationUITests {
         boardTap(app, "inbox-process-primary")
         boardEnabled(title, timeout: 20)
         XCTAssertFalse(discard.waitForExistence(timeout: 3), "Discarded text is not offered again")
+        XCTAssertEqual(keptInboxTextOutcomes(app, app.launchArguments[1]), ["item-gone"])
     }
 
     func testRefusedProcessInboxTextCanBeCorrectedAndKeepsWhatWasTypedAfterIt() throws {
-        let app = processInboxCloseApp(); defer { app.terminate() }
+        let app = processInboxCloseApp(language: "de"); defer { app.terminate() }
         app.launchArguments.append("--native-process-inbox-long-title-refused")
         app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
         openProcessInboxWithNote(app, title: "Close original", note: "")
@@ -41996,6 +42005,7 @@ extension FoundationUITests {
         let refused = app.buttons["process-inbox-read-retry"]
         replaceTextView(title, with: "A title that is much longer than the forty letters allowed here")
         XCTAssertTrue(refused.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern."].exists, "The reason is in the language of the app")
         replaceTextView(notes, with: "Typed after the refusal")
         XCTAssertTrue(refused.exists)
         XCTAssertFalse(app.buttons["process-inbox-skip"].isEnabled, "Skip cannot save an older title")

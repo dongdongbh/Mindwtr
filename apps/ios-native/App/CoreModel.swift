@@ -46349,10 +46349,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func drainProcessInboxEdits() async {
         while let edit = processInboxPendingEdits.first, processInboxPresented, processInboxRequest == nil {
             do {
+                var sent = edit
                 if processInboxTestRefusesLongTitles, edit.text("field") == "title", edit.text("value").count > 40 {
-                    throw CoreHostRejection(message: "INVALID_INPUT: The title is too long")
+                    sent["value"] = String(repeating: "a", count: 100_001)
                 }
-                let input = try processInboxStepInput(edit: edit)
+                let input = try processInboxStepInput(edit: sent)
                 let next = try await query("inboxStep", [input])
                 guard processInboxPresented, next.text("sessionId") == processInboxSessionID,
                       next.text("taskId") == processInboxView.text("taskId") else {
