@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: at the largest text sizes, long names now wrap instead of being cut off in the Area filter, in Review due projects and the reorder list in Focus, and in the captured items of Mind Sweep. The two buttons of the support message stand one above the other.
 - iOS: Projects says "No projects yet" only after it has read your projects. Before, the words could also show while the list was still loading or could not be read.
 - iOS: closing Process Inbox now saves the title and note you typed, the same way Skip does. Before, they were thrown away without a question. If Mindwtr cannot save them, Process Inbox stays open with your text and asks before you lose it.
 - iOS: on the Board, deleting a card by swipe now shows "Task deleted" with Undo, as in the lists. Before, one wrong swipe removed the task without a message.

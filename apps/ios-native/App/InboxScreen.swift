@@ -657,9 +657,11 @@ struct InboxScreen: View {
                 ForEach(model.focusOrderView.objects("rows").map { FocusOrderItem(row: $0) }) { item in
                     let row = item.row
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.text("title")).rnFont(15, .semibold).foregroundStyle(palette.text).lineLimit(1)
+                        Text(row.text("title")).rnFont(15, .semibold).foregroundStyle(palette.text)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         if !row.text("secondaryLabel").isEmpty {
-                            Text(row.text("secondaryLabel")).rnFont(12).foregroundStyle(palette.secondary).lineLimit(1)
+                            Text(row.text("secondaryLabel")).rnFont(12).foregroundStyle(palette.secondary)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
@@ -1197,6 +1199,7 @@ private struct InboxSurface: View {
 private struct FocusSurface: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var focusSavedActions: (id: String, label: String, canEarlier: Bool, canLater: Bool)? = nil
     @State private var focusReviewMenuTaskID: String? = nil
 
@@ -1581,7 +1584,7 @@ private struct FocusSurface: View {
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(
                             project.text("color").isEmpty ? palette.border : palette.einkSafe(Color(hex: project.text("color"))), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(project.text("title")).rnFont(16, .bold).lineLimit(1)
+                        Text(project.text("title")).rnFont(16, .bold).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         Text(project.text("statusLabel")).rnFont(12, .semibold).foregroundStyle(palette.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1606,6 +1609,7 @@ private struct AreaOptionRow: View {
     let model: CoreModel
     let palette: AppPalette
     let option: CoreObject
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let included = option.text("state") == "included"
@@ -1617,7 +1621,7 @@ private struct AreaOptionRow: View {
                     Circle().fill(palette.einkSafe(Color(hex: option.text("color")))).frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                 }
-                Text(option.text("label")).rnFont(15, .semibold).lineLimit(1).strikethrough(excluded)
+                Text(option.text("label")).rnFont(15, .semibold).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).strikethrough(excluded)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if excluded { AppIcon(name: "x", size: 16) }
                 else if included {

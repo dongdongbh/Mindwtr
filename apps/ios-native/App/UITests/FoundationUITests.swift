@@ -41802,6 +41802,74 @@ extension FoundationUITests {
         }
     }
 
+    private static let longName = "Household repairs and everything the builder promised to finish before winter"
+
+    private func largestTextApp(_ seed: String, _ extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] + extra
+        return app
+    }
+
+    private func assertWraps(_ long: XCUIElement, comparedWith short: XCUIElement) {
+        XCTAssertTrue(long.waitForExistence(timeout: 15)); XCTAssertTrue(short.waitForExistence(timeout: 15))
+        XCTAssertGreaterThan(long.frame.height, short.frame.height + 40, "A long name wraps at the largest text size")
+    }
+
+    func testLongNamesWrapAtTheLargestTextInTheAreaFilterAndFocus() throws {
+        let app = largestTextApp(seedDocument(
+            tasks: [seedTask("wrap-long", Self.longName, status: "next", ["isFocusedToday": true]),
+                    seedTask("wrap-short", "Sweep", status: "next", ["isFocusedToday": true])],
+            projects: [seedProject("wrap-project-long", Self.longName, ["reviewAt": "2020-01-01"]),
+                       seedProject("wrap-project-short", "Yard", ["reviewAt": "2020-01-01", "order": 1])],
+            areas: [seedArea("wrap-area-long", Self.longName), seedArea("wrap-area-short", "Home", order: 1)]))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40)
+        boardTap(app, "area-open")
+        assertWraps(app.buttons["area-option-wrap-area-long"], comparedWith: app.buttons["area-option-wrap-area-short"])
+        app.buttons["area-dismiss"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.staticTexts["area-title"].waitForNonExistence(timeout: 10))
+        openFocusOrderTest(app)
+        assertWraps(focusOrderRow(app, "wrap-long"), comparedWith: focusOrderRow(app, "wrap-short"))
+        boardTap(app, "focus-reorder-done")
+        let scroll = app.scrollViews["focus-scroll"]
+        let long = app.buttons["focus-project-wrap-project-long"], short = app.buttons["focus-project-wrap-project-short"]
+        revealPagedElement(app, long, in: scroll)
+        let height = long.frame.height
+        revealPagedElement(app, short, in: scroll)
+        XCTAssertGreaterThan(height, short.frame.height + 40, "A long project title wraps in Review due projects")
+    }
+
+    func testLongCapturedItemsWrapAtTheLargestTextInMindSweep() throws {
+        let app = largestTextApp(seedDocument(tasks: [seedTask("sweep-seed", "Sweep seed")]))
+        app.launch(); defer { app.terminate() }
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "inbox-mind-sweep-")).firstMatch
+        boardEnabled(entry, timeout: 40); entry.tap()
+        let scroll = app.scrollViews["mind-sweep-scroll"]
+        for id in ["mind-sweep-scope-work", "mind-sweep-start"] { revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id) }
+        for title in [Self.longName, "Sweep"] {
+            revealPagedElement(app, app.textFields["mind-sweep-input"], in: scroll)
+            replaceTextView(app.textFields["mind-sweep-input"], with: title)
+            revealPagedElement(app, app.buttons["mind-sweep-add"], in: scroll)
+            boardTap(app, "mind-sweep-add")
+        }
+        let long = app.staticTexts["mind-sweep-captured-commitments-0"], short = app.staticTexts["mind-sweep-captured-commitments-1"]
+        assertWraps(long, comparedWith: short)
+    }
+
+    func testStartupPromptButtonsStackAtTheLargestText() throws {
+        let app = largestTextApp(seedDocument(), ["--native-startup-prompts", "--native-startup-prompt-preview", "donation"])
+        app.launch(); defer { app.terminate() }
+        let dismiss = app.buttons["startup-prompt-dismiss"], action = app.buttons["startup-prompt-action"]
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 40)); XCTAssertTrue(action.exists)
+        XCTAssertTrue(dismiss.frame.maxY <= action.frame.minY || action.frame.maxY <= dismiss.frame.minY,
+                      "The two buttons stack, so each label has the full width")
+        XCTAssertGreaterThanOrEqual(action.frame.minX, app.frame.minX); XCTAssertLessThanOrEqual(action.frame.maxX, app.frame.maxX)
+        dismiss.tap()
+        XCTAssertTrue(dismiss.waitForNonExistence(timeout: 10))
+    }
+
     func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
         continueAfterFailure = false
         for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),

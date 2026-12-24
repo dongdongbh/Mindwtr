@@ -196,6 +196,7 @@ private struct NativePromptWindow: View {
     let open: CoreObject
     let palette: AppPalette
     let openLink: (URL) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         GeometryReader { geometry in
@@ -228,6 +229,8 @@ private struct NativePromptWindow: View {
             .lineSpacing(4).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
+        let largeText = dynamicTypeSize.isAccessibilitySize
+        let buttons = largeText ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         return VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 AppIcon(name: "megaphone", size: 18).foregroundStyle(palette.tint)
@@ -254,11 +257,11 @@ private struct NativePromptWindow: View {
                 message
             }
             Rectangle().fill(palette.border).frame(height: 1)
-            HStack(spacing: 10) {
-                Spacer(minLength: 0)
+            buttons {
+                if !largeText { Spacer(minLength: 0) }
                 Button { prompts.close(model, action: "dismiss") } label: {
-                    Text(dismissLabel).rnFont(14, .bold).foregroundStyle(palette.secondary).lineLimit(1)
-                        .padding(.horizontal, 14).frame(minWidth: 92, minHeight: 44)
+                    Text(dismissLabel).rnFont(14, .bold).foregroundStyle(palette.secondary).lineLimit(largeText ? nil : 1)
+                        .padding(.horizontal, 14).frame(minWidth: 92, maxWidth: largeText ? .infinity : nil, minHeight: 44)
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
                         .contentShape(RoundedRectangle(cornerRadius: 12))
                 }
@@ -268,10 +271,10 @@ private struct NativePromptWindow: View {
                     Button { prompts.act(model, openLink: openLink) } label: {
                         HStack(spacing: 7) {
                             AppIcon(name: action.text("type") == "feedback" ? "message-square" : "external-link", size: 16)
-                            Text(action.text("label")).rnFont(14, .bold).lineLimit(1)
+                            Text(action.text("label")).rnFont(14, .bold).lineLimit(largeText ? nil : 1)
                         }
                         .foregroundStyle(palette.captureForeground)
-                        .padding(.horizontal, 14).frame(minWidth: 126, minHeight: 44)
+                        .padding(.horizontal, 14).frame(minWidth: 126, maxWidth: largeText ? .infinity : nil, minHeight: 44)
                         .background(palette.captureBackground, in: RoundedRectangle(cornerRadius: 12))
                         .contentShape(RoundedRectangle(cornerRadius: 12))
                     }
