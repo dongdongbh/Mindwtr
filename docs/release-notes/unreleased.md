@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: Dropbox now also syncs in the background while the app is closed, like WebDAV, a self-hosted server and iCloud. iOS chooses the time. This can happen while the iPhone is locked, but only after you have unlocked it once since it was last restarted.
 - iOS: at the largest text sizes, long names now wrap instead of being cut off in the Area filter, in Review due projects and the reorder list in Focus, and in the captured items of Mind Sweep. The two buttons of the support message stand one above the other.
 - iOS: Projects says "No projects yet" only after it has read your projects. Before, the words could also show while the list was still loading or could not be read.
 - iOS: closing Process Inbox now saves the title and note you typed, the same way Skip does. Before, they were thrown away without a question. If Mindwtr cannot save them, Process Inbox stays open with your text and asks before you lose it.

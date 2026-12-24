@@ -27440,7 +27440,8 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS background sync hold ended":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync-hold", tokens: ["outcome", "heldMs"])
         case "Native iOS background sync ended":
-            valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync", tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
+            valid = Self.clientDiagnostic(context, context["backend"] as? String == "dropbox" ? "v1.4.1/ios-dropbox-background-sync" : "v1.3.9/ios-background-sync",
+                tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
         case "Native iOS sync cancelled without a restart":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
@@ -30996,7 +30997,8 @@ private final class Engine: @unchecked Sendable {
 
     func backgroundSyncBackend() throws -> String? {
         let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend", "@mindwtr_cloud_provider"])
-        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable)
+        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable,
+                                            dropboxAvailable: dropboxAuthorization != nil)
     }
 
     func cloudKitAccountProbe() throws -> @Sendable () async throws -> String {

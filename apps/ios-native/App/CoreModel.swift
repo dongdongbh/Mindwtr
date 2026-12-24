@@ -912,7 +912,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func refreshNativeDropboxAuthorization() {
         let active = UIApplication.shared.applicationState == .active
-        nativeDropboxAuthorization?.update(current: nativeDropboxHostCurrent() && (active || nativeDropboxBrowserInactive), active: active)
+        nativeDropboxAuthorization?.update(
+            current: backgroundSyncOwnsDropbox || nativeDropboxHostCurrent() && (active || nativeDropboxBrowserInactive), active: active)
+    }
+    private var backgroundSyncOwnsDropbox: Bool {
+        guard let owner = foregroundSyncOwner, owner.reason == .background else { return false }
+        return nativeDropboxAuthorizationHost === owner.host && owner.host.workspaceMode == .personal && backgroundSyncCurrent(owner)
     }
     private func settingsDropboxAuthorizationCurrent(_ requestID: String) -> Bool {
         guard let owner = settingsDropboxOwner else { return false }
@@ -938,7 +943,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     private func cancelNativeDropboxAuthorization() {
         nativeDropboxBrowserInactive = false
-        nativeDropboxAuthorization?.update(current: false, active: false)
+        nativeDropboxAuthorization?.update(current: backgroundSyncOwnsDropbox, active: false)
         nativeDropboxAuthorization?.cancelAuthorization()
         settingsDropboxTask?.cancel()
     }
@@ -12747,6 +12752,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    func runBackgroundSyncOnLeaveForTest() {
+        guard ProcessInfo.processInfo.arguments.contains("--native-background-sync-on-leave") else { return }
+        let extraTime = UIApplication.shared.beginBackgroundTask()
+        Task {
+            for _ in 0..<100 where busy || syncRunning { try? await Task.sleep(nanoseconds: 100_000_000) }
+            receiveBackgroundSync(backgroundSync.begin { _ in UIApplication.shared.endBackgroundTask(extraTime) })
+        }
+    }
+    #endif
+
     func receiveBackgroundSync(_ run: NativeBackgroundSync.Run) {
         if let previous = backgroundSyncRun { skipBackgroundSync(previous, "replaced") }
         backgroundSyncRun = run
@@ -12808,6 +12824,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 let current = backgroundSyncCurrent(owner)
                 foregroundSyncTask = nil
                 foregroundSyncOwner = nil
+                refreshNativeDropboxAuthorization()
                 if host === owner.host { finishReturnableSyncOperation(owner, current: current) }
             }
         }
@@ -12847,6 +12864,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         }
         guard backgroundSyncCurrent(owner) else { return await skipBackgroundSyncRun(run, "superseded") }
+        if backend == "dropbox" { refreshNativeDropboxAuthorization() }
         let result: CoreObject
         do {
             result = try decode(try await owner.host.foregroundSync(command: owner.reason.command, requestJSON: "{}"))
@@ -12922,8 +12940,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             NSLog("Native iOS background sync ended releaseCheck=v1.3.9/ios-background-sync outcome=\(outcome.rawValue) backend=\(run.backend) detail=\(detail) reminders=\(reminders) durationMs=\(run.durationMs)")
             return
         }
+        if run.backend == "dropbox" {
+            _ = try? await currentHost.call("logLine", argumentsJSON: json(["Native iOS background sync ended", try json([
+                "releaseCheck": "v1.4.1/ios-dropbox-background-sync",
+                "outcome": outcome.rawValue, "backend": run.backend, "detail": detail,
+                "reminders": reminders, "durationMs": String(run.durationMs),
+            ])]))
+            return
+        }
         _ = try? await currentHost.call("logLine", argumentsJSON: json(["Native iOS background sync ended", try json([
-            "releaseCheck": "v1.3.9/ios-background-sync", "outcome": outcome.rawValue, "backend": run.backend, "detail": detail,
+            "releaseCheck": "v1.3.9/ios-background-sync",
+            "outcome": outcome.rawValue, "backend": run.backend, "detail": detail,
             "reminders": reminders, "durationMs": String(run.durationMs),
         ])]))
     }

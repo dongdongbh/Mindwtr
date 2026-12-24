@@ -72,6 +72,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS widget families published", ["releaseCheck": "v1.3.9/ios-widget-family-publication", "outcome": "ready", "count": 3]),
             ("Native iOS CloudKit change notification received", ["releaseCheck": "v1.3.9/ios-cloudkit-push", "operation": "push", "outcome": "received"]),
             ("Native iOS background sync hold ended", ["releaseCheck": "v1.3.9/ios-background-sync-hold", "outcome": "synthetic-outcome", "heldMs": "synthetic-heldms"]),
+            ("Native iOS background sync ended", ["releaseCheck": "v1.4.1/ios-dropbox-background-sync", "outcome": "synthetic-outcome", "backend": "dropbox", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS background sync ended", ["releaseCheck": "v1.3.9/ios-background-sync", "outcome": "synthetic-outcome", "backend": "synthetic-backend", "detail": "synthetic-detail", "reminders": "synthetic-reminders", "durationMs": "synthetic-durationms"]),
             ("Native iOS sync cancelled without a restart", ["releaseCheck": "v1.3.9/ios-sync-clean-cancel", "operation": "synthetic-operation"]),
             ("Native iOS stale sync finished its operation", ["releaseCheck": "v1.3.10/ios-stale-sync-finish", "operation": "synthetic-operation"]),

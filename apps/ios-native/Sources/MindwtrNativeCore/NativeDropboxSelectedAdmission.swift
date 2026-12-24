@@ -56,7 +56,7 @@ enum NativeDropboxSelectedAdmission {
         } else if operation == "set" {
             guard Set(input.keys).isSubset(of: Set(["op", "key", "value", "accessibility"])),
                   let value = input["value"] as? String, value.utf8.count <= 64 * 1024,
-                  input["accessibility"] == nil || input["accessibility"] as? String == "when-unlocked" else { throw unavailable }
+                  input["accessibility"] == nil || input["accessibility"] as? String == "after-first-unlock" else { throw unavailable }
         } else { throw unavailable }
     }
 }

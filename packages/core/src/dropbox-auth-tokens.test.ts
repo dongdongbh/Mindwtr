@@ -61,7 +61,7 @@ const createStore = (options: { available?: boolean; fetch?: typeof fetch; now?:
 };
 
 describe('Dropbox token storage', () => {
-    it('stores the sanitized bundle in the keystore when-unlocked and reads it back', async () => {
+    it('stores the sanitized bundle in the keystore after-first-unlock, so background sync can read it, and reads it back', async () => {
         const { secure, plain, store } = createStore();
         plain.set(DROPBOX_ASYNC_TOKENS_KEY, 'stale');
 
@@ -69,7 +69,7 @@ describe('Dropbox token storage', () => {
 
         expect(secure.get(DROPBOX_SECURESTORE_TOKENS_KEY)).toEqual({
             value: JSON.stringify(tokens),
-            accessibility: 'when-unlocked',
+            accessibility: 'after-first-unlock',
         });
         expect(plain.has(DROPBOX_ASYNC_TOKENS_KEY)).toBe(false);
         await expect(store.getStoredDropboxTokens()).resolves.toEqual(tokens);
@@ -82,7 +82,7 @@ describe('Dropbox token storage', () => {
 
         await expect(store.getStoredDropboxTokens()).resolves.toEqual(tokens);
 
-        expect(secure.get(DROPBOX_SECURESTORE_TOKENS_KEY)?.value).toBe(JSON.stringify(tokens));
+        expect(secure.get(DROPBOX_SECURESTORE_TOKENS_KEY)).toEqual({ value: JSON.stringify(tokens), accessibility: 'after-first-unlock' });
         expect(plain.has(DROPBOX_ASYNC_TOKENS_KEY)).toBe(false);
     });
 

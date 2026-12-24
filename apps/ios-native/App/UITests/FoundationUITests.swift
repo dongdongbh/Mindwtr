@@ -41434,6 +41434,42 @@ extension FoundationUITests {
         XCTAssertEqual(status.label, "Status: Connected")
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
+
+    func testDropboxSyncsInTheBackgroundAfterTheAppIsLeft() throws {
+        continueAfterFailure = false
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-background-sync-on-leave"]
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        task371OpenSync(app, openFlow: false, backend: "off")
+        boardEnabled(app.buttons["sync-option-dropbox"], timeout: 30)
+        boardTap(app, "sync-option-dropbox")
+        let connect = app.buttons["sync-dropbox-connect"]
+        revealPagedElement(app, connect, in: app.scrollViews["sync-screen"])
+        boardEnabled(connect, timeout: 30)
+        boardTap(app, "sync-dropbox-connect")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Status: Connected")).firstMatch.waitForExistence(timeout: 60))
+        boardEnabled(app.buttons["sync-back"], timeout: 60)
+        boardTap(app, "sync-back")
+        boardEnabled(app.buttons["settings-back"], timeout: 30)
+        boardTap(app, "settings-back")
+        XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 50)
+        uiBatchCapture(app, "Dropbox background task")
+        XCUIDevice.shared.press(.home)
+        var ended: String?
+        for _ in 0..<60 where ended == nil {
+            Thread.sleep(forTimeInterval: 1)
+            ended = staleSyncAppLog(library)?.last { $0.contains("Native iOS background sync ended") }
+        }
+        let line = try XCTUnwrap(ended, "The background run must end with a log line")
+        for part in ["v1.4.1/ios-dropbox-background-sync", "dropbox", "finished", "synced"] {
+            XCTAssertTrue(line.contains(part), "\(part) is missing in \(line)")
+        }
+        app.activate()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
 }
 
 

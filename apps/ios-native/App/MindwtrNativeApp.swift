@@ -1683,6 +1683,9 @@ private struct AppLockRoot: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             _ = model.dropboxAuthorizationSceneChanged(.background)
             model.scheduleBackgroundSync()
+            #if DEBUG && targetEnvironment(simulator)
+            model.runBackgroundSyncOnLeaveForTest()
+            #endif
             model.cancelAppleRemindersIntent()
             model.cancelNotificationSettingsIntent()
             model.cancelCalendarSettingsIntent()

@@ -14,6 +14,7 @@ final class NativeSecretJobs: @unchecked Sendable {
     private var ready: [String] = []
     private var wake: (() -> Void)?
     private var service = "app"
+    private var dropboxTokensReadableAfterFirstUnlock = false
     #if DEBUG
     private let faults: HostIOFaults?
     var beforeRead: ((String) throws -> Void)?
@@ -168,14 +169,35 @@ final class NativeSecretJobs: @unchecked Sendable {
             input[kSecMatchLimit as String] = kSecMatchLimitOne
             input[kSecReturnData as String] = true
             var item: CFTypeRef?
-            let result = status("get", alias: alias) { copyMatching(input, result: &item) }
+            let result = status("get", alias: alias) {
+                #if DEBUG
+                if let data = faults?.secretData?(account, alias) { item = data as CFData; return errSecSuccess }
+                #endif
+                return copyMatching(input, result: &item)
+            }
             if result == errSecItemNotFound { continue }
             try check(result)
             guard let bytes = item as? Data, bytes.count <= Self.maximumBytes,
                   let text = String(data: bytes, encoding: .utf8) else { throw HostFailure("Secure storage data is invalid") }
+            if account == NativeDropboxSelectedAdmission.secureTokens { makeDropboxTokensReadableAfterFirstUnlock(alias: alias) }
             return text
         }
         return nil
+    }
+
+    private func makeDropboxTokensReadableAfterFirstUnlock(alias: String) {
+        guard !dropboxTokensReadableAfterFirstUnlock else { return }
+        dropboxTokensReadableAfterFirstUnlock = update("accessibility", NativeDropboxSelectedAdmission.secureTokens, alias: alias,
+            changes: [kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) == errSecSuccess
+    }
+
+    private func update(_ operation: String, _ account: String, alias: String, changes: [String: Any]) -> OSStatus {
+        #if DEBUG
+        faults?.secretUpdate?(operation, changes)
+        #endif
+        return status(operation, alias: alias) {
+            SecItemUpdate(executionQuery(query(account, alias: alias)) as CFDictionary, changes as CFDictionary)
+        }
     }
 
     private func inspectAIProviderItem(_ job: Job) throws -> String {
@@ -218,16 +240,15 @@ final class NativeSecretJobs: @unchecked Sendable {
         return metadata
     }
     private func write(_ job: Job, enforceUnlocked: Bool = false) throws {
-        let base = query(job.account, alias: "no-auth")
-        var input = base
+        var input = query(job.account, alias: "no-auth")
         input[kSecValueData as String] = Data(job.value!.utf8)
         input[kSecAttrAccessible as String] = job.accessibility == "after-first-unlock"
             ? kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly : kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let result = status("set", alias: "no-auth") { SecItemAdd(executionQuery(input) as CFDictionary, nil) }
         if result == errSecDuplicateItem {
             var changes: [String: Any] = [kSecValueData as String: Data(job.value!.utf8)]
-            if enforceUnlocked { changes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly }
-            try check(status("update", alias: "no-auth") { SecItemUpdate(executionQuery(base) as CFDictionary, changes as CFDictionary) })
+            if enforceUnlocked || job.accessibility == "after-first-unlock" { changes[kSecAttrAccessible as String] = input[kSecAttrAccessible as String] }
+            try check(update("update", job.account, alias: "no-auth", changes: changes))
         } else { try check(result) }
 
     }
