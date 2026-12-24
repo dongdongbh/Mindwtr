@@ -1372,6 +1372,7 @@ export const huOverrides: Record<string, string> = {
     'process.incubateDateRequired': 'Válasszon dátumot, amikor ez visszatérjen.',
     'process.returningItem': 'Visszatért tisztázásra',
     'process.returningItemHint': 'Ezt korábban lappangtatta. Döntse el most, mi legyen vele.',
+    'process.itemLeftInbox': 'Ez az elem már nincs a Beérkezett elemek között.',
     'process.twoMin': 'Kevesebb mint 2 percet vesz igénybe?',
     'process.twoMinDesc': 'Ha igen, csinálja meg most!',
     'process.doneIt': 'Megcsináltam!',

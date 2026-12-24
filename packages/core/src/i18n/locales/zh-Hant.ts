@@ -1379,6 +1379,7 @@ export const zhHant: Record<string, string> = {
         'process.incubateDateRequired': '請選擇讓它回來的日期。',
         'process.returningItem': '回來重新釐清',
         'process.returningItemHint': '這是你先前選擇擇日再看的項目，現在重新考慮是否要做。',
+        'process.itemLeftInbox': '此項目已不在收集箱中。',
         'process.twoMin': '2分鐘內能完成嗎？',
         'process.twoMinDesc': '如果在2分鐘內能完成，請立即去做！',
         'process.doneIt': '已完成！',

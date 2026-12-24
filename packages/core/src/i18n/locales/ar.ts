@@ -2567,6 +2567,7 @@ export const arOverrides: Record<string, string> = {
     "process.incubateHint": "أجّل هذا دون أن تقرر. سيعود لتوضيحه في التاريخ الذي تختاره.",
     "process.incubateDateRequired": "اختر تاريخًا لإعادة هذا.",
     "process.returningItemHint": "لقد أجّلت هذا لإعادة النظر فيه لاحقًا. قرر الآن ما هو.",
+    "process.itemLeftInbox": "لم يعد هذا العنصر في البريد الوارد.",
     "process.followUpLabel": "المتابعة",
     "process.delegateSendError": "تعذّر إرسال رسالة التفويض.",
     "process.delegateRequestCopied": "تم نسخ الطلب، الصقه في بريد إلكتروني أو محادثة.",

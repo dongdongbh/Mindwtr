@@ -2151,6 +2151,7 @@ export const nlOverrides: Record<string, string> = {
     "process.incubateHint": "Parkeer dit zonder te beslissen. Het komt terug om te verduidelijken op de datum die je kiest.",
     "process.incubateDateRequired": "Kies een datum waarop dit terugkomt.",
     "process.returningItemHint": "Je hebt dit laten rijpen. Beslis nu wat het is.",
+    "process.itemLeftInbox": "Dit item staat niet meer in de Inbox.",
     "process.twoMin": "Kost het minder dan 2 minuten?",
     "process.twoMinDesc": "Zo ja, doe het nu!",
     "process.doneIt": "Gedaan!",

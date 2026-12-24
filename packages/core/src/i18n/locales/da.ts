@@ -1404,6 +1404,7 @@ export const daOverrides: Record<string, string> = {
     'process.incubateDateRequired': 'Vælg en dato for at bringe dette tilbage.',
     'process.returningItem': 'Tilbage for at afklare',
     'process.returningItemHint': 'Du inkuberede dette. Beslut hvad det er nu.',
+    'process.itemLeftInbox': 'Dette element er ikke længere i indbakken.',
     'process.twoMin': 'Tager det mindre end 2 minutter?',
     'process.twoMinDesc': 'Hvis ja, så gør det nu!',
     'process.doneIt': 'gjort det!',

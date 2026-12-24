@@ -1387,6 +1387,7 @@ export const ukOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Виберіть дату, щоб повернути це.",
     "process.returningItem": "Повернутися до уточнення",
     "process.returningItemHint": "Ви це висиділи. Вирішіть, що це таке зараз.",
+    "process.itemLeftInbox": "Цього елемента більше немає у вхідних.",
     "process.twoMin": "Це займе менше 2 хвилин?",
     "process.twoMinDesc": "Якщо так, зробіть це зараз!",
     "process.doneIt": "Зробив це!",

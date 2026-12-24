@@ -1420,6 +1420,7 @@ export const jaOverrides: Record<string, string> = {
         'process.incubateDateRequired': '戻す日付を選択してください。',
         'process.returningItem': '再検討',
         'process.returningItemHint': '寝かせていた項目です。今、何であるかを決めましょう。',
+        'process.itemLeftInbox': 'この項目はもうインボックスにありません。',
         'process.twoMin': '2分以内に終わりますか？',
         'process.twoMinDesc': '終わるなら、今やってしまいましょう。',
         'process.doneIt': 'やった！',

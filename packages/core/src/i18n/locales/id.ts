@@ -1392,6 +1392,7 @@ export const idOverrides: Record<string, string> = {
     'process.incubateDateRequired': 'Pilih tanggal untuk memunculkan item ini kembali.',
     'process.returningItem': 'Kembali untuk diperjelas',
     'process.returningItemHint': 'Anda menginkubasikan item ini. Putuskan artinya sekarang.',
+    'process.itemLeftInbox': 'Item ini sudah tidak ada di Kotak Masuk.',
     'process.twoMin': 'Apakah butuh waktu kurang dari 2 menit?',
     'process.twoMinDesc': 'Jika ya, kerjakan sekarang!',
     'process.doneIt': 'Sudah selesai!',

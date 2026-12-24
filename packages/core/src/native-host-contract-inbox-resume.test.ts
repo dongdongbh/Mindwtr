@@ -243,6 +243,16 @@ describe('Process Inbox opened again after a restart', () => {
         await syncIn({ status: 'next' });
         expect(resume(record)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
     });
+
+    it('says in the language of the app that the item has left the Inbox, after a restart and in a running session', async () => {
+        ok(await host.setLanguage({ storedLanguage: 'de', systemLocale: 'en-US' }));
+        const view = start('guided');
+        await syncIn({ status: 'next' });
+        const gone = { ok: false, error: { code: 'STALE_REVISION', message: 'Dieser Eintrag ist nicht mehr im Eingang.' } };
+        expect(resume(stored(view))).toEqual(gone);
+        expect(host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step, mode: 'quick' })).toEqual(gone);
+        ok(await host.setLanguage({ storedLanguage: 'en', systemLocale: 'en-US' }));
+    });
 });
 
 describe('Process Inbox files values that belong together as one value', () => {

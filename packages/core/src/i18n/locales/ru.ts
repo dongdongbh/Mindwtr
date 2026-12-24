@@ -2595,6 +2595,7 @@ export const ruOverrides: Record<string, string> = {
     "process.incubateHint": "Отложите это, не принимая решения. В выбранный день оно вернётся для уточнения.",
     "process.incubateDateRequired": "Выберите дату, когда вернуть это.",
     "process.returningItemHint": "Вы отложили это для обдумывания. Решите, что это теперь.",
+    "process.itemLeftInbox": "Этого элемента больше нет во входящих.",
     "process.followUpLabel": "Напоминание о контроле",
     "process.delegateSendError": "Не удалось отправить сообщение о делегировании.",
     "process.delegateRequestCopied": "Запрос скопирован — вставьте его в письмо или чат.",

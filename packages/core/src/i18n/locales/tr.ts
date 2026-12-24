@@ -2631,6 +2631,7 @@ export const trOverrides: Record<string, string> = {
     "process.incubateHint": "Karar vermeden bunu bir kenara bırakın. Seçtiğiniz tarihte netleştirmek için geri gelir.",
     "process.incubateDateRequired": "Bunun geri geleceği bir tarih seçin.",
     "process.returningItemHint": "Bunu bir kenara bırakmıştınız. Şimdi ne olduğuna karar verin.",
+    "process.itemLeftInbox": "Bu öğe artık gelen kutusunda değil.",
     "process.followUpLabel": "Takip",
     "process.delegateSendError": "Devretme mesajı gönderilemedi.",
     "process.delegateRequestCopied": "İstek kopyalandı — bir e-postaya veya sohbete yapıştırın.",

@@ -1420,6 +1420,7 @@ export const en: Record<string, string> = {
         'process.incubateDateRequired': 'Choose a date to bring this back.',
         'process.returningItem': 'Back to clarify',
         'process.returningItemHint': 'You incubated this. Decide what it is now.',
+        'process.itemLeftInbox': 'This item is no longer in the Inbox.',
         'process.twoMin': 'Will it take less than 2 minutes?',
         'process.twoMinDesc': 'If yes, do it now!',
         'process.doneIt': 'Did it!',

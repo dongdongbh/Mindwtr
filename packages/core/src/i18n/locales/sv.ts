@@ -1396,6 +1396,7 @@ export const svOverrides: Record<string, string> = {
         'process.incubateDateRequired': 'Välj ett datum då det ska komma tillbaka.',
         'process.returningItem': 'Tillbaka för klargörande',
         'process.returningItemHint': 'Du lade detta i vänteläge. Bestäm nu vad det är.',
+        'process.itemLeftInbox': 'Det här objektet finns inte längre i inkorgen.',
         'process.twoMin': 'Tar det mindre än 2 minuter?',
         'process.twoMinDesc': 'Om ja, gör det nu!',
         'process.doneIt': 'Gjort!',

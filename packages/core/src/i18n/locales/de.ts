@@ -2197,6 +2197,7 @@ export const deOverrides: Record<string, string> = {
         'process.laterStartRequired': 'Wähle ein Anfangsdatum für „Später beginnen“.',
         'process.returningItem': 'Zurück zur Klärung',
         'process.returningItemHint': 'Du hast dies reifen lassen. Entscheide jetzt, worum es sich handelt.',
+        'process.itemLeftInbox': 'Dieser Eintrag ist nicht mehr im Eingang.',
         'projects.actionsLabel': 'Aktionen',
         'projects.addToFocus': 'Zum Fokus hinzufügen',
         'projects.archiveFailed': 'Projekt konnte nicht archiviert werden',

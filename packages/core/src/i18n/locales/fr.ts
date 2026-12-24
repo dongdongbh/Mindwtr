@@ -3141,6 +3141,7 @@ export const frOverrides: Record<string, string> = {
     "process.incubateHint": "Mettez cet élément de côté sans décider. Il reviendra pour être clarifié à la date que vous choisissez.",
     "process.incubateDateRequired": "Choisissez une date de retour.",
     "process.returningItemHint": "Vous avez mis cet élément en incubation. Décidez maintenant de ce qu’il est.",
+    "process.itemLeftInbox": "Cet élément n’est plus dans la boîte de réception.",
     "process.followUpLabel": "Relance",
     "process.delegateSendError": "Impossible d’envoyer le message de délégation.",
     "process.delegateRequestCopied": "Demande copiée — collez-la dans un e-mail ou une discussion.",

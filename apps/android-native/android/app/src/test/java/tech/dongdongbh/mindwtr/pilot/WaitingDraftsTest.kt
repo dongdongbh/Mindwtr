@@ -116,7 +116,7 @@ class WaitingDraftsTest {
     }
 
     @Test fun onlyAnItemThatIsGoneOrUnreadableEndsTheResume() {
-        for (final in listOf("STALE_REVISION: The item you had open has left the Inbox", "INVALID_INPUT: resume must be a stored Process Inbox item"))
+        for (final in listOf("STALE_REVISION: This item is no longer in the Inbox.", "INVALID_INPUT: resume must be a stored Process Inbox item"))
             assertEquals(final, true, cannotResumeInbox(final))
         for (temporary in listOf("SAVE_FAILED: Personal data has unsaved changes", "NOT_READY: starting", "ACTION_FAILED: Retry them first", "Core inboxStart timed out",
             "Core host stopped: saveDraft", null)) assertEquals(temporary, false, cannotResumeInbox(temporary))

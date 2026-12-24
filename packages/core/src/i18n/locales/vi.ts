@@ -3313,6 +3313,7 @@ export const viOverrides: Record<string, string> = {
     "process.incubateHint": "Tạm gác việc này mà không cần quyết định. Nó sẽ quay lại để làm rõ vào ngày bạn chọn.",
     "process.incubateDateRequired": "Chọn ngày để đưa việc này quay lại.",
     "process.returningItemHint": "Bạn đã tạm gác việc này. Hãy quyết định bây giờ nó là gì.",
+    "process.itemLeftInbox": "Mục này không còn trong hộp thư đến.",
     "process.delegateRequestCopied": "Đã sao chép yêu cầu — hãy dán vào email hoặc cuộc trò chuyện.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

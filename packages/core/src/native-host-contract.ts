@@ -4024,7 +4024,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (!entry || entry.ended) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
         const { plan, queue } = context();
         const task = getProcessInboxCurrentCandidate(entry.session, queue);
-        if (!task || task.id !== input.taskId || (!entry.mergeSyncedChanges && inboxTaskRevision(task) !== entry.taskRevision)) {
+        if (!task || task.id !== input.taskId) return fail('STALE_REVISION', deps.t()('process.itemLeftInbox'));
+        if (!entry.mergeSyncedChanges && inboxTaskRevision(task) !== entry.taskRevision) {
             return fail('STALE_REVISION', 'The Inbox item changed; start again');
         }
         if (input.step !== resolveProcessInboxStep(entry.answers, entry.mode, plan)) {
@@ -4281,7 +4282,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (resume && input.mergeSyncedChanges !== true) return fail('INVALID_INPUT', 'Only a session that merges synced changes can resume');
             const { queue } = context();
             const first = resume ? queue.find((task) => task.id === resume.taskId) : queue[0];
-            if (resume && !first) return fail('STALE_REVISION', 'The item you had open has left the Inbox');
+            if (resume && !first) return fail('STALE_REVISION', deps.t()('process.itemLeftInbox'));
             const taskIds = queue.slice(0, NATIVE_HOST_MAX_WINDOW).map((task) => task.id);
             if (!first) return { ok: true, value: { sessionId: null, queue: { total: 0, taskIds }, view: null } };
             if (sessions.size >= 4) {
