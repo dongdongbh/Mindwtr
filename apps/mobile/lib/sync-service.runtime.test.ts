@@ -1868,7 +1868,8 @@ describe('mobile sync-service runtime', () => {
 
     expect(result).toEqual({ success: true, stats: emptyStats });
     expect(coreMocks.cloudPutJson).toHaveBeenCalledTimes(1);
-    expect(coreMocks.cloudHeadJson).not.toHaveBeenCalled();
+    expect(coreMocks.cloudHeadJson).toHaveBeenCalledTimes(1);
+    expect(coreMocks.cloudHeadJson.mock.invocationCallOrder[0]).toBeLessThan(coreMocks.cloudGetJson.mock.invocationCallOrder[0]);
     expect(asyncStorageMocks.setItem.mock.calls.some(([key]) => key === '@mindwtr_fast_sync_state_v1')).toBe(false);
 
 

@@ -322,6 +322,59 @@ describe('mobile sync service behind fake ports', () => {
     }
   });
 
+  it('gets a change that reaches the self-hosted server just after the read, and asks for the version again on every sync', async () => {
+    const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted',
+      [CLOUD_URL_KEY]: 'https://sync.example.com' }, secrets: { [CLOUD_TOKEN_KEY]: 'token' } });
+    const at = '2026-10-01T00:00:00.000Z';
+    let local = emptyData();
+    fake.host.localData.getData = async () => structuredClone(local);
+    fake.host.localData.saveData = async (data) => { local = structuredClone(data); };
+    fake.host.core!.getInMemoryAppDataSnapshot = () => structuredClone(local);
+    fake.host.core!.performSyncCycle = performSyncCycle;
+    const server = { data: null as AppData | null, version: 0 };
+    const otherDeviceAdds = (id: string) => {
+      server.data = { ...server.data!, tasks: [...server.data!.tasks, { ...server.data!.tasks[0], id, title: id }] };
+      server.version += 1;
+    };
+    let afterRead: (() => void) | undefined;
+    fake.host.core!.cloudHeadJson = vi.fn(async () => ({ exists: server.data !== null, fingerprint: `version-${server.version}` })) as never;
+    const get = vi.fn(async () => {
+      const read = structuredClone(server.data);
+      afterRead?.();
+      afterRead = undefined;
+      return read;
+    });
+    fake.host.core!.cloudGetJson = get as never;
+    fake.host.core!.cloudPutJson = vi.fn(async (_url: string, data: AppData) => {
+      server.data = structuredClone(data);
+      server.version += 1;
+      return { fingerprint: `version-${server.version}`, serverMergedRemoteData: false };
+    }) as never;
+    const service = createMobileSyncService(fake.host);
+    const syncedIds = async () => {
+      await expect(service.performMobileSync()).resolves.toMatchObject({ success: true });
+      return local.tasks.map((task) => task.id).sort();
+    };
+    try {
+      local = { ...local, tasks: [{ id: 'here', title: 'here', status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }] };
+      expect(await syncedIds()).toEqual(['here']);
+
+      otherDeviceAdds('there-1');
+      afterRead = () => otherDeviceAdds('there-2');
+      expect(await syncedIds()).toEqual(['here', 'there-1']);
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2']);
+
+      get.mockClear();
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2']);
+      expect(get).not.toHaveBeenCalled();
+
+      otherDeviceAdds('there-3');
+      expect(await syncedIds()).toEqual(['here', 'there-1', 'there-2', 'there-3']);
+    } finally {
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
+    }
+  });
+
   it('reports each backend configuration from the stored keys', async () => {
     const off = createMobileSyncService(createFakeHost().host);
     await expect(off.getMobileSyncConfigurationStatus()).resolves.toEqual({ backend: 'off', configured: false });
