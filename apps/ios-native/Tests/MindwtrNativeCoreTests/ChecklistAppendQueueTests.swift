@@ -23,6 +23,14 @@ final class ChecklistAppendQueueTests: XCTestCase {
         XCTAssertEqual(queue.field(showing: ""), "")
     }
 
+    func testItemsThatWaitForARefusedTaskComeBackInOrderAndAreNotSentAgain() {
+        var queue = ChecklistAppendQueue()
+        queue.refuse("milk"); _ = queue.submit("eggs"); _ = queue.submit("bread")
+        queue.refuseWaiting()
+        XCTAssertNil(queue.take())
+        XCTAssertEqual(queue.refused, ["milk", "eggs", "bread"])
+    }
+
     func testSaveSendsRefusedItemsBeforeLaterOnes() {
         var queue = ChecklistAppendQueue()
         queue.refuse("milk"); _ = queue.submit("eggs"); queue.sendRefusedAgain()

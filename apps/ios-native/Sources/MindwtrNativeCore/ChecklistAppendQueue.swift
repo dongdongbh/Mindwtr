@@ -21,6 +21,11 @@ public struct ChecklistAppendQueue: Equatable, Sendable {
 
     public mutating func refuse(_ title: String) { refused.append(title) }
 
+    public mutating func refuseWaiting() {
+        refused += waiting
+        waiting = []
+    }
+
     public mutating func sendRefusedAgain() {
         waiting = refused + waiting
         refused = []

@@ -1003,6 +1003,31 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeAChecklistItemOnARowComesBackAfterOneRefusedSaveOfTheOpenTask() throws {
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1"),
+            seedTask("large-2", "Large task 2", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false]]])]),
+            extra: ["--native-save-refused"])
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        app.buttons["task-inline-checklist-large-2"].tap()
+        let input = app.descendants(matching: .any).matching(identifier: "task-inline-checklist-input-large-2").firstMatch
+        largeWait(input)
+        largeType(app, " kept")
+        input.tap()
+        input.typeText("Passport\n")
+        largeWait(app.staticTexts["task-view-error"], 30)
+        largeShot("row-item-refused")
+        XCTAssertEqual(input.value as? String, "Passport")
+        XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        title.tap()
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "No new save attempt closes the keyboard")
+        title.typeText(" x")
+        XCTAssertTrue((title.value as? String ?? "").contains("x"))
+        app.terminate()
+    }
+
     func testLargeARowTappedDuringARefusedSaveIsDropped() throws {
         let app = try largeApp(largeSeed, fail: 3, extra: ["--native-save-busy-hold"]), title = app.textFields["task-editor-title"]
         app.buttons["task-title-large-1"].tap()

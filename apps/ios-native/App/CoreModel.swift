@@ -2313,6 +2313,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var heldTapTestBusyHoldOnce = false
     @ObservationIgnored private var refreshTestBusyHold = false
     @ObservationIgnored private var saveTestBusyHold = 0
+    @ObservationIgnored private var saveTestRefused = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
@@ -2419,7 +2420,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 taskSettling = true
                 let settled = await settleOpenTask()
                 taskSettling = false
-                guard settled else { settleQueue.removeAll(); break }
+                guard settled else { settleQueue.removeAll(); returnWaitingInlineChecklistItems(); break }
             }
             settleQueue.dropExpiredNavigation(now: .now)
             guard let request = settleQueue.next() else { break }
@@ -8750,6 +8751,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
                     refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
                     saveTestBusyHold = arguments.contains("--native-save-long-hold") ? 5 : arguments.contains("--native-save-busy-hold") ? 2 : 0
+                    saveTestRefused = arguments.contains("--native-save-refused")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
@@ -20373,6 +20375,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func refuseInlineChecklistItem(_ owner: InlineChecklistOwner) {
         if let title = owner.queuedTitle { inlineChecklistQueues[owner.id, default: .init()].refuse(title) }
+    }
+
+    private func returnWaitingInlineChecklistItems() {
+        for id in inlineChecklistQueues.keys { inlineChecklistQueues[id]?.refuseWaiting() }
     }
 
     private func sendInlineChecklistItems() async {
@@ -43562,6 +43568,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if let intent { request["intent"] = intent.rawValue }
             if cancel { taskActionRequestID = request.text("requestId") }
             let payload = try json(request)
+            if saveTestRefused { throw CoreHostRejection(message: "TASK_NOT_FOUND: Task not found") }
             if ownedSave {
                 guard let host, let snapshot = taskRecoverySnapshot, taskAttachmentSaveRequest == nil else {
                     throw CocoaError(.coderInvalidValue)
