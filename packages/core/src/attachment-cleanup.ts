@@ -181,6 +181,7 @@ export type AttachmentCleanupLifecycleOptions = {
     canDeleteRemoteAttachment?: (target: AttachmentCleanupRemoteTarget) => boolean;
     now?: () => string;
     maxAttachmentTargets?: number;
+    failedRemoteDeletesUseATry?: boolean;
     beforeEachAttachment?: () => void | Promise<void>;
     beforeEachRemoteDelete?: () => void | Promise<void>;
     isRemoteMissingError?: (error: unknown) => boolean;
@@ -619,7 +620,7 @@ export async function runAttachmentCleanupLifecycle(
             nextPendingRemoteDeletesByCloudKey.set(target.cloudKey, {
                 cloudKey: target.cloudKey,
                 title: target.title,
-                attempts: (previous?.attempts ?? 0) + 1,
+                attempts: (previous?.attempts ?? 0) + (options.failedRemoteDeletesUseATry === false ? 0 : 1),
                 lastErrorAt: lastCleanupAt,
             });
         }

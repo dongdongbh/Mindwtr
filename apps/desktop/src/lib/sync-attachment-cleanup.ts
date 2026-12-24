@@ -62,6 +62,7 @@ export type AttachmentCleanupGuards = {
 
     ensureLocalSnapshotFresh: () => void;
     assertRemoteMutationFenceHeld?: (minRemainingMs?: number) => Promise<void>;
+    askedNow?: boolean;
 };
 
 const MAX_APPENDED_CLEANUP_ERROR_CHARS = 300;
@@ -319,6 +320,7 @@ export const cleanupOrphanedAttachments = async (
     const result = await runAttachmentCleanupLifecycle({
         appData,
         maxAttachmentTargets: ATTACHMENT_CLEANUP_BATCH_LIMIT,
+        failedRemoteDeletesUseATry: !guards.askedNow,
         beforeEachAttachment: yieldThenEnsureFresh,
         beforeEachRemoteDelete: yieldThenEnsureFresh,
         deleteLocalAttachment: (attachment) => deleteAttachmentFile(attachment, deps, guards),

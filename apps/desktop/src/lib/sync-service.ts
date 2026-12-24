@@ -3671,6 +3671,7 @@ export class SyncService {
                             {
                                 ensureLocalSnapshotFresh,
                                 assertRemoteMutationFenceHeld: cleanupContext.assertRemoteMutationFenceHeld,
+                                askedNow: options.runAttachmentCleanupNow,
                             },
                         );
                         if (orphanedAttachments.length === 0 && cleaned.shouldInvalidateFastSyncState) {

@@ -2575,12 +2575,39 @@ describe('desktop sync-service runtime', () => {
             expect(pending()).toMatchObject([{ attempts: 1 }]);
         });
 
-        it.each(SERVICES)('reports an error when the %s delete fails again, and counts one more try', async (service) => {
+        it.each(SERVICES)('reports an error when the %s delete fails again, and does not use up one of its tries', async (service) => {
             const { SyncService, state, pending } = await openLibrary(service);
             state.deleteFails = true;
 
             await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow(/^Attachment cleanup operation failed/);
             await SyncService.waitForSyncIdle(1_000);
+
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toMatchObject([{ attempts: 1 }]);
+        });
+
+        it('still sends the delete after twelve presses that failed', async () => {
+            const { SyncService, state, pending } = await openLibrary('self-hosted');
+            state.deleteFails = true;
+            for (let press = 1; press <= 12; press += 1) {
+                await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow(/^Attachment cleanup operation failed/);
+                expect(pending()).toMatchObject([{ attempts: 1 }]);
+            }
+            state.deleteFails = false;
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(state.deletes).toHaveLength(13);
+            expect(pending()).toBeUndefined();
+        });
+
+        it('counts a failed try of an ordinary sync', async () => {
+            const { SyncService, state, pending } = await openLibrary('self-hosted');
+            state.deleteFails = true;
+            state.local.settings.attachments!.lastCleanupAt = '2026-01-01T00:00:00.000Z';
+            storeStateRef.current.settings = structuredClone(state.local.settings);
+
+            await SyncService.performSync({ manual: true });
 
             expect(state.deletes).toHaveLength(1);
             expect(pending()).toMatchObject([{ attempts: 2 }]);
@@ -2601,7 +2628,7 @@ describe('desktop sync-service runtime', () => {
 
             await expect(performSync.mock.results[0].value).resolves.toMatchObject({ skipped: 'requeued' });
             expect(state.deletes).toHaveLength(1);
-            expect(pending()).toMatchObject([{ attempts: 2 }]);
+            expect(pending()).toMatchObject([{ attempts: 1 }]);
         });
 
         it('sends the delete when an ordinary sync takes the place of the waiting button sync', async () => {
