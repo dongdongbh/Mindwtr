@@ -227,9 +227,11 @@ const createHarness = (config: HarnessConfig = {}) => {
         activationProbe?: boolean;
         fileSyncLockBusyRetryAttempt?: number;
         ignorePendingRemoteWriteBackoff?: boolean;
+        runAttachmentCleanupNow?: boolean;
         acceptMissingAttachmentIds?: readonly string[];
     } = {}) => runSharedSyncCycle({
         options: {
+            runAttachmentCleanupNow: options.runAttachmentCleanupNow,
             manual: config.manual ?? options.manual,
             activationProbe: config.activationProbe ?? options.activationProbe,
             acceptMissingAttachmentIds: options.acceptMissingAttachmentIds,
@@ -4009,6 +4011,48 @@ describe('runSharedSyncCycle', () => {
         expect(harness.persisted.settings.attachments?.lastCleanupAt).toBe(NOW.toISOString());
 
         expect(harness.fastStates.size).toBe(0);
+    });
+
+    describe('attachment cleanup asked for now, an hour after the last one', () => {
+        const openAligned = (options: { manual?: boolean; remoteDeleteError?: string } = {}) => {
+            const local = createData([createTask('t-1', 'Task')], { attachments: { lastCleanupAt: '2026-07-14T23:00:00.000Z' } });
+            const runAttachmentCleanup = vi.fn(async (data: AppData) => ({
+                data, invalidateFastSyncState: false, remoteDeleteError: options.remoteDeleteError,
+            }));
+            const bundle = createHarness({
+                local, remote: toRemoteSyncDocument(cloneAppData(local)), backend: 'webdav', fastSyncScope: 'scope-cleanup-now',
+                manual: options.manual, policy: { enableReadCheckSkip: true }, hooks: { runAttachmentCleanup },
+            });
+            bundle.harness.fastStates.set('scope-cleanup-now', {
+                scope: 'scope-cleanup-now',
+                localFingerprint: computeRemoteSyncDocumentFingerprint(toRemoteSyncDocument(local)),
+                remoteFingerprint: 'remote-fp-["t-1"]', checkedAt: NOW.toISOString(),
+            });
+            return { ...bundle, runAttachmentCleanup };
+        };
+
+        it.each([
+            ['the fast check', false, 0], ['the read check', true, 1],
+        ] as const)('reaches the cleanup where %s finds no changes', async (_name, manual, remoteReads) => {
+            const ordinary = openAligned({ manual });
+            expect(await ordinary.run()).toEqual({ success: true, skipped: 'unchanged' });
+            expect(ordinary.io.readRemote).toHaveBeenCalledTimes(remoteReads);
+            expect(ordinary.runAttachmentCleanup).not.toHaveBeenCalled();
+
+            const asked = openAligned({ manual });
+            const result = await asked.run({ runAttachmentCleanupNow: true });
+            expect(result).toMatchObject({ success: true, attachmentCleanup: {} });
+            expect(result.skipped).toBeUndefined();
+            expect(asked.runAttachmentCleanup).toHaveBeenCalledTimes(1);
+        });
+
+        it('hands back the delete that failed', async () => {
+            const { run } = openAligned({ remoteDeleteError: 'delete refused' });
+
+            expect(await run({ runAttachmentCleanupNow: true })).toMatchObject({
+                success: true, attachmentCleanup: { remoteDeleteError: 'delete refused' },
+            });
+        });
     });
 
     it('propagates unconfirmed native cleanup without any post-error work or remote lease release', async () => {

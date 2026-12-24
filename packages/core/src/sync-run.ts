@@ -126,6 +126,7 @@ type SharedSyncRunState = {
     publishedStep: string | null;
 
     requeueReason: string | null;
+    attachmentCleanup: SyncRunResult['attachmentCleanup'];
     remoteDataForCompare: AppData | null;
 
 
@@ -662,6 +663,7 @@ class SharedSyncRunMachine {
         publishedSwaps: [],
         publishedStep: null,
         requeueReason: null,
+        attachmentCleanup: undefined,
         remoteDataForCompare: null,
         remoteLegacyAttachmentsChanged: false,
         readCheckRemoteData: undefined,
@@ -763,13 +765,14 @@ class SharedSyncRunMachine {
         }
         let skipResult: SyncRunResult | null = null;
         let localOnlyUpload = false;
-        if (!this.options.activationProbe) {
+        const mustReachMerge = this.options.activationProbe || this.options.runAttachmentCleanupNow;
+        if (!mustReachMerge) {
             skipResult = await this.trySkipUnchangedFastSync();
             if (!skipResult) {
                 localOnlyUpload = await this.tryArmLocalOnlyUploadFastPath();
             }
         }
-        if (!this.options.activationProbe && !skipResult && !localOnlyUpload && this.policy.enableReadCheckSkip) {
+        if (!mustReachMerge && !skipResult && !localOnlyUpload && this.policy.enableReadCheckSkip) {
             skipResult = await this.trySkipUnchangedReadSync();
         }
         let result = skipResult;
@@ -2353,7 +2356,8 @@ class SharedSyncRunMachine {
         if (this.policy.attachmentPhasesEnabled
             && this.hooks.runAttachmentCleanup
             && (
-                shouldRunAttachmentCleanup(mergedData.settings.attachments?.lastCleanupAt, this.cleanupIntervalMs)
+                this.options.runAttachmentCleanupNow
+                || shouldRunAttachmentCleanup(mergedData.settings.attachments?.lastCleanupAt, this.cleanupIntervalMs)
 
 
                 || hasFreshAttachmentCleanupWork(mergedData)
@@ -2377,6 +2381,9 @@ class SharedSyncRunMachine {
                     markFastSyncStateUnsafe();
                 }
                 await this.persistLocalDataWithTracking(mergedData);
+            }
+            if (this.options.runAttachmentCleanupNow) {
+                this.state.attachmentCleanup = { remoteDeleteError: cleanupResult?.remoteDeleteError };
             }
         }
 
@@ -2406,6 +2413,7 @@ class SharedSyncRunMachine {
                 fileAttachmentUploadBlocked: this.state.fileAttachmentUploadBlocked ?? undefined,
                 error: mergedData.settings.lastSyncError,
                 localWriteSkipped,
+                attachmentCleanup: this.state.attachmentCleanup,
                 stats,
             };
         }
@@ -2414,6 +2422,7 @@ class SharedSyncRunMachine {
             attachmentWriteDeferred: attachmentWriteDeferred || undefined,
             fileAttachmentUploadBlocked: this.state.fileAttachmentUploadBlocked ?? undefined,
             localWriteSkipped,
+            attachmentCleanup: this.state.attachmentCleanup,
             stats,
         };
     }
@@ -2486,7 +2495,7 @@ class SharedSyncRunMachine {
                     wroteLocal: String(this.state.wroteLocal),
                 },
             });
-            return { success: true, skipped: 'requeued' };
+            return { success: true, skipped: 'requeued', attachmentCleanup: this.state.attachmentCleanup };
         }
 
         const afterResult = await this.hooks.handleRunErrorAfterRequeue?.(error, errorContext);

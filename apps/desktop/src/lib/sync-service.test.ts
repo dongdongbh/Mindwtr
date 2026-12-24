@@ -3279,11 +3279,14 @@ describe('SyncService testability hooks', () => {
                 throw new Error(`unexpected command: ${command}`);
             }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
         });
-        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true, attachmentCleanup: {} });
 
         try {
             await SyncService.cleanupAttachmentsNow();
-            expect(performSync).toHaveBeenCalledWith({ manual: true, ignorePendingRemoteWriteBackoff: true });
+            expect(performSync).toHaveBeenCalledTimes(1);
+            expect(performSync).toHaveBeenCalledWith({
+                manual: true, ignorePendingRemoteWriteBackoff: true, runAttachmentCleanupNow: true,
+            });
         } finally {
             performSync.mockRestore();
         }

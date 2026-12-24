@@ -923,6 +923,8 @@ type SyncRunOptions = {
 
 
     ignorePendingRemoteWriteBackoff?: boolean;
+
+    runAttachmentCleanupNow?: boolean;
 };
 
 
@@ -1044,6 +1046,7 @@ const resolveDropboxAccessTokenForContext = async (
 
 
 const ACTIVATION_PROBE_IDLE_WAIT_MS = 90_000;
+const MAX_SYNCS_TO_REACH_ATTACHMENT_CLEANUP = 3;
 const SYNC_BACKEND_HINT_KEY = 'mindwtr-last-known-sync-backend';
 const SYNC_BACKEND_VALUES: readonly SyncBackend[] = ['off', 'file', 'webdav', 'cloud', 'cloudkit'];
 const readSyncBackendHint = (): SyncBackend | null => {
@@ -3287,12 +3290,24 @@ export class SyncService {
         if (!isTauriRuntimeEnv()) return;
         const backend = await SyncService.getSyncBackend();
         if (backend !== 'off') {
-            const result = await SyncService.performSync({
-                manual: true,
-                ignorePendingRemoteWriteBackoff: true,
-            });
-            if (!result.success) throw new Error(result.error || 'Attachment cleanup sync failed');
-            return;
+            for (let sync = 1; sync <= MAX_SYNCS_TO_REACH_ATTACHMENT_CLEANUP; sync += 1) {
+                const result = await SyncService.performSync({
+                    manual: true,
+                    ignorePendingRemoteWriteBackoff: true,
+                    runAttachmentCleanupNow: true,
+                });
+                if (result.success && result.attachmentCleanup) {
+                    if (result.attachmentCleanup.remoteDeleteError) {
+                        throw new Error(result.attachmentCleanup.remoteDeleteError);
+                    }
+                    return;
+                }
+                const endedBeforeCleanup = !result.skipped || result.skipped === 'requeued' || result.skipped === 'unchanged';
+                if (!result.success || !endedBeforeCleanup) {
+                    throw new Error(result.error || 'Attachment cleanup sync failed');
+                }
+            }
+            throw new Error('Attachment cleanup sync failed');
         }
         await runSyncDocumentExclusive(async () => {
             await syncServiceDependencies.flushPendingSave();
@@ -3515,6 +3530,7 @@ export class SyncService {
             });
         }
 
+        const followUpOptions: SyncRunOptions = { ...options, runAttachmentCleanupNow: undefined };
         let result: SyncRunResult;
         let fileSyncLockCleanupDeferred = false;
         try {
@@ -3525,6 +3541,7 @@ export class SyncService {
                     acceptMissingAttachmentIds: options.acceptMissingAttachmentIds,
                     fileSyncLockBusyRetryAttempt: options.fileSyncLockBusyRetryAttempt,
                     ignorePendingRemoteWriteBackoff: options.ignorePendingRemoteWriteBackoff,
+                    runAttachmentCleanupNow: options.runAttachmentCleanupNow,
                 },
                 storage: {
                     readPersistedLocal: () => readLocalDataForSync(),
@@ -3596,16 +3613,16 @@ export class SyncService {
                 hooks: {
                     setupCycle: (setupContext) => SyncService.setupDesktopCycle(context, options, setupContext),
                     requestFollowUp: () => SyncService.requestQueuedSyncRun({
-                        ...options,
+                        ...followUpOptions,
                         fileSyncLockBusyRetryAttempt: 0,
                     }, false),
                     requestFollowUpAfter: (delayMs) => SyncService.requestQueuedSyncRunAfter(delayMs, {
-                        ...options,
+                        ...followUpOptions,
                         fileSyncLockBusyRetryAttempt: 0,
                     }),
                     requestFileSyncLockBusyFollowUpAfter: (delayMs, nextAttempt) => (
                         SyncService.requestQueuedSyncRunAfter(delayMs, {
-                            ...options,
+                            ...followUpOptions,
                             fileSyncLockBusyRetryAttempt: nextAttempt,
                         })
                     ),
@@ -3665,6 +3682,7 @@ export class SyncService {
                         return {
                             data: cleaned.appData,
                             invalidateFastSyncState: orphanedAttachments.length > 0 || cleaned.shouldInvalidateFastSyncState,
+                            remoteDeleteError: cleaned.remoteDeleteError,
                         };
                     },
                     formatErrorMessage: (error, backend) => formatSyncErrorMessage(error, backend),

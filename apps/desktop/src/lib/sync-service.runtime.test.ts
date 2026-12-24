@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
 import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, performSyncCycle, setLogger, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
+import { setNativeInvokeTransport } from './tauri-invoke';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
 
 type MockStoreState = {
@@ -2410,6 +2411,250 @@ describe('desktop sync-service runtime', () => {
             for (const task of [result.local, result.remote]) {
                 expect(task.attachments![0].deletedAt).toBe(at('10:00'));
             }
+        });
+    });
+
+    describe('Run cleanup when a remote delete failed an hour ago', () => {
+        type RemoteDeleteService = 'WebDAV' | 'Dropbox' | 'self-hosted' | 'iCloud';
+        const SERVICES: RemoteDeleteService[] = ['WebDAV', 'Dropbox', 'self-hosted', 'iCloud'];
+        const FILE_NAME = 'att-1.txt';
+
+        const openLibrary = async (service: RemoteDeleteService) => {
+            const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
+            const hourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+            const cloudKey = service === 'iCloud' ? 'cloudkit:att-1' : `attachments/${FILE_NAME}`;
+            const state = {
+                local: {
+                    tasks: [{
+                        id: 'task-1', title: '(deleted)', status: 'next', tags: [], contexts: [], createdAt: hourAgo,
+                        updatedAt: hourAgo, deletedAt: hourAgo, purgedAt: hourAgo, rev: 2, revBy: 'this-device',
+                    }],
+                    projects: [], sections: [], areas: [], people: [],
+                    settings: { attachments: {
+                        lastCleanupAt: hourAgo,
+                        pendingRemoteDeletes: [{ cloudKey, title: 'doc.txt', attempts: 1, lastErrorAt: hourAgo }],
+                    } },
+                } as AppData,
+                remote: null as AppData | null,
+                uploads: 0,
+                deletes: [] as string[],
+                deleteFails: false,
+                onRemoteRead: undefined as (() => void) | undefined,
+            };
+            state.remote = { ...structuredClone(state.local), settings: {} };
+            const answerDelete = (sent: string) => {
+                state.deletes.push(sent);
+                return state.deleteFails ? buildResponse(500, '') : buildResponse(200, '{}');
+            };
+            const upload = (data: AppData) => {
+                state.uploads += 1;
+                state.remote = structuredClone(data);
+            };
+            const readRemote = () => {
+                const read = state.onRemoteRead;
+                state.onRemoteRead = undefined;
+                read?.();
+                return structuredClone(state.remote);
+            };
+            storeStateRef.current = {
+                ...storeStateRef.current, _allTasks: structuredClone(state.local.tasks), settings: structuredClone(state.local.settings),
+            };
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_sync_backend') return { WebDAV: 'webdav', Dropbox: 'cloud', 'self-hosted': 'cloud', iCloud: 'cloudkit' }[service];
+                if (command === 'get_sync_cloud_provider') return service === 'Dropbox' ? 'dropbox' : 'selfhosted';
+                if (command === 'get_cloud_config') return { url: 'https://sync.example.com', token: 'cloud-token', allowInsecureHttp: false };
+                if (command === 'get_webdav_config') {
+                    return { url: 'https://dav.example.com/data.json', username: 'user', password: 'pass', hasPassword: true, allowInsecureHttp: false };
+                }
+                if (command === 'get_dropbox_access_token') return 'dropbox-token';
+                if (command === 'create_data_snapshot') return undefined;
+                if (command === 'get_data') return structuredClone(state.local);
+                if (command === 'save_data') {
+                    state.local = structuredClone(args!.data as AppData);
+                    return undefined;
+                }
+                if (command === 'cloud_get_json') return readRemote();
+                if (command === 'webdav_get_json') return { data: readRemote(), exists: true, strongEtag: '"data-v1"' };
+                if (command === 'cloud_put_json' || command === 'webdav_put_json') {
+                    upload(args!.data as AppData);
+                    return true;
+                }
+                throw new Error(`Unexpected command: ${command}`);
+            });
+            readRemoteCloudKitMock.mockImplementation(async () => readRemote());
+            writeRemoteCloudKitMock.mockImplementation(async (data: AppData) => upload(data));
+            const server = withRemoteMutationFence(async (input, init) => {
+                const url = String(input);
+                const method = init?.method ?? 'GET';
+                if (method === 'HEAD') return buildResponse(200, '', { etag: '"file-v1"' });
+                if (method === 'DELETE' || url.endsWith('/delete_v2')) {
+                    return answerDelete(url.endsWith('/delete_v2') ? (JSON.parse(String(init?.body)) as { path: string }).path : url);
+                }
+                if (method === 'GET' && url === 'https://dav.example.com/data.json') {
+                    return buildResponse(200, JSON.stringify(readRemote()), { etag: '"data-v1"' });
+                }
+                if (method === 'PUT' || url === 'https://content.dropboxapi.com/2/files/upload') {
+                    upload(JSON.parse(typeof init!.body === 'string' ? init!.body : new TextDecoder().decode(init!.body as Uint8Array)) as AppData);
+                    return buildResponse(200, '{"rev":"data-v1"}', { etag: '"data-v1"' });
+                }
+                if (url === 'https://content.dropboxapi.com/2/files/download') {
+                    return buildResponse(200, JSON.stringify(readRemote()), { 'dropbox-api-result': '{"rev":"data-v1"}' });
+                }
+                throw new Error(`Unexpected request: ${method} ${url}`);
+            });
+            if (service === 'WebDAV') {
+                rememberWebdavCapabilityProof({ url: 'https://dav.example.com/data.json', username: 'user', allowInsecureHttp: false });
+            }
+            vi.spyOn(SyncService, 'getDropboxAppKey').mockResolvedValue('dropbox-app-key');
+            if (service === 'iCloud') {
+                vi.stubGlobal('__TAURI_INTERNALS__', {});
+                vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+                setNativeInvokeTransport(async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+                    if (command === 'cloudkit_delete_records' && !answerDelete((args!.recordIds as string[]).join()).ok) {
+                        throw new Error('iCloud is unavailable');
+                    }
+                    return null as T;
+                });
+            }
+            __syncServiceTestUtils.setDependenciesForTests({
+                performSyncCycle,
+                getTauriFetch: async () => (async (input: RequestInfo | URL, init?: RequestInit) => (
+                    String(input).endsWith('/get_metadata') && String(init?.body).includes(FILE_NAME)
+                        ? buildResponse(200, JSON.stringify({ '.tag': 'file', rev: 'file-v1' }))
+                        : server(input, init)
+                )) as typeof fetch,
+            });
+            return { SyncService, state, pending: () => state.local.settings.attachments?.pendingRemoteDeletes };
+        };
+
+        const addTaskHere = () => {
+            const current = storeStateRef.current;
+            storeStateRef.current = {
+                ...current, lastDataChangeAt: current.lastDataChangeAt + 1,
+                _allTasks: [...current._allTasks, { ...localData.tasks[0], id: 'added-here', attachments: undefined }],
+            };
+        };
+
+        afterEach(() => {
+            setNativeInvokeTransport(null);
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+        });
+
+        it.each(SERVICES)('sends the %s delete again at once', async (service) => {
+            const { SyncService, state, pending } = await openLibrary(service);
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(state.deletes).toHaveLength(1);
+            expect(state.deletes[0]).toContain('att-1');
+            expect(pending()).toBeUndefined();
+        });
+
+        it.each(SERVICES)('sends the %s delete again when the sync finds nothing to change', async (service) => {
+            const { SyncService, state, pending } = await openLibrary(service);
+            await SyncService.performSync({ manual: true });
+            expect(state.deletes).toEqual([]);
+            state.uploads = 0;
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(state.uploads).toBe(0);
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toBeUndefined();
+        });
+
+        it.each(SERVICES)('leaves the %s delete for later in an ordinary sync', async (service) => {
+            const { SyncService, state, pending } = await openLibrary(service);
+
+            for (const options of [{}, { manual: true }]) {
+                expect(await SyncService.performSync(options)).toMatchObject({ success: true });
+            }
+
+            expect(state.deletes).toEqual([]);
+            expect(pending()).toMatchObject([{ attempts: 1 }]);
+        });
+
+        it.each(SERVICES)('reports an error when the %s delete fails again, and counts one more try', async (service) => {
+            const { SyncService, state, pending } = await openLibrary(service);
+            state.deleteFails = true;
+
+            await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow(/^Attachment cleanup operation failed/);
+            await SyncService.waitForSyncIdle(1_000);
+
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toMatchObject([{ attempts: 2 }]);
+        });
+
+        it('tries the failed delete once when the user edits a task right after it', async () => {
+            const { SyncService, state, pending } = await openLibrary('self-hosted');
+            state.deleteFails = true;
+            const stopWatching = SyncService.subscribeSyncStatus(({ step }) => {
+                if (step !== 'refresh' || state.deletes.length !== 1) return;
+                stopWatching();
+                addTaskHere();
+            });
+            const performSync = vi.spyOn(SyncService, 'performSync');
+
+            await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow(/^Attachment cleanup operation failed/);
+            expect(await SyncService.waitForSyncIdle(5_000)).toBe(true);
+
+            await expect(performSync.mock.results[0].value).resolves.toMatchObject({ skipped: 'requeued' });
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toMatchObject([{ attempts: 2 }]);
+        });
+
+        it('sends the delete when an ordinary sync takes the place of the waiting button sync', async () => {
+            const { SyncService, state, pending } = await openLibrary('self-hosted');
+            let pressed: Promise<void> | undefined;
+            let ordinary: Promise<unknown> | undefined;
+            const buttonQueued = new Promise<void>((resolve) => {
+                state.onRemoteRead = () => {
+                    pressed = SyncService.cleanupAttachmentsNow();
+                    void vi.waitFor(() => expect(SyncService.getSyncStatus().queued).toBe(true)).then(() => {
+                        ordinary = SyncService.performSync({ manual: true });
+                        resolve();
+                    });
+                };
+            });
+            const readJson = invokeMock.getMockImplementation()!;
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                const answer = await readJson(command, args);
+                if (command === 'cloud_get_json') await buttonQueued;
+                return answer;
+            });
+
+            await SyncService.performSync();
+            await Promise.all([pressed, ordinary]);
+
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toBeUndefined();
+        });
+
+        it('sends the delete when the user edits a task while the button syncs', async () => {
+            const { SyncService, state, pending } = await openLibrary('self-hosted');
+            state.onRemoteRead = () => {
+                addTaskHere();
+            };
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toBeUndefined();
+        });
+
+        it('reports an error when the sync ends before the cleanup', async () => {
+            const { SyncService } = await openLibrary('self-hosted');
+            const performSync = vi.spyOn(SyncService, 'performSync');
+
+            for (const skipped of ['remoteFenceBusy', 'fileSyncLockBusy', 'offline', 'disabled'] as const) {
+                performSync.mockClear().mockResolvedValue({ success: true, skipped });
+                await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow('Attachment cleanup sync failed');
+                expect(performSync).toHaveBeenCalledTimes(1);
+            }
+            performSync.mockClear().mockResolvedValue({ success: true, skipped: 'requeued' });
+            await expect(SyncService.cleanupAttachmentsNow()).rejects.toThrow('Attachment cleanup sync failed');
+            expect(performSync).toHaveBeenCalledTimes(3);
         });
     });
 });
