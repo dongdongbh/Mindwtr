@@ -41647,6 +41647,72 @@ extension FoundationUITests {
         }
     }
 
+    func testAddTaskTextComesBackAfterTheSystemEndsTheAppAndNotAfterCloseOrSave() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        func open() {
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+            boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        }
+        func leaveAndEnd() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+        }
+        func shown(_ text: String) -> Bool {
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: input)], timeout: 5) == .completed
+        }
+        open(); input.typeText("Text typed before the call")
+        leaveAndEnd()
+        open()
+        XCTAssertTrue(shown("Text typed before the call"))
+        boardTap(app, "capture-save")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        boardEnabled(app.buttons["Text typed before the call"], timeout: 20)
+        app.terminate(); app.launch()
+        open()
+        XCTAssertFalse(shown("Text typed before the call"), "Saved text does not come back")
+        input.typeText("Text the user closes")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        app.activate()
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        app.terminate(); app.launch()
+        open()
+        XCTAssertFalse(shown("Text the user closes"), "Closed text does not come back")
+    }
+
+    func testProjectNotesTypedBeforeLeavingAreSavedWhenTheSystemEndsTheApp() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(projects: [seedProject("leave-notes", "Leave notes")])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        func notes() -> XCUIElement {
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+            app.open(URL(string: "mindwtr-native-dev://open?project=leave-notes")!)
+            boardEnabled(app.buttons["project-back"], timeout: 30)
+            let notes = app.textViews["project-notes-input"]
+            if !notes.exists {
+                if !app.buttons["project-notes-toggle"].isHittable { boardTap(app, "project-details-toggle") }
+                boardTap(app, "project-notes-toggle")
+            }
+            boardEnabled(notes, timeout: 20)
+            return notes
+        }
+        let input = notes()
+        input.tap(); input.typeText("Notes typed before leaving")
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        app.terminate(); app.launch()
+        XCTAssertEqual(notes().value as? String, "Notes typed before leaving")
+    }
+
     func testProcessInboxEditorQuickReviewReturn() throws {
         let app = try processEditorApp("QUICK_REVIEW", largest: true); defer { app.terminate() }
         processEditorCapture(app, ["Quick review original", "Quick review remainder"])

@@ -1674,6 +1674,7 @@ private struct AppLockRoot: View {
             model.cancelTaskFileImport()
             model.cancelProjectFileImport()
             model.flushTaskDraftCheckpointInBackground()
+            model.keepTypedTextInBackground()
             if !dropboxBrowser {
                 if model.appLockActive && !lock.authenticating { lock.readFailed() }
                 lock.concealSnapshot()

@@ -978,6 +978,7 @@ public final class CoreHost: @unchecked Sendable {
     public func setSyncProgressHandler(_ handler: NativeSyncProgressRelay.Handler?) { engine.syncProgress.set(handler) }
     private let whisperJobs = NativeWhisperInferenceJobs()
     public let workspaceMode: NativeWorkspaceMode
+    public var captureDraft: CaptureDraftFile { engine.captureDraft }
     private enum Admission { case open, retiring, retired, unavailable }
     private let admissionLock = NSLock()
     private var admission = Admission.open
@@ -4355,6 +4356,7 @@ private final class Engine: @unchecked Sendable {
     private var backupReplayReadOnly = false
     private var calendarPushDatabaseBinding: OwnedDiscardIdentity?
     private let journalURL: URL
+    let captureDraft: CaptureDraftFile
     private let editorDrafts: EditorDraftStore
     private var legacyStorage: LegacyRNStorage?
     private let rnAdoptionContainerURL: URL?
@@ -5052,6 +5054,7 @@ private final class Engine: @unchecked Sendable {
         self.deviceStorageLocation = deviceStorage
         journalURL = databaseURL.appendingPathExtension("pending.json")
         editorDrafts = EditorDraftStore(databaseURL: databaseURL)
+        captureDraft = CaptureDraftFile(databaseURL: databaseURL)
     }
 
     private func loadPendingJournal(checkingEditorSnapshot: Bool = true) throws -> PendingCommand? {
@@ -27454,6 +27457,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
         case "Native iOS alarms checked after leaving":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-check-on-leave", fixed: ["outcome": "confirmed"], tokens: ["alarms"])
+        case "Native iOS typed text kept on leave":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-typed-text-on-leave", tokens: ["kind", "outcome"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":
