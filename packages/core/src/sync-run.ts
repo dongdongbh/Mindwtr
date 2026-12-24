@@ -1693,6 +1693,8 @@ class SharedSyncRunMachine {
         if (this.state.lastRemoteWriteMergedServerData) return false;
 
         let remoteFingerprint = this.io?.getCachedRemoteFingerprint?.() ?? null;
+        const isSelfHostedVersionBeforeRead = remoteFingerprint !== null
+            && this.backend === 'cloud' && this.state.cloudProvider === 'selfhosted';
         if (!remoteFingerprint && this.state.lastRemoteWriteFingerprint) {
             remoteFingerprint = this.state.lastRemoteWriteFingerprint;
         }
@@ -1712,6 +1714,12 @@ class SharedSyncRunMachine {
             remoteFingerprint,
             checkedAt: this.nowIso(),
         });
+        if (isSelfHostedVersionBeforeRead) {
+            this.notifier.logInfo('Sync saved the server version from before its read', {
+                releaseCheck: 'v1.4.1/self-hosted-version-before-read',
+                backend: this.backend,
+            });
+        }
         return true;
     }
 

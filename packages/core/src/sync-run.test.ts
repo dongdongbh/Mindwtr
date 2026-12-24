@@ -6750,6 +6750,94 @@ describe('AI provider form between devices that sync each other', () => {
     });
 });
 
+describe('self-hosted server that another device changes during a sync', () => {
+    const openServer = async (answersWithVersion = true) => {
+        const server = { doc: createData([]), version: 1 };
+        const during = { read: undefined as (() => void) | undefined, upload: undefined as (() => void) | undefined };
+        const interrupt = (moment: keyof typeof during) => {
+            const change = during[moment];
+            during[moment] = undefined;
+            change?.();
+        };
+        const otherDeviceAdds = (id: string) => {
+            server.doc = cloneAppData({ ...server.doc, tasks: [...server.doc.tasks, { ...server.doc.tasks[0], id, title: id }] });
+            server.version += 1;
+        };
+        const transport = {
+            cloudHead: vi.fn(async () => ({ exists: true, fingerprint: `version-${server.version}` })),
+            cloudGet: vi.fn(async () => {
+                const doc = cloneAppData(server.doc);
+                interrupt('read');
+                return doc;
+            }),
+            cloudPut: vi.fn(async (data: AppData) => {
+                interrupt('upload');
+                const missing = server.doc.tasks.filter((task) => !data.tasks.some((sent) => sent.id === task.id));
+                server.doc = cloneAppData({ ...data, tasks: [...data.tasks, ...missing] });
+                server.version += 1;
+                return answersWithVersion
+                    ? { fingerprint: `version-${server.version}`, serverMergedRemoteData: missing.length > 0 }
+                    : {};
+            }),
+        } as unknown as SyncTransport;
+        const openIO = () => createSyncBackendIO({
+            backend: 'cloud', cloudProvider: 'selfhosted', cloud: { url: 'https://cloud.example.com/v1/data' }, dropboxRev: null,
+        }, transport);
+        const io: Partial<SyncBackendIO> = {};
+        const bundle = createHarness({
+            local: createData([createTask('t-1', 'Task')]), fastSyncScope: 'server-scope', io, policy: { enableReadCheckSkip: true },
+            storage: { applyDataToStore: (data) => { bundle.harness.inMemory = cloneAppData(data); } },
+        });
+        const sync = async (options?: Parameters<typeof bundle.run>[0]) => {
+            Object.assign(bundle.io, openIO());
+            return bundle.run(options);
+        };
+        const localIds = () => bundle.harness.persisted.tasks.map((task) => task.id).sort();
+        await sync();
+        vi.mocked(transport.cloudPut).mockClear();
+        return { ...bundle, during, otherDeviceAdds, transport, sync, localIds };
+    };
+
+    it.each([false, true])('gets a change that arrives just after the read, in a sync with nothing to upload (manual: %s)', async (manual) => {
+        const { sync, localIds, during, otherDeviceAdds, transport, harness } = await openServer();
+        otherDeviceAdds('t-2');
+        during.read = () => otherDeviceAdds('t-3');
+        expect(await sync({ manual })).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2']);
+
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2', 't-3']);
+        expect(transport.cloudPut).not.toHaveBeenCalled();
+
+        vi.mocked(transport.cloudGet).mockClear();
+        expect(await sync()).toEqual({ success: true, skipped: 'unchanged' });
+        expect(transport.cloudGet).not.toHaveBeenCalled();
+        expect(harness.infos).toContainEqual({
+            message: 'Sync saved the server version from before its read',
+            extra: { releaseCheck: 'v1.4.1/self-hosted-version-before-read', backend: 'cloud' },
+        });
+    });
+
+    it.each([
+        ['a server that says it merged', true], ['a server from before that answer', false],
+    ])('gets a change that arrives during the upload to %s', async (_name, answersWithVersion) => {
+        const { sync, localIds, during, otherDeviceAdds, transport, harness } = await openServer(answersWithVersion);
+        harness.persisted.tasks.push({ ...harness.persisted.tasks[0], id: 't-here', title: 'Added here' });
+        harness.inMemory = cloneAppData(harness.persisted);
+        during.upload = () => otherDeviceAdds('t-2');
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-here']);
+
+        expect(await sync()).toMatchObject({ success: true });
+        expect(localIds()).toEqual(['t-1', 't-2', 't-here']);
+        expect(transport.cloudPut).toHaveBeenCalledTimes(1);
+
+        vi.mocked(transport.cloudGet).mockClear();
+        expect(await sync()).toEqual({ success: true, skipped: 'unchanged' });
+        expect(transport.cloudGet).not.toHaveBeenCalled();
+    });
+});
+
 describe('WebDAV read check keeps the read ETag for the fast check', () => {
     const DAV_URL = 'https://dav.example.com/mindwtr/data.json';
     const webdavCycle = (
