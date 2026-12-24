@@ -2608,6 +2608,9 @@ export const daOverrides: Record<string, string> = {
     'settings.download': 'Hent',
     'settings.downloadStarting': 'Åbner download...',
     'settings.downloadStarted': 'Overførslen er startet i din browser.',
+    'settings.downloadChecking': "Henter og kontrollerer…",
+    'settings.downloadSaved': "Filen er kontrolleret og gemt: {path}",
+    'settings.downloadUnchecked': "Mindwtr kunne ikke kontrollere filen. Tryk på Hent igen for at hente den i din browser uden kontrol.",
     'settings.downloadFailed': 'Kunne ikke åbne downloadlinket.',
     'settings.downloadChecksumMismatch':
         'Kontrolsumsbekræftelse mislykkedes. Download venligst igen fra udgivelsessiden.',

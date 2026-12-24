@@ -74,6 +74,7 @@ mod sync;
 mod sync_crypto;
 mod sync_encryption;
 mod ui;
+mod update_download;
 mod window_state;
 mod windows_widget;
 #[cfg(target_os = "windows")]
@@ -2486,6 +2487,7 @@ pub fn run() {
             transcribe_parakeet,
             download_parakeet_model,
             download_whisper_model,
+            update_download::download_checked_update,
             append_log_line,
             clear_log_file,
             get_log_file_path,

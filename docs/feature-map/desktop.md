@@ -590,6 +590,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Code: `apps/desktop/src/components/views/settings/SettingsAboutPage.tsx`, `apps/desktop/src/components/views/settings/SettingsUpdateModal.tsx`, `apps/desktop/src/components/views/settings/SettingsFeedbackModal.tsx`, `apps/desktop/src/lib/update-service.ts`
 - Checks: `e2e/docs-links.spec.ts`, `apps/desktop/src/components/views/settings/SettingsUpdateModal.test.tsx`, `apps/desktop/src/components/views/settings/SettingsFeedbackModal.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsAboutPage.test.tsx`
 - Notes: Send feedback appears only when the build sets `VITE_FEEDBACK_ENDPOINT_URL`.
+- Notes: on a direct Windows or Linux install, Download in the update dialog saves the file in Downloads after the SHA256SUMS check (`apps/desktop/src-tauri/src/update_download.rs`). When the check cannot run, the page says so and a second press opens the browser download. Checks: `apps/desktop/src/lib/update-service.test.ts`.
 
 ## Web offline mode
 
