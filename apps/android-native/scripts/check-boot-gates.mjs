@@ -2589,7 +2589,7 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 }
 {
     const row = source('TaskRowView.kt');
-    assert.match(row, /rowChecklistProblem\(taskId\)\?\.let \{ problem ->[\s\S]{0,200}LiveRegionMode\.Assertive[\s\S]{0,60}testTag\("row-checklist-error"\)/, 'the error of a refused item stands under the item\'s field');
+    assert.match(row, /val problem = rowChecklistProblem\(taskId\)[\s\S]{0,200}LiveRegionMode\.Assertive[\s\S]{0,60}testTag\("row-checklist-error"\)[\s\S]{0,500}LaunchedEffect\(adding, all\.size, problem\) \{ if \(adding\) reveal\.bringIntoView\(\) \}[\s\S]{0,1200}testTag\("row-checklist-add"\)/, 'the error of a refused item stands above the item\'s field, where the keyboard cannot cover it');
     assert.match(source('InboxViewModel.kt'), /text\.isBlank\(\)\) rowChecklistEdits\.cleared\(taskId\) \{[^\n]*showRefusedRowChecklistTitle/, 'an emptied field shows the next refused item');
     assert.match(source('MenuModel.kt'), /if \(refused && shell\.rowChecklistOpen\[taskId\] == true\) \{[\s\S]{0,140}shell\.acknowledged\(action\)/, 'an open row shows the error itself, a closed row leaves it to the banner');
     assert.match(row, /if \(field\.text != draft\) field = TextFieldValue\(draft, TextRange\(draft\.length\)\)[\s\S]{0,120}BasicTextField\(field, /, 'the cursor stands behind a checklist item that came back');

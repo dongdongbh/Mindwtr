@@ -344,12 +344,15 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
             }
         }
         ChecklistDoneToggle(model, all.count { it.completed }, 11, "row-checklist-hide-done")
+        val problem = rowChecklistProblem(taskId)
+        if (problem != null) Text(problem, style = rnText(13, 400), color = c.danger,
+            modifier = Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Assertive }.testTag("row-checklist-error"))
         if (!selecting && tappable) {
             val draft = rowChecklistDrafts[taskId].orEmpty()
             val addLabel = read.getString("addLabel")
             val reveal = remember { BringIntoViewRequester() }
             var adding by remember { mutableStateOf(false) }
-            LaunchedEffect(adding, all.size) { if (adding) reveal.bringIntoView() }
+            LaunchedEffect(adding, all.size, problem) { if (adding) reveal.bringIntoView() }
             var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
             if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
             BasicTextField(field, { field = it; if (it.text != draft) typeRowChecklistDraft(taskId, it.text) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
@@ -358,10 +361,6 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).bringIntoViewRequester(reveal).onFocusChanged { adding = it.isFocused }
                     .semantics { contentDescription = addLabel }.testTag("row-checklist-add"),
                 decorationBox = { inner -> Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { if (draft.isEmpty()) Text("+ $addLabel", style = rnText(14, 400), color = c.secondaryText); inner() } })
-        }
-        rowChecklistProblem(taskId)?.let { problem ->
-            Text(problem, style = rnText(13, 400), color = c.danger,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag("row-checklist-error"))
         }
     }
 }
