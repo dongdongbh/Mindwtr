@@ -1364,7 +1364,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         do { _ = try await sync.operation.value; XCTFail("A closing host cancels the sync") } catch { XCTAssertTrue(error is CancellationError) }
     }
 
-    func testAnUnsettledReminderSaveDuringASyncDoesNotHoldTheSyncForever() async throws {
+    private func assertAnUnsettledAlarmSaveEndsTheSyncAsTryLater(_ reason: String, check: (CoreHost) async throws -> String) async throws {
         let refusals = ForegroundFlag(), calls = ForegroundCounter()
         let sync = try await alarmsDuringASync(configure: { faults in
             faults.configureDeviceStorage = { store in
@@ -1375,17 +1375,32 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             }
         })
         refusals.set()
-        do { _ = try await sync.host.reconcileReminders(); XCTFail("The final reminder save is refused") } catch {}
+        do { _ = try await check(sync.host); XCTFail("The final alarm save is refused") } catch {}
         sync.gate.release.signal()
         try await waitUntil(15) { sync.finished.isSet }
-        XCTAssertTrue(sync.finished.isSet, "The sync ends while the reminder save still waits for its retry")
-        _ = try? await sync.operation.value
-        do { _ = try await sync.host.reconcileReminders(); XCTFail("The first retry only settles the save") } catch {}
-        let again = try object(await sync.host.reconcileReminders())
-        XCTAssertEqual(again["mode"] as? String, "active")
+        XCTAssertTrue(sync.finished.isSet, "The sync ends while the alarm save still waits for its retry")
+        do { XCTFail("The sync must end as try later, not with \(try await sync.operation.value)") }
+        catch let refusal as CoreHostRejection { XCTAssertEqual(refusal.message, "NOT_READY: Sync is busy (\(reason))") }
+        XCTAssertEqual(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String, sync.statusBefore)
+        do { _ = try await check(sync.host); XCTFail("The first retry only settles the save") } catch {}
+        _ = try await check(sync.host)
+        var badge = "hidden"
+        for _ in 0..<100 where badge == "hidden" {
+            badge = try object(await sync.host.call("menuRead", argumentsJSON: json(["syncBadge", "{}"])))["state"] as? String ?? "missing"
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertTrue(["healthy", "syncing"].contains(badge), "The badge must not ask for attention, but says \(badge)")
         let pulled = try await command(sync.host, "syncPull")
         XCTAssertEqual(pulled["success"] as? Bool, true)
         await sync.host.close()
+    }
+
+    func testAnUnsettledReminderSaveDuringASyncEndsTheSyncAsTryLaterWithoutAnErrorBadge() async throws {
+        try await assertAnUnsettledAlarmSaveEndsTheSyncAsTryLater("reminder-save") { try await $0.reconcileReminders() }
+    }
+
+    func testAnUnsettledPomodoroAlarmSaveDuringASyncEndsTheSyncAsTryLaterWithoutAnErrorBadge() async throws {
+        try await assertAnUnsettledAlarmSaveEndsTheSyncAsTryLater("pomodoro-save") { try await $0.reconcilePomodoroAlarms() }
     }
 
     func testLocalWriteDuringRemotePutSavesImmediatelyWithoutAbortingPutAndFollowUpUploadsIt() async throws {
