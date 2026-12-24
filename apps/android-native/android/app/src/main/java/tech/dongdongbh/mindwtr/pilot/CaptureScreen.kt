@@ -114,6 +114,11 @@ val CAPTURE_KINDS = setOf("capture", "captureLines", "capturePicker")
 private val READ = JSONObject().put("read", true)
 
 
+private const val CAPTURE_NOTE_LIMIT = 500_000
+
+private fun JSONObject.typedNote(): String? = optJSONObject("edit")?.takeIf { it.optString("type") == "setNote" }?.getString("value")
+
+
 data class CaptureDraft(
     val session: String,
     val text: String,
@@ -134,6 +139,13 @@ data class CaptureDraft(
 ) {
 
     fun reading(): CaptureDraft = if (requests.lastOrNull() === READ) this else copy(requests = requests + READ)
+
+    fun note(): String = requests.lastOrNull { it.typedNote() != null }?.typedNote() ?: options.optString("note")
+
+    fun refused(): CaptureDraft {
+        val kept = note().takeIf { it.length <= CAPTURE_NOTE_LIMIT } ?: options.optString("note")
+        return copy(options = JSONObject(options.toString()).put("note", kept), requests = emptyList(), queuedSave = null)
+    }
 
     fun state(): JSONObject = JSONObject().put("session", session).put("text", text).put("options", options).put("view", view)
         .put("picker", picker ?: JSONObject.NULL).put("expanded", expanded).put("captureId", captureId).put("pickerRequestId", pickerRequestId)
@@ -504,10 +516,9 @@ private fun InboxViewModel.TitleField(value: String, label: String, enabled: Boo
 @Composable
 private fun NoteField(draft: CaptureDraft, placeholder: String, label: String, enabled: Boolean, send: (String) -> Unit) {
     val c = LocalTheme.current.colors
-    val coreValue = draft.options.optString("note")
-    val pending = draft.requests.isNotEmpty()
-    var field by remember(draft.session) { mutableStateOf(TextFieldValue(coreValue, TextRange(coreValue.length))) }
-    LaunchedEffect(draft.session, coreValue) { if (!pending && field.text != coreValue) field = TextFieldValue(coreValue, TextRange(coreValue.length)) }
+    val value = draft.note()
+    var field by remember(draft.session) { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
     val shape = RoundedCornerShape(12.dp)
     BasicTextField(field, { typed -> val changed = typed.text != field.text; field = typed; if (changed) send(typed.text) }, enabled = enabled,
         textStyle = rnText(15, 400).copy(color = if (enabled) c.text else c.secondaryText), cursorBrush = SolidColor(c.tint),

@@ -2133,7 +2133,7 @@ assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongb
 assert.equal(code(model).match(/ in waitingDrafts\) return openWaitingDrafts\(\)/g).length, 4, 'a waiting draft opens before another one can take its file');
 
 assert.match(model, /error = editRefusal\s+saveQueued = false/);
-assert.match(editorUi, /LaunchedEffect\(coreValue\) \{ if \(!pending\) text = coreValue \}/);
+assert.match(editorUi, /val drawn = text\s+LaunchedEffect\(coreValue\) \{ if \(!pending && text == drawn\) text = coreValue \}/);
 assert.match(editorUi, /RetryButton\(model::reloadEditor, !busy && !failed && !editsPending\)/);
 assert.match(model, /\.put\("amount", amount \?: latest\?\.get\("amount"\) \?: shown\.getInt\("amount"\)\)/);
 assert.match(model, /fun editFields\(values: Map<String, Any\?>\) \{\s*if \("projectId" in values \|\| "areaId" in values\) ai\.destinationEdited\(\)\s*editDraft\(JSONObject\(\)\.put\("type", "fields"\)/);

@@ -2166,7 +2166,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
                 Log.w(CoreHost.TAG, "Capture request refused", failure)
                 showToast(null, (failure.message ?: failure.javaClass.simpleName).substringAfter(": "), "warning")
-                keepCapture(now.copy(requests = emptyList(), queuedSave = null))
+                keepCapture(now.refused())
             }
             pumpCapture()
         }
@@ -2252,7 +2252,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun createCaptureOneTask() {
         val current = capture ?: return
         if (current.lineIds.isEmpty() || current.pending != null || busy || failedAction != null) return
-        val request = JSONObject().put("text", current.linesText ?: current.text).put("note", current.options.optString("note")).toString()
+        val request = JSONObject().put("text", current.linesText ?: current.text).put("note", current.note()).toString()
         readThenPump(::performThen, ::ui, ::pumpCapture, { runtime -> runtime.menuRead("captureOneTask", request) }) { plan ->
             capture?.takeIf { it.session == current.session && it.lineIds.isNotEmpty() }?.let { keepCapture(it.asOneTask(plan)) }
         }

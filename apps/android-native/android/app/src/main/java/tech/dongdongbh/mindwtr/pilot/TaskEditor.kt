@@ -1663,7 +1663,8 @@ private fun TypedInput(coreValue: String, description: String, enabled: Boolean,
 
 
     var text by remember { mutableStateOf(coreValue) }
-    LaunchedEffect(coreValue) { if (!pending) text = coreValue }
+    val drawn = text
+    LaunchedEffect(coreValue) { if (!pending && text == drawn) text = coreValue }
     EditorInput(text, { text = it; send(it) }, null, enabled, singleLine = true, description = description)
 }
 
