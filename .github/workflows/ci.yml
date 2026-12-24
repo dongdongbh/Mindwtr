@@ -520,6 +520,9 @@ jobs:
 
         run: node scripts/ci/write-lcov-summary.js "MCP paths.ts Coverage" apps/mcp-server/coverage/lcov.info --include-prefix=src/paths.ts --min-lines=80 --min-statements=80 --min-functions=75
 
+      - name: MCP package on Node with better-sqlite3
+        run: node scripts/ci/check-mcp-node-sqlite.mjs
+
       - name: Upload MCP coverage artifact
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
