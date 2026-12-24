@@ -4048,7 +4048,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (!entry || entry.ended) return refuse('STALE_REVISION', 'process.interrupted');
         const { plan, queue } = context();
         const task = getProcessInboxCurrentCandidate(entry.session, queue);
-        if (!task || task.id !== input.taskId) return fail('STALE_REVISION', deps.t()('process.itemLeftInbox'));
+        if (!task || task.id !== input.taskId) return refuse('STALE_REVISION', 'process.itemLeftInbox');
         if (!entry.mergeSyncedChanges && inboxTaskRevision(task) !== entry.taskRevision) {
             return refuse('STALE_REVISION', 'process.stepChanged');
         }
@@ -4306,7 +4306,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (resume && input.mergeSyncedChanges !== true) return fail('INVALID_INPUT', 'Only a session that merges synced changes can resume');
             const { queue } = context();
             const first = resume ? queue.find((task) => task.id === resume.taskId) : queue[0];
-            if (resume && !first) return fail('STALE_REVISION', deps.t()('process.itemLeftInbox'));
+            if (resume && !first) return refuse('STALE_REVISION', 'process.itemLeftInbox');
             const taskIds = queue.slice(0, NATIVE_HOST_MAX_WINDOW).map((task) => task.id);
             if (!first) return { ok: true, value: { sessionId: null, queue: { total: 0, taskIds }, view: null } };
             if (sessions.size >= 4) {
@@ -4378,7 +4378,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 || (input.edit !== undefined && !isValidInboxEdit(input.edit))
                 || (input.mode !== undefined && !INBOX_PROCESSING_MODES.has(input.mode))
                 || (input.reload !== undefined && typeof input.reload !== 'boolean')) {
-                return fail('INVALID_INPUT', isInboxTextTooLong(input.edit) ? deps.t()('process.textTooLong') : 'A session, task, step, and a valid edit, mode or reload are required');
+                return isInboxTextTooLong(input.edit) ? refuse('INVALID_INPUT', 'process.textTooLong')
+                    : fail('INVALID_INPUT', 'A session, task, step, and a valid edit, mode or reload are required');
             }
             const pendingEntry = sessions.get(input.sessionId);
             if (pendingEntry && awaitingNextView(pendingEntry)) return busy();
