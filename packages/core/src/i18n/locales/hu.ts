@@ -1376,6 +1376,7 @@ export const huOverrides: Record<string, string> = {
     'process.keptTextChanged': "Ezt a szöveget azelőtt írta be, hogy az elem megváltozott.",
     'process.keptTextUse': "Szöveg használata",
     'process.keptTextCopy': "Szöveg másolása",
+    'process.textTooLong': 'Ez a szöveg túl hosszú. Rövidítsd le a mentéshez.',
     'process.twoMin': 'Kevesebb mint 2 percet vesz igénybe?',
     'process.twoMinDesc': 'Ha igen, csinálja meg most!',
     'process.doneIt': 'Megcsináltam!',

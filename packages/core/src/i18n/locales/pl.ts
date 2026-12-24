@@ -2624,6 +2624,7 @@ export const plOverrides: Record<string, string> = {
     "process.keptTextChanged": "Ten tekst został wpisany, zanim pozycja się zmieniła.",
     "process.keptTextUse": "Użyj tego tekstu",
     "process.keptTextCopy": "Kopiuj tekst",
+    "process.textTooLong": "Ten tekst jest za długi. Skróć go, aby go zapisać.",
     "process.followUpLabel": "Przypomnienie o sprawdzeniu",
     "process.delegateSendError": "Nie udało się wysłać wiadomości o delegowaniu.",
     "process.delegateRequestCopied": "Prośba skopiowana — wklej ją do e-maila lub czatu.",

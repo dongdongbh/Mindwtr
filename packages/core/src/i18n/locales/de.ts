@@ -2205,6 +2205,7 @@ export const deOverrides: Record<string, string> = {
         'process.keptTextChanged': "Sie haben diesen Text eingegeben, bevor sich der Eintrag geändert hat.",
         'process.keptTextUse': "Diesen Text verwenden",
         'process.keptTextCopy': "Text kopieren",
+        'process.textTooLong': 'Dieser Text ist zu lang. Kürze ihn, um ihn zu speichern.',
         'projects.actionsLabel': 'Aktionen',
         'projects.addToFocus': 'Zum Fokus hinzufügen',
         'projects.archiveFailed': 'Projekt konnte nicht archiviert werden',

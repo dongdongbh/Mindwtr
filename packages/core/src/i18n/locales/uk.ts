@@ -1391,6 +1391,7 @@ export const ukOverrides: Record<string, string> = {
     "process.keptTextChanged": "Ви ввели цей текст до того, як елемент змінився.",
     "process.keptTextUse": "Використати цей текст",
     "process.keptTextCopy": "Копіювати текст",
+    "process.textTooLong": "Цей текст задовгий. Скоротіть його, щоб зберегти.",
     "process.twoMin": "Це займе менше 2 хвилин?",
     "process.twoMinDesc": "Якщо так, зробіть це зараз!",
     "process.doneIt": "Зробив це!",

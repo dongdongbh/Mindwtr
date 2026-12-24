@@ -2228,7 +2228,7 @@ assert.match(focusModelKt, /WidgetSavedList\(\{ saved\.get<String>\(MAIN_CONTROL
 assert.match(code(source('EntryPoints.kt')), /route == "\/focus" -> \{\s+menu\.toTabs\(\)\s+menu\.focusControls\.openMainFocus\(\)\s+show\(Screen\.Focus\)/, 'the Today widget\'s Focus link opens the main Focus controls');
 assert.match(code(activity), /rnTabPress\(active\) \{ goTo\(tab\) \}/);
 assert.match(model, /fun goTo\(tab: Screen\) \{\s+if \(tab == Screen\.Focus\) menu\.focusControls\.openMainFocus\(\)/, 'the Focus tab opens the main Focus controls');
-assert.match(model, /fun goTo\(tab: Screen\) \{[\s\S]{0,300}?\{ menu\.closeSheet\(\); return show\(tab\) \}\s+leaveTask \{\s+uncoverScreens\(\)\s+menu\.toTabs\(\)\s+if \(here\) closeProject\(\)\s+show\(tab\)\s+\}/, 'a tab closes the More sheet, then shows its screen once the open task is saved');
+assert.match(model, /fun goTo\(tab: Screen\) \{[\s\S]{0,300}?\{ menu\.closeSheet\(\); return show\(tab\) \}\s+leaveScreens \{\s+closeSearch\(\)\s+menu\.toTabs\(\)\s+if \(here\) closeProject\(\)\s+show\(tab\)\s+\}/, 'a tab closes the More sheet, then shows its screen once the open task is saved');
 assert.match(menuModel, /fun toTabs\(\) \{\s+closeSheet\(\)/);
 assert.equal(model.match(/runtime\.focusWindow\(/g).length, 1);
 assert.match(model, /FocusView\.parse\(runtime\.focus\(PAGE, controls, edit, folds\)\)/, 'every Focus read sends the control state and the folds');
@@ -2707,7 +2707,7 @@ assert.match(rowUi, /val tappable = rowChecklistTappable\(read\)/);
     assert.match(vm, /if \(busy\) return menu\.whenIdle \{ readRowChecklist\(taskId\) \}/, 'a checklist opened while a write runs reads once idle');
     assert.match(menuModel, /if \(failure\.message\?\.startsWith\("TASK_NOT_FOUND"\) == true\) \{ shell\.acknowledged\(action\); return@perform \}/, 'a tick on a deleted task is dropped silently, as RN does');
     assert.match(menuModel, /"taskRowChecklistEdit" -> shell\.rowChecklistSettled\(JSONObject\(action\.title\)\.getString\("taskId"\), RowChecklistOutcome\.Written\)/);
-    assert.match(menuModel, /private fun open\(target: MenuScreen, tab: String\? = null\) \{\s+closeSheet\(\)\s+shell\.uncoverScreens\(\)\s+shell\.closeRowChecklists\(\)/);
+    assert.match(menuModel, /private fun open\(target: MenuScreen, tab: String\? = null\) \{\s+closeSheet\(\)\s+shell\.closeSearch\(\)\s+shell\.closeRowChecklists\(\)/);
     assert.match(menuModel, /private fun leave\(back: MenuScreen\?\) \{\s+shell\.closeRowChecklists\(\)/);
 }
 assert.match(rowUi, /val color = if \(part\.kind == "due"\) when \(part\.tone\) \{ "overdue" -> c\.danger; "dueSoon" -> c\.warning; else -> c\.secondaryText \} else c\.secondaryText/);
@@ -2790,7 +2790,7 @@ assert.match(model, /var openProjectId by mutableStateOf\(saved\.get<String>\("p
 assert.match(model, /openProjectId = id\s+saved\["project"\] = id/);
 assert.match(projectsUi, /BackHandler\(enabled = failedAction == null\) \{ backFromProject\(\) \}/);
 assert.match(projectsUi, /IconButton\(onClick = model::backFromProject, enabled = failedAction == null,/, 'the header Back returns where the project was opened from');
-assert.match(menuModel, /fun openProjects\(projectId: String\?, search: SearchState\? = null\): Unit = shell\.leaveTask \{\s+val back = projectId\?\.let \{ projectReturnFrom\(shell\.screen, screen, quickView == "projects", shell\.openProjectId, shell\.projectReturn, search\) \}[\s\S]{0,300}?shell\.keepProjectReturn\(back\)/, 'a project opened from Someday, Search or any other screen remembers that screen');
+assert.match(menuModel, /fun openProjects\(projectId: String\?, search: SearchState\? = null\): Unit = shell\.leaveScreens \{\s+val back = projectId\?\.let \{ projectReturnFrom\(shell\.screen, screen, quickView == "projects", shell\.openProjectId, shell\.projectReturn, search\) \}[\s\S]{0,300}?shell\.keepProjectReturn\(back\)/, 'a project opened from Someday, Search or any other screen remembers that screen');
 assert.match(source('InboxViewModel.kt'), /fun backFromProject\(\): Unit = leaveTask \{\s+val back = projectReturn\s+closeProject\(\)\s+back\?\.let\(menu::returnTo\)\s+back\?\.search\?\.let\(::openSearch\)\s+\}/, 'Back from a project opened from Search reopens the search with its query, as RN pops back to it');
 assert.match(source('InboxViewModel.kt'), /fun followTaskTarget\(target: JSONObject\) \{\s+closeEditor\(\)\s+when \(target\.getString\("kind"\)\) \{\s+"project" -> openFromSearch\(Screen\.Projects, target\.getString\("id"\)\)\s+"task" -> openEditor\(target\.getString\("id"\), "view"\)\s+else -> \{ closeSearch\(\); menu\.openContexts\(target\.getString\("value"\)\) \}/, 'a project or context link from a task opened in search closes the search so the target shows');
 assert.match(source('InboxViewModel.kt'), /fun openFromSearch\(target: Screen, projectId: String\?\): Unit = leaveTask \{\s+val below = search\s+closeSearch\(\)\s+if \(target == Screen\.Projects\) menu\.openProjects\(projectId, below\)\s+else \{/, 'a project opened from the search results keeps the search beneath it');
@@ -2860,6 +2860,27 @@ assert.match(hostEntry, /inboxStep\(json: string\): string \{\s*return submit\(a
 assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxCommit', await contract\.commitInboxProcessingStep\(JSON\.parse\(json\)\)\)\);/);
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
+assert.match(model, /if \(choice == LEAVE_INBOX && !current\.typed\) return finishLeaving\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
+assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeUnless \{ it\.hidden \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
+assert.match(model, /\?: if \(leaving\) finishLeaving\(\) else closeProcessing\(\)/, 'the next screen opens only after the typed text is saved');
+assert.match(model, /internal fun leaveScreens\(then: \(\) -> Unit\): Unit = leaveTask \{ leaveProcessing\(then\) \}/);
+assert.equal(code(model).match(/closeProcessing\(\)/g).length, 3, 'only the end of the inbox and a finished leave close Process Inbox');
+for (const name of readdirSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot')).filter((name) => name.endsWith('.kt') && name !== 'InboxViewModel.kt')) assert.doesNotMatch(code(source(name)), /closeProcessing\(/, `${name} leaves Process Inbox through leaveScreens`);
+for (const opener of ['openTile', 'openSyncSettings', 'openSettingsScreen', 'openAISettings', 'openSavedSearch', 'openWidgetList', 'openMindSweep', 'openProjects', 'openContexts', 'openReview']) {
+    assert.match(menuModel, new RegExp(`fun ${opener}\\([^\\n]*\\): Unit = shell\\.leaveScreens \\{`), `${opener} saves the text typed in Process Inbox first`);
+}
+assert.match(menuModel, /shell\.leaveScreens \{ open\(target, tab\) \}/);
+assert.match(processUi, /BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leaveProcessing\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
+assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);
+assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, message\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
+assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
+assert.match(model, /persist = false\); return \}\s+current\.refusal\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
+assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused\)/, 'a refused text stays after a restart');
+assert.match(source('Labels.kt'), /"process\.textTooLong"/, 'a text over the limit is refused in the app language');
+for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {
+    assert.ok(processUi.includes(`DraftInput("\${flow.taskId}:${field}", flow.shown("${field}", `), `Process Inbox ${field} keeps a refused text`);
+}
+assert.match(model, /ui \{ keepProcessing\(if \(stays\) processing\?\.copy\(pending = null, leaveRefused = true\) else started\)/, 'a refused leave keeps the typed text on screen');
 assert.match(model, /val action = stepAction\(current, kind, choice\)\s+if \(busy \|\| \(failedAction != null && failedAction != action\)\) return\s+keepProcessing\(current\.copy\(pending = action, queued = null\)\)\s+sendAnswer\(action\)/,
     'the exact request is on disk before the call');
 assert.match(model, /current\.pending\?\.takeIf \{ it\.kind == kind && it\.title == choice \}\s+\?: FailedAction\(kind, UUID\.randomUUID\(\)\.toString\(\), choice,/, 'a retry keeps its requestId');
@@ -2867,21 +2888,22 @@ assert.match(model, /keepProcessing\(restored\.copy\(hidden = true\)\)\s+failedA
     'after process death the app lands on the Inbox; the record and its request stay on disk while they are sent again');
 
 assert.match(model, /if \(current\.hidden\) \{ keepProcessing\(null\); return \}/);
-assert.match(model, /keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null\)\)/);
-assert.match(model, /val started = if \(reopen\) InboxProcessing\.started\([^\n]*\) else null\s+acknowledged\(action\)\s+ui \{ keepProcessing\(started\)/);
+assert.match(model, /keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null, leaveRefused = action\.leavesInbox\)\)/);
+assert.match(model, /val stays = reopen && action\.leavesInbox\s+val started = if \(reopen && !stays\) InboxProcessing\.started\([^\n]*\) else null\s+acknowledged\(action\)\s+ui \{ keepProcessing\(/);
 assert.match(activity, /val flow = processing\?\.takeUnless \{ it\.hidden \}/);
 assert.match(processUi, /\.put\("hidden", hidden\)/);
 
 assert.match(searchUi, /for \(\(label, cleared\) in view\.chips\) FilterChip\(label, label, true, Role\.Button\) \{ setSearchFilters\(cleared\) \}/);
-assert.match(model, /acknowledged\(action\)\s+ui \{ finishAnswer\(reply\) \}/);
+assert.match(model, /acknowledged\(action\)\s+ui \{ finishAnswer\(reply, action\.leavesInbox\) \}/);
 assert.equal(code(model).match(/runtime\.(commitInboxProcessingStep|skipInboxProcessingTask)\(/g).length, 2);
-assert.match(model, /if \(UPDATE_REFUSALS\.any \{ message\.startsWith\(it\) \}\) ui \{ failedAction = null; processing\?\.let \{ keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null\)\) \} \}/,
+assert.match(model, /if \(UPDATE_REFUSALS\.any \{ message\.startsWith\(it\) \}\) ui \{ failedAction = null; processing\?\.let \{ keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null, leaveRefused = action\.leavesInbox\)\) \} \}/,
     'a refused answer wrote nothing, so no request is owed');
 assert.match(model, /saved\["processing"\] = value != null/);
 assert.doesNotMatch(code(model), /saved\["processing"\] = (?!value != null)/, 'the Bundle holds only whether Process Inbox is open');
 assert.match(model, /ProcessingStore\(Workspace\.dir\(app, "process-inbox", sandboxed\)\)/);
 assert.match(processUi, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(state\.toString\(\)\.toByteArray\(\)\); out\.fd\.sync\(\) \}\s+check\(partial\.renameTo\(file\)\)/);
 
+assert.match(model, /current\.copy\(edits = current\.edits\.withEdit\(input, stepInFlight\), leaveRefused = false\)/, 'a new letter replaces the waiting edit of the same field, never the one in flight');
 assert.match(model, /val now = processing\?\.takeIf \{ it\.sessionId == current\.sessionId && it\.edits\.firstOrNull\(\) === next \}/);
 assert.match(processUi, /LaunchedEffect\(key, coreValue, typing, pending\) \{ if \(!typing && !pending && field\.text != coreValue\)/);
 assert.match(processUi, /\.onFocusChanged \{ typing = it\.isFocused \}/, 'a focused draft input keeps its typing over core replies');

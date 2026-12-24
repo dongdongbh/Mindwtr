@@ -1368,6 +1368,7 @@ export const esOverrides: Record<string, string> = {
 'process.keptTextChanged': "Escribiste este texto antes de que el elemento cambiara.",
 'process.keptTextUse': "Usar este texto",
 'process.keptTextCopy': "Copiar texto",
+'process.textTooLong': 'Este texto es demasiado largo. Acórtalo para guardarlo.',
 'process.twoMin': "¿Se hace en menos de 2 minutos?",
 'process.twoMinDesc': "En caso afirmativo, ¡hazla ahora!",
 'process.doneIt': "¡Hecho!",

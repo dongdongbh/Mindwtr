@@ -3328,6 +3328,7 @@ export const viOverrides: Record<string, string> = {
     "process.keptTextChanged": "Bạn đã nhập văn bản này trước khi mục thay đổi.",
     "process.keptTextUse": "Dùng văn bản này",
     "process.keptTextCopy": "Sao chép văn bản",
+    "process.textTooLong": "Văn bản này quá dài. Hãy rút ngắn để lưu.",
     "process.delegateRequestCopied": "Đã sao chép yêu cầu — hãy dán vào email hoặc cuộc trò chuyện.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

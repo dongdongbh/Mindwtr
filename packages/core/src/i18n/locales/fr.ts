@@ -3156,6 +3156,7 @@ export const frOverrides: Record<string, string> = {
     "process.keptTextChanged": "Vous avez saisi ce texte avant que l’élément ne change.",
     "process.keptTextUse": "Utiliser ce texte",
     "process.keptTextCopy": "Copier le texte",
+    "process.textTooLong": "Ce texte est trop long. Raccourcissez-le pour l’enregistrer.",
     "process.followUpLabel": "Relance",
     "process.delegateSendError": "Impossible d’envoyer le message de délégation.",
     "process.delegateRequestCopied": "Demande copiée — collez-la dans un e-mail ou une discussion.",

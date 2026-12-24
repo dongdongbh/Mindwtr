@@ -276,7 +276,6 @@ class AIActionsModel(private val shell: InboxViewModel) {
             "alert" -> alert = reply.getString("title") to reply.getString("message")
             "toast" -> reply.getJSONObject("toast").let { toast ->
                 shell.showToast(toast, toast.getJSONObject("action").getString("label")) {
-                    shell.closeProcessing()
                     shell.menu.openAISettings()
                 }
             }

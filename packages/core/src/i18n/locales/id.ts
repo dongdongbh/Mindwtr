@@ -1396,6 +1396,7 @@ export const idOverrides: Record<string, string> = {
     'process.keptTextChanged': "Anda mengetik teks ini sebelum item berubah.",
     'process.keptTextUse': "Gunakan teks ini",
     'process.keptTextCopy': "Salin teks",
+    'process.textTooLong': 'Teks ini terlalu panjang. Persingkat untuk menyimpannya.',
     'process.twoMin': 'Apakah butuh waktu kurang dari 2 menit?',
     'process.twoMinDesc': 'Jika ya, kerjakan sekarang!',
     'process.doneIt': 'Sudah selesai!',

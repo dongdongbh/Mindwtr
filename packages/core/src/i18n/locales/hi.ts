@@ -2602,6 +2602,7 @@ export const hiOverrides: Record<string, string> = {
     "process.keptTextChanged": "आपने यह टेक्स्ट आइटम बदलने से पहले लिखा था।",
     "process.keptTextUse": "यह टेक्स्ट इस्तेमाल करें",
     "process.keptTextCopy": "टेक्स्ट कॉपी करें",
+    "process.textTooLong": "यह टेक्स्ट बहुत लंबा है। सहेजने के लिए इसे छोटा करें।",
     "process.followUpLabel": "फ़ॉलो-अप",
     "process.delegateSendError": "सौंपने का संदेश नहीं भेजा जा सका।",
     "process.delegateRequestCopied": "अनुरोध कॉपी किया गया — इसे किसी ईमेल या चैट में चिपकाएँ।",

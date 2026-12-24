@@ -2158,6 +2158,7 @@ export const nlOverrides: Record<string, string> = {
     "process.keptTextChanged": "Je typte deze tekst voordat het item veranderde.",
     "process.keptTextUse": "Deze tekst gebruiken",
     "process.keptTextCopy": "Tekst kopiëren",
+    "process.textTooLong": "Deze tekst is te lang. Maak hem korter om hem op te slaan.",
     "process.twoMin": "Kost het minder dan 2 minuten?",
     "process.twoMinDesc": "Zo ja, doe het nu!",
     "process.doneIt": "Gedaan!",

@@ -365,6 +365,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     internal fun leaveTask(then: () -> Unit): Unit = paneSettle.request(SettleGoal.Close, then = then)
 
+    internal fun leaveScreens(then: () -> Unit): Unit = leaveTask { leaveProcessing(then) }
+
     var suggestions by mutableStateOf<Map<String, EditorSuggestions>>(emptyMap()); private set
 
     var conflict by mutableStateOf(false); private set
@@ -837,7 +839,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Editor draft not restored ${failureForLog(failure)}") }
         },
         flow?.let {
-            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString())) }
+            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.copy(refused = it.refused) }
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Process Inbox not resumed ${failureForLog(failure)}") }
         })
 
@@ -2500,19 +2502,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (tab == Screen.Focus) menu.focusControls.openMainFocus()
         val here = tab == screen && menu.screen == null && search == null && processing?.hidden != false
         if (here && (tab != Screen.Projects || openProjectId == null)) { menu.closeSheet(); return show(tab) }
-        leaveTask {
-            uncoverScreens()
+        leaveScreens {
+            closeSearch()
             menu.toTabs()
             if (here) closeProject()
             show(tab)
         }
     }
-
-    internal fun uncoverScreens() {
-        if (processing?.hidden == false) closeProcessing()
-        closeSearch()
-    }
-
 
     private fun keepProcessing(value: InboxProcessing?, persist: Boolean = true) {
         processing = value
@@ -2552,7 +2548,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun editStep(input: JSONObject) {
         val current = processing ?: return
-        keepProcessing(current.copy(edits = current.edits + input), persist = false)
+        keepProcessing(current.copy(edits = current.edits.withEdit(input, stepInFlight), leaveRefused = false), persist = false)
         pumpStep()
     }
 
@@ -2575,7 +2571,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (stepInFlight === next) stepInFlight = null
 
             val now = processing?.takeIf { it.sessionId == current.sessionId && it.edits.firstOrNull() === next } ?: return@background pumpStep()
-            reply.onSuccess { view -> keepProcessing(now.copy(view = view, edits = now.edits.drop(1)), persist = false) }
+            reply.onSuccess { view -> keepProcessing(now.accepted(next, view), persist = false) }
                 .onFailure { failure ->
                     if (keptForRestart(failure)) return@background
 
@@ -2583,8 +2579,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
                     val message = failure.message ?: failure.javaClass.simpleName
                     showToast(null, userMessage(message), "warning")
-                    keepProcessing(now.copy(edits = emptyList(), queued = null), persist = false)
-                    if (message.startsWith("STALE_REVISION")) openProcessing()
+                    val stale = message.startsWith("STALE_REVISION")
+                    keepProcessing(if (stale) now.copy(edits = emptyList(), queued = null) else now.refused(next, message), persist = false)
+                    if (stale) openProcessing()
                 }
             pumpStep()
         }
@@ -2599,6 +2596,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun answer(kind: String, choice: String) {
         val current = processing ?: return
         if (current.edits.isNotEmpty() || stepInFlight != null) { keepProcessing(current.copy(queued = kind to choice), persist = false); return }
+        current.refusal?.let { message ->
+            keepProcessing(current.copy(queued = null), persist = false)
+            return showToast(null, userMessage(message), "warning")
+        }
+        if (choice == LEAVE_INBOX && !current.typed) return finishLeaving()
         val action = stepAction(current, kind, choice)
         if (busy || (failedAction != null && failedAction != action)) return
         keepProcessing(current.copy(pending = action, queued = null))
@@ -2615,20 +2617,21 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val message = failure.message.orEmpty()
             if (!message.startsWith("STALE_REVISION")) {
 
-                if (UPDATE_REFUSALS.any { message.startsWith(it) }) ui { failedAction = null; processing?.let { keepProcessing(if (it.hidden) null else it.copy(pending = null)) } }
+                if (UPDATE_REFUSALS.any { message.startsWith(it) }) ui { failedAction = null; processing?.let { keepProcessing(if (it.hidden) null else it.copy(pending = null, leaveRefused = action.leavesInbox)) } }
                 throw failure
             }
-            val started = if (reopen) InboxProcessing.started(runtime.startInboxProcessing(processingMode)) else null
+            val stays = reopen && action.leavesInbox
+            val started = if (reopen && !stays) InboxProcessing.started(runtime.startInboxProcessing(processingMode)) else null
             acknowledged(action)
-            ui { keepProcessing(started); showToast(null, userMessage(message), "warning") }
+            ui { keepProcessing(if (stays) processing?.copy(pending = null, leaveRefused = true) else started); showToast(null, userMessage(message), "warning") }
             return@perform
         }
         acknowledged(action)
-        ui { finishAnswer(reply) }
+        ui { finishAnswer(reply, action.leavesInbox) }
     }
 
 
-    private fun finishAnswer(reply: JSONObject) {
+    private fun finishAnswer(reply: JSONObject, leaving: Boolean) {
         reply.optJSONObject("notice")?.let { showToast(it) }
 
         reply.optJSONObject("toast")?.let { toast ->
@@ -2639,12 +2642,32 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
         val current = processing ?: return
         if (current.hidden) { keepProcessing(null); return }
-        val view = reply.optJSONObject("view")
-        if (view == null) closeProcessing() else keepProcessing(current.copy(view = view, pending = null))
+        current.answered(leaving, reply)?.let { keepProcessing(it) } ?: if (leaving) finishLeaving() else closeProcessing()
     }
 
 
-    fun closeProcessing() {
+    private var afterLeaving: () -> Unit = {}
+
+    fun leaveProcessing(then: () -> Unit = {}) {
+        val current = processing?.takeUnless { it.hidden } ?: return then()
+        if (busy) return menu.whenIdle { leaveProcessing(then) }
+        afterLeaving = then
+        if (current.asksToLeave) return keepProcessing(current.copy(asking = true), persist = false)
+        ai.cancelInbox()
+        answer("inboxSkip", LEAVE_INBOX)
+    }
+
+    fun stayInProcessing() { processing?.let { keepProcessing(it.copy(asking = false), persist = false) } }
+
+    fun finishLeaving() {
+        val then = afterLeaving
+        afterLeaving = {}
+        closeProcessing()
+        menu.whenIdle(then)
+    }
+
+
+    private fun closeProcessing() {
         val current = processing ?: return
         ai.cancelInbox()
         keepProcessing(null)

@@ -3305,6 +3305,7 @@ export const itOverrides: Record<string, string> = {
     "process.keptTextChanged": "Hai scritto questo testo prima che l'elemento cambiasse.",
     "process.keptTextUse": "Usa questo testo",
     "process.keptTextCopy": "Copia testo",
+    "process.textTooLong": "Questo testo è troppo lungo. Accorcialo per salvarlo.",
         "taskEdit.reminders": "Promemoria di inizio e scadenza",
         "taskEdit.reminderPolicyInherit": "Usa predefinito ({value})",
         "taskEdit.reminderPolicySend": "Invia",

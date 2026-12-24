@@ -322,7 +322,7 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun openTile(id: String): Unit = shell.leaveTask {
+    fun openTile(id: String): Unit = shell.leaveScreens {
         when (id) {
             "waiting" -> open(MenuScreen.Waiting)
             "someday" -> open(MenuScreen.Someday)
@@ -345,47 +345,47 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     private fun isSavedSearch(id: String) = more?.collection("savedSearches")?.any { it.getString("id") == id && it.getString("route").startsWith("/saved-search/") } == true
 
 
-    fun openSyncSettings(): Unit = shell.leaveTask {
+    fun openSyncSettings(): Unit = shell.leaveScreens {
         open(MenuScreen.Settings)
         settings.push("sync")
     }
 
 
-    fun openSettingsScreen(screen: String, onboardingHandoff: Boolean = false): Unit = shell.leaveTask {
+    fun openSettingsScreen(screen: String, onboardingHandoff: Boolean = false): Unit = shell.leaveScreens {
         open(MenuScreen.Settings)
         settings.push(screen)
         if (onboardingHandoff) settings.editLocal { put("onboardingHandoff", true) }
     }
 
 
-    fun openAISettings(): Unit = shell.leaveTask {
+    fun openAISettings(): Unit = shell.leaveScreens {
         open(MenuScreen.Settings)
         settings.push("ai")
     }
 
 
-    fun openSavedSearch(id: String): Unit = shell.leaveTask {
+    fun openSavedSearch(id: String): Unit = shell.leaveScreens {
         editOwn("savedSearch") { put("id", id) }
         open(MenuScreen.SavedSearch)
     }
 
 
-    fun openWidgetList(id: String): Unit = shell.leaveTask {
+    fun openWidgetList(id: String): Unit = shell.leaveScreens {
         editOwn("widgetList") { put("id", id) }
         open(MenuScreen.WidgetList)
     }
 
 
-    fun openMindSweep(): Unit = shell.leaveTask {
+    fun openMindSweep(): Unit = shell.leaveScreens {
         saved["screenFrom"] = screen?.name
         sweep.reset()
         open(MenuScreen.MindSweep)
     }
 
 
-    fun openProjects(projectId: String?, search: SearchState? = null): Unit = shell.leaveTask {
+    fun openProjects(projectId: String?, search: SearchState? = null): Unit = shell.leaveScreens {
         val back = projectId?.let { projectReturnFrom(shell.screen, screen, quickView == "projects", shell.openProjectId, shell.projectReturn, search) }
-        if (quickView == "projects") { closeSheet(); shell.uncoverScreens(); leave(null); shell.show(Screen.Projects) } else open(MenuScreen.Projects)
+        if (quickView == "projects") { closeSheet(); shell.closeSearch(); leave(null); shell.show(Screen.Projects) } else open(MenuScreen.Projects)
         projectId?.let(shell::openProject)
         shell.keepProjectReturn(back)
     }
@@ -399,13 +399,13 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
     }
 
 
-    fun openContexts(token: String): Unit = shell.leaveTask {
+    fun openContexts(token: String): Unit = shell.leaveScreens {
         editOwn("contexts") { put("tokens", JSONArray(listOf(token))) }
-        if (quickView == "contexts") { closeSheet(); shell.uncoverScreens(); leave(null); shell.show(Screen.Projects); reload() } else open(MenuScreen.Contexts)
+        if (quickView == "contexts") { closeSheet(); shell.closeSearch(); leave(null); shell.show(Screen.Projects); reload() } else open(MenuScreen.Contexts)
     }
 
 
-    fun openReview(id: String): Unit = shell.leaveTask {
+    fun openReview(id: String): Unit = shell.leaveScreens {
         saved["reviewFrom"] = screen?.name
         keepOwn(id, JSONObject())
         open(if (id == "daily") MenuScreen.Daily else MenuScreen.Weekly)
@@ -414,13 +414,13 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
 
     fun openRoute(route: String): Boolean {
         val (target, tab) = ROUTES[route] ?: return false
-        shell.leaveTask { open(target, tab) }
+        shell.leaveScreens { open(target, tab) }
         return true
     }
 
     private fun open(target: MenuScreen, tab: String? = null) {
         closeSheet()
-        shell.uncoverScreens()
+        shell.closeSearch()
         shell.closeRowChecklists()
 
         if (target == MenuScreen.Review) editOwn("review") { remove("expandedAreaIds"); remove("expandedProjectIds"); remove("selected") }

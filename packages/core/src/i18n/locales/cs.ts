@@ -3263,6 +3263,7 @@ export const csOverrides: Record<string, string> = {
     "process.keptTextChanged": "Tento text jste napsali předtím, než se položka změnila.",
     "process.keptTextUse": "Použít tento text",
     "process.keptTextCopy": "Kopírovat text",
+    "process.textTooLong": "Tento text je příliš dlouhý. Zkraťte ho, aby se dal uložit.",
     "process.delegateRequestCopied": "Žádost zkopírována — vložte ji do e-mailu nebo chatu.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

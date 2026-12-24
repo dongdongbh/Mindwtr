@@ -2599,6 +2599,7 @@ export const ruOverrides: Record<string, string> = {
     "process.keptTextChanged": "Вы ввели этот текст до того, как элемент изменился.",
     "process.keptTextUse": "Использовать этот текст",
     "process.keptTextCopy": "Копировать текст",
+    "process.textTooLong": "Этот текст слишком длинный. Сократите его, чтобы сохранить.",
     "process.followUpLabel": "Напоминание о контроле",
     "process.delegateSendError": "Не удалось отправить сообщение о делегировании.",
     "process.delegateRequestCopied": "Запрос скопирован — вставьте его в письмо или чат.",

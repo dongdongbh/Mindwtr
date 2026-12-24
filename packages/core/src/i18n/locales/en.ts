@@ -1424,6 +1424,7 @@ export const en: Record<string, string> = {
         'process.keptTextChanged': "You typed this text before the item changed.",
         'process.keptTextUse': "Use this text",
         'process.keptTextCopy': "Copy text",
+        'process.textTooLong': 'This text is too long. Shorten it to save it.',
         'process.twoMin': 'Will it take less than 2 minutes?',
         'process.twoMinDesc': 'If yes, do it now!',
         'process.doneIt': 'Did it!',

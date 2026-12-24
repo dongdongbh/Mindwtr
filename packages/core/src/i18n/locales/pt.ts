@@ -2687,6 +2687,7 @@ export const ptOverrides: Record<string, string> = {
     "process.keptTextChanged": "Você digitou este texto antes de o item mudar.",
     "process.keptTextUse": "Usar este texto",
     "process.keptTextCopy": "Copiar texto",
+    "process.textTooLong": "Este texto é longo demais. Encurte-o para salvar.",
     "process.followUpLabel": "Acompanhamento",
     "process.delegateSendError": "Não foi possível enviar a mensagem de delegação.",
     "process.delegateRequestCopied": "Pedido copiado — cole-o em um e-mail ou chat.",
