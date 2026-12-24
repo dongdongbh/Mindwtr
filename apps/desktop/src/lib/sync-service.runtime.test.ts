@@ -2586,6 +2586,47 @@ describe('desktop sync-service runtime', () => {
             expect(pending()).toMatchObject([{ attempts: 1 }]);
         });
 
+        it.each(SERVICES)('sends a %s delete that was never tried', async (service) => {
+            const { SyncService, state, pending } = await openLibrary(service);
+            const [{ cloudKey }] = pending()!;
+            state.local.settings.attachments!.pendingRemoteDeletes = [{ cloudKey }];
+            storeStateRef.current.settings = structuredClone(state.local.settings);
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(state.deletes).toHaveLength(1);
+            expect(pending()).toBeUndefined();
+        });
+
+        it.each(SERVICES)('removes unused local files when no %s delete waits', async (service) => {
+            const { SyncService, state } = await openLibrary(service);
+            const [task] = state.local.tasks;
+            const strandedDownload = `mindwtr-download-${Date.now() - 30 * 24 * 60 * 60 * 1000}-abc123`;
+            delete state.local.settings.attachments!.pendingRemoteDeletes;
+            state.local.tasks = [{ ...task, attachments: [{
+                id: 'att-1', kind: 'file', title: 'doc.txt', uri: '/data/mindwtr/attachments/att-1.txt',
+                createdAt: task.createdAt, updatedAt: task.createdAt,
+            }] }];
+            storeStateRef.current = {
+                ...storeStateRef.current, _allTasks: structuredClone(state.local.tasks), settings: structuredClone(state.local.settings),
+            };
+            const removed: unknown[] = [];
+            vi.stubGlobal('__TAURI_INTERNALS__', {});
+            setNativeInvokeTransport(async <T,>(command: string, args?: Record<string, unknown>): Promise<T> => {
+                if (command === 'remove_unreferenced_managed_attachment') removed.push(args!.path);
+                return (command === 'remove_unreferenced_managed_attachment' ? true : null) as T;
+            });
+            fsMocks.exists.mockResolvedValue(true);
+            fsMocks.readDir.mockResolvedValue([{ name: strandedDownload, isFile: true }]);
+            fsMocks.stat.mockResolvedValue({ mtime: new Date(0), size: 1 });
+
+            await SyncService.cleanupAttachmentsNow();
+
+            expect(removed).toEqual(['/data/mindwtr/attachments/att-1.txt']);
+            expect(fsMocks.remove).toHaveBeenCalledWith(`/data/mindwtr/attachments/${strandedDownload}`);
+            expect(state.deletes).toEqual([]);
+        });
+
         it('still sends the delete after twelve presses that failed', async () => {
             const { SyncService, state, pending } = await openLibrary('self-hosted');
             state.deleteFails = true;
