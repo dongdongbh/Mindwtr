@@ -48,6 +48,7 @@ class RowChecklistEdits(
     private val outgoing = mutableMapOf<String, RowChecklistPending>()
     private val sent = mutableSetOf<String>()
     private val owed = mutableSetOf<String>()
+    private val refused = mutableMapOf<String, MutableList<Pair<String, String>>>()
 
     private fun key(taskId: String) = "rowChecklist:$taskId"
 
@@ -83,9 +84,17 @@ class RowChecklistEdits(
         outgoing.remove(taskId)
         sent -= taskId
         owed -= taskId
+        if (outcome == RowChecklistOutcome.Dropped) refused.getOrPut(taskId) { mutableListOf() } += edit.added
         if (pending.containsKey(taskId)) flush(taskId)
         changed()
         return edit.takeIf { outcome == RowChecklistOutcome.Written }
+    }
+
+    fun nextRefusedTitle(taskId: String, savedIds: Set<String>): String? {
+        val titles = refused[taskId] ?: return null
+        val waitingIds = listOfNotNull(outgoing[taskId], pending[taskId]).flatMap { it.added }.map { it.first }
+        titles.removeAll { (id, _) -> id in savedIds || id in waitingIds }
+        return titles.removeFirstOrNull()?.second
     }
 
     fun isOwed(taskId: String) = taskId in owed

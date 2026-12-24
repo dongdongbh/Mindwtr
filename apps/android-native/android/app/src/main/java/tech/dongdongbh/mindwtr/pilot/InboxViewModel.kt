@@ -1857,7 +1857,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         background(emptyList(), { runtime -> runtime.menuRead("taskRowChecklist", JSONObject().put("taskId", taskId).toString()).getJSONObject("checklist") }) { read, _ ->
             if (failedAction == null && rowChecklistEdits.isOwed(taskId)) rowChecklistEdits.settled(taskId, RowChecklistOutcome.Dropped)
             if (rowChecklistOpen[taskId] == true) rowChecklists[taskId] = read
+            showRefusedRowChecklistTitle(taskId, read)
         }
+    }
+
+    private fun showRefusedRowChecklistTitle(taskId: String, read: JSONObject) {
+        if (!rowChecklistDrafts[taskId].isNullOrBlank()) return
+        rowChecklistEdits.nextRefusedTitle(taskId, read.menuObjects("items").map { it.getString("id") }.toSet())?.let { rowChecklistDrafts[taskId] = it }
     }
 
     fun shownRowChecklistItems(taskId: String): List<RowChecklistItem> {
@@ -1877,6 +1883,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (title.isEmpty() || !rowChecklistTappable(read)) return false
         rowChecklistDrafts[taskId] = ""
         editRowChecklist(taskId) { it.added += UUID.randomUUID().toString() to title }
+        showRefusedRowChecklistTitle(taskId, read)
         return true
     }
 

@@ -2664,6 +2664,8 @@ assert.match(rowUi, /val tappable = rowChecklistTappable\(read\)/);
     assert.match(vm, /fun rowChecklistTappable\(read: JSONObject\): Boolean = writable && failedAction == null && !read\.optBoolean\("readOnly"\)/, 'a row checklist takes no tick while an action is owed');
     assert.match(vm, /private fun editRowChecklist\(taskId: String, edit: \(RowChecklistPending\) -> Unit\) \{\s+val read = rowChecklists\[taskId\] \?: return\s+if \(!rowChecklistTappable\(read\)\) return/);
     assert.match(vm, /if \(title\.isEmpty\(\) \|\| !rowChecklistTappable\(read\)\) return false\s+rowChecklistDrafts\[taskId\] = ""/, 'a refused Add item keeps its typed text');
+    assert.match(vm, /private fun showRefusedRowChecklistTitle\(taskId: String, read: JSONObject\) \{\s+if \(!rowChecklistDrafts\[taskId\]\.isNullOrBlank\(\)\) return\s+rowChecklistEdits\.nextRefusedTitle\(/, 'a dropped item comes back only into an empty field');
+    assert.equal(vm.match(/^\s+showRefusedRowChecklistTitle\(taskId, read\)$/gm)?.length, 2, 'a dropped item comes back after a fresh read, and the next one after the field is sent');
     assert.match(vm, /if \(switched\) \{ keepProjectReturn\(null\); closeRowChecklists\(\) \}/, 'a tab change folds open row checklists, as RN rows reset');
     assert.match(vm, /if \(id != openProjectId\) closeRowChecklists\(\)/);
     assert.match(vm, /if \(busy\) return menu\.whenIdle \{ readRowChecklist\(taskId\) \}/, 'a checklist opened while a write runs reads once idle');

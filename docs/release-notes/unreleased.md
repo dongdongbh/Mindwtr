@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: a checklist item that you typed in a task row comes back to the Add item field when Mindwtr could not save it, so you can send it again. Several items come back one after the other, in the order you typed them. Before, the text was gone.
 - Android: in dark themes, text on a colored surface is now easier to read. Task titles and times in the Day and Week calendar, Try again, Restart, and the buttons behind a swiped row now take dark text when it stands out more than white. Before, they could show white text on a pale color.
 - Android: the day panel under the Month calendar now has an X to close it, and Back closes the panel before it leaves the Calendar. Before, only a drag on the small handle closed it. TalkBack can now make the panel larger or smaller, or close it, from the handle.
 - Android: on the Board, deleting a card by swipe now shows "Task deleted" with Undo, as in the other lists. Before, one wrong swipe removed the task without a word. A card dropped on Done now also shows a message with Undo, and asks for the next action when it was the project's last one.

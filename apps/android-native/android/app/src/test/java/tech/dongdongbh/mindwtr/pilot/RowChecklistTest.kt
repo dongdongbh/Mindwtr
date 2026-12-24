@@ -102,4 +102,60 @@ class RowChecklistTest {
         assertEquals(null, clock.edits.settled("t1", RowChecklistOutcome.Dropped))
         assertEquals(null, clock.edits.shown("t1"))
     }
+
+    private fun Clock.add(id: String, title: String) = edits.edit("t1") { it.added += id to title }
+
+    private fun Clock.sendAndDrop() {
+        advance(250)
+        runSends()
+        edits.settled("t1", RowChecklistOutcome.Dropped)
+    }
+
+    @Test fun droppedTitlesComeBackOneByOneInTheOrderTheyWereTyped() {
+        val clock = Clock()
+        clock.add("a", "Bread")
+        clock.add("b", "Milk")
+        clock.sendAndDrop()
+        clock.add("c", "Eggs")
+        clock.sendAndDrop()
+        assertEquals(listOf("Bread", "Milk", "Eggs", null), List(4) { clock.edits.nextRefusedTitle("t1", emptySet()) })
+    }
+
+    @Test fun aTitleDroppedWhileAnotherWaitsDoesNotTouchTheWaitingOne() {
+        val clock = Clock()
+        clock.add("a", "Bread")
+        clock.advance(250)
+        clock.runSends()
+        clock.add("b", "Milk")
+        clock.edits.settled("t1", RowChecklistOutcome.Dropped)
+        assertEquals("Bread", clock.edits.nextRefusedTitle("t1", emptySet()))
+        assertEquals(null, clock.edits.nextRefusedTitle("t1", emptySet()))
+        assertEquals(listOf("b" to "Milk"), clock.edits.shown("t1")?.added)
+    }
+
+    @Test fun anOwedTitleThatTheSavedListHasDoesNotComeBack() {
+        val clock = Clock()
+        clock.add("a", "Bread")
+        clock.add("b", "Milk")
+        clock.advance(250)
+        clock.runSends()
+        clock.edits.settled("t1", RowChecklistOutcome.Owed)
+        assertEquals("an owed title is still on its way", null, clock.edits.nextRefusedTitle("t1", emptySet()))
+        clock.edits.settled("t1", RowChecklistOutcome.Dropped)
+        assertEquals("Milk", clock.edits.nextRefusedTitle("t1", setOf("a")))
+        assertEquals(null, clock.edits.nextRefusedTitle("t1", emptySet()))
+    }
+
+    @Test fun aWrittenTitleAndAnotherTasksTitleDoNotComeBack() {
+        val clock = Clock()
+        clock.add("a", "Bread")
+        clock.advance(250)
+        clock.runSends()
+        clock.edits.settled("t1", RowChecklistOutcome.Written)
+        assertEquals(null, clock.edits.nextRefusedTitle("t1", emptySet()))
+        clock.add("b", "Milk")
+        clock.sendAndDrop()
+        assertEquals(null, clock.edits.nextRefusedTitle("t2", emptySet()))
+        assertEquals("Milk", clock.edits.nextRefusedTitle("t1", emptySet()))
+    }
 }
