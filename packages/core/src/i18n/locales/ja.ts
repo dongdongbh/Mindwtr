@@ -1424,6 +1424,8 @@ export const jaOverrides: Record<string, string> = {
         'process.keptTextChanged': "この文章は、項目が変更される前に入力されたものです。",
         'process.keptTextUse': "この文章を使う",
         'process.keptTextCopy': "文章をコピー",
+        'process.interrupted': 'インボックスの処理が中断されました。最後の変更が保存されたか確認してください。',
+        'process.stepChanged': 'この項目またはそのステップが変更されました。確認してもう一度回答してください。',
         'process.textTooLong': 'このテキストは長すぎます。保存するには短くしてください。',
         'process.twoMin': '2分以内に終わりますか？',
         'process.twoMinDesc': '終わるなら、今やってしまいましょう。',

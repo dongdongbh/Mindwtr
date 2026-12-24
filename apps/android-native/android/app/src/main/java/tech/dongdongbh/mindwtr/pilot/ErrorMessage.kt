@@ -1,5 +1,7 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import tech.dongdongbh.mindwtr.pilot.core.CoreRefusal
+
 private val ERROR_CODE = Regex("[A-Z][A-Z_]+")
 private const val ACTION_FAILED_ENGLISH = "Couldn't complete this action. Try again."
 private const val PROGRAMMER_ERROR = "INVALID_INPUT"
@@ -7,6 +9,9 @@ private const val REASON_MAX_LENGTH = 160
 private const val SAME_CODE_LOG_MS = 1_000L
 
 internal class ErrorMessage(val text: String, val replacedCode: String?)
+
+internal fun errorMessage(failure: Throwable): ErrorMessage =
+    (failure as? CoreRefusal)?.userText?.let { ErrorMessage(it, null) } ?: errorMessage(failure.message.orEmpty())
 
 internal fun errorMessage(raw: String): ErrorMessage {
     val code = raw.substringBefore(':').takeIf(ERROR_CODE::matches)

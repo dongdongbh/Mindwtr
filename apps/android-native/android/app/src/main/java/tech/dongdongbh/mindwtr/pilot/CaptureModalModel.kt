@@ -167,7 +167,7 @@ class CaptureModalModel(private val shell: InboxViewModel, private val saved: Sa
                 if (shell.keptForRestart(failure)) return@background
 
                 Log.w(CoreHost.TAG, "Capture screen edit refused", failure)
-                shell.showToast(null, shell.userMessage(failure.message ?: failure.javaClass.simpleName), "warning")
+                shell.showToast(null, shell.userMessage(failure), "warning")
                 keep(now.copy(edits = emptyList(), queuedSave = null))
             }
             pump()

@@ -3333,6 +3333,8 @@ export const viOverrides: Record<string, string> = {
     "process.keptTextChanged": "Bạn đã nhập văn bản này trước khi mục thay đổi.",
     "process.keptTextUse": "Dùng văn bản này",
     "process.keptTextCopy": "Sao chép văn bản",
+    "process.interrupted": "Việc xử lý hộp thư đến đã bị gián đoạn. Hãy kiểm tra xem thay đổi gần nhất của bạn đã được lưu chưa.",
+    "process.stepChanged": "Mục này hoặc bước của nó đã thay đổi trong lúc đó. Hãy kiểm tra và trả lời lại.",
     "process.textTooLong": "Văn bản này quá dài. Hãy rút ngắn để lưu.",
     "process.delegateRequestCopied": "Đã sao chép yêu cầu — hãy dán vào email hoặc cuộc trò chuyện.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",

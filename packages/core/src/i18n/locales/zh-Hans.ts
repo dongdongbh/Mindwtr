@@ -1383,6 +1383,8 @@ export const zhHans: Record<string, string> = {
         'process.keptTextChanged': "这段文字是在条目更改之前输入的。",
         'process.keptTextUse': "使用这段文字",
         'process.keptTextCopy': "复制文字",
+        'process.interrupted': '收集箱处理已中断。请检查你的上一次更改是否已保存。',
+        'process.stepChanged': '此条目或其步骤已发生变化。请检查后重新选择。',
         'process.textTooLong': '文本过长。请缩短后再保存。',
         'process.twoMin': '2分钟内能完成吗？',
         'process.twoMinDesc': '如果在2分钟内能完成，请立即去做！',

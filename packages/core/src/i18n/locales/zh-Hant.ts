@@ -1383,6 +1383,8 @@ export const zhHant: Record<string, string> = {
         'process.keptTextChanged': "這段文字是在項目變更之前輸入的。",
         'process.keptTextUse': "使用這段文字",
         'process.keptTextCopy': "複製文字",
+        'process.interrupted': '收集箱處理已中斷。請檢查你的上一次變更是否已儲存。',
+        'process.stepChanged': '此項目或其步驟已變更。請檢查後重新選擇。',
         'process.textTooLong': '文字過長。請縮短後再儲存。',
         'process.twoMin': '2分鐘內能完成嗎？',
         'process.twoMinDesc': '如果在2分鐘內能完成，請立即去做！',

@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import tech.dongdongbh.mindwtr.pilot.core.CoreRefusal
 
 
 class ErrorMessageTest {
@@ -69,5 +70,25 @@ class ErrorMessageTest {
         assertEquals(false, log.due("SAVE_FAILED"))
         now += 1
         assertEquals(true, log.due("SAVE_FAILED"))
+    }
+
+    private fun assertShown(text: String, code: String?, failure: Throwable) {
+        val shown = errorMessage(failure)
+        assertEquals("$failure", text, shown.text)
+        assertEquals("$failure", code, shown.replacedCode)
+    }
+
+    @Test fun aRefusalWithATextForTheUserShowsThatText() {
+        loadGerman()
+        for (code in listOf("STALE_REVISION", "INVALID_INPUT"))
+            assertShown("Deutsche Worte / mit Zeichen", null, CoreRefusal("$code: English words", "Deutsche Worte / mit Zeichen"))
+    }
+
+    @Test fun aFailureWithoutATextForTheUserFollowsTheRuleForItsMessage() {
+        loadGerman()
+        assertShown("$german (English words)", "STALE_REVISION", CoreRefusal("STALE_REVISION: English words", null))
+        assertShown(german, "INVALID_INPUT", CoreRefusal("INVALID_INPUT: English words", null))
+        assertShown("$german (disk full)", "unknown", java.io.IOException("disk full"))
+        assertShown(german, "unknown", NullPointerException())
     }
 }

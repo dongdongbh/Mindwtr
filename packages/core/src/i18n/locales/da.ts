@@ -1408,6 +1408,8 @@ export const daOverrides: Record<string, string> = {
     'process.keptTextChanged': "Du skrev denne tekst, før elementet blev ændret.",
     'process.keptTextUse': "Brug denne tekst",
     'process.keptTextCopy': "Kopiér tekst",
+    'process.interrupted': 'Behandlingen af indbakken blev afbrudt. Kontrollér, om din seneste ændring blev gemt.',
+    'process.stepChanged': 'Dette element eller dets trin er ændret i mellemtiden. Kontrollér det, og svar igen.',
     'process.textTooLong': 'Denne tekst er for lang. Gør den kortere for at gemme den.',
     'process.twoMin': 'Tager det mindre end 2 minutter?',
     'process.twoMinDesc': 'Hvis ja, så gør det nu!',
