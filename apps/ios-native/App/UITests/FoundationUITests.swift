@@ -41784,6 +41784,24 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close after retry", note: "")
     }
 
+    func testProjectsSaysNoProjectsOnlyAfterTheListIsRead() throws {
+        continueAfterFailure = false
+        for projects in [[seedProject("read-first", "Read first")], []] {
+            let app = uiApp()
+            app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("read-task", "Read task")], projects: projects)),
+                                   "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US", "--native-refresh-busy-hold"]
+            app.launch(); defer { app.terminate() }
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            XCTAssertTrue(app.textFields["projects-create-title"].waitForExistence(timeout: 10))
+            let empty = app.staticTexts["projects-empty"], row = app.buttons["project-open-read-first"]
+            XCTAssertFalse(row.exists, "The fixture needs a read that is still open")
+            XCTAssertFalse(empty.exists, "Projects does not say there are none before it has read them")
+            XCTAssertTrue((projects.isEmpty ? empty : row).waitForExistence(timeout: 20))
+            XCTAssertEqual(empty.exists, projects.isEmpty)
+        }
+    }
+
     func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
         continueAfterFailure = false
         for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),

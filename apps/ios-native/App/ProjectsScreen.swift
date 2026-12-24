@@ -34,7 +34,7 @@ struct ProjectsScreen: View {
                 }
                 controls
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    if ["active", "deferred", "archived"].allSatisfy({ model.projects.objects($0).isEmpty }) {
+                    if !model.projects.isEmpty, ["active", "deferred", "archived"].allSatisfy({ model.projects.objects($0).isEmpty }) {
                         Text(model.label("projects.empty")).rnFont(16).foregroundStyle(palette.secondary)
                             .frame(maxWidth: .infinity).padding(48).accessibilityIdentifier("projects-empty")
                     }
