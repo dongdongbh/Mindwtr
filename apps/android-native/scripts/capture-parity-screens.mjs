@@ -407,7 +407,7 @@ const SETTINGS_SCREENS = [
     { name: 'general', row: `${en['settings.general']}. ${en['settings.menuDesc.general']}`, text: en['settings.mobile.showTaskAge'] },
     { name: 'gtd', row: `${en['settings.gtd']}. ${en['settings.menuDesc.gtd']}`, text: en['settings.featurePomodoro'] },
 
-    { name: 'sync', row: `${en['settings.sync']}. ${en['settings.menuDesc.sync']}`, text: en['settings.syncOff'] },
+    { name: 'sync', row: `${en['settings.sync']}. ${en['settings.menuDesc.sync'].replace(', iCloud', '')}`, text: en['settings.syncOff'] },
 ];
 const shootSettings = async (prefix, suffix, rn) => {
     const menu = await waitFor('the Menu tab', (current) => Boolean(rn ? current.find((node) => node['content-desc'] === 'Menu') : tab(current, 'Menu')), 30_000);

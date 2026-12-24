@@ -2068,6 +2068,7 @@ export function createNativeHostContract(options: {
             dataRevision: () => `${revision()}:${settingsRevision()}`,
             requestIdPattern: CAPTURE_ID_PATTERN,
             persistentCapture: () => options.persistentCapture ?? null,
+            syncPlatform: () => options.syncSettings?.platform,
         }),
 
         ...createSyncSettingsMethods({

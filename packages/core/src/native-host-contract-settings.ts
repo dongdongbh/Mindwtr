@@ -96,6 +96,7 @@ import { SETTINGS_THEME_VALUE_SET } from './settings-options';
 import {
     buildSettingsAdvancedMenu,
     buildSettingsMenu,
+    type SettingsMenuSyncPlatform,
     getSettingsSyncBadge,
     type SettingsMenuRow,
     type SettingsSyncBadgeState,
@@ -138,6 +139,8 @@ export type SettingsDeps = {
     about?: () => NativeAboutHost | null;
 
     persistentCapture?: () => NativePersistentCaptureHost | null;
+
+    syncPlatform?: () => SettingsMenuSyncPlatform | undefined;
 };
 
 
@@ -712,6 +715,7 @@ export function createSettingsMethods(deps: SettingsDeps) {
                 sync: badge ?? undefined,
                 updateAvailable: input.updateAvailable === true,
                 gmailCaptureSearchable: GMAIL_CAPTURE_RELEASED,
+                syncPlatform: deps.syncPlatform?.(),
             });
             const advanced = buildSettingsAdvancedMenu(t);
             return {

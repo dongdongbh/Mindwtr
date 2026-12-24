@@ -2874,6 +2874,13 @@ describe('native host contract: Settings › Sync on the native host (S3)', () =
         expect(menu.groups.flat().find((row) => row.id === 'sync')?.enabled).toBe(true);
     });
 
+    it.each([['android', false, 'WebDAV, Dropbox'], ['android', true, 'WebDAV'], ['ios', false, 'WebDAV, Dropbox, iCloud']] as const)(
+        'names the sync methods of a build on %s (FOSS %s) in the Settings menu', async (os, foss, description) => {
+            const { contract } = await start({ os, foss });
+            const menu = value(contract.getSettingsMenu());
+            expect(menu.groups.flat().find((row) => row.id === 'sync')?.description).toBe(description);
+        });
+
     it('keeps every screen command out of the journal and durable receipts', () => {
         for (const name of NATIVE_SYNC_SETTINGS_UNJOURNALED_COMMANDS) expect(NATIVE_UNJOURNALED_COMMANDS.has(name)).toBe(true);
     });
