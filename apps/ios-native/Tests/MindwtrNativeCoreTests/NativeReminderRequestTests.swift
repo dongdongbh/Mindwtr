@@ -152,6 +152,25 @@ final class NativeReminderRequestTests: XCTestCase {
         }
     }
 
+    func testLocalOneShotNearAClockChangeOnALeapDayOrFarAwayFiresAtThePlannedMoment() throws {
+        var gregorian = Calendar(identifier: .gregorian); gregorian.timeZone = .current
+        var moments: [Date] = [], change = Date()
+        for _ in 0..<2 {
+            change = try XCTUnwrap(TimeZone.current.nextDaylightSavingTimeTransition(after: change), "Run this in a time zone with clock changes")
+            moments += [-5_400, -1_800, 0, 1_800, 5_400].map { change.addingTimeInterval($0) }
+        }
+        let leapDay = try XCTUnwrap(gregorian.nextDate(after: Date(), matching: DateComponents(month: 2, day: 29, hour: 9), matchingPolicy: .strict))
+        moments += [leapDay, try XCTUnwrap(gregorian.date(byAdding: .day, value: 500, to: leapDay))]
+        for date in moments {
+            let parts = gregorian.dateComponents([.month, .day, .hour, .minute, .second], from: date)
+            var input = alarm(); input["fireAtMs"] = date.timeIntervalSince1970 * 1_000
+            input["calendar"] = ["month": parts.month!, "day": parts.day!, "hour": parts.hour!, "minute": parts.minute!, "second": parts.second!]
+            let trigger = try XCTUnwrap(try NativeReminderRequest.make(alarm: input, namespace: namespace).trigger as? UNCalendarNotificationTrigger)
+            XCTAssertEqual(trigger.nextTriggerDate(), date)
+            XCTAssertFalse(trigger.repeats)
+        }
+    }
+
     func testLocalOneShotRequiresTheExactShapeAndIsNeverUsedForSnooze() throws {
         let (input, _) = try localAlarm(daysAhead: 30)
         let slot = try XCTUnwrap(input["calendar"] as? [String: Int])

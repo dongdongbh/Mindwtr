@@ -191,6 +191,66 @@ describe('native host contract: reminders', () => {
             expect((await planIn(host, NEW_YORK, updated)).schedule).toEqual([]);
         });
 
+        const withoutLocalTimes = (alarms: string) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(alarms) as Record<string, { signature: string }>).map(([key, entry]) => {
+            const signed = JSON.parse(entry.signature.slice('native:'.length));
+            delete signed.data.localTime;
+            return [key, { ...entry, signature: `native:${JSON.stringify(signed)}` }];
+        })));
+
+        it('moves a reminder in the hour that the clock change skips to the time the phone shows then', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-03-13T12:00:00Z') });
+            await seed({ dateOnlyDueReminderTime: '02:30' }, [task({ id: 'due', dueDate: '2027-03-14' }), task({ id: 'review', reviewAt: '2027-03-14T02:10' })]);
+            const plan = await planIn(await openHost('ios'), NEW_YORK);
+            expect(Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, [new Date(alarm.fireAtMs).toISOString(), alarm.calendar]]))).toEqual({
+                'task:due': ['2027-03-14T07:30:00.000Z', { month: 3, day: 14, hour: 3, minute: 30, second: 0 }],
+                'task:review': ['2027-03-14T07:10:00.000Z', { month: 3, day: 14, hour: 3, minute: 10, second: 0 }],
+            });
+        });
+
+        it('gives 29 February and a day more than a year away the right date', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-10T12:00:00Z') });
+            await seed(settings, [task({ id: 'leap', dueDate: '2028-02-29' }), task({ id: 'later', dueDate: '2028-06-01' })]);
+            const plan = await planIn(await openHost('ios'), NEW_YORK);
+            expect(Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, [new Date(alarm.fireAtMs).toISOString(), alarm.calendar]]))).toEqual({
+                'task:leap': ['2028-02-29T14:00:00.000Z', { month: 2, day: 29, hour: 9, minute: 0, second: 0 }],
+                'task:later': ['2028-06-01T13:00:00.000Z', { month: 6, day: 1, hour: 9, minute: 0, second: 0 }],
+            });
+        });
+
+        it('leaves every reminder of an older version exactly once after the update, also when iOS has no free place', async () => {
+            freezeClock();
+            await seed({ ...settings, dailyDigestMorningEnabled: true, weeklyReviewEnabled: true }, [
+                ...Array.from({ length: 70 }, (_, index) => task({ id: `day-${String(index).padStart(2, '0')}`, dueDate: `2026-10-${String(1 + index % 28).padStart(2, '0')}` })),
+                task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' }), task({ id: 'repeat', dueDate: '2026-09-29', repeatReminderMinutes: 60 }),
+            ]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+            const onPhone = new Map(first.schedule.map((alarm) => [alarm.id, { key: alarm.key, fireAtMs: alarm.fireAtMs, calendar: undefined as unknown }]));
+            const before = [...onPhone.values()].map(({ key, fireAtMs }) => `${key}@${fireAtMs}`).sort();
+            const updated = await planIn(host, NEW_YORK, { alarms: withoutLocalTimes(first.alarms), state: first.state });
+            for (const { id } of updated.cancel) onPhone.delete(id);
+            for (const { id, key, fireAtMs, calendar } of updated.schedule) onPhone.set(id, { key, fireAtMs, calendar });
+            expect([...onPhone.values()].map(({ key, fireAtMs }) => `${key}@${fireAtMs}`).sort()).toEqual(before);
+            expect(new Set([...onPhone.values()].map(({ key }) => key)).size).toBe(onPhone.size);
+            expect([...onPhone.values()].filter(({ key }) => /^task:(day|repeat)/.test(key)).every(({ calendar }) => calendar)).toBe(true);
+            expect(updated.schedule.map(({ key }) => key)).not.toContain('task:fixed');
+            const settled = await planIn(host, NEW_YORK, updated);
+            expect([settled.schedule, settled.cancel]).toEqual([[], []]);
+        });
+
+        it('keeps the stored signatures of Android as they were', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29', repeatReminderMinutes: 60 }), task({ id: 'review', reviewAt: '2026-09-29T16:30' })]);
+            const stored = JSON.parse((await planIn(await openHost('android'), NEW_YORK)).alarms) as Record<string, { signature: string }>;
+            expect(Object.fromEntries(Object.entries(stored).map(([key, entry]) => [key, entry.signature]))).toMatchInlineSnapshot(`
+              {
+                "task:due": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T13:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:due:r1": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T14:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:due:r2": "native:{"title":"Task due","message":"Due date reminders","fireAt":"2026-09-29T15:00:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"hasCompleteAction":true,"data":{"kind":"task-reminder","taskId":"due","dateOnly":"true","dateOnlyKind":"due"}}",
+                "task:review": "native:{"title":"Task review","message":"Review date reminders","fireAt":"2026-09-29T20:30:00.000Z","repeatInterval":"once","hasSnoozeAction":true,"data":{"kind":"task-review","taskId":"review"}}",
+              }
+            `);
+        });
+
         it('keeps a fixed moment for the second pass through a repeated clock hour, for Snooze and on Android', async () => {
             vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-31T12:00:00Z') });
             await seed({ dateOnlyDueReminderTime: '00:30' }, [task({ id: 'due', dueDate: '2026-11-01', repeatReminderMinutes: 60 })]);
