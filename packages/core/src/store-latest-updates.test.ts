@@ -131,6 +131,35 @@ describe('a draft saved field by field on the latest row', () => {
             .toEqual({ title: 'Same', tags: ['a', 'remote', 'mine'] });
     });
 
+    const EMPTY = { description: '', assignedTo: '', contexts: [], tags: [], checklist: [], attachments: [], viewSectionIds: {} } as unknown as Partial<Task>;
+    const MISSING = Object.fromEntries(Object.keys(EMPTY).map((field) => [field, undefined])) as Partial<Task>;
+    const FILLED: Partial<Task> = { description: 'Other device', assignedTo: 'Eve', contexts: ['@b'], tags: ['b'], checklist: [{ id: 'c1', title: 'One', isCompleted: false }],
+        attachments: [file('B')], viewSectionIds: { someday: 'one' } };
+
+    it.each([['empty', EMPTY, MISSING], ['missing', MISSING, EMPTY]])('a value that was %s and that nobody filled in is not a change, so the other device keeps its value', (_name, base, draft) => {
+        for (const keepUntouched of [false, true]) {
+            expect({ ...task(FILLED), ...mergeTaskDraftOntoLatest(task(base), draft, task(FILLED), { keepUntouched }) }).toEqual(task(FILLED));
+        }
+    });
+
+    it('a value the user cleared is cleared, also when the other device changed it', () => {
+        const before: Partial<Task> = { description: 'Before', assignedTo: 'Bob' };
+        for (const cleared of ['', undefined]) {
+            const updates = { description: cleared, assignedTo: cleared };
+            expect(mergeTaskDraftOntoLatest(task(before), updates, task(before))).toEqual(updates);
+            expect(mergeTaskDraftOntoLatest(task(before), updates, task(FILLED))).toEqual(updates);
+        }
+        expect(mergeTaskDraftOntoLatest(task({ contexts: ['@a'] }), { contexts: undefined }, task({ contexts: ['@a', '@b'] })).contexts).toEqual(['@b']);
+    });
+
+    it('an empty project note that nobody filled in keeps the note of the other device', async () => {
+        useTaskStore.setState({ _allProjects: [project({ supportNotes: 'Other device' })] });
+        await updateProjectFromDraft('p1', project({ supportNotes: '' }), { supportNotes: undefined });
+        expect(useTaskStore.getState()._projectsById.get('p1')?.supportNotes).toBe('Other device');
+        await updateProjectFromDraft('p1', project({ supportNotes: 'Other device' }), { supportNotes: undefined });
+        expect(useTaskStore.getState()._projectsById.get('p1')?.supportNotes).toBeUndefined();
+    });
+
     it('logs a kept synced change only for a list both sides changed, and only after the write', async () => {
         const logs: Array<{ message?: string; context?: Record<string, unknown> }> = [];
         setLogger((entry) => { logs.push(entry as never); });

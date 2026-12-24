@@ -160,6 +160,23 @@ describe('Process Inbox opened again after a restart', () => {
             expect(await flow.file()).toMatchObject({ title: 'Typed title', description: 'Other note', contexts: ['@home', '@phone', '@work'], tags: ['#synced', '#typed'] });
         });
 
+    it.each([['empty', ''], ['missing', undefined]] as const)('keeps the note of another device when the note was %s and untouched, and clears a note the user cleared', async (_name, description) => {
+        for (const restart of [false, true]) {
+            await seed({ description });
+            const untouched = new Flow('quick');
+            await syncIn({ description: 'Other device' });
+            if (restart) await untouched.restart();
+            expect((await untouched.file()).description).toBe('Other device');
+
+            await seed({ description: 'Before' });
+            const cleared = new Flow('quick');
+            cleared.step({ edit: { type: 'set', field: 'description', value: '' } });
+            await syncIn({ description: 'Other device' });
+            if (restart) await cleared.restart();
+            expect((await cleared.file()).description).toBeUndefined();
+        }
+    });
+
     it('keeps the assigned person of another device unless the user changed it', async () => {
         await seed({ assignedTo: 'Bob' });
         const flow = new Flow('quick');
