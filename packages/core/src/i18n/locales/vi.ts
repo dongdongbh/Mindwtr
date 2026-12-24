@@ -3325,6 +3325,7 @@ export const viOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Chọn ngày để đưa việc này quay lại.",
     "process.returningItemHint": "Bạn đã tạm gác việc này. Hãy quyết định bây giờ nó là gì.",
     "process.itemLeftInbox": "Mục này không còn trong hộp thư đến.",
+    "process.textTooLong": "Văn bản này quá dài. Hãy rút ngắn để lưu.",
     "process.delegateRequestCopied": "Đã sao chép yêu cầu — hãy dán vào email hoặc cuộc trò chuyện.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

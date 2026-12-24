@@ -3302,6 +3302,7 @@ export const itOverrides: Record<string, string> = {
         "process.returningItem": "Da chiarire di nuovo",
     "process.returningItemHint": "L’avevi messo da parte con Riproponi. Decidi ora di cosa si tratta.",
     "process.itemLeftInbox": "Questo elemento non è più nella Inbox.",
+    "process.textTooLong": "Questo testo è troppo lungo. Accorcialo per salvarlo.",
         "taskEdit.reminders": "Promemoria di inizio e scadenza",
         "taskEdit.reminderPolicyInherit": "Usa predefinito ({value})",
         "taskEdit.reminderPolicySend": "Invia",

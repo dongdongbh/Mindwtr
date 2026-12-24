@@ -1421,6 +1421,7 @@ export const jaOverrides: Record<string, string> = {
         'process.returningItem': '再検討',
         'process.returningItemHint': '寝かせていた項目です。今、何であるかを決めましょう。',
         'process.itemLeftInbox': 'この項目はもうインボックスにありません。',
+        'process.textTooLong': 'このテキストは長すぎます。保存するには短くしてください。',
         'process.twoMin': '2分以内に終わりますか？',
         'process.twoMinDesc': '終わるなら、今やってしまいましょう。',
         'process.doneIt': 'やった！',

@@ -2876,6 +2876,7 @@ assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepP
 assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
 assert.match(model, /persist = false\); return \}\s+current\.refusal\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
 assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused\)/, 'a refused text stays after a restart');
+assert.match(source('Labels.kt'), /"process\.textTooLong"/, 'a text over the limit is refused in the app language');
 for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {
     assert.ok(processUi.includes(`DraftInput("\${flow.taskId}:${field}", flow.shown("${field}", `), `Process Inbox ${field} keeps a refused text`);
 }

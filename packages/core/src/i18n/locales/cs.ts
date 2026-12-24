@@ -3260,6 +3260,7 @@ export const csOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Zvolte datum, kdy se to má vrátit.",
     "process.returningItemHint": "Tuto položku jste nechali uzrát. Rozhodněte, co to teď je.",
     "process.itemLeftInbox": "Tato položka už není ve schránce.",
+    "process.textTooLong": "Tento text je příliš dlouhý. Zkraťte ho, aby se dal uložit.",
     "process.delegateRequestCopied": "Žádost zkopírována — vložte ji do e-mailu nebo chatu.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

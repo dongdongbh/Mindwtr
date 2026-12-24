@@ -78,7 +78,7 @@ describe('long title and note in Process Inbox', () => {
         const view = typed('Call the new plumber', 'Ask for the price');
         for (const [field, limit] of [['title', TITLE_LIMIT], ['description', NOTE_LIMIT], ['projectSearch', 10_000], ['nextAction', 10_000]] as const) {
             expect(editWith(view, field, text(limit, 'word ')).ok).toBe(true);
-            expect(editWith(view, field, text(limit + 1, 'word '))).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'This text is too long' } });
+            expect(editWith(view, field, text(limit + 1, 'word '))).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'This text is too long. Shorten it to save it.' } });
         }
         const kept = ok(host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step }));
         expect([kept.draft.title.length, kept.draft.description.length]).toEqual([TITLE_LIMIT, NOTE_LIMIT]);

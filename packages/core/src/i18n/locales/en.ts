@@ -1421,6 +1421,7 @@ export const en: Record<string, string> = {
         'process.returningItem': 'Back to clarify',
         'process.returningItemHint': 'You incubated this. Decide what it is now.',
         'process.itemLeftInbox': 'This item is no longer in the Inbox.',
+        'process.textTooLong': 'This text is too long. Shorten it to save it.',
         'process.twoMin': 'Will it take less than 2 minutes?',
         'process.twoMinDesc': 'If yes, do it now!',
         'process.doneIt': 'Did it!',

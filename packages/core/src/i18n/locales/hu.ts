@@ -1373,6 +1373,7 @@ export const huOverrides: Record<string, string> = {
     'process.returningItem': 'Visszatért tisztázásra',
     'process.returningItemHint': 'Ezt korábban lappangtatta. Döntse el most, mi legyen vele.',
     'process.itemLeftInbox': 'Ez az elem már nincs a Beérkezett elemek között.',
+    'process.textTooLong': 'Ez a szöveg túl hosszú. Rövidítsd le a mentéshez.',
     'process.twoMin': 'Kevesebb mint 2 percet vesz igénybe?',
     'process.twoMinDesc': 'Ha igen, csinálja meg most!',
     'process.doneIt': 'Megcsináltam!',

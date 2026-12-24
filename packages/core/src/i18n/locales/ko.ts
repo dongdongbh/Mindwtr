@@ -3352,6 +3352,7 @@ export const koOverrides: Record<string, string> = {
     "process.incubateDateRequired": "다시 표시할 날짜를 선택하세요.",
     "process.returningItemHint": "보류해 두었던 항목입니다. 이제 무엇인지 결정하세요.",
     "process.itemLeftInbox": "이 항목은 더 이상 수집함에 없습니다.",
+    "process.textTooLong": "텍스트가 너무 깁니다. 저장하려면 줄여 주세요.",
     "process.delegateRequestCopied": "요청을 복사했습니다. 이메일이나 채팅에 붙여넣으세요.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

@@ -4361,7 +4361,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 || (input.edit !== undefined && !isValidInboxEdit(input.edit))
                 || (input.mode !== undefined && !INBOX_PROCESSING_MODES.has(input.mode))
                 || (input.reload !== undefined && typeof input.reload !== 'boolean')) {
-                return fail('INVALID_INPUT', isInboxTextTooLong(input.edit) ? 'This text is too long' : 'A session, task, step, and a valid edit, mode or reload are required');
+                return fail('INVALID_INPUT', isInboxTextTooLong(input.edit) ? deps.t()('process.textTooLong') : 'A session, task, step, and a valid edit, mode or reload are required');
             }
             const pendingEntry = sessions.get(input.sessionId);
             if (pendingEntry && awaitingNextView(pendingEntry)) return busy();

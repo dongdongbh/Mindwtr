@@ -1397,6 +1397,7 @@ export const svOverrides: Record<string, string> = {
         'process.returningItem': 'Tillbaka för klargörande',
         'process.returningItemHint': 'Du lade detta i vänteläge. Bestäm nu vad det är.',
         'process.itemLeftInbox': 'Det här objektet finns inte längre i inkorgen.',
+        'process.textTooLong': 'Den här texten är för lång. Korta den för att spara.',
         'process.twoMin': 'Tar det mindre än 2 minuter?',
         'process.twoMinDesc': 'Om ja, gör det nu!',
         'process.doneIt': 'Gjort!',

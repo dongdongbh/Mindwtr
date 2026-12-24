@@ -2599,6 +2599,7 @@ export const hiOverrides: Record<string, string> = {
     "process.incubateDateRequired": "इसे वापस लाने के लिए एक तारीख चुनें।",
     "process.returningItemHint": "आपने इस पर बाद में फिर विचार करने को रखा था। अब तय करें कि यह क्या है।",
     "process.itemLeftInbox": "यह आइटम अब इनबॉक्स में नहीं है।",
+    "process.textTooLong": "यह टेक्स्ट बहुत लंबा है। सहेजने के लिए इसे छोटा करें।",
     "process.followUpLabel": "फ़ॉलो-अप",
     "process.delegateSendError": "सौंपने का संदेश नहीं भेजा जा सका।",
     "process.delegateRequestCopied": "अनुरोध कॉपी किया गया — इसे किसी ईमेल या चैट में चिपकाएँ।",

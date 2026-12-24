@@ -1388,6 +1388,7 @@ export const ukOverrides: Record<string, string> = {
     "process.returningItem": "Повернутися до уточнення",
     "process.returningItemHint": "Ви це висиділи. Вирішіть, що це таке зараз.",
     "process.itemLeftInbox": "Цього елемента більше немає у вхідних.",
+    "process.textTooLong": "Цей текст задовгий. Скоротіть його, щоб зберегти.",
     "process.twoMin": "Це займе менше 2 хвилин?",
     "process.twoMinDesc": "Якщо так, зробіть це зараз!",
     "process.doneIt": "Зробив це!",
