@@ -41980,6 +41980,42 @@ extension FoundationUITests {
         XCTAssertFalse(shown("Text the user closes"), "Closed text does not come back")
     }
 
+    func testKeptAddTaskTextSurvivesAShortcutLinkAndLaterText() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        let input = app.textViews["capture-input"]
+        func leaveAndEnd() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["capture-open"], timeout: 40)
+        }
+        func opensWith(_ text: String) {
+            boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+            expectation(for: NSPredicate(format: "value == %@", text), evaluatedWith: input)
+            waitForExpectations(timeout: 10)
+        }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        input.typeText("Typed first")
+        leaveAndEnd()
+        app.open(URL(string: "mindwtr-native-dev:///capture?title=From%20a%20link")!)
+        boardEnabled(input, timeout: 30)
+        XCTAssertEqual(input.value as? String, "From a link")
+        leaveAndEnd()
+        opensWith("Typed first")
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        opensWith("From a link")
+        boardTap(app, "capture-close")
+        XCTAssertTrue(input.waitForNonExistence(timeout: 20))
+        boardTap(app, "capture-open"); boardEnabled(input, timeout: 20)
+        XCTAssertNotEqual(input.value as? String, "Typed first")
+        XCTAssertNotEqual(input.value as? String, "From a link")
+    }
+
     func testProjectNotesTypedBeforeLeavingAreSavedWhenTheSystemEndsTheApp() throws {
         continueAfterFailure = false
         let app = uiApp()

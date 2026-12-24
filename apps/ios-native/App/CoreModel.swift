@@ -3065,7 +3065,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
     var noteDraft = ""
     @ObservationIgnored private var typedTextLeaveTask: Task<Void, Never>?
-    @ObservationIgnored private weak var captureDraftOwner: CoreHost?
     var contextQuery = ""
     private(set) var contextPickerPresented = false
     private(set) var capturePickerKind = "context"
@@ -6482,22 +6481,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func keepCaptureDraft() {
-        guard let host, shareCaptureOwner == nil, !capturePending else { return }
-        let typed = CaptureDraft(captureID: captureID, text: draft, note: noteDraft)
-        guard !capture.isEmpty, !typed.isEmpty else { forgetCaptureDraft(); return }
-        do {
-            try host.captureDraft.keep(typed)
-            captureDraftOwner = host
-        }
+        guard let host, shareCaptureOwner == nil, !capturePending, !capture.isEmpty else { return }
+        do { try host.captureDraft.keep(CaptureDraft(captureID: captureID, text: draft, note: noteDraft)) }
         catch { logTypedTextKept("capture", outcome: "failed", owner: host) }
     }
 
-    private func forgetCaptureDraft() {
-        guard let host, captureDraftOwner === host else { return }
-        do {
-            try host.captureDraft.keep(nil)
-            captureDraftOwner = nil
-        }
+    private func forgetCaptureDraft(_ identifier: String) {
+        guard let host else { return }
+        do { try host.captureDraft.remove(identifier) }
         catch { logTypedTextKept("capture", outcome: "failed", owner: host) }
     }
 
@@ -6505,22 +6496,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let currentHost = host else { return }
         let presentation = capturePresentationID, opened = captureID
         do {
-            guard let typed = try currentHost.captureDraft.read() else { return }
-            do {
-                _ = try await query("taskView", [try json(["id": typed.captureID.lowercased(), "offset": 0, "limit": 1])])
-                try currentHost.captureDraft.keep(nil)
-                logTypedTextKept("capture", outcome: "saved-before", owner: currentHost)
+            for typed in try currentHost.captureDraft.readOldestFirst() {
+                do {
+                    _ = try await query("taskView", [try json(["id": typed.captureID.lowercased(), "offset": 0, "limit": 1])])
+                    try currentHost.captureDraft.remove(typed.captureID)
+                    logTypedTextKept("capture", outcome: "saved-before", owner: currentHost)
+                    continue
+                } catch { guard error.localizedDescription.hasPrefix("TASK_NOT_FOUND") else { return } }
+                while capturePrereadConfirming { try await Task.sleep(nanoseconds: 20_000_000) }
+                guard host === currentHost, capturePresented, capturePresentationID == presentation, captureID == opened,
+                      shareCaptureOwner == nil, draft.isEmpty, noteDraft == capture.object("options").text("note") else { return }
+                captureID = typed.captureID
+                draft = typed.text
+                if !typed.note.isEmpty { noteDraft = typed.note }
+                textChanged()
+                logTypedTextKept("capture", outcome: "restored", owner: currentHost)
                 return
-            } catch { guard error.localizedDescription.hasPrefix("TASK_NOT_FOUND") else { return } }
-            while capturePrereadConfirming { try await Task.sleep(nanoseconds: 20_000_000) }
-            guard host === currentHost, capturePresented, capturePresentationID == presentation, captureID == opened,
-                  shareCaptureOwner == nil, draft.isEmpty, noteDraft == capture.object("options").text("note") else { return }
-            captureDraftOwner = currentHost
-            captureID = typed.captureID
-            draft = typed.text
-            if !typed.note.isEmpty { noteDraft = typed.note }
-            textChanged()
-            logTypedTextKept("capture", outcome: "restored", owner: currentHost)
+            }
         } catch { logTypedTextKept("capture", outcome: "damaged", owner: currentHost) }
     }
 
@@ -9853,7 +9845,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               !prefill.text("text").isEmpty, captureId.isEmpty || UUID(uuidString: captureId) != nil else { return true }
         guard ready, !busy, !retryNeeded, !capturePresented, shareCaptureOwner == nil, !taskPresented else { return false }
         let current: @MainActor () -> Bool = { self.entityLinkCurrent(owner) && self.notificationResponseContextClean }
-        let text = prefill.text("text"), note = prefill.text("note"), projectID = prefill.text("projectId")
+        let kept = (try? owner.host.captureDraft.readOldestFirst())?.first { $0.captureID == captureId }
+        let text = kept?.text ?? prefill.text("text"), note = kept?.note ?? prefill.text("note"), projectID = prefill.text("projectId")
         busy = true
         defer { finishOperation() }
         do {
@@ -47392,7 +47385,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             capturePresented = false; capture = [:]; draft = ""; noteDraft = ""
             shareCaptureWakePending = true; admitShareCapture()
         } else {
-            forgetCaptureDraft()
+            forgetCaptureDraft(captureID)
             retireCaptureCopilot(clearApplied: true)
             capture = [:]; draft = ""; noteDraft = ""
             capturePresented = false
@@ -49604,7 +49597,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         capturePending = false
         captureSubmission = nil
         retryNeeded = false
-        if result.text("kind") == "saved", shareCaptureOwner == nil { forgetCaptureDraft() }
+        if result.text("kind") == "saved", shareCaptureOwner == nil { forgetCaptureDraft(submission.captureID) }
         guard capturePresentationCurrent(submission) else { return }
         if case .lines = submission.kind {
             if result.text("kind") == "saved" {

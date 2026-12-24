@@ -22,18 +22,37 @@ public struct CaptureDraftFile: Sendable {
 
     init(databaseURL: URL) { url = databaseURL.appendingPathExtension("capture-draft.json") }
 
-    public func keep(_ draft: CaptureDraft?) throws {
-        if let draft, !draft.isEmpty { try DurableFile.write(JSONEncoder().encode(draft), to: url, privateDraft: true) }
-        else if FileManager.default.fileExists(atPath: url.path) { try DurableFile.remove(url) }
+    public func keep(_ draft: CaptureDraft) throws {
+        guard !draft.isEmpty else { return try remove(draft.captureID) }
+        var drafts = try keptBeforeWriting()
+        if let index = drafts.firstIndex(where: { $0.captureID == draft.captureID }) { drafts[index] = draft }
+        else { drafts.append(draft) }
+        try write(drafts)
     }
 
-    public func read() throws -> CaptureDraft? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+    public func remove(_ captureID: String) throws {
+        let drafts = try keptBeforeWriting(), left = drafts.filter { $0.captureID != captureID }
+        guard left.count < drafts.count else { return }
+        if left.isEmpty { try DurableFile.remove(url) } else { try write(left) }
+    }
+
+    public func readOldestFirst() throws -> [CaptureDraft] {
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         let data = try Data(contentsOf: url)
-        do { return try JSONDecoder().decode(CaptureDraft.self, from: data) }
+        if let single = try? JSONDecoder().decode(CaptureDraft.self, from: data) { return [single] }
+        do { return try JSONDecoder().decode([CaptureDraft].self, from: data) }
         catch {
             guard rename(url.path, damagedURL.path) == 0 else { throw HostFailure("Cannot set aside the damaged Add Task text") }
             throw error
         }
+    }
+
+    private func keptBeforeWriting() throws -> [CaptureDraft] {
+        do { return try readOldestFirst() }
+        catch is DecodingError { return [] }
+    }
+
+    private func write(_ drafts: [CaptureDraft]) throws {
+        try DurableFile.write(JSONEncoder().encode(drafts), to: url, privateDraft: true)
     }
 }

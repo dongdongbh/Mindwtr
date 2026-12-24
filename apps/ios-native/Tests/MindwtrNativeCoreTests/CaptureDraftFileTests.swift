@@ -13,27 +13,56 @@ final class CaptureDraftFileTests: XCTestCase {
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
+    private let call = CaptureDraft(captureID: "capture-1", text: "Call the bank", note: "Ask about the fee")
+    private let linked = CaptureDraft(captureID: "capture-2", text: "From a shortcut", note: "")
+
     func testTypedTextIsReadBackAndRemovedAfterSaveOrClose() throws {
-        XCTAssertNil(try file.read())
-        let draft = CaptureDraft(captureID: "capture-1", text: "Call the bank", note: "Ask about the fee")
-        try file.keep(draft)
-        XCTAssertEqual(try file.read(), draft)
-        try file.keep(nil)
-        XCTAssertNil(try file.read())
+        XCTAssertEqual(try file.readOldestFirst(), [])
+        try file.keep(call)
+        XCTAssertEqual(try file.readOldestFirst(), [call])
+        try file.remove(call.captureID)
+        XCTAssertEqual(try file.readOldestFirst(), [])
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
     }
 
     func testAnEmptyFieldRemovesTheOlderText() throws {
-        try file.keep(CaptureDraft(captureID: "capture-1", text: "Call the bank", note: ""))
-        try file.keep(CaptureDraft(captureID: "capture-1", text: " \n", note: ""))
-        XCTAssertNil(try file.read())
+        try file.keep(call)
+        try file.keep(CaptureDraft(captureID: call.captureID, text: " \n", note: ""))
+        XCTAssertEqual(try file.readOldestFirst(), [])
+    }
+
+    func testANewTextNeverReplacesTheTextOfAnotherAddTask() throws {
+        try file.keep(call); try file.keep(linked)
+        XCTAssertEqual(try file.readOldestFirst(), [call, linked])
+        let longer = CaptureDraft(captureID: call.captureID, text: "Call the bank today", note: "")
+        try file.keep(longer)
+        XCTAssertEqual(try file.readOldestFirst(), [longer, linked], "The same Add Task keeps its place")
+        try file.remove("capture-3")
+        XCTAssertEqual(try file.readOldestFirst(), [longer, linked])
+        try file.remove(call.captureID)
+        XCTAssertEqual(try file.readOldestFirst(), [linked])
+    }
+
+    func testAFileWithOneTextFromAnEarlierBuildStillOpens() throws {
+        try JSONEncoder().encode(call).write(to: file.url)
+        XCTAssertEqual(try file.readOldestFirst(), [call])
+        try file.keep(linked)
+        XCTAssertEqual(try file.readOldestFirst(), [call, linked])
     }
 
     func testADamagedFileIsSetAsideAndNotDeleted() throws {
         let damaged = Data("{\"text\":".utf8)
         try damaged.write(to: file.url)
-        XCTAssertThrowsError(try file.read())
-        XCTAssertNil(try file.read(), "The next start is not stopped by the damaged file")
+        XCTAssertThrowsError(try file.readOldestFirst())
+        XCTAssertEqual(try file.readOldestFirst(), [], "The next start is not stopped by the damaged file")
+        XCTAssertEqual(try Data(contentsOf: file.damagedURL), damaged)
+    }
+
+    func testADamagedFileDoesNotStopNewTextFromBeingKept() throws {
+        let damaged = Data("{\"text\":".utf8)
+        try damaged.write(to: file.url)
+        try file.keep(call)
+        XCTAssertEqual(try file.readOldestFirst(), [call])
         XCTAssertEqual(try Data(contentsOf: file.damagedURL), damaged)
     }
 }
