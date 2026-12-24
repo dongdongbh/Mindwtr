@@ -125,6 +125,8 @@ import { generateUUID } from './uuid';
 import { isNativeInboxResume, ontoLatestInboxTask, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
 import {
     isNativeInboxWriteRequest,
+    INBOX_NOTE_LIMIT,
+    INBOX_TITLE_LIMIT,
     prepareNativeInboxWrite,
     readNativePreparedInboxWrite,
     type NativeInboxCommitRequest,
@@ -3864,7 +3866,9 @@ const INBOX_PROCESSING_MODES = new Set(['guided', 'quick']);
 const INBOX_TEXT_FIELDS = new Set(['title', 'description', 'tokenInput', 'projectSearch', 'assignedTo', 'delegateWho', 'nextAction']);
 const INBOX_DATE_FIELDS = new Set(['startTime', 'dueDate', 'reviewAt', 'followUp']);
 const INBOX_TEXT_LIMIT = 10_000;
-const isInboxText = (value: unknown): value is string => typeof value === 'string' && value.length <= INBOX_TEXT_LIMIT;
+const inboxTextLimit = (field: string) => field === 'title' ? INBOX_TITLE_LIMIT : field === 'description' ? INBOX_NOTE_LIMIT : INBOX_TEXT_LIMIT;
+const isInboxText = (value: unknown, limit = INBOX_TEXT_LIMIT): value is string => typeof value === 'string' && value.length <= limit;
+const isInboxTextTooLong = (edit: unknown) => isObjectRecord(edit) && typeof edit.value === 'string' && edit.value.length > inboxTextLimit(String(edit.field));
 const inboxTaskRevision = (task: Task) => `${task.rev ?? ''}:${task.revBy ?? ''}:${task.updatedAt}`;
 
 function isValidInboxEdit(edit: unknown): edit is ProcessInboxDraftEdit {
@@ -3873,9 +3877,9 @@ function isValidInboxEdit(edit: unknown): edit is ProcessInboxDraftEdit {
     const { value } = edit;
     switch (edit.type) {
         case 'set':
-            return typeof edit.field === 'string' && INBOX_TEXT_FIELDS.has(edit.field) && isInboxText(value);
+            return typeof edit.field === 'string' && INBOX_TEXT_FIELDS.has(edit.field) && isInboxText(value, inboxTextLimit(edit.field));
         case 'setExtraActions':
-            return Array.isArray(value) && value.length <= NATIVE_HOST_MAX_WINDOW && value.every(isInboxText);
+            return Array.isArray(value) && value.length <= NATIVE_HOST_MAX_WINDOW && value.every((text) => isInboxText(text));
         case 'setExtraAction':
             return Number.isSafeInteger(edit.index) && (edit.index as number) >= 0
                 && (edit.index as number) < NATIVE_HOST_MAX_WINDOW && isInboxText(value);
@@ -4357,7 +4361,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 || (input.edit !== undefined && !isValidInboxEdit(input.edit))
                 || (input.mode !== undefined && !INBOX_PROCESSING_MODES.has(input.mode))
                 || (input.reload !== undefined && typeof input.reload !== 'boolean')) {
-                return fail('INVALID_INPUT', 'A session, task, step, and a valid edit, mode or reload are required');
+                return fail('INVALID_INPUT', isInboxTextTooLong(input.edit) ? 'This text is too long' : 'A session, task, step, and a valid edit, mode or reload are required');
             }
             const pendingEntry = sessions.get(input.sessionId);
             if (pendingEntry && awaitingNextView(pendingEntry)) return busy();

@@ -90,6 +90,19 @@ const val LEAVE_INBOX = "leave"
 internal val FailedAction.leavesInbox: Boolean get() = kind == "inboxSkip" && title == LEAVE_INBOX
 
 
+data class RefusedText(val text: String, val message: String)
+
+private val UNSAVED_TEXT = setOf("projectSearch", "tokenInput")
+
+private fun typedField(input: JSONObject): String? = input.optJSONObject("edit")?.let { edit ->
+    when (edit.optString("type")) {
+        "set" -> edit.getString("field")
+        "setExtraAction" -> "action${edit.getInt("index")}"
+        else -> null
+    }
+}
+
+
 internal fun cannotResumeInbox(message: String?): Boolean = listOf("STALE_REVISION", "INVALID_INPUT").any { message?.startsWith(it) == true }
 
 
@@ -101,6 +114,7 @@ data class InboxProcessing(
     val queued: Pair<String, String>? = null,
     val hidden: Boolean = false,
     val leaveRefused: Boolean = false,
+    val refused: Map<String, RefusedText> = emptyMap(),
 ) {
     val taskId: String get() = view.getString("taskId")
     val step: String get() = view.getString("step")
@@ -112,6 +126,20 @@ data class InboxProcessing(
         return (title.isNotEmpty() && title != opened.typedText("title")) || draft.typedText("description") != opened.typedText("description")
     }
 
+    val refusal: String? get() = refused.values.firstOrNull()?.message
+    val asksToLeave: Boolean get() = leaveRefused || refused.isNotEmpty()
+
+    fun shown(field: String, stored: String): String = refused[field]?.text ?: stored
+
+    fun accepted(edit: JSONObject, view: JSONObject) =
+        copy(view = view, edits = edits.drop(1), refused = typedField(edit)?.let { refused - it } ?: refused)
+
+    fun refused(edit: JSONObject, message: String): InboxProcessing {
+        val field = typedField(edit)?.takeUnless { it in UNSAVED_TEXT }
+        val text = field?.let { refused + (it to RefusedText(edit.getJSONObject("edit").getString("value"), message)) }
+        return copy(edits = edits.drop(1), queued = null, refused = text ?: refused)
+    }
+
     fun answered(leaving: Boolean, reply: JSONObject): InboxProcessing? {
         val refused = leaving && !reply.isNull("notice")
         if (leaving && !refused) return null
@@ -121,6 +149,7 @@ data class InboxProcessing(
     fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
     } ?: JSONObject.NULL).put("edits", JSONArray(edits))
+        .put("refused", JSONObject(refused.mapValues { (_, it) -> JSONObject().put("text", it.text).put("message", it.message) }))
 
 
     val canResume: Boolean get() = view.optJSONObject("session") != null
@@ -141,7 +170,9 @@ data class InboxProcessing(
                 val patch = action.getJSONObject("patch")
                 FailedAction(action.getString("kind"), action.getString("id"), action.getString("title"),
                     patch = patch.keys().asSequence().associateWith<String, String?> { patch.getString(it) })
-            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits")).also { flow ->
+            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits"), refused = saved.optJSONObject("refused")?.let { refused ->
+                refused.keys().asSequence().associateWith { field -> refused.getJSONObject(field).let { RefusedText(it.getString("text"), it.getString("message")) } }
+            }.orEmpty()).also { flow ->
                 require(flow.taskId.isNotEmpty() && flow.step.isNotEmpty() && flow.view.optJSONObject("draft") != null) { "The stored Process Inbox item is not complete" }
             }
     }
@@ -189,7 +220,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX)
-    val leave = { if (flow.leaveRefused) confirmLeave = true else leaveProcessing() }
+    val leave = { if (flow.asksToLeave) confirmLeave = true else leaveProcessing() }
     BackHandler(enabled = !failed || canLeave) { if (canLeave) leave() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
@@ -366,7 +397,7 @@ private fun InboxViewModel.CaptureCard(flow: InboxProcessing, locked: Boolean, s
         if (flow.view.child("project")?.child("conversion") != null) {
             Text(titleLabel, style = rnText(12, 600), color = c.secondaryText)
         }
-        DraftInput("${flow.taskId}:title", capture.getString("title"), pending, titleLabel, titleLabel, !locked, Modifier.fillMaxWidth().testTag("process-title"),
+        DraftInput("${flow.taskId}:title", flow.shown("title", capture.getString("title")), pending, titleLabel, titleLabel, !locked, Modifier.fillMaxWidth().testTag("process-title"),
             rnText(17, 700, 24), singleLine = false) { send(JSONObject().put("type", "set").put("field", "title").put("value", it)) }
         CapturedLine(capture.optJSONObject("captured"))
         val similar = capture.items("similarTasks")
@@ -404,7 +435,7 @@ private fun InboxViewModel.CaptureCard(flow: InboxProcessing, locked: Boolean, s
             }
         }
         if (notesOpen) {
-            DraftInput("${flow.taskId}:description", note, pending, capture.getString("descriptionPlaceholder"), noteLabel, !locked,
+            DraftInput("${flow.taskId}:description", flow.shown("description", note), pending, capture.getString("descriptionPlaceholder"), noteLabel, !locked,
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.bg).rnBorder(1.dp, c.border, RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp), rnText(14, 400), singleLine = false, minLines = 4) {
                 send(JSONObject().put("type", "set").put("field", "description").put("value", it))
@@ -599,7 +630,7 @@ private fun DelegateSection(flow: InboxProcessing, delegate: JSONObject, locked:
     Text(delegate.getString("hint"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 12.dp))
     val whoLabel = delegate.getString("whoLabel")
     Text(whoLabel, style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 4.dp))
-    DraftInput("${flow.taskId}:delegateWho", delegate.getString("who"), flow.edits.isNotEmpty(), delegate.getString("whoPlaceholder"), whoLabel,
+    DraftInput("${flow.taskId}:delegateWho", flow.shown("delegateWho", delegate.getString("who")), flow.edits.isNotEmpty(), delegate.getString("whoPlaceholder"), whoLabel,
         !locked, Modifier.inputBox(c), rnText(14, 400)) { send(JSONObject().put("type", "set").put("field", "delegateWho").put("value", it)) }
     Suggestions(delegate.items("whoSuggestions"), locked, send)
     delegate.child("followUp")?.let { DateRow(it, locked, send, pickDate) }
@@ -682,18 +713,18 @@ private fun InboxViewModel.ProjectSection(flow: InboxProcessing, project: JSONOb
         val nextLabel = conversion.getString("nextActionLabel")
         Text(nextLabel, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(bottom = 6.dp))
         val titleHint = flow.view.getJSONObject("capture").getString("titleLabel")
-        DraftInput("${flow.taskId}:nextAction", conversion.getString("nextAction"), pending, titleHint, nextLabel, !locked, Modifier.inputBox(c, filled = true),
+        DraftInput("${flow.taskId}:nextAction", flow.shown("nextAction", conversion.getString("nextAction")), pending, titleHint, nextLabel, !locked, Modifier.inputBox(c, filled = true),
             rnText(14, 400), onDone = { conversion.child("nextActionSubmit")?.let(send) }) {
             send(JSONObject().put("type", "set").put("field", "nextAction").put("value", it))
         }
         conversion.items("rows").forEachIndexed { index, row ->
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                DraftInput("${flow.taskId}:action$index", row.getString("value"), pending, titleHint, nextLabel, !locked,
+                DraftInput("${flow.taskId}:action$index", flow.shown("action$index", row.getString("value")), pending, titleHint, nextLabel, !locked,
                     Modifier.weight(1f).inputBox(c, filled = true), rnText(14, 400), onDone = { row.child("submit")?.let(send) }) {
                     send(JSONObject().put("type", "setExtraAction").put("index", index).put("value", it))
                 }
                 val remove = conversion.getString("removeActionLabel")
-                Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(enabled = !locked, role = Role.Button) { send(row.getJSONObject("remove")) }
+                Box(Modifier.padding(start = 8.dp).size(36.dp).clickable(enabled = !locked && flow.refused.isEmpty(), role = Role.Button) { send(row.getJSONObject("remove")) }
                     .semantics { contentDescription = remove }, contentAlignment = Alignment.Center) {
                     Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
                 }
@@ -828,7 +859,7 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
             }
             organization.text("assignedToLabel")?.let { label ->
                 Text(label, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
-                DraftInput("${flow.taskId}:assignedTo", organization.getString("assignedTo"), flow.edits.isNotEmpty(),
+                DraftInput("${flow.taskId}:assignedTo", flow.shown("assignedTo", organization.getString("assignedTo")), flow.edits.isNotEmpty(),
                     organization.getString("assignedToPlaceholder"), label, !locked, Modifier.inputBox(c), rnText(14, 400)) {
                     send(JSONObject().put("type", "set").put("field", "assignedTo").put("value", it))
                 }

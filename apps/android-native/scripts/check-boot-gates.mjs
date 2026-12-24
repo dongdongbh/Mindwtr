@@ -2862,8 +2862,15 @@ assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(a
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
 assert.match(model, /if \(choice == LEAVE_INBOX && !current\.typed\) return closeProcessing\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
 assert.match(model, /fun leaveProcessing\(\) \{\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/);
-assert.match(processUi, /val leave = \{ if \(flow\.leaveRefused\) confirmLeave = true else leaveProcessing\(\) \}\s+BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leave\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
+assert.match(processUi, /val leave = \{ if \(flow\.asksToLeave\) confirmLeave = true else leaveProcessing\(\) \}\s+BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leave\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button, onClick = leave\)/);
+assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, message\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
+assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
+assert.match(model, /persist = false\); return \}\s+current\.refusal\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
+assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused\)/, 'a refused text stays after a restart');
+for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {
+    assert.ok(processUi.includes(`DraftInput("\${flow.taskId}:${field}", flow.shown("${field}", `), `Process Inbox ${field} keeps a refused text`);
+}
 assert.match(model, /ui \{ keepProcessing\(if \(stays\) processing\?\.copy\(pending = null, leaveRefused = true\) else started\)/, 'a refused leave keeps the typed text on screen');
 assert.match(model, /val action = stepAction\(current, kind, choice\)\s+if \(busy \|\| \(failedAction != null && failedAction != action\)\) return\s+keepProcessing\(current\.copy\(pending = action, queued = null\)\)\s+sendAnswer\(action\)/,
     'the exact request is on disk before the call');

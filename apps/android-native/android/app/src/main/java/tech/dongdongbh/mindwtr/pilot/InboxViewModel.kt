@@ -837,7 +837,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Editor draft not restored ${failureForLog(failure)}") }
         },
         flow?.let {
-            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString())) }
+            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.copy(refused = it.refused) }
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Process Inbox not resumed ${failureForLog(failure)}") }
         })
 
@@ -2575,7 +2575,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (stepInFlight === next) stepInFlight = null
 
             val now = processing?.takeIf { it.sessionId == current.sessionId && it.edits.firstOrNull() === next } ?: return@background pumpStep()
-            reply.onSuccess { view -> keepProcessing(now.copy(view = view, edits = now.edits.drop(1)), persist = false) }
+            reply.onSuccess { view -> keepProcessing(now.accepted(next, view), persist = false) }
                 .onFailure { failure ->
                     if (keptForRestart(failure)) return@background
 
@@ -2583,8 +2583,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
                     val message = failure.message ?: failure.javaClass.simpleName
                     showToast(null, userMessage(message), "warning")
-                    keepProcessing(now.copy(edits = emptyList(), queued = null), persist = false)
-                    if (message.startsWith("STALE_REVISION")) openProcessing()
+                    val stale = message.startsWith("STALE_REVISION")
+                    keepProcessing(if (stale) now.copy(edits = emptyList(), queued = null) else now.refused(next, message), persist = false)
+                    if (stale) openProcessing()
                 }
             pumpStep()
         }
@@ -2599,6 +2600,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun answer(kind: String, choice: String) {
         val current = processing ?: return
         if (current.edits.isNotEmpty() || stepInFlight != null) { keepProcessing(current.copy(queued = kind to choice), persist = false); return }
+        current.refusal?.let { message ->
+            keepProcessing(current.copy(queued = null), persist = false)
+            return showToast(null, userMessage(message), "warning")
+        }
         if (choice == LEAVE_INBOX && !current.typed) return closeProcessing()
         val action = stepAction(current, kind, choice)
         if (busy || (failedAction != null && failedAction != action)) return

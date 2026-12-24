@@ -90,7 +90,9 @@ export type NativeInboxPreparation =
     | { kind: 'notice'; reason: 'incubate-date-required' | 'invalid-date-command' | 'later-start-required' | 'next-action-required' | 'no-title'; invalidDateCommands?: string[] }
     | { kind: 'unavailable' };
 
-const LIMIT_BYTES = 2 * 1024 * 1024;
+export const INBOX_TITLE_LIMIT = 100_000;
+export const INBOX_NOTE_LIMIT = 500_000;
+const LIMIT_BYTES = 16 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const PARSED_FIELDS = ['startTime', 'dueDate', 'reviewAt', 'description', 'contexts', 'tags', 'attachments',
     'projectId', 'areaId', 'sectionId', 'energyLevel', 'priority', 'assignedTo', 'isFocusedToday'];
@@ -457,7 +459,7 @@ export function prepareNativeInboxWrite(input: {
     const parseTitle = (title: string): ProcessInboxParsedTitle => {
         const existing = parser.find((record) => record.input === title);
         if (existing) return existing.parsed;
-        if (title.length > 10_000 || parser.length >= 12) throw new Error('Inbox title parser limit exceeded');
+        if (title.length > INBOX_TITLE_LIMIT || parser.length >= 12) throw new Error('Inbox title parser limit exceeded');
         const parsed = input.parseTitle(title);
         parser.push({ input: title, parsed });
         return parsed;
@@ -605,11 +607,11 @@ export function readNativePreparedInboxWrite(input: unknown): NativePreparedInbo
             + witness.boundaryOffsetMinutes * 60_000).toISOString() !== witness.futureBoundary
         || !['guided', 'quick'].includes(witness.mode)
         || witness.parser.some((record) => !isRecord(record) || !exactKeys(record,
-            ['input', 'parsed']) || typeof record.input !== 'string' || record.input.length > 10_000
+            ['input', 'parsed']) || typeof record.input !== 'string' || record.input.length > INBOX_TITLE_LIMIT
             || !isRecord(record.parsed) || !isRecord(record.parsed.props)
             || !exactKeys(record.parsed, ['title', 'props',
                 ...(Object.prototype.hasOwnProperty.call(record.parsed, 'invalidDateCommands') ? ['invalidDateCommands'] : [])])
-            || typeof record.parsed.title !== 'string' || record.parsed.title.length > 10_000
+            || typeof record.parsed.title !== 'string' || record.parsed.title.length > INBOX_TITLE_LIMIT
             || !Object.keys(record.parsed.props).every((field) => PARSED_FIELDS.includes(field))
             || (record.parsed.invalidDateCommands !== undefined
                 && (!Array.isArray(record.parsed.invalidDateCommands)
