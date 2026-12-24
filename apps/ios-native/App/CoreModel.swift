@@ -2473,17 +2473,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard await settleOpenTask() else { return }
                 closeRestingTask()
             }
-            if mindSweepPresented {
-                if mindSweepCanAdd { await addMindSweep() }
-                guard !mindSweepAddFailed, !retryNeeded else { return }
-                closeMindSweep()
-            }
-            if processInboxPresented { await closeProcessInbox() }
-            guard !mindSweepPresented, !processInboxPresented else { return }
-            if reviewGuidePresented { await closeReviewGuide() }
-            guard !guidedFlowPresented else { return }
+            guard await closeGuidedFlows() else { return }
             await action(self)
         }
+    }
+
+    private func closeGuidedFlows() async -> Bool {
+        if mindSweepPresented {
+            if mindSweepCanAdd { await addMindSweep() }
+            guard !mindSweepAddFailed, !retryNeeded else { return false }
+            closeMindSweep()
+        }
+        if processInboxPresented { await closeProcessInbox() }
+        guard !mindSweepPresented, !processInboxPresented else { return false }
+        if reviewGuidePresented { await closeReviewGuide() }
+        return !guidedFlowPresented
     }
 
     private var openSettingsPages: Int {
@@ -6653,6 +6657,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func followTaskReference(_ target: CoreObject, section: String, caller: Surface) async {
+        if target.text("kind") != "task" { guard await closeGuidedFlows() else { return } }
         if target.text("kind") == "task" {
             prepareTaskPresentation(target.text("id"))
             await readTaskView()

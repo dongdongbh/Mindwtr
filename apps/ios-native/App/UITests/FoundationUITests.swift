@@ -41604,6 +41604,31 @@ extension FoundationUITests {
         boardTap(app, "process-inbox-close")
     }
 
+    func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
+        continueAfterFailure = false
+        for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),
+                                    ("task-contexts-quick-@desk", "task-field-open-contexts", "contexts-back")] {
+            let app = uiApp()
+            app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+                tasks: [seedTask("guided-link", "Guided link", status: "inbox", ["projectId": "guided-project", "contexts": ["@desk"]])],
+                projects: [seedProject("guided-project", "Guided project")])), "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+            app.launch()
+            boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+            boardTap(app, "inbox-process-primary")
+            boardEnabled(app.buttons["process-inbox-edit"], timeout: 30)
+            boardTap(app, "process-inbox-edit")
+            boardEnabled(app.textFields["task-editor-title"], timeout: 30)
+            let control = app.buttons[field]
+            revealPagedElement(app, control, in: app.scrollViews["task-editor-scroll"])
+            boardEnabled(control); control.press(forDuration: 1.0)
+            boardTap(app, link)
+            boardEnabled(app.buttons[page], timeout: 30)
+            XCTAssertFalse(app.buttons["process-inbox-close"].exists, "Process Inbox closes before the link opens its page")
+            XCTAssertFalse(app.staticTexts["persistence-error"].exists)
+            app.terminate()
+        }
+    }
+
     func testProcessInboxEditorQuickReviewReturn() throws {
         let app = try processEditorApp("QUICK_REVIEW", largest: true); defer { app.terminate() }
         processEditorCapture(app, ["Quick review original", "Quick review remainder"])
