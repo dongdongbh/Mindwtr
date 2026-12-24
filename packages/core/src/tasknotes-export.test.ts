@@ -34,6 +34,22 @@ const parseBack = (file: { path: string; content: string }) => parseTaskNotesFil
 });
 
 describe('serializeTaskNotesExport', () => {
+    it.each([
+        [{ rule: 'daily', strategy: 'strict' }, 'FREQ=DAILY'],
+        ['weekly', 'FREQ=WEEKLY'],
+        [{ rule: 'weekly', byDay: ['MO'] }, 'FREQ=WEEKLY;BYDAY=MO'],
+        [{ rule: 'daily', seriesId: 'series-1', rrule: 'FREQ=DAILY;X-MINDWTR-SERIES-ID=series-1' }, 'FREQ=DAILY'],
+    ])('keeps the repeat %j and leaves out internal ids', (recurrence, expected) => {
+        const [file] = serializeTaskNotesExport(data([task('aaaa1111', { recurrence: recurrence as Task['recurrence'] })])).files;
+        expect(file.content.split('\n')).toContain(`recurrence: ${expected}`);
+        expect(file.content).not.toContain('X-MINDWTR');
+        expect(parseBack(file).task?.taskNotesData?.recurrenceRule).toBe(expected);
+    });
+
+    it('writes no recurrence line for a task that does not repeat', () => {
+        expect(serializeTaskNotesExport(data([task('aaaa1111')])).files[0].content).not.toContain('recurrence');
+    });
+
     it('round-trips status, dates, contexts, project, tags, and estimate through the parser', () => {
         const { files } = serializeTaskNotesExport(data([
             task('aaaa1111', {

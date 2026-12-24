@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 
 import { timeEstimateToMinutes } from './calendar-scheduling';
 import { DEFAULT_TASKNOTES_FOLDER } from './tasknotes-parser';
+import { recurrenceToRRule } from './recurrence';
 import type { AppData, Task, TaskPriority } from './types';
 
 
@@ -109,7 +110,7 @@ export function serializeTaskNotesExport(data: AppData): TaskNotesExportResult {
 
             ...yamlLines('tags', ['task', ...tags]),
             ...yamlLines('timeEstimate', task.timeEstimate ? timeEstimateToMinutes(task.timeEstimate) : undefined),
-            ...yamlLines('recurrence', typeof task.recurrence === 'object' && task.recurrence ? task.recurrence.rrule : undefined),
+            ...yamlLines('recurrence', recurrenceToRRule(task.recurrence)),
             ...yamlLines('completedDate', task.completedAt),
         ];
 

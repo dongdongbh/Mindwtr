@@ -469,6 +469,20 @@ export function editRRuleString(
 }
 
 
+export function recurrenceToRRule(value: Task['recurrence']): string {
+    const recurrence = normalizeRecurrenceForLoad(value);
+    if (!recurrence) return '';
+    const stored = parseRRuleString(recurrence.rrule ?? '');
+    return buildRRuleString(recurrence.rule, recurrence.byDay, stored.interval, {
+        byMonthDay: recurrence.byMonthDay,
+        byMonth: stored.byMonth,
+        bySetPos: stored.bySetPos,
+        weekStart: recurrence.weekStart,
+        count: recurrence.count,
+        until: recurrence.until,
+    });
+}
+
 export function getRecurrenceRRuleValue(value: Task['recurrence']): string {
     if (!value || typeof value === 'string' || !value.rule) return '';
     if (value.rrule) return value.rrule;

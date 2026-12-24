@@ -3,7 +3,7 @@ import {
     MINDWTR_CSV_FLUID_RECURRENCE_TOKEN,
     guardMindwtrCsvCell,
 } from './mindwtr-csv-columns';
-import { buildRRuleString, normalizeRecurrenceForLoad, parseRRuleString } from './recurrence';
+import { recurrenceToRRule } from './recurrence';
 import type { AppData, Task } from './types';
 
 
@@ -32,23 +32,9 @@ const formatChecklist = (task: Task): string => (task.checklist ?? [])
 
 
 const formatRecurrence = (task: Task): string => {
-    const recurrence = normalizeRecurrenceForLoad(task.recurrence);
-    if (!recurrence) return '';
-    const storedRule = parseRRuleString(recurrence.rrule ?? '');
-    const rrule = buildRRuleString(
-        recurrence.rule,
-        recurrence.byDay,
-        storedRule.interval,
-        {
-            byMonthDay: recurrence.byMonthDay,
-            byMonth: storedRule.byMonth,
-            bySetPos: storedRule.bySetPos,
-            weekStart: recurrence.weekStart,
-            count: recurrence.count,
-            until: recurrence.until,
-        },
-    );
-    return recurrence.strategy === 'fluid' ? `${rrule};${MINDWTR_CSV_FLUID_RECURRENCE_TOKEN}` : rrule;
+    const rrule = recurrenceToRRule(task.recurrence);
+    const isFluid = typeof task.recurrence === 'object' && task.recurrence?.strategy === 'fluid';
+    return rrule && isFluid ? `${rrule};${MINDWTR_CSV_FLUID_RECURRENCE_TOKEN}` : rrule;
 };
 
 export function serializeMindwtrCsv(data: AppData, options: MindwtrCsvExportOptions = {}): string {
