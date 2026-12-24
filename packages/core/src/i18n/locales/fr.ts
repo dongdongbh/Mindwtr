@@ -845,7 +845,7 @@ export const frOverrides: Record<string, string> = {
         'calendar.planningTitle': 'Planifier les prochaines actions',
         'calendar.planningHelp': 'Choisir des prochaines actions existantes et les placer dans votre calendrier.',
         'calendar.planningForDate': 'Planifier pour {date}',
-        'calendar.planningEmpty': 'Aucune prochaine action planifiée.',
+        'calendar.planningEmpty': 'Aucune prochaine action non planifiée.',
         'calendar.selectDayToPlan': 'Sélectionner d’abord un jour pour planifier',
         'calendar.addToCalendar': 'Ajouter au calendrier',
         'calendar.newTask': 'Nouvelle tâche',
