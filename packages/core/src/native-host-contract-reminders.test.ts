@@ -176,6 +176,26 @@ describe('native host contract: reminders', () => {
             expect(JSON.parse(opened.state)).toMatchObject({ [alarm.key]: { kind: 'delivered', id: alarm.id } });
         });
 
+        it.each([
+            ['before the due date', ':a1440:', 28, { dueDate: '2026-09-29', dueReminderLeadMinutes: 1440 }, { dueReminderLeadMinutes: 60 }, { dueDate: '2026-10-05' }],
+            ['before the start', ':sa60:', 29, { startTime: '2026-09-29', startReminderLeadMinutes: 60 }, { startReminderLeadMinutes: 30 }, { startTime: '2026-10-05' }],
+        ])('keeps the notification of an early reminder %s after a flight, and removes it when the task changed', async (_, kind, day, reminder, otherLead, otherDate) => {
+            const change = async (updates: Partial<Task> | null) => {
+                freezeClock();
+                await seed(settings, [task({ id: 'early', ...reminder })]);
+                const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+                const alarm = first.schedule.find((entry) => entry.key.includes(kind))!;
+                expect(alarm.calendar).toMatchObject({ month: 9, day });
+                vi.setSystemTime(new Date(`2026-09-${day}T10:00:00Z`));
+                if (updates) await useTaskStore.getState().updateTask('early', updates);
+                const opened = await planIn(host, LONDON, first, { remake: [alarm.key], fired: [alarm.id], shown: [alarm.id] });
+                return opened.cancel.find((entry) => entry.key === alarm.key)?.reason;
+            };
+            expect(await change(null)).toBe('expired');
+            expect(await change(otherLead)).toBe('withdrawn');
+            expect(await change(otherDate)).toBe('withdrawn');
+        });
+
         it('makes an alarm from an older version again, once', async () => {
             freezeClock();
             await seed(settings, [task({ id: 'due', dueDate: '2026-09-29' }), task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' })]);

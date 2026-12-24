@@ -248,18 +248,24 @@ const toReminderAlarmRequest = (request: ReminderScheduleRequest, keepLocalTimes
 };
 
 
-export function getSignedFireAtMs(entry: Pick<ReminderAlarmEntry, 'signature'>): number | null {
-    if (!entry.signature) return null;
+const readSignedTime = (entry: Pick<ReminderAlarmEntry, 'signature'>): { fireAt?: unknown; localTime?: string } => {
     try {
-        const signed = JSON.parse(entry.signature) as { fireAt?: unknown; data?: { localTime?: unknown } };
-        if (typeof signed.data?.localTime === 'string') return safeParseDate(signed.data.localTime)?.getTime() ?? null;
-        const fireAtMs = typeof signed.fireAt === 'string' ? Date.parse(signed.fireAt) : Number.NaN;
-        return Number.isFinite(fireAtMs) ? fireAtMs : null;
+        const signed = JSON.parse(entry.signature ?? '') as { fireAt?: unknown; data?: { localTime?: unknown } };
+        return { fireAt: signed.fireAt, localTime: typeof signed.data?.localTime === 'string' ? signed.data.localTime : undefined };
     } catch {
-        return null;
+        return {};
     }
+};
+
+export function getSignedFireAtMs(entry: Pick<ReminderAlarmEntry, 'signature'>): number | null {
+    const { fireAt, localTime } = readSignedTime(entry);
+    if (localTime !== undefined) return safeParseDate(localTime)?.getTime() ?? null;
+    const fireAtMs = typeof fireAt === 'string' ? Date.parse(fireAt) : Number.NaN;
+    return Number.isFinite(fireAtMs) ? fireAtMs : null;
 }
 
+
+const EARLY_REMINDER_MOMENT = /(:s?a\d+):-?\d+$/;
 
 export function getActiveCancelReason(
     key: string,
@@ -282,7 +288,8 @@ export function getActiveCancelReason(
             dateOnlyStartReminderTime: context.settings.dateOnlyStartReminderTime,
             dateOnlyDueReminderTime: context.settings.dateOnlyDueReminderTime,
         });
-        return [plan.next, plan.advance, plan.startAdvance, ...plan.repeats].some((intent) => intent?.key === key && intent.scheduledAt.getTime() === firedAtMs)
+        const comparable = (value: string) => (readSignedTime(entry).localTime !== undefined ? value.replace(EARLY_REMINDER_MOMENT, '$1') : value);
+        return [plan.next, plan.advance, plan.startAdvance, ...plan.repeats].some((intent) => intent && comparable(intent.key) === comparable(key) && intent.scheduledAt.getTime() === firedAtMs)
             ? 'expired'
             : 'withdrawn';
     }
