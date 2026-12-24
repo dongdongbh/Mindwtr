@@ -87,6 +87,7 @@ export type SyncRemoteWriteOutcome = {
 
 
     serverMergedRemoteData?: boolean;
+    remoteHasUnreadChanges?: boolean;
 } | void;
 
 

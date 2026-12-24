@@ -142,6 +142,7 @@ type SharedSyncRunState = {
     localOnlyUploadFingerprint: string | null;
     lastRemoteWriteFingerprint: string | null;
     lastRemoteWriteMergedServerData: boolean;
+    remoteHasUnreadChanges: boolean;
     uploadedLocalData: AppData | null;
     webdavRemoteCorrupted: boolean;
     hadAttachmentWarning: boolean;
@@ -671,6 +672,7 @@ class SharedSyncRunMachine {
         localOnlyUploadFingerprint: null,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
+        remoteHasUnreadChanges: false,
         uploadedLocalData: null,
         webdavRemoteCorrupted: false,
         hadAttachmentWarning: false,
@@ -1377,6 +1379,7 @@ class SharedSyncRunMachine {
         const state = this.state;
         state.lastRemoteWriteFingerprint = null;
         state.lastRemoteWriteMergedServerData = false;
+        state.remoteHasUnreadChanges = false;
         const pending = findPendingAttachmentUploads(data);
         if (this.backend === 'cloudkit') {
 
@@ -1455,6 +1458,7 @@ class SharedSyncRunMachine {
         const serverMergedRemoteData = Boolean(outcome && outcome.serverMergedRemoteData === true);
         state.lastRemoteWriteFingerprint = fingerprint;
         state.lastRemoteWriteMergedServerData = serverMergedRemoteData;
+        state.remoteHasUnreadChanges = serverMergedRemoteData || Boolean(outcome && outcome.remoteHasUnreadChanges);
         this.logWithheldSettingsStamps(data.settings, serverMergedRemoteData ? 'remote-written-server-contribution' : 'remote-written');
         if (serverMergedRemoteData) {
             state.remoteDataForCompare = null;
@@ -2353,7 +2357,7 @@ class SharedSyncRunMachine {
 
         await this.hooks.cleanupAttachmentTempFiles?.(mergedData);
 
-        if (this.policy.attachmentPhasesEnabled
+        const attachmentCleanupIsDue = this.policy.attachmentPhasesEnabled
             && this.hooks.runAttachmentCleanup
             && (
                 this.options.runAttachmentCleanupNow
@@ -2361,9 +2365,16 @@ class SharedSyncRunMachine {
 
 
                 || hasFreshAttachmentCleanupWork(mergedData)
-            )) {
+            );
+        if (attachmentCleanupIsDue && this.state.remoteHasUnreadChanges) {
+            this.notifier.logInfo('Sync left the attachment cleanup for the next sync', {
+                releaseCheck: 'v1.4.1/attachment-cleanup-waits-for-merge',
+                backend: this.backend,
+                askedNow: String(this.options.runAttachmentCleanupNow === true),
+            });
+        } else if (attachmentCleanupIsDue) {
             await this.ensureRemoteMutationFence();
-            const cleanupResult = await this.hooks.runAttachmentCleanup(mergedData, {
+            const cleanupResult = await this.hooks.runAttachmentCleanup!(mergedData, {
                 setStep: (step) => this.setStep(step),
                 ensureLocalSnapshotFresh: (expectedData) => this.ensureLocalSnapshotFresh(expectedData),
                 ensureNetworkStillAvailable: () => this.ensureNetwork(),

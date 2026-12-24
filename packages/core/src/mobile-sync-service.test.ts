@@ -267,7 +267,7 @@ describe('mobile sync service behind fake ports', () => {
         service.__mobileSyncTestUtils.clearFollowUpForTests();
       }
       expect(put).toHaveBeenCalledTimes(4);
-      expect(fake.saved).toHaveLength(4);
+      expect(fake.saved).toHaveLength(0);
       expect(fake.logs.filter((line) => line.message === 'Sync follow-up scheduled')).toHaveLength(4);
       expect(forced).toHaveLength(2);
       expect(forced[0].extra).toMatchObject({ reason: 'server-contribution', backend: 'cloud', step: 'write-remote',
@@ -283,6 +283,42 @@ describe('mobile sync service behind fake ports', () => {
     } finally {
       service.__mobileSyncTestUtils.clearFollowUpForTests();
       signatures.mockRestore();
+    }
+  });
+
+  it('leaves the attachment cleanup for the next sync when the self-hosted server merged another device\'s change', async () => {
+    const fake = createFakeHost({ values: { [SYNC_BACKEND_KEY]: 'cloud', [CLOUD_PROVIDER_KEY]: 'selfhosted',
+      [CLOUD_URL_KEY]: 'https://sync.example.com' }, secrets: { [CLOUD_TOKEN_KEY]: 'token' } });
+    const data = emptyData();
+    fake.host.localData.getData = async () => data;
+    fake.host.core!.getInMemoryAppDataSnapshot = () => data;
+    const at = '2026-10-01T00:00:00.000Z';
+    const withTask = (id: string): AppData => ({
+      ...data, tasks: [{ id, title: id, status: 'inbox', tags: [], contexts: [], createdAt: at, updatedAt: at }],
+    });
+    fake.host.core!.cloudGetJson = vi.fn(async () => withTask('there')) as never;
+    const answers = [{ serverMergedRemoteData: true }, { serverMergedRemoteData: false }];
+    fake.host.core!.cloudPutJson = vi.fn(async () => answers.shift()) as never;
+    fake.host.core!.performSyncCycle = vi.fn(async (io) => {
+      const merged = withTask('here');
+      await io.readLocal();
+      await io.readRemote();
+      await io.writeRemote(merged);
+      return { status: 'success', stats: emptyStats, data: merged } as never;
+    });
+    const runCleanup = vi.fn(async ({ appData }: { appData: AppData }) => ({ appData, shouldInvalidateFastSyncState: false }));
+    fake.host.attachments.runCleanup = runCleanup as never;
+    const service = createMobileSyncService(fake.host);
+    try {
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(fake.host.core!.cloudPutJson).toHaveBeenCalledTimes(1);
+      expect(runCleanup).not.toHaveBeenCalled();
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(runCleanup).toHaveBeenCalledTimes(1);
+    } finally {
+      service.__mobileSyncTestUtils.clearFollowUpForTests();
     }
   });
 

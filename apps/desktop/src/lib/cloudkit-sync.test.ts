@@ -446,7 +446,7 @@ describe("desktop CloudKit transport", () => {
     }, []);
 
     await readRemoteCloudKit();
-    await writeRemoteCloudKit(documentWith([writtenTask]));
+    expect(await writeRemoteCloudKit(documentWith([writtenTask]))).toEqual({ remoteHasUnreadChanges: true });
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).not.toBe("token-3");
     commitCloudKitChangeToken();
 
@@ -573,8 +573,9 @@ describe("desktop CloudKit transport", () => {
     };
     const syncWith = async (data: AppData) => {
       await readRemoteCloudKit();
-      await writeRemoteCloudKit(data);
+      const outcome = await writeRemoteCloudKit(data);
       commitCloudKitChangeToken();
+      return outcome;
     };
     const savedRows = () => invoke.mock.calls
       .filter(([command]) => command === "cloudkit_save_records")
@@ -686,11 +687,11 @@ describe("desktop CloudKit transport", () => {
     it("sends a conflicted record again on the next write", async () => {
       const data = library([row("task-1"), row("task-2")]);
       conflictIDs = ["task-1"];
-      await syncWith(data);
+      expect(await syncWith(data)).toEqual({ remoteHasUnreadChanges: true });
       conflictIDs = [];
       invoke.mockClear();
 
-      await syncWith(data);
+      expect(await syncWith(data)).toEqual({ remoteHasUnreadChanges: false });
 
       expect(savedRows()).toEqual([{ recordType: RECORD_TYPES.task, ids: ["task-1"] }]);
     });

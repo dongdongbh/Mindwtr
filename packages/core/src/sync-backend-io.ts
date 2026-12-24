@@ -2,7 +2,7 @@ import { isDropboxUnauthorizedError, DropboxConflictError } from './dropbox';
 import { traceSection } from './perf-trace';
 import { normalizeCloudUrl, normalizeWebdavUrl } from './sync-helpers';
 import { normalizeRemoteWriteResult } from './sync-run';
-import { SyncRemoteWriteConflict, type SyncBackendIO, type SyncEncryptionPosture, type SyncRunAttachmentHelpers } from './sync-run-ports';
+import { SyncRemoteWriteConflict, type SyncBackendIO, type SyncEncryptionPosture, type SyncRemoteWriteOutcome, type SyncRunAttachmentHelpers } from './sync-run-ports';
 import {
     SyncEncryptionRemotePlaintextError,
     SyncEncryptionRemoteVersionUnavailableError,
@@ -94,7 +94,7 @@ export type SyncTransport = {
     fileRead(): Promise<AppData | FileSyncReadResult | null | undefined>;
     fileWrite(sanitized: AppData, expectedFingerprint?: string): Promise<void>;
     cloudKitRead(): Promise<AppData | null | undefined>;
-    cloudKitWrite(sanitized: AppData): Promise<void>;
+    cloudKitWrite(sanitized: AppData): Promise<SyncRemoteWriteOutcome>;
 
     resolveDropboxToken(forceRefresh: boolean): Promise<string>;
     dropboxDownload(token: string): Promise<DropboxDownloadResult>;
@@ -403,8 +403,7 @@ export function createSyncBackendIO(
         },
         writeRemote: async (sanitized, assertRemoteMutationFenceHeld) => {
             if (ctx.backend === 'cloudkit') {
-                await transport.cloudKitWrite(sanitized);
-                return;
+                return transport.cloudKitWrite(sanitized);
             }
             if (ctx.backend === 'webdav') {
                 webdavReadFingerprint = null;

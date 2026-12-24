@@ -4055,6 +4055,49 @@ describe('runSharedSyncCycle', () => {
         });
     });
 
+    describe.each([
+        ['the server merged another device\'s change into the upload', { serverMergedRemoteData: true }],
+        ['the upload met a change it had not read', { remoteHasUnreadChanges: true }],
+    ])('attachment cleanup when %s', (_name, firstUpload) => {
+        const pendingDelete = { cloudKey: 'attachments/a.txt', title: 'a.txt' };
+        const openWithDueCleanup = () => {
+            const outcomes = [firstUpload, {}];
+            const runAttachmentCleanup = vi.fn(async (data: AppData) => ({ data, invalidateFastSyncState: false }));
+            return {
+                runAttachmentCleanup,
+                ...createHarness({
+                    local: createData([createTask('t-local', 'Local task')], { attachments: { pendingRemoteDeletes: [pendingDelete] } }),
+                    remote: createData([createTask('t-remote', 'Remote task')]),
+                    io: { writeRemote: vi.fn(async () => outcomes.shift()) },
+                    hooks: { runAttachmentCleanup },
+                }),
+            };
+        };
+
+        it('leaves the delete for the next sync', async () => {
+            const { harness, runAttachmentCleanup, run } = openWithDueCleanup();
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(runAttachmentCleanup).not.toHaveBeenCalled();
+            expect(harness.persisted.settings.attachments?.pendingRemoteDeletes).toMatchObject([pendingDelete]);
+            expect(harness.infos).toContainEqual(expect.objectContaining({
+                message: 'Sync left the attachment cleanup for the next sync',
+                extra: expect.objectContaining({ releaseCheck: 'v1.4.1/attachment-cleanup-waits-for-merge' }),
+            }));
+
+            expect(await run()).toMatchObject({ success: true });
+            expect(runAttachmentCleanup).toHaveBeenCalledTimes(1);
+        });
+
+        it('says that a cleanup asked for now did not run', async () => {
+            const { runAttachmentCleanup, run } = openWithDueCleanup();
+
+            expect((await run({ runAttachmentCleanupNow: true })).attachmentCleanup).toBeUndefined();
+            expect(runAttachmentCleanup).not.toHaveBeenCalled();
+            expect((await run({ runAttachmentCleanupNow: true })).attachmentCleanup).toEqual({ remoteDeleteError: undefined });
+        });
+    });
+
     it('propagates unconfirmed native cleanup without any post-error work or remote lease release', async () => {
         const fatal = new NativeAttachmentCleanupUnconfirmedError();
         const lease = createFenceLease({ release: vi.fn().mockRejectedValue(new Error('Release must not run')) });

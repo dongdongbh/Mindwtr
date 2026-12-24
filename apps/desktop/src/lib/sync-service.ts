@@ -2877,7 +2877,7 @@ export class SyncService {
             },
             cloudKitWrite: async (sanitized) => {
                 context.cloudKitReadPositionPending = true;
-                await syncServiceDependencies.writeRemoteCloudKit(sanitized);
+                return syncServiceDependencies.writeRemoteCloudKit(sanitized);
             },
             resolveDropboxToken: (forceRefresh) => SyncService.runDropboxTransientRetry(
                 () => resolveDropboxAccessTokenForContext(context, forceRefresh)

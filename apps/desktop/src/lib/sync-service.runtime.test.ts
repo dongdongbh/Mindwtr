@@ -2643,6 +2643,75 @@ describe('desktop sync-service runtime', () => {
             expect(pending()).toBeUndefined();
         });
 
+        describe.each(['self-hosted', 'iCloud'] as const)('when another device edits the deleted task during the %s upload', (service) => {
+            const openWithEditDuringUpload = async () => {
+                const library = await openLibrary(service);
+                const { state } = library;
+                const cloudKey = state.local.settings.attachments!.pendingRemoteDeletes![0].cloudKey;
+                const [deletedTask] = state.local.tasks;
+                const liveTask = (patch: Partial<AppData['tasks'][number]>): AppData => ({
+                    ...structuredClone(state.local), settings: {},
+                    tasks: [{
+                        ...deletedTask, title: 'Task', deletedAt: undefined, purgedAt: undefined, revBy: 'other-device',
+                        attachments: [{
+                            id: 'att-1', kind: 'file', title: 'doc.txt', uri: '', cloudKey,
+                            createdAt: deletedTask.createdAt, updatedAt: deletedTask.createdAt,
+                        }],
+                        ...patch,
+                    }],
+                });
+                state.remote = liveTask({ rev: 1 });
+                const edited = liveTask({ rev: 5, title: 'Edited elsewhere', updatedAt: new Date().toISOString() });
+                if (service === 'iCloud') {
+                    writeRemoteCloudKitMock.mockImplementationOnce(async () => {
+                        state.remote = edited;
+                        return { remoteHasUnreadChanges: true };
+                    });
+                } else {
+                    const answer = invokeMock.getMockImplementation()!;
+                    let metEdit = false;
+                    invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                        if (command !== 'cloud_put_json' || metEdit) return answer(command, args);
+                        metEdit = true;
+                        state.remote = edited;
+                        return { serverMergedRemoteData: true };
+                    });
+                }
+                return { ...library, cloudKey };
+            };
+            const expectTaskBackWithItsFile = (library: Awaited<ReturnType<typeof openWithEditDuringUpload>>) => {
+                const { state, pending, cloudKey } = library;
+                expect(state.deletes).toEqual([]);
+                expect(state.local.tasks[0]).toMatchObject({ title: 'Edited elsewhere', attachments: [{ cloudKey }] });
+                expect(state.local.tasks[0].deletedAt).toBeUndefined();
+                expect(state.local.tasks[0].purgedAt).toBeUndefined();
+                expect(pending()).toBeUndefined();
+            };
+
+            it('Run cleanup syncs again and keeps the file', async () => {
+                const library = await openWithEditDuringUpload();
+
+                await library.SyncService.cleanupAttachmentsNow();
+
+                expectTaskBackWithItsFile(library);
+            });
+
+            it('an ordinary sync leaves the delete for the next sync, which keeps the file', async () => {
+                const library = await openWithEditDuringUpload();
+                const { SyncService, state, pending } = library;
+                state.local.settings.attachments!.lastCleanupAt = '2026-01-01T00:00:00.000Z';
+                storeStateRef.current.settings = structuredClone(state.local.settings);
+
+                await SyncService.performSync({ manual: true });
+                await SyncService.waitForSyncIdle(5_000);
+                expect(state.deletes).toEqual([]);
+                expect(pending()).toHaveLength(1);
+
+                await SyncService.performSync({ manual: true });
+                expectTaskBackWithItsFile(library);
+            });
+        });
+
         it('reports an error when the sync ends before the cleanup', async () => {
             const { SyncService } = await openLibrary('self-hosted');
             const performSync = vi.spyOn(SyncService, 'performSync');
