@@ -41,8 +41,6 @@ class WaitingStepsTest {
             runChosen = { _, step, ran -> if (step is UserStep.Menu) runMenu(step.action, ran) else { follow((step as UserStep.Link).target); ran() } }, keepChosen = {},
             log = { _, _ -> })
 
-        private val afterSave = AfterSave(settle) { close() }
-
         private fun post(delay: Long, block: () -> Unit) { posts += Post(now + delay, block) }
 
         private fun whenIdle(block: () -> Unit) { if (busy) post(200) { whenIdle(block) } else block() }
@@ -91,14 +89,11 @@ class WaitingStepsTest {
             val open = editor?.let { if (save == Save.Nothing) it.copy(edited = emptyMap()) else it } ?: return
             editor = open
             val kept = settle.keeps(open.session)
-            if (save == Save.Nothing) afterSave.nothingToSave(open, kept)
-            else {
-                busy = true
-                revision += 1
-                if (kept) { savedRevision = revision; afterSave.taskKept(open) { events += "renew"; editor = open.renewed(model) } }
-                else afterSave.taskClosed(open)
-                post(0) { busy = false }
-            }
+            if (save == Save.Written) { busy = true; revision += 1 }
+            val steps = settle.saved(open.session)
+            if (kept) { savedRevision = revision; editor = open.renewed(model) } else close()
+            steps?.run()
+            if (save == Save.Written) post(0) { busy = false }
             drain()
         }
 
@@ -120,7 +115,7 @@ class WaitingStepsTest {
     private val leave: App.() -> Unit = { leave("settings") }
 
     private fun check(expected: List<String>, vararg taps: App.() -> Unit) {
-        val events = Save.entries.associateWith { save -> App().apply { taps.forEach { it() }; finishSave(save) }.events - "renew" }
+        val events = Save.entries.associateWith { save -> App().apply { taps.forEach { it() }; finishSave(save) }.events }
         assertEquals(Save.entries.associateWith { expected }, events)
     }
 

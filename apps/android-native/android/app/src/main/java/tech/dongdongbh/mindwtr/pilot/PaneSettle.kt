@@ -133,27 +133,6 @@ internal class PaneSettle(
 }
 
 
-internal class AfterSave(private val settle: PaneSettle, private val close: (settle: Boolean) -> Unit) {
-    fun nothingToSave(open: TaskEditor, kept: Boolean) {
-        val steps = settle.saved(open.session)
-        if (!kept) close(true)
-        steps?.run()
-    }
-
-    fun taskKept(kept: TaskEditor, renew: () -> Unit) {
-        val steps = settle.saved(kept.session)
-        renew()
-        steps?.run()
-    }
-
-    fun taskClosed(owner: TaskEditor?) {
-        val steps = settle.saved(owner?.session)
-        close(false)
-        steps?.run()
-    }
-}
-
-
 internal fun isAnotherSave(owed: FailedAction?, next: FailedAction) = owed != null && owed.requestId != next.requestId
 
 internal val EDITOR_OWNED_KINDS = setOf("saveDraft", "resetChecklist") + EDITOR_MENU_KINDS + ATTACHMENT_KINDS

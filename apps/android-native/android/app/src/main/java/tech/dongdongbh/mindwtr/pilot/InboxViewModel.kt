@@ -363,8 +363,6 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         },
     )
 
-    private val afterSave = AfterSave(paneSettle, ::closeEditor)
-
     private fun runChosen(taskId: String, step: UserStep, ran: () -> Unit) = when (step) {
         is UserStep.Menu -> editorMenu.saved(taskId, step.action, ran)
         is UserStep.Link -> {
@@ -1389,10 +1387,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         val current = editor ?: return
         if (current.waiting || editsPending) { saveQueued = true; return }
         if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) {
-            val kept = staysAfterSave(current)
-            host?.savedRevision = SavedRevision(current.id, current.model.taskRevision, current.model.taskRevision)
-            afterSave.nothingToSave(current, kept)
-            return
+            return taskSettled(current.session, current.takeIf(::staysAfterSave), current.model) { closeEditor() }
         }
         if (busy) { saveQueued = true; return }
         if (failedAction != null && failedAction != saveDraftAction(current)) return paneSettle.refused(current.session)
@@ -1403,6 +1398,16 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         sendDraft(action)
     }
 
+
+    private fun taskSettled(session: String?, kept: TaskEditor?, fresh: EditorModel?, closeTask: () -> Unit) {
+        val steps = paneSettle.saved(session)
+        if (kept == null || fresh == null) closeTask()
+        else {
+            host?.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh.taskRevision)
+            if (fresh !== kept.model) renewEditor(kept, fresh)
+        }
+        steps?.run()
+    }
 
     private fun staysAfterSave(open: TaskEditor): Boolean = paneSettle.keeps(open.session,
         unasked = taskBeside && open.previewCompletionSeq == null)
@@ -1455,12 +1460,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
             ui {
                 val kept = editor?.takeIf { fresh != null && it.session == owner?.session && staysAfterSave(it) }
-                if (kept != null) {
-                    runtime.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh!!.taskRevision)
-                    afterSave.taskKept(kept) { renewEditor(kept, fresh) }
-                } else if (!previewCompletion || editor?.session == owner?.session) {
-                    afterSave.taskClosed(owner)
-                }
+                if (kept != null || !previewCompletion || editor?.session == owner?.session) taskSettled(owner?.session, kept, fresh) { closeEditor(settle = false) }
             }
         }
     }
