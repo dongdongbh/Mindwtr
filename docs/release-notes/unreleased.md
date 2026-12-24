@@ -215,6 +215,7 @@ Changes collected since the latest stable release.
 - iOS: in Calendar's Day view, the all-day area is now only as tall as its tasks. Before, one or two all-day tasks left a large empty area above the hours.
 - iOS: the Start Review window and the Focus filter window are now only as tall as their choices. Before, most of each window was empty.
 - iOS: a task under Later today in Focus shows its start time once. Before, the time was there twice.
+- iOS: on the Sync page in Settings, the "Sync is off" card is now as wide as the other cards.
 - Android: the search field in the Calendar's day panel stays above the keyboard while you type. Before, the keyboard covered the panel, so you could not see the text or the results.
 - Android: a message in the Add Task sheet, such as "marked Done" with Undo, now sits fully above the keyboard on phones. Before, the keyboard covered its lower edge.
 - Android: Search now shows the same messages as other lists. When you mark a search result Done, a message with Undo appears. Before, no message showed until you opened a task (#1192).
