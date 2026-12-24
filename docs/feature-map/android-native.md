@@ -394,10 +394,10 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 ## Attachments
 
 - Reach: Editor › Attachments › Add file, Add photo (Take photo or Choose from library), or Add link. Project › Details › attachments. A row opens the file in another app or removes it. Take photo captures directly into app attachment storage via the system camera without requiring a gallery copy (#1633).
-- Selectors: `attachment-add-file`, `attachment-link-sheet`, `attachment-link-input`, `attachment-link-save`, `attachment-row`, `attachment-image-preview`, `attachment-audio`, `project-attachment-add-link`
+- Selectors: `attachment-add-file`, `attachment-list-error`, `attachment-list-retry`, `attachment-link-sheet`, `attachment-link-input`, `attachment-link-save`, `attachment-row`, `attachment-image-preview`, `attachment-audio`, `project-attachment-add-link`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt`, `apps/android-native/bundle/host-attachments.ts`
-- Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
-- Notes: Files are copied into the app and named by their IDs. Remove soft-deletes the attachment (it sets deletedAt).
+- Checks: `apps/android-native/scripts/check-attachments-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/DraftAttachmentsTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentListStateTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AttachmentLogTest.kt`
+- Notes: In the task editor, None shows only when the task has no attachments. Until the list is read it says Loading, and a failed read shows the error with Try again. Files are copied into the app and named by their IDs. Remove soft-deletes the attachment (it sets deletedAt).
 - A file the sync server refused 3 times shows "Not synced: the server refused this file" under its title in the editor and project rows and under its View tile, photos included (core's `refused` row flag and View `note`, from `packages/core/src/attachment-upload-refusal.ts` (`isNeverUploadedAttachmentRefusedHere`)). It goes away when the upload succeeds, the sync settings change, or the app restarts.
 - A bare URL added in the task editor gets its page title as the link label after Save, unless Look up page titles is off (#1606).
 

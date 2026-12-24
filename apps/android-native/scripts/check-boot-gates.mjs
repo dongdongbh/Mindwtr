@@ -2587,6 +2587,12 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
     assert.deepEqual([...searchUi.matchAll(/ FilterChip\([^\n]*Role\.(\w+)\) \{/g)].map(([, role]) => role), ['Button', 'RadioButton', 'Checkbox', 'Checkbox', 'Checkbox', 'RadioButton'],
         'Search: a shown filter is a button that removes it, dates, scope and area are one choice, tokens, include and status combine');
 }
+{
+    const attachments = source('Attachments.kt');
+    assert.match(attachments, /when \(attachmentListState\(editor\.id, editor\.attachmentsNow, editorRead\)\) \{[\s\S]*?AttachmentListState\.Failed -> [\s\S]*?RetryButton\(::readEditor/, 'the task\'s attachments say what the read found');
+    assert.equal(attachments.match(/t\("common\.none"\)/g).length, 1);
+    assert.match(attachments, /AttachmentListState\.Empty -> Text\(t\("common\.none"\)/, 'None shows only after a read found none');
+}
 const banner = activity.slice(activity.indexOf('class FailureBannerSlot'), activity.indexOf('private fun TabBar('));
 assert.match(banner, /fun FailureBanner\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{\s*val slot = LocalFailureBanners\.current \?: return FailureBannerCard\(message, action\)[\s\S]{0,400}DisposableEffect\(slot, content\) \{ val remove = slot\.put\(content\); onDispose\(remove\) \}/);
 assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBannerContent>, window: AdaptiveWindow\) \{\s+val shown = slot\.shown \?: return\s+Box\(\(shown\.frame\?\.let \{ Modifier\.within\(it, window\) \} \?: Modifier\.fillMaxWidth\(\)\)\.zIndex\(100f\)\.windowInsetsPadding\(WindowInsets\.safeDrawing\.only\(WindowInsetsSides\.Top\)\)\s+\.semantics \{ testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f \}/);

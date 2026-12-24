@@ -59,10 +59,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,6 +150,20 @@ internal fun savedSettlement(taskId: String, half: JSONObject, saved: JSONObject
         .put("baseline", half.getJSONArray("base")).put("draft", half.getJSONArray("value")).put("committed", saved.getJSONArray("attachmentsBase"))
 
 
+data class AttachmentRead(val taskId: String, val list: String, val rows: List<AttachmentRowView>, val failure: String? = null)
+
+enum class AttachmentListState { Loading, Failed, Empty, Rows }
+
+internal fun attachmentListState(taskId: String, list: String, read: AttachmentRead?): AttachmentListState {
+    val own = read?.takeIf { it.taskId == taskId }
+    return when {
+        own?.list == list && own.failure != null -> AttachmentListState.Failed
+        own != null && own.rows.isNotEmpty() -> AttachmentListState.Rows
+        list == "[]" || own?.list == list -> AttachmentListState.Empty
+        else -> AttachmentListState.Loading
+    }
+}
+
 data class AttachmentOwner(val kind: String, val id: String)
 
 
@@ -164,7 +180,8 @@ data class AttachmentView(val kind: String, val title: String, val uri: String)
 
 class AttachmentsModel(private val shell: InboxViewModel) {
 
-    var editorRows by mutableStateOf<List<AttachmentRowView>>(emptyList()); private set
+    var editorRead by mutableStateOf<AttachmentRead?>(null); private set
+    val editorRows: List<AttachmentRowView> get() = editorRead?.takeIf { it.taskId == shell.editor?.id }?.rows.orEmpty()
     var projectRows by mutableStateOf<List<AttachmentRowView>>(emptyList()); private set
     var projectCanEdit by mutableStateOf(false); private set
     var projectId by mutableStateOf<String?>(null); private set
@@ -190,8 +207,12 @@ class AttachmentsModel(private val shell: InboxViewModel) {
         val editor = shell.editor?.takeIf { !it.readOnly } ?: return
         val list = editor.attachmentsNow
         val input = JSONObject().put("owner", ownerJson(AttachmentOwner("task", editor.id))).put("downloading", JSONArray(downloading.toList()))
-        shell.background(emptyList(), { runtime -> runtime.menuRead("attachmentList", input.toString()) }) { reply, _ ->
-            if (shell.editor?.id == editor.id && shell.editor?.attachmentsNow == list) editorRows = AttachmentRowView.list(reply)
+        shell.background(emptyList(), { runtime -> runCatching { AttachmentRowView.list(runtime.menuRead("attachmentList", input.toString())) } }) { reply, _ ->
+            if (shell.editor?.id != editor.id || shell.editor?.attachmentsNow != list) return@background
+            reply.onSuccess { editorRead = AttachmentRead(editor.id, list, it) }.onFailure { failure ->
+                Log.w(CoreHost.TAG, "Attachment list not read ${failureForLog(failure)}")
+                editorRead = AttachmentRead(editor.id, list, editorRows, shell.userMessage(failure.message ?: failure.javaClass.simpleName))
+            }
         }
     }
 
@@ -431,7 +452,7 @@ class AttachmentsModel(private val shell: InboxViewModel) {
 
 
     fun closed() {
-        editorRows = emptyList()
+        editorRead = null
         if (link?.owner?.kind == "task") link = null
         view = null
     }
@@ -599,9 +620,18 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
             onDismiss = { photoChoiceOpen = false },
         )
     }
-    if (editorRows.isEmpty()) Text(t("common.none"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp))
-
-    else AttachmentList(editorRows, true, open = { open(owner, it) }, download = { download(owner, it) }) { row ->
+    when (attachmentListState(editor.id, editor.attachmentsNow, editorRead)) {
+        AttachmentListState.Loading -> Text(t("common.loading"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp))
+        AttachmentListState.Empty -> Text(t("common.none"), style = rnText(13, 400), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp))
+        AttachmentListState.Failed -> Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(editorRead?.failure.orEmpty(), style = rnText(13, 400), color = c.danger,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }.testTag("attachment-list-error"))
+            RetryButton(::readEditor, !model.busy && model.failedAction == null, "attachment-list-retry")
+        }
+        AttachmentListState.Rows -> Unit
+    }
+    if (editorRows.isNotEmpty()) AttachmentList(editorRows, true, open = { open(owner, it) }, download = { download(owner, it) }) { row ->
         if (row.kind == "link") RowIcon(Lucide.Pencil, t("common.edit"), !locked) { openLink(owner, row.id) }
         RowIcon(Lucide.Trash2, t("attachments.remove"), !locked) { remove(owner, row.id) }
     }
