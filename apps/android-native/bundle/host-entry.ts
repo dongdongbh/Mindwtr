@@ -608,7 +608,11 @@ class ValidatedSqliteAdapter extends NativeReceiptSqliteAdapter {
     }
 }
 
-type Pending = { done: boolean; value?: unknown; error?: string; controller: AbortController };
+class CoreRefusal extends Error {
+    constructor(message: string, readonly userText: string | undefined) { super(message); }
+}
+
+type Pending = { done: boolean; value?: unknown; error?: string; userText?: string; controller: AbortController };
 const pending = new Map<number, Pending>();
 let nextId = 1;
 let nativePomodoroSettlementPending = false;
@@ -625,7 +629,10 @@ const submit = (work: (signal: AbortSignal) => Promise<unknown>): string => {
         return value;
     }).then(
         (value) => { slot.value = value; },
-        (error) => { slot.error = error instanceof Error ? error.message : String(error); },
+        (error) => {
+            slot.error = error instanceof Error ? error.message : String(error);
+            if (error instanceof CoreRefusal) slot.userText = error.userText;
+        },
     ).finally(() => { slot.done = true; });
     return String(id);
 };
@@ -1171,8 +1178,8 @@ const requireReminders = () => {
     if (!reminders) throw new Error('Reminder alarms are not available on this host');
     return reminders;
 };
-const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: { code: string; message: string } }): T => {
-    if ('error' in result) throw new Error(`${result.error.code}: ${result.error.message}`);
+const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: { code: string; message: string; userText?: string } }): T => {
+    if ('error' in result) throw new CoreRefusal(`${result.error.code}: ${result.error.message}`, result.error.userText);
     return result.value;
 };
 const editorJson = (json: string): unknown => {
@@ -3326,7 +3333,7 @@ globalThis.MindwtrHost = {
         pending.delete(id);
         return JSON.stringify(slot.error === undefined
             ? { ok: true, value: slot.value }
-            : { ok: false, error: slot.error });
+            : { ok: false, error: slot.error, userText: slot.userText });
     },
 
 
