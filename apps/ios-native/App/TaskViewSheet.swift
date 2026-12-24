@@ -521,7 +521,7 @@ struct TaskViewSheet: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
                           let window = editorScrollBox.view?.window else { return }
-                    keyboardHeight = max(0, window.bounds.maxY - window.convert(frame, from: window.screen.coordinateSpace).minY)
+                    keyboardHeight = note.keyboardFloats ? 0 : max(0, window.bounds.maxY - window.convert(frame, from: window.screen.coordinateSpace).minY)
                     scrollChecklistFocus()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in

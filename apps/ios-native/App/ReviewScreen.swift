@@ -132,28 +132,33 @@ struct ReviewStartPicker: View {
     let model: CoreModel
     let palette: AppPalette
 
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(model.reviewOverview.object("startReview").text("label")).rnFont(20, .bold).accessibilityAddTraits(.isHeader)
+            let choices = model.reviewOverview.object("startReview").objects("options")
+            ForEach(choices.indices, id: \.self) { index in
+                let choice = choices[index]
+                ReviewAction(title: choice.text("label"), enabled: { !model.busy && !model.retryNeeded },
+                    palette: palette, id: "review-start-" + choice.text("id")) {
+                    Task { await model.openReviewGuide(choice.text("id")) }
+                }
+            }
+            ReviewAction(title: model.reviewOverview.object("startReview").text("cancelLabel"),
+                enabled: { !model.busy && !model.retryNeeded }, palette: palette, id: "review-start-cancel") { model.closeReviewPicker() }
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
                 Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { model.closeReviewPicker() }.accessibilityHidden(true)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        Text(model.reviewOverview.object("startReview").text("label")).rnFont(20, .bold).accessibilityAddTraits(.isHeader)
-                        let choices = model.reviewOverview.object("startReview").objects("options")
-                        ForEach(choices.indices, id: \.self) { index in
-                            let choice = choices[index]
-                            ReviewAction(title: choice.text("label"), enabled: { !model.busy && !model.retryNeeded },
-                                palette: palette, id: "review-start-" + choice.text("id")) {
-                                Task { await model.openReviewGuide(choice.text("id")) }
-                            }
-                        }
-                        ReviewAction(title: model.reviewOverview.object("startReview").text("cancelLabel"),
-                            enabled: { !model.busy && !model.retryNeeded }, palette: palette, id: "review-start-cancel") { model.closeReviewPicker() }
-                    }
-                    .padding(20)
+                ViewThatFits(in: .vertical) {
+                    options
+                    ScrollView { options }
                 }
-                .frame(maxWidth: 440, maxHeight: geometry.size.height * 0.7)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 16)).padding(20)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: 440, maxHeight: geometry.size.height * 0.7).padding(20)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)

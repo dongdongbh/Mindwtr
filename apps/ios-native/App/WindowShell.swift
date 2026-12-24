@@ -73,10 +73,18 @@ private struct WindowMeasure: View {
     }
 }
 
+extension Notification {
+    var keyboardFloats: Bool {
+        guard let frame = userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let screen = object as? UIScreen else { return false }
+        return NativeKeyboard.floats(frame, screenWidth: screen.bounds.width)
+    }
+}
+
 struct WindowArea: ViewModifier {
     let area: CGRect
     let window: NativeWindow
     var bottomBar: CGFloat = 0
+    @State private var keyboardFloats = false
 
     private var bottomBarLayout: Bool { NativeWindowLayout(window).navigation == .bottomBar }
     private var bottomEdge: CGFloat { window.size.height - window.bottom - bottomBar }
@@ -91,7 +99,12 @@ struct WindowArea: ViewModifier {
                                 bottom: bottomBar + max(0, bottomEdge - area.maxY),
                                 trailing: max(0, window.size.width - window.trailing - area.maxX)))
             .modifier(WindowLayer())
-            .ignoresSafeArea(aboveFold ? .keyboard : [])
+            .safeAreaPadding(.bottom, keyboardFloats ? window.bottom : 0)
+            .ignoresSafeArea(keyboardFloats ? .all : aboveFold ? .keyboard : [], edges: .bottom)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+                .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification))) { note in
+                keyboardFloats = note.keyboardFloats
+            }
     }
 }
 
@@ -126,10 +139,12 @@ struct WindowNavigationFrame<Content: View>: View {
     let palette: AppPalette
     let keyboardHeight: CGFloat
     @ViewBuilder let content: Content
+    @State private var statusStrip: CGFloat = 0
 
+    private var stripTop: CGFloat { max(NativeWindowLayout.hardwareStripTop, statusStrip) }
     private var edge: Edge.Set { layout.navigation == .rail(.trailing) ? .trailing : .leading }
     private var raisedAboveKeyboard: Bool {
-        keyboardHeight > 0 && window.size.height - keyboardHeight - NativeWindowLayout.hardwareStripTop >= NativeWindowLayout.stripEntriesHeight
+        keyboardHeight > 0 && window.size.height - keyboardHeight - stripTop >= NativeWindowLayout.stripEntriesHeight
     }
 
     var body: some View {
@@ -145,7 +160,7 @@ struct WindowNavigationFrame<Content: View>: View {
                 if edge == .trailing { Spacer(minLength: 0) }
                 content
                     .padding(.leading, window.verticalBarEdge == nil ? window.leading : 0)
-                    .modifier(WindowControlClearance(strip: window.verticalBarEdge != nil))
+                    .modifier(WindowControlClearance(strip: window.verticalBarEdge == nil ? nil : raisedAboveKeyboard ? stripTop : NativeWindowLayout.hardwareStripTop))
                     .frame(width: layout.navigationWidth)
                     .frame(maxHeight: .infinity, alignment: window.verticalBarEdge == nil || raisedAboveKeyboard ? .top : .center)
                     .background(palette.card.ignoresSafeArea())
@@ -154,6 +169,7 @@ struct WindowNavigationFrame<Content: View>: View {
                 if edge == .leading { Spacer(minLength: 0) }
             }
             .modifier(WindowLayer())
+            .modifier(StatusStripReader(height: $statusStrip))
             .ignoresSafeArea(.container, edges: edge)
             .ignoresSafeArea(.keyboard)
         }
@@ -174,13 +190,25 @@ private struct WindowButtonClearance: ViewModifier {
     }
 }
 
+private struct StatusStripReader: ViewModifier {
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        if #available(iOS 27.1, *) {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.reservedRegions(kind: .occlusion).map(\.frame.maxY).max() ?? 0 }) { height = $0 }
+        } else {
+            content
+        }
+    }
+}
+
 private struct WindowControlClearance: ViewModifier {
-    let strip: Bool
+    let strip: CGFloat?
     @State private var controls: CGFloat = 0
 
     func body(content: Content) -> some View {
-        if strip {
-            content.padding(.top, NativeWindowLayout.hardwareStripTop)
+        if let strip {
+            content.padding(.top, strip)
         } else if #available(iOS 26.0, *) {
             content.padding(.top, controls)
                 .onGeometryChange(for: CGFloat.self, of: { $0.containerCornerInsets.topLeading.height }) { controls = $0 }
@@ -396,11 +424,21 @@ struct OpenTaskMark: ViewModifier {
         }
         .overlay {
             if model.taskOpenBeside(id) {
-                RoundedRectangle(cornerRadius: radius).fill(palette.tint.opacity(0.14))
-                    .overlay(RoundedRectangle(cornerRadius: radius).stroke(palette.tint, lineWidth: 2))
+                RoundedRectangle(cornerRadius: radius).stroke(palette.tint, lineWidth: 2)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+    }
+}
+
+struct OpenTaskFill: ViewModifier {
+    let model: CoreModel
+    let palette: AppPalette
+    let id: String
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background(model.taskOpenBeside(id) ? palette.tint.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: radius))
     }
 }
 

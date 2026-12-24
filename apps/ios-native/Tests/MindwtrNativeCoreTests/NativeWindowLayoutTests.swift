@@ -152,4 +152,23 @@ final class NativeWindowLayoutTests: XCTestCase {
             }
         }
     }
+
+    func testOnlyAKeyboardNarrowerThanTheScreenAndEveryDockedKeyboardFloats() {
+        let expected: [(String, CGRect, CGFloat, Bool)] = [
+            ("wrong frame of the keyboard button", CGRect(x: 846.57, y: 257.36, width: 25.07, height: 17.2), 1_376, true),
+            ("keyboard button", CGRect(x: 1_231, y: 951, width: 92, height: 56.5), 1_376, true),
+            ("floating", CGRect(x: 521, y: 535, width: 334, height: 333.5), 1_376, true),
+            ("floating in the left corner", CGRect(x: 0, y: 558, width: 334, height: 333.5), 1_376, true),
+            ("docked on iPad", CGRect(x: 0, y: 534, width: 1_376, height: 498), 1_376, false),
+            ("minimized bar on iPad", CGRect(x: 0, y: 951, width: 1_376, height: 81), 1_376, false),
+            ("docked on iPad while the screen still has its old width", CGRect(x: 0, y: 900, width: 1_032, height: 476), 1_376, false),
+            ("docked on the open iPhone Duo", CGRect(x: 0, y: 442, width: 951, height: 227), 951, false),
+            ("docked on the closed iPhone Duo", CGRect(x: 0, y: 413, width: 466, height: 265), 466, false),
+            ("docked on a 320 point wide iPhone", CGRect(x: 0, y: 315, width: 320, height: 253), 320, false),
+            ("hidden", .zero, 1_376, false),
+        ]
+        for (name, frame, screenWidth, floats) in expected {
+            XCTAssertEqual(NativeKeyboard.floats(frame, screenWidth: screenWidth), floats, name)
+        }
+    }
 }

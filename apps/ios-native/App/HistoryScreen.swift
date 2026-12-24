@@ -600,6 +600,7 @@ struct HistoryScreen: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true).padding(16).frame(minHeight: 44)
+            .modifier(OpenTaskFill(model: model, palette: palette, id: row.text("id"), radius: 12))
             .background(palette.row, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         }
@@ -664,6 +665,7 @@ struct HistoryScreen: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true).padding(16).frame(minHeight: 44)
+        .modifier(OpenTaskFill(model: model, palette: palette, id: row.text("id"), radius: 12))
         .background(palette.row, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.border, lineWidth: 1))
         .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 12) {

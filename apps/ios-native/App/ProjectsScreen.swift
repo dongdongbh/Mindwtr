@@ -355,6 +355,7 @@ struct ProjectsScreen: View {
                 }
                 .buttonStyle(.plain).disabled(model.retryNeeded)
                 .accessibilityIdentifier("project-open-task-" + taskID)
+                .modifier(OpenTaskFill(model: model, palette: palette, id: taskID, radius: 8))
                 .modifier(OpenTaskMark(model: model, palette: palette, id: taskID, radius: 8) { Task { await model.openTask(taskID) } })
                 .modifier(OpenTaskTrait(model: model, id: taskID))
             }

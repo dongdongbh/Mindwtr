@@ -36,6 +36,14 @@ extension NativeWindow {
     public static let phone = NativeWindow(size: CGSize(width: 390, height: 844), phone: true)
 }
 
+public enum NativeKeyboard {
+    static let narrowestDockedWidth: CGFloat = 375
+
+    public static func floats(_ frame: CGRect, screenWidth: CGFloat) -> Bool {
+        !frame.isEmpty && frame.width < min(narrowestDockedWidth, screenWidth)
+    }
+}
+
 public struct NativePanes: Equatable, Sendable {
     public var primary: CGRect
     public var detail: CGRect?

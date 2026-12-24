@@ -1145,7 +1145,7 @@ struct SettingsScreen: View {
                     Text(off.text("title")).rnFont(16, .semibold)
                     Text(off.text("description")).rnFont(14).foregroundStyle(palette.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }.padding(14).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+                }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             }
             #if DEBUG && targetEnvironment(simulator)
             if !model.dropboxAuthorizationFixtureState.isEmpty {

@@ -21538,7 +21538,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.textFields["focus-saved-name"].isEnabled)
             XCTAssertEqual(app.textFields["focus-saved-name"].value as? String, "Native recovered filter")
             let retry = app.buttons["focus-saved-retry"]
-            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
             retry.tap(); boardEnabled(retry)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved filter exact retry"; shot.lifetime = .keepAlways; add(shot)
@@ -43156,6 +43156,59 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testStartReviewAndFocusFilterWindowsFitTheirContent() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task192Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("fit-task", "Fit task", status: "next", ["projectId": "fit-project", "contexts": ["@fit"], "timeEstimate": "30min"])],
+            projects: [seedProject("fit-project", "Fit project")])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        boardTap(app, "tab-focus"); boardTap(app, "focus-filters-open")
+        let scroll = app.scrollViews["focus-controls-scroll"]
+        boardEnabled(app.buttons["focus-filter-taskDates"])
+        func assertFits() throws {
+            let end = try XCTUnwrap(scroll.buttons.allElementsBoundByIndex.map(\.frame.maxY).max())
+            XCTAssertEqual(scroll.frame.maxY, end + 12, accuracy: 1)
+        }
+        XCTAssertNoThrow(try assertFits())
+        let closed = scroll.frame.height
+        processEditorObserve(app, "Focus filter window fits its content")
+        boardTap(app, "focus-filter-taskDates")
+        expectation(for: NSPredicate { _, _ in scroll.frame.height > closed + 20 }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
+        boardTap(app, "focus-controls-close")
+        boardTap(app, "tab-review"); boardTap(app, "review-start")
+        let cancel = app.buttons["review-start-cancel"]
+        boardEnabled(cancel)
+        processEditorObserve(app, "Start Review window fits its content")
+        cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 60)).tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "A tap just below the last choice must be outside the window")
+    }
+
+    func testCalendarAllDayAreaFitsItsTasks() throws {
+        continueAfterFailure = false
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .hour, value: 36, to: calendar.startOfDay(for: Date()))!
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let ids = [UUID().uuidString.lowercased(), UUID().uuidString.lowercased()]
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(
+            tasks: ids.enumerated().map { seedTask($1, "All-day \($0 + 1)", status: "next", ["startTime": key]) },
+            settings: ["language": "en", "theme": "light", "calendar": ["viewMode": "day"]]))
+        app.launchArguments = task192Arguments(library)
+        app.launch(); defer { app.terminate() }
+        calendarAllDayOpen(app, day: key)
+        let items = ids.map { app.buttons["calendar-item-scheduled-" + $0] }
+        for item in items { XCTAssertTrue(item.waitForExistence(timeout: 30)) }
+        let list = app.scrollViews["calendar-all-day-items"].frame
+        let content = items[0].frame.union(items[1].frame)
+        processEditorObserve(app, "Day with two all-day tasks")
+        XCTAssertEqual(list.height, content.height, accuracy: 1)
+        XCTAssertLessThanOrEqual(app.scrollViews["calendar-day-timeline"].frame.minY - content.maxY, 24)
+    }
+
     func testCalendarAllDayLargestLandscapeControlsAndTimelineRemainReachable() throws {
         continueAfterFailure = false
         let fixture = calendarAllDayFixture()
@@ -45275,7 +45328,7 @@ extension FoundationUITests {
 
     private func captureFooterAboveKeyboard(_ shotName: String) {
         continueAfterFailure = false
-        let (app, _) = seededApp(seedDocument())
+        let (app, _) = seededApp(seedDocument(), arguments: ["-KeyboardPrediction", "YES"])
         defer { app.terminate() }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")

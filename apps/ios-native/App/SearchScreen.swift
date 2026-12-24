@@ -253,7 +253,9 @@ struct SearchScreen: View {
                 .modifier(OpenTaskTrait(model: model, id: row.text("id")))
             } else { taskText(row) }
         }
-        .padding(12).background(palette.card, in: RoundedRectangle(cornerRadius: 8))
+        .padding(12)
+        .modifier(OpenTaskFill(model: model, palette: palette, id: row.text("id"), radius: 8))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
         .modifier(OpenTaskMark(model: model, palette: palette, id: row.text("id"), radius: 8) {
             guard opensEditor else { return }
