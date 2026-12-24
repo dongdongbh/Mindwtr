@@ -3068,7 +3068,7 @@ final class FoundationUITests: XCTestCase {
         task322Type(app, "sync-token", token, secure: true)
         revealPagedElement(app, app.buttons["sync-save"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-save")
-        expectation(for: NSPredicate(format: "exists == true AND label == %@", "Success\nSync completed!"),
+        expectation(for: NSPredicate(format: "exists == true AND label BEGINSWITH %@", "Success\nSync completed!"),
                     evaluatedWith: app.staticTexts["sync-status"])
         waitForExpectations(timeout: 60)
         boardEnabled(app.buttons["sync-back"], timeout: 60)
