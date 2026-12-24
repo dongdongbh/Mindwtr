@@ -348,6 +348,22 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeTheSideBarSavesTheTypedProcessInboxTitleFirst() throws {
+        let app = try largeApp(largeSeed)
+        app.buttons["inbox-process-primary"].tap()
+        let title = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'process-inbox-title' AND (elementType == 49 OR elementType == 52)")).firstMatch
+        largeWait(title, 30)
+        let opened = title.value as? String ?? ""
+        title.tap(); title.typeText(" typed")
+        let typed = title.value as? String ?? ""
+        XCTAssertNotEqual(typed, opened)
+        app.buttons["tab-focus"].tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        app.buttons["tab-inbox"].tap()
+        largeWait(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'task-title-' AND label CONTAINS %@", typed)).firstMatch, 20)
+        app.terminate()
+    }
+
     func testLargeProjectAndBoardOpenTheTaskBesideThem() throws {
         let app = try largeApp(largeSeed)
         func open(_ id: String) {
@@ -1004,11 +1020,13 @@ extension FoundationUITests {
     }
 
     func testLargeAChecklistItemOnARowComesBackAfterOneRefusedSaveOfTheOpenTask() throws {
-        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1"),
-            seedTask("large-2", "Large task 2", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false]]])]),
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task in the Inbox"), seedTask("large-3", "Large task 1", status: "waiting"),
+            seedTask("large-2", "Large task 2", status: "waiting", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false]]])]),
             extra: ["--native-save-refused"])
         let title = app.textFields["task-editor-title"]
-        app.buttons["task-title-large-1"].tap()
+        app.buttons["menu-waiting"].tap()
+        largeWait(app.buttons["task-inline-checklist-large-2"], 30)
+        app.buttons["task-title-large-3"].tap()
         largeSettled(title, "Large task 1")
         app.buttons["task-inline-checklist-large-2"].tap()
         let input = app.descendants(matching: .any).matching(identifier: "task-inline-checklist-input-large-2").firstMatch

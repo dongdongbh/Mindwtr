@@ -12505,6 +12505,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return
         }
         syncLeaveArmed = true
+        #if DEBUG && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("--native-background-sync-on-leave") { syncLeaveArmed = false }
+        #endif
         releaseReturningSyncBusy()
         if !wasActive && !appLock.concealed, let currentHost = host {
             let generation = foregroundSyncGeneration
