@@ -4280,6 +4280,7 @@ private final class Engine: @unchecked Sendable {
     private static let ownedSaveMethod = "attachmentOwnedSaveCommit"
     private static let mixedSaveMethod = "attachmentFileEditSaveCommit"
     private static let ownedSaveMaximumBytes = 8 * 1024 * 1024
+    private static let inboxPreparedMaximumBytes = 16 * 1024 * 1024
     private static let ownedSaveRejectionBytes = 64 * 1024
     private static let ownedSaveFailure = HostFailure("SAVE_FAILED: Owned attachment Save could not be confirmed; retry the exact pending change")
     private struct OwnedSaveJournal {
@@ -26712,9 +26713,9 @@ private final class Engine: @unchecked Sendable {
             return args
         }
         if command.method == "inboxPreparedCommit" {
-            guard command.argumentsJSON.utf8.count <= 12_000_000,
+            guard command.argumentsJSON.utf8.count <= 6 * Self.inboxPreparedMaximumBytes,
                   let args = try NativeJSON.jsonObject(with: Data(command.argumentsJSON.utf8)) as? [String], args.count == 1,
-                  args[0].utf8.count <= 2_000_000,
+                  args[0].utf8.count <= Self.inboxPreparedMaximumBytes,
                   let input = try NativeJSON.jsonObject(with: Data(args[0].utf8)) as? [String: Any],
                   Set(input.keys) == Set(["request", "prepared"]), let request = input["request"] as? [String: Any],
                   let prepared = input["prepared"] as? [String: Any], Self.isInteger(prepared["version"], equalTo: 1),

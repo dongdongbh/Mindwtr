@@ -11469,6 +11469,47 @@ final class CoreHostTests: XCTestCase {
         await core.close()
     }
 
+    func testProcessInboxSavesTheLongestTitleAndNoteAndSaysInTheAppLanguageWhenATextIsTooLong() async throws {
+        let faults = HostIOFaults(), bundle = try dateBundle(at: "2026-11-03T12:00:00.000Z"), core = host(faults, bundleURL: bundle)
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Item title"])]))
+        var session = "", step: Any = ""
+        func open() async throws {
+            let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+            session = try XCTUnwrap(opened["sessionId"] as? String)
+            step = try XCTUnwrap((opened["view"] as? [String: Any])?["step"])
+        }
+        func type(_ field: String, _ text: String) async throws {
+            _ = try await core.call("inboxStep", argumentsJSON: json([json(["sessionId": session, "taskId": id, "step": step,
+                "edit": ["type": "set", "field": field, "value": text]])]))
+        }
+        func skip() async throws {
+            let skipped = try object(await core.call("inboxSkip", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+                "requestId": UUID().uuidString.lowercased()])])))
+            XCTAssertEqual(skipped["kind"] as? String, "saved")
+        }
+        for letter in ["a", "\u{6587}"] {
+            let title = String(repeating: letter, count: 100_000), note = String(repeating: letter, count: 500_000)
+            try await open()
+            try await type("title", title); try await type("description", note)
+            try await skip()
+            let stored = try storedTask(id)
+            XCTAssertTrue(stored["title"] as? String == title); XCTAssertTrue(stored["description"] as? String == note)
+        }
+        try await open()
+        for (language, words) in [("en", "This text is too long. Shorten it to save it."), ("de", "Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern.")] {
+            _ = try await core.call("language", argumentsJSON: json([language, language]))
+            for (field, limit) in [("title", 100_000), ("description", 500_000)] {
+                do { try await type(field, String(repeating: "b", count: limit + 1)); XCTFail("A text over the limit is refused") }
+                catch { XCTAssertEqual(error.localizedDescription, "INVALID_INPUT: " + words) }
+            }
+        }
+        try await skip()
+        XCTAssertTrue((try storedTask(id)["title"] as? String)?.count == 100_000)
+        await core.close()
+    }
+
     func testProcessInboxDetailedSectionFilingPersistsAndInvalidSectionsNeverWrite() async throws {
         let retainedID = try await seedDestinationTask()
         let faults = HostIOFaults(), core = host(faults, bundleURL: try dateBundle(at: "2026-11-03T12:00:00.000Z"))
