@@ -5913,6 +5913,8 @@ final class CoreHostTests: XCTestCase {
         let retry = try object(await core.call("focusSortRetryOutcome", argumentsJSON: payload))
         XCTAssertEqual(try json(retry), try json(applied))
         await core.close()
+        let shared = try String(contentsOf: directory.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        XCTAssertTrue(shared.contains("v1.4.1/native-focus-sort"), "The log that testers share shows the saved sort")
 
         let reopened = host()
         _ = try await reopened.start()

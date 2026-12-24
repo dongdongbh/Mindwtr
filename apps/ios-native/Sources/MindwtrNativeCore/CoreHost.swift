@@ -19781,6 +19781,7 @@ private final class Engine: @unchecked Sendable {
             faults?.commandDiagnostic?("focusSortSaved")
 #endif
             NSLog("Native iOS Focus sort saved releaseCheck=v1.4.1/native-focus-sort outcome=confirmed")
+            _ = try? invoke("logLine", arguments: ["Native iOS Focus sort saved", #"{"releaseCheck":"v1.4.1/native-focus-sort","outcome":"confirmed"}"#])
         }
         if command.method == "taskListSortWrite", case .success = terminal {
 #if DEBUG
