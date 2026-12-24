@@ -10788,7 +10788,7 @@
     "toasts": [
      [
       "Connection failed",
-      "HTTP 403 Forbidden",
+      "Re-authenticate or review your sync credentials in Settings → Sync.",
       "error",
       5200
      ]

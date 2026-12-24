@@ -4,7 +4,6 @@
 import { CLOCK_SKEW_THRESHOLD_MS as CORE_CLOCK_SKEW_THRESHOLD_MS, type MergeStats } from './sync-types';
 import { runSerializedSyncDocumentOperation } from './data-transfer-transaction';
 import { cloudGetJson, isValidCloudSyncToken } from './cloud';
-import { getCloudRefusalText } from './cloud-refusal';
 import { isDropboxUnauthorizedError as isCoreDropboxUnauthorizedError } from './dropbox';
 import type { DropboxAccessTokenResolution, DropboxAuthTokens } from './dropbox-auth-tokens';
 import type { SyncConfigurationPort } from './sync-configuration-transaction';
@@ -1630,7 +1629,7 @@ export function createSyncSettingsTransport(host: SyncSettingsTransportHost) {
                     ? p.tr('settings.syncMobile.dropboxTokenIsInvalidOrRevokedPleaseTapConnectDropbox')
                     : backend === 'webdav' && core.isSyncEncryptionRemoteVersionUnavailableError(error)
                         ? p.tr('settings.syncEncryptionErrorBackendIncompatible')
-                    : getCloudRefusalText(error, p.tr) ?? redact(core.formatError(error)),
+                    : redact(p.getSyncFailureToastMessage(error)),
                 5200
             );
         } finally {

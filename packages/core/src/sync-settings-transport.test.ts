@@ -3,6 +3,8 @@ import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cle
 import { runSerializedSyncDocumentOperation } from './data-transfer-transaction';
 import { buildDiagnosticsLogEntry, createDiagnosticsLog } from './diagnostics-log';
 import * as sandbox from './sandbox';
+import { getSyncFailureMessage } from './sync-settings-model';
+import { WebdavOriginRejectedError } from './sync-service-utils';
 import { createSyncSettingsTransport, SyncSettingsWriteError, type SyncSettingsSyncResult, type SyncSettingsToast, type SyncSettingsTransportHost } from './sync-settings-transport';
 import { SYNC_BACKEND_KEY, SYNC_PATH_BOOKMARK_KEY, SYNC_PATH_KEY, WEBDAV_PASSWORD_KEY, WEBDAV_URL_KEY, WEBDAV_USERNAME_KEY } from './sync-storage-keys';
 
@@ -24,7 +26,7 @@ function setup(syncResults: SyncSettingsSyncResult[], coreOverrides: SyncSetting
         params: () => ({
             dropboxAppKey: '', dropboxConfigured: false, isExpoGo: false, isFossBuild: false,
             getCloudKitStatusDetails: () => ({ helpText: '', syncEnabled: false }),
-            getSyncFailureToastMessage: (error) => `failed: ${error instanceof Error ? error.message : String(error)}`,
+            getSyncFailureToastMessage: (error) => getSyncFailureMessage(error, t),
             lastSyncStats: null, lastSyncStatus: undefined, tr: t, t,
             resetSyncStatusForBackendSwitch: () => undefined,
             showSettingsErrorToast: (title, message, durationMs) => toasts.push({ title, message, tone: 'error', durationMs }),
@@ -114,7 +116,7 @@ describe('sync settings transport', () => {
                 reason: 'encryption-status-unavailable', requireStrongEtag: 'unknown',
             },
         });
-        expect(toasts.at(-1)?.message).toBe(failure.message);
+        expect(toasts.at(-1)?.message).toBe(`settings.syncFailureGeneric\n${failure.message}`);
         expect(probe).not.toHaveBeenCalled();
         expect(storage.size + secrets.size).toBe(0);
         expect(syncs).toEqual([]);
@@ -175,6 +177,22 @@ describe('sync settings transport', () => {
         expect(toasts.at(-1)?.message).toBe('settings.syncEncryptionErrorBackendIncompatible');
         expect(storage.size + secrets.size).toBe(0);
         expect(syncs).toEqual([]);
+    });
+
+    it.each([
+        ['a wrong password', new Error('WebDAV File GET failed (401)'), 'settings.syncFailureAuth'],
+        ['no network', new TypeError('Network request failed'), 'settings.syncFailureOffline'],
+        ['a refused origin', new WebdavOriginRejectedError(), 'settings.syncMobile.webdavOriginRejected'],
+        ['an unknown failure', new Error('WebDAV File GET failed (500)'), 'settings.syncFailureGeneric\nWebDAV File GET failed (500)'],
+    ])('says the same as Save when Test connection fails because of %s', async (_cause, error, message) => {
+        const { transport, toasts } = setup([], { probeWebdavSyncCompatibility: async () => { throw error; } });
+        await transport.load().done;
+        await transport.handleTestConnection('webdav', { webdav: fields });
+        await transport.handleSaveWebDavSettings(fields);
+        expect(toasts).toMatchObject([
+            { title: 'settings.syncMobile.connectionFailed', message, tone: 'error' },
+            { title: 'settings.syncMobile.error', message, tone: 'error' },
+        ]);
     });
 
     it('names the reason when a self-hosted server refuses the connection test', async () => {
@@ -257,7 +275,7 @@ describe('sync settings transport', () => {
         const ordinary = Object.assign(new Error('ordinary sync failure'), { name: 'NativeAttachmentCleanupUnconfirmedError' });
         host.performSync = async () => { throw ordinary; };
         await transport.handleSaveWebDavSettings(fields);
-        expect(toasts).toEqual([{ title: 'settings.syncMobile.error', message: 'failed: ordinary sync failure', tone: 'error', durationMs: undefined }]);
+        expect(toasts).toEqual([{ title: 'settings.syncMobile.error', message: 'settings.syncFailureGeneric\nordinary sync failure', tone: 'error', durationMs: undefined }]);
         expect(transport.getState().isSyncing).toBe(false);
     });
 
@@ -292,7 +310,7 @@ describe('sync settings transport', () => {
         expect(storage.get(SYNC_BACKEND_KEY)).toBeUndefined();
         expect(storage.get(WEBDAV_URL_KEY)).toBeUndefined();
         expect(secrets.size).toBe(0);
-        expect(toasts).toEqual([{ title: 'settings.syncMobile.error', message: 'failed: HTTP 500', tone: 'error', durationMs: undefined }]);
+        expect(toasts).toEqual([{ title: 'settings.syncMobile.error', message: 'settings.syncFailureGeneric\nHTTP 500', tone: 'error', durationMs: undefined }]);
 
         expect(transport.getState()).toMatchObject({ syncBackend: 'webdav', webdavUrl: 'https://dav.example.com/', isSyncing: false });
         expect(transport.getProven()).toEqual({ backend: 'off', cloudProvider: 'selfhosted', pending: true });
@@ -344,7 +362,7 @@ describe('sync settings transport', () => {
             await transport.handleSaveWebDavSettings(fields);
             expect(syncs).toEqual([webdavProbe]);
             expect(storage.get(SYNC_BACKEND_KEY)).toBeUndefined();
-            expect(toasts.at(-1)).toMatchObject({ tone: 'error', message: `failed: ${refusal.error}` });
+            expect(toasts.at(-1)).toMatchObject({ tone: 'error', message: `settings.syncFailureGeneric\n${refusal.error}` });
         });
     });
 

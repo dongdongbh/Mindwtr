@@ -17,12 +17,12 @@ import { reportSettingsFailure, resolveSettingsFeedback } from './settings-feedb
 import {
     addBreadcrumb,
     CLOCK_SKEW_THRESHOLD_MS,
-    WebdavOriginRejectedError,
     createImportDiagnostics,
     formatActivationMissingAttachments,
     formatImportDiagnostic,
     getBackupSourceFileDiagnostic,
     getInMemoryAppDataSnapshot,
+    getSyncFailureMessage,
     isConnectionAllowed,
     isSyncFileLockUnavailableError,
     getCloudRefusalText,
@@ -766,6 +766,11 @@ export const useSyncSettings = ({
         webdavUsername,
     ]);
 
+    const formatConnectionTestFailure = useCallback((error: unknown): string => [
+        resolveText('settings.syncMobile.connectionFailed', 'Connection failed'),
+        getSyncFailureMessage(error, t),
+    ].join('\n'), [resolveText, t]);
+
     const handleTestWebDavConnection = useCallback(async () => {
         const trimmedUrl = webdavUrl.trim();
         if (!trimmedUrl) {
@@ -798,9 +803,7 @@ export const useSyncSettings = ({
                     'settings.syncEncryptionErrorBackendIncompatible',
                     'This WebDAV server does not provide or enforce safe version checks (strong ETags and conditional writes), so Mindwtr cannot safely sync or change encryption. Use a compatible WebDAV provider, File Sync, or Dropbox.',
                 )
-                : error instanceof WebdavOriginRejectedError
-                    ? resolveText('settings.syncMobile.webdavOriginRejected', error.message)
-                    : resolveText('settings.syncMobile.connectionFailed', 'Connection failed');
+                : formatConnectionTestFailure(error);
             void logError(error, { scope: 'sync', step: 'testWebDavConnection' });
             setWebdavTestState('error');
             setSyncError(message);
@@ -808,7 +811,7 @@ export const useSyncSettings = ({
         } finally {
             setIsTestingWebDav(false);
         }
-    }, [resolveText, showToast, validateSyncHttpUrl, webdavAllowInsecureHttp, webdavHasPassword, webdavPassword, webdavUrl, webdavUsername]);
+    }, [formatConnectionTestFailure, resolveText, showToast, validateSyncHttpUrl, webdavAllowInsecureHttp, webdavHasPassword, webdavPassword, webdavUrl, webdavUsername]);
 
 
     const handleTestCloudConnection = useCallback(async () => {
@@ -832,7 +835,7 @@ export const useSyncSettings = ({
             setSyncError(null);
             showToast(resolveText('settings.syncMobile.selfHostedEndpointIsReachable', 'Self-hosted endpoint is reachable.'), 'success');
         } catch (error) {
-            const message = getCloudRefusalText(error, t) ?? resolveText('settings.syncMobile.connectionFailed', 'Connection failed');
+            const message = formatConnectionTestFailure(error);
             void logError(error, { scope: 'sync', step: 'testCloudConnection' });
             setCloudTestState('error');
             setSyncError(message);
@@ -840,7 +843,7 @@ export const useSyncSettings = ({
         } finally {
             setIsTestingCloud(false);
         }
-    }, [cloudAllowInsecureHttp, cloudToken, cloudUrl, resolveText, showToast, t, validateSyncHttpUrl]);
+    }, [cloudAllowInsecureHttp, cloudToken, cloudUrl, formatConnectionTestFailure, resolveText, showToast, validateSyncHttpUrl]);
 
     const handleSaveCloud = useCallback(async () => {
         const trimmedUrl = cloudUrl.trim();
@@ -1038,7 +1041,7 @@ export const useSyncSettings = ({
             setDropboxTestState('success');
             showToast(resolveText('settings.syncMobile.dropboxAccountIsReachable', 'Dropbox account is reachable.'), 'success');
         } catch (error) {
-            const message = resolveText('settings.syncMobile.connectionFailed', 'Connection failed');
+            const message = formatConnectionTestFailure(error);
             void logError(error, { scope: 'sync', step: 'testDropboxConnection' });
             setDropboxConnected(Boolean(dropboxCredentialHandleRef.current));
             setDropboxTestState('error');
@@ -1047,7 +1050,7 @@ export const useSyncSettings = ({
         } finally {
             setDropboxBusy(false);
         }
-    }, [dropboxAppKey, resolveText, showToast]);
+    }, [dropboxAppKey, formatConnectionTestFailure, resolveText, showToast]);
 
     const commitProvenSyncConfiguration = useCallback(async (
         config: DesktopSyncConfigOverride,

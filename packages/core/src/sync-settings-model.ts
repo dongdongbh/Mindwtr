@@ -6,6 +6,7 @@ import { getCloudRefusalText } from './cloud-refusal';
 import { resolveI18nText, translateWithFallback, type I18nTemplateValues } from './i18n';
 import { sanitizeLogMessage } from './log-sanitize';
 import { classifySyncFailure } from './mobile-sync-utils';
+import { WebdavOriginRejectedError } from './sync-service-utils';
 import { isSettingsSyncGroupEnabled } from './settings-options';
 import { listMergeConflictSamples, summarizeMergeStats, type EntityConflictSample } from './sync-log-utils';
 import type { MergeStats, SyncHistoryEntry } from './sync-types';
@@ -176,6 +177,7 @@ const PLAINTEXT_LOCATION_ERROR = /SyncEncryptionRemotePlaintextError|no longer e
 export const getSyncFailureMessage = (error: unknown, t: Translate): string => {
     const refusal = getCloudRefusalText(error, t);
     if (refusal) return refusal;
+    if (error instanceof WebdavOriginRejectedError) return t('settings.syncMobile.webdavOriginRejected');
     switch (classifySyncFailure(error)) {
         case 'offline':
             return t('settings.syncFailureOffline');
