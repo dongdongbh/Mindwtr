@@ -3456,6 +3456,7 @@ export const koOverrides: Record<string, string> = {
     "common.view": "보기",
     "common.reviewLater": "나중에 검토",
     "persistence.failureMessage": "최근 변경 사항을 저장하지 못했습니다. Mindwtr를 열어 둔 채로 다시 시도하세요.",
+    "persistence.databaseDamaged": "이 컴퓨터의 데이터베이스 파일이 손상되어 Mindwtr가 변경 사항을 저장할 수 없습니다. 지금 보이는 것은 마지막으로 읽을 수 있었던 사본입니다. Mindwtr를 닫기 전에 백업을 내보내세요.",
     "persistence.retrying": "저장 중…",
     "persistence.saved": "변경 사항이 저장되었습니다",
     "bulk.keepSection": "섹션 유지",

@@ -2880,6 +2880,7 @@ export const trOverrides: Record<string, string> = {
     "common.next": "İleri",
     "common.change": "Değiştir",
     "persistence.failureMessage": "Son değişiklikleriniz kaydedilemedi. Mindwtr'ı açık tutun ve tekrar deneyin.",
+    "persistence.databaseDamaged": "Bu bilgisayardaki veritabanı dosyası hasarlı, bu yüzden Mindwtr değişikliklerinizi kaydedemiyor. Okunabilen son kopyayı görüyorsunuz. Mindwtr'yi kapatmadan önce bir yedek dışa aktarın.",
     "persistence.retrying": "Kaydediliyor…",
     "persistence.saved": "Değişiklikler kaydedildi",
     "attachments.retryTranscription": "Yeniden metne dönüştür",

@@ -2120,6 +2120,7 @@ export const jaOverrides: Record<string, string> = {
         'errorBoundary.message': '予期しないエラーが起きました。',
         'errorBoundary.retry': 'もう一度試す',
         'persistence.failureMessage': '直前の変更を保存できませんでした。Mindwtr を開いたまま、もう一度お試しください。',
+        'persistence.databaseDamaged': "このコンピューターのデータベースファイルが破損しているため、Mindwtr は変更を保存できません。表示されているのは、読み取れた最後のコピーです。Mindwtr を閉じる前にバックアップを書き出してください。",
         'persistence.retrying': '保存しています…',
         'persistence.saved': '変更を保存しました',
         'audio.loading': '音声を読み込んでいます…',

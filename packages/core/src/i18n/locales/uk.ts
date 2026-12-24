@@ -2082,6 +2082,7 @@ export const ukOverrides: Record<string, string> = {
     "errorBoundary.message": "У програмі сталася неочікувана помилка.",
     "errorBoundary.retry": "Спробуйте знову",
     "persistence.failureMessage": "Ваші останні зміни не вдалося зберегти. Залиште Mindwtr відкритим і повторіть спробу.",
+    "persistence.databaseDamaged": "Файл бази даних на цьому комп’ютері пошкоджено, тому Mindwtr не може зберегти ваші зміни. Ви бачите останню копію, яку вдалося прочитати. Експортуйте резервну копію, перш ніж закрити Mindwtr.",
     "persistence.retrying": "Збереження…",
     "persistence.saved": "Зміни збережено",
     "audio.loading": "Завантаження аудіо...",

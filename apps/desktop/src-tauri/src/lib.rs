@@ -2352,6 +2352,7 @@ pub fn run() {
             list_system_fonts,
             check_microsoft_store_update,
             get_data,
+            crate::storage::is_database_damaged,
             read_sync_encryption_trusted_local,
             remove_unreferenced_managed_attachment,
             read_data_json,

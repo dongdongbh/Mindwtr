@@ -9,6 +9,7 @@ use std::fs;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::path::BaseDirectory;
@@ -772,6 +773,30 @@ fn is_retryable_storage_error(message: &str) -> bool {
         || normalized.contains("database is busy")
         || normalized.contains("resource busy")
         || normalized.contains("temporarily unavailable")
+}
+
+static DATABASE_DAMAGED_AT_LAST_LOAD: AtomicBool = AtomicBool::new(false);
+
+fn is_damaged_database_error(message: &str) -> bool {
+    [
+        "file is not a database",
+        "database disk image is malformed",
+        "malformed database schema",
+    ]
+    .iter()
+    .any(|damage| message.contains(damage))
+}
+
+fn record_load_error(error: String) -> String {
+    if is_damaged_database_error(&error) {
+        DATABASE_DAMAGED_AT_LAST_LOAD.store(true, Ordering::SeqCst);
+    }
+    error
+}
+
+#[tauri::command]
+pub(crate) fn is_database_damaged() -> bool {
+    DATABASE_DAMAGED_AT_LAST_LOAD.load(Ordering::SeqCst)
 }
 
 fn data_json_backup_path(data_path: &Path) -> PathBuf {
@@ -4486,9 +4511,9 @@ fn load_data_snapshot_with_source(app: &tauri::AppHandle) -> Result<(Value, &'st
     ensure_data_file(app)?;
     let data_path = get_data_path(app);
     let backup_path = data_json_backup_path(&data_path);
-    let mut conn = open_sqlite(app)?;
+    let mut conn = open_sqlite(app).map_err(record_load_error)?;
 
-    if !sqlite_has_any_data(&conn)? && data_path.exists() {
+    if !sqlite_has_any_data(&conn).map_err(record_load_error)? && data_path.exists() {
         if let Ok(value) = read_json_with_retries(&data_path, 2) {
             let _ = fs::copy(&data_path, &backup_path);
 
@@ -4502,8 +4527,11 @@ fn load_data_snapshot_with_source(app: &tauri::AppHandle) -> Result<(Value, &'st
         }
     }
 
-    match read_sqlite_snapshot(&conn) {
-        Ok(value) => Ok((value, "sqlite")),
+    match read_sqlite_snapshot(&conn).map_err(record_load_error) {
+        Ok(value) => {
+            DATABASE_DAMAGED_AT_LAST_LOAD.store(false, Ordering::SeqCst);
+            Ok((value, "sqlite"))
+        }
         Err(primary_err) => {
             if data_path.exists() {
                 if let Ok(value) = read_json_with_retries(&data_path, 2) {
@@ -11403,6 +11431,61 @@ mod tests {
             read_json_with_retries(&snapshot_dir.join(file_name), 1).expect("complete snapshot"),
             canonical
         );
+    }
+
+    #[test]
+    fn only_a_damaged_file_counts_as_a_damaged_database() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db_path = temp.path().join("mindwtr.db");
+        let load_error = |path: &Path| {
+            open_sqlite_path(path)
+                .and_then(|conn| read_sqlite_snapshot(&conn))
+                .expect_err("load must fail")
+        };
+        let page_size = {
+            let conn = open_sqlite_path(&db_path).expect("create database");
+            conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+                .expect("checkpoint");
+            conn.query_row("PRAGMA page_size", [], |row| row.get::<_, u32>(0))
+                .expect("page size") as usize
+        };
+        let healthy = fs::read(&db_path).expect("read database");
+        let damage_from = |start: usize| {
+            for suffix in ["-wal", "-shm"] {
+                let _ = fs::remove_file(temp.path().join(format!("mindwtr.db{suffix}")));
+            }
+            let mut bytes = healthy.clone();
+            bytes[start..].fill(0xde);
+            fs::write(&db_path, bytes).expect("damage database");
+        };
+
+        damage_from(0);
+        let not_a_database = load_error(&db_path);
+        assert!(
+            is_damaged_database_error(&not_a_database),
+            "{not_a_database}"
+        );
+        damage_from(page_size);
+        let corrupt = load_error(&db_path);
+        assert!(is_damaged_database_error(&corrupt), "{corrupt}");
+
+        let directory = temp.path().join("directory.db");
+        fs::create_dir(&directory).expect("directory");
+        let cannot_open = load_error(&directory);
+        assert!(!is_damaged_database_error(&cannot_open), "{cannot_open}");
+        for code in [
+            rusqlite::ffi::SQLITE_BUSY,
+            rusqlite::ffi::SQLITE_LOCKED,
+            rusqlite::ffi::SQLITE_PERM,
+            rusqlite::ffi::SQLITE_READONLY,
+            rusqlite::ffi::SQLITE_IOERR,
+            rusqlite::ffi::SQLITE_FULL,
+            rusqlite::ffi::SQLITE_CANTOPEN,
+        ] {
+            let message =
+                rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None).to_string();
+            assert!(!is_damaged_database_error(&message), "{message}");
+        }
     }
 
     fn set_snapshot_time(path: &Path, modified: SystemTime) {

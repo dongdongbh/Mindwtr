@@ -2011,6 +2011,7 @@ export const zhHant: Record<string, string> = {
         'errorBoundary.message': '應用程式遇到了未預期的錯誤。',
         'errorBoundary.retry': '重試',
         'persistence.failureMessage': '無法儲存最新變更。請保持 Mindwtr 開啟並重試。',
+        'persistence.databaseDamaged': "這台電腦上的資料庫檔案已損毀，Mindwtr 無法儲存您的變更。您看到的是最後一份可讀取的副本。關閉 Mindwtr 之前，請先匯出備份。",
         'persistence.retrying': '正在儲存…',
         'persistence.saved': '變更已儲存',
         'audio.loading': '正在載入音頻...',

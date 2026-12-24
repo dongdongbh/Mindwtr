@@ -2099,6 +2099,7 @@ export const faOverrides: Record<string, string> = {
         'errorBoundary.message': 'برنامه با خطای غیرمنتظره‌ای مواجه شد.',
         'errorBoundary.retry': 'دوباره امتحان کنید',
         'persistence.failureMessage': 'آخرین تغییرات شما ذخیره نشد. Mindwtr را باز نگه دارید و دوباره تلاش کنید.',
+        'persistence.databaseDamaged': "فایل پایگاه داده در این رایانه آسیب دیده است و Mindwtr نمی‌تواند تغییرات شما را ذخیره کند. آخرین نسخه‌ای را می‌بینید که خوانده شد. پیش از بستن Mindwtr یک نسخهٔ پشتیبان برون‌بری کنید.",
         'persistence.retrying': 'در حال ذخیره…',
         'persistence.saved': 'تغییرات ذخیره شد',
         'audio.loading': 'در حال بارگذاری صدا...',

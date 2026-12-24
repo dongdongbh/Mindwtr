@@ -471,6 +471,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ## Save failure banner
 
 - Reach: Appears at the top when a save fails: "Your latest changes could not be saved." with Try again.
+- Notes: when the database file itself is damaged (SQLite NOTADB or CORRUPT), at the start or when a save fails, the banner says so and offers Export Backup instead of Try again. The damaged file is not moved or repaired.
 - Code: `apps/desktop/src/components/PersistenceFailureBanner.tsx`
 - Checks: `apps/desktop/src/components/PersistenceFailureBanner.test.tsx`
 

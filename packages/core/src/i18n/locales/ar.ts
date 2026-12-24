@@ -2840,6 +2840,7 @@ export const arOverrides: Record<string, string> = {
     "common.next": "التالي",
     "common.change": "تغيير",
     "persistence.failureMessage": "تعذّر حفظ أحدث تغييراتك. أبقِ Mindwtr مفتوحًا وحاول مجددًا.",
+    "persistence.databaseDamaged": "ملف قاعدة البيانات على هذا الكمبيوتر تالف، لذلك لا يستطيع Mindwtr حفظ تغييراتك. ما تراه هو آخر نسخة أمكنت قراءتها. صدّر نسخة احتياطية قبل إغلاق Mindwtr.",
     "persistence.retrying": "جارٍ الحفظ…",
     "persistence.saved": "تم حفظ التغييرات",
     "attachments.retryTranscription": "إعادة النسخ الصوتي",

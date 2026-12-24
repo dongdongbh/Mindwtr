@@ -2091,6 +2091,7 @@ export const idOverrides: Record<string, string> = {
     'errorBoundary.message': 'Aplikasi mengalami kesalahan tak terduga.',
     'errorBoundary.retry': 'Coba lagi',
     'persistence.failureMessage': 'Perubahan terbaru Anda tidak dapat disimpan. Biarkan Mindwtr tetap terbuka lalu coba lagi.',
+    'persistence.databaseDamaged': "File basis data di komputer ini rusak, sehingga Mindwtr tidak dapat menyimpan perubahan Anda. Anda melihat salinan terakhir yang masih bisa dibaca. Ekspor cadangan sebelum menutup Mindwtr.",
     'persistence.retrying': 'Menyimpan…',
     'persistence.saved': 'Perubahan disimpan',
     'audio.loading': 'Memuat audio...',

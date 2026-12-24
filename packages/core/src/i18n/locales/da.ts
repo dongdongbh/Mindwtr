@@ -2172,6 +2172,7 @@ export const daOverrides: Record<string, string> = {
     'errorBoundary.message': 'Appen stødte på en uventet fejl.',
     'errorBoundary.retry': 'Prøv igen',
     'persistence.failureMessage': 'Dine seneste ændringer kunne ikke gemmes. Hold Mindwtr åben, og prøv igen.',
+    'persistence.databaseDamaged': "Databasefilen på denne computer er beskadiget, så Mindwtr kan ikke gemme dine ændringer. Du ser den seneste kopi, der kunne læses. Eksporter en sikkerhedskopi, før du lukker Mindwtr.",
     'persistence.retrying': 'Gemmer...',
     'persistence.saved': 'Ændringer gemt',
     'audio.loading': 'Indlæser lyd...',

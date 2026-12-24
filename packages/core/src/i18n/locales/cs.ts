@@ -3373,6 +3373,7 @@ export const csOverrides: Record<string, string> = {
     "common.view": "Zobrazit",
     "common.reviewLater": "Zkontrolovat později",
     "persistence.failureMessage": "Vaše poslední změny se nepodařilo uložit. Nechte Mindwtr otevřený a zkuste to znovu.",
+    "persistence.databaseDamaged": "Soubor databáze v tomto počítači je poškozený, takže Mindwtr nemůže uložit vaše změny. Vidíte poslední kopii, kterou se podařilo přečíst. Než Mindwtr zavřete, exportujte zálohu.",
     "persistence.retrying": "Ukládání…",
     "persistence.saved": "Změny uloženy",
     "bulk.keepSection": "Ponechat sekci",

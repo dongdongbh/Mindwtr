@@ -14,6 +14,7 @@ const SANDBOX_NATIVE_COMMAND_ALLOWLIST = new Set([
     'get_app_lock_state',
     'get_system_theme_preference',
     'get_windows_regional_date',
+    'is_database_damaged',
     'notify_ui_ready',
     'plugin:window|set_background_color',
     'quit_app',

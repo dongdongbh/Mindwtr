@@ -2873,6 +2873,7 @@ export const plOverrides: Record<string, string> = {
     "common.next": "Dalej",
     "common.change": "Zmień",
     "persistence.failureMessage": "Nie udało się zapisać Twoich ostatnich zmian. Nie zamykaj Mindwtr i spróbuj ponownie.",
+    "persistence.databaseDamaged": "Plik bazy danych na tym komputerze jest uszkodzony, więc Mindwtr nie może zapisać zmian. Widzisz ostatnią kopię, którą udało się odczytać. Wyeksportuj kopię zapasową, zanim zamkniesz Mindwtr.",
     "persistence.retrying": "Zapisywanie…",
     "persistence.saved": "Zmiany zapisane",
     "attachments.retryTranscription": "Przepisz ponownie",

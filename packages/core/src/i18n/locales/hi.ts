@@ -2847,6 +2847,7 @@ export const hiOverrides: Record<string, string> = {
     "common.next": "आगे",
     "common.change": "बदलें",
     "persistence.failureMessage": "आपके हाल के बदलाव सहेजे नहीं जा सके। Mindwtr खुला रखें और फिर से कोशिश करें।",
+    "persistence.databaseDamaged": "इस कंप्यूटर की डेटाबेस फ़ाइल खराब है, इसलिए Mindwtr आपके बदलाव सहेज नहीं सकता। आप वह आखिरी प्रति देख रहे हैं जिसे पढ़ा जा सका। Mindwtr बंद करने से पहले बैकअप निर्यात करें।",
     "persistence.retrying": "सहेजा जा रहा है…",
     "persistence.saved": "बदलाव सहेजे गए",
     "attachments.retryTranscription": "फिर से लिप्यंतरण करें",

@@ -2168,6 +2168,7 @@ export const deOverrides: Record<string, string> = {
         'people.title': 'Personen',
         'people.unassigned': 'Nicht zugewiesen',
         'persistence.failureMessage': 'Deine letzten Änderungen konnten nicht gespeichert werden. Lass Mindwtr geöffnet und versuche es erneut.',
+        'persistence.databaseDamaged': "Die Datenbankdatei auf diesem Computer ist beschädigt, deshalb kann Mindwtr deine Änderungen nicht speichern. Du siehst die letzte Kopie, die noch lesbar war. Exportiere ein Backup, bevor du Mindwtr schließt.",
         'persistence.retrying': 'Speichere…',
         'pomodoro.breakComplete': 'Pause beendet. Bereit für die nächste Fokus-Sitzung.',
         'pomodoro.collapse': 'Timer einklappen',

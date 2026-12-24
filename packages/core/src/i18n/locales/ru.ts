@@ -2846,6 +2846,7 @@ export const ruOverrides: Record<string, string> = {
     "common.next": "Далее",
     "common.change": "Изменить",
     "persistence.failureMessage": "Не удалось сохранить последние изменения. Не закрывайте Mindwtr и повторите попытку.",
+    "persistence.databaseDamaged": "Файл базы данных на этом компьютере повреждён, поэтому Mindwtr не может сохранить изменения. Вы видите последнюю копию, которую удалось прочитать. Экспортируйте резервную копию, прежде чем закрыть Mindwtr.",
     "persistence.retrying": "Сохранение…",
     "persistence.saved": "Изменения сохранены",
     "attachments.retryTranscription": "Расшифровать заново",

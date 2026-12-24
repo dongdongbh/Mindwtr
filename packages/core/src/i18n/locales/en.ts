@@ -2121,6 +2121,7 @@ export const en: Record<string, string> = {
         'errorBoundary.message': 'The app encountered an unexpected error.',
         'errorBoundary.retry': 'Try again',
         'persistence.failureMessage': 'Your latest changes could not be saved. Keep Mindwtr open and try again.',
+        'persistence.databaseDamaged': "The database file on this computer is damaged, so Mindwtr cannot save your changes. You see the last copy that it could read. Export a backup before you close Mindwtr.",
         'persistence.retrying': 'Saving…',
         'persistence.saved': 'Changes saved',
         'audio.loading': 'Loading audio...',

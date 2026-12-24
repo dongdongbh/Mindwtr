@@ -2067,6 +2067,7 @@ export const huOverrides: Record<string, string> = {
     'errorBoundary.message': 'Az alkalmazásban váratlan hiba történt.',
     'errorBoundary.retry': 'Próbálja meg újra',
     'persistence.failureMessage': 'A legutóbbi módosításait nem sikerült menteni. Tartsa nyitva a Mindwtr-t, és próbálja meg újra.',
+    'persistence.databaseDamaged': "Az adatbázisfájl ezen a számítógépen megsérült, ezért a Mindwtr nem tudja menteni a módosításait. Az utolsó olvasható másolatot látja. Exportáljon biztonsági mentést, mielőtt bezárja a Mindwtr alkalmazást.",
     'persistence.retrying': 'Mentés…',
     'persistence.saved': 'Változtatások mentve',
     'audio.loading': 'Hang betöltése…',

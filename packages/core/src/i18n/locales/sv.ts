@@ -2094,6 +2094,7 @@ export const svOverrides: Record<string, string> = {
         'errorBoundary.message': 'Appen stötte på ett oväntat fel.',
         'errorBoundary.retry': 'Försök igen',
         'persistence.failureMessage': 'Dina senaste ändringar kunde inte sparas. Håll Mindwtr öppet och försök igen.',
+        'persistence.databaseDamaged': "Databasfilen på den här datorn är skadad, så Mindwtr kan inte spara dina ändringar. Du ser den senaste kopian som gick att läsa. Exportera en säkerhetskopia innan du stänger Mindwtr.",
         'persistence.retrying': 'Sparar…',
         'persistence.saved': 'Ändringarna har sparats',
         'audio.loading': 'Läser in ljud...',

@@ -1816,7 +1816,7 @@ function App() {
                     onViewChange={handleViewChange}
                     onOpenSyncSettings={openSyncSettings}
                 >
-                    <PersistenceFailureBanner />
+                    <PersistenceFailureBanner dataLoaded={startupDataReady} />
                     <Suspense
                         fallback={(
                             <LoadingFallback view={activeView} />

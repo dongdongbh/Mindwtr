@@ -11220,6 +11220,7 @@ mod tests {
                  bounded single-line file write, and making quit racy with teardown \
                  (via the async thread pool) risks losing the close acknowledgment (B3)",
             ),
+            ("is_database_damaged", "one in-memory atomic read, no I/O"),
             (
                 "acknowledge_quit_request",
                 "one in-memory atomic update; a delayed answer would let the native \

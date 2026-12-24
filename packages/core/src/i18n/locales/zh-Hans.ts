@@ -2011,6 +2011,7 @@ export const zhHans: Record<string, string> = {
         'errorBoundary.message': '应用遇到了意外错误。',
         'errorBoundary.retry': '重试',
         'persistence.failureMessage': '无法保存最新更改。请保持 Mindwtr 打开并重试。',
+        'persistence.databaseDamaged': "这台电脑上的数据库文件已损坏，Mindwtr 无法保存您的更改。您看到的是最后一份可读取的副本。关闭 Mindwtr 之前，请先导出备份。",
         'persistence.retrying': '正在保存…',
         'persistence.saved': '更改已保存',
         'audio.loading': '正在加载音频...',

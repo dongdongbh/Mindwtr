@@ -2059,6 +2059,7 @@ export const esOverrides: Record<string, string> = {
 'errorBoundary.message': "La aplicación encontró un error inesperado.",
 'errorBoundary.retry': "Volver a intentar",
 'persistence.failureMessage': "No se pudieron guardar los últimos cambios. Mantén Mindwtr abierta y vuelve a intentarlo.",
+'persistence.databaseDamaged': "El archivo de la base de datos de este equipo está dañado, por lo que Mindwtr no puede guardar tus cambios. Ves la última copia que se pudo leer. Exporta una copia de seguridad antes de cerrar Mindwtr.",
 'persistence.retrying': "Guardando…",
 'persistence.saved': 'Cambios guardados',
 'audio.loading': "Cargando audio...",

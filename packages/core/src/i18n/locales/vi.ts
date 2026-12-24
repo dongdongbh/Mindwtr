@@ -3438,6 +3438,7 @@ export const viOverrides: Record<string, string> = {
     "common.view": "Xem",
     "common.reviewLater": "Xem lại sau",
     "persistence.failureMessage": "Không thể lưu các thay đổi mới nhất của bạn. Hãy giữ Mindwtr mở và thử lại.",
+    "persistence.databaseDamaged": "Tệp cơ sở dữ liệu trên máy tính này bị hỏng nên Mindwtr không thể lưu các thay đổi của bạn. Bạn đang xem bản sao cuối cùng còn đọc được. Hãy xuất bản sao lưu trước khi đóng Mindwtr.",
     "persistence.retrying": "Đang lưu…",
     "persistence.saved": "Đã lưu thay đổi",
     "bulk.deleteFailed": "Không thể xóa các nhiệm vụ đã chọn",

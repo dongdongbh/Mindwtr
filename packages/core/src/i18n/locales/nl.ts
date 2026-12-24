@@ -2635,6 +2635,7 @@ export const nlOverrides: Record<string, string> = {
     "errorBoundary.message": "Er is een onverwachte fout opgetreden in de app.",
     "errorBoundary.retry": "Opnieuw proberen",
     "persistence.failureMessage": "Je laatste wijzigingen konden niet worden opgeslagen. Houd Mindwtr open en probeer het opnieuw.",
+    "persistence.databaseDamaged": "Het databasebestand op deze computer is beschadigd, waardoor Mindwtr uw wijzigingen niet kan opslaan. U ziet de laatste kopie die nog leesbaar was. Exporteer een back-up voordat u Mindwtr sluit.",
     "persistence.retrying": "Opslaan…",
     "persistence.saved": "Wijzigingen opgeslagen",
     "audio.loading": "Audio laden...",

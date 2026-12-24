@@ -2194,6 +2194,7 @@ export const itOverrides: Record<string, string> = {
         'errorBoundary.message': 'L\'app ha riscontrato un errore imprevisto.',
         'errorBoundary.retry': 'Riprova',
     "persistence.failureMessage": "Non è stato possibile salvare le ultime modifiche. Tieni aperto Mindwtr e riprova.",
+    "persistence.databaseDamaged": "Il file del database su questo computer è danneggiato, quindi Mindwtr non può salvare le modifiche. Vedi l'ultima copia che è stato possibile leggere. Esporta un backup prima di chiudere Mindwtr.",
     "persistence.retrying": "Salvataggio…",
     "persistence.saved": "Modifiche salvate",
         'audio.loading': 'Caricamento audio...',
