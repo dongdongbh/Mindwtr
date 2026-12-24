@@ -1,5 +1,5 @@
 
-export const en: Record<string, string> = {
+const labels = {
     "settings.fetchLinkTitles": "Look up page titles",
     "settings.fetchLinkTitlesHint": "Contact the linked website to name saved links on this device.",
     "projects.calendarLimit": "Showing the first 200 matches. Search to find another event.",
@@ -3580,4 +3580,8 @@ export const en: Record<string, string> = {
     "projects.notesChanged": "Project Notes changed. Discard the draft to reload.",
     "projects.notesNotEditable": "Project Notes are no longer editable. Discard the draft to reload.",
     "attachments.openFileFailed": "This file could not be opened. Try again.",
-};
+} satisfies Record<string, string>;
+
+export type EnglishLabelKey = keyof typeof labels;
+
+export const en: Record<string, string> = labels;
