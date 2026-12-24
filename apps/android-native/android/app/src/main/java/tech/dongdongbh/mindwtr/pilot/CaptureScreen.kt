@@ -592,20 +592,24 @@ private fun RowScope.OptionChip(icon: ImageVector, label: String, description: S
 }
 
 
+internal fun focusChipDescription(focus: JSONObject): String =
+    focus.getString("accessibilityLabel").let { if (focus.getBoolean("enabled")) it else "${focus.getString("label")}. $it" }
+
+
 @Composable
 private fun RowScope.FocusChip(model: InboxViewModel, view: JSONObject, collapsed: Boolean, locked: Boolean) = with(model) {
     val theme = LocalTheme.current
     val c = theme.colors
     val focus = view.getJSONObject("focus")
     val on = focus.getBoolean("selected")
-    val label = focus.getString("accessibilityLabel")
+    val label = focusChipDescription(focus)
     val pill = RoundedCornerShape(999.dp)
-    Row(Modifier.then(if (collapsed) Modifier else Modifier.weight(1f).widthIn(min = 120.dp)).heightIn(min = if (collapsed) 40.dp else 44.dp)
+    Row(Modifier.fade(if (focus.getBoolean("enabled")) 1f else 0.5f).then(if (collapsed) Modifier else Modifier.weight(1f).widthIn(min = 120.dp)).heightIn(min = if (collapsed) 40.dp else 44.dp)
         .clip(pill).background(if (on) theme.starWash else c.filterBg).rnBorder(1.dp, if (on) theme.star else c.border, pill)
         .clickable(enabled = !locked, role = Role.Button) { editCapture(focus.getJSONObject("edit")) }
         .semantics { contentDescription = label; selected = on }.padding(horizontal = if (collapsed) 12.dp else 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        FocusStar(on, !focus.getBoolean("enabled"), 16, Modifier)
+        Icon(if (on) Lucide.StarFilled else Lucide.Star, null, tint = if (on) theme.star else c.text, modifier = Modifier.size(16.dp))
         Text(focus.getString("label"), style = rnText(12, 600), color = if (on) theme.star else c.text, maxLines = 1)
     }
 }
