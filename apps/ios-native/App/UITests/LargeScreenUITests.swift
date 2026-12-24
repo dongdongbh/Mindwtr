@@ -66,13 +66,15 @@ extension FoundationUITests {
         waitForExpectations(timeout: 20)
     }
 
-    private func largeCenterColor(_ element: XCUIElement) throws -> [Int] {
-        let image = try XCTUnwrap(element.screenshot().image.cgImage)
+    private func largeColor(_ element: XCUIElement, x: CGFloat = 0.5, y: CGFloat = 0.5) throws -> [Int] {
+        let image = element.screenshot().image
+        let spot = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in
+            image.draw(at: CGPoint(x: -image.size.width * x, y: -image.size.height * y))
+        }
         var pixel = [UInt8](repeating: 0, count: 4)
         let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        let center = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)))
-        context.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        context.draw(try XCTUnwrap(spot.cgImage), in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return pixel.prefix(3).map(Int.init)
     }
 
@@ -81,13 +83,13 @@ extension FoundationUITests {
         app.buttons["tab-focus"].tap()
         let star = app.buttons["task-focus-large-next"]
         largeWait(star)
-        let before = try largeCenterColor(star)
+        let before = try largeColor(star)
         app.buttons["task-title-large-next"].tap()
         largeWait(app.textFields["task-editor-title"])
         XCTAssertTrue(app.buttons["task-title-large-next"].isSelected)
         Thread.sleep(forTimeInterval: 1)
         largeShot("open-row-star")
-        let after = try largeCenterColor(star)
+        let after = try largeColor(star)
         for (left, right) in zip(before, after) { XCTAssertEqual(left, right, accuracy: 4, "\(before) became \(after)") }
     }
 
@@ -579,9 +581,23 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    private func largeFullScreen(_ app: XCUIApplication) {
+        let window = app.windows.firstMatch, zoom = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Zoom-button"]
+        window.coordinate(withNormalizedOffset: CGVector(dx: 0.997, dy: 0.996)).press(forDuration: 0.3,
+            thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.8)), withVelocity: .slow, thenHoldForDuration: 0.5)
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertLessThan(window.frame.width, 1_000)
+        window.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 26, dy: 35)).tap()
+        largeWait(zoom)
+        zoom.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertGreaterThan(window.frame.width, 1_000)
+    }
+
     func testLargeResizedWindowKeepsTheTextAndTheOpenTask() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "Needs a window that can be resized")
-        let app = try largeApp(largeSeed)
+        let app = try largeApp(largeSeed, extra: ["-AutomaticMinimizationEnabled", "NO"])
+        largeFullScreen(app)
         let title = app.textFields["task-editor-title"]
         app.buttons["task-title-large-3"].tap()
         largeSettled(title, "Large task 3")
@@ -607,6 +623,10 @@ extension FoundationUITests {
         largeShot("window-wide-again")
         XCTAssertGreaterThan(app.windows.firstMatch.frame.width, 1_000)
         XCTAssertEqual(title.value as? String, "Large task 3 typed")
+        for height in [0.485, 0.99] {
+            XCTAssertEqual(try largeColor(app.windows.firstMatch, x: 0.965, y: 0.23), try largeColor(app.windows.firstMatch, x: 0.965, y: height),
+                           "the task pane ends above \(height) of the window")
+        }
         app.buttons["task-title-large-5"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         largeSettled(title, "Large task 5")
         app.buttons["task-title-large-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()

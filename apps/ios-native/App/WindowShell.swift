@@ -73,10 +73,18 @@ private struct WindowMeasure: View {
     }
 }
 
+extension Notification {
+    var keyboardFloats: Bool {
+        guard let frame = userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let screen = object as? UIScreen else { return false }
+        return NativeKeyboard.floats(frame, screenWidth: screen.bounds.width)
+    }
+}
+
 struct WindowArea: ViewModifier {
     let area: CGRect
     let window: NativeWindow
     var bottomBar: CGFloat = 0
+    @State private var keyboardFloats = false
 
     private var bottomBarLayout: Bool { NativeWindowLayout(window).navigation == .bottomBar }
     private var bottomEdge: CGFloat { window.size.height - window.bottom - bottomBar }
@@ -91,7 +99,12 @@ struct WindowArea: ViewModifier {
                                 bottom: bottomBar + max(0, bottomEdge - area.maxY),
                                 trailing: max(0, window.size.width - window.trailing - area.maxX)))
             .modifier(WindowLayer())
-            .ignoresSafeArea(aboveFold ? .keyboard : [])
+            .safeAreaPadding(.bottom, keyboardFloats ? window.bottom : 0)
+            .ignoresSafeArea(keyboardFloats ? .all : aboveFold ? .keyboard : [], edges: .bottom)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+                .merge(with: NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification))) { note in
+                keyboardFloats = note.keyboardFloats
+            }
     }
 }
 
