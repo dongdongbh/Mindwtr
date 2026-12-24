@@ -6722,6 +6722,7 @@ const poll = async (state, id) => {
     };
     const local = makeState(0, [], 'ios', configureHTTP);
     assert.deepEqual(Object.keys(local.contractBindings).filter((name) => local.contractBindings[name] !== undefined), ['registerSyncSettingsRetirementStatus', 'reminderPlatform', 'projectPickerGroups', 'repeatingProjectCompletion', 'startupPromptHost']);
+    assert.equal(makeState(0, [], 'android').contractBindings.boardCardOrder, false, 'Android Board reads build no card order');
     assert.equal(typeof local.__mindwtrNative.kvMultiGet, 'undefined');
     local.MindwtrHost.nativeHTTPDelivered();
     assert.equal(local.logText, null, 'No preboot transport receipt');

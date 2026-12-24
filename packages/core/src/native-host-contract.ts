@@ -1151,6 +1151,8 @@ export function createNativeHostContract(options: {
     projectPickerGroups?: boolean;
 
     repeatingProjectCompletion?: boolean;
+
+    boardCardOrder?: boolean;
 } = {}) {
 
     startNativeRequestSession();
@@ -1990,6 +1992,7 @@ export function createNativeHostContract(options: {
                 return tasks.map((task) => toNativeTaskRow(task, titles, rowMeta(task, now)));
             },
             requestIdPattern: CAPTURE_ID_PATTERN,
+            cardOrder: options.boardCardOrder ?? true,
         }),
 
         ...createFocusControlMethods({

@@ -70,6 +70,7 @@ export type BoardViewDeps = {
 
     rows: (tasks: readonly Task[], now: Date) => NativeTaskRow[];
     requestIdPattern: RegExp;
+    cardOrder: boolean;
 };
 
 
@@ -320,7 +321,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
     let cache: { key: string; value: ReturnType<typeof buildBoard> } | null = null;
 
 
-    function buildBoard(input: BoardFilterState, now: Date, state = useTaskStore.getState(), includeOrdering = true) {
+    function buildBoard(input: BoardFilterState, now: Date, state = useTaskStore.getState(), includeOrdering = deps.cardOrder) {
         const t = deps.t();
         const areas = sortAreasForDisplay(state.areas);
         const areaById = new Map(areas.map((area) => [area.id, area]));
