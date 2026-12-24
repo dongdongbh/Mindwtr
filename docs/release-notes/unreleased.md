@@ -3,6 +3,7 @@
 Changes collected since the latest stable release.
 
 - Desktop, iOS and Android: in Search, the due date filters Today and Tomorrow now show the right tasks on the days when the clocks change. Before, on the day that summer time ends, Today hid tasks due that day and Tomorrow showed them instead.
+- Desktop: recovery snapshots no longer all disappear when they are older than seven days. Mindwtr now always keeps the two newest ones, however old they are. Before, opening the snapshot list after a longer break deleted every old snapshot, and a snapshot that was just reused could be deleted in the same step.
 - Android: TalkBack no longer calls filters and choices "tab". In Search, a filter that you can combine with others is a checkbox and a single choice is a radio button. Quick dates, the people in Waiting, repeat choices and the choices in Process Inbox are radio buttons. TalkBack can now also turn off a chosen Search filter or a chosen priority in Process Inbox.
 - Android: in the task's Scheduling sheet, Done now stays at the top while you scroll the fields, also with large text, with the keyboard open and on a phone held sideways. Before, it scrolled out of view.
 - Android: error messages no longer show raw codes such as "SAVE_FAILED" or English text from the app engine. An error shows "Couldn't complete this action. Try again." in your language, followed by the reason in parentheses when there is a short one. The diagnostic log records the error code.

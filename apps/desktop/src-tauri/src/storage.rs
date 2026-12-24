@@ -6254,18 +6254,20 @@ fn list_snapshot_entries(snapshot_dir: &Path) -> Vec<(String, PathBuf, SystemTim
     entries
 }
 
-fn prune_data_snapshots(snapshot_dir: &Path) {
+fn prune_data_snapshots(snapshot_dir: &Path, just_returned: Option<&str>) {
     let now = SystemTime::now();
     let max_age_secs = SNAPSHOT_RETENTION_MAX_AGE_SECS;
     let entries = list_snapshot_entries(snapshot_dir);
 
     let mut fresh: Vec<(String, PathBuf, u64)> = Vec::new();
-    for (name, path, modified) in entries {
+    for (index, (name, path, modified)) in entries.into_iter().enumerate() {
         let age_secs = now
             .duration_since(modified)
             .unwrap_or(Duration::from_secs(0))
             .as_secs();
-        if age_secs > max_age_secs {
+        let always_kept =
+            index < SNAPSHOT_RETENTION_RECENT_COUNT || just_returned == Some(name.as_str());
+        if age_secs > max_age_secs && !always_kept {
             let _ = fs::remove_file(&path);
             continue;
         }
@@ -6276,17 +6278,16 @@ fn prune_data_snapshots(snapshot_dir: &Path) {
         return;
     }
 
-    let recent_keep = SNAPSHOT_RETENTION_RECENT_COUNT
-        .min(SNAPSHOT_RETENTION_MAX_COUNT)
-        .min(fresh.len());
-    let mut keep = vec![false; fresh.len()];
-    let mut kept_count = 0usize;
-    for flag in keep.iter_mut().take(recent_keep) {
-        *flag = true;
-        kept_count += 1;
-    }
+    let mut keep: Vec<bool> = fresh
+        .iter()
+        .enumerate()
+        .map(|(index, (name, _, _))| {
+            index < SNAPSHOT_RETENTION_RECENT_COUNT || just_returned == Some(name.as_str())
+        })
+        .collect();
+    let mut kept_count = keep.iter().filter(|kept| **kept).count();
 
-    let extra_slots = SNAPSHOT_RETENTION_MAX_COUNT.saturating_sub(recent_keep);
+    let extra_slots = SNAPSHOT_RETENTION_MAX_COUNT.saturating_sub(kept_count);
     if extra_slots > 0 {
         for slot in 1..=extra_slots {
             let target_age = (slot as u64 * max_age_secs) / (extra_slots as u64);
@@ -6343,13 +6344,13 @@ fn create_data_snapshot_from_connection(
     fs::create_dir_all(snapshot_dir).map_err(|e| e.to_string())?;
     if let Some((latest_name, latest_path, _)) = list_snapshot_entries(snapshot_dir).first() {
         if snapshot_matches_data(latest_path, &canonical) {
-            prune_data_snapshots(snapshot_dir);
+            prune_data_snapshots(snapshot_dir, Some(latest_name));
             return Ok(latest_name.clone());
         }
     }
 
     let file_name = write_new_data_snapshot(snapshot_dir, &canonical, now)?;
-    prune_data_snapshots(snapshot_dir);
+    prune_data_snapshots(snapshot_dir, Some(&file_name));
     Ok(file_name)
 }
 
@@ -6369,7 +6370,7 @@ pub(crate) fn list_data_snapshots(app: tauri::AppHandle) -> Result<Vec<String>, 
     if !snapshot_dir.exists() {
         return Ok(Vec::new());
     }
-    prune_data_snapshots(&snapshot_dir);
+    prune_data_snapshots(&snapshot_dir, None);
     let names = list_snapshot_entries(&snapshot_dir)
         .into_iter()
         .map(|(name, _, _)| name)
@@ -11402,6 +11403,75 @@ mod tests {
             read_json_with_retries(&snapshot_dir.join(file_name), 1).expect("complete snapshot"),
             canonical
         );
+    }
+
+    fn set_snapshot_time(path: &Path, modified: SystemTime) {
+        File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(modified))
+            .expect("set snapshot time");
+    }
+
+    fn write_snapshot_from(snapshot_dir: &Path, modified: SystemTime) -> String {
+        let name = format_snapshot_file_name(OffsetDateTime::from(modified), 0);
+        let path = snapshot_dir.join(&name);
+        fs::write(&path, b"{}").expect("write snapshot");
+        set_snapshot_time(&path, modified);
+        name
+    }
+
+    fn snapshot_names(snapshot_dir: &Path) -> Vec<String> {
+        list_snapshot_entries(snapshot_dir)
+            .into_iter()
+            .map(|(name, _, _)| name)
+            .collect()
+    }
+
+    const SNAPSHOT_TEST_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+    #[test]
+    fn the_age_limit_keeps_the_two_newest_snapshots() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let now = SystemTime::now();
+        let names: Vec<String> = [8, 20, 30]
+            .into_iter()
+            .map(|days| write_snapshot_from(temp.path(), now - SNAPSHOT_TEST_DAY * days))
+            .collect();
+
+        prune_data_snapshots(temp.path(), None);
+        assert_eq!(snapshot_names(temp.path()), names[..2]);
+
+        let fresh = write_snapshot_from(temp.path(), now - SNAPSHOT_TEST_DAY);
+        prune_data_snapshots(temp.path(), None);
+        assert_eq!(snapshot_names(temp.path()), [fresh, names[0].clone()]);
+    }
+
+    #[test]
+    fn the_returned_snapshot_still_exists_after_pruning() {
+        let conn = Connection::open_in_memory().expect("should open in-memory db");
+        conn.execute_batch(SQLITE_SCHEMA)
+            .expect("should create schema");
+        let temp = tempfile::tempdir().expect("tempdir");
+        let dir = temp.path();
+        let now = SystemTime::now();
+        let create = || {
+            create_data_snapshot_from_connection(&conn, dir, OffsetDateTime::now_utc())
+                .expect("create snapshot")
+        };
+
+        let first = create();
+        set_snapshot_time(&dir.join(&first), now - SNAPSHOT_TEST_DAY * 30);
+        assert_eq!(create(), first);
+        assert_eq!(snapshot_names(dir), [first.as_str()]);
+
+        for days in 1..=5 {
+            write_snapshot_from(dir, now + SNAPSHOT_TEST_DAY * days);
+        }
+        let after_clock_jump = create();
+        assert_ne!(after_clock_jump, first);
+        assert!(dir.join(&after_clock_jump).is_file());
+        assert_eq!(snapshot_names(dir).len(), SNAPSHOT_RETENTION_MAX_COUNT);
     }
 
     #[test]
