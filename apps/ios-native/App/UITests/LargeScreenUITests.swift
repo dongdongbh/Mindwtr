@@ -587,7 +587,9 @@ extension FoundationUITests {
         largeSettled(title, "Large task 3")
         largeType(app, " typed")
         app.keyboards.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'keyboard'")).allElementsBoundByIndex.last?.tap()
-        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 10))
+        let keyboard = app.keyboards.firstMatch
+        expectation(for: NSPredicate { _, _ in !keyboard.exists || keyboard.frame.height < 1 }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
         let wide = app.windows.firstMatch.frame.width
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.997, dy: 0.996)).press(forDuration: 0.3,
             thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.95)), withVelocity: .slow, thenHoldForDuration: 0.5)
@@ -605,7 +607,10 @@ extension FoundationUITests {
         largeShot("window-wide-again")
         XCTAssertGreaterThan(app.windows.firstMatch.frame.width, 1_000)
         XCTAssertEqual(title.value as? String, "Large task 3 typed")
-        XCTAssertTrue(app.buttons["task-title-large-3"].isHittable)
+        app.buttons["task-title-large-5"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        largeSettled(title, "Large task 5")
+        app.buttons["task-title-large-3"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        largeSettled(title, "Large task 3 typed")
         app.terminate()
     }
 

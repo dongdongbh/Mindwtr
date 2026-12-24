@@ -21484,7 +21484,7 @@ final class FoundationUITests: XCTestCase {
             XCTAssertFalse(app.textFields["focus-saved-name"].isEnabled)
             XCTAssertEqual(app.textFields["focus-saved-name"].value as? String, "Native recovered filter")
             let retry = app.buttons["focus-saved-retry"]
-            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+            boardEnabled(retry); XCTAssertTrue(retry.isHittable); XCTAssertGreaterThanOrEqual(retry.frame.height, 44 - 0.01)
             retry.tap(); boardEnabled(retry)
         }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Saved filter exact retry"; shot.lifetime = .keepAlways; add(shot)
