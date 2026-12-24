@@ -152,6 +152,19 @@ describe('a draft saved field by field on the latest row', () => {
         expect(mergeTaskDraftOntoLatest(task({ contexts: ['@a'] }), { contexts: undefined }, task({ contexts: ['@a', '@b'] })).contexts).toEqual(['@b']);
     });
 
+    it('a picked section keeps its own project when the other device moved the task', () => {
+        const before = task({ projectId: 'p1' });
+        const moved = task({ projectId: 'p2', sectionId: 's2' });
+        expect(mergeTaskDraftOntoLatest(before, { sectionId: 's1' }, moved)).toEqual({ projectId: 'p1', sectionId: 's1' });
+        expect(mergeTaskDraftOntoLatest(before, { projectId: 'p1', sectionId: 's1' }, moved, { keepUntouched: true })).toEqual({ projectId: 'p1', sectionId: 's1' });
+        expect(mergeTaskDraftOntoLatest(before, { projectId: 'p3', sectionId: 's3' }, moved)).toEqual({ projectId: 'p3', sectionId: 's3' });
+        expect(mergeTaskDraftOntoLatest(before, { sectionId: 's1' }, before)).toEqual({ sectionId: 's1' });
+        expect(mergeTaskDraftOntoLatest(task({ projectId: 'p1', sectionId: 's1' }), { projectId: 'p1', sectionId: 's1' }, moved, { keepUntouched: true })).toEqual({});
+        expect(mergeTaskDraftOntoLatest(task({ projectId: 'p1', sectionId: 's1' }), { sectionId: undefined }, moved)).toEqual({ sectionId: undefined });
+        expect(mergeTaskDraftOntoLatest(task({ projectId: 'p1', sectionId: 's1' }), { projectId: 'p1', sectionId: 's1' }, task({ projectId: 'p2', sectionId: 's1' }), { keepUntouched: true }))
+            .toEqual({ sectionId: 's1' });
+    });
+
     it('an empty project note that nobody filled in keeps the note of the other device', async () => {
         useTaskStore.setState({ _allProjects: [project({ supportNotes: 'Other device' })] });
         await updateProjectFromDraft('p1', project({ supportNotes: '' }), { supportNotes: undefined });

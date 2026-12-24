@@ -132,6 +132,10 @@ const mergeTaskDraft = (
     }
 
 
+    const pickedSection = merged.sectionId && !sameSavedValue(merged.sectionId, base.sectionId);
+    if (pickedSection && !('projectId' in merged) && !sameSavedValue(latest.projectId, base.projectId)) {
+        merged.projectId = base.projectId;
+    }
     if (updates.relativeStartOffset && ('startTime' in merged || 'dueDate' in merged)) {
         merged.relativeStartOffset = updates.relativeStartOffset;
     }
