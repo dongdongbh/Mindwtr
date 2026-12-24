@@ -2588,6 +2588,10 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
         'Search: a shown filter is a button that removes it, dates, scope and area are one choice, tokens, include and status combine');
 }
 {
+    const row = source('TaskRowView.kt');
+    assert.match(row, /if \(field\.text != draft\) field = TextFieldValue\(draft, TextRange\(draft\.length\)\)[\s\S]{0,120}BasicTextField\(field, /, 'the cursor stands behind a checklist item that came back');
+}
+{
     const fields = source('TaskEditor.kt');
     assert.match(fields, /private fun TypedInput\([^)]*number: Boolean = true/, 'a repeat, relative start or time spent field opens the number keyboard');
     assert.match(fields, /blurred = \{ typing = false \}, number = number\)/);
