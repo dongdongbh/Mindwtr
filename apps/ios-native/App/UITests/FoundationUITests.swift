@@ -45324,11 +45324,12 @@ extension FoundationUITests {
 
 extension FoundationUITests {
     func testCaptureFooterStaysAboveKeyboard() { captureFooterAboveKeyboard("capture-footer-normal") }
+    func testCaptureFooterStaysAboveKeyboardWithoutWordSuggestions() { captureFooterAboveKeyboard("capture-footer-no-words", wordSuggestions: false) }
     func testCaptureFooterStaysAboveKeyboardLargest() { captureFooterAboveKeyboard("capture-footer-largest") }
 
-    private func captureFooterAboveKeyboard(_ shotName: String) {
+    private func captureFooterAboveKeyboard(_ shotName: String, wordSuggestions: Bool = true) {
         continueAfterFailure = false
-        let (app, _) = seededApp(seedDocument(), arguments: ["-KeyboardPrediction", "YES"])
+        let (app, _) = seededApp(seedDocument(), arguments: ["-KeyboardPrediction", wordSuggestions ? "YES" : "NO"])
         defer { app.terminate() }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")
@@ -45343,8 +45344,9 @@ extension FoundationUITests {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = shotName; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(save.exists && another.isHittable, "Add another stays on screen with the keyboard up")
         if keyboardShown && keyboard.exists {
-            XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY - 40, "Save sits above the keyboard and its suggestion bar, as in RN")
-            XCTAssertLessThanOrEqual(another.frame.maxY, keyboard.frame.minY - 40)
+            let keyboardTop = keyboard.frame.minY - (wordSuggestions ? 40 : 18)
+            XCTAssertLessThanOrEqual(save.frame.maxY, keyboardTop, "Save sits above the keyboard and its suggestion bar")
+            XCTAssertLessThanOrEqual(another.frame.maxY, keyboardTop)
         }
         captureClose(app)
         XCTAssertTrue(input.waitForNonExistence(timeout: 15))

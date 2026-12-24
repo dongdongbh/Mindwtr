@@ -490,6 +490,20 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeTurnedClosedRailStaysOffTheCamera() throws {
+        try XCTSkipIf(XCUIDevice.shared.hinge == nil, "Needs a folding phone")
+        let app = try largeApp(largeSeed), statusArea: CGFloat = 82
+        for (name, orientation, top, bottom) in [("camera-top", UIDeviceOrientation.landscapeLeft, statusArea, CGFloat(0)),
+                                                 ("camera-bottom", .landscapeRight, 0, statusArea)] {
+            largePose(app, 0, orientation)
+            largeShot(name)
+            XCTAssertGreaterThanOrEqual(app.buttons["tab-focus"].frame.minY, top, name)
+            XCTAssertLessThanOrEqual(app.buttons["tab-menu"].frame.maxY, app.windows.firstMatch.frame.height - bottom, name)
+        }
+        XCUIDevice.shared.orientation = .portrait
+        app.terminate()
+    }
+
     private func largeMenu(_ app: XCUIApplication, _ id: String) {
         if !app.scrollViews["window-sidebar"].exists { app.buttons["tab-menu"].tap() }
         largeWait(app.buttons["menu-" + id])
