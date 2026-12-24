@@ -86,6 +86,9 @@ fun readProcessingMode(prefs: SharedPreferences): String =
 
 val STEP_KINDS = setOf("inboxCommit", "inboxSkip")
 
+const val LEAVE_INBOX = "leave"
+internal val FailedAction.leavesInbox: Boolean get() = kind == "inboxSkip" && title == LEAVE_INBOX
+
 
 internal fun cannotResumeInbox(message: String?): Boolean = listOf("STALE_REVISION", "INVALID_INPUT").any { message?.startsWith(it) == true }
 
@@ -97,9 +100,23 @@ data class InboxProcessing(
     val edits: List<JSONObject> = emptyList(),
     val queued: Pair<String, String>? = null,
     val hidden: Boolean = false,
+    val leaveRefused: Boolean = false,
 ) {
     val taskId: String get() = view.getString("taskId")
     val step: String get() = view.getString("step")
+
+    val typed: Boolean get() {
+        val opened = view.optJSONObject("session")?.optJSONObject("opened") ?: return true
+        val draft = view.getJSONObject("draft")
+        val title = draft.typedText("title")
+        return (title.isNotEmpty() && title != opened.typedText("title")) || draft.typedText("description") != opened.typedText("description")
+    }
+
+    fun answered(leaving: Boolean, reply: JSONObject): InboxProcessing? {
+        val refused = leaving && !reply.isNull("notice")
+        if (leaving && !refused) return null
+        return reply.optJSONObject("view")?.let { copy(view = it, pending = null, leaveRefused = refused) }
+    }
 
     fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
@@ -145,6 +162,7 @@ class ProcessingStore(private val dir: File) {
 }
 
 private fun JSONObject.text(name: String): String? = if (!has(name) || isNull(name)) null else getString(name)
+private fun JSONObject.typedText(name: String): String = text(name).orEmpty().trim()
 private fun JSONObject.items(name: String): List<JSONObject> = optJSONArray(name)?.let { list -> List(list.length()) { list.getJSONObject(it) } }.orEmpty()
 private fun JSONObject.child(name: String): JSONObject? = if (!has(name) || isNull(name)) null else getJSONObject(name)
 
@@ -169,7 +187,10 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
         writable && !busy && (failedAction == null || (failedAction == flow.pending && flow.pending?.kind == kind && flow.pending.title == choice))
     }
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = !failed) { if (!busy) closeProcessing() }
+    var confirmLeave by rememberSaveable { mutableStateOf(false) }
+    val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX)
+    val leave = { if (flow.leaveRefused) confirmLeave = true else leaveProcessing() }
+    BackHandler(enabled = !failed || canLeave) { if (canLeave) leave() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
 
@@ -188,7 +209,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("process-inbox")) {
-        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked)
+        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, canLeave, leave)
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
         Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
@@ -213,6 +234,13 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     AIOverlays(model)
+    if (confirmLeave) {
+        val stay = { confirmLeave = false }
+        ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
+            AlertButton(t("common.cancel"), "cancel", stay),
+            AlertButton(t("common.discard"), "destructive") { stay(); closeProcessing() },
+        ), onDismiss = stay)
+    }
     pickDate?.let { field ->
         val row = dateRows(view).firstOrNull { it.getString("field") == field }
 
@@ -244,7 +272,7 @@ private fun dateRows(view: JSONObject): List<JSONObject> = listOfNotNull(view.ch
 
 
 @Composable
-private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean) = with(model) {
+private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean, canLeave: Boolean, leave: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     val view = flow.view
     val progress = view.getJSONObject("progress")
@@ -253,9 +281,9 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
         .padding(start = 20.dp, end = 20.dp, top = headerTopPadding(statusTop).dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val close = t("common.close")
-        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = !locked, role = Role.Button) { closeProcessing() }
+        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button, onClick = leave)
             .semantics { contentDescription = close }, contentAlignment = Alignment.CenterStart) {
-            Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (locked) 0.5f else 1f))
+            Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (canLeave) 1f else 0.5f))
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(progress.getString("label"), style = rnText(12, 400), color = c.secondaryText, modifier = Modifier.padding(bottom = 4.dp))

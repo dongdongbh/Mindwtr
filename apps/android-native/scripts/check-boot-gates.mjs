@@ -2860,6 +2860,11 @@ assert.match(hostEntry, /inboxStep\(json: string\): string \{\s*return submit\(a
 assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxCommit', await contract\.commitInboxProcessingStep\(JSON\.parse\(json\)\)\)\);/);
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
+assert.match(model, /if \(choice == LEAVE_INBOX && !current\.typed\) return closeProcessing\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
+assert.match(model, /fun leaveProcessing\(\) \{\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/);
+assert.match(processUi, /val leave = \{ if \(flow\.leaveRefused\) confirmLeave = true else leaveProcessing\(\) \}\s+BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leave\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
+assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button, onClick = leave\)/);
+assert.match(model, /ui \{ keepProcessing\(if \(stays\) processing\?\.copy\(pending = null, leaveRefused = true\) else started\)/, 'a refused leave keeps the typed text on screen');
 assert.match(model, /val action = stepAction\(current, kind, choice\)\s+if \(busy \|\| \(failedAction != null && failedAction != action\)\) return\s+keepProcessing\(current\.copy\(pending = action, queued = null\)\)\s+sendAnswer\(action\)/,
     'the exact request is on disk before the call');
 assert.match(model, /current\.pending\?\.takeIf \{ it\.kind == kind && it\.title == choice \}\s+\?: FailedAction\(kind, UUID\.randomUUID\(\)\.toString\(\), choice,/, 'a retry keeps its requestId');
@@ -2867,15 +2872,15 @@ assert.match(model, /keepProcessing\(restored\.copy\(hidden = true\)\)\s+failedA
     'after process death the app lands on the Inbox; the record and its request stay on disk while they are sent again');
 
 assert.match(model, /if \(current\.hidden\) \{ keepProcessing\(null\); return \}/);
-assert.match(model, /keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null\)\)/);
-assert.match(model, /val started = if \(reopen\) InboxProcessing\.started\([^\n]*\) else null\s+acknowledged\(action\)\s+ui \{ keepProcessing\(started\)/);
+assert.match(model, /keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null, leaveRefused = action\.leavesInbox\)\)/);
+assert.match(model, /val stays = reopen && action\.leavesInbox\s+val started = if \(reopen && !stays\) InboxProcessing\.started\([^\n]*\) else null\s+acknowledged\(action\)\s+ui \{ keepProcessing\(/);
 assert.match(activity, /val flow = processing\?\.takeUnless \{ it\.hidden \}/);
 assert.match(processUi, /\.put\("hidden", hidden\)/);
 
 assert.match(searchUi, /for \(\(label, cleared\) in view\.chips\) FilterChip\(label, label, true, Role\.Button\) \{ setSearchFilters\(cleared\) \}/);
-assert.match(model, /acknowledged\(action\)\s+ui \{ finishAnswer\(reply\) \}/);
+assert.match(model, /acknowledged\(action\)\s+ui \{ finishAnswer\(reply, action\.leavesInbox\) \}/);
 assert.equal(code(model).match(/runtime\.(commitInboxProcessingStep|skipInboxProcessingTask)\(/g).length, 2);
-assert.match(model, /if \(UPDATE_REFUSALS\.any \{ message\.startsWith\(it\) \}\) ui \{ failedAction = null; processing\?\.let \{ keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null\)\) \} \}/,
+assert.match(model, /if \(UPDATE_REFUSALS\.any \{ message\.startsWith\(it\) \}\) ui \{ failedAction = null; processing\?\.let \{ keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null, leaveRefused = action\.leavesInbox\)\) \} \}/,
     'a refused answer wrote nothing, so no request is owed');
 assert.match(model, /saved\["processing"\] = value != null/);
 assert.doesNotMatch(code(model), /saved\["processing"\] = (?!value != null)/, 'the Bundle holds only whether Process Inbox is open');
