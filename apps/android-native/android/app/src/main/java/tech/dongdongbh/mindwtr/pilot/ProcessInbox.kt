@@ -120,6 +120,7 @@ data class InboxProcessing(
     val queued: Pair<String, String>? = null,
     val hidden: Boolean = false,
     val leaveRefused: Boolean = false,
+    val asking: Boolean = false,
     val refused: Map<String, RefusedText> = emptyMap(),
 ) {
     val taskId: String get() = view.getString("taskId")
@@ -224,10 +225,8 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
         writable && !busy && (failedAction == null || (failedAction == flow.pending && flow.pending?.kind == kind && flow.pending.title == choice))
     }
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmLeave by rememberSaveable { mutableStateOf(false) }
     val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX)
-    val leave = { if (flow.asksToLeave) confirmLeave = true else leaveProcessing() }
-    BackHandler(enabled = !failed || canLeave) { if (canLeave) leave() }
+    BackHandler(enabled = !failed || canLeave) { if (canLeave) leaveProcessing() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
 
@@ -246,7 +245,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("process-inbox")) {
-        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, canLeave, leave)
+        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, canLeave)
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
         Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
@@ -271,12 +270,11 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     AIOverlays(model)
-    if (confirmLeave) {
-        val stay = { confirmLeave = false }
+    if (flow.asking) {
         ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
-            AlertButton(t("common.cancel"), "cancel", stay),
-            AlertButton(t("common.discard"), "destructive") { stay(); closeProcessing() },
-        ), onDismiss = stay)
+            AlertButton(t("common.cancel"), "cancel", model::stayInProcessing),
+            AlertButton(t("common.discard"), "destructive") { finishLeaving() },
+        ), onDismiss = model::stayInProcessing)
     }
     pickDate?.let { field ->
         val row = dateRows(view).firstOrNull { it.getString("field") == field }
@@ -309,7 +307,7 @@ private fun dateRows(view: JSONObject): List<JSONObject> = listOfNotNull(view.ch
 
 
 @Composable
-private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean, canLeave: Boolean, leave: () -> Unit) = with(model) {
+private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip: Boolean, locked: Boolean, canLeave: Boolean) = with(model) {
     val c = LocalTheme.current.colors
     val view = flow.view
     val progress = view.getJSONObject("progress")
@@ -318,7 +316,7 @@ private fun ProgressHeader(model: InboxViewModel, flow: InboxProcessing, canSkip
         .padding(start = 20.dp, end = 20.dp, top = headerTopPadding(statusTop).dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         val close = t("common.close")
-        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button, onClick = leave)
+        Box(Modifier.widthIn(min = 72.dp).heightIn(min = 44.dp).clickable(enabled = canLeave, role = Role.Button) { leaveProcessing() }
             .semantics { contentDescription = close }, contentAlignment = Alignment.CenterStart) {
             Icon(Lucide.X, null, tint = c.text, modifier = Modifier.size(22.dp).fade(if (canLeave) 1f else 0.5f))
         }

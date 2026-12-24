@@ -365,6 +365,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     internal fun leaveTask(then: () -> Unit): Unit = paneSettle.request(SettleGoal.Close, then = then)
 
+    internal fun leaveScreens(then: () -> Unit): Unit = leaveTask { leaveProcessing(then) }
+
     var suggestions by mutableStateOf<Map<String, EditorSuggestions>>(emptyMap()); private set
 
     var conflict by mutableStateOf(false); private set
@@ -2500,19 +2502,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (tab == Screen.Focus) menu.focusControls.openMainFocus()
         val here = tab == screen && menu.screen == null && search == null && processing?.hidden != false
         if (here && (tab != Screen.Projects || openProjectId == null)) { menu.closeSheet(); return show(tab) }
-        leaveTask {
-            uncoverScreens()
+        leaveScreens {
+            closeSearch()
             menu.toTabs()
             if (here) closeProject()
             show(tab)
         }
     }
-
-    internal fun uncoverScreens() {
-        if (processing?.hidden == false) closeProcessing()
-        closeSearch()
-    }
-
 
     private fun keepProcessing(value: InboxProcessing?, persist: Boolean = true) {
         processing = value
@@ -2604,7 +2600,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             keepProcessing(current.copy(queued = null), persist = false)
             return showToast(null, userMessage(message), "warning")
         }
-        if (choice == LEAVE_INBOX && !current.typed) return closeProcessing()
+        if (choice == LEAVE_INBOX && !current.typed) return finishLeaving()
         val action = stepAction(current, kind, choice)
         if (busy || (failedAction != null && failedAction != action)) return
         keepProcessing(current.copy(pending = action, queued = null))
@@ -2646,17 +2642,32 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
         val current = processing ?: return
         if (current.hidden) { keepProcessing(null); return }
-        current.answered(leaving, reply)?.let { keepProcessing(it) } ?: closeProcessing()
+        current.answered(leaving, reply)?.let { keepProcessing(it) } ?: if (leaving) finishLeaving() else closeProcessing()
     }
 
 
-    fun leaveProcessing() {
+    private var afterLeaving: () -> Unit = {}
+
+    fun leaveProcessing(then: () -> Unit = {}) {
+        val current = processing?.takeUnless { it.hidden } ?: return then()
+        if (busy) return menu.whenIdle { leaveProcessing(then) }
+        afterLeaving = then
+        if (current.asksToLeave) return keepProcessing(current.copy(asking = true), persist = false)
         ai.cancelInbox()
         answer("inboxSkip", LEAVE_INBOX)
     }
 
+    fun stayInProcessing() { processing?.let { keepProcessing(it.copy(asking = false), persist = false) } }
 
-    fun closeProcessing() {
+    fun finishLeaving() {
+        val then = afterLeaving
+        afterLeaving = {}
+        closeProcessing()
+        menu.whenIdle(then)
+    }
+
+
+    private fun closeProcessing() {
         val current = processing ?: return
         ai.cancelInbox()
         keepProcessing(null)
