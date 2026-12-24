@@ -3553,7 +3553,11 @@ struct TaskCard: View {
                     .focused($checklistInputFocused).submitLabel(.done)
                     .accessibilityLabel(add.text("label"))
                     .onChange(of: checklistInputFocused) { focused in if focused { checklistRefocus = false } }
-                    .onAppear { if checklistRefocus { Task { checklistInputFocused = true } } }
+                    .onAppear {
+                        showRefusedChecklistItem()
+                        if checklistRefocus { Task { checklistInputFocused = true } }
+                    }
+                    .onChange(of: model.inlineChecklistQueues[row.text("id")]?.refused) { showRefusedChecklistItem() }
                     .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
                     .disabled(!checklistWritable && !checklistInputFocused && !checklistRefocus)
             }
@@ -3568,21 +3572,18 @@ struct TaskCard: View {
     }
 
     private func submitInlineChecklistInput() {
-        guard !checklistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let typed = checklistInput
+        guard !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         checklistRefocus = true
-        guard checklistWritable else {
-            Task { checklistInputFocused = true }
-            return
-        }
         beforeAction?()
-        if model.heldForOpenTask(reopeningFirst: true, { _ in submitInlineChecklistInput() }) { return }
-        let displayed = row, view = checklistView, input = checklistInput, identity = checklistIdentity
-        Task {
-            let accepted = await model.submitInlineChecklist(displayed, view: view, title: input)
-            guard identity == checklistIdentity else { return }
-            if accepted && checklistInput == input { checklistInput = "" }
-            checklistInputFocused = true
-        }
+        checklistInput = ""
+        model.queueInlineChecklistItem(typed, taskID: row.text("id"))
+        showRefusedChecklistItem()
+        Task { checklistInputFocused = true }
+    }
+
+    private func showRefusedChecklistItem() {
+        checklistInput = model.inlineChecklistField(checklistInput, taskID: row.text("id"))
     }
 
     private func loadInlineChecklist(more: Bool = false, displayed current: CoreObject? = nil) {

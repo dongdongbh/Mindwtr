@@ -3010,6 +3010,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var taskChecklistField: CoreObject = [:]
     private(set) var taskChecklistInputs: [Int: String] = [:] { didSet { taskAIRawInputsChanged(oldValue, taskChecklistInputs) } }
     var taskChecklistAppendInput = "" { didSet { taskAIRawChanged(oldValue, taskChecklistAppendInput) } }
+    private var taskChecklistAppendQueue = ChecklistAppendQueue()
     private(set) var taskChecklistFocusIndex: Int?
     private(set) var taskScheduleUpdating = false
     private(set) var taskSchedulePending = false
@@ -3460,6 +3461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 cancelProjectFileImport()
                 invalidateTaskAttachmentOpen()
                 invalidateProjectAttachmentOpen()
+                inlineChecklistQueues = [:]
                 taskStartupSaveReceipt = nil
                 taskStartupSaveReceiptHost = nil
                 taskAttachmentCheckpointFailed = nil
@@ -5499,7 +5501,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     "tokenResolved": tokenResolved,
                     "tokenEdited": Array(taskTokenEdited.filter { taskRecoveryTouched.contains($0) }).sorted(),
                     "checklistInputs": checklistInputs,
-                    "checklistAppend": taskRecoveryChecklistTouched ? taskChecklistAppendInput : "",
+                    "checklistAppend": taskRecoveryChecklistTouched
+                        ? ChecklistAppendQueue.savedText(queue: taskChecklistAppendQueue, typed: taskChecklistAppendInput) : "",
                     "relativeAmount": scheduleOwned ? taskRelativeAmountInput : "",
                     "relativeUnit": scheduleOwned ? taskRelativeUnitInput : "",
                     "relativeOwned": scheduleOwned && taskRelativeInputOwned,
@@ -7356,7 +7359,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if changed.contains("timeEstimate") { self.resetTaskEstimateInput() }
                 if operation == "breakdown" {
                     self.taskChecklist = checklist; self.taskChecklistField = field
-                    self.taskChecklistInputs = [:]; self.taskChecklistAppendInput = ""
+                    self.taskChecklistInputs = [:]; self.taskChecklistAppendInput = ""; self.taskChecklistAppendQueue = .init()
                 }
                 self.taskRecoveryHydrating = false
                 self.taskRecoveryOwn(Array(changed), checklist: checklistChanged)
@@ -7378,7 +7381,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             || taskChecklistInputs.contains { entry in
                 entry.key < taskChecklist.count && entry.value != taskChecklist[entry.key].text("title")
             }
-            || !taskChecklistAppendInput.isEmpty
+            || !taskChecklistAppendInput.isEmpty || !taskChecklistAppendQueue.isEmpty
             || taskSchedulePending || taskEstimatePending || taskTimeSpentPending
             || !taskDraftValuesEqual(taskDraft["timeSpentMinutes"], taskOriginalDraft["timeSpentMinutes"])
             || taskTokenFields.contains { taskTokenResolvedInputs[$0] != taskTokenInputs[$0] })
@@ -20102,8 +20105,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let foreground: Int
         let request: String
         let id: String
+        var queuedTitle: String?
     }
     private var inlineChecklistPending: InlineChecklistOwner?
+    private(set) var inlineChecklistQueues: [String: ChecklistAppendQueue] = [:]
+    @ObservationIgnored private var inlineChecklistSending = false
 
     var taskCardPresentationContext: String {
         String(taskCardPresentationGeneration) + ":" + taskCardListContext(selectedSurface)
@@ -20243,7 +20249,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     @discardableResult func submitInlineChecklist(_ displayed: CoreObject, view: CoreObject,
-                                                  itemID: String? = nil, completed: Bool = false, title: String? = nil) async -> Bool {
+                                                  itemID: String, completed: Bool) async -> Bool {
         guard let currentHost = host, inlineChecklistEnabled(displayed, writing: true), !view.flag("readOnly"),
               view.text("id").utf8.elementsEqual(displayed.text("id").utf8),
               view.text("taskRevision").utf8.elementsEqual(displayed.text("taskRevision").utf8) else { return false }
@@ -20254,12 +20260,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         do {
             var request: CoreObject = ["id": displayed.text("id"), "taskRevision": view.text("taskRevision"),
                                        "requestId": UUID().uuidString.lowercased()]
-            if let itemID {
-                guard view.objects("checklistBase").filter({ $0.text("id").utf8.elementsEqual(itemID.utf8) }).count == 1 else { return false }
-                request["action"] = "setCompleted"; request["itemId"] = itemID; request["isCompleted"] = completed
-            } else if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                request["action"] = "append"; request["title"] = title
-            } else { return false }
+            guard view.objects("checklistBase").filter({ $0.text("id").utf8.elementsEqual(itemID.utf8) }).count == 1 else { return false }
+            request["action"] = "setCompleted"; request["itemId"] = itemID; request["isCompleted"] = completed
             let owner = InlineChecklistOwner(host: currentHost, context: context, foreground: foreground,
                                              request: try json(request), id: displayed.text("id"))
             inlineChecklistPending = owner
@@ -20286,6 +20288,66 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             return true
         } catch { self.error = self.userMessage(error); return false }
+    }
+
+    func queueInlineChecklistItem(_ title: String, taskID: String) {
+        guard inlineChecklistQueues[taskID, default: .init()].submit(title) else { return }
+        Task { await sendInlineChecklistItems() }
+    }
+
+    func inlineChecklistField(_ typed: String, taskID: String) -> String {
+        guard var queue = inlineChecklistQueues[taskID] else { return typed }
+        let text = queue.field(showing: typed)
+        inlineChecklistQueues[taskID] = queue.isEmpty ? nil : queue
+        return text
+    }
+
+    private func refuseInlineChecklistItem(_ owner: InlineChecklistOwner) {
+        if let title = owner.queuedTitle { inlineChecklistQueues[owner.id, default: .init()].refuse(title) }
+    }
+
+    private func sendInlineChecklistItems() async {
+        guard !inlineChecklistSending else { return }
+        inlineChecklistSending = true
+        defer { inlineChecklistSending = false }
+        while let id = inlineChecklistQueues.first(where: { !$0.value.waiting.isEmpty })?.key {
+            guard let currentHost = host, ready, workspaceAdmissionsOpen, !busy, !retryNeeded, inlineChecklistPending == nil,
+                  !settingsSyncRestartRequired, !appLockRecoveryPending, !appLockConcealed, !appLockAuthenticating else { return }
+            if taskPresented, !taskRestsBesideList, heldForOpenTask(reopeningFirst: true, { await $0.sendInlineChecklistItems() }) { return }
+            let notesSaved = selectedSurface == .project ? await flushProjectNotesEdit() : true
+            guard host === currentHost, !busy, let title = inlineChecklistQueues[id]?.take() else { return }
+            guard notesSaved else { inlineChecklistQueues[id]?.refuse(title); return }
+            if inlineChecklistQueues[id]?.isEmpty == true { inlineChecklistQueues[id] = nil }
+            await sendInlineChecklistItem(title, taskID: id, host: currentHost)
+        }
+    }
+
+    private func sendInlineChecklistItem(_ title: String, taskID: String, host currentHost: CoreHost) async {
+        var owner = InlineChecklistOwner(host: currentHost, context: taskCardPresentationContext, foreground: foregroundSyncGeneration,
+                                         request: "", id: taskID, queuedTitle: title)
+        busy = true; error = nil
+        defer { if host === currentHost { finishOperation() } }
+        var dispatched = false
+        do {
+            let view = try await query("taskView", [try json(["id": taskID, "offset": 0, "limit": 1])])
+            guard view.text("id").utf8.elementsEqual(taskID.utf8), !view.text("taskRevision").isEmpty else { throw CocoaError(.coderReadCorrupt) }
+            owner = InlineChecklistOwner(host: currentHost, context: owner.context, foreground: owner.foreground,
+                request: try json(["id": taskID, "taskRevision": view.text("taskRevision"), "requestId": UUID().uuidString.lowercased(),
+                                   "action": "append", "title": title]), id: taskID, queuedTitle: title)
+            inlineChecklistPending = owner
+            dispatched = true
+            try await acknowledgeInlineChecklist(try await query("inlineChecklistWrite", [owner.request]), owner: owner)
+        } catch {
+            guard host === currentHost, !dispatched || inlineChecklistPending?.request == owner.request else { return }
+            guard !dispatched || isDefiniteRejection(error) else {
+                retryNeeded = true; self.error = self.userMessage(error)
+                return
+            }
+            inlineChecklistPending = nil; retryNeeded = false
+            refuseInlineChecklistItem(owner)
+            if inlineChecklistWarm(owner) { try? await readSelectedSurface() }
+            self.error = visibleWriteFailure(error, undispatched: !dispatched)
+        }
     }
 
     private func inlineChecklistWarm(_ owner: InlineChecklistOwner) -> Bool {
@@ -20327,6 +20389,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard host === owner.host else { return }
             if isDefiniteRejection(error) {
                 inlineChecklistPending = nil; retryNeeded = false
+                refuseInlineChecklistItem(owner)
                 if inlineChecklistWarm(owner) { try? await readSelectedSurface() }
             }
             self.error = self.userMessage(error); retryNeeded = inlineChecklistPending != nil
@@ -41953,7 +42016,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskLinkSheetError = nil
             taskChecklistField = checklistResult.object("field")
             taskChecklistInputs = taskRecoveryChecklistTouched ? restoredInputs : [:]
-            taskChecklistAppendInput = taskRecoveryChecklistTouched ? raw.text("checklistAppend") : ""
+            let restoredAppends = ChecklistAppendQueue.restore(savedText: taskRecoveryChecklistTouched ? raw.text("checklistAppend") : "")
+            taskChecklistAppendQueue = restoredAppends.queue
+            taskChecklistAppendInput = restoredAppends.typed
             taskTitleDraft = taskRecoveryTouched.contains("title") ? raw.text("title") : finalEditor.object("draft").text("title")
             taskNoteDraft = taskRecoveryTouched.contains("description") ? raw.text("note") : finalEditor.object("draft").text("description")
             taskLocationDraft = taskRecoveryTouched.contains("location") ? raw.text("location") : finalEditor.object("draft").text("location")
@@ -42091,6 +42156,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskChecklistField = [:]
         taskChecklistInputs = [:]
         taskChecklistAppendInput = ""
+        taskChecklistAppendQueue = .init()
         taskChecklistFocusIndex = nil
         taskChecklistWriteKind = nil
         taskChecklistWriteRequest = nil
@@ -42142,6 +42208,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     checkpointTaskDraft()
                 }
             }
+            if append {
+                taskChecklistAppendQueue.sendRefusedAgain()
+                while try await sendTaskChecklistAppend(id: id, session: session) {}
+            }
             if append, !taskChecklistAppendInput.isEmpty {
                 let title = taskChecklistAppendInput
                 _ = try await applyTaskChecklistEdit(["kind": "append", "title": title], id: id, session: session)
@@ -42150,9 +42220,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     checkpointTaskDraft()
                 }
             }
-            if taskChecklistInputs.isEmpty && (!append || taskChecklistAppendInput.isEmpty) { return }
+            if taskChecklistInputs.isEmpty && (!append || (taskChecklistAppendInput.isEmpty && taskChecklistAppendQueue.isEmpty)) { return }
         }
         throw CocoaError(.coderReadCorrupt)
+    }
+
+    private func sendTaskChecklistAppend(id: String, session: Int) async throws -> Bool {
+        guard let title = taskChecklistAppendQueue.take() else { return false }
+        do { _ = try await applyTaskChecklistEdit(["kind": "append", "title": title], id: id, session: session) }
+        catch {
+            if taskPresented, viewedTaskID == id, taskChecklistSession == session {
+                taskChecklistAppendQueue.refuse(title)
+                taskChecklistAppendInput = taskChecklistAppendQueue.field(showing: taskChecklistAppendInput)
+            }
+            throw error
+        }
+        checkpointTaskDraft()
+        return true
     }
 
     func editTaskChecklist(_ edit: CoreObject, refreshPreview: Bool = false) async {
@@ -42165,15 +42249,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         taskError = nil
         defer { finishOperation() }
         do {
-            try await flushTaskChecklistInputs(id: id, session: session, append: edit.text("kind") != "append")
-            _ = try await applyTaskChecklistEdit(edit, id: id, session: session)
-            if edit.text("kind") == "append", taskChecklistAppendInput == edit.text("title") {
-                taskChecklistAppendInput = ""
-                checkpointTaskDraft()
-            }
+            let sendsQueue = edit.text("kind") == "appendQueued"
+            try await flushTaskChecklistInputs(id: id, session: session, append: !sendsQueue)
+            if sendsQueue { while try await sendTaskChecklistAppend(id: id, session: session) {} }
+            else { _ = try await applyTaskChecklistEdit(edit, id: id, session: session) }
             if refreshPreview { Task { await readTaskView() } }
         } catch {
             if taskPresented, viewedTaskID == id, taskChecklistSession == session {
+                while let title = taskChecklistAppendQueue.take() { taskChecklistAppendQueue.refuse(title) }
+                taskChecklistAppendInput = taskChecklistAppendQueue.field(showing: taskChecklistAppendInput)
                 taskError = self.userMessage(error)
             }
         }
@@ -42186,10 +42270,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if let blank { taskChecklistFocusIndex = blank } else { await editTaskChecklist(["kind": "add"]) }
     }
 
-    func appendTaskChecklist() async {
-        let title = taskChecklistAppendInput
-        guard !title.isEmpty else { return }
-        await editTaskChecklist(["kind": "append", "title": title], refreshPreview: true)
+    func queueTaskChecklistAppend() -> Bool {
+        guard !taskRecoverySaving, taskChecklistAppendQueue.submit(taskChecklistAppendInput) else { return false }
+        taskChecklistAppendInput = taskChecklistAppendQueue.field(showing: "")
+        taskRecoveryOwn(checklist: true)
+        return true
+    }
+
+    func sendTaskChecklistAppends() async {
+        guard !taskChecklistAppendQueue.waiting.isEmpty else { return }
+        await editTaskChecklist(["kind": "appendQueued"], refreshPreview: true)
     }
 
     private func validTaskChecklistResetResult(_ result: CoreObject, id: String) -> Bool {
@@ -43028,7 +43118,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     var taskChecklistDirty: Bool {
-        !taskDraftValuesEqual(taskChecklist, taskOriginalChecklist) || !taskChecklistAppendInput.isEmpty
+        !taskDraftValuesEqual(taskChecklist, taskOriginalChecklist) || !taskChecklistAppendInput.isEmpty || !taskChecklistAppendQueue.isEmpty
             || taskChecklistInputs.contains { entry in
                 entry.key < taskChecklist.count && entry.value != taskChecklist[entry.key].text("title")
             }
@@ -44670,6 +44760,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         taskScheduleSession = scheduleSession
                         taskChecklistInputs = [:]
                         taskChecklistAppendInput = ""
+                        taskChecklistAppendQueue = .init()
                     }
                     taskEditor = editor
                     taskLoadedDraft = loadedDraft
@@ -44696,7 +44787,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         guard ownedGuard?() != false else { return }
                     }
                     if taskChecklistLoaded, !replaces {
-                        try await flushTaskChecklistInputs(id: id, session: session)
+                        try await flushTaskChecklistInputs(id: id, session: session, append: false)
                         guard ownedGuard?() != false else { return }
                     }
                 }
@@ -44775,13 +44866,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 guard ownedGuard?() != false, taskPresented, viewedTaskID == id, taskChecklistSession == session else { return }
                 let draftChanged = (try json(draft)) != (try json(taskDraft))
                 if !readOnly && (taskSchedulePending || draftChanged || !taskDraftValuesEqual(checklist, taskChecklist)
-                    || !taskChecklistInputs.isEmpty || !taskChecklistAppendInput.isEmpty
+                    || !taskChecklistInputs.isEmpty
                     || !taskDraftValuesEqual(attachments, taskAttachments)) {
 
 
                     try await resolveTaskEditorInputs()
                     guard ownedGuard?() != false else { return }
-                    try await flushTaskChecklistInputs(id: id, session: session)
+                    try await flushTaskChecklistInputs(id: id, session: session, append: false)
                     guard ownedGuard?() != false else { return }
                     continue
                 }
@@ -51342,6 +51433,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = false
         if taskPresented, taskViewReadOwedSession == taskRecoverySession, !retryNeeded { readOwedTaskView() }
         if reviewProjectTaskEditor != nil { Task { await resumeReviewProjectTaskEditor() } }
+        if !taskChecklistAppendQueue.waiting.isEmpty { Task { await sendTaskChecklistAppends() } }
+        if !inlineChecklistQueues.isEmpty { Task { await sendInlineChecklistItems() } }
         if processInboxEditorReturn?.pending == true, openTaskYields, !retryNeeded, processInboxReadError == nil {
             Task { await resumeProcessInboxTaskEditor() }
         }

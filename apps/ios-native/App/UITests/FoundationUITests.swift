@@ -41713,6 +41713,49 @@ extension FoundationUITests {
         XCTAssertEqual(notes().value as? String, "Notes typed before leaving")
     }
 
+    func testChecklistItemsTypedWithoutWaitingAreAllAddedInTheRow() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "inline-fast"
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Inline fast", status: "waiting",
+            ["checklist": [["id": "check-fast", "title": "First step", "isCompleted": false]]])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+        XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+        boardTap(app, "task-inline-checklist-" + taskID)
+        let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+        boardEnabled(input); input.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        input.typeText("Passport\nCharger\nTickets\n")
+        for title in ["Passport", "Charger", "Tickets"] {
+            boardEnabled(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label == %@",
+                "task-inline-checklist-toggle-" + taskID + "-", title)).firstMatch, timeout: 30)
+        }
+        let left = input.value as? String ?? ""
+        XCTAssertTrue(left.isEmpty || left == input.placeholderValue, "+ Add Item is empty after the last Return, not \(left.debugDescription)")
+    }
+
+    func testChecklistItemsTypedWithoutWaitingAreAllAddedInTheEditor() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "editor-fast"
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Editor fast", status: "next",
+            ["checklist": [["id": "check-fast", "title": "First step", "isCompleted": false]]])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=" + taskID)!)
+        boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        let append = editorTextInput(app, "task-view-checklist-append")
+        revealPagedElement(app, append, in: app.scrollViews["task-editor-scroll"])
+        boardEnabled(append); append.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        append.typeText("Passport\nCharger\nTickets\n")
+        for (index, title) in ["First step", "Passport", "Charger", "Tickets"].enumerated() {
+            let item = app.buttons["task-view-checklist-toggle-\(index)"]
+            boardEnabled(item, timeout: 30)
+            XCTAssertEqual(item.label, title)
+        }
+    }
+
     func testProcessInboxEditorQuickReviewReturn() throws {
         let app = try processEditorApp("QUICK_REVIEW", largest: true); defer { app.terminate() }
         processEditorCapture(app, ["Quick review original", "Quick review remainder"])
