@@ -702,6 +702,16 @@ mod tests {
         }
     }
     #[test]
+    fn mcp_pdf_requires_edit_access() {
+        let input = json!({"id":"a","expectedVersion":format!("sha256-{}", "0".repeat(64)),
+            "fileName":"note.pdf","base64":"JVBERi0xLjQK"});
+        let op =
+            crate::mcp_tools::operation("mindwtr_attach_pdf", input.as_object().unwrap()).unwrap();
+        assert_eq!(permissions(false).denied_category(&op), Some("edit"));
+        assert_eq!(permissions(true).denied_category(&op), None);
+    }
+
+    #[test]
     fn lifecycle_tools_have_strict_schemas_and_conditional_operation_mapping() {
         let map = |name: &str, input: Value| {
             crate::mcp_tools::operation(name, input.as_object().unwrap())
@@ -969,7 +979,7 @@ mod tests {
                 .as_array()
                 .unwrap()
                 .len(),
-            18
+            19
         );
         assert_eq!(
             call("tools/list", json!({"cursor":"bogus"}), false).body["error"]["code"],
