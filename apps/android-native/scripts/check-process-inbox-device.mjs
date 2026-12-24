@@ -281,16 +281,35 @@ try {
         await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), onInbox, 'the Inbox after Discard');
         check(storedTask(guided.taskId).rev === before.rev, '(h) Discard leaves without a write');
 
-        await reopened(`${guided.title}1122`);
+        const { picked } = core('guided', ['actionable', 'no', 'delegate']);
+        const who = (current) => withDescription(current, en['process.delegateWhoLabel']) ? current.filter((node) => node.class === 'android.widget.EditText')[1] : undefined;
+        nodes = await reopened(`${guided.title}1122`);
+        for (const [at, label] of picked.entries()) nodes = await tapExpecting(withDescription(nodes, label) ?? fail(`no "${label}"`),
+            (current) => Boolean(at + 1 < picked.length ? withDescription(current, picked[at + 1]) : who(current)), `the step after "${label}"`);
+        await device.focusAtEnd(who(nodes));
+        requireAppFront();
+        sh('input text Sam');
+        await hideKeyboard();
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question about the delegate name');
+        nodes = await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'), (current) => who(current)?.text === 'Sam', 'the name after Cancel');
+        check(true, '(h) Close asks before a typed delegate name is lost, and Cancel keeps it');
+        await typeInto('process-title', '0');
+        await hideKeyboard();
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question again');
+        await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), onInbox, 'the Inbox after Discard');
+        await wrote(before, (task) => task.title === `${guided.title}11220`, '(h) Discard of the delegate name still saves the typed title');
+
+        await reopened(`${guided.title}11220`);
+        before = storedTask(guided.taskId);
         await typeInto('process-title', '33');
         await hideKeyboard();
         setProp('fail_commit', '1');
         await tapExpecting(await close(), (current) => inProcess(current) && failure(current), 'the injected failure');
         setProp('fail_commit', '');
         nodes = await screen();
-        check(itemTitle(nodes) === `${guided.title}112233`, '(h) a failed save keeps Process Inbox open with the typed text');
+        check(itemTitle(nodes) === `${guided.title}1122033`, '(h) a failed save keeps Process Inbox open with the typed text');
         await tapExpecting(tagged(nodes, 'owed-retry') ?? fail('no Try again'), onInbox, 'the Inbox after Try again');
-        await wrote(before, (task) => task.title === `${guided.title}112233`, '(h) Try again saves the typed title and closes');
+        await wrote(before, (task) => task.title === `${guided.title}1122033`, '(h) Try again saves the typed title and closes');
 
         guided = core('guided');
         nodes = await reopened(guided.title);

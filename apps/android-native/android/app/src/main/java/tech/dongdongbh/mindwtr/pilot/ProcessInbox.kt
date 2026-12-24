@@ -121,6 +121,8 @@ data class InboxProcessing(
     val hidden: Boolean = false,
     val leaveRefused: Boolean = false,
     val asking: Boolean = false,
+    val discarding: Boolean = false,
+    val openedAction: String = "",
     val refused: Map<String, RefusedText> = emptyMap(),
 ) {
     val taskId: String get() = view.getString("taskId")
@@ -132,6 +134,18 @@ data class InboxProcessing(
         val title = draft.typedText("title")
         return (title.isNotEmpty() && title != opened.typedText("title")) || draft.typedText("description") != opened.typedText("description")
     }
+
+    val losesText: Boolean get() {
+        val draft = view.getJSONObject("draft")
+        val actions = draft.optJSONArray("extraActions") ?: JSONArray()
+        return refused.isNotEmpty() || draft.typedText("delegateWho").isNotEmpty()
+            || (0 until actions.length()).any { actions.getString(it).isNotBlank() }
+            || (converting && draft.typedText("nextAction") != openedAction.trim())
+    }
+
+    val savesOnLeaving: Boolean get() = !leaveRefused && "title" !in refused && "description" !in refused
+
+    private val converting: Boolean get() = view.optJSONObject("draft")?.optBoolean("convertToProject") == true
 
     val refusal: String? get() = refused.values.firstOrNull()?.message
     val asksToLeave: Boolean get() = leaveRefused || refused.isNotEmpty()
@@ -150,12 +164,16 @@ data class InboxProcessing(
     fun answered(leaving: Boolean, reply: JSONObject): InboxProcessing? {
         val refused = leaving && !reply.isNull("notice")
         if (leaving && !refused) return null
-        return reply.optJSONObject("view")?.let { copy(view = it, pending = null, leaveRefused = refused) }
+        return reply.optJSONObject("view")?.let {
+            val sameSplit = converting && it.optString("taskId") == taskId
+            copy(view = it, pending = null, leaveRefused = refused,
+                openedAction = if (sameSplit) openedAction else it.optJSONObject("draft")?.text("nextAction").orEmpty())
+        }
     }
 
     fun state(): JSONObject = JSONObject().put("sessionId", sessionId).put("view", view).put("hidden", hidden).put("pending", pending?.let {
         JSONObject().put("kind", it.kind).put("id", it.id).put("title", it.title).put("patch", JSONObject(it.patch))
-    } ?: JSONObject.NULL).put("edits", JSONArray(edits))
+    } ?: JSONObject.NULL).put("edits", JSONArray(edits)).put("openedAction", openedAction)
         .put("refused", JSONObject(refused.mapValues { (_, it) -> JSONObject().put("text", it.text).put("message", it.message) }))
 
 
@@ -177,7 +195,7 @@ data class InboxProcessing(
                 val patch = action.getJSONObject("patch")
                 FailedAction(action.getString("kind"), action.getString("id"), action.getString("title"),
                     patch = patch.keys().asSequence().associateWith<String, String?> { patch.getString(it) })
-            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits"), refused = saved.optJSONObject("refused")?.let { refused ->
+            }, hidden = saved.optBoolean("hidden"), edits = saved.items("edits"), openedAction = saved.optString("openedAction"), refused = saved.optJSONObject("refused")?.let { refused ->
                 refused.keys().asSequence().associateWith { field -> refused.getJSONObject(field).let { RefusedText(it.getString("text"), it.getString("message")) } }
             }.orEmpty()).also { flow ->
                 require(flow.taskId.isNotEmpty() && flow.step.isNotEmpty() && flow.view.optJSONObject("draft") != null) { "The stored Process Inbox item is not complete" }
@@ -273,7 +291,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     if (flow.asking) {
         ThemedAlert(t("taskEdit.discardChanges"), t("taskEdit.discardChangesDesc"), listOf(
             AlertButton(t("common.cancel"), "cancel", model::stayInProcessing),
-            AlertButton(t("common.discard"), "destructive") { finishLeaving() },
+            AlertButton(t("common.discard"), "destructive") { discardAndLeave() },
         ), onDismiss = model::stayInProcessing)
     }
     pickDate?.let { field ->

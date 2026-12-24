@@ -1,5 +1,6 @@
 package tech.dongdongbh.mindwtr.pilot
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,5 +43,39 @@ class ProcessInboxLeaveTest {
         val action = FailedAction("inboxSkip", "r1", LEAVE_INBOX, patch = mapOf("sessionId" to "s"))
         assertEquals(true, InboxProcessing.restore(JSONObject(flow().copy(pending = action).state().toString())).pending?.leavesInbox)
         assertFalse(action.copy(title = "").leavesInbox)
+    }
+
+    private fun step(vararg fields: Pair<String, Any>) = JSONObject().put("taskId", "a").put("step", "file").put("draft",
+        JSONObject().put("title", "Call Bob").put("description", "Old note").put("nextAction", "").put("delegateWho", "").put("extraActions", JSONArray())
+            .also { draft -> fields.forEach { (name, value) -> draft.put(name, value) } })
+    private fun opens(view: JSONObject, from: InboxProcessing = InboxProcessing("s", step())) =
+        from.answered(leaving = false, JSONObject().put("view", view).put("notice", JSONObject.NULL))!!
+
+    @Test fun leavingAsksBeforeAnExtraActionOrADelegateNameIsLost() {
+        assertFalse(InboxProcessing("s", step()).losesText)
+        assertFalse("an empty row holds no text", InboxProcessing("s", step("extraActions" to JSONArray(listOf("", " ")))).losesText)
+        assertTrue(InboxProcessing("s", step("delegateWho" to "Sam")).losesText)
+        assertTrue(InboxProcessing("s", step("extraActions" to JSONArray(listOf("", "Book a room")))).losesText)
+    }
+
+    @Test fun theNextActionThatTheAppFilledInIsNotTypedText() {
+        val split = opens(step("convertToProject" to true, "nextAction" to "Call Bob"))
+        assertFalse(split.losesText)
+        val typed = split.copy(view = step("convertToProject" to true, "nextAction" to "Find the number"))
+        assertTrue(typed.losesText)
+        assertTrue("a refused Create project changes nothing", opens(typed.view, typed).losesText)
+        assertTrue("after a restart", InboxProcessing.restore(JSONObject(typed.state().toString())).losesText)
+        assertFalse(InboxProcessing.restore(JSONObject(split.state().toString())).losesText)
+        assertFalse("a cancelled split has no next action", split.copy(view = step()).losesText)
+        assertFalse("the next item", opens(step("convertToProject" to true, "nextAction" to "Pay rent").put("taskId", "b"), typed).losesText)
+    }
+
+    @Test fun discardStillSavesTheTitleAndNoteUnlessTheyWereRefused() {
+        val long = RefusedText("Long", "too long")
+        val other = InboxProcessing("s", step(), refused = mapOf("nextAction" to long))
+        assertTrue(other.losesText)
+        assertTrue(other.savesOnLeaving)
+        assertFalse(other.copy(refused = mapOf("description" to long)).savesOnLeaving)
+        assertFalse(other.copy(leaveRefused = true).savesOnLeaving)
     }
 }
