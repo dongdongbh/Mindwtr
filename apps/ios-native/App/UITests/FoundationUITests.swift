@@ -8630,10 +8630,15 @@ final class FoundationUITests: XCTestCase {
         }
         boardEnabled(title)
         XCTAssertEqual(title.value as? String, first)
-        for id in ["capture-open", "inbox-process-primary", "tab-menu"] {
-            XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled)
-            XCTAssertFalse(app.buttons[id].isHittable)
+        func assertCovered(_ ids: [String]) {
+            for id in ids {
+                XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled, id)
+                XCTAssertFalse(app.buttons[id].isHittable, id)
+            }
+            XCTAssertFalse(app.buttons["capture-open"].exists && app.buttons["capture-open"].isEnabled)
+            XCTAssertEqual(app.buttons["tab-menu"].isHittable, boardOnPad, "Only the window navigation of an iPad stays usable beside Process Inbox")
         }
+        assertCovered(["inbox-process-primary"])
         processText("process-inbox-title", "Process edited final")
         processTap("process-inbox-notes-toggle")
         processText("process-inbox-notes", "Saved notes final")
@@ -8686,10 +8691,7 @@ final class FoundationUITests: XCTestCase {
             revealPagedElement(app, entry, in: app.scrollViews["review-guide-content-inbox"])
             boardTap(app, entry.identifier)
             boardEnabled(app.buttons["process-inbox-close"])
-            for id in ["review-guide-close", "review-guide-next", "tab-menu"] {
-                XCTAssertFalse(app.buttons[id].exists && app.buttons[id].isEnabled)
-                XCTAssertFalse(app.buttons[id].isHittable)
-            }
+            assertCovered(["review-guide-close", "review-guide-next"])
             boardTap(app, "process-inbox-close")
             boardEnabled(app.buttons["review-guide-close"])
             XCTAssertEqual(app.staticTexts["review-guide-step"].label, step)
