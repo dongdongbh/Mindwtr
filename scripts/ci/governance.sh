@@ -30,6 +30,7 @@ run() {
 
 main() {
   cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+  run "Bun version check" bun -- bash scripts/ci/check-bun-version.sh
   run "Locale parity check" bun -- bun run i18n:check
   run "Ubuntu APT preparation regression tests" python3 -- python3 scripts/ci/prepare-ubuntu-apt.test.py
   run "Apple output cleanup regression tests" python3 -- python3 -m unittest discover -s scripts/ci -p test_cleanup_apple_outputs.py

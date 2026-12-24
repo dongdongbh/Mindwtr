@@ -5,6 +5,7 @@ import { parse } from "yaml";
 
 
 const GOVERNANCE_COMMANDS = [
+  "bash scripts/ci/check-bun-version.sh",
   "bun run i18n:check",
   "python3 scripts/ci/prepare-ubuntu-apt.test.py",
   "python3 -m unittest discover -s scripts/ci -p test_cleanup_apple_outputs.py",
