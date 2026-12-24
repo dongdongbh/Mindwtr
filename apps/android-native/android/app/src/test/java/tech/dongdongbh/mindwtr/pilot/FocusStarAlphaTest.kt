@@ -5,9 +5,9 @@ import org.junit.Test
 
 
 class FocusStarAlphaTest {
-    @Test fun anUnfocusedStarIsAsFaintAsRnsLucideStar() {
-        assertEquals(0.216f, focusStarAlpha(focused = false, disabled = false), 0.001f)
-        assertEquals(0.027f, focusStarAlpha(focused = false, disabled = true), 0.001f)
+    @Test fun anUnfocusedStarIsReadableAndADisabledOneIsFainter() {
+        assertEquals(0.6f, focusStarAlpha(focused = false, disabled = false), 0f)
+        assertEquals(0.3f, focusStarAlpha(focused = false, disabled = true), 0f)
         assertEquals(1f, focusStarAlpha(focused = true, disabled = false), 0f)
     }
 }

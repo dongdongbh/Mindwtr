@@ -392,7 +392,7 @@ fun FocusStar(focused: Boolean, disabled: Boolean, size: Int, modifier: Modifier
     }
 }
 
-internal fun focusStarAlpha(focused: Boolean, disabled: Boolean): Float = rnLucideStyleAlpha(if (focused) 1f else if (disabled) 0.3f else 0.6f)
+internal fun focusStarAlpha(focused: Boolean, disabled: Boolean): Float = if (focused) 1f else if (disabled) 0.3f else 0.6f
 
 internal fun rnLucideStyleAlpha(opacity: Float): Float = opacity * opacity * opacity
 
