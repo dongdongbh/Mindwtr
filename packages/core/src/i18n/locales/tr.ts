@@ -86,6 +86,9 @@ export const trOverrides: Record<string, string> = {
     "timeline.reorderProject": "Projeyi yeniden sırala",
     "timeline.reorderConflict": "Sıralama başka bir yerde değişti. Tekrar deneyin.",
     "timeline.reorderFailed": "Yeni sıralama kaydedilemedi. Tekrar deneyin.",
+    "timeline.toggleProjectTasks": "Görevleri göster",
+    "timeline.expandAll": "Tümünü genişlet",
+    "timeline.showUnscheduled": "Planlanmamışları göster",
     "timeline.reorderInstructions": "Satırı seçmek için Boşluk, grubu içinde taşımak için Yukarı veya Aşağı, bırakmak için Boşluk ya da iptal etmek için Escape tuşuna basın.",
     "task.addToChecklist": "Kontrol listesine ekle…",
     "task.addChecklistItem": "Kontrol listesi öğesi ekle…",
@@ -117,6 +120,8 @@ export const trOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Önizleme',
     'settings.gtdMobile.taskOpenEdit': 'Düzenle',
     'common.retry': "Tekrar dene",
+    'common.restart': "Yeniden başlat",
+    'common.appStopped': "Mindwtr yanıt vermiyor. Çalışmaya devam etmek için Mindwtr uygulamasını yeniden başlatın.",
 
     'viewSections.noSection': "Bölüm yok",
     'viewSections.add': "Yeni bölüm…",

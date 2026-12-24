@@ -139,6 +139,9 @@ export const nlOverrides: Record<string, string> = {
     "timeline.reorderProject": "Project opnieuw ordenen",
     "timeline.reorderConflict": "De volgorde is elders gewijzigd. Probeer opnieuw.",
     "timeline.reorderFailed": "De nieuwe volgorde kon niet worden opgeslagen. Probeer opnieuw.",
+    "timeline.toggleProjectTasks": "Taken tonen",
+    "timeline.expandAll": "Alles uitklappen",
+    "timeline.showUnscheduled": "Ongeplande tonen",
     "timeline.reorderInstructions": "Druk op Spatie om een rij op te pakken, Omhoog of Omlaag om deze binnen de groep te verplaatsen, Spatie om neer te zetten of Escape om te annuleren.",
     'settings.aiEffortMinimalSaved': 'Opgeslagen: Minimaal',
     "task.addToChecklist": "Toevoegen aan checklist…",
@@ -182,6 +185,8 @@ export const nlOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Voorbeeld',
     'settings.gtdMobile.taskOpenEdit': 'Bewerken',
     'common.retry': "Opnieuw proberen",
+    'common.restart': "Opnieuw starten",
+    'common.appStopped': "Mindwtr reageert niet meer. Start Mindwtr opnieuw om verder te werken.",
 
     'viewSections.noSection': "Geen sectie",
     'viewSections.add': "Nieuwe sectie…",

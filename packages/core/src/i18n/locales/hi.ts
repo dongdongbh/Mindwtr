@@ -81,6 +81,9 @@ export const hiOverrides: Record<string, string> = {
     "timeline.reorderProject": "प्रोजेक्ट का क्रम बदलें",
     "timeline.reorderConflict": "क्रम कहीं और बदल गया है। फिर से कोशिश करें।",
     "timeline.reorderFailed": "नया क्रम सहेजा नहीं जा सका। फिर से कोशिश करें।",
+    "timeline.toggleProjectTasks": "कार्य दिखाएँ",
+    "timeline.expandAll": "सभी विस्तृत करें",
+    "timeline.showUnscheduled": "बिना समय वाली परियोजनाएँ दिखाएँ",
     "timeline.reorderInstructions": "पंक्ति चुनने के लिए स्पेस, समूह में ले जाने के लिए ऊपर या नीचे, छोड़ने के लिए स्पेस या रद्द करने के लिए एस्केप दबाएँ।",
     "task.addToChecklist": "जांच सूची में जोड़ें…",
     "task.addChecklistItem": "जांच सूची आइटम जोड़ें…",
@@ -112,6 +115,8 @@ export const hiOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'पूर्वावलोकन',
     'settings.gtdMobile.taskOpenEdit': 'संपादित करें',
     'common.retry': "फिर से कोशिश करें",
+    'common.restart': "पुनः प्रारंभ करें",
+    'common.appStopped': "Mindwtr ने प्रतिक्रिया देना बंद कर दिया। काम जारी रखने के लिए Mindwtr को पुनः प्रारंभ करें।",
 
     'viewSections.noSection': "कोई अनुभाग नहीं",
     'viewSections.add': "नया अनुभाग…",

@@ -70,6 +70,9 @@ export const csOverrides: Record<string, string> = {
     "timeline.reorderProject": "Změnit pořadí projektu",
     "timeline.reorderConflict": "Pořadí se změnilo jinde. Zkuste to znovu.",
     "timeline.reorderFailed": "Nové pořadí nelze uložit. Zkuste to znovu.",
+    "timeline.toggleProjectTasks": "Zobrazit úkoly",
+    "timeline.expandAll": "Rozbalit vše",
+    "timeline.showUnscheduled": "Zobrazit nenaplánované",
     "timeline.reorderInstructions": "Stiskněte mezerník pro výběr řádku, šipku nahoru nebo dolů pro přesun ve skupině, mezerník pro umístění nebo Escape pro zrušení.",
     "task.addToChecklist": "Přidat do kontrolního seznamu…",
     "task.addChecklistItem": "Přidat položku kontrolního seznamu…",
@@ -101,6 +104,8 @@ export const csOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Náhled',
     'settings.gtdMobile.taskOpenEdit': 'Upravit',
     'common.retry': "Zkusit znovu",
+    'common.restart': "Restartovat",
+    'common.appStopped': "Mindwtr přestal odpovídat. Restartujte Mindwtr, abyste mohli pokračovat v práci.",
 
     'viewSections.noSection': "Bez sekce",
     'viewSections.add': "Nová sekce…",

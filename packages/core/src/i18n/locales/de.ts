@@ -101,6 +101,9 @@ export const deOverrides: Record<string, string> = {
     "timeline.reorderProject": "Projekt neu anordnen",
     "timeline.reorderConflict": "Die Reihenfolge wurde anderswo geändert. Versuche es erneut.",
     "timeline.reorderFailed": "Die neue Reihenfolge konnte nicht gespeichert werden. Versuche es erneut.",
+    "timeline.toggleProjectTasks": "Aufgaben anzeigen",
+    "timeline.expandAll": "Alle ausklappen",
+    "timeline.showUnscheduled": "Ungeplante anzeigen",
     "timeline.reorderInstructions": "Drücke die Leertaste, um eine Zeile aufzunehmen, Auf oder Ab zum Verschieben in ihrer Gruppe, die Leertaste zum Ablegen oder Escape zum Abbrechen.",
     "settings.mcpTitle": "Lokaler MCP-Server (erweitert)",
     "settings.mcpDesc": "Verbinde einen KI-Client auf diesem Computer mit Mindwtr.",
@@ -153,6 +156,8 @@ export const deOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Vorschau',
     'settings.gtdMobile.taskOpenEdit': 'Bearbeiten',
     'common.retry': "Erneut versuchen",
+    'common.restart': "Neu starten",
+    'common.appStopped': "Mindwtr reagiert nicht mehr. Starte Mindwtr neu, um weiterzuarbeiten.",
 
     'viewSections.moveToSection': "In Abschnitt verschieben…",
     'viewSections.moved': "Verschoben nach {section} ({count})",

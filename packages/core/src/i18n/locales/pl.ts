@@ -81,6 +81,9 @@ export const plOverrides: Record<string, string> = {
     "timeline.reorderProject": "Zmień kolejność projektu",
     "timeline.reorderConflict": "Kolejność zmieniła się w innym miejscu. Spróbuj ponownie.",
     "timeline.reorderFailed": "Nie udało się zapisać nowej kolejności. Spróbuj ponownie.",
+    "timeline.toggleProjectTasks": "Pokaż zadania",
+    "timeline.expandAll": "Rozwiń wszystko",
+    "timeline.showUnscheduled": "Pokaż niezaplanowane",
     "timeline.reorderInstructions": "Naciśnij Spację, aby wybrać wiersz, strzałkę w górę lub w dół, aby przesunąć go w grupie, Spację, aby upuścić, lub Escape, aby anulować.",
     "task.addToChecklist": "Dodaj do listy kontrolnej…",
     "task.addChecklistItem": "Dodaj element listy kontrolnej…",
@@ -112,6 +115,8 @@ export const plOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Podgląd',
     'settings.gtdMobile.taskOpenEdit': 'Edycja',
     'common.retry': "Spróbuj ponownie",
+    'common.restart': "Uruchom ponownie",
+    'common.appStopped': "Mindwtr przestał odpowiadać. Uruchom ponownie Mindwtr, aby kontynuować pracę.",
 
     'viewSections.noSection': "Bez sekcji",
     'viewSections.add': "Nowa sekcja…",

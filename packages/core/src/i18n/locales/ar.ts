@@ -89,6 +89,9 @@ export const arOverrides: Record<string, string> = {
     "timeline.reorderProject": "إعادة ترتيب المشروع",
     "timeline.reorderConflict": "تغير الترتيب في مكان آخر. حاول مرة أخرى.",
     "timeline.reorderFailed": "تعذر حفظ الترتيب الجديد. حاول مرة أخرى.",
+    "timeline.toggleProjectTasks": "إظهار المهام",
+    "timeline.expandAll": "توسيع الكل",
+    "timeline.showUnscheduled": "إظهار غير المجدولة",
     "timeline.reorderInstructions": "اضغط المسافة لاختيار صف، ولأعلى أو لأسفل لتحريكه داخل مجموعته، ثم المسافة لإفلاته أو الخروج للإلغاء.",
     "task.addToChecklist": "إضافة إلى قائمة التحقق…",
     "task.addChecklistItem": "إضافة عنصر إلى قائمة التحقق…",
@@ -120,6 +123,8 @@ export const arOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'معاينة',
     'settings.gtdMobile.taskOpenEdit': 'تحرير',
     'common.retry': "حاول مجددًا",
+    'common.restart': "إعادة التشغيل",
+    'common.appStopped': "توقف Mindwtr عن الاستجابة. أعد تشغيل Mindwtr لمتابعة العمل.",
 
     'viewSections.noSection': "بدون قسم",
     'viewSections.add': "قسم جديد…",

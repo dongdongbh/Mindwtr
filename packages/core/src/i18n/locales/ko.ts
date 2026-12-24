@@ -64,6 +64,9 @@ export const koOverrides: Record<string, string> = {
     "timeline.reorderProject": "프로젝트 순서 변경",
     "timeline.reorderConflict": "다른 곳에서 순서가 변경되었습니다. 다시 시도하세요.",
     "timeline.reorderFailed": "새 순서를 저장할 수 없습니다. 다시 시도하세요.",
+    "timeline.toggleProjectTasks": "할 일 표시",
+    "timeline.expandAll": "모두 펼치기",
+    "timeline.showUnscheduled": "일정이 없는 프로젝트 표시",
     "timeline.reorderInstructions": "스페이스로 행을 선택하고 위아래 키로 그룹 안에서 이동한 다음 스페이스로 놓거나 이스케이프로 취소하세요.",
     "task.addToChecklist": "체크리스트에 추가…",
     "task.addChecklistItem": "체크리스트 항목 추가…",
@@ -160,6 +163,8 @@ export const koOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': '미리보기',
     'settings.gtdMobile.taskOpenEdit': '편집',
     'common.retry': "다시 시도",
+    'common.restart': "다시 시작",
+    'common.appStopped': "Mindwtr가 응답하지 않습니다. 계속 작업하려면 Mindwtr를 다시 시작하세요.",
 
     'viewSections.noSection': "섹션 없음",
     'viewSections.add': "새 섹션…",

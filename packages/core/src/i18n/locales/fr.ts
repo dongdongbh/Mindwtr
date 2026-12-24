@@ -122,6 +122,9 @@ export const frOverrides: Record<string, string> = {
     "timeline.reorderProject": "Réorganiser le projet",
     "timeline.reorderConflict": "L’ordre a changé ailleurs. Réessayez.",
     "timeline.reorderFailed": "Impossible d’enregistrer le nouvel ordre. Réessayez.",
+    "timeline.toggleProjectTasks": "Afficher les tâches",
+    "timeline.expandAll": "Tout développer",
+    "timeline.showUnscheduled": "Afficher les projets non planifiés",
     "timeline.reorderInstructions": "Appuyez sur Espace pour saisir une ligne, Haut ou Bas pour la déplacer dans son groupe, Espace pour la déposer ou Échap pour annuler.",
     "settings.mcpTitle": "Serveur MCP local (avancé)",
     "settings.mcpDesc": "Connectez un client IA de cet ordinateur à Mindwtr.",
@@ -174,6 +177,8 @@ export const frOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Aperçu',
     'settings.gtdMobile.taskOpenEdit': 'Modifier',
     'common.retry': "Réessayer",
+    'common.restart': "Redémarrer",
+    'common.appStopped': "Mindwtr ne répond plus. Redémarrez Mindwtr pour continuer à travailler.",
 
     'viewSections.noSection': "Aucune section",
     'viewSections.add': "Nouvelle section…",

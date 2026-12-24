@@ -81,6 +81,9 @@ export const ruOverrides: Record<string, string> = {
     "timeline.reorderProject": "Изменить порядок проектов",
     "timeline.reorderConflict": "Порядок изменён в другом месте. Попробуйте снова.",
     "timeline.reorderFailed": "Не удалось сохранить новый порядок. Попробуйте снова.",
+    "timeline.toggleProjectTasks": "Показать задачи",
+    "timeline.expandAll": "Развернуть все",
+    "timeline.showUnscheduled": "Показать незапланированные",
     "timeline.reorderInstructions": "Нажмите Пробел, чтобы выбрать строку, Вверх или Вниз для перемещения в группе, Пробел для размещения или Эскейп для отмены.",
     "task.addToChecklist": "Добавить в контрольный список…",
     "task.addChecklistItem": "Добавить пункт в контрольный список…",
@@ -112,6 +115,8 @@ export const ruOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Просмотр',
     'settings.gtdMobile.taskOpenEdit': 'Изменение',
     'common.retry': "Повторить",
+    'common.restart': "Перезапустить",
+    'common.appStopped': "Mindwtr перестал отвечать. Перезапустите Mindwtr, чтобы продолжить работу.",
 
     'viewSections.noSection': "Без раздела",
     'viewSections.add': "Новый раздел…",

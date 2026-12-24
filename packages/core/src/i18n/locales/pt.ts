@@ -81,6 +81,9 @@ export const ptOverrides: Record<string, string> = {
     "timeline.reorderProject": "Reordenar projeto",
     "timeline.reorderConflict": "A ordem mudou em outro lugar. Tente novamente.",
     "timeline.reorderFailed": "Não foi possível salvar a nova ordem. Tente novamente.",
+    "timeline.toggleProjectTasks": "Mostrar tarefas",
+    "timeline.expandAll": "Expandir tudo",
+    "timeline.showUnscheduled": "Mostrar sem agendamento",
     "timeline.reorderInstructions": "Pressione Espaço para selecionar uma linha, Cima ou Baixo para movê-la no grupo, Espaço para soltá-la ou Escape para cancelar.",
     "task.addToChecklist": "Adicionar à lista de verificação…",
     "task.addChecklistItem": "Adicionar item à lista de verificação…",
@@ -112,6 +115,8 @@ export const ptOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Pré-visualização',
     'settings.gtdMobile.taskOpenEdit': 'Editar',
     'common.retry': "Tentar novamente",
+    'common.restart': "Reiniciar",
+    'common.appStopped': "O Mindwtr parou de responder. Reinicie o Mindwtr para continuar trabalhando.",
 
     'viewSections.noSection': "Sem seção",
     'viewSections.add': "Nova seção…",

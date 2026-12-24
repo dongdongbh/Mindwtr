@@ -74,6 +74,9 @@ export const viOverrides: Record<string, string> = {
     "timeline.reorderProject": "Sắp xếp lại dự án",
     "timeline.reorderConflict": "Thứ tự đã thay đổi ở nơi khác. Hãy thử lại.",
     "timeline.reorderFailed": "Không thể lưu thứ tự mới. Hãy thử lại.",
+    "timeline.toggleProjectTasks": "Hiện nhiệm vụ",
+    "timeline.expandAll": "Mở rộng tất cả",
+    "timeline.showUnscheduled": "Hiện dự án chưa được lên lịch",
     "timeline.reorderInstructions": "Nhấn Space để chọn một hàng, Lên hoặc Xuống để di chuyển trong nhóm, Space để thả hoặc Escape để hủy.",
     "task.addToChecklist": "Thêm vào danh sách kiểm tra…",
     "task.addChecklistItem": "Thêm mục danh sách kiểm tra…",
@@ -105,6 +108,8 @@ export const viOverrides: Record<string, string> = {
     'settings.gtdMobile.taskOpenPreview': 'Xem trước',
     'settings.gtdMobile.taskOpenEdit': 'Chỉnh sửa',
     'common.retry': "Thử lại",
+    'common.restart': "Khởi động lại",
+    'common.appStopped': "Mindwtr đã ngừng phản hồi. Hãy khởi động lại Mindwtr để tiếp tục làm việc.",
 
     'viewSections.noSection': "Không có mục",
     'viewSections.add': "Mục mới…",
