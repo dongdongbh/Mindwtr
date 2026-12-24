@@ -139,9 +139,9 @@ struct WindowNavigationFrame<Content: View>: View {
     let palette: AppPalette
     let keyboardHeight: CGFloat
     @ViewBuilder let content: Content
-    @State private var statusStrip: CGFloat = 0
+    @State private var occluded = EdgeInsets()
 
-    private var stripTop: CGFloat { max(NativeWindowLayout.hardwareStripTop, statusStrip) }
+    private var stripTop: CGFloat { occluded.bottom > 0 ? 0 : max(NativeWindowLayout.hardwareStripTop, occluded.top) }
     private var edge: Edge.Set { layout.navigation == .rail(.trailing) ? .trailing : .leading }
     private var raisedAboveKeyboard: Bool {
         keyboardHeight > 0 && window.size.height - keyboardHeight - stripTop >= NativeWindowLayout.stripEntriesHeight
@@ -160,7 +160,8 @@ struct WindowNavigationFrame<Content: View>: View {
                 if edge == .trailing { Spacer(minLength: 0) }
                 content
                     .padding(.leading, window.verticalBarEdge == nil ? window.leading : 0)
-                    .modifier(WindowControlClearance(strip: window.verticalBarEdge == nil ? nil : raisedAboveKeyboard ? stripTop : NativeWindowLayout.hardwareStripTop))
+                    .modifier(WindowControlClearance(strip: window.verticalBarEdge == nil ? nil : raisedAboveKeyboard ? stripTop : min(stripTop, NativeWindowLayout.hardwareStripTop)))
+                    .padding(.bottom, occluded.bottom)
                     .frame(width: layout.navigationWidth)
                     .frame(maxHeight: .infinity, alignment: window.verticalBarEdge == nil || raisedAboveKeyboard ? .top : .center)
                     .background(palette.card.ignoresSafeArea())
@@ -169,7 +170,7 @@ struct WindowNavigationFrame<Content: View>: View {
                 if edge == .leading { Spacer(minLength: 0) }
             }
             .modifier(WindowLayer())
-            .modifier(StatusStripReader(height: $statusStrip))
+            .modifier(RailOcclusionReader(edge: edge, width: layout.navigationWidth, occluded: $occluded))
             .ignoresSafeArea(.container, edges: edge)
             .ignoresSafeArea(.keyboard)
         }
@@ -190,12 +191,20 @@ private struct WindowButtonClearance: ViewModifier {
     }
 }
 
-private struct StatusStripReader: ViewModifier {
-    @Binding var height: CGFloat
+private struct RailOcclusionReader: ViewModifier {
+    let edge: Edge.Set
+    let width: CGFloat
+    @Binding var occluded: EdgeInsets
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
-            content.onGeometryChange(for: CGFloat.self, of: { $0.reservedRegions(kind: .occlusion).map(\.frame.maxY).max() ?? 0 }) { height = $0 }
+            content.onGeometryChange(for: EdgeInsets.self, of: { proxy in
+                let size = proxy.size
+                let regions = proxy.reservedRegions(kind: .occlusion).map(\.frame)
+                    .filter { edge == .leading ? $0.minX < width : $0.maxX > size.width - width }
+                return EdgeInsets(top: regions.filter { $0.midY <= size.height / 2 }.map(\.maxY).max() ?? 0, leading: 0,
+                                  bottom: regions.filter { $0.midY > size.height / 2 }.map { size.height - $0.minY }.max() ?? 0, trailing: 0)
+            }) { occluded = $0 }
         } else {
             content
         }
