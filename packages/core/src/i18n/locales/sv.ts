@@ -1711,6 +1711,7 @@ export const svOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'Servern kan inte läsa sin sparade kopia av ditt bibliotek. Dina data på den här enheten är säkra. Kontrollera serverns logg.',
         'settings.cloudRefusalStorage': 'Servern kan inte använda sin lagring just nu. Dina data på den här enheten är säkra. Kontrollera disken och datamappen på servern.',
         'settings.cloudRefusalTooLarge': 'Ditt bibliotek är större än servern tillåter. Höj MINDWTR_CLOUD_MAX_DATA_BODY_BYTES på servern och en eventuell storleksgräns i en proxy framför den.',
+        'settings.syncNoDataFound': 'Inga Mindwtr-data hittades på den här synkplatsen. Om du väntade dig dina uppgifter här, kontrollera att adressen, mappen eller kontot är detsamma som på din andra enhet.',
         'settings.syncFailureAuth': 'Autentisera igen eller granska dina synkuppgifter i Inställningar → Synk.',
         'settings.syncFailurePermission': 'Välj synkfilen eller synkmappen igen, eller bevilja åtkomst på nytt i Inställningar → Synk.',
         'settings.syncFailureRateLimited': 'Synkbackend begränsar antalet förfrågningar. Vänta en stund och försök igen.',

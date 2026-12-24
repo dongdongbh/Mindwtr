@@ -1675,6 +1675,7 @@ export const itOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'Il server non riesce a leggere la copia salvata della tua libreria. I tuoi dati su questo dispositivo sono al sicuro. Controlla il registro del server.',
     'settings.cloudRefusalStorage': 'Il server non può usare il suo spazio di archiviazione in questo momento. I tuoi dati su questo dispositivo sono al sicuro. Controlla il disco e la cartella dei dati sul server.',
     'settings.cloudRefusalTooLarge': 'La tua libreria è più grande di quanto consentito dal server. Aumenta MINDWTR_CLOUD_MAX_DATA_BODY_BYTES sul server e l’eventuale limite di dimensione di un proxy davanti a esso.',
+    'settings.syncNoDataFound': 'Non sono stati trovati dati di Mindwtr in questa posizione di sincronizzazione. Se ti aspettavi di trovare qui le tue attività, controlla che l’indirizzo, la cartella o l’account siano gli stessi dell’altro dispositivo.',
     "settings.syncFailureAuth": "Esegui di nuovo l’autenticazione o controlla le credenziali di sincronizzazione in Impostazioni → Sincronizzazione.",
     "settings.syncFailurePermission": "Seleziona di nuovo il file o la cartella di sincronizzazione, oppure concedi di nuovo l’accesso in Impostazioni → Sincronizzazione.",
     "settings.syncFailureRateLimited": "Il backend di sincronizzazione sta limitando le richieste. Attendi un momento e riprova.",

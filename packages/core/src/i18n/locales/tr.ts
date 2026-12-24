@@ -2749,6 +2749,7 @@ export const trOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'Sunucu, kitaplığınızın kayıtlı kopyasını okuyamıyor. Bu cihazdaki verileriniz güvende. Sunucu günlüğünü kontrol edin.',
     'settings.cloudRefusalStorage': 'Sunucu şu anda depolama alanını kullanamıyor. Bu cihazdaki verileriniz güvende. Sunucudaki diski ve veri klasörünü kontrol edin.',
     'settings.cloudRefusalTooLarge': 'Kitaplığınız sunucunun izin verdiğinden büyük. Sunucuda MINDWTR_CLOUD_MAX_DATA_BODY_BYTES değerini ve önündeki proxy\'nin boyut sınırını yükseltin.',
+    'settings.syncNoDataFound': 'Bu eşitleme konumunda Mindwtr verisi bulunamadı. Görevlerinizin burada olmasını bekliyorsanız adresin, klasörün veya hesabın diğer cihazınızdakiyle aynı olduğunu kontrol edin.',
     "settings.syncFailureAuth": "Ayarlar → Eşitleme bölümünde yeniden kimlik doğrulayın veya eşitleme kimlik bilgilerinizi gözden geçirin.",
     "settings.syncFailurePermission": "Eşitleme dosyasını veya klasörünü yeniden seçin ya da Ayarlar → Eşitleme bölümünde yeniden erişim izni verin.",
     "settings.syncFailureRateLimited": "Eşitleme hizmeti istekleri sınırlıyor. Biraz bekleyip tekrar deneyin.",

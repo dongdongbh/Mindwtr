@@ -1753,6 +1753,7 @@ export const daOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'Serveren kan ikke læse sin gemte kopi af dit bibliotek. Dine data på denne enhed er i sikkerhed. Kontrollér serverens log.',
     'settings.cloudRefusalStorage': 'Serveren kan ikke bruge sit lager lige nu. Dine data på denne enhed er i sikkerhed. Kontrollér disken og datamappen på serveren.',
     'settings.cloudRefusalTooLarge': 'Dit bibliotek er større, end serveren tillader. Hæv MINDWTR_CLOUD_MAX_DATA_BODY_BYTES på serveren og en eventuel størrelsesgrænse i en proxy foran den.',
+    'settings.syncNoDataFound': 'Der blev ikke fundet Mindwtr-data på denne synkroniseringsplacering. Hvis du forventede dine opgaver her, så kontrollér, at adressen, mappen eller kontoen er den samme som på din anden enhed.',
     'settings.syncFailureAuth':
         'Gengodkend eller gennemse dine synkroniseringslegitimationsoplysninger i Indstillinger → Synkroniser.',
     'settings.syncFailurePermission':

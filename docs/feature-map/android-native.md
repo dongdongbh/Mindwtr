@@ -493,7 +493,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 
 ## Sync
 
-- Reach: Settings › Sync. Backends: WebDAV, self-hosted cloud, and File Sync (Select Folder). It has Test connection, Allow insecure connections (HTTP), Save, Sync now, sync history, and Recovery snapshots.
+- Reach: Settings › Sync. Backends: WebDAV, self-hosted cloud, and File Sync (Select Folder). Test connection and the first Save say when no Mindwtr data was found at the location (`settings.syncNoDataFound`; it never blocks). It has Test connection, Allow insecure connections (HTTP), Save, Sync now, sync history, and Recovery snapshots.
 - Shortcuts: Pull down on a list to sync.
 - Selectors: `sync-url`, `sync-username`, `sync-token`, `sync-save`, `sync-now`, `sync-status`, `sync-error`, `sync-select-folder`, `sync-history`, `recovery-snapshots-disclosure`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SyncSettings.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostSyncLock.kt`, `apps/android-native/bundle/host-sync.ts`

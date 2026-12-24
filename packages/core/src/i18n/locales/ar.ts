@@ -2699,6 +2699,7 @@ export const arOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'لا يستطيع الخادم قراءة نسخته المحفوظة من مكتبتك. بياناتك على هذا الجهاز آمنة. راجع سجل الخادم.',
     'settings.cloudRefusalStorage': 'لا يستطيع الخادم استخدام وحدة التخزين الآن. بياناتك على هذا الجهاز آمنة. تحقق من القرص ومجلد البيانات على الخادم.',
     'settings.cloudRefusalTooLarge': 'مكتبتك أكبر مما يسمح به الخادم. ارفع قيمة MINDWTR_CLOUD_MAX_DATA_BODY_BYTES على الخادم، وأي حد للحجم في وكيل أمامه.',
+    'settings.syncNoDataFound': 'لم يتم العثور على بيانات Mindwtr في موقع المزامنة هذا. إذا كنت تتوقع وجود مهامك هنا، فتأكد من أن العنوان أو المجلد أو الحساب هو نفسه الموجود على جهازك الآخر.',
     "settings.syncFailureAuth": "أعد المصادقة أو راجع بيانات اعتماد المزامنة في الإعدادات → المزامنة.",
     "settings.syncFailurePermission": "أعد تحديد ملف المزامنة أو مجلدها، أو امنح الوصول مجددًا في الإعدادات → المزامنة.",
     "settings.syncFailureRateLimited": "خدمة المزامنة تحدّ من عدد الطلبات. انتظر قليلًا وحاول مجددًا.",

@@ -2739,6 +2739,7 @@ export const plOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'Serwer nie może odczytać zapisanej kopii Twojej biblioteki. Twoje dane na tym urządzeniu są bezpieczne. Sprawdź dziennik serwera.',
     'settings.cloudRefusalStorage': 'Serwer nie może teraz użyć swojej pamięci masowej. Twoje dane na tym urządzeniu są bezpieczne. Sprawdź dysk i folder danych na serwerze.',
     'settings.cloudRefusalTooLarge': 'Twoja biblioteka jest większa, niż pozwala serwer. Zwiększ MINDWTR_CLOUD_MAX_DATA_BODY_BYTES na serwerze oraz ewentualny limit rozmiaru w serwerze proxy przed nim.',
+    'settings.syncNoDataFound': 'Nie znaleziono tu żadnych danych Mindwtr. Jeśli w tym miejscu miały być Twoje zadania, sprawdź, czy adres, katalog lub konto są identyczne jak na drugim urządzeniu.',
     "settings.syncFailureAuth": "Uwierzytelnij się ponownie lub sprawdź dane logowania synchronizacji w Ustawieniach → Synchronizacja.",
     "settings.syncFailurePermission": "Wybierz ponownie plik lub folder synchronizacji albo ponownie przyznaj dostęp w Ustawieniach → Synchronizacja.",
     "settings.syncFailureRateLimited": "Mechanizm synchronizacji ogranicza liczbę żądań. Poczekaj chwilę i spróbuj ponownie.",

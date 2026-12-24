@@ -1097,7 +1097,7 @@ describe('desktop sync-service runtime', () => {
             },
         });
 
-        expect(result).toEqual({ success: true, stats: emptyStats });
+        expect(result).toEqual({ success: true, stats: emptyStats, remoteHadNoData: true });
         expect(httpFetchMock.mock.calls.some(([input, init]) => (
             String(input).includes(REMOTE_FENCE_NAME) && init?.method === 'PUT'
         ))).toBe(true);

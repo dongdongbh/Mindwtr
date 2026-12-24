@@ -2358,6 +2358,7 @@ export const nlOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'De server kan zijn opgeslagen kopie van je bibliotheek niet lezen. Je gegevens op dit apparaat zijn veilig. Controleer het logboek van de server.',
     'settings.cloudRefusalStorage': 'De server kan zijn opslag nu niet gebruiken. Je gegevens op dit apparaat zijn veilig. Controleer de schijf en de gegevensmap op de server.',
     'settings.cloudRefusalTooLarge': 'Je bibliotheek is groter dan de server toestaat. Verhoog MINDWTR_CLOUD_MAX_DATA_BODY_BYTES op de server, en een eventuele groottelimiet van een proxy ervoor.',
+    'settings.syncNoDataFound': 'Er zijn geen Mindwtr-gegevens gevonden op deze synchronisatielocatie. Had je hier je taken verwacht? Controleer dan of het adres, de map of het account hetzelfde is als op je andere apparaat.',
     "settings.syncFailureAuth": "Meld je opnieuw aan of controleer je synchronisatiegegevens in Instellingen → Synchronisatie.",
     "settings.syncFailurePermission": "Selecteer het synchronisatiebestand of de map opnieuw, of geef opnieuw toegang in Instellingen → Synchronisatie.",
     "settings.syncFailureRateLimited": "De synchronisatie-backend beperkt het aantal verzoeken. Wacht even en probeer het opnieuw.",

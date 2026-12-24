@@ -592,6 +592,7 @@ describe('SyncService testability hooks', () => {
             const method = init?.method ?? 'GET';
             const headers = new Headers(init?.headers);
             methods.push(method);
+            if (method === 'HEAD' && url.endsWith('/data.json.enc')) return new Response(null, { status: 404 });
             if (!url.includes('.mindwtr-etag-probe-')) {
                 if (method !== 'GET') throw new Error(`unexpected document ${method}`);
                 if (documentBody === null) return new Response(null, { status: 404 });
@@ -3386,7 +3387,7 @@ describe('SyncService testability hooks', () => {
             password: 'secret',
         });
 
-        expect(fetchSpy).toHaveBeenCalledTimes(10);
+        expect(fetchSpy).toHaveBeenCalledTimes(11);
         const firstCall = fetchSpy.mock.calls[0];
         expect(firstCall).toBeDefined();
         if (!firstCall) {
@@ -3402,13 +3403,13 @@ describe('SyncService testability hooks', () => {
             getTauriFetch: async () => fetchSpy as unknown as typeof fetch,
         });
 
-        await SyncService.testWebDavConnection({
+        await expect(SyncService.testWebDavConnection({
             url: 'https://example.com/remote.php/dav/files/user/mindwtr',
             username: 'alice',
             password: 'secret',
-        });
+        })).resolves.toEqual({ locationIsEmpty: true });
 
-        expect(methods).toEqual(['GET']);
+        expect(methods).toEqual(['GET', 'HEAD']);
         expect(localStorage.getItem(WEBDAV_CAPABILITY_PROOF_STORAGE_KEY)).toBeNull();
     });
 
@@ -3416,7 +3417,7 @@ describe('SyncService testability hooks', () => {
         ['missing', undefined],
         ['weak', 'W/"v1"'],
     ] as const)('accepts legacy plaintext WebDAV setup when data.json has a %s ETag', async (_case, etag) => {
-        const fetchSpy = vi.fn(async () => new Response('{}', {
+        const fetchSpy = vi.fn(async () => new Response('{"tasks":[{"id":"one"}]}', {
             status: 200,
             headers: etag ? { etag } : undefined,
         }));
@@ -3428,7 +3429,7 @@ describe('SyncService testability hooks', () => {
             url: 'https://example.com/remote.php/dav/files/user/mindwtr',
             username: 'alice',
             password: 'secret',
-        })).resolves.toBeUndefined();
+        })).resolves.toEqual({ locationIsEmpty: false });
         expect(fetchSpy).toHaveBeenCalledOnce();
         expect(localStorage.getItem(WEBDAV_CAPABILITY_PROOF_STORAGE_KEY)).toBeNull();
     });

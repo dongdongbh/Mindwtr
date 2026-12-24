@@ -983,6 +983,21 @@ describe('runSharedSyncCycle', () => {
         expect(harness.statusUpdates).toEqual([]);
     });
 
+    it.each([
+        ['nothing', null, true],
+        ['an empty document', createData(), true],
+        ['only a deleted task', createData([{ ...createTask('t-gone', 'Gone'), deletedAt: '2026-07-04T00:00:00.000Z' }]), undefined],
+    ])('tells the first save that the location held %s', async (_case, remote, remoteHadNoData) => {
+        const { run } = createHarness({
+            local: createData([createTask('t-local', 'Local task')]),
+            activationProbe: true,
+            io: { readRemote: vi.fn(async () => remote) },
+        });
+        const result = await run();
+        expect(result.success).toBe(true);
+        expect(result.remoteHadNoData).toBe(remoteHadNoData);
+    });
+
     it('returns a side-effect-free requeue when an activation probe meets a remote write conflict', async () => {
         const { hooks, storage, run } = createHarness({
             activationProbe: true,

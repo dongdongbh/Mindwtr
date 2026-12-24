@@ -10940,9 +10940,9 @@
     "toasts": [
      [
       "Connection OK",
-      "Self-hosted endpoint is reachable.",
-      "success",
-      null
+      "Self-hosted endpoint is reachable.\n\nNo Mindwtr data was found at this sync location. If you expected your tasks here, check that the address, folder, or account is the same as on your other device.",
+      "info",
+      8000
      ]
     ],
     "calls": [

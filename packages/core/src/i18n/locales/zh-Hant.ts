@@ -1673,6 +1673,7 @@ export const zhHant: Record<string, string> = {
         'settings.cloudRefusalStoredData': '伺服器無法讀取其儲存的資料庫副本。此裝置上的資料是安全的。請檢查伺服器記錄。',
         'settings.cloudRefusalStorage': '伺服器目前無法使用其儲存空間。此裝置上的資料是安全的。請檢查伺服器的磁碟和存放資料的資料夾。',
         'settings.cloudRefusalTooLarge': '你的資料庫超過了伺服器允許的大小。請在伺服器上調高 MINDWTR_CLOUD_MAX_DATA_BODY_BYTES，以及前置代理的大小限制（如有）。',
+        'settings.syncNoDataFound': '在此同步位置找不到 Mindwtr 資料。如果您的任務本應在這裡，請檢查地址、資料夾或帳戶是否與您的另一台裝置相同。',
         'settings.syncFailureAuth': '請在「設定 → 同步」中重新驗證或檢查同步憑證。',
         'settings.syncFailurePermission': '請在「設定 → 同步」中重新選擇同步文件或資料夾，或重新授予訪問權限。',
         'settings.syncFailureRateLimited': '同步後端正在限流。請稍後再試。',

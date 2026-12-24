@@ -1686,6 +1686,7 @@ export const huOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'A kiszolgáló nem tudja olvasni a könyvtár nála mentett másolatát. Az ezen az eszközön lévő adatai biztonságban vannak. Ellenőrizze a kiszolgáló naplóját.',
     'settings.cloudRefusalStorage': 'A kiszolgáló most nem tudja használni a tárhelyét. Az ezen az eszközön lévő adatai biztonságban vannak. Ellenőrizze a kiszolgáló lemezét és adatmappáját.',
     'settings.cloudRefusalTooLarge': 'A könyvtára nagyobb, mint amennyit a kiszolgáló enged. Növelje a MINDWTR_CLOUD_MAX_DATA_BODY_BYTES értékét a kiszolgálón, és az előtte lévő proxy méretkorlátját is.',
+    'settings.syncNoDataFound': 'Ezen a szinkronizálási helyen nem található Mindwtr-adat. Ha itt várta a feladatait, ellenőrizze, hogy a cím, a mappa vagy a fiók megegyezik-e a másik eszközén beállítottal.',
     'settings.syncFailureAuth': 'Hitelesítse magát újra, vagy tekintse át a szinkronizálási hitelesítő adatait a Beállítások → Szinkronizálás menüben.',
     'settings.syncFailurePermission': 'Válassza ki újra a szinkronizálási fájlt vagy mappát, vagy adja meg újra a hozzáférést a Beállítások → Szinkronizálás menüben.',
     'settings.syncFailureRateLimited': 'A szinkronizálási háttérrendszer korlátozza a kéréseket. Várjon egy kicsit, és próbálja meg újra.',

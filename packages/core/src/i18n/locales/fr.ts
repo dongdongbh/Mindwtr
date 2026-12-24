@@ -1378,6 +1378,7 @@ export const frOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'Le serveur ne peut pas lire sa copie enregistrée de votre bibliothèque. Vos données sur cet appareil sont en sécurité. Consultez le journal du serveur.',
         'settings.cloudRefusalStorage': 'Le serveur ne peut pas utiliser son stockage pour le moment. Vos données sur cet appareil sont en sécurité. Vérifiez le disque et le dossier de données du serveur.',
         'settings.cloudRefusalTooLarge': 'Votre bibliothèque est plus grande que ce que le serveur autorise. Augmentez MINDWTR_CLOUD_MAX_DATA_BODY_BYTES sur le serveur, ainsi que toute limite de taille d’un proxy placé devant lui.',
+        'settings.syncNoDataFound': 'Aucune donnée Mindwtr n’a été trouvée à cet emplacement de synchronisation. Si vous pensiez y trouver vos tâches, vérifiez que l’adresse, le dossier ou le compte est le même que sur votre autre appareil.',
         'settings.syncFailureAuth': 'Réauthentifiez-vous pour continuer la synchronisation.',
         'settings.syncFailurePermission': 'Vous n’avez pas la permission de synchroniser ce dossier.',
         'settings.syncFailureRateLimited': 'Trop de requêtes. Veuillez réessayer plus tard.',

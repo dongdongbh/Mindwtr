@@ -17,6 +17,7 @@ import {
     toUint8Array,
 } from './http-utils';
 import { WebdavOriginRejectedError } from './sync-service-utils';
+import { isSyncLocationEmpty } from './sync-location-data';
 import { logInfo, logWarn } from './logger';
 import { traceSection } from './perf-trace';
 import {
@@ -1185,25 +1186,33 @@ export type WebdavSyncCompatibilityPolicy = {
 
 export async function probeWebdavSyncCompatibility(
     documentUrl: string,
-    options: WebDavOptions = {},
+    { onEmptyLocation, ...options }: WebDavOptions & { onEmptyLocation?: () => void } = {},
     policy: WebdavSyncCompatibilityPolicy = {},
 ): Promise<WebdavSyncCompatibility> {
     const documentOptions = {
         ...options,
         maxBytes: options.maxBytes ?? MAX_SYNC_DOCUMENT_BYTES,
     };
+    const reportEmptyLocation = async (): Promise<void> => {
+        if (!onEmptyLocation) return;
+        const mayHoldEncryptedLibrary = await webdavFileExists(syncEncryptedArtifactName(documentUrl), options).catch(() => true);
+        if (!mayHoldEncryptedLibrary) onEmptyLocation();
+    };
     const current = await webdavGetFileVersioned(documentUrl, documentOptions);
     if (current.bytes === null) {
+        await reportEmptyLocation();
         if (!policy.requireStrongEtag) return 'legacy-plaintext';
         await assertWebdavConditionalWriteSupport(documentUrl, documentOptions);
         return 'strong-etag';
     }
     if (await removeAccidentalWebdavProbeResidue(documentUrl, current, documentOptions)) {
+        await reportEmptyLocation();
         if (!policy.requireStrongEtag) return 'legacy-plaintext';
         await assertWebdavConditionalWriteSupport(documentUrl, documentOptions);
         return 'strong-etag';
     }
-    parseOptionalWebdavJson(new TextDecoder().decode(current.bytes));
+    const document = parseOptionalWebdavJson(new TextDecoder().decode(current.bytes));
+    if (isSyncLocationEmpty(document)) await reportEmptyLocation();
     if (!current.version) {
         if (policy.requireStrongEtag) {
             throw new SyncEncryptionRemoteVersionUnavailableError('WebDAV data.json');

@@ -37,6 +37,7 @@ import {
     performSyncCycle,
     normalizeAppData,
     normalizeWebdavUrl,
+    isSyncLocationEmpty,
     probeWebdavSyncCompatibility,
     normalizeCloudUrl,
     runDataTransferTransaction,
@@ -1985,6 +1986,7 @@ export class SyncService {
     private static async probeWebDavCompatibility(
         config: { url: string; username?: string; password?: string; hasPassword?: boolean; allowInsecureHttp?: boolean },
         allowLegacyPlaintext: boolean,
+        onEmptyLocation?: () => void,
     ): Promise<'strong-etag' | 'legacy-plaintext'> {
         const url = config.url.trim();
         if (!url) throw new Error('WebDAV URL not configured');
@@ -2004,6 +2006,7 @@ export class SyncService {
                 username: config.username?.trim(),
                 password,
                 fetcher: fetcher ?? fetch,
+                onEmptyLocation,
             }, {
                 requireStrongEtag: !allowLegacyPlaintext,
             });
@@ -2017,21 +2020,24 @@ export class SyncService {
         }
     }
 
-    static async testWebDavConnection(config: { url: string; username?: string; password?: string; hasPassword?: boolean; allowInsecureHttp?: boolean }): Promise<void> {
+    static async testWebDavConnection(config: { url: string; username?: string; password?: string; hasPassword?: boolean; allowInsecureHttp?: boolean }): Promise<{ locationIsEmpty: boolean }> {
+        let locationIsEmpty = false;
         const encryptionStatus = await readSyncEncryptionStatus();
         const compatibility = await SyncService.probeWebDavCompatibility(
             config,
             isLegacyWebdavPlaintextPostureAllowed(encryptionStatus),
+            () => { locationIsEmpty = true; },
         );
         if (compatibility === 'strong-etag') rememberWebdavCapabilityProof(config);
+        return { locationIsEmpty };
     }
 
 
-    static async testCloudConnection(config: { url: string; token?: string; allowInsecureHttp?: boolean }): Promise<void> {
+    static async testCloudConnection(config: { url: string; token?: string; allowInsecureHttp?: boolean }): Promise<{ locationIsEmpty: boolean }> {
         const normalizedUrl = normalizeCloudUrl(config.url.trim());
         if (!normalizedUrl) throw new Error('Self-hosted server URL is not configured.');
         try {
-            await cloudGetJson<unknown>(normalizedUrl, {
+            const document = await cloudGetJson<unknown>(normalizedUrl, {
                 allowInsecureHttp: config.allowInsecureHttp,
                 token: config.token,
                 fetcher: (await getTauriFetch()) ?? fetch,
@@ -2048,6 +2054,7 @@ export class SyncService {
                     });
                 }
             }
+            return { locationIsEmpty: isSyncLocationEmpty(document) };
         } catch (error) {
             logSyncWarning('Self-hosted connection test failed', error);
             throw error;

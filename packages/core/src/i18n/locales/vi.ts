@@ -1414,6 +1414,7 @@ export const viOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'Máy chủ không đọc được bản sao thư viện đã lưu của bạn. Dữ liệu của bạn trên thiết bị này vẫn an toàn. Kiểm tra nhật ký máy chủ.',
         'settings.cloudRefusalStorage': 'Máy chủ hiện không dùng được bộ nhớ lưu trữ. Dữ liệu của bạn trên thiết bị này vẫn an toàn. Kiểm tra ổ đĩa và thư mục dữ liệu trên máy chủ.',
         'settings.cloudRefusalTooLarge': 'Thư viện của bạn lớn hơn mức máy chủ cho phép. Tăng MINDWTR_CLOUD_MAX_DATA_BODY_BYTES trên máy chủ, và giới hạn kích thước của proxy phía trước nếu có.',
+        'settings.syncNoDataFound': 'Không tìm thấy dữ liệu Mindwtr tại vị trí đồng bộ này. Nếu bạn nghĩ công việc của mình phải có ở đây, hãy kiểm tra xem địa chỉ, thư mục hoặc tài khoản có giống với thiết bị kia của bạn không.',
         'settings.syncFailureAuth': 'Xác thực lại hoặc xem xét thông tin đăng nhập đồng bộ trong Cài đặt → Đồng bộ.',
         'settings.syncFailurePermission': 'Chọn lại tệp hoặc thư mục đồng bộ, hoặc cấp quyền truy cập lại trong Cài đặt → Đồng bộ.',
         'settings.syncFailureRateLimited': 'Backend đồng bộ đang giới hạn tốc độ yêu cầu. Chờ một lúc và thử lại.',

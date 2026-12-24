@@ -1708,6 +1708,7 @@ export const idOverrides: Record<string, string> = {
     'settings.cloudRefusalStoredData': 'Server tidak dapat membaca salinan pustaka Anda yang tersimpan. Data Anda di perangkat ini aman. Periksa log server.',
     'settings.cloudRefusalStorage': 'Server tidak dapat menggunakan penyimpanannya saat ini. Data Anda di perangkat ini aman. Periksa disk dan folder data di server.',
     'settings.cloudRefusalTooLarge': 'Pustaka Anda lebih besar daripada yang diizinkan server. Naikkan MINDWTR_CLOUD_MAX_DATA_BODY_BYTES di server, dan batas ukuran pada proxy di depannya jika ada.',
+    'settings.syncNoDataFound': 'Tidak ada data Mindwtr di lokasi sinkronisasi ini. Jika Anda mengira tugas Anda ada di sini, periksa apakah alamat, folder, atau akunnya sama dengan di perangkat Anda yang lain.',
     'settings.syncFailureAuth': 'Autentikasi ulang atau periksa kredensial sinkronisasi Anda di Pengaturan → Sinkronisasi.',
     'settings.syncFailurePermission': 'Pilih ulang file atau folder sinkronisasi, atau berikan izin akses lagi di Pengaturan → Sinkronisasi.',
     'settings.syncFailureRateLimited': 'Layanan sinkronisasi membatasi laju permintaan. Tunggu sebentar lalu coba lagi.',

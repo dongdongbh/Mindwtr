@@ -1737,6 +1737,7 @@ export const en: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'The server cannot read its saved copy of your library. Your data on this device is safe. Check the server log.',
         'settings.cloudRefusalStorage': 'The server cannot use its storage right now. Your data on this device is safe. Check the disk and the data folder on the server.',
         'settings.cloudRefusalTooLarge': 'Your library is larger than the server allows. Raise MINDWTR_CLOUD_MAX_DATA_BODY_BYTES on the server, and any size limit of a proxy in front of it.',
+        'settings.syncNoDataFound': 'No Mindwtr data was found at this sync location. If you expected your tasks here, check that the address, folder, or account is the same as on your other device.',
         'settings.syncFailureAuth': 'Re-authenticate or review your sync credentials in Settings → Sync.',
         'settings.syncFailurePermission': 'Re-select the sync file or folder, or grant access again in Settings → Sync.',
         'settings.syncFailureRateLimited': 'The sync backend is rate limiting requests. Wait a moment and try again.',

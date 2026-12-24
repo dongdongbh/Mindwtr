@@ -1736,6 +1736,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'サーバーに保存されているライブラリのコピーを、サーバーが読み取れません。このデバイスのデータは無事です。サーバーのログを確認してください。',
         'settings.cloudRefusalStorage': 'サーバーが現在ストレージを使用できません。このデバイスのデータは無事です。サーバーのディスクとデータフォルダーを確認してください。',
         'settings.cloudRefusalTooLarge': 'ライブラリがサーバーの許容サイズを超えています。サーバーの MINDWTR_CLOUD_MAX_DATA_BODY_BYTES と、手前にあるプロキシのサイズ制限を引き上げてください。',
+        'settings.syncNoDataFound': 'この同期先に Mindwtr のデータは見つかりませんでした。タスクがあるはずの場合は、アドレス、フォルダー、アカウントがもう一方のデバイスと同じか確認してください。',
         'settings.syncFailureAuth': '認証をやり直すか、「設定 → 同期」で認証情報を見直してください。',
         'settings.syncFailurePermission': '同期先のファイルやフォルダを選び直すか、「設定 → 同期」でアクセスを許可し直してください。',
         'settings.syncFailureRateLimited': '同期先が一時的にリクエストを制限しています。少し待ってからお試しください。',

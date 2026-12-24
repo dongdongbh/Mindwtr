@@ -1376,6 +1376,7 @@ export const csOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'Server nedokáže přečíst svou uloženou kopii vaší knihovny. Vaše data na tomto zařízení jsou v bezpečí. Zkontrolujte protokol serveru.',
         'settings.cloudRefusalStorage': 'Server teď nemůže použít své úložiště. Vaše data na tomto zařízení jsou v bezpečí. Zkontrolujte disk a datovou složku na serveru.',
         'settings.cloudRefusalTooLarge': 'Vaše knihovna je větší, než server povoluje. Zvyšte na serveru MINDWTR_CLOUD_MAX_DATA_BODY_BYTES i případný limit velikosti proxy před ním.',
+        'settings.syncNoDataFound': 'V tomto umístění synchronizace nebyla nalezena žádná data Mindwtr. Pokud jste zde čekali své úkoly, zkontrolujte, zda jsou adresa, složka nebo účet stejné jako na vašem druhém zařízení.',
         'settings.syncFailureAuth': 'Přihlaste se znovu nebo zkontrolujte přihlašovací údaje v Nastavení → Synchronizace.',
         'settings.syncFailurePermission': 'Znovu vyberte synchronizační soubor či složku, nebo znovu udělte přístup v Nastavení → Synchronizace.',
         'settings.syncFailureRateLimited': 'Synchronizační backend omezuje počet požadavků. Chvíli počkejte a zkuste to znovu.',

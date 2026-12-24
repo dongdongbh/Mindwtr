@@ -219,7 +219,7 @@ describe('useSyncSettings cloud token validation', () => {
         vi.spyOn(SyncService, 'rollbackDropboxCredentials').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'disconnectDropbox').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'testDropboxConnection').mockResolvedValue(undefined);
-        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue(undefined);
+        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue({ locationIsEmpty: false });
         vi.spyOn(SyncService, 'testSyncPath').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'listDataSnapshots').mockResolvedValue([]);
         vi.spyOn(SyncService, 'subscribeSyncStatus').mockImplementation(() => () => {});
@@ -719,6 +719,34 @@ describe('useSyncSettings cloud token validation', () => {
         showToast.mockClear();
         await act(async () => { await result.current.syncPageProps.onTestDropboxConnection(); });
         expect(showToast).toHaveBeenLastCalledWith(message, 'error');
+    });
+
+    it.each([true, undefined] as const)('says in the test and after the first save when the location holds no data: %s', async (empty) => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const notice = 'localized:settings.syncNoDataFound';
+        vi.mocked(SyncService.testWebDavConnection).mockResolvedValue({ locationIsEmpty: empty === true });
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: true, remoteHadNoData: empty }).mockResolvedValueOnce({ success: true });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await stageBackend(result, 'webdav');
+        act(() => result.current.syncPageProps.onWebdavUrlChange('https://dav.example.com/mindwtr/'));
+
+        await act(async () => { await result.current.syncPageProps.onTestWebDavConnection(); });
+        expect(result.current.syncPageProps.webdavTestState).toBe('success');
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.syncMobile.webdavEndpointIsReachable', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
+
+        showToast.mockClear();
+        await act(async () => { await result.current.syncPageProps.onSaveWebDav(); });
+        expect(SyncService.commitProvenSyncConfiguration).toHaveBeenCalled();
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.lastSyncSuccess', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
     });
 
     it('renders structured backup warnings through the active desktop locale', async () => {

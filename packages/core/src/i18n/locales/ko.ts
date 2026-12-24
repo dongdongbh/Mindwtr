@@ -1524,6 +1524,7 @@ export const koOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': '서버가 저장된 라이브러리 사본을 읽을 수 없습니다. 이 기기의 데이터는 안전합니다. 서버 로그를 확인하세요.',
         'settings.cloudRefusalStorage': '서버가 지금 저장소를 사용할 수 없습니다. 이 기기의 데이터는 안전합니다. 서버의 디스크와 데이터 폴더를 확인하세요.',
         'settings.cloudRefusalTooLarge': '라이브러리가 서버 허용 크기보다 큽니다. 서버의 MINDWTR_CLOUD_MAX_DATA_BODY_BYTES와 그 앞에 있는 프록시의 크기 제한을 늘리세요.',
+        'settings.syncNoDataFound': '이 동기화 위치에서 Mindwtr 데이터를 찾을 수 없습니다. 여기에 작업이 있어야 한다면 주소, 폴더 또는 계정이 다른 기기와 같은지 확인하세요.',
         'settings.syncFailureAuth': '설정 → 동기화에서 다시 인증하거나 동기화 자격 증명을 검토하세요.',
         'settings.syncFailurePermission': '동기화 파일 또는 폴더를 다시 선택하거나 설정 → 동기화에서 다시 액세스 권한을 부여하세요.',
         'settings.syncFailureRateLimited': '동기화 백엔드에서 요청 속도를 제한하고 있습니다. 잠시 후 다시 시도하세요.',

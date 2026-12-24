@@ -2846,6 +2846,7 @@ export const deOverrides: Record<string, string> = {
         'settings.cloudRefusalStoredData': 'Der Server kann seine gespeicherte Kopie Deiner Bibliothek nicht lesen. Deine Daten auf diesem Gerät sind sicher. Prüfe das Protokoll des Servers.',
         'settings.cloudRefusalStorage': 'Der Server kann seinen Speicher gerade nicht verwenden. Deine Daten auf diesem Gerät sind sicher. Prüfe die Festplatte und den Datenordner auf dem Server.',
         'settings.cloudRefusalTooLarge': 'Deine Bibliothek ist größer, als der Server erlaubt. Erhöhe MINDWTR_CLOUD_MAX_DATA_BODY_BYTES auf dem Server und eine eventuelle Größengrenze eines vorgeschalteten Proxys.',
+        'settings.syncNoDataFound': 'An diesem Sync-Speicherort wurden keine Mindwtr-Daten gefunden. Wenn du deine Aufgaben hier erwartet hast, prüfe, ob Adresse, Ordner oder Konto mit deinem anderen Gerät übereinstimmen.',
         'settings.syncFailureAuth': 'Authentifiziere Dich erneut oder überprüfe Deine Sync-Anmeldedaten unter Einstellungen → Synchronisierung.',
         'settings.syncFailureConflict': 'Ein anderes Gerät oder Backend hat einen Sync-Konflikt gemeldet. Versuche es erneut, nachdem beide Seiten die Synchronisierung abgeschlossen haben.',
         'settings.syncFailureEncryption': 'Dieser Sync-Speicherort ist verschlüsselt. Gib seine Passphrase unter Einstellungen → Synchronisierung ein, um fortzufahren.',

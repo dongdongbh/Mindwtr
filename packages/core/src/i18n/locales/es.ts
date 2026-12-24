@@ -1678,6 +1678,7 @@ export const esOverrides: Record<string, string> = {
 'settings.cloudRefusalStoredData': 'El servidor no puede leer su copia guardada de tu biblioteca. Tus datos en este dispositivo están a salvo. Revisa el registro del servidor.',
 'settings.cloudRefusalStorage': 'El servidor no puede usar su almacenamiento ahora mismo. Tus datos en este dispositivo están a salvo. Revisa el disco y la carpeta de datos del servidor.',
 'settings.cloudRefusalTooLarge': 'Tu biblioteca es más grande de lo que permite el servidor. Aumenta MINDWTR_CLOUD_MAX_DATA_BODY_BYTES en el servidor y cualquier límite de tamaño de un proxy que tenga delante.',
+'settings.syncNoDataFound': 'No se encontraron datos de Mindwtr en esta ubicación de sincronización. Si esperabas ver aquí tus tareas, comprueba que la dirección, la carpeta o la cuenta sean las mismas que en tu otro dispositivo.',
 'settings.syncFailureAuth': "Vuelve a autenticarte o revisa tus credenciales de sincronización en Ajustes → Sincronización.",
 'settings.syncFailurePermission': "Vuelve a seleccionar el archivo o la carpeta de sincronización, o concede el acceso de nuevo en Ajustes → Sincronización.",
 'settings.syncFailureRateLimited': "El backend de sincronización está limitando las solicitudes. Espera un momento e inténtalo de nuevo.",

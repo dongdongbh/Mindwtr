@@ -1673,6 +1673,7 @@ export const zhHans: Record<string, string> = {
         'settings.cloudRefusalStoredData': '服务器无法读取其保存的资料库副本。此设备上的数据是安全的。请检查服务器日志。',
         'settings.cloudRefusalStorage': '服务器目前无法使用其存储空间。此设备上的数据是安全的。请检查服务器的磁盘和数据文件夹。',
         'settings.cloudRefusalTooLarge': '你的资料库超过了服务器允许的大小。请在服务器上调高 MINDWTR_CLOUD_MAX_DATA_BODY_BYTES，以及前置代理的大小限制（如有）。',
+        'settings.syncNoDataFound': '在此同步位置未找到 Mindwtr 数据。如果您的任务本应在这里，请检查地址、文件夹或账户是否与您的另一台设备相同。',
         'settings.syncFailureAuth': '请在“设置 → 同步”中重新验证或检查同步凭据。',
         'settings.syncFailurePermission': '请在“设置 → 同步”中重新选择同步文件或文件夹，或重新授予访问权限。',
         'settings.syncFailureRateLimited': '同步后端正在限流。请稍后再试。',

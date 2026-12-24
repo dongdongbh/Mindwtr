@@ -290,10 +290,10 @@ try {
     await fill('sync-password', PASSWORD);
     const beforeTest = dav.state.authorized.length;
     await runCommand('sync-test', 'testSyncConnection', 'Test connection', en['settings.syncMobile.connectionOk']);
-    check(toastsOf('testSyncConnection').at(-1) === `success:${en['settings.syncMobile.connectionOk']}`, `(2) Test connection answered RN's "${en['settings.syncMobile.connectionOk']}" (${toastsOf('testSyncConnection').at(-1)})`);
+    check(toastsOf('testSyncConnection').at(-1) === `info:${en['settings.syncMobile.connectionOk']}`, `(2) Test connection answered "${en['settings.syncMobile.connectionOk']}" for the empty folder (${toastsOf('testSyncConnection').at(-1)})`);
     check(dav.state.authorized.slice(beforeTest).some((request) => request.startsWith(`GET ${FOLDER}/`)), '(2) Test connection signed in to the local WebDAV folder with the typed password');
     check(rkStorage().keys['@mindwtr_sync_backend'] !== 'webdav' && webdavDocument(dav, FOLDER) === null, '(2) Test connection stored nothing and wrote nothing');
-    await runCommand('sync-save', 'saveSyncBackend', 'Save', en['settings.syncCompleted']);
+    await runCommand('sync-save', 'saveSyncBackend', 'Save', `${en['settings.syncCompleted']}\n\n${en['settings.syncNoDataFound']}`);
     await until('the phone\'s data in the WebDAV folder', () => webdavDocument(dav, FOLDER) !== null, 30_000);
     const stored = rkStorage();
     check(stored.keys['@mindwtr_sync_backend'] === 'webdav' && stored.keys['@mindwtr_webdav_url'] === webdavFields.url
@@ -467,7 +467,7 @@ try {
     await fill('sync-url', cloudFields.url);
     await insecureOn();
     await fill('sync-token', TOKEN);
-    await runCommand('sync-save', 'saveSyncBackend', 'Save', en['settings.syncCompleted']);
+    await runCommand('sync-save', 'saveSyncBackend', 'Save', `${en['settings.syncCompleted']}\n\n${en['settings.syncNoDataFound']}`);
     const cloudStored = rkStorage().keys;
     check(cloudStored['@mindwtr_sync_backend'] === 'cloud' && cloudStored['@mindwtr_cloud_provider'] === 'selfhosted' && cloudStored['@mindwtr_cloud_url'] === cloudFields.url
         && !Object.values(cloudStored).some((value) => value.includes(TOKEN)), '(6) Save stored the self-hosted backend under RN\'s keys, the token only in the secret store');
