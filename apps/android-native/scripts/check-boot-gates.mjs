@@ -1131,7 +1131,7 @@ assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
 
 assert.equal(code(model).match(/\bperform\(action\)/g).length, 17, 'complete, its Undo, a Process Inbox decision\'s Undo, editor save, Reset checklist, task star, project star, status, project create, area filter, saved search, Process Inbox answer, the storage retry, the journal replay\'s retry, and the capture popup\'s capture, lines and picker create');
-assert.equal(code(model).match(/\bperform\s*\{/g).length, 11, 'the stored drafts that wait, editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
+assert.equal(code(model).match(/\bperform\s*\{/g).length, 10, 'editor, reload, Try again, two More (Focus, a project), open project, open Process Inbox, open the capture popup, a project\'s capture screen, a Focus control\'s edit');
 assert.equal(code(model).match(/\breadThenPump\(::performThen, ::ui, ::pumpCapture,/g).length, 2, 'Import .txt and Create as one task start the popup\'s waiting edit and Save once busy has cleared');
 assert.match(model, /internal fun performThen\(finished: \(\) -> Unit, work: \(CoreHost\) -> Unit\) \{ tryPerform\(finished = finished, work = work\) \}/);
 
@@ -2128,6 +2128,8 @@ assert.match(model, /\|\| \(reopenProcessing != null && it\.pending == null\) \}
 assert.match(model, /if \(resumed\.isNotEmpty\(\)\) waitingDrafts\.startOpening\(\)\s+val read = readDrafts\(runtime, savedDraft, stoppedFlow\)/, 'a start counts before it opens the stored drafts');
 assert.match(model, /captureModal\.resume\(\)\s+holdDrafts\(unread\)/, 'only the drafts that did not open stay named for the next start');
 assert.match(model, /holdDrafts\(asked\)\s+error = failure/, 'a start that stops early keeps the drafts for the next one');
+assert.match(model, /performThen\(\{ read\?\.let \{ showWaitingDrafts\(waiting, key, it\) \} \}\) \{ runtime ->\s+read = readDrafts\(/, 'a waiting draft that owes a save opens once busy has cleared, so its save is sent');
+assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt'), 'utf8'), /if \(draftMoved\(list, now, reply\)\) shell\.menu\.whenIdle \{ sendDraft\(/, 'an attachment request sent again waits until busy has cleared');
 assert.equal(code(model).match(/ in waitingDrafts\) return openWaitingDrafts\(\)/g).length, 4, 'a waiting draft opens before another one can take its file');
 
 assert.match(model, /error = editRefusal\s+saveQueued = false/);

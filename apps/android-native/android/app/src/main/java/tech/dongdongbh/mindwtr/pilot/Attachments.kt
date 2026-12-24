@@ -315,7 +315,7 @@ class AttachmentsModel(private val shell: InboxViewModel) {
             shell.ui {
                 val now = shell.editor?.takeIf { it.id == owner.id }?.attachmentsNow ?: run { onDone?.invoke(null); return@ui }
 
-                if (draftMoved(list, now, reply)) shell.ui { sendDraft(owner, kind, now, onDone, build) }
+                if (draftMoved(list, now, reply)) shell.menu.whenIdle { sendDraft(owner, kind, now, onDone, build) }
                 else {
                     onDone?.invoke(reply)
                     answered(owner, kind, reply)

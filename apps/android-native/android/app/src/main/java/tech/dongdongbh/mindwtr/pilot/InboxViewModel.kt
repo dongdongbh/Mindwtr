@@ -846,24 +846,26 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private fun openWaitingDrafts() {
         val waiting = waitingDrafts.drafts
         if (waiting.isEmpty()) return
-        perform { runtime ->
-            val key = waiting["editorKey"] as? String
-            val read = readDrafts(runtime, key?.let(drafts::read), processingStore.read().takeIf { "processing" in waiting })
-            ui {
-                key?.let(::keepKey)
-                var unread = showDrafts(read)
-                if (unread.isNotEmpty() && !Workspace.hostStopped) {
-                    val failure = (if ("editorKey" in unread) read.editor else read.flow)?.exceptionOrNull()
-                    showToast(null, failure?.message.orEmpty().substringAfter(": "), "warning")
-                    if (key != null && "editorKey" in unread) setAsideDrafts(mapOf("editorKey" to key))
-                    unread = unread - "editorKey"
-                }
-                if ("capturing" in waiting) captureStore.read()?.let(::resumeCapture)
-                if ("captureModal" in waiting) captureModal.resume()
-                holdDrafts(unread)
-                pumpEdits()
-            }
+        val key = waiting["editorKey"] as? String
+        var read: ReadDrafts? = null
+        performThen({ read?.let { showWaitingDrafts(waiting, key, it) } }) { runtime ->
+            read = readDrafts(runtime, key?.let(drafts::read), processingStore.read().takeIf { "processing" in waiting })
         }
+    }
+
+    private fun showWaitingDrafts(waiting: Map<String, Any>, key: String?, read: ReadDrafts) {
+        key?.let(::keepKey)
+        var unread = showDrafts(read)
+        if (unread.isNotEmpty() && !Workspace.hostStopped) {
+            val failure = (if ("editorKey" in unread) read.editor else read.flow)?.exceptionOrNull()
+            showToast(null, failure?.message.orEmpty().substringAfter(": "), "warning")
+            if (key != null && "editorKey" in unread) setAsideDrafts(mapOf("editorKey" to key))
+            unread = unread - "editorKey"
+        }
+        if ("capturing" in waiting) captureStore.read()?.let(::resumeCapture)
+        if ("captureModal" in waiting) captureModal.resume()
+        holdDrafts(unread)
+        pumpEdits()
     }
 
 
