@@ -344,7 +344,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     internal val paneSettle = PaneSettle(
         draft = { editor?.let { open ->
             val unsaved = !open.readOnly && (open.dirty || editsPending)
-            OpenDraft(open.session, unsaved, open.previewCompletionSeq != null || (failedAction != null && (unsaved || failedAction?.kind == "saveDraft")))
+            OpenDraft(open.session, open.id, unsaved, open.previewCompletionSeq != null || (failedAction != null && (unsaved || failedAction?.kind == "saveDraft")))
         } },
         busy = { busy },
         save = ::saveEditor,
@@ -355,6 +355,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         },
         whenIdle = { then -> menu.whenIdle(then) },
         renewRevision = ::renewSavedRevision,
+        runChosen = ::runChosen,
+        keepChosen = { editor?.let(::keepEditor) },
         dropSavedStep = {
             editor?.let { open -> open.withoutStepAfterSave().takeIf { it !== open }?.let(::keepEditor) }
         },
@@ -366,12 +368,18 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     private val afterSave = AfterSave(paneSettle,
         close = ::closeEditor,
-        follow = { target ->
-            this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
-            followTaskTarget(target)
-        },
+        follow = { target -> runChosen("", UserStep.Link(target.toString())) {} },
         runMenu = { taskId, action, ran -> editorMenu.saved(taskId, action, ran) },
     )
+
+    private fun runChosen(taskId: String, step: UserStep, ran: () -> Unit) = when (step) {
+        is UserStep.Menu -> editorMenu.saved(taskId, step.action, ran)
+        is UserStep.Link -> {
+            this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
+            followTaskTarget(JSONObject(step.target))
+            ran()
+        }
+    }
 
     internal fun leaveTask(then: () -> Unit): Unit = paneSettle.request(SettleGoal.Close, then = then)
 

@@ -37,8 +37,9 @@ class WaitingStepsTest {
         private var editor: TaskEditor? = TaskEditor.open(model, moreOpen = false).edit(mapOf("title" to "Edited"))
         val events = mutableListOf<String>()
 
-        private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.dirty, blocked = false) } }, { busy }, { saveQueued = true }, ::close, ::whenIdle,
+        private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, { saveQueued = true }, ::close, ::whenIdle,
             renewRevision = { then -> if (!perform(then) { savedRevision = revision }) then() },
+            runChosen = { _, _, _ -> }, keepChosen = {},
             dropSavedStep = { editor = editor?.withoutStepAfterSave() }, log = { _, _ -> })
 
         private val afterSave = AfterSave(settle, close = { close() }, follow = ::follow, runMenu = ::runMenu)

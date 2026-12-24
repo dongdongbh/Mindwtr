@@ -65,7 +65,7 @@ class SavedActionTest {
 
     private inner class OpenTask(chosen: TaskEditor) {
         var editor = chosen
-        private val settle = PaneSettle({ OpenDraft("session", unsaved = true, blocked = false) }, { false }, {}, {}, { it() }, { it() },
+        private val settle = PaneSettle({ OpenDraft("session", "t", unsaved = true, blocked = false) }, { false }, {}, {}, { it() }, { it() }, { _, _, _ -> }, {},
             dropSavedStep = { editor = editor.withoutStepAfterSave() }, log = { _, _ -> })
 
         fun refuseSave(message: String) = settle.refused("session", tryAgain = !refusedUnwritten("saveDraft", message))
