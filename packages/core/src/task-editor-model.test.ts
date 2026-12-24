@@ -757,7 +757,7 @@ describe('task editor chip dates (#1562)', () => {
     it('names today, tomorrow and yesterday, and adds the time in the user time format', () => {
         expect(chips('en', { dueDate: '2026-12-22', startTime: '2026-12-23T14:00', reviewAt: '2026-12-21' }))
             .toEqual({ startTime: 'Tomorrow 14:00', dueDate: 'Today', reviewAt: 'Yesterday' });
-        expect(chips('en', { startTime: '2026-12-22T09:05' }, '12h').startTime).toBe('Today 09:05 AM');
+        expect(chips('en', { startTime: '2026-12-22T09:05' }, '12h').startTime).toBe('Today 9:05 AM');
     });
 
     it('shows a short month and day, with the year only outside the current year', () => {

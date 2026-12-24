@@ -14,6 +14,7 @@ import {
     getCalendarDayAllDayTones,
     getCalendarWeekAllDayTones,
     compactHourLabel,
+    formatCalendarHourLabel,
     createCalendarLocaleDates,
     createCalendarPatternDates,
     getCalendarDayTimeline,
@@ -243,6 +244,13 @@ describe('calendar view model', () => {
         expect(compactHourLabel('10.00 a.m.')).toBe('10 a.m.');
         expect(compactHourLabel('午前10:00')).toBe('午前10');
         expect(compactHourLabel('13:00')).toBe('13:00');
+    });
+
+    it('labels the hours without a leading zero on the 12-hour clock', () => {
+        const formatter = (language: string) => createDateFormatter({ language, timeFormat: '12h', systemLocale: 'en-US' });
+        expect([0, 7, 10, 12, 19].map((hour) => formatCalendarHourLabel(hour, formatter('en')))).toEqual(['12 AM', '7 AM', '10 AM', '12 PM', '7 PM']);
+        expect(formatCalendarHourLabel(7, formatter('de'))).toBe('7 vorm.');
+        expect(formatCalendarHourLabel(19, formatter('zh'))).toBe('7 下午');
     });
 
     it('extends Schedule by whole blocks of days and sections, keeps the first block as a prefix, and stops at the bound', () => {

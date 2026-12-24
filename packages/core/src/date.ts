@@ -262,7 +262,7 @@ const normalizeLocalizedFormatTokens = (formatStr: string, formatting: ResolvedD
     const resolvedTimeToken = formatting.timeFormat === '24h'
         ? 'HH:mm'
         : formatting.timeFormat === '12h'
-            ? 'hh:mm a'
+            ? 'h:mm a'
             : null;
 
     if (resolvedDateToken || resolvedTimeToken) {

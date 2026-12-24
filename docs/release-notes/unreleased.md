@@ -261,3 +261,4 @@ Changes collected since the latest stable release.
 - Android: the search field in the Calendar's day panel stays above the keyboard while you type. Before, the keyboard covered the panel, so you could not see the text or the results.
 - Android: a message in the Add Task sheet, such as "marked Done" with Undo, now sits fully above the keyboard on phones. Before, the keyboard covered its lower edge.
 - Android: Search now shows the same messages as other lists. When you mark a search result Done, a message with Undo appears. Before, no message showed until you opened a task (#1192).
+- All apps: with Time format set to 12-hour, times now read 7:00 AM instead of 07:00 AM, for example in task lists, the Calendar and widgets.

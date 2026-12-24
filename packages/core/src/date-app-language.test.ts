@@ -41,7 +41,7 @@ describe('dates follow the app language, not the device language', () => {
 
     it('lets an explicit time format win over the app language pattern', () => {
         expect(render({ language: 'zh', systemLocale: 'en-US', dateFormat: 'system', timeFormat: '24h' })[0]).toBe('12/14/2026 21:58');
-        expect(render({ language: 'de', systemLocale: 'en-US', dateFormat: 'system', timeFormat: '12h' })[0]).toBe('12/14/2026 09:58 nachm.');
+        expect(render({ language: 'de', systemLocale: 'en-US', dateFormat: 'system', timeFormat: '12h' })[0]).toBe('12/14/2026 9:58 nachm.');
     });
 
     it.each([

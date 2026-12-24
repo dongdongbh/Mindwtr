@@ -263,7 +263,7 @@ describe('date utils', () => {
         expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('15:04');
 
         configureDateFormatting({ language: 'en', dateFormat: 'system', timeFormat: '12h', systemLocale: 'en-US' });
-        expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('03:04 PM');
+        expect(safeFormatDate('2025-01-02T15:04:00', 'p')).toBe('3:04 PM');
 
         configureDateFormatting({ language: 'en', dateFormat: 'ymd', timeFormat: '24h', systemLocale: 'en-US' });
         expect(safeFormatDate('2025-01-02T15:04:00', 'Pp')).toBe('2025-01-02 15:04');
