@@ -41802,6 +41802,31 @@ extension FoundationUITests {
         }
     }
 
+    func testASwipeThatStartsOnAChecklistFieldScrollsTheEditor() throws {
+        continueAfterFailure = false
+        let app = uiApp(), taskID = "editor-swipe"
+        let items = (1...40).map { ["id": "check-\($0)", "title": "Step \($0)", "isCompleted": false] as [String: Any] }
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(tasks: [seedTask(taskID, "Editor swipe", status: "next",
+            ["checklist": items])])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=" + taskID)!)
+        boardEnabled(app.buttons["task-view-close"], timeout: 30)
+        func swipeUp(from id: String, _ place: String) {
+            let field = editorTextInput(app, id)
+            revealPagedElement(app, field, in: app.scrollViews["task-editor-scroll"])
+            settleEditorScroll(field)
+            let before = field.frame.minY
+            let start = field.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -160)))
+            settleEditorScroll(field)
+            XCTAssertTrue(!field.exists || field.frame.minY < before - 40, "A swipe that starts on \(place) scrolls the editor")
+        }
+        swipeUp(from: "task-view-checklist-append", "+ Add Item")
+        openChecklistEditor(app)
+        swipeUp(from: "task-checklist-input-8", "a checklist row")
+    }
+
     func testProcessInboxEditorQuickReviewReturn() throws {
         let app = try processEditorApp("QUICK_REVIEW", largest: true); defer { app.terminate() }
         processEditorCapture(app, ["Quick review original", "Quick review remainder"])

@@ -3548,7 +3548,6 @@ struct TaskCard: View {
                 let add = checklistSection.object("add")
                 TextField("+ " + add.text("label"), text: ReturnKeySubmit.binding(
                     get: { checklistInput }, set: { checklistInput = $0 }, submit: submitInlineChecklistInput), axis: .vertical)
-                    .lineLimit(1)
                     .rnFont(14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .focused($checklistInputFocused).submitLabel(.done)
                     .accessibilityLabel(add.text("label"))
