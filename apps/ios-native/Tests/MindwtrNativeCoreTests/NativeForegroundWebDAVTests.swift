@@ -1205,6 +1205,31 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         await sync.host.close()
     }
 
+    func testAttachingAFileDuringASyncEndsTheSyncAsTryLaterAndKeepsTheDraft() async throws {
+        let sync = try await alarmsDuringASync(), sql = try SQLiteBridge(url: database); defer { sql.close() }
+        let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(sql.execute("SELECT id FROM tasks WHERE title='Due soon'", parametersJSON: "[]").utf8)) as? [[String: Any]])
+        let dueTaskID = try XCTUnwrap(rows.first?["id"] as? String)
+        let raw: [String: Any] = ["title": "", "note": "", "location": "", "estimate": "", "estimateResolved": "", "timeSpent": "", "timeSpentResolved": "",
+            "tokens": [:], "tokenCanonical": [:], "tokenResolved": [:], "tokenEdited": [], "checklistInputs": [:], "checklistAppend": "",
+            "relativeAmount": "", "relativeUnit": "", "relativeOwned": false, "relativeCommitRequested": false,
+            "recurrenceInputs": [:], "recurrenceOwned": [], "recurrenceCommitRequested": []]
+        let payload = try json(["version": 2, "taskID": dueTaskID, "tab": "task", "touchedBase": [:], "edited": [:], "raw": raw,
+            "scheduleEdits": [], "scheduleFailedID": NSNull(), "attachmentsOwned": true, "attachmentsBase": [], "attachments": [], "linkSheet": [:]] as [String: Any])
+        let snapshot = EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: dueTaskID, generation: 1, payloadJSON: payload)
+        try await sync.host.checkpointEditorDraft(snapshot)
+        _ = try await sync.host.beginAttachmentDraftV4(expectedSession: snapshot.sessionID, expectedGeneration: 1)
+        sync.gate.release.signal()
+        do {
+            let result = try await sync.operation.value
+            XCTFail("The sync must end as try later, not with \(result)")
+        } catch let refusal as CoreHostRejection {
+            XCTAssertEqual(refusal.message, "NOT_READY: Sync is busy (attachment-drafts)")
+        }
+        let kept = try await sync.host.readEditorDraft()
+        XCTAssertEqual(kept?.sessionID, snapshot.sessionID, "The draft is kept")
+        await sync.host.close()
+    }
+
     func testATapThatStopsAReminderCheckDuringASyncAsksForAnotherCheckAtOnce() async throws {
         let sync = try await alarmsDuringASync(), wakes = ForegroundReminderWakes(), entered = expectation(description: "The alarm is being added")
         _ = try await sync.host.observeReminders { wakes.record($0) }

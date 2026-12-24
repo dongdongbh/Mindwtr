@@ -2877,6 +2877,12 @@ public final class CoreHost: @unchecked Sendable {
         }, onCancel: { token.cancel() })
     }
 
+    private func stopSyncForAttachmentDraft() async throws {
+        while try await performOnce(reminderOwned: true, appleRemindersOwned: true, { $0.stopSyncForAttachmentDraft() }) {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
     public func beginAttachmentDraftV3(expectedSession: String, expectedGeneration: Int) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
@@ -2885,7 +2891,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -2897,7 +2904,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -3888,6 +3896,7 @@ private final class Engine: @unchecked Sendable {
         let cancellation: NativeAttachmentCancellation
         let directoryFileSync: Bool
         var cancelRequested = false
+        var stoppedForAttachmentDraft = false
         var scopeLive = true
         var httpJobIDs: Set<String> = []
         var attachmentJobIDs: Set<String> = []
@@ -31634,6 +31643,15 @@ private final class Engine: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + clampedSeconds, execute: item)
     }
 
+    func stopSyncForAttachmentDraft() -> Bool {
+        guard let turn = activeSyncTurn else { return false }
+        if NativeSyncTurnCancellation.commands.contains(turn.command) {
+            turn.stoppedForAttachmentDraft = true
+            turn.cancellation.cancel()
+        }
+        return true
+    }
+
     private func cancelActiveSyncTurn(id: UUID) {
         dispatchPrecondition(condition: .onQueue(queue))
         guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested, !alarmTurnHoldsEngine else { return }
@@ -31778,6 +31796,10 @@ private final class Engine: @unchecked Sendable {
         }
         let completion = turn.finish
         turn.finish = nil
+        var result = result
+        if turn.stoppedForAttachmentDraft, case .failure(let failure) = result, failure is CancellationError {
+            result = .failure(CoreHostRejection(message: "NOT_READY: Sync is busy (attachment-drafts)"))
+        }
         if turn.reminderCheckOwed { reminderAdmissions.oweReadyWake() }
         scheduleAttachmentIdle(immediate: true)
         completion?(result)
