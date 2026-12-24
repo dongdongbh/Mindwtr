@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: in the task's Scheduling sheet, Done now stays at the top while you scroll the fields, also with large text, with the keyboard open and on a phone held sideways. Before, it scrolled out of view.
 - Android: error messages no longer show raw codes such as "SAVE_FAILED" or English text from the app engine. An error shows "Couldn't complete this action. Try again." in your language, followed by the reason in parentheses when there is a short one. The diagnostic log records the error code.
 - Android: a checklist item that you typed in a task row comes back to the Add item field when Mindwtr could not save it, so you can send it again. Several items come back one after the other, in the order you typed them. Before, the text was gone.
 - Android: in dark themes, text on a colored surface is now easier to read. Task titles and times in the Day and Week calendar, Try again, Restart, and the buttons behind a swiped row now take dark text when it stands out more than white. Before, they could show white text on a pale color.

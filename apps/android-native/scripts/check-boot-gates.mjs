@@ -3682,6 +3682,11 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /\{ pickerReturn = null; picker = schedulePicker\(it\) \}\) \{ picker = TOKEN_SHEET \}/, 'a scheduling chip opens the scheduling sheet with its own row open (#1562)');
     assert.match(editorUi, /if \(scheduling\.isNotEmpty\(\)\) FlowRow\(Modifier\.fillMaxWidth\(\)\.padding\(bottom = 4\.dp\)\.testTag\("task-chips-schedule"\)/, 'the scheduling chips share one row that wraps (#1562)');
     assert.match(editorUi, /private fun ScheduleSheet\([\s\S]{0,1600}?for \(id in fields\) \{\s+ScheduleRow\(model, editor, id, open == id\) \{ onOpen\(if \(open == id\) null else id\) \}\s+if \(open == id\) EditorField\(/, 'the scheduling sheet lists every scheduling field and opens one at a time in place (#1562)');
+    {
+        const sheet = editorUi.slice(editorUi.indexOf('private fun ScheduleSheet('), editorUi.indexOf('private fun ScheduleRow('));
+        assert.match(sheet, /Column\(Modifier\.fillMaxWidth\(\)\.imePadding\(\)[^\n]*\n[^\n]*testTag\("editor-sheet-\$SCHEDULE_SHEET"\)\) \{\s+Row\([\s\S]*?testTag\("editor-sheet-done"\)[\s\S]*?Column\(Modifier\.weight\(1f, fill = false\)\.verticalScroll\(rememberScrollState\(\)\)/, 'Done stays above the scrolling fields of the scheduling sheet, and above the keyboard');
+        assert.equal(sheet.match(/verticalScroll\(/g).length, 1);
+    }
     assert.match(editorUi, /private fun ScheduleSheet\([\s\S]{0,3200}?if \(helpOpen\) ContextualHelpBody\(editor\.id, "scheduling", help\)/, 'the scheduling sheet keeps the section\'s help (#1562)');
     assert.match(editorUi, /private fun ScheduleRow\([\s\S]{0,1600}?heightIn\(min = 48\.dp\)[\s\S]{0,120}?contentDescription = spoken\s+stateDescription = state/, 'a scheduling row is at least 48dp and TalkBack reads its value and whether it is open (#1562)');
     assert.match(editorUi, /private fun ScheduleRow\([\s\S]{0,800}?val stacked = rowStacks\(LocalDensity\.current\.fontScale\)[\s\S]{0,1600}?if \(stacked\) Column\(/, 'at large text a scheduling row puts its value under its label, as the form rows do, so a date never breaks mid-number (#1562)');

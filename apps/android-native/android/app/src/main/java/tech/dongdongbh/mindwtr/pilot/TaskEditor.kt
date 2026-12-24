@@ -1354,7 +1354,7 @@ private fun ScheduleSheet(model: InboxViewModel, editor: TaskEditor, fields: Lis
                           dismiss: () -> Unit) = with(model) {
     val c = LocalTheme.current.colors
     EditorSheet(dismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 20.dp).padding(bottom = 24.dp)
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp)
             .semantics { testTagsAsResourceId = true }.testTag("editor-sheet-$SCHEDULE_SHEET")) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t("taskEdit.scheduling"), style = rnText(16, 700), color = c.text, modifier = Modifier.weight(1f).semantics { heading() })
@@ -1363,21 +1363,23 @@ private fun ScheduleSheet(model: InboxViewModel, editor: TaskEditor, fields: Lis
                     Text(t("common.done"), style = rnText(14, 700), color = c.tint)
                 }
             }
-            for (id in fields) {
-                ScheduleRow(model, editor, id, open == id) { onOpen(if (open == id) null else id) }
-                if (open == id) EditorField(model, editor, id, locked, openPicker, pickDate, pickTime, {}, follow)
-                HorizontalDivider(thickness = Dp.Hairline, color = c.border)
-            }
-            editor.view.sections.firstOrNull { it.id == "scheduling" }?.help?.let { help ->
-                var helpOpen by rememberSaveable(editor.id, "scheduleHelp") { mutableStateOf(false) }
-                val state = t(if (helpOpen) "markdown.collapse" else "markdown.expand")
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { helpOpen = !helpOpen }
-                    .semantics { stateDescription = state }.testTag("schedule-help"),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
-                    Text(help.getString("label"), style = rnText(14, 400), color = c.secondaryText)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                for (id in fields) {
+                    ScheduleRow(model, editor, id, open == id) { onOpen(if (open == id) null else id) }
+                    if (open == id) EditorField(model, editor, id, locked, openPicker, pickDate, pickTime, {}, follow)
+                    HorizontalDivider(thickness = Dp.Hairline, color = c.border)
                 }
-                if (helpOpen) ContextualHelpBody(editor.id, "scheduling", help)
+                editor.view.sections.firstOrNull { it.id == "scheduling" }?.help?.let { help ->
+                    var helpOpen by rememberSaveable(editor.id, "scheduleHelp") { mutableStateOf(false) }
+                    val state = t(if (helpOpen) "markdown.collapse" else "markdown.expand")
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { helpOpen = !helpOpen }
+                        .semantics { stateDescription = state }.testTag("schedule-help"),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Lucide.CircleHelp, null, tint = c.secondaryText, modifier = Modifier.size(16.dp))
+                        Text(help.getString("label"), style = rnText(14, 400), color = c.secondaryText)
+                    }
+                    if (helpOpen) ContextualHelpBody(editor.id, "scheduling", help)
+                }
             }
         }
     }
