@@ -3214,7 +3214,7 @@ assert.match(model, /if \(status == "done" && task\.status != "done"\) \{ status
 
 
 assert.deepEqual(readdirSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot')).filter((name) => name.endsWith('.kt'))
-    .flatMap((name) => (source(name).match(/askNext = true/g) ?? []).map(() => name)).sort(), ['EditorMenu.kt', 'InboxViewModel.kt', 'TaskRowView.kt']);
+    .flatMap((name) => (source(name).match(/askNext = true/g) ?? []).map(() => name)).sort(), ['BoardModel.kt', 'EditorMenu.kt', 'InboxViewModel.kt', 'TaskRowView.kt']);
 assert.match(searchUi, /\{ complete\(task\.id, task\.taskRevision\) \}/);
 assert.match(source('CalendarModel.kt'), /"done" -> complete\(taskId, revision\)\n/);
 assert.match(source('Pomodoro.kt'), /shell\.complete\(id, taskRevision\)\n/);
@@ -3291,7 +3291,10 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(calendarModel, /owed\(draft\)\?\.let \{ return menu\.create\(it\) \}[\s\S]{0,200}?menu\.create\(saveAction\(draft\)\)/, 'Save re-sends the owed request, else the composer\'s own');
     assert.match(boardModel, /fun duplicate\(taskId: String\) = menu\.create\(FailedAction\("boardCreate", UUID\.randomUUID\(\)\.toString\(\),/, 'Duplicate\'s request UUID is the copy\'s id, on disk first');
     assert.equal(code(calendarModel).match(/menu\.command\(/g).length, 1, 'the Calendar writes through act');
-    assert.equal(code(boardModel).match(/menu\.command\(/g).length, 2, 'the Board writes moveCard and trashTask through command');
+    assert.equal(code(boardModel).match(/menu\.command\(/g).length, 1, 'the Board writes moveCard through command');
+    assert.match(boardModel, /fun move\([^\n]*\{\s+if \(!sameColumn && status == "done"\) return shell\.complete\(taskId, taskRevision, askNext = true\)\n/, 'a card dropped on Done, or moved there by TalkBack, is the lists\' completion with its Undo');
+    assert.match(boardUi, /if \(action == "duplicate"\) board\.duplicate\(id\) else model\.editorMenu\.deleteRow\(id, revision\)/, 'a Board delete, by swipe or TalkBack, is the lists\' delete with its Undo');
+    assert.doesNotMatch(code(boardModel) + code(boardUi), /trashTask|\.trash\(/, 'the Board has no delete of its own');
     for (const [name, text] of Object.entries({ calendarUi, boardUi })) {
         assert.doesNotMatch(code(text).replace(/^import .*$/gm, ''), /runtime\.|menuCommand\(|menuRead\(|\bsend\(|shell\.perform|FailedAction\(|menu\.command|menu\.create/, `${name}: the screen reaches core only through its model`);
     }
@@ -3356,7 +3359,6 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     assert.match(boardUi, /val revision = row\.optString\("taskRevision"\)/);
     assert.match(boardModel, /\.put\("type", "moveCard"\)[^\n]*\.put\("taskRevision", taskRevision\)/);
-    assert.match(boardModel, /\.put\("type", "trashTask"\)\.put\("taskId", taskId\)\.put\("taskRevision", taskRevision\)/);
     for (const type of ['completeTask', 'moveTask', 'unscheduleTask', 'deleteTask']) {
         const at = calendarModel.indexOf(`.put("type", "${type}")`);
         assert(at > 0 && /\.put\("taskRevision", /.test(calendarModel.slice(at, calendarModel.indexOf('\n', calendarModel.indexOf('\n', at) + 1))), `the Calendar's ${type} sends the task's revision`);

@@ -346,7 +346,7 @@ private fun BoardCard(model: InboxViewModel, shown: BoardPage, card: JSONObject,
     val grab = lifted?.grab ?: Offset.Zero
     val lift = if (held && !wide) finger.y - grab.y - top else 0f
     val canEdit = model.writable && !model.busy && model.failedAction == null
-    val run = { action: String -> if (canEdit) { if (action == "duplicate") board.duplicate(id) else board.trash(id, revision) } }
+    val run = { action: String -> if (canEdit) { if (action == "duplicate") board.duplicate(id) else model.editorMenu.deleteRow(id, revision) } }
     val swipeActions = listOf("left" to duplicateLabel, "right" to deleteLabel)
     val drop = {
         val center = finger.y - grab.y + height / 2
