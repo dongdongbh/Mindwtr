@@ -2873,9 +2873,9 @@ assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
 assert.match(model, /if \(leaving && !current\.typed\) return finishLeaving\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
-assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeUnless \{ it\.hidden \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
+assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeUnless \{ it\.hidden \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave \|\| saveStuck\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
 assert.match(model, /\?: if \(leaving\) finishLeaving\(\) else closeProcessing\(\)/, 'the next screen opens only after the typed text is saved');
-assert.match(model, /fun discardAndLeave\(\) \{\s+val current = processing \?: return\s+if \(!current\.savesOnLeaving\) return finishLeaving\(\)\s+keepProcessing\(current\.copy\(asking = false, discarding = true\), persist = false\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Discard of a next action or a delegate name still saves the title and note');
+assert.match(model, /fun discardAndLeave\(\) \{\s+val current = processing \?: return\s+if \(saveStuck \|\| !current\.savesOnLeaving\) return finishLeaving\(\)\s+keepProcessing\(current\.copy\(asking = false, discarding = true\), persist = false\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Discard of a next action or a delegate name still saves the title and note');
 assert.match(processUi, /AlertButton\(t\("common\.discard"\), "destructive"\) \{ discardAndLeave\(\) \}/);
 assert.match(model, /internal fun leaveScreens\(then: \(\) -> Unit\): Unit = leaveTask \{ leaveProcessing\(then\) \}/);
 assert.equal(code(model).match(/closeProcessing\(\)/g).length, 3, 'only the end of the inbox and a finished leave close Process Inbox');
@@ -2884,6 +2884,9 @@ for (const opener of ['openTile', 'openSyncSettings', 'openSettingsScreen', 'ope
     assert.match(menuModel, new RegExp(`fun ${opener}\\([^\\n]*\\): Unit = shell\\.leaveScreens \\{`), `${opener} saves the text typed in Process Inbox first`);
 }
 assert.match(menuModel, /shell\.leaveScreens \{ open\(target, tab\) \}/);
+assert.match(model, /else ui \{\s+if \(failed != null\) failedAgain = failedAction == failed\s+val owed = failedAction/, 'a save is stuck once its own retry failed too');
+assert.match(model, /val saveStuck: Boolean get\(\) = failedAgain && failedAction != null/);
+assert.match(processUi, /val canLeave = !locked \|\| canAnswer\("inboxSkip", LEAVE_INBOX\) \|\| \(saveStuck && !busy\)/, 'a save that keeps failing never locks the user in Process Inbox');
 assert.match(processUi, /BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leaveProcessing\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);
 assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, message\), persist = false\)/, 'only the refused Process Inbox edit is dropped');

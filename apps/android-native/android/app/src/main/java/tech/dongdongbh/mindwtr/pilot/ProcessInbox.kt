@@ -243,7 +243,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
         writable && !busy && (failedAction == null || (failedAction == flow.pending && flow.pending?.kind == kind && flow.pending.title == choice))
     }
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
-    val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX)
+    val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX) || (saveStuck && !busy)
     BackHandler(enabled = !failed || canLeave) { if (canLeave) leaveProcessing() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
