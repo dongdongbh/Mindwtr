@@ -111,8 +111,11 @@ export function createProcessInboxTitleParser(input: {
     projects: Project[];
     areas: Area[];
 }): (title: string) => ProcessInboxParsedTitle {
-    const parseOptions = buildQuickAddParseOptions(input.settings, { tasks: input.tasks, people: input.people });
-    return (title) => parseProcessInboxTitleInput(title, { projects: input.projects, areas: input.areas, parseOptions });
+    let parseOptions: ReturnType<typeof buildQuickAddParseOptions> | undefined;
+    return (title) => {
+        parseOptions ??= buildQuickAddParseOptions(input.settings, { tasks: input.tasks, people: input.people });
+        return parseProcessInboxTitleInput(title, { projects: input.projects, areas: input.areas, parseOptions });
+    };
 }
 
 
@@ -657,13 +660,23 @@ export const PROCESS_INBOX_PRIORITY_OPTIONS: TaskPriority[] = ['low', 'medium', 
 export const PROCESS_INBOX_ENERGY_LEVEL_OPTIONS: TaskEnergyLevel[] = ['low', 'medium', 'high'];
 
 
-export function getProcessInboxTokenPools(tasks: Task[]): { contexts: string[]; tags: string[] } {
+type ProcessInboxTokenPools = { readonly contexts: readonly string[]; readonly tags: readonly string[] };
+
+const buildProcessInboxTokenPools = (tasks: Task[]): ProcessInboxTokenPools => {
     const pool = (selector: (task: Task) => string[] | undefined, prefix: string) => (
         collectTaskTokenUsage(tasks, selector, { prefix })
             .sort((a, b) => b.lastUsedAt - a.lastUsedAt || b.count - a.count || a.token.localeCompare(b.token))
             .map((entry) => entry.token)
     );
     return { contexts: pool((task) => task.contexts, '@'), tags: pool((task) => task.tags, '#') };
+};
+
+const tokenPoolsByTasks = new WeakMap<Task[], ProcessInboxTokenPools>();
+
+export function getProcessInboxTokenPools(tasks: Task[]): ProcessInboxTokenPools {
+    const pools = tokenPoolsByTasks.get(tasks) ?? buildProcessInboxTokenPools(tasks);
+    tokenPoolsByTasks.set(tasks, pools);
+    return pools;
 }
 
 

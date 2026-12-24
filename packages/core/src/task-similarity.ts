@@ -1,12 +1,14 @@
 import type { Task } from './types';
 
-type IndexedTask = {
+type PreparedTitle = {
     readonly bigrams: ReadonlySet<string>;
     readonly normalizedTitle: string;
     readonly operatorSensitive: boolean;
-    readonly task: Task;
+    readonly title: string;
     readonly words: ReadonlySet<string>;
 };
+
+type IndexedTask = PreparedTitle & { readonly task: Task };
 
 
 export interface TaskSimilarityIndex {
@@ -35,11 +37,11 @@ const foldLatinDiacritics = (title: string): string => {
     return folded.normalize('NFC').toLowerCase();
 };
 
-const normalizeComparableTitle = (title: string): string => foldLatinDiacritics(title)
+const normalizeComparableTitle = (foldedTitle: string): string => foldedTitle
     .trim()
     .replace(/\s+/g, ' ');
 
-const normalizeTitleWords = (title: string): string => foldLatinDiacritics(title)
+const normalizeTitleWords = (foldedTitle: string): string => foldedTitle
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
@@ -68,24 +70,41 @@ const getUnicodeBigrams = (words: ReadonlySet<string>): Set<string> => {
 };
 
 
+const prepareTitle = (title: string): PreparedTitle => {
+    const foldedTitle = foldLatinDiacritics(title);
+    const normalizedTitle = normalizeComparableTitle(foldedTitle);
+    const normalizedWords = normalizeTitleWords(foldedTitle);
+    const words = new Set(normalizedWords ? normalizedWords.split(' ') : []);
+    return {
+        bigrams: getUnicodeBigrams(words),
+        normalizedTitle,
+        operatorSensitive: OPERATOR_SENSITIVE_TITLE.test(normalizedTitle),
+        title,
+        words,
+    };
+};
+
+const preparedTitles = new WeakMap<Task, PreparedTitle>();
+
+const reusePreparedTitle = (task: Task): PreparedTitle => {
+    const known = preparedTitles.get(task);
+    if (known?.title === task.title) return known;
+    const prepared = prepareTitle(task.title);
+    preparedTitles.set(task, prepared);
+    return prepared;
+};
+
+
 export function createTaskSimilarityIndex(tasks: readonly Task[]): TaskSimilarityIndex {
     const exactTitles = new Map<string, IndexedTask[]>();
     const wordPostings = new Map<string, IndexedTask[]>();
     const bigramPostings = new Map<string, IndexedTask[]>();
     for (const task of tasks) {
         if (task.deletedAt || task.purgedAt) continue;
-        const normalizedTitle = normalizeComparableTitle(task.title);
-        const normalizedWords = normalizeTitleWords(task.title);
-        if (!normalizedWords) continue;
-        const words = new Set(normalizedWords.split(' '));
-        const bigrams = getUnicodeBigrams(words);
-        const entry = {
-            bigrams,
-            normalizedTitle,
-            operatorSensitive: OPERATOR_SENSITIVE_TITLE.test(normalizedTitle),
-            task,
-            words,
-        };
+        const prepared = reusePreparedTitle(task);
+        const { bigrams, normalizedTitle, words } = prepared;
+        if (words.size === 0) continue;
+        const entry: IndexedTask = { ...prepared, task };
         const matches = exactTitles.get(normalizedTitle);
         if (matches) matches.push(entry);
         else exactTitles.set(normalizedTitle, [entry]);
@@ -110,12 +129,8 @@ export function findSimilarTasks(
     title: string,
     excludeTaskId: string,
 ): Task[] {
-    const normalizedTitle = normalizeComparableTitle(title);
-    const normalizedWords = normalizeTitleWords(title);
-    if (!normalizedWords) return [];
-    const queryWords = new Set(normalizedWords.split(' '));
-    const queryBigrams = getUnicodeBigrams(queryWords);
-    const operatorSensitive = OPERATOR_SENSITIVE_TITLE.test(normalizedTitle);
+    const { bigrams: queryBigrams, normalizedTitle, operatorSensitive, words: queryWords } = prepareTitle(title);
+    if (queryWords.size === 0) return [];
     const candidates = new Set<IndexedTask>();
     for (const match of index.exactTitles.get(normalizedTitle) ?? []) candidates.add(match);
     if (!operatorSensitive) {
