@@ -162,7 +162,7 @@ struct InboxScreen: View {
     private var surfaceNotices: AnyView {
         AnyView(Group {
             if model.selectedSurface != .settings, let waiting = model.syncWaitingNotice { SyncWaitingNoticeRow(text: waiting, palette: palette) }
-            if !model.referenceProjectNextActionPresented { taskActionNoticeView }
+            if !model.referenceProjectNextActionShown { taskActionNoticeView }
             if let notice = model.taskReferenceCopyNotice, !model.taskCoversList {
                 Text(notice).rnFont(14).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(palette.text).background(palette.filter)
@@ -241,17 +241,17 @@ struct InboxScreen: View {
     private var modalPresented: Bool {
         model.capturePresented || model.areaPickerPresented || model.menuPanelPresented || model.rowTaskDatesPresented
             || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented
-            || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented
+            || model.referenceProjectNextActionShown || model.savedSearchWritePresented || model.focusSavedFilterPresented
             || !model.focusPanel.isEmpty || (model.selectedSurface == .board && model.boardFiltersPresented)
             || (model.selectedSurface == .calendar && (model.calendarItemPresented || model.calendarComposerPresented))
             || (model.selectedSurface == .review && model.reviewPickerPresented)
     }
     private var primaryDisabled: Bool {
-        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || !model.focusPanel.isEmpty || (model.selectedSurface == .review
+        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionShown || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || !model.focusPanel.isEmpty || (model.selectedSurface == .review
                 && (model.reviewGuidePresented || model.reviewPickerPresented))
     }
     private var primaryHidden: Bool {
-        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionPresented || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
+        model.rowTaskDatesPresented || model.rowTaskDestinationPresented || model.taskChecklistMovePresented || model.rowTaskBackdatePresented || (model.inboxBulkTagPresented || model.inboxBulkRemovePresented || model.inboxBulkOrganizePresented) || model.referenceProjectNextActionShown || model.savedSearchWritePresented || model.focusSavedFilterPresented || model.boardFiltersPresented || model.calendarItemPresented || model.calendarComposerPresented || model.mindSweepPresented || model.processInboxPresented || model.capturePresented || model.areaPickerPresented || !model.focusPanel.isEmpty
                 || (model.selectedSurface == .review && (model.reviewGuidePresented || model.reviewPickerPresented))
             || (model.taskPresented && model.taskHidesList)
     }
@@ -505,7 +505,7 @@ struct InboxScreen: View {
             if model.rowTaskDestinationPresented { AnyView(rowTaskDestinationContent) }
             if model.taskChecklistMovePresented { AnyView(TaskChecklistMoveDialog(model: model, palette: palette)) }
             if model.rowTaskBackdatePresented { AnyView(rowTaskBackdateContent) }
-            if model.referenceProjectNextActionPresented {
+            if model.referenceProjectNextActionShown {
                 VStack(spacing: 0) {
                     ReferenceProjectNextActionPrompt(model: model, palette: palette)
                     taskActionNoticeView

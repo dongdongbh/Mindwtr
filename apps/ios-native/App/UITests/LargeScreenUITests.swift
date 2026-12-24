@@ -961,8 +961,9 @@ extension FoundationUITests {
 
     func testLargeSaveAndListActionsKeepThePaneInPlace() throws {
         let notes = (1...24).map { "Line \($0)" }.joined(separator: "\n\n")
-        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1", ["location": "Desk", "description": notes])]
-            + (2...6).map { seedTask("large-\($0)", "Large task \($0)") }), extra: ["--native-save-busy-hold"])
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1", ["description": notes])]
+            + (2...6).map { seedTask("large-\($0)", "Large task \($0)") },
+            settings: ["gtd": ["taskEditor": ["defaultsVersion": 5, "hidden": [String]()]]]), extra: ["--native-save-busy-hold"])
         let title = app.textFields["task-editor-title"]
         app.buttons["task-title-large-1"].tap()
         largeSettled(title, "Large task 1")
@@ -970,13 +971,16 @@ extension FoundationUITests {
         let more = app.buttons["task-more-fields"]
         for _ in 0..<8 where !more.isHittable && !location.isHittable { pane.swipeUp(velocity: .slow) }
         if !location.exists { more.tap() }
-        for _ in 0..<12 where !location.isHittable { pane.swipeUp(velocity: .slow) }
-        location.tap()
-        location.typeText(" one")
+        for _ in 0..<12 where !location.isHittable || location.frame.maxY > pane.frame.maxY - 100 { pane.swipeUp(velocity: .slow) }
         Thread.sleep(forTimeInterval: 1)
+        let place = location.frame.minY
+        location.tap()
+        XCTAssertGreaterThan(location.frame.minY, more.frame.minY)
+        location.typeText("Desk one")
+        Thread.sleep(forTimeInterval: 1)
+        largeShot("draft-notice")
 
         func staysInPlace(_ value: String, _ action: () -> Void) {
-            let place = location.frame.minY
             action()
             let end = Date().addingTimeInterval(4.5)
             while Date() < end {

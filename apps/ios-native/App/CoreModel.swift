@@ -42155,6 +42155,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private(set) var referenceProjectNextActionPresented = false
+    private var referenceProjectNextActionReadIsSlow = false
+    var referenceProjectNextActionShown: Bool {
+        referenceProjectNextActionPresented
+            && (!referenceProjectNextActionOptions.isEmpty || referenceProjectNextActionError != nil || referenceProjectNextActionReadIsSlow)
+    }
     private(set) var referenceProjectNextActionOptions: CoreObject = [:]
     private(set) var referenceProjectNextActionCandidates: [CoreObject] = []
     private(set) var referenceProjectNextActionText = ""
@@ -42225,6 +42230,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard referenceProjectNextActionContextClean else { return }
         referenceProjectNextActionPresented = true
         referenceProjectNextActionReadTask = Task { await readReferenceProjectNextAction() }
+        let generation = referenceProjectNextActionGeneration
+        Task {
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            if generation == referenceProjectNextActionGeneration { referenceProjectNextActionReadIsSlow = true }
+        }
     }
 
     func dismissReferenceProjectNextAction() {
@@ -42255,6 +42265,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         referenceProjectNextActionInputTask?.cancel()
         referenceProjectNextActionInputTask = nil
         referenceProjectNextActionPresented = false
+        referenceProjectNextActionReadIsSlow = false
         referenceProjectNextActionOptions = [:]
         referenceProjectNextActionCandidates = []
         referenceProjectNextActionOrigin = [:]

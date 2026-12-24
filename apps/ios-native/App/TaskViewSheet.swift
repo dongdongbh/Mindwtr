@@ -402,7 +402,7 @@ struct TaskViewSheet: View {
                 }
                 if !readOnly && !model.taskEditor.isEmpty && (model.taskDirty || ownedCloseDecision) {
                     Button {
-                        if model.taskCoversList || model.taskHidesList { endEditingBeforeAction() }
+                        endEditingBeforeAction()
                         Task { await model.saveOpenTask() }
                     } label: {
                         Text(strings.text("common.save")).rnFont(18, .bold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
