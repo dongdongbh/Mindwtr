@@ -66,6 +66,31 @@ extension FoundationUITests {
         waitForExpectations(timeout: 20)
     }
 
+    private func largeCenterColor(_ element: XCUIElement) throws -> [Int] {
+        let image = try XCTUnwrap(element.screenshot().image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let center = try XCTUnwrap(image.cropping(to: CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)))
+        context.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return pixel.prefix(3).map(Int.init)
+    }
+
+    func testLargeOpenRowKeepsTheColorOfItsStar() throws {
+        let app = try largeApp(largeSeed)
+        app.buttons["tab-focus"].tap()
+        let star = app.buttons["task-focus-large-next"]
+        largeWait(star)
+        let before = try largeCenterColor(star)
+        app.buttons["task-title-large-next"].tap()
+        largeWait(app.textFields["task-editor-title"])
+        XCTAssertTrue(app.buttons["task-title-large-next"].isSelected)
+        Thread.sleep(forTimeInterval: 1)
+        largeShot("open-row-star")
+        let after = try largeCenterColor(star)
+        for (left, right) in zip(before, after) { XCTAssertEqual(left, right, accuracy: 4, "\(before) became \(after)") }
+    }
+
     func testLargeListAndTaskShareTheWindowAndARowTapSavesTheDraft() throws {
         let app = try largeApp(largeSeed)
         largeWait(app.descendants(matching: .any)["task-pane-placeholder"].firstMatch)

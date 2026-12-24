@@ -619,6 +619,7 @@ struct BoardScreen: View {
                 }
             }
             .padding(12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .modifier(OpenTaskFill(model: model, palette: palette, id: id, radius: 8))
             .background(palette.row, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1)).contentShape(Rectangle())
         )

@@ -396,11 +396,21 @@ struct OpenTaskMark: ViewModifier {
         }
         .overlay {
             if model.taskOpenBeside(id) {
-                RoundedRectangle(cornerRadius: radius).fill(palette.tint.opacity(0.14))
-                    .overlay(RoundedRectangle(cornerRadius: radius).stroke(palette.tint, lineWidth: 2))
+                RoundedRectangle(cornerRadius: radius).stroke(palette.tint, lineWidth: 2)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
+    }
+}
+
+struct OpenTaskFill: ViewModifier {
+    let model: CoreModel
+    let palette: AppPalette
+    let id: String
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.background(model.taskOpenBeside(id) ? palette.tint.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: radius))
     }
 }
 

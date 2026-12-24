@@ -3233,6 +3233,7 @@ struct TaskCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10).padding(.horizontal, 16)
+        .modifier(OpenTaskFill(model: model, palette: palette, id: row.text("id"), radius: 14))
         .background(focusHighlight ? palette.focusRowFill(increasedContrast: colorSchemeContrast == .increased) : .clear,
                     in: RoundedRectangle(cornerRadius: 14))
         .background(sequenceAvailable && !focusHighlight ? palette.sequenceCueFill : palette.row, in: RoundedRectangle(cornerRadius: 14))
