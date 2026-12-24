@@ -27,22 +27,21 @@ class WaitingStepsTest {
 
     private enum class Save { Nothing, Written }
 
-    private inner class App(private val beside: Boolean = false) {
+    private inner class App {
         private val posts = mutableListOf<Post>()
         private var now = 0L
         private var busy = false
-        private var saveQueued = false
         private var revision = 1
         private var savedRevision = 1
         private var editor: TaskEditor? = TaskEditor.open(model, moreOpen = false).edit(mapOf("title" to "Edited"))
         val events = mutableListOf<String>()
 
-        private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, { saveQueued = true }, ::close, ::whenIdle,
+        private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, {}, ::close, ::whenIdle,
             renewRevision = { then -> if (!perform(then) { savedRevision = revision }) then() },
-            runChosen = { _, _, _ -> }, keepChosen = {},
-            dropSavedStep = { editor = editor?.withoutStepAfterSave() }, log = { _, _ -> })
+            runChosen = { _, step, ran -> if (step is UserStep.Menu) runMenu(step.action, ran) else { follow((step as UserStep.Link).target); ran() } }, keepChosen = {},
+            log = { _, _ -> })
 
-        private val afterSave = AfterSave(settle, close = { close() }, follow = ::follow, runMenu = ::runMenu)
+        private val afterSave = AfterSave(settle) { close() }
 
         private fun post(delay: Long, block: () -> Unit) { posts += Post(now + delay, block) }
 
@@ -61,12 +60,12 @@ class WaitingStepsTest {
             settle.closed()
         }
 
-        private fun follow(target: JSONObject) {
+        private fun follow(id: String) {
             close()
-            events += "link ${target.getString("id")}"
+            events += "link $id"
         }
 
-        private fun runMenu(id: String, action: SavedAction, ran: () -> Unit) {
+        private fun runMenu(action: SavedAction, ran: () -> Unit) {
             var read = ""
             runSavedAction(::whenIdle,
                 readRevision = { use -> if (!perform({ use(read) }) { read = "$revision" }) use(null) },
@@ -77,8 +76,13 @@ class WaitingStepsTest {
             if (!perform { if (read == revision) { revision += 1; events += name } else events += "$name lost" }) events += "$name dropped"
         }
 
-        fun tapLink(id: String) { editor = editor?.savingThenOpening(JSONObject().put("kind", "project").put("id", id)); saveQueued = true }
-        fun tapMenu(kind: String) { editor = editor?.savingThen(SavedAction(kind, null)); saveQueued = true }
+        fun tapLink(id: String) = choose(UserStep.Link(id))
+        fun tapMenu(kind: String) = choose(UserStep.Menu(SavedAction(kind, null)))
+
+        private fun choose(step: UserStep) {
+            editor?.let { settle.choose(it.session, step) }
+        }
+
         fun tapList(name: String) = settle.request(SettleGoal.Act, { events += "$name refused" }) { write(name, savedRevision) }
         fun tapTask(name: String) = settle.request(SettleGoal.Keep, { events += "$name refused" }) { perform { events += "open $name" } }
         fun leave(name: String) = settle.request(SettleGoal.Close, { events += "$name refused" }) { events += "leave to $name" }
@@ -86,13 +90,13 @@ class WaitingStepsTest {
         fun finishSave(save: Save) {
             val open = editor?.let { if (save == Save.Nothing) it.copy(edited = emptyMap()) else it } ?: return
             editor = open
-            val kept = settle.keeps(open.session, unasked = beside && !open.stepAfterSave)
+            val kept = settle.keeps(open.session)
             if (save == Save.Nothing) afterSave.nothingToSave(open, kept)
             else {
                 busy = true
                 revision += 1
-                if (kept) { savedRevision = revision; afterSave.taskKept(open, open) { events += "renew"; editor = open.renewed(model) } }
-                else afterSave.taskClosed(open.id, open, open, previewCompletion = false)
+                if (kept) { savedRevision = revision; afterSave.taskKept(open) { events += "renew"; editor = open.renewed(model) } }
+                else afterSave.taskClosed(open)
                 post(0) { busy = false }
             }
             drain()
@@ -161,5 +165,15 @@ class WaitingStepsTest {
     @Test fun aMenuActionRunsBeforeTheNextTaskOpens() {
         check(listOf("menu promote", "open second"), promote, other)
         check(listOf("menu promote", "open second"), other, promote)
+    }
+
+    @Test fun ofALinkAndAnotherTaskOnlyTheLastTapCounts() {
+        check(listOf("open second"), link, other)
+        check(listOf("second refused", "close", "link p1"), other, link)
+    }
+
+    @Test fun ofALinkAndLeavingOnlyTheLastTapCounts() {
+        check(listOf("close", "leave to settings"), link, leave)
+        check(listOf("settings refused", "close", "link p1"), leave, link)
     }
 }

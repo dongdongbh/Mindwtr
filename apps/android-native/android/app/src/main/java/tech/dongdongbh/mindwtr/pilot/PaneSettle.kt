@@ -32,7 +32,6 @@ internal class PaneSettle(
     private val renewRevision: (() -> Unit) -> Unit,
     private val runChosen: (taskId: String, step: UserStep, ran: () -> Unit) -> Unit,
     private val keepChosen: () -> Unit,
-    private val dropSavedStep: () -> Unit,
     private val log: (SettleGoal, String) -> Unit,
 ) {
     private class Step(val goal: SettleGoal, val refused: () -> Unit, val then: () -> Unit)
@@ -98,7 +97,7 @@ internal class PaneSettle(
     fun keeps(session: String?, unasked: Boolean = false): Boolean =
         waiting?.takeIf { it.session == session }?.let { it.goal != SettleGoal.Close } ?: (unasked && chosen(session) == null)
 
-    fun saved(session: String?, passed: WaitingStep? = null): SettledSteps? {
+    fun saved(session: String?): SettledSteps? {
         refusedSession = null
         val picked = chosen?.takeIf { it.session == session }?.also { chosen = null }?.let { pick -> { ran: () -> Unit -> runChosen(pick.taskId, pick.step, ran) } }
         val done = waiting?.takeIf { it.session == session }
@@ -110,11 +109,10 @@ internal class PaneSettle(
             { ran: () -> Unit -> if (index == 0) { act.then(); ran() } else renewRevision { act.then(); ran() } }
         }
         val next = done?.next?.let { next -> { ran: () -> Unit -> request(next.goal, next.refused, next.then); ran() } }
-        return (acts + listOfNotNull(picked ?: passed, next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, it) }
+        return (acts + listOfNotNull(picked, next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, it) }
     }
 
     fun refused(session: String?, tryAgain: Boolean = false) {
-        if (!tryAgain) dropSavedStep()
         if (!tryAgain && session != null) choose(session, null)
         val stopped = waiting?.takeIf { it.session == session } ?: return
         waiting = null
@@ -135,34 +133,28 @@ internal class PaneSettle(
 }
 
 
-internal class AfterSave(
-    private val settle: PaneSettle,
-    private val close: (settle: Boolean) -> Unit,
-    private val follow: (JSONObject) -> Unit,
-    private val runMenu: (String, SavedAction, () -> Unit) -> Unit,
-) {
-    private fun chosen(taskId: String, owner: TaskEditor?, link: JSONObject?): WaitingStep? =
-        owner?.afterSave?.let { action -> { ran -> runMenu(taskId, action, ran) } } ?: link?.let { target -> { ran -> follow(target); ran() } }
-
+internal class AfterSave(private val settle: PaneSettle, private val close: (settle: Boolean) -> Unit) {
     fun nothingToSave(open: TaskEditor, kept: Boolean) {
-        val steps = settle.saved(open.session, chosen(open.id, open, linkAfterSave(open, open, previewCompletion = false)))
+        val steps = settle.saved(open.session)
         if (!kept) close(true)
         steps?.run()
     }
 
-    fun taskKept(owner: TaskEditor?, kept: TaskEditor, renew: () -> Unit) {
-        val steps = settle.saved(kept.session, chosen(kept.id, owner, linkAfterSave(owner, kept, previewCompletion = false)))
+    fun taskKept(kept: TaskEditor, renew: () -> Unit) {
+        val steps = settle.saved(kept.session)
         renew()
         steps?.run()
     }
 
-    fun taskClosed(taskId: String, owner: TaskEditor?, open: TaskEditor?, previewCompletion: Boolean) {
-        val steps = settle.saved(owner?.session, chosen(taskId, owner, linkAfterSave(owner, open, previewCompletion)))
+    fun taskClosed(owner: TaskEditor?) {
+        val steps = settle.saved(owner?.session)
         close(false)
         steps?.run()
     }
 }
 
+
+internal fun isAnotherSave(owed: FailedAction?, next: FailedAction) = owed != null && owed.requestId != next.requestId
 
 internal val EDITOR_OWNED_KINDS = setOf("saveDraft", "resetChecklist") + EDITOR_MENU_KINDS + ATTACHMENT_KINDS
 

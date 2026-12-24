@@ -194,15 +194,15 @@ class RestoredDraftTest {
     private fun JSONObject.stored(keys: Collection<String>) = keys.associateWith { get(it).toString() }
 
     @Test fun aDraftSavedByMainKeepsItsTextItsStepAndItsForm() {
-        val steps = mapOf("link" to listOf("null", """{"kind":"project","id":"p1"}""", "null"), "menu" to listOf("null", "null", """{"kind":"promote","title":"Trip"}"""),
-            "complete" to listOf("null", "null", """{"kind":"complete","title":null}"""))
+        val steps = mapOf("link" to UserStep.Link("""{"kind":"project","id":"p1"}"""), "menu" to UserStep.Menu(SavedAction("promote", "Trip")),
+            "complete" to UserStep.Menu(SavedAction("complete", null)))
         for ((name, step) in steps) {
             val saved = savedByMain(name)
             val restored = TaskEditor.restore(model(), saved)
             assertEquals("Typed title", restored.editor.text("title"))
             assertEquals("request-1", restored.owedSave!!.getString("requestId"))
-            assertEquals(step, saved.stored(stepKeys).values.toList())
-            val written = restored.editor.state()
+            assertEquals(step, restored.chosen)
+            val written = restored.editor.state(restored.chosen)
             val keys = written.keys().asSequence().toList()
             assertEquals(saved.stored(keys), written.stored(keys))
         }
@@ -211,7 +211,9 @@ class RestoredDraftTest {
     @Test fun aDraftSavedBy140HasNoStepAndIsWrittenBackWithEmptyStepKeys() {
         val saved = storedDraft("v1.4.0-waiting")
         assertEquals(listOf(false, false), listOf("followAfterSave", "afterSave").map(saved::has))
-        val written = TaskEditor.restore(model(), saved).editor.state()
+        val restored = TaskEditor.restore(model(), saved)
+        assertEquals(null, restored.chosen)
+        val written = restored.editor.state(restored.chosen)
         assertEquals(listOf("null", "null", "null"), written.stored(stepKeys).values.toList())
     }
 }

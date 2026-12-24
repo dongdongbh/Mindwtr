@@ -17,7 +17,7 @@ class PaneSettleTest {
     private val events = mutableListOf<String>()
     private val kept = mutableListOf<UserStep?>()
     private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, { it() },
-        { task, step, ran -> events += "$task $step"; ran() }, { kept += settle.chosen("first") }, {},
+        { task, step, ran -> events += "$task $step"; ran() }, { kept += settle.chosen("first") },
         { goal, outcome -> events += "$goal $outcome" })
 
     private fun drain() { while (idle.isNotEmpty()) idle.removeFirst()() }

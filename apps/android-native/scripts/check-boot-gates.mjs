@@ -1121,9 +1121,12 @@ assert.match(model, /\(action != null && !refused\) \|\| message\.startsWith\("S
 
 
 assert.match(model, /if \(busy \|\| runtime == null \|\| \(failedAction != null && failedAction != action\)\) return false\s+val open = editor\s+if \(action != null && failedAction == null && open != null && \(open\.dirty \|\| editsPending\) && action\.touches\(open\.id, open\.text\("projectId"\)\)\) \{\s+paneSettle\.request\(SettleGoal\.Act, \{ finished\?\.invoke\(\) \}\) \{ if \(!tryPerform\(action, finished, work\)\) finished\?\.invoke\(\) \}\s+return true\s+\}\s+busy = true\s+if \(action != null\) commandAt = \+\+issued\s+if \(failedAction == null\) error = null/, 'a command that touches the open task saves its draft first, then takes the single busy slot');
-assert.match(model, /dropSavedStep = \{\s+editor\?\.let \{ open -> open\.withoutStepAfterSave\(\)\.takeIf \{ it !== open \}\?\.let\(::keepEditor\) \}\s+\}/, 'a save refused for good forgets the action and the link that waited for it');
+assert.match(source('PaneSettle.kt'), /if \(!tryAgain && session != null\) choose\(session, null\)/, 'a save refused for good forgets the action and the link that waited for it');
+assert.match(model, /keepChosen = \{ editor\?\.let\(::keepEditor\) \}/, 'a step chosen, replaced or dropped is written to the stored draft at once');
+assert.match(model, /val state = value\.state\(paneSettle\.chosen\(value\.session\)\)/, 'every stored draft carries the step that waits for its save');
 assert.match(model, /ui \{ paneSettle\.refused\(owner\?\.session, tryAgain\) \}/, 'an action or a link keeps waiting while the same save offers Try again');
-assert.match(model, /val restored = if \(pending == null\) draft\.withoutStepAfterSave\(\) else draft/, 'after a restart an action or a link waits only for the save sent again');
+assert.match(model, /val restored = draft\.editor\s+val pending = draft\.owedSave\s+keepEditor\(restored\)\s+if \(pending != null\) paneSettle\.choose\(restored\.session, draft\.chosen\)/, 'after a restart an action or a link waits only for the save sent again');
+assert.equal(code(model).match(/PendingFailure\(failed, message, menu\.page, editor, paneSettle\.chosen\(editor\?\.session\), /g).length, 2, 'a recorded failure carries the waiting step');
 assert.equal(code(model).match(/\berror = null\b/g).length, 4, 'perform and a read\'s success (no retry owed), closeEditor, and an accepted edit clearing only a refused edit\'s message');
 assert.match(model, /if \(error != null && error == editRefusal\) error = null/);
 assert.match(model, /if \(failedAction == null\) error = null\s+\}/, 'a read\'s success never clears an owed retry\'s failure');
@@ -1184,7 +1187,7 @@ assert.match(model, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(valu
 assert.match(model, /TaskEditor\.restore\(readEditor\(runtime, draft\.getString\("id"\)\), draft\)/);
 assert.match(editorUi, /put\("bases", JSONObject\(edited\.keys\.associateWith \{ base\(it\) \}\)\)/);
 
-assert.match(model, /val action = saveDraftAction\(current\)\s+val saving = current\.startingSave\(pendingSave, action\)\s+pendingSave = action\s+keepEditor\(saving\)\s+sendDraft\(action\)/);
+assert.match(model, /val action = saveDraftAction\(current\)\s+if \(isAnotherSave\(pendingSave, action\)\) paneSettle\.choose\(current\.session, null\)\s+pendingSave = action\s+keepEditor\(current\)\s+sendDraft\(action\)/);
 
 assert.match(model, /pendingSave\?\.let \{\s+state\.put\("pending", JSONObject\(\)\.put\("base", JSONObject\(it\.base\)\)\.put\("patch", JSONObject\(it\.patch\)\)\.put\("checklist", it\.title\)\.put\("requestId", it\.requestId\)\s+\.put\("attachments", it\.attachments\)\)\s+\}\s+drafts\.write\(key, state, value\.model\.takeIf \{ value\.dirty \|\| value\.pending\.isNotEmpty\(\) \}\)/);
 assert.match(model, /val action = FailedAction\("saveDraft", restored\.id, pending\.optString\("checklist"\), base = map\("base"\), patch = map\("patch"\),\s+requestId = pending\.optString\("requestId"\), attachments = pending\.optString\("attachments"\)\)\s+failedAction = action\s+pendingSave = action\s+keepEditor\(restored\)\s+sendDraft\(action\)/);
@@ -1360,9 +1363,9 @@ assert.match(activity, /model\.attach\(\)/);
 
 assert.match(model, /val failed = if \(\(action != null[\s\S]*?ProcessCoreHost\.recordFailure\([\s\S]*?ui \{/);
 
-assert.match(model, /PendingFailure\(failed, message, menu\.page, editor, screen, focus, projects, project, areaFilter\)/);
+assert.match(model, /PendingFailure\(failed, message, menu\.page, editor, paneSettle\.chosen\(editor\?\.session\), screen, focus, projects, project, areaFilter\)/);
 assert.match(model, /pending\.menuPage\?\.let\(menu::restorePage\)/, 'a new screen shows the failed command\'s list page again');
-assert.match(model, /pending\.editor\?\.let\(::keepEditor\)/);
+assert.match(model, /pending\.editor\?\.let \{ open ->\s+keepEditor\(open\)\s+paneSettle\.choose\(open\.session, pending\.chosen\)\s+\}/, 'a screen opened again after a failed save still knows the step that waits for it');
 
 assert.match(model, /focus = pending\.focus\s+focusRevision = pending\.focus\?\.revision\.orEmpty\(\)\s+projects = pending\.projects\s+keepProject\(pending\.project\?\.projectId\)\s+project = pending\.project\s+show\(pending\.screen\)/);
 
@@ -1371,8 +1374,8 @@ assert.equal(model.match(/ProcessCoreHost\.failure\?\.let \{ pending -> waitForO
 assert.match(model, /runtime\.completeTask\(id, taskRevision\)\s+acknowledged\(action\)/);
 const sendDraftFn = model.slice(model.indexOf('private fun sendDraft('), model.indexOf('\n    fun reloadEditor('));
 assert.match(sendDraftFn, /runtime\.saveTaskDraft\(action\.id, draftJson\(action\.base\), draftJson\(action\.patch\), action\.title, action\.attachments, action\.requestId\)\s+\} catch \(failure: Exception\) \{\s+val tryAgain = !refusedUnwritten\(action\.kind, failure\.message\.orEmpty\(\)\)\s+if \(!tryAgain\) ui \{\s+pendingSave = null; failedAction = null\s+editor\?\.let \{ keepEditor\(it\.copy\(previewCompletionSeq = null\)\)\s*\}\s+\}\s+ui \{ paneSettle\.refused\(owner\?\.session, tryAgain\) \}\s+throw failure\s+\}\s+acknowledged\(action\)\s+val fresh = if \(owner != null && staysAfterSave\(owner\)\) runCatching \{ readEditor\(runtime, action\.id\) \}\.getOrNull\(\) else null\s+if \(action\.attachments\.isNotEmpty\(\)\) attachments\.settleSaved\(runtime, action\.id, JSONObject\(action\.attachments\)\)\s+if \(previewCompletion\) \{/);
-assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+val kept = editor\?\.takeIf \{ fresh != null && it\.session == owner\?\.session && staysAfterSave\(it\) \}\s+if \(kept != null\) \{\s+runtime\.savedRevision = SavedRevision\(kept\.id, kept\.model\.taskRevision, fresh!!\.taskRevision\)\s+afterSave\.taskKept\(owner, kept\) \{ renewEditor\(kept, fresh\) \}\s+\} else if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+afterSave\.taskClosed\(action\.id, owner, editor, previewCompletion\)\s+\}\s+\}/);
-assert.match(source('PaneSettle.kt'), /fun taskKept\([^)]*renew: \(\) -> Unit\) \{\s+val steps = settle\.saved\(kept\.session, chosen\(kept\.id, owner, linkAfterSave\(owner, kept, previewCompletion = false\)\)\)\s+renew\(\)\s+steps\?\.run\(\)\s+\}/);
+assert.match(sendDraftFn, /if \(previewCompletion\) \{\s+if \(action\.patch\["completedAt"\] != null\) \{\s+Log\.i\(CoreHost\.TAG, "Preview task saved with selected completion time releaseCheck=v1\.3\.10\/preview-backdated-completion platform=android outcome=saved"\)\s+\} else \{\s+Log\.i\(CoreHost\.TAG, "Native Android Preview task completion saved releaseCheck=v1\.3\.9\/preview-mark-done platform=android outcome=saved"\)\s+\}\s+\}\s+ui \{\s+val kept = editor\?\.takeIf \{ fresh != null && it\.session == owner\?\.session && staysAfterSave\(it\) \}\s+if \(kept != null\) \{\s+runtime\.savedRevision = SavedRevision\(kept\.id, kept\.model\.taskRevision, fresh!!\.taskRevision\)\s+afterSave\.taskKept\(kept\) \{ renewEditor\(kept, fresh\) \}\s+\} else if \(!previewCompletion \|\| editor\?\.session == owner\?\.session\) \{\s+afterSave\.taskClosed\(owner\)\s+\}\s+\}/);
+assert.match(source('PaneSettle.kt'), /fun taskKept\([^)]*renew: \(\) -> Unit\) \{\s+val steps = settle\.saved\(kept\.session\)\s+renew\(\)\s+steps\?\.run\(\)\s+\}/);
 
 for (const [call, fn] of [
     ['runtime\\.setTaskFocus\\(id, focused, taskRevision\\)', 'fun setTaskFocus('], ['runtime\\.setProjectFocus\\(id, focused, projectRevision\\)', 'fun setProjectFocus('],
@@ -2073,8 +2076,8 @@ assert.match(model, /fun saveDraftAction\(current: TaskEditor\) =\s+withRequestI
 assert.match(model, /private fun withRequestId\(action: FailedAction, owed: FailedAction\?\) =\s+owed\?\.takeIf \{ it\.copy\(requestId = ""\) == action \} \?: action\.copy\(requestId = UUID\.randomUUID\(\)\.toString\(\)\)/);
 assert.match(model, /fun statusAction\(task: TaskRow, status: String\) =\s+withRequestId\(FailedAction\("update", task\.id, base = mapOf\("status" to task\.status\), patch = mapOf\("status" to status\)\), failedAction\)/);
 assert.match(model, /val current = editor \?: return\s+if \(current\.waiting \|\| editsPending\) \{ saveQueued = true; return \}\s+if \(current\.patch\.isEmpty\(\) && !current\.checklistChanged && !current\.attachmentsChanged\) \{\s+val kept = staysAfterSave\(current\)\s+host\?\.savedRevision = SavedRevision\(current\.id, current\.model\.taskRevision, current\.model\.taskRevision\)\s+afterSave\.nothingToSave\(current, kept\)\s+return\s+\}/);
-assert.match(source('PaneSettle.kt'), /fun nothingToSave\(open: TaskEditor, kept: Boolean\) \{\s+val steps = settle\.saved\(open\.session, chosen\(open\.id, open, linkAfterSave\(open, open, previewCompletion = false\)\)\)\s+if \(!kept\) close\(true\)\s+steps\?\.run\(\)\s+\}/);
-assert.match(model, /private fun staysAfterSave\(open: TaskEditor\): Boolean = paneSettle\.keeps\(open\.session,\s+unasked = taskBeside && !open\.stepAfterSave && open\.previewCompletionSeq == null\)/, 'Save keeps the task open only while it sits beside a list; a task that covers the screen still closes');
+assert.match(source('PaneSettle.kt'), /fun nothingToSave\(open: TaskEditor, kept: Boolean\) \{\s+val steps = settle\.saved\(open\.session\)\s+if \(!kept\) close\(true\)\s+steps\?\.run\(\)\s+\}/);
+assert.match(model, /private fun staysAfterSave\(open: TaskEditor\): Boolean = paneSettle\.keeps\(open\.session,\s+unasked = taskBeside && open\.previewCompletionSeq == null\)/, 'Save keeps the task open only while it sits beside a list; a task that covers the screen still closes');
 
 assert.match(editorUi, /val attachmentsSave: String get\(\) = if \(!attachmentsChanged\) "" else\s+JSONObject\(\)\.put\("base", JSONArray\(attachmentsFrom \?: model\.attachmentsBase\)\)\.put\("value", JSONArray\(attachmentsNow\)\)\.toString\(\)/);
 assert.match(editorUi, /val attachmentsBase: String = content\.optJSONArray\("attachmentsBase"\)\?\.toString\(\) \?: "\[\]"/);
@@ -2125,7 +2128,7 @@ assert.match(model, /keepEditor\(current\.queued\(edit\.toString\(\), field\)\)\
 assert.match(model, /keepEditor\(now\.viewed\(step\.view, sent\)\.copy\(pending = now\.pending\.drop\(1\)\)\.withChecklist\(step\.checklist \?: now\.checklist\)\)/);
 assert.match(editorUi, /\.put\("edits", JSONArray\(\)\.apply \{ pending\.forEach/);
 assert.match(editorUi, /val edits = saved\.optJSONArray\("edits"\)/);
-assert.match(model, /resumeEditor\(it\.editor, it\.owedSave\)\s+if \(it\.changesDropped\) showToast\(null, t\("taskEdit\.checklistChangesDropped"\)\)\s+\}\?\.onFailure \{ if \(taskIsGone\(it\)\) \{ keepEditor\(null\); showToast\(null, t\("task\.linkNotFound"\), "warning"\) \} \}/, 'a reopened task says when a checklist change could not be kept or the task is gone');
+assert.match(model, /resumeEditor\(it\)\s+if \(it\.changesDropped\) showToast\(null, t\("taskEdit\.checklistChangesDropped"\)\)\s+\}\?\.onFailure \{ if \(taskIsGone\(it\)\) \{ keepEditor\(null\); showToast\(null, t\("task\.linkNotFound"\), "warning"\) \} \}/, 'a reopened task says when a checklist change could not be kept or the task is gone');
 assert.match(model, /\|\| \(reopenProcessing != null && it\.pending == null\) \}/, 'Process Inbox opens again after Android ends the app, as it does after Restart');
 assert.match(model, /if \(resumed\.isNotEmpty\(\)\) waitingDrafts\.startOpening\(\)\s+val read = readDrafts\(runtime, savedDraft, stoppedFlow\)/, 'a start counts before it opens the stored drafts');
 assert.match(model, /captureModal\.resume\(\)\s+holdDrafts\(unread\)/, 'only the drafts that did not open stay named for the next start');
@@ -3780,7 +3783,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     for (const chip of ['TaskChip', 'RemovableToken']) assert.match(editorUi, new RegExp(`private fun ${chip}\\([\\s\\S]{0,300}?Box\\(Modifier\\.heightIn\\(min = 48\\.dp\\)[\\s\\S]{0,400}?clearAndSetSemantics \\{\\s*contentDescription = description`), `${chip} has a 48dp touch target and a TalkBack label (#1562)`);
     assert.match(editorUi, /if \(link != null\) saveEditorThenOpening\(link\) else saveAndLeave\(\)/, 'Save in the link prompt saves, then opens the link (#1562)');
     assert.match(model, /fun saveAndLeave\(\) = if \(taskBeside\) leaveTask \{\} else saveEditor\(\)/, 'Save in the leave prompt saves, then closes the task in both layouts');
-    assert.match(source('PaneSettle.kt'), /val steps = settle\.saved\(owner\?\.session, chosen\(taskId, owner, linkAfterSave\(owner, open, previewCompletion\)\)\)\s+close\(false\)\s+steps\?\.run\(\)/, 'the link chosen before a save opens once the save has finished');
+    assert.match(source('PaneSettle.kt'), /val steps = settle\.saved\(owner\?\.session\)\s+close\(false\)\s+steps\?\.run\(\)/, 'the link chosen before a save opens once the save has finished');
     assert.match(source('EditorMenu.kt'), /whenIdle \{ readRevision \{ revision -> whenIdle \{ revision\?\.let\(send\); ran\(\) \} \} \}/, 'the editor action chosen before a save runs once the save has finished');
     assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 

@@ -28,24 +28,6 @@ class PreviewCompletionTest {
         JSONObject().put("checklistBase", JSONArray()))
 
 
-    @Test fun saveFromTheLinkPromptOpensTheLinkOnceTheSaveClosesTheTask() {
-        val link = JSONObject().put("kind", "project").put("id", "p1")
-        val saving = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited")).savingThenOpening(link)
-        val later = saving.edit(mapOf("description" to "Notes")).typed("tags", "#work")
-        assertEquals(link.toString(), linkAfterSave(later, later, previewCompletion = false)?.toString())
-        assertNull(linkAfterSave(TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited")), null, previewCompletion = false))
-        assertNull(linkAfterSave(later, TaskEditor.open(model(), moreOpen = false), previewCompletion = true))
-    }
-
-    @Test fun aRefusedSaveForgetsTheLinkAndKeepsTheEdits() {
-        val link = JSONObject().put("kind", "project").put("id", "p1")
-        val saving = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited")).savingThenOpening(link)
-        val refused = saving.withoutStepAfterSave()
-        assertNull(linkAfterSave(refused, refused, previewCompletion = false))
-        assertEquals("Edited", refused.text("title"))
-        assertSame(refused, refused.withoutStepAfterSave())
-    }
-
     @Test fun pendingAppendPrecedesDoneWithoutLosingTheDirtyDraft() {
         val original = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Edited", "description" to "Notes"))
             .copy(checklistAdd = " Pending item ").typed("tags", "#work")

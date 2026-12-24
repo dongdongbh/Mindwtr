@@ -51,6 +51,7 @@ internal object ProcessCoreHost {
         val error: String,
         val menuPage: MenuPage?,
         val editor: TaskEditor? = null,
+        val chosen: UserStep? = null,
         val screen: Screen = Screen.Inbox,
         val focus: FocusView? = null,
         val projects: ProjectsView? = null,

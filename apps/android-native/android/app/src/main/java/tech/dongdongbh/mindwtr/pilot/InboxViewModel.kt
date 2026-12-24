@@ -357,20 +357,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         renewRevision = ::renewSavedRevision,
         runChosen = ::runChosen,
         keepChosen = { editor?.let(::keepEditor) },
-        dropSavedStep = {
-            editor?.let { open -> open.withoutStepAfterSave().takeIf { it !== open }?.let(::keepEditor) }
-        },
         log = { goal, outcome ->
             val fields = JSONObject().put("releaseCheck", "v1.4.1/android-pane-settle").put("goal", goal.name.lowercase()).put("outcome", outcome).put("beside", taskBeside)
             anyTime({ it.logLine("Native Android open task settled before the next step releaseCheck=v1.4.1/android-pane-settle", fields) }, {})
         },
     )
 
-    private val afterSave = AfterSave(paneSettle,
-        close = ::closeEditor,
-        follow = { target -> runChosen("", UserStep.Link(target.toString())) {} },
-        runMenu = { taskId, action, ran -> editorMenu.saved(taskId, action, ran) },
-    )
+    private val afterSave = AfterSave(paneSettle, ::closeEditor)
 
     private fun runChosen(taskId: String, step: UserStep, ran: () -> Unit) = when (step) {
         is UserStep.Menu -> editorMenu.saved(taskId, step.action, ran)
@@ -865,7 +858,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     private fun showDrafts(read: ReadDrafts): Map<String, Any> {
         val unread = WaitingDrafts.open { draft -> if (draft !in read.unread) null else if (draft == "editorKey") editorKey else true }
         read.editor?.onSuccess {
-            resumeEditor(it.editor, it.owedSave)
+            resumeEditor(it)
             if (it.changesDropped) showToast(null, t("taskEdit.checklistChangesDropped"))
         }?.onFailure { if (taskIsGone(it)) { keepEditor(null); showToast(null, t("task.linkNotFound"), "warning") } }
         if (read.flow != null && "processing" !in unread) {
@@ -926,7 +919,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             return
         }
         val key = editorKey ?: UUID.randomUUID().toString().also(::keepKey)
-        val state = value.state()
+        val state = value.state(paneSettle.chosen(value.session))
         pendingSave?.let {
             state.put("pending", JSONObject().put("base", JSONObject(it.base)).put("patch", JSONObject(it.patch)).put("checklist", it.title).put("requestId", it.requestId)
                 .put("attachments", it.attachments))
@@ -935,9 +928,11 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    private fun resumeEditor(draft: TaskEditor, pending: JSONObject?) {
-        val restored = if (pending == null) draft.withoutStepAfterSave() else draft
+    private fun resumeEditor(draft: RestoredEditor) {
+        val restored = draft.editor
+        val pending = draft.owedSave
         keepEditor(restored)
+        if (pending != null) paneSettle.choose(restored.session, draft.chosen)
         if (restored.previewCompletionSeq != null && pending == null) saveQueued = true
         if (pending == null || failedAction != null) return
         fun map(name: String) = pending.getJSONObject(name).let { m -> m.keys().asSequence().associateWith<String, String?> { m.getString(it) } }
@@ -960,7 +955,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (action.kind == "createProject") setProjectDraft(action.title, action.base["areaId"], action.id)
         areaFilter = pending.areas
         if (action.kind == "saveDraft") pendingSave = action
-        pending.editor?.let(::keepEditor)
+        pending.editor?.let { open ->
+            keepEditor(open)
+            paneSettle.choose(open.session, pending.chosen)
+        }
 
         pending.menuPage?.let(menu::restorePage)
         focus = pending.focus
@@ -1399,25 +1397,25 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (busy) { saveQueued = true; return }
         if (failedAction != null && failedAction != saveDraftAction(current)) return paneSettle.refused(current.session)
         val action = saveDraftAction(current)
-        val saving = current.startingSave(pendingSave, action)
+        if (isAnotherSave(pendingSave, action)) paneSettle.choose(current.session, null)
         pendingSave = action
-        keepEditor(saving)
+        keepEditor(current)
         sendDraft(action)
     }
 
 
     private fun staysAfterSave(open: TaskEditor): Boolean = paneSettle.keeps(open.session,
-        unasked = taskBeside && !open.stepAfterSave && open.previewCompletionSeq == null)
+        unasked = taskBeside && open.previewCompletionSeq == null)
 
     fun saveAndLeave() = if (taskBeside) leaveTask {} else saveEditor()
 
     fun saveEditorThenOpening(link: JSONObject) {
-        editor?.let { keepEditor(it.savingThenOpening(link)) }
+        editor?.let { paneSettle.choose(it.session, UserStep.Link(link.toString())) }
         saveEditor()
     }
 
     fun saveEditorThen(action: SavedAction) {
-        editor?.let { keepEditor(it.savingThen(action)) }
+        editor?.let { paneSettle.choose(it.session, UserStep.Menu(action)) }
         saveEditor()
     }
 
@@ -1459,9 +1457,9 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 val kept = editor?.takeIf { fresh != null && it.session == owner?.session && staysAfterSave(it) }
                 if (kept != null) {
                     runtime.savedRevision = SavedRevision(kept.id, kept.model.taskRevision, fresh!!.taskRevision)
-                    afterSave.taskKept(owner, kept) { renewEditor(kept, fresh) }
+                    afterSave.taskKept(kept) { renewEditor(kept, fresh) }
                 } else if (!previewCompletion || editor?.session == owner?.session) {
-                    afterSave.taskClosed(action.id, owner, editor, previewCompletion)
+                    afterSave.taskClosed(owner)
                 }
             }
         }
@@ -3027,7 +3025,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (message.startsWith("SAVE_FAILED")) {
                 val failed = FailedAction("storage", "")
                 Log.w(CoreHost.TAG, "Core background read failed lock=storage")
-                ProcessCoreHost.recordFailure(ProcessCoreHost.PendingFailure(failed, message, menu.page, editor, screen, focus, projects, project, areaFilter))
+                ProcessCoreHost.recordFailure(ProcessCoreHost.PendingFailure(failed, message, menu.page, editor, paneSettle.chosen(editor?.session), screen, focus, projects, project, areaFilter))
                 failedAction = failed
             }
         }
@@ -3080,7 +3078,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 Log.e(CoreHost.TAG, "Core action failed action=${action?.kind ?: "read"} lock=${failed?.kind ?: "none"} ${failureForLog(failure)}")
 
                 if (failed != null) {
-                    ProcessCoreHost.recordFailure(ProcessCoreHost.PendingFailure(failed, message, menu.page, editor, screen, focus, projects, project, areaFilter))
+                    ProcessCoreHost.recordFailure(ProcessCoreHost.PendingFailure(failed, message, menu.page, editor, paneSettle.chosen(editor?.session), screen, focus, projects, project, areaFilter))
                 }
                 if (stale) acknowledged(action!!)
                 else ui {
