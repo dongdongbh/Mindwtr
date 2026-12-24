@@ -195,7 +195,9 @@ fun CalendarList(model: InboxViewModel) = with(model.menu.calendar) {
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { while (true) { delay(60_000); refresh() } } }
 
     LaunchedEffect(model.busy, model.failedAction, composer) { pumpComposer() }
-    BackHandler(enabled = composer != null || sheet != null) { if (composer != null) closeComposer() else closeSheet() }
+    BackHandler(enabled = composer != null || sheet != null || (dayPanelClosed != null && model.failedAction == null)) {
+        if (composer != null) closeComposer() else if (sheet != null) closeSheet() else closeDayPanel()
+    }
     Box(Modifier.fillMaxSize().testTag("calendar")) {
         view?.let { shown ->
             val placed = remember(shown) { place(shown.menuObjects("items")) }
@@ -458,12 +460,23 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
 
         Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * minOf(snap, tallest)).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
             .pointerInput(Unit) { detectTapGestures { } }) {
+            val stops = dayPanelStops(collapsed, tallest)
+            val larger = t("markdown.expand")
+            val smaller = t("markdown.collapse")
+            val close = t("common.close")
             val handle = "${text.getString("detailsHandle")}. ${text.getString("detailsHandleHint")}"
             Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { delta -> snap = (minOf(snap, tallest) - with(density) { delta.toDp().value } / screen).coerceIn(0f, tallest) },
                 Orientation.Vertical, onDragStopped = { velocity ->
-                    if (snap <= 0.2f || velocity > with(density) { 900.dp.toPx() }) calendar.go(details.getJSONObject("close"))
-                    else snap = listOf(collapsed, 0.58f, 0.9f).map { minOf(it, tallest) }.nearestTo(snap)
-                }).semantics { contentDescription = handle }.padding(top = 10.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+                    if (snap <= 0.2f || velocity > with(density) { 900.dp.toPx() }) calendar.closeDayPanel()
+                    else snap = stops.nearestTo(snap)
+                }).semantics {
+                    contentDescription = handle
+                    customActions = listOfNotNull(
+                        dayPanelStep(minOf(snap, tallest), stops, larger = true)?.let { CustomAccessibilityAction(larger) { snap = it; true } },
+                        dayPanelStep(minOf(snap, tallest), stops, larger = false)?.let { CustomAccessibilityAction(smaller) { snap = it; true } },
+                        CustomAccessibilityAction(close) { if (idle) calendar.closeDayPanel(); idle },
+                    )
+                }.testTag("calendar-details-handle").padding(top = 10.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp, 4.dp).clip(CircleShape).background(c.border))
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp)) {
@@ -473,6 +486,10 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
                     Text(add, style = rnText(12, 600), color = c.tint, modifier = Modifier.clip(RoundedCornerShape(8.dp)).testTag("calendar-add")
                         .clearAndSetSemantics { contentDescription = add; role = Role.Button; onClick { if (idle) calendar.addTask(dayKey); idle } }
                         .clickable(enabled = idle) { calendar.addTask(dayKey) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                    Box(Modifier.size(44.dp).testTag("calendar-details-close").clickable(enabled = idle, role = Role.Button) { calendar.closeDayPanel() }
+                        .semantics { contentDescription = close }, contentAlignment = Alignment.Center) {
+                        Icon(Lucide.X, null, tint = c.secondaryText, modifier = Modifier.size(20.dp))
+                    }
                 }
                 ScheduleSearch(model, text.getString("schedulePlaceholder"), Modifier.padding(bottom = 16.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -494,6 +511,11 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     }
 }
 
+
+internal fun dayPanelStops(collapsed: Float, tallest: Float): List<Float> = listOf(collapsed, 0.58f, 0.9f).map { minOf(it, tallest) }
+
+internal fun dayPanelStep(height: Float, stops: List<Float>, larger: Boolean): Float? =
+    if (larger) stops.firstOrNull { it > height + 0.005f } else stops.lastOrNull { it < height - 0.005f }
 
 private fun List<Float>.nearestTo(value: Float): Float {
     var best = first()

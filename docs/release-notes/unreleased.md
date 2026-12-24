@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: the day panel under the Month calendar now has an X to close it, and Back closes the panel before it leaves the Calendar. Before, only a drag on the small handle closed it. TalkBack can now make the panel larger or smaller, or close it, from the handle.
 - Android: on the Board, deleting a card by swipe now shows "Task deleted" with Undo, as in the other lists. Before, one wrong swipe removed the task without a word. A card dropped on Done now also shows a message with Undo, and asks for the next action when it was the project's last one.
 - MCP with self-hosted Cloud: when the server refuses a change because it conflicts, such as an area name that is already used, the assistant now gets a validation error with the reason. Before, it looked like a server fault that was worth retrying.
 - MCP: error lines in the server log now hold only the tool name and the error code. Before, they could hold a refused link, a mistyped date command or a task id. The debug request lines show `:id` in place of an id. The assistant still gets the full message.

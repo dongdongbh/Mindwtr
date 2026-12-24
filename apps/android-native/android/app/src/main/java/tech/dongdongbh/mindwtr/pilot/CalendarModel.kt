@@ -127,6 +127,11 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
     }
 
 
+    val dayPanelClosed: JSONObject? get() = view?.optJSONObject("content")?.optJSONObject("details")?.optJSONObject("close")
+
+    fun closeDayPanel() { dayPanelClosed?.let(::go) }
+
+
     fun showMoreDays(blocks: Int) {
         keepScheduleBlocks(blocks)
         reload()

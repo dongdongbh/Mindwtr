@@ -3352,6 +3352,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(calendarUi, /private fun JSONObject\.extentMinutes\(\): Int = \(getJSONArray\("hourLabels"\)\.length\(\) - 1\) \* 60/, 'the grid\'s extent is core\'s hour labels');
 
     assert.equal(code(calendarUi).match(/calendar\.move\(/g).length, 1);
+    assert.match(calendarUi, /if \(composer != null\) closeComposer\(\) else if \(sheet != null\) closeSheet\(\) else closeDayPanel\(\)/, 'Back closes the composer, then the item sheet, then the day panel, and only then leaves the Calendar');
+    assert.equal(code(calendarUi).match(/calendar\.closeDayPanel\(\)/g).length, 3, 'the drag, the handle\'s screen reader action and the X close the day panel the same way');
     assert.match(calendarModel, /if \(startMinutes == timed\.getInt\("startMinutes"\)\) return/, 'a block let go where it was sends nothing');
     assert.equal(code(boardUi).match(/board\.move\(/g).length, 3, 'a drop into another column, a drop inside its own, and TalkBack\'s Move to');
     assert.match(boardUi, /if \(after != before\) board\.move\(id, revision, status, after, sameColumn = true\)/, 'a drop that changes nothing sends nothing');
