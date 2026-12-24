@@ -59,7 +59,7 @@ struct ProcessInboxSheet: View {
         .alert(model.label("taskEdit.discardChanges"), isPresented: Binding(
             get: { model.processInboxDiscardPresented }, set: { model.processInboxDiscardPresented = $0 })) {
             Button(model.label("common.discard"), role: .destructive) {
-                Task { await model.closeProcessInbox(discardingText: true) }
+                Task { await model.closeProcessInbox(confirmed: true) }
             }
             .accessibilityIdentifier("process-inbox-discard-confirm")
             Button(model.label("common.cancel"), role: .cancel) {}

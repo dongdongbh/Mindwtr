@@ -41809,6 +41809,57 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close accepted", note: "")
     }
 
+    func testClosingProcessInboxAsksBeforeTypedActionsOrANameAreLost() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        let close = app.buttons["process-inbox-close"], discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        let scroll = app.scrollViews["process-inbox-scroll"]
+        func tap(_ id: String) { revealPagedElement(app, app.buttons[id], in: scroll); boardTap(app, id) }
+        func field(_ id: String) -> XCUIElement {
+            let field = processInboxText(app, id)
+            XCTAssertTrue(field.waitForExistence(timeout: 10)); revealPagedElement(app, field, in: scroll)
+            return field
+        }
+        func closeAsksAndKeeps(_ id: String, _ text: String) {
+            replaceTextView(field(id), with: text)
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(discard.waitForExistence(timeout: 10), "The first Close asks before \(id) is lost")
+            app.alerts.firstMatch.buttons["Cancel"].tap()
+            XCTAssertTrue(discard.waitForNonExistence(timeout: 10))
+            XCTAssertEqual(field(id).value as? String, text)
+        }
+        func closeAndConfirm() {
+            boardTap(app, "process-inbox-close")
+            XCTAssertTrue(discard.waitForExistence(timeout: 10))
+            discard.tap()
+            XCTAssertTrue(close.waitForNonExistence(timeout: 20))
+        }
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        tap("process-inbox-choice-actionable")
+        if app.buttons["process-inbox-choice-no"].waitForExistence(timeout: 3) { tap("process-inbox-choice-no") }
+        tap("process-inbox-choice-delegate")
+        closeAsksAndKeeps("process-inbox-delegate-who", "Sam")
+        closeAndConfirm()
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        boardTap(app, "process-inbox-mode"); tap("process-inbox-choice-project")
+        if !processInboxText(app, "process-inbox-next-action").waitForExistence(timeout: 3) { tap("process-inbox-choice-project") }
+        _ = field("process-inbox-next-action")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(close.waitForNonExistence(timeout: 20), "Nothing typed, no question")
+
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        tap("process-inbox-choice-project")
+        if !processInboxText(app, "process-inbox-next-action").waitForExistence(timeout: 3) { tap("process-inbox-choice-project") }
+        closeAsksAndKeeps("process-inbox-next-action", "Typed next action")
+        tap("process-inbox-add-action")
+        closeAsksAndKeeps("process-inbox-extra-0", "Typed extra action")
+        replaceTextView(field("process-inbox-title"), with: "Close project title")
+        closeAndConfirm()
+        openProcessInboxWithNote(app, title: "Close project title", note: "")
+    }
+
     func testClosingProcessInboxFinishesAfterTryAgain() throws {
         let app = processInboxCloseApp(); defer { app.terminate() }
         failCommit(app, "inboxPreparedCommit")

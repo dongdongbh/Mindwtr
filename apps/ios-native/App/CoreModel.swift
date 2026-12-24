@@ -468,6 +468,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     @ObservationIgnored private var processInboxSavedText: CoreObject = [:]
+    @ObservationIgnored private var processInboxOfferedNextAction: String?
     @ObservationIgnored private var processInboxCloseRefused = false
     @ObservationIgnored private var processInboxClosing = false
     var processInboxDiscardPresented = false
@@ -46201,6 +46202,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         let extras = draft["extraActions"] as? [String] ?? []
         for index in extras.indices { inputs["extra-\(index)"] = extras[index] }
+        if inputs["nextAction"]?.isEmpty != false { processInboxOfferedNextAction = nil }
         processInboxInputs = inputs
     }
 
@@ -46214,6 +46216,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   index < processInboxView.object("project").object("conversion").objects("rows").count {
             edit = ["type": "setExtraAction", "index": index, "value": value]
         } else { return }
+        if field == "nextAction", processInboxOfferedNextAction == nil { processInboxOfferedNextAction = processInboxInputs[field] ?? "" }
         processInboxInputs[field] = value
         processInboxCloseRefused = false
 
@@ -46615,12 +46618,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return ["title", "description"].contains { (processInboxInputs[$0] ?? "") != processInboxSavedText.text($0) }
     }
 
+    private var processInboxChoiceTextUnsaved: Bool {
+        guard !processInboxView.isEmpty, processInboxAfterRequestID == nil else { return false }
+        return processInboxInputs.contains { field, text in
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            if field == "nextAction" { return processInboxOfferedNextAction.map { $0 != text } ?? false }
+            return field == "delegateWho" || field.hasPrefix("extra-")
+        }
+    }
+
     private func refuseProcessInboxClose() {
         processInboxCloseRefused = processInboxClosing
         processInboxClosing = false
     }
 
-    func closeProcessInbox(discardingText: Bool = false) async {
+    func closeProcessInbox(confirmed: Bool = false) async {
         retireProcessInboxAI()
         processInboxAISettingsVisit = nil
         guard processInboxCloseEnabled else { return }
@@ -46628,8 +46640,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             await resumeProcessInboxTaskEditor()
             guard processInboxCloseEnabled else { return }
         }
-        let savesText = processInboxTextUnsaved && !discardingText
-        if savesText, processInboxCloseRefused { processInboxDiscardPresented = true; return }
+        let saveRefused = processInboxTextUnsaved && processInboxCloseRefused
+        if !confirmed, saveRefused || processInboxChoiceTextUnsaved { processInboxDiscardPresented = true; return }
+        let savesText = processInboxTextUnsaved && !saveRefused
         processInboxTransitioning = true
         busy = true
         defer { processInboxTransitioning = false; finishOperation() }
