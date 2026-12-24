@@ -244,6 +244,32 @@ describe('Process Inbox opened again after a restart', () => {
         expect(resume(record)).toMatchObject({ ok: false, error: { code: 'STALE_REVISION' } });
     });
 
+    it('brings the text for the user in the language of the app when the session or the step is not the current one', async () => {
+        ok(await host.setLanguage({ storedLanguage: 'de', systemLocale: 'en-US' }));
+        const refused = (message: string, userText: string) => ({ ok: false, error: { code: 'STALE_REVISION', message, userText } });
+        const interrupted = refused('Process Inbox was interrupted. Check whether your last change was saved.',
+            'Das Verarbeiten des Eingangs wurde unterbrochen. Prüfe, ob deine letzte Änderung gespeichert wurde.');
+        const stepChanged = refused('This item or its step changed in the meantime. Check it and answer again.',
+            'Dieser Eintrag oder sein Schritt hat sich inzwischen geändert. Prüfe ihn und antworte noch einmal.');
+        const { sessionId, taskId, step } = start('guided');
+        const requestId = generateUUID();
+        const decision = { choice: 'yes' };
+
+        const ended = { sessionId: generateUUID(), taskId, step };
+        expect(host.getInboxProcessingStep(ended)).toEqual(interrupted);
+        expect(await host.commitInboxProcessingStep({ ...ended, decision, requestId })).toEqual(interrupted);
+        expect(await host.skipInboxProcessingTask({ sessionId: ended.sessionId, taskId, requestId })).toEqual(interrupted);
+        expect(host.inboxCommitPrepare({ ...ended, decision, requestId })).toEqual(interrupted);
+        expect(host.inboxSkipPrepare({ sessionId: ended.sessionId, taskId, requestId })).toEqual(interrupted);
+        expect(host.inboxAfterCommit({ sessionId: ended.sessionId, requestId })).toEqual(interrupted);
+
+        expect(host.getInboxProcessingStep({ sessionId, taskId, step: 'another-step' })).toEqual(stepChanged);
+        const strict = start('guided', { mergeSyncedChanges: false });
+        await syncIn({ title: 'Call the other plumber' });
+        expect(host.getInboxProcessingStep({ sessionId: strict.sessionId, taskId: strict.taskId, step: strict.step })).toEqual(stepChanged);
+        ok(await host.setLanguage({ storedLanguage: 'en', systemLocale: 'en-US' }));
+    });
+
     it('says in the language of the app that the item has left the Inbox, after a restart and in a running session', async () => {
         ok(await host.setLanguage({ storedLanguage: 'de', systemLocale: 'en-US' }));
         const view = start('guided');

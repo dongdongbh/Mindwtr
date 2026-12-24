@@ -1421,6 +1421,8 @@ const labels = {
         'process.returningItem': 'Back to clarify',
         'process.returningItemHint': 'You incubated this. Decide what it is now.',
         'process.itemLeftInbox': 'This item is no longer in the Inbox.',
+        'process.interrupted': 'Process Inbox was interrupted. Check whether your last change was saved.',
+        'process.stepChanged': 'This item or its step changed in the meantime. Check it and answer again.',
         'process.textTooLong': 'This text is too long. Shorten it to save it.',
         'process.twoMin': 'Will it take less than 2 minutes?',
         'process.twoMinDesc': 'If yes, do it now!',

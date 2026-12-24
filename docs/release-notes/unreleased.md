@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Android: when Process Inbox was interrupted, or the item or its step changed while you answered, the message is now in your language and tells you what to check. Before, it was in English.
 - Android: with large text, the three buttons under Attachments in a task show their full words and move to a second line when they need the room. The day numbers in the Month calendar are no longer cut at the edge.
 - Desktop, iOS and Android: in Search, the due date filters Today and Tomorrow now show the right tasks on the days when the clocks change. Before, on the day that summer time ends, Today hid tasks due that day and Tomorrow showed them instead.
 - Desktop: recovery snapshots no longer all disappear when they are older than seven days. Mindwtr now always keeps the two newest ones, however old they are. Before, opening the snapshot list after a longer break deleted every old snapshot, and a snapshot that was just reused could be deleted in the same step.

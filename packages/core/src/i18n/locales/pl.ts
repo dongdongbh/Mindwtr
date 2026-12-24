@@ -2626,6 +2626,8 @@ export const plOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Wybierz datę, kiedy to ma wrócić.",
     "process.returningItemHint": "To zostało przeniesione do inkubacji. Zdecyduj teraz, czym jest.",
     "process.itemLeftInbox": "Tej pozycji nie ma już w skrzynce odbiorczej.",
+    "process.interrupted": "Przetwarzanie skrzynki odbiorczej zostało przerwane. Sprawdź, czy ostatnia zmiana została zapisana.",
+    "process.stepChanged": "Ta pozycja lub jej krok zmieniły się w międzyczasie. Sprawdź ją i odpowiedz ponownie.",
     "process.textTooLong": "Ten tekst jest za długi. Skróć go, aby go zapisać.",
     "process.followUpLabel": "Przypomnienie o sprawdzeniu",
     "process.delegateSendError": "Nie udało się wysłać wiadomości o delegowaniu.",

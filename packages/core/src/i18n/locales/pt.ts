@@ -2689,6 +2689,8 @@ export const ptOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Escolha uma data para trazer isto de volta.",
     "process.returningItemHint": "Você incubou isto. Decida agora o que é.",
     "process.itemLeftInbox": "Este item não está mais na caixa de entrada.",
+    "process.interrupted": "O processamento da caixa de entrada foi interrompido. Verifique se sua última alteração foi salva.",
+    "process.stepChanged": "Este item ou sua etapa mudou nesse meio-tempo. Verifique-o e responda novamente.",
     "process.textTooLong": "Este texto é longo demais. Encurte-o para salvar.",
     "process.followUpLabel": "Acompanhamento",
     "process.delegateSendError": "Não foi possível enviar a mensagem de delegação.",

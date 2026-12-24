@@ -444,6 +444,7 @@ export { NATIVE_REMINDER_STATE_STORAGE_KEY } from './native-host-contract-remind
 import { createAttachmentMethods, readNativeAttachments, type NativeAttachmentsHost } from './native-host-contract-attachments';
 import { mergeTaskDraftAttachments } from './attachment-editor-model';
 import { createCaptureModalMethods } from './native-host-contract-capture-modal';
+import { createRefusal } from './native-refusal';
 import { configureTaskReopenSnapshotStorage } from './task-reopen-snapshots';
 
 export const NATIVE_HOST_CONTRACT_VERSION = 1;
@@ -4027,17 +4028,18 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
     };
 
 
+    const refuse = createRefusal(deps.t);
     const current = (input: { sessionId: unknown; taskId: unknown; step: unknown }): NativeHostResult<{ entry: InboxProcessingEntry; task: Task }> => {
         const entry = typeof input.sessionId === 'string' ? sessions.get(input.sessionId) : undefined;
-        if (!entry || entry.ended) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+        if (!entry || entry.ended) return refuse('STALE_REVISION', 'process.interrupted');
         const { plan, queue } = context();
         const task = getProcessInboxCurrentCandidate(entry.session, queue);
         if (!task || task.id !== input.taskId) return fail('STALE_REVISION', deps.t()('process.itemLeftInbox'));
         if (!entry.mergeSyncedChanges && inboxTaskRevision(task) !== entry.taskRevision) {
-            return fail('STALE_REVISION', 'The Inbox item changed; start again');
+            return refuse('STALE_REVISION', 'process.stepChanged');
         }
         if (input.step !== resolveProcessInboxStep(entry.answers, entry.mode, plan)) {
-            return fail('STALE_REVISION', 'The step changed; show the current step');
+            return refuse('STALE_REVISION', 'process.stepChanged');
         }
         return { ok: true, value: { entry, task } };
     };
@@ -4388,7 +4390,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 return fail('INVALID_INPUT', 'A session, task, step, decision choice, and request UUID are required');
             }
             const entry = sessions.get(input.sessionId);
-            if (!entry) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+            if (!entry) return refuse('STALE_REVISION', 'process.interrupted');
             const key = JSON.stringify([input.taskId, input.step, input.decision.choice]);
             return once(entry, input.requestId, key, async () => {
                 if (awaitingNextView(entry)) return busy();
@@ -4445,7 +4447,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (!ready.ok) return ready;
             if (!isRequest(input)) return fail('INVALID_INPUT', 'A session, task, and request UUID are required');
             const entry = sessions.get(input.sessionId);
-            if (!entry) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+            if (!entry) return refuse('STALE_REVISION', 'process.interrupted');
             return once(entry, input.requestId, JSON.stringify([input.taskId, 'skip']), async () => {
                 if (awaitingNextView(entry)) return busy();
 
@@ -4465,7 +4467,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (!ready.ok) return ready;
             if (!isNativeInboxWriteRequest(input, 'commit')) return fail('INVALID_INPUT', 'A bounded Inbox decision request is required');
             const entry = sessions.get(input.sessionId);
-            if (!entry) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+            if (!entry) return refuse('STALE_REVISION', 'process.interrupted');
             if (entry.prepared.has(input.requestId)) return fail('INVALID_INPUT', 'Request ID already belongs to an Inbox write');
             if (awaitingNextView(entry)) return busy();
             const checked = current(input);
@@ -4525,7 +4527,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (!ready.ok) return ready;
             if (!isNativeInboxWriteRequest(input, 'skip')) return fail('INVALID_INPUT', 'A bounded Inbox Skip request is required');
             const entry = sessions.get(input.sessionId);
-            if (!entry) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+            if (!entry) return refuse('STALE_REVISION', 'process.interrupted');
             if (entry.prepared.has(input.requestId)) return fail('INVALID_INPUT', 'Request ID already belongs to an Inbox write');
             if (awaitingNextView(entry)) return busy();
             const { state, plan, parseTitle } = context();
@@ -4624,7 +4626,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             }
             const entry = sessions.get(input.sessionId);
             const receipt = entry?.prepared.get(input.requestId);
-            if (!entry || !receipt) return fail('STALE_REVISION', 'Process Inbox session ended; start again');
+            if (!entry || !receipt) return refuse('STALE_REVISION', 'process.interrupted');
             if (!receipt.saved) return busy();
             if (!receipt.advanced) {
                 receipt.advanced = true;

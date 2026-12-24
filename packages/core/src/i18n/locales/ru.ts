@@ -2601,6 +2601,8 @@ export const ruOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Выберите дату, когда вернуть это.",
     "process.returningItemHint": "Вы отложили это для обдумывания. Решите, что это теперь.",
     "process.itemLeftInbox": "Этого элемента больше нет во входящих.",
+    "process.interrupted": "Обработка входящих была прервана. Проверьте, сохранилось ли последнее изменение.",
+    "process.stepChanged": "Этот элемент или его шаг тем временем изменился. Проверьте его и ответьте снова.",
     "process.textTooLong": "Этот текст слишком длинный. Сократите его, чтобы сохранить.",
     "process.followUpLabel": "Напоминание о контроле",
     "process.delegateSendError": "Не удалось отправить сообщение о делегировании.",

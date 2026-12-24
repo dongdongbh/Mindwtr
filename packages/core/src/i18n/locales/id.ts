@@ -1393,6 +1393,8 @@ export const idOverrides: Record<string, string> = {
     'process.returningItem': 'Kembali untuk diperjelas',
     'process.returningItemHint': 'Anda menginkubasikan item ini. Putuskan artinya sekarang.',
     'process.itemLeftInbox': 'Item ini sudah tidak ada di Kotak Masuk.',
+    'process.interrupted': 'Pemrosesan Kotak Masuk terputus. Periksa apakah perubahan terakhir Anda sudah disimpan.',
+    'process.stepChanged': 'Item ini atau langkahnya sudah berubah. Periksa lalu jawab lagi.',
     'process.textTooLong': 'Teks ini terlalu panjang. Persingkat untuk menyimpannya.',
     'process.twoMin': 'Apakah butuh waktu kurang dari 2 menit?',
     'process.twoMinDesc': 'Jika ya, kerjakan sekarang!',

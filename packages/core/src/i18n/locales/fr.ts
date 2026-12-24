@@ -3158,6 +3158,8 @@ export const frOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Choisissez une date de retour.",
     "process.returningItemHint": "Vous avez mis cet élément en incubation. Décidez maintenant de ce qu’il est.",
     "process.itemLeftInbox": "Cet élément n’est plus dans la boîte de réception.",
+    "process.interrupted": "Le traitement de la boîte de réception a été interrompu. Vérifiez si votre dernière modification a été enregistrée.",
+    "process.stepChanged": "Cet élément ou son étape a changé entre-temps. Vérifiez-le et répondez à nouveau.",
     "process.textTooLong": "Ce texte est trop long. Raccourcissez-le pour l’enregistrer.",
     "process.followUpLabel": "Relance",
     "process.delegateSendError": "Impossible d’envoyer le message de délégation.",

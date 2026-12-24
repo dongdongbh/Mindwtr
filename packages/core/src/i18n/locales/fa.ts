@@ -1402,6 +1402,8 @@ export const faOverrides: Record<string, string> = {
         'process.returningItem': 'بازگشت برای شفاف‌سازی',
         'process.returningItemHint': 'این مورد را خوابانده بودید. حالا تصمیم بگیرید چیست.',
         'process.itemLeftInbox': 'این مورد دیگر در صندوق ورودی نیست.',
+        'process.interrupted': 'پردازش صندوق ورودی قطع شد. بررسی کنید که آخرین تغییر شما ذخیره شده باشد.',
+        'process.stepChanged': 'این مورد یا مرحلهٔ آن در این فاصله تغییر کرده است. آن را بررسی کنید و دوباره پاسخ دهید.',
         'process.textTooLong': 'این متن بیش از حد طولانی است. برای ذخیره، آن را کوتاه کنید.',
         'process.twoMin': 'آیا کمتر از ۲ دقیقه طول می‌کشد؟',
         'process.twoMinDesc': 'اگر بله، همین حالا انجامش دهید!',

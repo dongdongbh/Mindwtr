@@ -2207,6 +2207,8 @@ export const deOverrides: Record<string, string> = {
         'process.returningItem': 'Zurück zur Klärung',
         'process.returningItemHint': 'Du hast dies reifen lassen. Entscheide jetzt, worum es sich handelt.',
         'process.itemLeftInbox': 'Dieser Eintrag ist nicht mehr im Eingang.',
+        'process.interrupted': 'Das Verarbeiten des Eingangs wurde unterbrochen. Prüfe, ob deine letzte Änderung gespeichert wurde.',
+        'process.stepChanged': 'Dieser Eintrag oder sein Schritt hat sich inzwischen geändert. Prüfe ihn und antworte noch einmal.',
         'process.textTooLong': 'Dieser Text ist zu lang. Kürze ihn, um ihn zu speichern.',
         'projects.actionsLabel': 'Aktionen',
         'projects.addToFocus': 'Zum Fokus hinzufügen',

@@ -1388,6 +1388,8 @@ export const ukOverrides: Record<string, string> = {
     "process.returningItem": "Повернутися до уточнення",
     "process.returningItemHint": "Ви це висиділи. Вирішіть, що це таке зараз.",
     "process.itemLeftInbox": "Цього елемента більше немає у вхідних.",
+    "process.interrupted": "Обробку вхідних було перервано. Перевірте, чи збереглася остання зміна.",
+    "process.stepChanged": "Цей елемент або його крок тим часом змінився. Перевірте його та дайте відповідь ще раз.",
     "process.textTooLong": "Цей текст задовгий. Скоротіть його, щоб зберегти.",
     "process.twoMin": "Це займе менше 2 хвилин?",
     "process.twoMinDesc": "Якщо так, зробіть це зараз!",

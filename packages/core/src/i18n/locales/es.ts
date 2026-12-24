@@ -1365,6 +1365,8 @@ export const esOverrides: Record<string, string> = {
 'process.returningItem': "Volver a aclarar",
 'process.returningItemHint': "Incubaste esta tarea. Decide qué es ahora.",
 'process.itemLeftInbox': "Este elemento ya no está en la bandeja de entrada.",
+'process.interrupted': "Se interrumpió el procesamiento de la bandeja de entrada. Comprueba si se guardó tu último cambio.",
+'process.stepChanged': "Este elemento o su paso cambió mientras tanto. Revísalo y responde de nuevo.",
 'process.textTooLong': 'Este texto es demasiado largo. Acórtalo para guardarlo.',
 'process.twoMin': "¿Se hace en menos de 2 minutos?",
 'process.twoMinDesc': "En caso afirmativo, ¡hazla ahora!",

@@ -1380,6 +1380,8 @@ export const zhHant: Record<string, string> = {
         'process.returningItem': '回來重新釐清',
         'process.returningItemHint': '這是你先前選擇擇日再看的項目，現在重新考慮是否要做。',
         'process.itemLeftInbox': '此項目已不在收集箱中。',
+        'process.interrupted': '收集箱處理已中斷。請檢查你的上一次變更是否已儲存。',
+        'process.stepChanged': '此項目或其步驟已變更。請檢查後重新選擇。',
         'process.textTooLong': '文字過長。請縮短後再儲存。',
         'process.twoMin': '2分鐘內能完成嗎？',
         'process.twoMinDesc': '如果在2分鐘內能完成，請立即去做！',

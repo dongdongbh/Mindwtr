@@ -2160,6 +2160,8 @@ export const nlOverrides: Record<string, string> = {
     "process.incubateDateRequired": "Kies een datum waarop dit terugkomt.",
     "process.returningItemHint": "Je hebt dit laten rijpen. Beslis nu wat het is.",
     "process.itemLeftInbox": "Dit item staat niet meer in de Inbox.",
+    "process.interrupted": "Het verwerken van de Inbox is onderbroken. Controleer of je laatste wijziging is opgeslagen.",
+    "process.stepChanged": "Dit item of de stap ervan is intussen gewijzigd. Controleer het en antwoord opnieuw.",
     "process.textTooLong": "Deze tekst is te lang. Maak hem korter om hem op te slaan.",
     "process.twoMin": "Kost het minder dan 2 minuten?",
     "process.twoMinDesc": "Zo ja, doe het nu!",
