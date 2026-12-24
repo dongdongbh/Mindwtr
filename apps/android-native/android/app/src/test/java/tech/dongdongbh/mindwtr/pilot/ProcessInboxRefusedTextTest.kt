@@ -26,7 +26,7 @@ class ProcessInboxRefusedTextTest {
         assertEquals("Long note", after.shown("description", "Short note"))
         assertEquals("Call Bob", after.shown("title", "Call Bob"))
         assertEquals(refusal, after.refusal)
-        assertTrue("Close asks", after.asksToLeave)
+        assertTrue("Close asks", after.asksToLeave(null))
     }
 
     @Test fun refusedTextStaysUntilItsFieldIsAccepted() {
@@ -39,7 +39,7 @@ class ProcessInboxRefusedTextTest {
         val fits = other.accepted(fitting, view)
         assertNull(fits.refusal)
         assertEquals("Fits", fits.shown("description", "Fits"))
-        assertFalse(fits.asksToLeave)
+        assertFalse(fits.asksToLeave(null))
         assertEquals(emptyList<JSONObject>(), fits.edits)
     }
 
@@ -56,7 +56,7 @@ class ProcessInboxRefusedTextTest {
             val after = flow(edit).refused(edit, refusal)
             assertNull(after.refusal)
             assertNull("the waiting answer is not sent with less than was chosen", after.queued)
-            assertFalse(after.asksToLeave)
+            assertFalse(after.asksToLeave(null))
         }
     }
 

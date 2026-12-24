@@ -307,13 +307,12 @@ try {
         await tapExpecting(await close(), (current) => inProcess(current) && failure(current), 'the injected failure');
         nodes = await screen();
         check(itemTitle(nodes) === `${guided.title}1122033`, '(h) a failed save keeps Process Inbox open with the typed text');
-        await device.tap(tagged(nodes, 'owed-retry') ?? fail('no Try again'));
-        await sleep(2500);
-        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question after Try again failed too');
-        nodes = await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'), (current) => itemTitle(current) === `${guided.title}1122033`, 'the text after Cancel');
+        nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question after a failed save');
+        nodes = await tapExpecting(button(nodes, en['common.cancel']) ?? fail('no Cancel'),
+            (current) => itemTitle(current) === `${guided.title}1122033` && failure(current), 'the text and the failure after Cancel');
         nodes = await tapExpecting(await close(), (current) => hasText(current, en['taskEdit.discardChanges']), 'the question again');
         nodes = await tapExpecting(button(nodes, en['common.discard']) ?? fail('no Discard'), (current) => !inProcess(current) && failure(current), 'the Inbox with the failure');
-        check(storedTask(guided.taskId).rev === before.rev, '(h) when Try again fails too, Close asks and then leaves');
+        check(storedTask(guided.taskId).rev === before.rev, '(h) Close after a failed save asks and then leaves');
         setProp('fail_commit', '');
         await tapExpecting(tagged(nodes, 'owed-retry') ?? fail('no Try again on the Inbox'), (current) => !failure(current), 'the Inbox after Try again');
         await wrote(before, (task) => task.title === `${guided.title}1122033`, '(h) Try again on the Inbox still saves the typed title');

@@ -78,4 +78,22 @@ class ProcessInboxLeaveTest {
         assertFalse(other.copy(refused = mapOf("description" to long)).savesOnLeaving)
         assertFalse(other.copy(leaveRefused = true).savesOnLeaving)
     }
+
+    private val leave = FailedAction("inboxSkip", "r1", LEAVE_INBOX, patch = mapOf("sessionId" to "s", "taskId" to "a", "step" to "file"))
+
+    @Test fun leavingAsksAfterTheFirstFailedSave() {
+        val flow = InboxProcessing("s", step("title" to "Call Bob today"), pending = leave)
+        assertFalse("while nothing failed", flow.asksToLeave(null))
+        assertTrue("after a failed leave", flow.asksToLeave(leave))
+        val filing = leave.copy(kind = "inboxCommit", title = "reference")
+        assertTrue("after a failed filing choice", flow.copy(pending = filing).asksToLeave(filing))
+    }
+
+    @Test fun anItemWhoseLeaveFailedOpensAgainWithItsTextAfterARestart() {
+        val stored = InboxProcessing.restore(JSONObject(InboxProcessing("s", step("title" to "Call Bob today"), pending = leave).state().toString()))
+        assertTrue(stored.failedToLeave && stored.reopens)
+        assertEquals("Call Bob today", stored.view.getJSONObject("draft").getString("title"))
+        assertFalse("a filing choice ends as before", stored.copy(pending = leave.copy(kind = "inboxCommit", title = "trash")).reopens)
+        assertTrue(stored.copy(pending = null).reopens)
+    }
 }

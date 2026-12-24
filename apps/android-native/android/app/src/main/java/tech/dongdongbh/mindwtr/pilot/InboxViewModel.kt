@@ -606,8 +606,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (savedDraft == null) keepKey(null)
 
         val storedProcessing = processingStore.read { Log.w(CoreHost.TAG, "Stored Process Inbox item not readable ${it.javaClass.simpleName}") }
-        val reopenProcessing = storedProcessing?.takeIf { saved.get<Boolean>("processing") == true }
-        val stoppedFlow = storedProcessing?.takeIf { "processing" in resumed || (reopenProcessing != null && it.pending == null) }
+        val reopenProcessing = storedProcessing?.takeIf { saved.get<Boolean>("processing") == true || (!it.hidden && it.failedToLeave) }
+        val stoppedFlow = storedProcessing?.takeIf { "processing" in resumed || (reopenProcessing != null && it.reopens) }
             ?.takeIf { !it.hidden && it.canResume }
 
 
@@ -2657,16 +2657,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
-    private var failedAgain by mutableStateOf(false)
-    val saveStuck: Boolean get() = failedAgain && failedAction != null
-
     private var afterLeaving: () -> Unit = {}
 
     fun leaveProcessing(then: () -> Unit = {}) {
         val current = processing?.takeUnless { it.hidden } ?: return then()
         if (busy) return menu.whenIdle { leaveProcessing(then) }
         afterLeaving = then
-        if (current.asksToLeave || saveStuck) return keepProcessing(current.copy(asking = true), persist = false)
+        if (current.asksToLeave(failedAction)) return keepProcessing(current.copy(asking = true), persist = false)
         ai.cancelInbox()
         answer("inboxSkip", LEAVE_INBOX)
     }
@@ -2675,7 +2672,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun discardAndLeave() {
         val current = processing ?: return
-        if (saveStuck || !current.savesOnLeaving) return finishLeaving()
+        if (failedAction != null || !current.savesOnLeaving) return finishLeaving()
         keepProcessing(current.copy(asking = false, discarding = true), persist = false)
         answer("inboxSkip", LEAVE_INBOX)
     }
@@ -3070,7 +3067,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
                 if (stale) acknowledged(action!!)
                 else ui {
-                    if (failed != null) failedAgain = failedAction == failed
+
                     val owed = failedAction?.takeIf { action == null && it.kind != "storage" }
                     if (owed == null) {
                         error = message

@@ -148,7 +148,9 @@ data class InboxProcessing(
     private val converting: Boolean get() = view.optJSONObject("draft")?.optBoolean("convertToProject") == true
 
     val refusal: String? get() = refused.values.firstOrNull()?.message
-    val asksToLeave: Boolean get() = leaveRefused || refused.isNotEmpty()
+    fun asksToLeave(failed: FailedAction?): Boolean = failed != null || leaveRefused || refused.isNotEmpty()
+    val failedToLeave: Boolean get() = pending?.leavesInbox == true
+    val reopens: Boolean get() = pending == null || failedToLeave
 
     fun shown(field: String, stored: String): String = refused[field]?.text ?: stored
 
@@ -243,8 +245,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
         writable && !busy && (failedAction == null || (failedAction == flow.pending && flow.pending?.kind == kind && flow.pending.title == choice))
     }
     var pickDate by rememberSaveable { mutableStateOf<String?>(null) }
-    val canLeave = !locked || canAnswer("inboxSkip", LEAVE_INBOX) || (saveStuck && !busy)
-    BackHandler(enabled = !failed || canLeave) { if (canLeave) leaveProcessing() }
+    BackHandler { if (!busy) leaveProcessing() }
 
     LaunchedEffect(busy, failed) { if (!busy && !failed) pumpStep() }
 
@@ -263,7 +264,7 @@ fun ProcessInboxScreen(model: InboxViewModel, flow: InboxProcessing) = with(mode
     }
 
     Column(Modifier.fillMaxSize().background(c.bg).systemBarsPadding().semantics { testTagsAsResourceId = true }.testTag("process-inbox")) {
-        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, canLeave)
+        ProgressHeader(model, flow, canAnswer("inboxSkip", ""), locked, !busy)
         error?.let { message -> FailureBanner(message) { OwedRetry(model) } }
         Column(Modifier.weight(1f).fillMaxWidth().imePadding()) {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp)) {
