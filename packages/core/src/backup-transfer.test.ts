@@ -20,7 +20,7 @@ import { toRemoteSyncDocument } from './sync-document';
 import { assertNoPendingAttachmentUploads, sanitizeAppDataForRemote } from './sync-helpers';
 import { SYNC_BACKUP_RESTORE_REV_BY } from './sync-revision';
 import { purgeExpiredTombstones } from './sync-tombstones';
-import type { AppData, Attachment } from './types';
+import type { AppData, Attachment, Project, Section, Task } from './types';
 import { withQuickJsArgumentLimit } from './quickjs-test-utils';
 
 const RESTORED_CONTENT_HASH = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
@@ -1418,6 +1418,61 @@ describe('backup transfer', () => {
             expect(imported?.deletedAt).toBe(restoredAt);
             expect(merged.tasks.filter((task) => !task.deletedAt).map((task) => task.id)).toEqual(['task-1']);
         }
+    });
+
+    describe('a value that the older backup does not have', () => {
+        const restoredAt = '2026-12-23T12:00:00.000Z';
+        const reference = {
+            sourceId: 'calendar', uid: 'event', sourceName: 'Work', title: 'Trip',
+            start: '2026-12-24T09:00:00.000Z', end: '2026-12-24T10:00:00.000Z', allDay: false,
+        };
+        const at = '2026-12-01T00:00:00.000Z';
+        const library = (patch: { task?: Partial<Task>; project?: Partial<Project>; section?: Partial<Section> }): AppData => {
+            const base = buildAppData();
+            return {
+                ...base,
+                tasks: [{ ...base.tasks[0], ...patch.task }],
+                projects: [{ id: 'project', title: 'Trip', status: 'active', color: '#94a3b8', order: 0, tagIds: [], createdAt: at, updatedAt: at, ...patch.project }],
+                sections: [{ id: 'section', projectId: 'project', title: 'Packing', order: 0, createdAt: at, updatedAt: at, ...patch.section }],
+                settings: {},
+            };
+        };
+
+        it.each([
+            ['task', 'viewSectionIds', { someday: 'books' }, {}],
+            ['task', 'dueReminderLeadMinutes', 30, 0],
+            ['task', 'startReminderLeadMinutes', 30, 0],
+            ['project', 'viewSectionIds', { someday: 'books' }, {}],
+            ['project', 'calendarReference', reference, null],
+            ['project', 'perSectionFlow', true, false],
+            ['section', 'isSequential', true, false],
+        ] as const)('stays removed on every device after the restore (%s %s)', (entity, field, value, removed) => {
+            const rows = (data: AppData) => ({ task: data.tasks, project: data.projects, section: data.sections })[entity];
+            const valueIn = (data: AppData) => (rows(data)[0] as unknown as Record<string, unknown>)[field];
+            const previousData = library({ [entity]: { [field]: value, rev: 4, revBy: 'this-device' } });
+            const remote = JSON.parse(JSON.stringify(previousData)) as AppData;
+
+            const restored = prepareRestoredBackupDataForSync(library({}), { previousData, restoredAt });
+            const uploaded = JSON.parse(JSON.stringify(restored)) as AppData;
+
+            expect(valueIn(restored)).toEqual(removed);
+            expect(valueIn(mergeAppData(restored, remote, { nowIso: restoredAt }))).toEqual(removed);
+            expect(valueIn(mergeAppData(remote, uploaded, { nowIso: restoredAt }))).toEqual(removed);
+        });
+
+        it('is not added when this device did not have it either', () => {
+            const restored = prepareRestoredBackupDataForSync(library({}), { previousData: library({}), restoredAt });
+            expect(restored.tasks[0]).not.toHaveProperty('viewSectionIds');
+            expect(restored.projects[0]).not.toHaveProperty('calendarReference');
+            expect(restored.sections[0]).not.toHaveProperty('isSequential');
+        });
+
+        it('does not replace a value that the backup has', () => {
+            const backup = library({ task: { viewSectionIds: { waiting: 'calls' }, dueReminderLeadMinutes: 5 } });
+            const previousData = library({ task: { viewSectionIds: { someday: 'books' }, dueReminderLeadMinutes: 30 } });
+            const restored = prepareRestoredBackupDataForSync(backup, { previousData, restoredAt });
+            expect(restored.tasks[0]).toMatchObject({ viewSectionIds: { waiting: 'calls' }, dueReminderLeadMinutes: 5 });
+        });
     });
 
     it('leaves records the restoring device never saw alone (#939)', () => {

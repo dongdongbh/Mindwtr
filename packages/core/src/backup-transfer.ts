@@ -20,6 +20,7 @@ import {
 } from './sync-normalization';
 import { parseSyncDocument } from './sync-document';
 import { advanceLatestSyncTimestamp, sanitizeAppDataForRemote } from './sync-helpers';
+import { markOlderPeerFieldsRemoved, PROJECT_OLDER_PEER_FIELDS, SECTION_OLDER_PEER_FIELDS, TASK_OLDER_PEER_FIELDS, type OlderPeerField } from './sync-older-peer-fields';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
 
 export const BACKUP_FILE_PREFIX = 'mindwtr-backup-';
@@ -484,14 +485,17 @@ export const prepareRestoredBackupDataForSync = (
     const restoredAt = toIsoString(options.restoredAt) ?? new Date().toISOString();
     const previous = options.previousData ?? null;
     const restoredSettings = prepareRestoredSettingsForSync(data.settings, previous?.settings, restoredAt);
-    const prepare = <T extends RestorableEntity>(restored: T[], before: T[] | undefined): T[] => {
+    const prepare = <T extends RestorableEntity>(restored: T[], before: T[] | undefined, olderPeerFields: readonly OlderPeerField<T>[] = []): T[] => {
         const beforeById = new Map((before ?? []).map((item) => [item.id, item]));
         return carryForwardEntitiesMissingFromBackup(restored, before, restoredAt)
-            .map((item) => prepareRestoredEntityForSync(item, restoredAt, beforeById.get(item.id)));
+            .map((item) => {
+                const beforeItem = beforeById.get(item.id);
+                return prepareRestoredEntityForSync(markOlderPeerFieldsRemoved(olderPeerFields, item, beforeItem), restoredAt, beforeItem);
+            });
     };
     const previousTasksById = new Map((previous?.tasks ?? []).map((task) => [task.id, task]));
     const previousProjectsById = new Map((previous?.projects ?? []).map((project) => [project.id, project]));
-    const tasks = prepare(data.tasks, previous?.tasks).map((task) => {
+    const tasks = prepare(data.tasks, previous?.tasks, TASK_OLDER_PEER_FIELDS).map((task) => {
         return task.purgedAt
             ? compactPurgedTaskForLocalStorage({
                 ...task,
@@ -499,7 +503,7 @@ export const prepareRestoredBackupDataForSync = (
             })
             : prepareRestoredAttachmentsForSync(task, restoredAt, previousTasksById.get(task.id));
     });
-    const projects = prepare(data.projects, previous?.projects).map((project) => {
+    const projects = prepare(data.projects, previous?.projects, PROJECT_OLDER_PEER_FIELDS).map((project) => {
         return project.purgedAt
             ? compactPurgedProjectForLocalStorage({
                 ...project,
@@ -508,7 +512,7 @@ export const prepareRestoredBackupDataForSync = (
             : prepareRestoredAttachmentsForSync(project, restoredAt, previousProjectsById.get(project.id));
     });
     const sections = compactSectionsForPurgedProjects(
-        prepare(data.sections, previous?.sections),
+        prepare(data.sections, previous?.sections, SECTION_OLDER_PEER_FIELDS),
         projects,
     );
     try {

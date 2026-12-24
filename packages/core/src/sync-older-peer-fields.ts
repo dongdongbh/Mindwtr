@@ -10,6 +10,7 @@ export type OlderPeerField<T> = {
     absence?: OlderPeerAbsence;
     effects?: readonly OlderPeerEffect[];
     keepOnPurged?: true;
+    removedValue?: unknown;
 };
 
 const always = (): boolean => true;
@@ -23,9 +24,9 @@ const wasStillWaiting = (winner: Task, other: Task): boolean => (
 
 export const TASK_OLDER_PEER_FIELDS: readonly OlderPeerField<Task>[] = [
     { field: 'waitingSince', keepWhen: (winner, other) => canCarryWaitingSince(winner.status, winner) && wasStillWaiting(winner, other) },
-    { field: 'dueReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
-    { field: 'startReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'] },
-    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true },
+    { field: 'dueReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'], removedValue: 0 },
+    { field: 'startReminderLeadMinutes', keepWhen: always, absence: 'undefined', effects: ['keep'], removedValue: 0 },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true, removedValue: {} },
 ];
 
 export const hasSamePersistedOperationIdentity = (
@@ -40,9 +41,9 @@ export const hasSamePersistedOperationIdentity = (
 export const PROJECT_OLDER_PEER_FIELDS: readonly OlderPeerField<Project>[] = [
     { field: 'repeatAfterCount', keepWhen: hasSamePersistedOperationIdentity },
     { field: 'repeatAfterUnit', keepWhen: hasSamePersistedOperationIdentity },
-    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true },
-    { field: 'calendarReference', keepWhen: always, absence: 'undefined', effects: ['keep'] },
-    { field: 'perSectionFlow', keepWhen: always, absence: 'undefined', effects: ['keep'] },
+    { field: 'viewSectionIds', keepWhen: always, absence: 'undefined', effects: ['keep'], keepOnPurged: true, removedValue: {} },
+    { field: 'calendarReference', keepWhen: always, absence: 'undefined', effects: ['keep'], removedValue: null },
+    { field: 'perSectionFlow', keepWhen: always, absence: 'undefined', effects: ['keep'], removedValue: false },
 ];
 
 export const SECTION_OLDER_PEER_FIELDS: readonly OlderPeerField<Section>[] = [
@@ -52,6 +53,7 @@ export const SECTION_OLDER_PEER_FIELDS: readonly OlderPeerField<Section>[] = [
         absence: 'undefined',
         effects: ['keep'],
         keepOnPurged: true,
+        removedValue: false,
     },
 ];
 
@@ -91,6 +93,20 @@ export const keepOlderPeerFields = <T>(
         kept = { ...kept, [row.field]: fieldOf(other, row.field) };
     }
     return kept;
+};
+
+export const markOlderPeerFieldsRemoved = <T>(
+    fields: readonly OlderPeerField<T>[],
+    item: T,
+    previous: T | undefined,
+): T => {
+    if (!previous) return item;
+    let marked = item;
+    for (const row of fields) {
+        if (row.removedValue === undefined || !lacks(item, row) || lacks(previous, row)) continue;
+        marked = { ...marked, [row.field]: row.removedValue };
+    }
+    return marked;
 };
 
 export const keepsUnsetViewSections = <T>(before: T, after: T): boolean => (
