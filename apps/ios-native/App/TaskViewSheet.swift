@@ -62,11 +62,11 @@ struct TaskViewSheet: View {
     @Environment(\.windowLayout) private var windowLayout
     private var value: CoreObject { model.taskView }
     private var strings: CoreObject { model.strings }
-    private var busy: Bool { model.busy }
+    private var busy: Bool { model.busy || model.taskContentStale }
     private var error: String? { model.taskError }
     private var readOnly: Bool { model.taskEditor.flag("readOnly") }
     private var operationFrozen: Bool { busy || operationFrozenBeyondBusy }
-    private var operationFrozenBeyondBusy: Bool { model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
+    private var operationFrozenBeyondBusy: Bool { model.taskContentStale || model.taskPreviewCompleting || model.retryNeeded || model.taskChecklistReadPending || model.taskPersonCreateOwed || model.taskAttachmentOpening || model.taskReferenceOpening || model.taskSharePayload != nil || model.taskFileOpenPresentation != nil || model.taskAttachmentWorking || model.taskFileImporterPresented }
     private var attachmentRecoveryFrozen: Bool {
         model.taskAttachmentState == .interrupted || model.taskAttachmentState == .savedCleanup
             || model.taskAttachmentState == .blocked
@@ -74,7 +74,7 @@ struct TaskViewSheet: View {
     private var closeDisabled: Bool {
         (ownedCloseDecision
             ? busy || model.taskAttachmentOpening || model.taskAttachmentWorking || model.taskFileImporterPresented || modalPresented
-            : frozen) || model.taskScheduleUpdating
+            : frozen && !(model.taskContentStale && !model.busy && error != nil)) || model.taskScheduleUpdating
     }
 
     private func requestClose() {
@@ -319,6 +319,13 @@ struct TaskViewSheet: View {
         .accessibilityAction(.escape) { fieldSheet = nil }
     }
 
+    private var draftSavedNotice: some View {
+        Text(strings.text("taskEdit.draftSavedOnDevice"))
+            .rnFont(13).foregroundStyle(palette.secondary)
+            .frame(maxWidth: .infinity, minHeight: 24)
+            .accessibilityIdentifier(model.taskRecoveryProtected ? "task-recovery-protected" : "task-recovery-saving")
+    }
+
     private var taskContent: some View {
         VStack(spacing: 0) {
             HStack {
@@ -328,7 +335,9 @@ struct TaskViewSheet: View {
                 .buttonStyle(.plain).disabled(closeDisabled)
                 .keyboardShortcut(model.taskPaneAvailable && !modalPresented ? KeyboardShortcut(.escape, modifiers: []) : nil)
                 .accessibilityLabel(strings.text("common.close")).accessibilityIdentifier("task-view-close")
-                Spacer()
+                if model.taskPaneAvailable, model.taskRecoveryDraftSavedShown {
+                    draftSavedNotice.multilineTextAlignment(.center)
+                } else { Spacer() }
                 if !model.taskEditor.isEmpty {
                     Menu {
                         let taskID = model.taskEditor.text("id")
@@ -393,7 +402,7 @@ struct TaskViewSheet: View {
                 }
                 if !readOnly && !model.taskEditor.isEmpty && (model.taskDirty || ownedCloseDecision) {
                     Button {
-                        endEditingBeforeAction()
+                        if model.taskCoversList || model.taskHidesList { endEditingBeforeAction() }
                         Task { await model.saveOpenTask() }
                     } label: {
                         Text(strings.text("common.save")).rnFont(18, .bold).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
@@ -408,12 +417,7 @@ struct TaskViewSheet: View {
                     .foregroundStyle(palette.text).background(palette.filter)
                     .accessibilityIdentifier("task-editor-copy-notice")
             }
-            if model.taskRecoveryDraftSavedShown {
-                Text(strings.text("taskEdit.draftSavedOnDevice"))
-                    .rnFont(13).foregroundStyle(palette.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 24)
-                    .accessibilityIdentifier(model.taskRecoveryProtected ? "task-recovery-protected" : "task-recovery-saving")
-            }
+            if !model.taskPaneAvailable, model.taskRecoveryDraftSavedShown { draftSavedNotice }
 
             ScrollViewReader { reader in
                 ScrollView {
@@ -447,7 +451,7 @@ struct TaskViewSheet: View {
                                     uncovered: { navigationReplayUncovered })
                             }
                         }
-                        if busy {
+                        if busy, !model.taskPaneAvailable || rows.isEmpty {
                             ProgressView(strings.text("common.loading")).tint(palette.tint)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .accessibilityIdentifier("task-view-loading")
@@ -1481,7 +1485,7 @@ struct TaskViewSheet: View {
             Text(strings.text("common.retry")).rnFont(14, .semibold)
                 .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(busy)
+        .buttonStyle(.plain).foregroundStyle(palette.tint).disabled(model.busy)
         .accessibilityIdentifier("task-view-retry")
     }
 

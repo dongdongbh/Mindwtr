@@ -18,7 +18,7 @@ Apple Notes, Apple Mail, Apple Reminders and Things use this order. The order ne
 
 ## 3. Which panes show
 
-The app measures the window, never the device model or the orientation. "Content width" is the window width minus the safe-area insets and minus the navigation pane.
+The app measures the window, never the device model or the orientation. The one exception is on iOS: an ordinary iPhone always keeps the task sheet and the bottom bar. "Content width" is the window width minus the safe-area insets and minus the navigation pane.
 
 | Window | Navigation | Content |
 | --- | --- | --- |

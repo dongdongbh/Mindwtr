@@ -931,6 +931,74 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    private func largeSwipeDone(_ app: XCUIApplication, _ id: String) {
+        let row = app.buttons["task-title-" + id]
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5))
+            .press(forDuration: 0.02, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+        app.buttons["task-swipe-done-" + id].firstMatch.tap()
+    }
+
+    func testLargeAListActionDuringASaveIsKeptWhenAnotherRowIsTapped() throws {
+        let app = try largeApp(largeSeed, extra: ["--native-save-long-hold"]), title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        largeType(app, " saved")
+        app.buttons["task-title-large-3"].tap()
+        largeSwipeDone(app, "large-2")
+        app.buttons["task-title-large-4"].tap()
+        largeShot("queued-taps")
+        largeSettled(title, "Large task 4")
+        let open = app.buttons["task-title-large-6"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for _ in 0..<3 where !app.buttons["task-title-large-1"].isHittable {
+            open.press(forDuration: 0.05, thenDragTo: open.withOffset(CGVector(dx: 0, dy: 200)))
+        }
+        XCTAssertTrue(app.buttons["task-title-large-2"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["task-title-large-1"].label, "Large task 1 saved")
+        XCTAssertEqual(title.value as? String, "Large task 4")
+        largeShot("queued-action")
+        app.terminate()
+    }
+
+    func testLargeSaveAndListActionsKeepThePaneInPlace() throws {
+        let notes = (1...24).map { "Line \($0)" }.joined(separator: "\n\n")
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task 1", ["location": "Desk", "description": notes])]
+            + (2...6).map { seedTask("large-\($0)", "Large task \($0)") }), extra: ["--native-save-busy-hold"])
+        let title = app.textFields["task-editor-title"]
+        app.buttons["task-title-large-1"].tap()
+        largeSettled(title, "Large task 1")
+        let pane = app.scrollViews["task-editor-scroll"], location = app.textFields["task-editor-location"]
+        let more = app.buttons["task-more-fields"]
+        for _ in 0..<8 where !more.isHittable && !location.isHittable { pane.swipeUp(velocity: .slow) }
+        if !location.exists { more.tap() }
+        for _ in 0..<12 where !location.isHittable { pane.swipeUp(velocity: .slow) }
+        location.tap()
+        location.typeText(" one")
+        Thread.sleep(forTimeInterval: 1)
+
+        func staysInPlace(_ value: String, _ action: () -> Void) {
+            let place = location.frame.minY
+            action()
+            let end = Date().addingTimeInterval(4.5)
+            while Date() < end {
+                XCTAssertFalse(app.descendants(matching: .any)["task-view-loading"].exists)
+                XCTAssertEqual(location.exists ? location.value as? String : nil, value)
+            }
+            XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 10))
+            XCTAssertTrue(location.isHittable)
+            XCTAssertEqual(location.frame.minY, place, accuracy: 1)
+            XCTAssertFalse(app.staticTexts["Draft saved on this device"].exists)
+        }
+
+        staysInPlace("Desk one") { app.buttons["task-editor-save"].tap() }
+        largeShot("save-in-place")
+        location.tap()
+        location.typeText(" two")
+        staysInPlace("Desk one two") { largeSwipeDone(app, "large-2") }
+        XCTAssertTrue(app.buttons["task-title-large-2"].waitForNonExistence(timeout: 10))
+        largeShot("list-action-in-place")
+        app.terminate()
+    }
+
     func testLargeARowTappedDuringARefusedSaveIsDropped() throws {
         let app = try largeApp(largeSeed, fail: 3, extra: ["--native-save-busy-hold"]), title = app.textFields["task-editor-title"]
         app.buttons["task-title-large-1"].tap()

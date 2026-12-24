@@ -26,3 +26,32 @@ public enum NativeTaskSettlePolicy {
         return task.saveAttempted ? .refuse : .save
     }
 }
+
+public struct NativeSettleQueue<Action> {
+    private var listActions: [Action] = []
+    private var navigation: (action: Action, expires: ContinuousClock.Instant?)?
+
+    public init() {}
+
+    public mutating func addListAction(_ action: Action) { listActions.append(action) }
+
+    public mutating func setNavigation(_ action: Action, expires: ContinuousClock.Instant? = nil) {
+        navigation = (action, expires)
+    }
+
+    public mutating func dropExpiredNavigation(now: ContinuousClock.Instant) {
+        guard let held = navigation else { return }
+        navigation = held.expires.map { now < $0 } ?? true ? (held.action, nil) : nil
+    }
+
+    public mutating func next() -> Action? {
+        guard listActions.isEmpty else { return listActions.removeFirst() }
+        defer { navigation = nil }
+        return navigation?.action
+    }
+
+    public mutating func removeAll() {
+        listActions = []
+        navigation = nil
+    }
+}
