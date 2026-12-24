@@ -698,11 +698,13 @@ data class TaskEditor(
         private fun owedWithNewRows(owed: JSONObject, present: Set<String>): JSONObject {
             val change = owed.optString("checklist").takeIf { it.isNotEmpty() }?.let(::JSONObject) ?: return owed
             val gone = change.getJSONArray("base").objects().associate { it.getString("id") to it.getString("title") }.filterKeys { it !in present }
-            val value = change.getJSONArray("value").objects().map { row ->
+            val rows = change.getJSONArray("value").objects()
+            val value = rows.map { row ->
                 val before = gone[row.getString("id")]
                 if (before == null || before == row.getString("title")) row else JSONObject(row.toString()).put("id", UUID.randomUUID().toString())
             }
-            return JSONObject(owed.toString()).put("checklist", change.put("value", JSONArray(value)).toString())
+            if (value == rows) return owed
+            return JSONObject(owed.toString()).put("checklist", change.put("value", JSONArray(value)).toString()).put("requestId", UUID.randomUUID().toString())
         }
 
         private fun read(model: EditorModel, saved: JSONObject): TaskEditor {

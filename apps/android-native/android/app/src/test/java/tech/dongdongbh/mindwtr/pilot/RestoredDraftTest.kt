@@ -119,11 +119,23 @@ class RestoredDraftTest {
         val value = sent.getJSONArray("value")
 
         assertEquals(true, restored.changesDropped)
-        assertEquals("request", restored.owedSave!!.getString("requestId"))
+        assertEquals(true, restored.owedSave!!.getString("requestId").let { it.isNotEmpty() && it != "request" })
         assertEquals(listOf("Milk 2L", "tea", "Eggs x12"), titles(value.toString()))
         assertEquals(listOf(true, false, false), List(3) { value.getJSONObject(it).getString("id") !in setOf("milk", "tea", "eggs") })
         assertEquals(listOf("milk", "tea", "eggs"), sent.getJSONArray("base").let { base -> List(base.length()) { base.getJSONObject(it).getString("id") } })
         assertEquals(null, reopened(edited, model(checklist = rows("eggs" to "eggs"))).owedSave)
+    }
+
+    @Test fun anOwedSaveThatDidNotChangeKeepsItsRequest() {
+        val open = TaskEditor.open(model(checklist = rows("milk" to "milk", "eggs" to "eggs")), moreOpen = false)
+        val renamed = open.withChecklist(rows("milk" to "Milk 2L", "eggs" to "eggs").toString())
+        val untouched = open.withChecklist(rows("milk" to "milk", "eggs" to "Eggs x12").toString())
+        for ((editor, present) in listOf(renamed to rows("milk" to "milk"), untouched to rows("eggs" to "eggs"))) {
+            val owed = JSONObject().put("checklist", editor.checklistSave).put("requestId", "request")
+            assertEquals(owed.toString(), reopened(editor, model(checklist = present), owed).owedSave.toString())
+        }
+        val title = JSONObject().put("checklist", "").put("requestId", "request")
+        assertEquals(title.toString(), reopened(open, model(), title).owedSave.toString())
     }
 
     @Test fun theValuesTheUserSawAreWrittenOncePerTaskNotPerLetter() {
