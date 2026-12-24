@@ -1894,7 +1894,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun typeRowChecklistDraft(taskId: String, text: String) {
         rowChecklistDrafts[taskId] = text
-        if (text.isBlank()) rowChecklistEdits.problemHandled(taskId)
+        if (text.isBlank()) rowChecklistEdits.cleared(taskId) { rowChecklists[taskId]?.let { showRefusedRowChecklistTitle(taskId, it) } }
     }
 
     fun rowChecklistProblem(taskId: String): String? {

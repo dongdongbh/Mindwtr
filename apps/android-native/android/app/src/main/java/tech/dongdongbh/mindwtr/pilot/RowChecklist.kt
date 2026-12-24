@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val ROW_CHECKLIST_FLUSH_MS = 200L
+internal const val ROW_CHECKLIST_NEXT_REFUSED_MS = 1_000L
 
 data class RowChecklistItem(val id: String, val title: String, val completed: Boolean, val inline: List<JSONObject>)
 
@@ -55,6 +56,8 @@ class RowChecklistEdits(
     private val returned = mutableSetOf<String>()
 
     private fun key(taskId: String) = "rowChecklist:$taskId"
+
+    private fun returnKey(taskId: String) = "rowChecklistReturn:$taskId"
 
     fun edit(taskId: String, change: (RowChecklistPending) -> Unit) {
         change(pending.getOrPut(taskId) { RowChecklistPending() })
@@ -117,6 +120,12 @@ class RowChecklistEdits(
     fun problemHandled(taskId: String) {
         returned -= taskId
         showProblem(taskId, null)
+    }
+
+    fun cleared(taskId: String, showNext: () -> Unit) {
+        problemHandled(taskId)
+        cancel(returnKey(taskId))
+        if (!refused[taskId].isNullOrEmpty()) schedule(returnKey(taskId), ROW_CHECKLIST_NEXT_REFUSED_MS, showNext)
     }
 
     fun isOwed(taskId: String) = taskId in owed

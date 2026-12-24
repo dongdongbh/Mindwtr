@@ -169,6 +169,27 @@ class RowChecklistTest {
         assertEquals(null, clock.edits.problem("t2"))
     }
 
+    @Test fun clearingAReturnedItemBringsTheNextOneAMomentLater() {
+        val clock = Clock()
+        clock.add("a", "Bread")
+        clock.add("b", "Milk")
+        clock.advance(250)
+        clock.runSends()
+        clock.edits.settled("t1", RowChecklistOutcome.Dropped, "Not saved")
+        val shown = mutableListOf(clock.edits.nextRefusedTitle("t1", emptySet()))
+        val showNext = { shown += clock.edits.nextRefusedTitle("t1", emptySet()) }
+        clock.edits.cleared("t1", showNext)
+        clock.advance(ROW_CHECKLIST_NEXT_REFUSED_MS - 1)
+        assertEquals("a held Backspace must not reach the next item", listOf("Bread"), shown.toList())
+        clock.advance(1)
+        assertEquals(listOf("Bread", "Milk"), shown.toList())
+        assertEquals("Not saved", clock.edits.problem("t1"))
+        clock.edits.cleared("t1", showNext)
+        clock.advance(5_000)
+        assertEquals(listOf("Bread", "Milk"), shown.toList())
+        assertEquals(null, clock.edits.problem("t1"))
+    }
+
     @Test fun theErrorOfARefusedTickGoesWithTheNextSavedEdit() {
         val clock = Clock()
         clock.edits.edit("t1") { it.completed["a"] = true }
