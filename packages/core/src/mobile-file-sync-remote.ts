@@ -626,6 +626,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
 
 
     const TRANSITION_SCRATCH_MARKER = '.mindwtr-et-';
+    const MOVED_ASIDE_MARKER = `${TRANSITION_SCRATCH_MARKER}q-`;
     const ATTACHMENT_INSTALLER_LOCK_NAME = '.mindwtr-attachment-installer.lock';
 
 
@@ -808,7 +809,15 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
 
         const listLeftoverDocuments = async (): Promise<SyncEncryptionRemoteEntry[]> => {
             await documents.refresh();
-            return documentEntries().filter((entry) => entry.leftover);
+            const movedAside = [...documents.entries.keys()]
+                .filter((name) => name.startsWith(MOVED_ASIDE_MARKER))
+                .map((name): SyncEncryptionRemoteEntry => ({
+                    name,
+                    kind: 'document',
+                    leftover: true,
+                    encryptedName: `${SYNC_FILE_NAME}.enc.tmp.stale-${name.slice(MOVED_ASIDE_MARKER.length)}`,
+                }));
+            return [...documentEntries().filter((entry) => entry.leftover), ...movedAside];
         };
 
         const skippedStage = async (
@@ -831,7 +840,7 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             const entries: SyncEncryptionRemoteEntry[] = [];
             desktopRecoveryLocations.clear();
             const hasSyncDocument = [...documents.entries.keys()].some((name) => CANONICAL_SYNC_DOCUMENT_NAMES.has(name));
-            if (!hasSyncDocument && [...documents.entries.keys()].some((name) => name.startsWith(`${TRANSITION_SCRATCH_MARKER}q-`))) {
+            if (!hasSyncDocument && [...documents.entries.keys()].some((name) => name.startsWith(MOVED_ASIDE_MARKER))) {
                 throw new SyncEncryptionPartlyEncryptedError();
             }
             for (const [name, uri] of documents.entries) {
@@ -904,6 +913,11 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             return current;
         };
 
+        const isGone = async (name: string): Promise<boolean> => {
+            const location = locationFor(name);
+            return !location || (await location.directory.listExact(location.leaf)).length === 0;
+        };
+
         const captureInventory = async (): Promise<SyncEncryptionRemoteInventory> => {
 
 
@@ -915,9 +929,14 @@ export const createMobileFileSyncRemote = (host: MobileFileSyncHost) => {
             }
             await testHooks.onInventoryPoint?.('after-document-snapshot');
 
-            const remaining = await nonDocumentEntries('inventory');
-            for (const entry of remaining) {
-                snapshot.set(entry.name, await readListedEntry(entry.name));
+            const remaining: SyncEncryptionRemoteEntry[] = [];
+            for (const entry of await nonDocumentEntries('inventory')) {
+                try {
+                    snapshot.set(entry.name, await readListedEntry(entry.name));
+                    remaining.push(entry);
+                } catch (error) {
+                    if (!entry.leftover || !(await isGone(entry.name))) throw error;
+                }
             }
 
             await documents.refresh();

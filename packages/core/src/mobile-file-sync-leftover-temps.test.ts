@@ -28,6 +28,8 @@ const STALE = 'data.json.tmp.stale-1700000000000';
 const SEALED_STALE = 'data.json.enc.tmp.stale-1700000000000';
 const LEGACY_STALE = 'mindwtr-sync.json.tmp.stale-1700000000001';
 const SEALED_LEGACY_STALE = 'mindwtr-sync.json.enc.tmp.stale-1700000000001';
+const MOVED_ASIDE = '.mindwtr-et-q-my0y1qgd-2-n45vopgq';
+const SEALED_MOVED_ASIDE = 'data.json.enc.tmp.stale-my0y1qgd-2-n45vopgq';
 const LEFTOVER_TEXT = '{"tasks":[{"id":"leftover","title":"SECRET-TITLE"}]';
 const data: AppData = { tasks: [], projects: [], sections: [], areas: [], settings: {} };
 const DOCUMENT_TEXT = JSON.stringify(toRemoteSyncDocument(data));
@@ -44,6 +46,28 @@ type Folder = {
     refuseCreate: (name: string) => void;
     refuseRead: (name: string) => void;
     stopHalfwayThroughWriteOf: (name: string) => void;
+    removeWhenRead: (name: string, read?: number) => void;
+    stopBeforeDeletingMovedAsideCopy: () => void;
+};
+
+const trackRemovals = () => {
+    const readsLeft = new Map<string, number>();
+    let stops = false;
+    return {
+        isDue: (name: string | undefined): boolean => {
+            if (!name || !readsLeft.has(name)) return false;
+            const left = readsLeft.get(name)! - 1;
+            readsLeft.set(name, left);
+            return left === 0;
+        },
+        stopIfAsked: (name: string | undefined) => {
+            if (stops && name?.startsWith('.mindwtr-et-q-')) throw new Error('APP_STOPPED');
+        },
+        controls: {
+            removeWhenRead: (name: string, read = 1) => { readsLeft.set(name, read); },
+            stopBeforeDeletingMovedAsideCopy: () => { stops = true; },
+        },
+    };
 };
 
 const openSafFolder = (): Folder => {
@@ -51,6 +75,7 @@ const openSafFolder = (): Folder => {
     const refused = new Set<string>();
     const unreadable = new Set<string>();
     const cutOff = new Set<string>();
+    const removals = trackRemovals();
     let sequence = 0;
     const add = (name: string, bytes: Uint8Array) => {
         sequence += 1;
@@ -66,7 +91,8 @@ const openSafFolder = (): Folder => {
             listChildren: async () => [...documents.keys()].map(row),
             stat: async (uri: string) => (documents.has(uri) ? row(uri) : null),
             readBytes: async (uri: string) => {
-                if (unreadable.has(documents.get(uri)!.name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
+                if (removals.isDue(documents.get(uri)?.name)) documents.delete(uri);
+                if (!documents.has(uri) || unreadable.has(documents.get(uri)!.name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
                 return { bytes: documents.get(uri)!.bytes, lengthVerified: true };
             },
             writeBytes: async (uri: string, bytes: Uint8Array) => {
@@ -82,7 +108,10 @@ const openSafFolder = (): Folder => {
                 for (let count = 1; taken(shown); count += 1) shown = `${name} (${count})`;
                 return add(shown, new Uint8Array(0));
             },
-            delete: async (uri: string) => { documents.delete(uri); },
+            delete: async (uri: string) => {
+                removals.stopIfAsked(documents.get(uri)?.name);
+                documents.delete(uri);
+            },
             rename: async (uri: string, name: string) => {
                 const { bytes } = documents.get(uri)!;
                 documents.delete(uri);
@@ -95,6 +124,7 @@ const openSafFolder = (): Folder => {
         refuseCreate: (name) => { refused.add(name); },
         refuseRead: (name) => { unreadable.add(name); },
         stopHalfwayThroughWriteOf: (name) => { cutOff.add(name); },
+        ...removals.controls,
     };
 };
 
@@ -103,6 +133,7 @@ const openPathFolder = (): Folder => {
     const refused = new Set<string>();
     const unreadable = new Set<string>();
     const cutOff = new Set<string>();
+    const removals = trackRemovals();
     const uriOf = (name: string) => `${PATH_DIR}/${name}`;
     const writeFile = (uri: string, bytes: Uint8Array) => {
         const stops = cutOff.delete(uri);
@@ -116,6 +147,7 @@ const openPathFolder = (): Folder => {
             info: async (uri: string) => ({ exists: files.has(uri), size: files.get(uri)?.length }),
             list: async () => [...files.keys()].map((uri) => uri.slice(PATH_DIR.length + 1)),
             readBytes: async (uri: string) => {
+                if (removals.isDue(uri.slice(PATH_DIR.length + 1))) files.delete(uri);
                 if (unreadable.has(uri)) throw new Error('EACCES');
                 return files.get(uri) ?? null;
             },
@@ -128,7 +160,10 @@ const openPathFolder = (): Folder => {
                 return 'created' as const;
             },
             writeCreated: writeFile,
-            delete: async (uri: string) => { files.delete(uri); },
+            delete: async (uri: string) => {
+                removals.stopIfAsked(uri.slice(PATH_DIR.length + 1));
+                files.delete(uri);
+            },
             rename: (uri: string, name: string) => {
                 if (files.has(uriOf(name))) throw new Error('EEXIST');
                 files.set(uriOf(name), files.get(uri)!);
@@ -142,6 +177,7 @@ const openPathFolder = (): Folder => {
         refuseCreate: (name) => { refused.add(uriOf(name)); },
         refuseRead: (name) => { unreadable.add(uriOf(name)); },
         stopHalfwayThroughWriteOf: (name) => { cutOff.add(uriOf(name)); },
+        ...removals.controls,
     };
 };
 
@@ -371,6 +407,81 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(device.leftoverLines()).toEqual([
                 { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'change-passphrase', sealed: 0, failed: 1 },
             ]);
+        });
+
+        describe('a readable copy that an earlier step had moved aside but not deleted', () => {
+            const openEncryptedFolder = async () => {
+                const folder = openFolder();
+                folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+                folder.put(MOVED_ASIDE, encode(LEFTOVER_TEXT));
+                return folder;
+            };
+            const joining = { state: { state: 'remote-encrypted-no-key' } } as const;
+            const enabled = async () => ({ key: (await materialOf(PASSPHRASE)).key, state: { state: 'enabled' } } as const);
+
+            it('is encrypted when encryption is turned on', async () => {
+                const folder = openFolder();
+                folder.put('data.json', encode(DOCUMENT_TEXT));
+                folder.put(MOVED_ASIDE, encode(LEFTOVER_TEXT));
+                await openDevice(folder).enable();
+                expect(folder.names()).toEqual([MOVED_ASIDE, 'data.json.enc'].sort());
+                expectNothingReadable(folder);
+            });
+
+            it('is encrypted when a device joins', async () => {
+                const folder = await openEncryptedFolder();
+                const device = openDevice(folder, joining);
+                expect(await device.join()).toBe('ok');
+                expect(folder.names()).toEqual(['data.json.enc', SEALED_MOVED_ASIDE].sort());
+                expect(await openWith(PASSPHRASE, folder.get(SEALED_MOVED_ASIDE))).toBe(LEFTOVER_TEXT);
+                expect(device.leftoverLines()).toMatchObject([{ operation: 'join', sealed: 1, failed: 0 }]);
+            });
+
+            it('is encrypted when the passphrase changes, and opens again when encryption is turned off', async () => {
+                const folder = await openEncryptedFolder();
+                const device = openDevice(folder, await enabled());
+                await device.changePassphrase();
+                expect(folder.names()).toEqual(['data.json.enc', SEALED_MOVED_ASIDE].sort());
+                expect(await openWith(OTHER_PASSPHRASE, folder.get(SEALED_MOVED_ASIDE))).toBe(LEFTOVER_TEXT);
+                await device.disable();
+                expect(decode(folder.get('data.json.tmp.stale-my0y1qgd-2-n45vopgq'))).toBe(LEFTOVER_TEXT);
+            });
+
+            it('is encrypted by the next join when the app stops between the rename and the delete', async () => {
+                const folder = openFolder();
+                folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+                folder.put(STALE, encode(LEFTOVER_TEXT));
+                folder.stopBeforeDeletingMovedAsideCopy();
+                expect(await openDevice(folder, joining).join()).toBe('ok');
+                const movedAside = folder.names().find((name) => name.startsWith('.mindwtr-et-q-'))!;
+                expect(decode(folder.get(movedAside))).toBe(LEFTOVER_TEXT);
+
+                const next = openFolder();
+                for (const name of folder.names()) next.put(name, folder.get(name)!);
+                expect(await openDevice(next, joining).join()).toBe('ok');
+                expectNothingReadable(next);
+            });
+
+            it.each([1, 2, 3, 4])('is no error when another device deletes it at read %i of a join', async (read) => {
+                const folder = await openEncryptedFolder();
+                folder.removeWhenRead(MOVED_ASIDE, read);
+                const device = openDevice(folder, joining);
+                expect(await device.join()).toBe('ok');
+                expect(folder.names()).not.toContain(MOVED_ASIDE);
+                expectNothingReadable(folder);
+                for (const line of device.leftoverLines()) expect(line).toMatchObject({ failed: 0 });
+            });
+
+            it.each([1, 2, 3, 4])('is no error when another device deletes it at read %i of a passphrase change', async (read) => {
+                const folder = await openEncryptedFolder();
+                folder.removeWhenRead(MOVED_ASIDE, read);
+                const device = openDevice(folder, await enabled());
+                await device.changePassphrase();
+                expect(device.state()?.incompleteTransition).toBeUndefined();
+                expect(await openWith(OTHER_PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+                expectNothingReadable(folder);
+                for (const line of device.leftoverLines()) expect(line).toMatchObject({ failed: 0 });
+            });
         });
 
         it('finishes an interrupted run that had written the encrypted copy but not removed the readable one', async () => {

@@ -8189,6 +8189,52 @@ mod tests {
         assert_leftover_sealed_with(dir.path(), &next.key);
     }
 
+    #[test]
+    fn a_readable_copy_that_a_phone_moved_aside_is_sealed_by_every_step() {
+        let moved_aside = ".mindwtr-et-q-my0y1qgd-2-n45vopgq";
+        for step in ["enable", "join", "change-passphrase"] {
+            let dir = tempfile::tempdir().expect("temp dir");
+            seed_transition_folder(dir.path());
+            let first = enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable");
+            fs::write(dir.path().join(moved_aside), READABLE_LEFTOVER).expect("moved-aside copy");
+
+            match step {
+                "enable" => {
+                    enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable again");
+                }
+                "join" => {
+                    assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+                    assert!(!dir.path().join(moved_aside).exists());
+                    let sealed = fs::read(
+                        dir.path()
+                            .join("data.json.enc.tmp.stale-my0y1qgd-2-n45vopgq"),
+                    )
+                    .expect("sealed copy");
+                    assert_eq!(
+                        decrypt_sync_document(&sealed, &first.key).expect("sealed copy decrypts"),
+                        READABLE_LEFTOVER
+                    );
+                }
+                _ => {
+                    change_sync_encryption_passphrase_in_dir(dir.path(), &first.key, "next pass")
+                        .expect("change passphrase");
+                }
+            }
+
+            for entry in fs::read_dir(dir.path()).expect("list sync dir") {
+                let path = entry.expect("entry").path();
+                if path.is_file() {
+                    assert_ne!(
+                        fs::read(&path).expect("read sync file"),
+                        READABLE_LEFTOVER,
+                        "{step}: {}",
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+
     fn files_that_occupy_a_sealed_name() -> Vec<(&'static str, Vec<u8>)> {
         let foreign =
             derive_sync_key_material("other pass", random_salt(), SYNC_CRYPTO_DEFAULT_KDF_PARAMS)
@@ -20879,7 +20925,10 @@ fn leftover_plaintext_sync_temps(sync_dir: &Path) -> Result<Vec<SyncDocumentGene
         let Ok(name) = entry.file_name().into_string() else {
             continue;
         };
-        if name == temp || name.starts_with(&stale_prefix) {
+        if name == temp
+            || name.starts_with(&stale_prefix)
+            || name.starts_with(MOBILE_QUARANTINE_PREFIX)
+        {
             let path = entry.path();
             if transition_regular_file_exists(&path)? {
                 paths.push(path);
@@ -20889,7 +20938,11 @@ fn leftover_plaintext_sync_temps(sync_dir: &Path) -> Result<Vec<SyncDocumentGene
     paths.sort();
     let mut leftovers = Vec::new();
     for path in paths {
-        let leftover = snapshot_sync_document(path)?;
+        let leftover = match snapshot_sync_document(path.clone()) {
+            Ok(leftover) => leftover,
+            Err(_) if !transition_regular_file_exists(&path)? => continue,
+            Err(error) => return Err(error),
+        };
         if matches!(
             inspect_sync_artifact(&leftover.bytes),
             SyncArtifactInspection::Plaintext
@@ -20911,9 +20964,12 @@ fn seal_leftover_plaintext_sync_temp(
         .path
         .file_name()
         .and_then(|name| name.to_str())
-        .and_then(|name| name.strip_prefix(&temp))
+        .and_then(|name| {
+            name.strip_prefix(MOBILE_QUARANTINE_PREFIX)
+                .map(|suffix| format!(".stale-{suffix}"))
+                .or_else(|| name.strip_prefix(&temp).map(str::to_string))
+        })
         .filter(|suffix| !suffix.is_empty())
-        .map(str::to_string)
         .unwrap_or_else(|| {
             let millis = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -20981,7 +21037,11 @@ fn seal_leftover_plaintext_sync_temps_best_effort(
                     seal_leftover_plaintext_sync_temp(sync_dir, leftover, material).is_ok()
                 })
                 .count();
-            (sealed, leftovers.len() - sealed)
+            let failed = leftovers
+                .iter()
+                .filter(|leftover| leftover.path.exists())
+                .count();
+            (sealed, failed)
         }
         Err(_) => (0, 1),
     };

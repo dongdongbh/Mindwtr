@@ -187,6 +187,7 @@ export type SyncEncryptionRemoteEntry = {
     originalName?: string;
     sealedAsTarget?: SyncArtifactContext;
     leftover?: boolean;
+    encryptedName?: string;
 };
 
 const entryContext = (entry: SyncEncryptionRemoteEntry): SyncArtifactContext => entry.kind === 'document'
@@ -519,7 +520,8 @@ const revalidateRemoteInventory = async (
     keptAside: ReadonlySet<string>,
     leftoverTemps: 'must-match' | 'may-change' = 'must-match',
 ): Promise<void> => {
-    const mayChange = (name: string): boolean => leftoverTemps === 'may-change' && LEFTOVER_TEMP_SUFFIX.test(name);
+    const mayChange = (name: string): boolean => leftoverTemps === 'may-change'
+        && (keptAside.has(name) || LEFTOVER_TEMP_SUFFIX.test(name));
     for (const [name, kind] of expectedKinds) {
         const expectedRead = snapshotRemoteRead(expected, name);
         if (kind !== 'document' || !expectedRead.bytes || keptAside.has(name) || mayChange(name)) continue;
@@ -686,7 +688,7 @@ const sealLeftoverDocument = async (
         inspectSyncArtifact(bytes).kind === 'encrypted'
         && await triesDecryptEntry(bytes, material.key, prims, entry)
         && bytesEqual(await decryptSyncArtifact(bytes, material.key, prims, entryContext(entry)), plain);
-    const sealedName = await freeLeftoverName(snapshot, syncEncryptedArtifactName(entry.name), holdsSameContent);
+    const sealedName = await freeLeftoverName(snapshot, entry.encryptedName ?? syncEncryptedArtifactName(entry.name), holdsSameContent);
     if (!snapshotRemoteRead(snapshot, sealedName).bytes) {
         const sealed = await encryptSyncArtifact(plain, material, prims, entryContext(entry));
         snapshot.set(sealedName, await writeVerifiedRemoteBytes(remote, sealedName, sealed, null, async (written) => {
@@ -720,21 +722,31 @@ const sealLeftoverDocumentsBestEffort = async (
     prims: SyncCryptoPrimitives,
 ): Promise<void> => {
     const counts = { sealed: 0, failed: 0 };
+    const list = async (): Promise<SyncEncryptionRemoteEntry[]> => await remote.listLeftoverDocuments?.() ?? [];
+    const isGone = async ({ name }: SyncEncryptionRemoteEntry): Promise<boolean> => (
+        list().then((entries) => entries.every((entry) => entry.name !== name), () => false)
+    );
     const snapshot = new Map<string, SyncEncryptionRemoteRead>();
-    let entries: SyncEncryptionRemoteEntry[] = [];
+    let entries: SyncEncryptionRemoteEntry[];
     try {
-        entries = await remote.listLeftoverDocuments?.() ?? [];
-        for (const entry of entries) snapshot.set(entry.name, await remote.read(entry.name));
+        entries = await list();
     } catch {
-        logSealedLeftoverDocuments(operation, { sealed: 0, failed: Math.max(1, entries.length) });
+        logSealedLeftoverDocuments(operation, { sealed: 0, failed: 1 });
         return;
+    }
+    for (const entry of entries) {
+        try {
+            snapshot.set(entry.name, await remote.read(entry.name));
+        } catch {
+            if (!(await isGone(entry))) counts.failed += 1;
+        }
     }
     for (const entry of entries.filter((candidate) => isReadableLeftoverDocument(candidate, snapshot))) {
         try {
             await sealLeftoverDocument(remote, entry, snapshot, material, prims);
             counts.sealed += 1;
         } catch {
-            counts.failed += 1;
+            if (!(await isGone(entry))) counts.failed += 1;
         }
     }
     logSealedLeftoverDocuments(operation, counts);
