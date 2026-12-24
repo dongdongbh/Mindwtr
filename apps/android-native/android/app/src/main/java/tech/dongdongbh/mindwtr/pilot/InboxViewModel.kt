@@ -1892,13 +1892,22 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun tickRowChecklistItem(taskId: String, item: RowChecklistItem) = editRowChecklist(taskId) { it.tick(item) }
 
-    fun typeRowChecklistDraft(taskId: String, text: String) { rowChecklistDrafts[taskId] = text }
+    fun typeRowChecklistDraft(taskId: String, text: String) {
+        rowChecklistDrafts[taskId] = text
+        if (text.isBlank()) rowChecklistEdits.problemHandled(taskId)
+    }
+
+    fun rowChecklistProblem(taskId: String): String? {
+        rowChecklistVersion
+        return rowChecklistEdits.problem(taskId)
+    }
 
     fun submitRowChecklistDraft(taskId: String): Boolean {
         val read = rowChecklists[taskId] ?: return false
         val title = rowChecklistDrafts[taskId].orEmpty().trim()
         if (title.isEmpty() || !rowChecklistTappable(read)) return false
         rowChecklistDrafts[taskId] = ""
+        rowChecklistEdits.problemHandled(taskId)
         editRowChecklist(taskId) { it.added += UUID.randomUUID().toString() to title }
         showRefusedRowChecklistTitle(taskId, read)
         return true
@@ -1910,8 +1919,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         rowChecklistEdits.edit(taskId, edit)
     }
 
-    internal fun rowChecklistSettled(taskId: String, outcome: RowChecklistOutcome) {
-        val written = rowChecklistEdits.settled(taskId, outcome)
+    internal fun rowChecklistSettled(taskId: String, outcome: RowChecklistOutcome, reason: String? = null) {
+        val written = rowChecklistEdits.settled(taskId, outcome, reason)
         if (outcome == RowChecklistOutcome.Dropped && rowChecklistOpen[taskId] == true) readRowChecklist(taskId)
         written ?: return
         rowChecklists[taskId]?.let { read ->

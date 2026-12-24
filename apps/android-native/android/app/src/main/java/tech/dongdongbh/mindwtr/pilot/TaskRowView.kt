@@ -359,6 +359,10 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
                     .semantics { contentDescription = addLabel }.testTag("row-checklist-add"),
                 decorationBox = { inner -> Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) { if (draft.isEmpty()) Text("+ $addLabel", style = rnText(14, 400), color = c.secondaryText); inner() } })
         }
+        rowChecklistProblem(taskId)?.let { problem ->
+            Text(problem, style = rnText(13, 400), color = c.danger,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive }.testTag("row-checklist-error"))
+        }
     }
 }
 

@@ -2589,6 +2589,8 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 }
 {
     const row = source('TaskRowView.kt');
+    assert.match(row, /rowChecklistProblem\(taskId\)\?\.let \{ problem ->[\s\S]{0,200}LiveRegionMode\.Assertive[\s\S]{0,60}testTag\("row-checklist-error"\)/, 'the error of a refused item stands under the item\'s field');
+    assert.match(source('MenuModel.kt'), /if \(refused && shell\.rowChecklistOpen\[taskId\] == true\) \{[\s\S]{0,140}shell\.acknowledged\(action\)/, 'an open row shows the error itself, a closed row leaves it to the banner');
     assert.match(row, /if \(field\.text != draft\) field = TextFieldValue\(draft, TextRange\(draft\.length\)\)[\s\S]{0,120}BasicTextField\(field, /, 'the cursor stands behind a checklist item that came back');
 }
 {
