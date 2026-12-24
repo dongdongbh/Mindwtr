@@ -36324,6 +36324,33 @@ extension FoundationUITests {
         XCTAssertEqual(settled["lifecycleActive"] as? Bool, true)
     }
 
+    private func leaveAndReturn(_ app: XCUIApplication, awaySeconds: TimeInterval = 4) {
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: Date().addingTimeInterval(awaySeconds))
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+    }
+
+    func testChangesMadeJustBeforeLeavingAreCheckedForAlarmsWhileAway() throws {
+        let tasks = (1...2).map { seedTask("alarm-leave-\($0)", "Alarm leave task \($0)") }
+        let app = try task586App("IDLE", flags: ["--native-pomodoro-alarm-timer-checks-only-away"], tasks: tasks); defer { app.terminate() }
+        task586Wait(app) { $0["outcome"] as? String == "retained" && $0["alarmDirty"] as? Bool == false
+            && $0["ownerGeneration"] is NSNull }
+        boardTap(app, "tab-inbox")
+        boardTap(app, "task-status-alarm-leave-1"); boardTap(app, "task-complete")
+        leaveAndReturn(app)
+        task586Wait(app) { $0["checkedAfterLeaving"] as? String == "reminders" }
+        boardTap(app, "tab-focus"); boardEnabled(app.buttons["pomodoro-toggle"], timeout: 30)
+        let toggle = app.buttons["pomodoro-toggle"]
+        revealPagedElement(app, toggle, in: pageScroll(app)); boardEnabled(toggle); toggle.tap()
+        leaveAndReturn(app)
+        let started = task586Wait(app) { $0["addAttempts"] as? Int == 1 && $0["alarmDirty"] as? Bool == false }
+        XCTAssertTrue((started["checkedAfterLeaving"] as? String ?? "").contains("pomodoro"), "\(started)")
+        leaveAndReturn(app)
+        let again = task586Wait(app) { $0["alarmDirty"] as? Bool == false && $0["ownerGeneration"] is NSNull }
+        XCTAssertEqual(again["addAttempts"] as? Int, 1, "Leaving with nothing owed adds no alarm")
+    }
+
     func testTask586HostRetirementRejectsLateHeldCallbackAndDrainsItsSlot() throws {
         let app = try task586App("RETIRE", flags: ["--native-pomodoro-alarm-hold-first-add"]); defer { app.terminate() }
         task586Wait(app) { $0["heldAdd"] as? Bool == true }

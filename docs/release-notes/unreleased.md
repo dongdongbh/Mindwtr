@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: a reminder you set just before leaving the app now gets its alarm. Before, if you added or changed a task and went to the Home Screen at once, iOS was not told about the reminder until you opened Mindwtr again, so it could be missed. A Pomodoro started just before leaving is covered too.
 - Android: TalkBack no longer calls filters and choices "tab". In Search, a filter that you can combine with others is a checkbox and a single choice is a radio button. Quick dates, the people in Waiting, repeat choices and the choices in Process Inbox are radio buttons. TalkBack can now also turn off a chosen Search filter or a chosen priority in Process Inbox.
 - Android: in the task's Scheduling sheet, Done now stays at the top while you scroll the fields, also with large text, with the keyboard open and on a phone held sideways. Before, it scrolled out of view.
 - Android: error messages no longer show raw codes such as "SAVE_FAILED" or English text from the app engine. An error shows "Couldn't complete this action. Try again." in your language, followed by the reason in parentheses when there is a short one. The diagnostic log records the error code.

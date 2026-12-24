@@ -3487,15 +3487,15 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    public func reconcilePomodoroAlarms() async throws -> String {
+    public func reconcilePomodoroAlarms(requestingPermission: Bool = true) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        let result = try await reconcileOwnedPomodoroAlarms()
+        let result = try await reconcileOwnedPomodoroAlarms(requestingPermission: requestingPermission)
         _ = try? await perform { $0.logPomodoroAlarmReadReuse() }
         return result
     }
 
-    private func reconcileOwnedPomodoroAlarms() async throws -> String {
+    private func reconcileOwnedPomodoroAlarms(requestingPermission: Bool) async throws -> String {
         let cancellation = NativeAttachmentCancellation(), request = UUID()
         localAttachmentRequests.register(cancellation, id: request)
         defer { localAttachmentRequests.remove(request) }
@@ -3506,7 +3506,7 @@ public final class CoreHost: @unchecked Sendable {
         defer { reminderEffects.finish(owner) }
         return try await withTaskCancellationHandler {
             do {
-                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation)
+                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation, requestingPermission: requestingPermission)
                 _ = try await perform(reminderOwned: true) { $0.finishPomodoroAlarmReconciliation(owner) }
                 return result
             } catch {
@@ -3587,7 +3587,8 @@ public final class CoreHost: @unchecked Sendable {
     }
     #endif
 
-    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation) async throws -> String {
+    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation,
+                                                requestingPermission: Bool) async throws -> String {
         let admission = try await perform(reminderOwned: true) { try $0.beginPomodoroAlarmReconciliation(owner, cancellation: cancellation) }
         let port = admission.port, namespace = admission.namespace
         func current() async throws {
@@ -3609,6 +3610,7 @@ public final class CoreHost: @unchecked Sendable {
                 pending: pending, delivered: delivered)
         }
         if permission.canAskAgain, plan.schedule != nil {
+            guard requestingPermission else { return #"{"outcome":"uncertain"}"# }
             let authorization = try notificationAuthorization.begin()
             do {
                 try await current()
@@ -27410,6 +27412,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
         case "Native iOS calendar push waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
+        case "Native iOS alarms checked after leaving":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-check-on-leave", fixed: ["outcome": "confirmed"], tokens: ["alarms"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":

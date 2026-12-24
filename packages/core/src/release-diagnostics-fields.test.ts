@@ -132,6 +132,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
 
     'publishMode', 'canPublishTrustedLocal',
     'command', 'outcome', 'reads', 'maxWaitMs', 'count',
+    'alarms',
     'localOnlyTasks', 'remoteOnlyTasks', 'differingTasks',
     'localOnlyProjects', 'remoteOnlyProjects', 'differingProjects',
     'localOnlySections', 'remoteOnlySections', 'differingSections',

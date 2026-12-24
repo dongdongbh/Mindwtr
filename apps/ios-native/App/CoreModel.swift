@@ -540,6 +540,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var pomodoroAlarmTestRetired = false
     private(set) var pomodoroAlarmTestState = ""
     private var pomodoroAlarmTestOutcome = ""
+    @ObservationIgnored private var alarmLeaveTestConfirmed = ""
+    @ObservationIgnored private var pomodoroAlarmTestTimerChecksOnlyAway = false
     private var pomodoroAlarmTestHost: CoreHost?
     #endif
     private var pomodoroPickerRevision = ""
@@ -3104,6 +3106,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var reminderConfirmedRevision: UInt64 = 0
     private var reminderWakeTicket: UInt64 = 0
     @ObservationIgnored private var reminderAttemptedTicket: UInt64 = 0
+    @ObservationIgnored private var reminderConfirmedTicket: UInt64 = 0
+    @ObservationIgnored private var reminderAway = false
+    @ObservationIgnored private var reminderLeaveTask: Task<Void, Never>?
     private var pomodoroAlarmWakeTicket: UInt64 = 0
     @ObservationIgnored private var pomodoroAlarmAttemptedTicket: UInt64 = 0
     @ObservationIgnored private var pomodoroAlarmConfirmedTicket: UInt64 = 0
@@ -7936,7 +7941,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsSyncReadTask, settingsSyncEncryptionTask, settingsSyncDirectoryTask, settingsDropboxTask, appleRemindersAutoTask, appleRemindersTask,
             gtdPomodoroNoticeTask, notificationSettingWrite.task, calendarSettingTask, calendarSettingsCloseTask, projectFilterReadTask,
             referenceBulkTagReadTask, referenceBulkRemoveTask, doneBulkTagReadTask, doneBulkRemoveTask, taskFileImportTask,
-            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderDebounceTask, reminderTopUpTask,
+            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderLeaveTask, reminderDebounceTask, reminderTopUpTask,
             calendarPushLifecycleTask, calendarPushStopTask, searchLifecycleTask, searchDeadlineTask, notificationResponseTask,
             entityLinkTask, navigationReplayTask, shareCaptureTask, settingsSearchTask, boardReadTask, calendarReadTask, calendarFeedTask,
             previewTask, reviewAITask, reviewAIApplyTask, taskAIRequestTask, taskAIApplyTask, taskAIOptionsTask, captureCopilotTask, captureVoiceTask, captureVoiceEventsTask, voiceSpeechTask, voiceNoticeTask,
@@ -8690,6 +8695,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     }
                     if arguments.contains("--native-pomodoro-alarm-fixture") {
                         pomodoroAlarmTestEnabled = true
+                        pomodoroAlarmTestTimerChecksOnlyAway = arguments.contains("--native-pomodoro-alarm-timer-checks-only-away")
                         try await host!.configureIsolatedPomodoroAlarmFixture(
                             holdFirstAdd: arguments.contains("--native-pomodoro-alarm-hold-first-add"),
                             denied: arguments.contains("--native-pomodoro-alarm-denied"),
@@ -10885,6 +10891,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard active, UIApplication.shared.applicationState == .active, !appLock.concealed else {
             cancelReminderLifecycle(); return
         }
+        reminderAway = false
         if !reminderSceneActive {
             reminderSceneActive = true
             reminderWakeTicket &+= 1; reminderDebounceReady = true
@@ -10901,19 +10908,97 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard workspaceAdmissionsOpen else {
             reminderSceneActive = false; reminderLifecycleTask?.cancel(); return
         }
+        stopReminderLifecycle()
+        reminderAway = true
+        checkAlarmsAfterLeaving()
+    }
+
+    private func stopReminderLifecycle() {
         reminderSceneActive = false; reminderGeneration += 1
         reminderDebounceTask?.cancel(); reminderDebounceTask = nil
         reminderTopUpTask?.cancel(); reminderTopUpTask = nil
         reminderLifecycleTask?.cancel()
-        if let owner = reminderLifecycleOwner, reminderDrainLease == .invalid {
-            reminderDrainOwner = owner.id
-            reminderDrainLease = UIApplication.shared.beginBackgroundTask(withName: "Reminder callback drain") { [weak self] in
-                Task { @MainActor in
-                    guard let self, self.reminderDrainOwner == owner.id else { return }
-                    self.reminderLifecycleTask?.cancel(); self.endReminderDrain(owner.id)
-                }
+    }
+
+    private var alarmLeaveCheck: AlarmLeaveCheck {
+        AlarmLeaveCheck(remindersWake: reminderWakeTicket, remindersConfirmed: reminderConfirmedTicket,
+                        pomodoroWake: pomodoroAlarmWakeTicket, pomodoroConfirmed: pomodoroAlarmConfirmedTicket)
+    }
+
+    private func checkAlarmsAfterLeaving() {
+        guard !reminderSceneActive, reminderLeaveTask == nil else { return }
+        let observed = host, token = completedStartupToken
+        let checks = workspaceAdmissionsOpen && observed?.workspaceMode == .personal && token != nil && alarmLeaveCheck.owed
+        guard reminderLifecycleTask != nil || checks else { return }
+        let id = UUID()
+        reminderDrainOwner = id
+        reminderDrainLease = UIApplication.shared.beginBackgroundTask(withName: "Reminder callback drain") { [weak self] in
+            Task { @MainActor in
+                guard let self, self.reminderDrainOwner == id else { return }
+                self.reminderLifecycleTask?.cancel(); self.reminderLeaveTask?.cancel(); self.endReminderDrain(id)
             }
         }
+        reminderLeaveTask = Task { [weak self] in
+            guard let self else { return }
+            await self.settleReminderLifecycle()
+            if let observed, let token { await self.runAlarmLeaveCheck(observed, token: token) }
+            self.endReminderDrain(id)
+            self.reminderLeaveTask = nil
+            if self.reminderSceneActive { self.admitReminderLifecycle() }
+        }
+    }
+
+    private func runAlarmLeaveCheck(_ observed: CoreHost, token: UUID) async {
+        var attempt = 0, pomodoroWaitsForReturn = false, confirmed: Set<String> = []
+        while host === observed, completedStartupToken == token, workspaceAdmissionsOpen, ready, !reminderSceneActive,
+              !settingsSyncRestartRequired, !appLockRecoveryPending, !Task.isCancelled {
+            let check = alarmLeaveCheck, checksPomodoro = check.pomodoro && !pomodoroWaitsForReturn
+            guard check.reminders || checksPomodoro else { break }
+            var refused = false
+            if check.reminders {
+                do { _ = try await confirmReminderAlarms(observed); confirmed.insert("reminders") } catch { refused = true }
+            }
+            if checksPomodoro {
+                do {
+                    if try await confirmPomodoroAlarm(observed, requestingPermission: false) { confirmed.insert("pomodoro") }
+                    else { pomodoroWaitsForReturn = true }
+                } catch { refused = true }
+            }
+            guard refused else { continue }
+            attempt += 1
+            guard let delay = AlarmLeaveCheck.retryDelayMs(after: attempt) else { break }
+            do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { break }
+        }
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        alarmLeaveTestConfirmed = confirmed.sorted().joined(separator: "+")
+        if confirmed.contains("pomodoro") { pomodoroAlarmTestTimerChecksOnlyAway = false }
+        #endif
+        guard !confirmed.isEmpty, host === observed else { return }
+        let alarms = confirmed.count == 2 ? "both" : confirmed.first ?? ""
+        _ = try? await observed.call("logLine", argumentsJSON: json(["Native iOS alarms checked after leaving",
+            try json(["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": alarms])]))
+    }
+
+    private func confirmReminderAlarms(_ observed: CoreHost) async throws -> Double? {
+        let ticket = reminderWakeTicket
+        let deadline = try validateReminderLifecycleReply(try await observed.reconcileReminders())
+        if host === observed { reminderConfirmedTicket = ticket }
+        return deadline
+    }
+
+    private func confirmPomodoroAlarm(_ observed: CoreHost, requestingPermission: Bool) async throws -> Bool {
+        let ticket = pomodoroAlarmWakeTicket, timer = PomodoroAlarmWake.timer(pomodoroPanel)
+        let result = try decode(await observed.reconcilePomodoroAlarms(requestingPermission: requestingPermission))
+        guard Set(result.keys) == Set(["outcome"]),
+              ["scheduled", "retained", "cancelled", "uncertain", "uninitialized"].contains(result.text("outcome")) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        let confirmed = result.text("outcome") != "uncertain"
+        if confirmed, host === observed { pomodoroAlarmConfirmedTicket = ticket; pomodoroAlarmConfirmedTimer = timer }
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        pomodoroAlarmTestOutcome = result.text("outcome")
+        #endif
+        return confirmed
     }
 
     private func endReminderDrain(_ id: UUID) {
@@ -10923,12 +11008,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func retireReminderLifecycleHost(_ previous: CoreHost?) {
-        cancelReminderLifecycle()
+        stopReminderLifecycle()
+        checkAlarmsAfterLeaving()
         let registration = reminderRegistration, observed = reminderObservationHost
         reminderRegistration = nil; reminderObservationHost = nil
         reminderObservationClaim = UUID(); reminderObservationToken = nil
         reminderRevision = 0; reminderConfirmedRevision = 0
-        reminderWakeTicket &+= 1; reminderAttemptedTicket = reminderWakeTicket
+        reminderWakeTicket &+= 1; reminderAttemptedTicket = reminderWakeTicket; reminderConfirmedTicket = reminderWakeTicket
         pomodoroAlarmWakeTicket &+= 1; pomodoroAlarmAttemptedTicket = pomodoroAlarmWakeTicket
         pomodoroAlarmConfirmedTicket = 0; pomodoroAlarmConfirmedTimer = nil
         if let previous, observed === previous, let registration {
@@ -10969,6 +11055,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func debounceReminderLifecycle() {
         reminderDebounceTask?.cancel(); reminderDebounceTask = nil
         reminderDebounceReady = false
+        if reminderAway { checkAlarmsAfterLeaving(); return }
         guard reminderSceneActive, let registration = reminderRegistration,
               let observed = reminderObservationHost, let token = completedStartupToken else { return }
         let generation = reminderGeneration
@@ -11020,7 +11107,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func admitReminderLifecycle() {
         guard workspaceAdmissionsOpen else { return }
-        guard reminderLifecycleTask == nil, reminderDebounceReady,
+        if reminderAway { checkAlarmsAfterLeaving(); return }
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if pomodoroAlarmTestTimerChecksOnlyAway, pomodoroPanel.flag("isRunning") { return }
+        #endif
+        guard reminderLifecycleTask == nil, reminderLeaveTask == nil, reminderDebounceReady,
               reminderWakeTicket != reminderAttemptedTicket || pomodoroAlarmWakeTicket != pomodoroAlarmAttemptedTicket,
               let observed = host, let token = completedStartupToken, startupSyncCompletedHost === observed,
               reminderSceneActive, UIApplication.shared.applicationState == .active,
@@ -11039,7 +11130,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard let self else { return }
             defer {
                 if self.reminderLifecycleOwner?.id == owner.id {
-                    self.endReminderDrain(owner.id)
                     self.reminderLifecycleTask = nil; self.reminderLifecycleOwner = nil
                     self.admitReminderLifecycle()
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -11071,9 +11161,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 if reconcileTaskReminders {
                     let revision = self.reminderRevision, ticket = self.reminderWakeTicket
                     self.reminderAttemptedTicket = ticket
-                    let result = try await owner.host.reconcileReminders()
+                    let deadline = try await self.confirmReminderAlarms(owner.host)
                     guard self.reminderLifecycleCurrent(owner) else { throw CancellationError() }
-                    let deadline = try self.validateReminderLifecycleReply(result)
                     self.reminderConfirmedRevision = max(self.reminderConfirmedRevision, revision)
                     if self.reminderWakeTicket == ticket {
                         self.installReminderTopUp(deadline, owner: owner)
@@ -11089,21 +11178,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard self.reminderLifecycleCurrent(owner), !self.busy, self.pomodoroWork == nil,
                   self.pomodoroWorkHost == nil, self.pomodoroCommand == nil,
                   self.pomodoroAlarmWakeTicket != self.pomodoroAlarmAttemptedTicket else { return }
-            let ticket = self.pomodoroAlarmWakeTicket, timer = PomodoroAlarmWake.timer(self.pomodoroPanel)
-            self.pomodoroAlarmAttemptedTicket = ticket
-            do {
-                let result = try self.decode(await owner.host.reconcilePomodoroAlarms())
-                guard self.reminderLifecycleCurrent(owner), Set(result.keys) == Set(["outcome"]),
-                      ["scheduled", "retained", "cancelled", "uncertain", "uninitialized"].contains(result.text("outcome")) else {
-                    throw CocoaError(.coderReadCorrupt)
-                }
-                if result.text("outcome") != "uncertain" { self.pomodoroAlarmConfirmedTicket = ticket; self.pomodoroAlarmConfirmedTimer = timer }
-                #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-                self.pomodoroAlarmTestOutcome = result.text("outcome")
-                #endif
-            } catch {
-
-            }
+            self.pomodoroAlarmAttemptedTicket = self.pomodoroAlarmWakeTicket
+            _ = try? await self.confirmPomodoroAlarm(owner.host, requestingPermission: true)
         }
     }
 
@@ -11119,6 +11195,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             state["ownerGeneration"] = reminderLifecycleOwner?.generation as Any? ?? NSNull()
             state["draining"] = reminderDrainOwner != nil
             state["outcome"] = pomodoroAlarmTestOutcome
+            state["checkedAfterLeaving"] = alarmLeaveTestConfirmed
             state["hostRetired"] = host !== observed
             pomodoroAlarmTestState = try json(state)
         } catch { pomodoroAlarmTestState = "fixture-read-unavailable" }
@@ -12679,6 +12756,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func replanRemindersAfterBackgroundSync(_ owner: ForegroundSyncOwner) async -> Bool {
         guard backgroundSyncCurrent(owner) else { return false }
+        await reminderLeaveTask?.value
         do {
             _ = try validateReminderLifecycleReply(try await owner.host.reconcileReminders())
             return true
@@ -14634,7 +14712,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             && settingsAIWrite == nil && settingsAIWriteHost == nil && settingsAIWriteOperationID == nil
             && foregroundSyncOwner == nil && foregroundSyncTask == nil
             && pomodoroWork == nil && pomodoroWorkHost == nil && pomodoroCommand == nil
-            && reminderLifecycleTask == nil && reminderLifecycleOwner == nil && reminderDebounceTask == nil
+            && reminderLifecycleTask == nil && reminderLeaveTask == nil && reminderLifecycleOwner == nil && reminderDebounceTask == nil
             && calendarPushLifecycleTask == nil && calendarPushLifecycleOwner == nil && calendarPushStopTask == nil
             && searchLifecycleTask == nil && searchLifecycleOwner == nil
             && notificationResponseTask == nil && entityLinkTask == nil && appleRemindersAutoTask == nil
@@ -18287,7 +18365,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         calendarSubscriptionRuntimeRecovery = (currentHost, request, kind)
         ready = false
         retryNeeded = true
-        let reminder = reminderLifecycleTask, search = searchLifecycleTask, sync = foregroundSyncTask
+        let reminder = reminderLifecycleTask, reminderLeave = reminderLeaveTask, search = searchLifecycleTask, sync = foregroundSyncTask
         let notifications = notificationResponseTask, links = entityLinkTask
 
 
@@ -18304,6 +18382,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         completedStartupToken = nil
         retireCalendarFeed(clear: true)
         await reminder?.value
+        await reminderLeave?.value
         await search?.value
         await sync?.value
         await notifications?.value
