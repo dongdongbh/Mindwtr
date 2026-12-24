@@ -2802,7 +2802,7 @@ describe('native host contract: Settings › Sync verification pass', () => {
             queues: { probe: [{ error: 'login abc refused (abcdef is fine)' }] },
         });
         const tested = value(await contract.testSyncConnection({ webdav: { ...webdavFields, url: 'https://dav.example.com' } }));
-        expect(tested.toasts.map((toast) => toast.message)).toEqual(['login [redacted] refused (abcdef is fine)']);
+        expect(tested.toasts.map((toast) => toast.message)).toEqual(['Review Settings → Sync and try again.\nlogin [redacted] refused (abcdef is fine)']);
     });
 
     it('5: tells two passphrases apart even where a 32-bit fingerprint collides', async () => {
@@ -2852,7 +2852,7 @@ describe('native host contract: Settings › Sync redaction set', () => {
             queues: { probe: [{ error: 'login alice/draft-pw refused' }] },
         });
         const tested = value(await contract.testSyncConnection({ webdav: { ...webdavFields, url: 'https://alice:draft-pw@dav.example.com' } }));
-        expect(tested.toasts.map((toast) => toast.message)).toEqual(['login alice/[redacted] refused']);
+        expect(tested.toasts.map((toast) => toast.message)).toEqual(['Review Settings → Sync and try again.\nlogin alice/[redacted] refused']);
     });
 });
 

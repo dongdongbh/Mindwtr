@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   checkForUpdates,
   compareVersions,
@@ -8,7 +8,6 @@ import {
   normalizeInstallSource,
   UPDATE_RATE_LIMIT_MESSAGE,
   UpdateRateLimitedError,
-  verifyDownloadChecksum,
 } from "./update-service";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 
@@ -590,47 +589,75 @@ describe("release candidate update checks", () => {
 describe("update download checksum", () => {
   const base = "https://github.com/dongdongbh/Mindwtr/releases/download/v1.4.1";
   const installer = "mindwtr_1.4.1_x64-setup.exe";
-  const installerBytes = new TextEncoder().encode("installer bytes");
-  const sha256Hex = async (bytes: Uint8Array<ArrayBuffer>): Promise<string> =>
-    Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("");
+  const digest = "c".repeat(64);
   const assets = [
     { name: installer, url: `${base}/${installer}` },
     { name: `${installer}.sig`, url: `${base}/${installer}.sig` },
     { name: "SHA256SUMS", url: `${base}/SHA256SUMS` },
     { name: "SHA256SUMS.asc", url: `${base}/SHA256SUMS.asc` },
   ];
-  const serve = (manifest: string) => {
-    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.endsWith("/SHA256SUMS")) return new Response(manifest);
-      if (url.endsWith(`/${installer}`)) return new Response(installerBytes);
-      return new Response("", { status: 404 });
-    }) as typeof fetch;
+  const nativeFetch = vi.fn<(url: string) => Promise<Response>>();
+  const invoke = vi.fn<(command: string, args: unknown) => Promise<unknown>>();
+  const blockedPageFetch = vi.fn(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+
+  const download = async (manifest: string) => {
+    nativeFetch.mockImplementation(async (url) =>
+      url === `${base}/SHA256SUMS`
+        ? new Response(manifest)
+        : new Response("", { status: 404 }),
+    );
+    vi.resetModules();
+    vi.doMock("./runtime", async (importOriginal) => ({
+      ...(await importOriginal<typeof import("./runtime")>()),
+      isTauriRuntime: () => true,
+      isFlatpakRuntime: () => false,
+    }));
+    vi.doMock("@tauri-apps/plugin-http", () => ({ fetch: nativeFetch }));
+    vi.doMock("./tauri-invoke", () => ({ invokeNative: invoke }));
+    const service = await import("./update-service");
+    return service.downloadCheckedUpdate(`${base}/${installer}`, assets);
   };
+
+  beforeEach(() => {
+    nativeFetch.mockReset();
+    invoke.mockReset();
+    blockedPageFetch.mockClear();
+    globalThis.fetch = blockedPageFetch as unknown as typeof fetch;
+  });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    vi.doUnmock("./runtime");
+    vi.doUnmock("@tauri-apps/plugin-http");
+    vi.doUnmock("./tauri-invoke");
+    vi.resetModules();
   });
 
-  it("checks the download against its line in the release SHA256SUMS manifest", async () => {
-    const digest = await sha256Hex(installerBytes);
-    serve(`${"0".repeat(64)}  ${installer}.sig\n${digest}  ${installer}\n`);
+  it("downloads and checks through the native client, because a page cannot read GitHub release files", async () => {
+    invoke.mockResolvedValue("/home/me/Downloads/mindwtr.exe");
 
-    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("verified");
+    await expect(
+      download(`${"0".repeat(64)}  ${installer}.sig\n${digest}  ${installer}\n`),
+    ).resolves.toEqual({ outcome: "verified", path: "/home/me/Downloads/mindwtr.exe" });
+    expect(invoke).toHaveBeenCalledWith("download_checked_update", {
+      url: `${base}/${installer}`,
+      sha256: digest,
+    });
+    expect(blockedPageFetch).not.toHaveBeenCalled();
   });
 
-  it("stops on a SHA256SUMS line that does not match the download", async () => {
-    const digest = await sha256Hex(installerBytes);
-    serve(`${digest}  ${installer}.sig\n${"a".repeat(64)}  ${installer}\n`);
+  it("reports a file that differs from its SHA256SUMS line", async () => {
+    invoke.mockResolvedValue(null);
 
-    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("mismatch");
+    await expect(download(`${digest}  ${installer}\n`)).resolves.toEqual({ outcome: "mismatch" });
   });
 
-  it("reports unavailable when SHA256SUMS has no line for the download", async () => {
-    serve(`${"b".repeat(64)}  ${installer}.sig\n`);
-
-    await expect(verifyDownloadChecksum(`${base}/${installer}`, assets)).resolves.toBe("unavailable");
+  it("downloads nothing when SHA256SUMS has no line for the file", async () => {
+    await expect(download(`${"b".repeat(64)}  ${installer}.sig\n`)).resolves.toEqual({
+      outcome: "unavailable",
+    });
+    expect(invoke).not.toHaveBeenCalled();
   });
 });

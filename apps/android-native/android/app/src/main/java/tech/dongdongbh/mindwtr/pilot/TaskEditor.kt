@@ -1665,7 +1665,7 @@ internal fun settledInput(text: String, drawn: String, core: String, coreChanged
 
 
 @Composable
-private fun TypedInput(coreValue: String, description: String, enabled: Boolean, pending: Boolean, send: (String) -> Unit) {
+private fun TypedInput(coreValue: String, description: String, enabled: Boolean, pending: Boolean, number: Boolean = true, send: (String) -> Unit) {
 
 
     var text by remember { mutableStateOf(coreValue) }
@@ -1676,7 +1676,7 @@ private fun TypedInput(coreValue: String, description: String, enabled: Boolean,
         text = settledInput(text, drawn, coreValue, coreValue != seen, pending, typing)
         seen = coreValue
     }
-    EditorInput(text, { typing = true; text = it; send(it) }, null, enabled, singleLine = true, description = description, blurred = { typing = false })
+    EditorInput(text, { typing = true; text = it; send(it) }, null, enabled, singleLine = true, description = description, blurred = { typing = false }, number = number)
 }
 
 
@@ -2452,7 +2452,7 @@ private fun EditorRow(model: InboxViewModel, editor: TaskEditor, id: String, loc
                     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                         if (customSelected) {
                             TypedInput(estimate.getString("customText"), "${t("taskEdit.timeEstimateLabel")}: ${estimate.getString("customLabel")}", !locked,
-                                editor.pendingFor("timeEstimate")) { editDraft(JSONObject().put("type", "timeEstimate").put("text", it), "timeEstimate") }
+                                editor.pendingFor("timeEstimate"), number = false) { editDraft(JSONObject().put("type", "timeEstimate").put("text", it), "timeEstimate") }
                         }
                         if (editor.view.fields.timeSpent) {
                             FieldHeading(Lucide.History, t("taskEdit.timeSpentLabel"), Modifier.padding(top = 12.dp))

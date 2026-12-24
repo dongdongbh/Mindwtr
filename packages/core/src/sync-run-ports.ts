@@ -70,6 +70,8 @@ export type SyncRunResult = {
 
 
     activationMissingAttachments?: ActivationMissingAttachment[];
+
+    remoteHadNoData?: true;
 };
 
 export type ActivationMissingAttachment = {

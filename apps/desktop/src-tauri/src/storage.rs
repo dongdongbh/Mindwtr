@@ -9,6 +9,7 @@ use std::fs;
 use std::fs::File;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::path::BaseDirectory;
@@ -772,6 +773,30 @@ fn is_retryable_storage_error(message: &str) -> bool {
         || normalized.contains("database is busy")
         || normalized.contains("resource busy")
         || normalized.contains("temporarily unavailable")
+}
+
+static DATABASE_DAMAGED_AT_LAST_LOAD: AtomicBool = AtomicBool::new(false);
+
+fn is_damaged_database_error(message: &str) -> bool {
+    [
+        "file is not a database",
+        "database disk image is malformed",
+        "malformed database schema",
+    ]
+    .iter()
+    .any(|damage| message.contains(damage))
+}
+
+fn record_load_error(error: String) -> String {
+    if is_damaged_database_error(&error) {
+        DATABASE_DAMAGED_AT_LAST_LOAD.store(true, Ordering::SeqCst);
+    }
+    error
+}
+
+#[tauri::command]
+pub(crate) fn is_database_damaged() -> bool {
+    DATABASE_DAMAGED_AT_LAST_LOAD.load(Ordering::SeqCst)
 }
 
 fn data_json_backup_path(data_path: &Path) -> PathBuf {
@@ -4486,9 +4511,9 @@ fn load_data_snapshot_with_source(app: &tauri::AppHandle) -> Result<(Value, &'st
     ensure_data_file(app)?;
     let data_path = get_data_path(app);
     let backup_path = data_json_backup_path(&data_path);
-    let mut conn = open_sqlite(app)?;
+    let mut conn = open_sqlite(app).map_err(record_load_error)?;
 
-    if !sqlite_has_any_data(&conn)? && data_path.exists() {
+    if !sqlite_has_any_data(&conn).map_err(record_load_error)? && data_path.exists() {
         if let Ok(value) = read_json_with_retries(&data_path, 2) {
             let _ = fs::copy(&data_path, &backup_path);
 
@@ -4502,8 +4527,11 @@ fn load_data_snapshot_with_source(app: &tauri::AppHandle) -> Result<(Value, &'st
         }
     }
 
-    match read_sqlite_snapshot(&conn) {
-        Ok(value) => Ok((value, "sqlite")),
+    match read_sqlite_snapshot(&conn).map_err(record_load_error) {
+        Ok(value) => {
+            DATABASE_DAMAGED_AT_LAST_LOAD.store(false, Ordering::SeqCst);
+            Ok((value, "sqlite"))
+        }
         Err(primary_err) => {
             if data_path.exists() {
                 if let Ok(value) = read_json_with_retries(&data_path, 2) {
@@ -6254,18 +6282,20 @@ fn list_snapshot_entries(snapshot_dir: &Path) -> Vec<(String, PathBuf, SystemTim
     entries
 }
 
-fn prune_data_snapshots(snapshot_dir: &Path) {
+fn prune_data_snapshots(snapshot_dir: &Path, just_returned: Option<&str>) {
     let now = SystemTime::now();
     let max_age_secs = SNAPSHOT_RETENTION_MAX_AGE_SECS;
     let entries = list_snapshot_entries(snapshot_dir);
 
     let mut fresh: Vec<(String, PathBuf, u64)> = Vec::new();
-    for (name, path, modified) in entries {
+    for (index, (name, path, modified)) in entries.into_iter().enumerate() {
         let age_secs = now
             .duration_since(modified)
             .unwrap_or(Duration::from_secs(0))
             .as_secs();
-        if age_secs > max_age_secs {
+        let always_kept =
+            index < SNAPSHOT_RETENTION_RECENT_COUNT || just_returned == Some(name.as_str());
+        if age_secs > max_age_secs && !always_kept {
             let _ = fs::remove_file(&path);
             continue;
         }
@@ -6276,17 +6306,16 @@ fn prune_data_snapshots(snapshot_dir: &Path) {
         return;
     }
 
-    let recent_keep = SNAPSHOT_RETENTION_RECENT_COUNT
-        .min(SNAPSHOT_RETENTION_MAX_COUNT)
-        .min(fresh.len());
-    let mut keep = vec![false; fresh.len()];
-    let mut kept_count = 0usize;
-    for flag in keep.iter_mut().take(recent_keep) {
-        *flag = true;
-        kept_count += 1;
-    }
+    let mut keep: Vec<bool> = fresh
+        .iter()
+        .enumerate()
+        .map(|(index, (name, _, _))| {
+            index < SNAPSHOT_RETENTION_RECENT_COUNT || just_returned == Some(name.as_str())
+        })
+        .collect();
+    let mut kept_count = keep.iter().filter(|kept| **kept).count();
 
-    let extra_slots = SNAPSHOT_RETENTION_MAX_COUNT.saturating_sub(recent_keep);
+    let extra_slots = SNAPSHOT_RETENTION_MAX_COUNT.saturating_sub(kept_count);
     if extra_slots > 0 {
         for slot in 1..=extra_slots {
             let target_age = (slot as u64 * max_age_secs) / (extra_slots as u64);
@@ -6343,13 +6372,13 @@ fn create_data_snapshot_from_connection(
     fs::create_dir_all(snapshot_dir).map_err(|e| e.to_string())?;
     if let Some((latest_name, latest_path, _)) = list_snapshot_entries(snapshot_dir).first() {
         if snapshot_matches_data(latest_path, &canonical) {
-            prune_data_snapshots(snapshot_dir);
+            prune_data_snapshots(snapshot_dir, Some(latest_name));
             return Ok(latest_name.clone());
         }
     }
 
     let file_name = write_new_data_snapshot(snapshot_dir, &canonical, now)?;
-    prune_data_snapshots(snapshot_dir);
+    prune_data_snapshots(snapshot_dir, Some(&file_name));
     Ok(file_name)
 }
 
@@ -6369,7 +6398,7 @@ pub(crate) fn list_data_snapshots(app: tauri::AppHandle) -> Result<Vec<String>, 
     if !snapshot_dir.exists() {
         return Ok(Vec::new());
     }
-    prune_data_snapshots(&snapshot_dir);
+    prune_data_snapshots(&snapshot_dir, None);
     let names = list_snapshot_entries(&snapshot_dir)
         .into_iter()
         .map(|(name, _, _)| name)
@@ -11402,6 +11431,130 @@ mod tests {
             read_json_with_retries(&snapshot_dir.join(file_name), 1).expect("complete snapshot"),
             canonical
         );
+    }
+
+    #[test]
+    fn only_a_damaged_file_counts_as_a_damaged_database() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db_path = temp.path().join("mindwtr.db");
+        let load_error = |path: &Path| {
+            open_sqlite_path(path)
+                .and_then(|conn| read_sqlite_snapshot(&conn))
+                .expect_err("load must fail")
+        };
+        let page_size = {
+            let conn = open_sqlite_path(&db_path).expect("create database");
+            conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))
+                .expect("checkpoint");
+            conn.query_row("PRAGMA page_size", [], |row| row.get::<_, u32>(0))
+                .expect("page size") as usize
+        };
+        let healthy = fs::read(&db_path).expect("read database");
+        let damage_from = |start: usize| {
+            for suffix in ["-wal", "-shm"] {
+                let _ = fs::remove_file(temp.path().join(format!("mindwtr.db{suffix}")));
+            }
+            let mut bytes = healthy.clone();
+            bytes[start..].fill(0xde);
+            fs::write(&db_path, bytes).expect("damage database");
+        };
+
+        damage_from(0);
+        let not_a_database = load_error(&db_path);
+        assert!(
+            is_damaged_database_error(&not_a_database),
+            "{not_a_database}"
+        );
+        damage_from(page_size);
+        let corrupt = load_error(&db_path);
+        assert!(is_damaged_database_error(&corrupt), "{corrupt}");
+
+        let directory = temp.path().join("directory.db");
+        fs::create_dir(&directory).expect("directory");
+        let cannot_open = load_error(&directory);
+        assert!(!is_damaged_database_error(&cannot_open), "{cannot_open}");
+        for code in [
+            rusqlite::ffi::SQLITE_BUSY,
+            rusqlite::ffi::SQLITE_LOCKED,
+            rusqlite::ffi::SQLITE_PERM,
+            rusqlite::ffi::SQLITE_READONLY,
+            rusqlite::ffi::SQLITE_IOERR,
+            rusqlite::ffi::SQLITE_FULL,
+            rusqlite::ffi::SQLITE_CANTOPEN,
+        ] {
+            let message =
+                rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None).to_string();
+            assert!(!is_damaged_database_error(&message), "{message}");
+        }
+    }
+
+    fn set_snapshot_time(path: &Path, modified: SystemTime) {
+        File::options()
+            .write(true)
+            .open(path)
+            .and_then(|file| file.set_modified(modified))
+            .expect("set snapshot time");
+    }
+
+    fn write_snapshot_from(snapshot_dir: &Path, modified: SystemTime) -> String {
+        let name = format_snapshot_file_name(OffsetDateTime::from(modified), 0);
+        let path = snapshot_dir.join(&name);
+        fs::write(&path, b"{}").expect("write snapshot");
+        set_snapshot_time(&path, modified);
+        name
+    }
+
+    fn snapshot_names(snapshot_dir: &Path) -> Vec<String> {
+        list_snapshot_entries(snapshot_dir)
+            .into_iter()
+            .map(|(name, _, _)| name)
+            .collect()
+    }
+
+    const SNAPSHOT_TEST_DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+    #[test]
+    fn the_age_limit_keeps_the_two_newest_snapshots() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let now = SystemTime::now();
+        let names: Vec<String> = [8, 20, 30]
+            .into_iter()
+            .map(|days| write_snapshot_from(temp.path(), now - SNAPSHOT_TEST_DAY * days))
+            .collect();
+
+        prune_data_snapshots(temp.path(), None);
+        assert_eq!(snapshot_names(temp.path()), names[..2]);
+
+        let fresh = write_snapshot_from(temp.path(), now - SNAPSHOT_TEST_DAY);
+        prune_data_snapshots(temp.path(), None);
+        assert_eq!(snapshot_names(temp.path()), [fresh, names[0].clone()]);
+    }
+
+    #[test]
+    fn the_returned_snapshot_still_exists_after_pruning() {
+        let conn = Connection::open_in_memory().expect("should open in-memory db");
+        conn.execute_batch(SQLITE_SCHEMA)
+            .expect("should create schema");
+        let temp = tempfile::tempdir().expect("tempdir");
+        let dir = temp.path();
+        let now = SystemTime::now();
+        let create = || {
+            create_data_snapshot_from_connection(&conn, dir, OffsetDateTime::now_utc())
+                .expect("create snapshot")
+        };
+
+        let first = create();
+        set_snapshot_time(&dir.join(&first), now - SNAPSHOT_TEST_DAY * 30);
+        assert_eq!(create(), first);
+        assert_eq!(snapshot_names(dir), [first.as_str()]);
+
+        for days in 1..=5 {
+            write_snapshot_from(dir, now + SNAPSHOT_TEST_DAY * days);
+        }
+        let after_clock_jump = create();
+        assert_ne!(after_clock_jump, first);
+        assert!(dir.join(&after_clock_jump).is_file());
+        assert_eq!(snapshot_names(dir).len(), SNAPSHOT_RETENTION_MAX_COUNT);
     }
 
     #[test]

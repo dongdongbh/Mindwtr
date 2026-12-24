@@ -11220,6 +11220,16 @@ mod tests {
                  bounded single-line file write, and making quit racy with teardown \
                  (via the async thread pool) risks losing the close acknowledgment (B3)",
             ),
+            ("is_database_damaged", "one in-memory atomic read, no I/O"),
+            (
+                "acknowledge_quit_request",
+                "one in-memory atomic update; a delayed answer would let the native \
+                 quit fallback exit while the page still asks about unsaved edits",
+            ),
+            (
+                "show_main_window",
+                "window show and focus calls only, no I/O",
+            ),
             (
                 "quit_app",
                 "same shutdown-ordering rationale as acknowledge_close_request — \

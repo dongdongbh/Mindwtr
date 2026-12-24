@@ -174,11 +174,6 @@ const parseManifestChecksum = (text: string, assetName: string): string | null =
   return null;
 };
 
-const bufferToHex = (buffer: ArrayBuffer): string => {
-  const bytes = new Uint8Array(buffer);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-};
-
 interface GitHubAsset {
   name: string;
   browser_download_url: string;
@@ -839,51 +834,41 @@ export async function downloadUpdate(downloadUrl: string): Promise<void> {
   window.open(downloadUrl, "_blank");
 }
 
-export type ChecksumVerificationResult =
-  | "verified"
-  | "unavailable"
-  | "mismatch";
+export type CheckedUpdateDownload =
+  | { outcome: "verified"; path: string }
+  | { outcome: "unavailable" | "mismatch" };
 
-export async function verifyDownloadChecksum(
+export async function downloadCheckedUpdate(
   downloadUrl: string,
   assets: UpdateAsset[],
-): Promise<ChecksumVerificationResult> {
+): Promise<CheckedUpdateDownload> {
   const assetName = getAssetNameFromUrl(downloadUrl);
   const checksumAsset = assetName ? findChecksumAsset(assets, assetName) : null;
-  if (!checksumAsset || typeof crypto === "undefined" || !crypto.subtle) {
-    return "unavailable";
+  if (!checksumAsset) return { outcome: "unavailable" };
+  const checksumRes = await fetchForUpdates(checksumAsset.url);
+  if (!checksumRes.ok) {
+    throw new Error("Checksum verification failed to download the checksum list.");
   }
-  const [fileRes, checksumRes] = await Promise.all([
-    fetch(downloadUrl),
-    fetch(checksumAsset.url),
-  ]);
-  if (!fileRes.ok || !checksumRes.ok) {
-    throw new Error("Checksum verification failed to download assets.");
-  }
-  const [fileBuffer, checksumText] = await Promise.all([
-    fileRes.arrayBuffer(),
-    checksumRes.text(),
-  ]);
-  const expected = checksumAsset.name === CHECKSUM_MANIFEST_NAME
+  const checksumText = await checksumRes.text();
+  const fromManifest = checksumAsset.name === CHECKSUM_MANIFEST_NAME;
+  const sha256 = fromManifest
     ? parseManifestChecksum(checksumText, assetName)
     : parseChecksum(checksumText);
-  const actual = expected
-    ? bufferToHex(await crypto.subtle.digest("SHA-256", fileBuffer))
+  const path = sha256
+    ? await invokeNative<string | null>("download_checked_update", { url: downloadUrl, sha256 })
     : null;
-  const outcome: ChecksumVerificationResult = !expected
-    ? "unavailable"
-    : actual === expected
-      ? "verified"
-      : "mismatch";
+  const result: CheckedUpdateDownload = path
+    ? { outcome: "verified", path }
+    : { outcome: sha256 ? "mismatch" : "unavailable" };
   void logInfo("Update download checksum checked", {
     scope: "updates",
     extra: {
       releaseCheck: "v1.4.1/update-checksum-manifest",
-      source: checksumAsset.name === CHECKSUM_MANIFEST_NAME ? "manifest" : "asset",
-      outcome,
+      source: fromManifest ? "manifest" : "asset",
+      outcome: result.outcome,
     },
   });
-  return outcome;
+  return result;
 }
 
 export {

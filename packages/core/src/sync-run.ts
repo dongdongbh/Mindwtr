@@ -54,6 +54,7 @@ import {
     remoteSyncDocumentStableJsonPass,
     toRemoteSyncDocument,
 } from './sync-document';
+import { isSyncLocationEmpty } from './sync-location-data';
 import { buildHttpRemoteFileFingerprint } from './webdav';
 import type { RemoteJsonWriteResult } from './webdav';
 import type { CloudJsonWriteResult } from './cloud';
@@ -128,6 +129,7 @@ type SharedSyncRunState = {
     requeueReason: string | null;
     attachmentCleanup: SyncRunResult['attachmentCleanup'];
     remoteDataForCompare: AppData | null;
+    remoteHadNoData: boolean;
 
 
     remoteLegacyAttachmentsChanged: boolean;
@@ -666,6 +668,7 @@ class SharedSyncRunMachine {
         requeueReason: null,
         attachmentCleanup: undefined,
         remoteDataForCompare: null,
+        remoteHadNoData: false,
         remoteLegacyAttachmentsChanged: false,
         readCheckRemoteData: undefined,
         conditionalRemoteCandidate: null,
@@ -1289,6 +1292,7 @@ class SharedSyncRunMachine {
                 throw new Error(`Invalid remote sync payload: ${parsed.errors.slice(0, 3).join('; ')}`);
             }
             const data = parsed?.data ?? null;
+            this.state.remoteHadNoData = isSyncLocationEmpty(data);
             if (this.backend === 'webdav') {
                 this.state.webdavRemoteCorrupted = false;
             }
@@ -2350,7 +2354,7 @@ class SharedSyncRunMachine {
 
         if (this.options.activationProbe) {
             await this.recordAcceptedMissingAttachments();
-            return { success: true, stats };
+            return { success: true, stats, ...(this.state.remoteHadNoData ? { remoteHadNoData: true } : {}) };
         }
 
         let canRecordFastSyncState = !(await this.savedRowsDifferFromUpload(mergedData));

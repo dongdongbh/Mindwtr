@@ -5,12 +5,12 @@ import {
     CHOCOLATEY_PACKAGE_URL,
     checkForUpdates,
     compareVersions,
+    downloadCheckedUpdate,
     getFlatpakInstallChannel,
     HOMEBREW_CASK_URL,
     MS_STORE_UPDATES_URL,
     normalizeInstallSource,
     UpdateRateLimitedError,
-    verifyDownloadChecksum,
     WINGET_PACKAGE_URL,
     type InstallSource,
     type UpdateInfo,
@@ -72,6 +72,7 @@ export function useSettingsAboutPage({
     const [showUpdateModal, setShowUpdateModal] = useState(false);
     const [isDownloadingUpdate, setIsDownloadingUpdate] = useState(false);
     const [downloadNotice, setDownloadNotice] = useState<string | null>(null);
+    const [uncheckedDownloadUrl, setUncheckedDownloadUrl] = useState<string | null>(null);
     const [linuxDistro, setLinuxDistro] = useState<LinuxDistroInfo | null>(null);
     const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
@@ -303,6 +304,7 @@ export function useSettingsAboutPage({
     const handleCheckUpdates = useCallback(async () => {
         setIsCheckingUpdate(true);
         setUpdateInfo(null);
+        setUncheckedDownloadUrl(null);
         setUpdateError(null);
         setUpdateNotice(null);
         try {
@@ -398,26 +400,33 @@ export function useSettingsAboutPage({
             setDownloadNotice(t.downloadFailed);
             return;
         }
+        const isReleaseFile = updateInfo?.assets.some((asset) => asset.url === targetUrl);
+        const checksFile = isReleaseFile && uncheckedDownloadUrl !== targetUrl;
         setIsDownloadingUpdate(true);
-        setDownloadNotice(t.downloadStarting);
+        setDownloadNotice(checksFile ? t.downloadChecking : t.downloadStarting);
 
         try {
-            let checksumStatus: 'verified' | 'unavailable' | 'mismatch' =
-                'unavailable';
-            if (updateInfo?.assets?.length) {
-                try {
-                    checksumStatus = await verifyDownloadChecksum(
-                        targetUrl,
-                        updateInfo.assets,
+            if (checksFile) {
+                const download = await downloadCheckedUpdate(targetUrl, updateInfo?.assets ?? [])
+                    .catch((error) => {
+                        reportError('Checksum verification failed unexpectedly', error);
+                        return { outcome: 'unavailable' as const };
+                    });
+                if (download.outcome !== 'verified') {
+                    if (download.outcome === 'unavailable') setUncheckedDownloadUrl(targetUrl);
+                    setDownloadNotice(
+                        download.outcome === 'mismatch' ? t.downloadChecksumMismatch : t.downloadUnchecked,
                     );
-                } catch (error) {
-                    reportError('Checksum verification failed unexpectedly', error);
-                    checksumStatus = 'unavailable';
-                }
-                if (checksumStatus === 'mismatch') {
-                    setDownloadNotice(t.downloadChecksumMismatch);
                     return;
                 }
+                const { path } = download;
+                const savedNotice = t.downloadSaved.replace('{path}', () => path);
+                setDownloadNotice(
+                    updateInfo?.platform === 'linux'
+                        ? `${savedNotice} ${linuxPostDownloadNotice}`
+                        : savedNotice,
+                );
+                return;
             }
             const opened = await openLink(targetUrl);
             if (!opened) {
@@ -441,11 +450,15 @@ export function useSettingsAboutPage({
         linuxPostDownloadNotice,
         openLink,
         preferredDownloadUrl,
+        t.downloadChecking,
         t.downloadChecksumMismatch,
         t.downloadFailed,
+        t.downloadSaved,
         t.downloadStarted,
         t.downloadStarting,
+        t.downloadUnchecked,
         t.storeUpdateHint,
+        uncheckedDownloadUrl,
         updateInfo,
     ]);
 

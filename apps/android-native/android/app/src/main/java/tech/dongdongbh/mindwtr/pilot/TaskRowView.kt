@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
@@ -93,6 +94,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -348,7 +350,9 @@ private fun RowChecklistItems(model: InboxViewModel, taskId: String, selecting: 
             val reveal = remember { BringIntoViewRequester() }
             var adding by remember { mutableStateOf(false) }
             LaunchedEffect(adding, all.size) { if (adding) reveal.bringIntoView() }
-            BasicTextField(draft, { typeRowChecklistDraft(taskId, it) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
+            var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
+            if (field.text != draft) field = TextFieldValue(draft, TextRange(draft.length))
+            BasicTextField(field, { field = it; if (it.text != draft) typeRowChecklistDraft(taskId, it.text) }, singleLine = true, textStyle = rnText(14, 400).copy(color = c.text),
                 cursorBrush = SolidColor(c.tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!submitRowChecklistDraft(taskId)) defaultKeyboardAction(ImeAction.Done) }),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).bringIntoViewRequester(reveal).onFocusChanged { adding = it.isFocused }

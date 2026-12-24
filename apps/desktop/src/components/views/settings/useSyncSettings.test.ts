@@ -28,6 +28,7 @@ import {
     isConnectionAllowed,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
     useTaskStore,
+    WebdavOriginRejectedError,
     type SyncBackend,
 } from '@mindwtr/core';
 import { SyncService } from '../../../lib/sync-service';
@@ -218,7 +219,7 @@ describe('useSyncSettings cloud token validation', () => {
         vi.spyOn(SyncService, 'rollbackDropboxCredentials').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'disconnectDropbox').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'testDropboxConnection').mockResolvedValue(undefined);
-        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue(undefined);
+        vi.spyOn(SyncService, 'testWebDavConnection').mockResolvedValue({ locationIsEmpty: false });
         vi.spyOn(SyncService, 'testSyncPath').mockResolvedValue(undefined);
         vi.spyOn(SyncService, 'listDataSnapshots').mockResolvedValue([]);
         vi.spyOn(SyncService, 'subscribeSyncStatus').mockImplementation(() => () => {});
@@ -675,8 +676,8 @@ describe('useSyncSettings cloud token validation', () => {
         });
 
         await act(async () => { await result.current.syncPageProps.onTestCloudConnection(); });
-        expect(result.current.syncPageProps.syncError).toBe(text);
-        expect(showToast).toHaveBeenLastCalledWith(text, 'error');
+        expect(result.current.syncPageProps.syncError).toBe(`localized:settings.syncMobile.connectionFailed\n${text}`);
+        expect(showToast).toHaveBeenLastCalledWith(`localized:settings.syncMobile.connectionFailed\n${text}`, 'error');
 
         await act(async () => { await result.current.syncPageProps.onSaveCloud(); });
         expect(showToast).toHaveBeenLastCalledWith(`localized:settings.sync.verificationFailed\n${text}`, 'error', 6000);
@@ -688,6 +689,64 @@ describe('useSyncSettings cloud token validation', () => {
         expect(result.current.syncPageProps.lastSyncError).toBe(text);
         expect(result.current.syncPageProps.lastSyncHistory.map((entry) => entry.error)).toEqual([text]);
         useTaskStore.setState({ settings: previousSettings });
+    });
+
+    it.each([
+        ['a wrong password', new Error('WebDAV File GET failed (401)'), 'settings.syncFailureAuth'],
+        ['no network', new Error('network is unreachable'), 'settings.syncFailureOffline'],
+        ['a refused origin', new WebdavOriginRejectedError(), 'settings.syncMobile.webdavOriginRejected'],
+        ['an unknown error that holds a password', new Error('boom at https://alice:hunter22@dav.example.com/x?token=abc123secretvalue'), 'settings.syncFailureGeneric'],
+    ])('says what to do when Test connection fails because of %s', async (_cause, error, advice) => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        vi.mocked(SyncService.getSyncBackend).mockResolvedValue('cloud');
+        vi.mocked(SyncService.getCloudProvider).mockResolvedValue('dropbox');
+        vi.mocked(SyncService.testWebDavConnection).mockRejectedValueOnce(error);
+        vi.mocked(SyncService.testDropboxConnection).mockRejectedValueOnce(error);
+        vi.mocked(SyncService.isDropboxConnected).mockResolvedValue(true);
+        vi.mocked(SyncService.getDropboxAppKey).mockResolvedValue('dropbox-app-key');
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(result.current.syncPageProps.dropboxConnected).toBe(true));
+        await stageBackend(result, 'webdav');
+        act(() => result.current.syncPageProps.onWebdavUrlChange('https://dav.example.com/mindwtr/'));
+        const message = `localized:settings.syncMobile.connectionFailed\nlocalized:${advice}${advice.endsWith('Generic') ? '\nboom at https://dav.example.com/x?token=redacted' : ''}`;
+
+        await act(async () => { await result.current.syncPageProps.onTestWebDavConnection(); });
+        expect(result.current.syncPageProps.syncError).toBe(message);
+        expect(showToast).toHaveBeenLastCalledWith(message, 'error');
+
+        showToast.mockClear();
+        await act(async () => { await result.current.syncPageProps.onTestDropboxConnection(); });
+        expect(showToast).toHaveBeenLastCalledWith(message, 'error');
+    });
+
+    it.each([true, undefined] as const)('says in the test and after the first save when the location holds no data: %s', async (empty) => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const notice = 'localized:settings.syncNoDataFound';
+        vi.mocked(SyncService.testWebDavConnection).mockResolvedValue({ locationIsEmpty: empty === true });
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: true, remoteHadNoData: empty }).mockResolvedValueOnce({ success: true });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await stageBackend(result, 'webdav');
+        act(() => result.current.syncPageProps.onWebdavUrlChange('https://dav.example.com/mindwtr/'));
+
+        await act(async () => { await result.current.syncPageProps.onTestWebDavConnection(); });
+        expect(result.current.syncPageProps.webdavTestState).toBe('success');
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.syncMobile.webdavEndpointIsReachable', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
+
+        showToast.mockClear();
+        await act(async () => { await result.current.syncPageProps.onSaveWebDav(); });
+        expect(SyncService.commitProvenSyncConfiguration).toHaveBeenCalled();
+        expect(showToast.mock.calls).toEqual([
+            ['localized:settings.lastSyncSuccess', 'success'],
+            ...(empty ? [[notice, 'info', 8000]] : []),
+        ]);
     });
 
     it('renders structured backup warnings through the active desktop locale', async () => {

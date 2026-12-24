@@ -264,7 +264,11 @@ fn sherpa_sidecar_archive_sha256(archive_name: &str) -> Option<&'static str> {
     }
 }
 
-fn verify_file_sha256(path: &Path, label: &str, expected_sha256: &str) -> Result<(), String> {
+pub(crate) fn verify_file_sha256(
+    path: &Path,
+    label: &str,
+    expected_sha256: &str,
+) -> Result<(), String> {
     let mut file = File::open(path).map_err(|error| error.to_string())?;
     let mut hasher = Sha256::new();
     let mut buffer = [0u8; 64 * 1024];
@@ -422,6 +426,17 @@ fn download_to_file(
     destination: &Path,
     label: &str,
 ) -> Result<(), String> {
+    stream_to_file(url, destination, label, |loaded, total| {
+        emit_download_progress(app, event_name, stage, loaded, total);
+    })
+}
+
+pub(crate) fn stream_to_file(
+    url: &str,
+    destination: &Path,
+    label: &str,
+    mut on_progress: impl FnMut(u64, Option<u64>),
+) -> Result<(), String> {
     let mut response = reqwest::blocking::get(url)
         .map_err(|error| format!("Failed to download {label}: {error}"))?;
     if !response.status().is_success() {
@@ -429,7 +444,7 @@ fn download_to_file(
     }
 
     let total = response.content_length();
-    emit_download_progress(app, event_name, stage, 0, total);
+    on_progress(0, total);
 
     let mut file = File::create(destination).map_err(|error| error.to_string())?;
     let mut buffer = [0u8; 64 * 1024];
@@ -446,13 +461,13 @@ fn download_to_file(
             .map_err(|error| error.to_string())?;
         loaded = loaded.saturating_add(bytes_read as u64);
         if loaded.saturating_sub(last_emitted) >= DOWNLOAD_PROGRESS_CHUNK_BYTES {
-            emit_download_progress(app, event_name, stage, loaded, total);
+            on_progress(loaded, total);
             last_emitted = loaded;
         }
     }
     file.flush().map_err(|error| error.to_string())?;
     validate_download_size(label, total, loaded)?;
-    emit_download_progress(app, event_name, stage, loaded, total);
+    on_progress(loaded, total);
     Ok(())
 }
 
