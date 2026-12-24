@@ -42321,6 +42321,36 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testStartReviewAndFocusFilterWindowsFitTheirContent() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = task192Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("fit-task", "Fit task", status: "next", ["projectId": "fit-project", "contexts": ["@fit"], "timeEstimate": "30min"])],
+            projects: [seedProject("fit-project", "Fit project")])))
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 30)
+        boardTap(app, "tab-focus"); boardTap(app, "focus-filters-open")
+        let scroll = app.scrollViews["focus-controls-scroll"]
+        boardEnabled(app.buttons["focus-filter-taskDates"])
+        func assertFits() throws {
+            let end = try XCTUnwrap(scroll.buttons.allElementsBoundByIndex.map(\.frame.maxY).max())
+            XCTAssertEqual(scroll.frame.maxY, end + 12, accuracy: 1)
+        }
+        XCTAssertNoThrow(try assertFits())
+        let closed = scroll.frame.height
+        processEditorObserve(app, "Focus filter window fits its content")
+        boardTap(app, "focus-filter-taskDates")
+        expectation(for: NSPredicate { _, _ in scroll.frame.height > closed + 20 }, evaluatedWith: app)
+        waitForExpectations(timeout: 10)
+        boardTap(app, "focus-controls-close")
+        boardTap(app, "tab-review"); boardTap(app, "review-start")
+        let cancel = app.buttons["review-start-cancel"]
+        boardEnabled(cancel)
+        processEditorObserve(app, "Start Review window fits its content")
+        cancel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)).withOffset(CGVector(dx: 0, dy: 60)).tap()
+        XCTAssertTrue(cancel.waitForNonExistence(timeout: 10), "A tap just below the last choice must be outside the window")
+    }
+
     func testCalendarAllDayAreaFitsItsTasks() throws {
         continueAfterFailure = false
         let calendar = Calendar.current
