@@ -2070,7 +2070,7 @@ private struct FocusTaskRow: View, Equatable {
 
     var body: some View {
         TaskCard(row: row, model: model, palette: palette,
-                 footer: row.text("revealLabel").isEmpty ? row.text("laterTodayLabel") : row.text("revealLabel"),
+                 footer: NativeFocusRowFooter.text(row: row),
                  showDetails: showDetails, showFocusToggle: true, focusHighlight: focusHighlight,
                  onProject: { project in Task { await model.openProject(project) } },
                  onSelectionStart: reviewMenuLabel.isEmpty ? nil : { _ in openReviewMenu() })
