@@ -2600,7 +2600,16 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
     assert.deepEqual([...fields.matchAll(/TypedInput\((?:(?!TypedInput\()[\s\S])*?number = false/g)].map(([call]) => call.includes('customText')), [true], 'only the custom estimate takes letters');
 }
 {
+    const calendar = source('CalendarScreen.kt');
+    const cell = calendar.slice(calendar.indexOf('private fun MonthCell('), calendar.indexOf('private fun CountDot('));
+    assert.match(cell, /size\(if \(compact\) 28\.dp else 32\.dp\)\.background\([^\n]*, CircleShape\)[^\n]*\n\s*Text\(cell\.getString\("dayNumber"\), [^\n]*\.capped\(1\.5f\)/, 'the number of a Month day fits its circle at large text, and no clip cuts it');
+    assert.match(cell, /rnText\(9, 700, 11\)\.capped\(1\.3f\)\.copy\(lineHeight = \(11f \/ 9f\)\.em/, 'the task label still fits under the number of a Month day at large text');
+}
+{
     const attachments = source('Attachments.kt');
+    const buttons = attachments.slice(attachments.indexOf('fun EditorAttachments('), attachments.indexOf('if (photoChoiceOpen)'));
+    assert.equal(buttons.match(/AttachmentButton\([^\n]*, share, "attachment-add-/g)?.length, 3, 'the attachment buttons wrap to the next line at large text');
+    assert.doesNotMatch(attachments.slice(attachments.indexOf('private fun AttachmentButton('), attachments.indexOf('fun EditorAttachments(')), /maxLines|Ellipsis/);
     assert.match(attachments, /when \(attachmentListState\(editor\.id, editor\.attachmentsNow, editorRead\)\) \{[\s\S]*?AttachmentListState\.Failed -> [\s\S]*?RetryButton\(::readEditor/, 'the task\'s attachments say what the read found');
     assert.equal(attachments.match(/t\("common\.none"\)/g).length, 1);
     assert.match(attachments, /AttachmentListState\.Empty -> Text\(t\("common\.none"\)/, 'None shows only after a read found none');
