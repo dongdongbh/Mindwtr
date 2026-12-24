@@ -62,15 +62,25 @@ const resume = (record: ReturnType<typeof stored>) => host.startInboxProcessing(
 class Flow {
     view: NativeInboxProcessingView;
     waiting: StepInput[] = [];
-    constructor(mode: ProcessInboxMode) { this.view = start(mode); }
+    constructor(mode: ProcessInboxMode, readonly prepared = false) { this.view = start(mode); }
 
     step(input: StepInput) {
         this.view = ok(host.getInboxProcessingStep({ sessionId: this.view.sessionId, taskId: this.view.taskId, step: this.view.step, ...input }));
     }
 
     async choose(choice: string) {
+        if (this.prepared) return this.choosePrepared(choice);
         const reply = ok(await host.commitInboxProcessingStep({
             sessionId: this.view.sessionId, taskId: this.view.taskId, step: this.view.step, decision: { choice }, requestId: generateUUID() }));
+        if (reply.view) this.view = reply.view;
+        return reply;
+    }
+
+    private async choosePrepared(choice: string) {
+        const request = { sessionId: this.view.sessionId, taskId: this.view.taskId, step: this.view.step, decision: { choice }, requestId: generateUUID() };
+        const plan = ok(host.inboxCommitPrepare(request));
+        if (plan.kind === 'prepared') ok(await host.inboxPreparedCommit({ request, prepared: plan.prepared }));
+        const reply = plan.kind === 'flow' ? plan.result : ok(host.inboxAfterCommit({ sessionId: request.sessionId, requestId: request.requestId }));
         if (reply.view) this.view = reply.view;
         return reply;
     }
@@ -175,6 +185,21 @@ describe('Process Inbox opened again after a restart', () => {
             if (restart) await cleared.restart();
             expect((await cleared.file()).description).toBeUndefined();
         }
+    });
+
+    it.each(['skip', 'file'] as const)('the prepared %s keeps the typed text and every other change of another device', async (way) => {
+        await seed({ contexts: ['@home'], description: 'Before' });
+        const flow = new Flow('quick', true);
+        flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title' } });
+        await syncIn({ title: 'Other title', description: 'Other note', contexts: ['@home', '@phone'], priority: 'high', projectId: 'p1' });
+        flow.step({ edit: { type: 'set', field: 'title', value: 'Typed title 2' } });
+        if (way === 'file') await flow.file();
+        else {
+            const request = { sessionId: flow.view.sessionId, taskId: flow.view.taskId, requestId: generateUUID() };
+            ok(await host.inboxPreparedCommit({ request, prepared: ok(host.inboxSkipPrepare(request)).prepared }));
+        }
+
+        expect(saved()).toMatchObject({ title: 'Typed title 2', description: 'Other note', contexts: ['@home', '@phone'], priority: 'high', projectId: 'p1' });
     });
 
     it('keeps the assigned person of another device unless the user changed it', async () => {
@@ -377,10 +402,10 @@ describe('a random Process Inbox run', () => {
         added: useTaskStore.getState()._allTasks.filter((task) => !task.id.startsWith('inbox-')).map(({ title, status }) => [title, status]).sort(),
         projects: useTaskStore.getState()._allProjects.map(({ title }) => title).sort(),
     });
-    const run = async (first: Partial<Task>, mode: ProcessInboxMode, acts: Act[], restarts: boolean) => {
+    const run = async (first: Partial<Task>, mode: ProcessInboxMode, acts: Act[], restarts: boolean, prepared = false) => {
         vi.setSystemTime(RUN_START);
         await seed(first);
-        const flow = new Flow(mode);
+        const flow = new Flow(mode, prepared);
         const trail: unknown[] = [];
         for (const [index, act] of acts.entries()) {
             vi.setSystemTime(RUN_START + index * 60_000);
@@ -411,6 +436,11 @@ describe('a random Process Inbox run', () => {
         }
         await flushPendingSave();
         return { trail, ...outcome() };
+    };
+
+    const comparable = ({ task, added, projects }: Awaited<ReturnType<typeof run>>) => {
+        const { rev: _rev, revBy: _revBy, updatedAt: _updatedAt, order: _order, orderNum: _orderNum, ...fields } = task;
+        return { fields, added, projects };
     };
 
     it.each(seeds)('gives the same task with a restart at any point and without one, seed %i', async (seedValue) => {
@@ -465,6 +495,8 @@ describe('a random Process Inbox run', () => {
             const plain = await run(first, mode, acts, false);
             const restarted = await run(first, mode, acts, true);
             expect(restarted, JSON.stringify({ first, mode, acts })).toEqual(plain);
+            const written = await run(first, mode, acts, false, true);
+            expect(comparable(written), JSON.stringify({ first, mode, acts })).toEqual(comparable(plain));
             const status = plain.task.deletedAt ? 'deleted' : plain.task.status;
             ended[status] = (ended[status] ?? 0) + 1;
         }

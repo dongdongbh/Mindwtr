@@ -122,7 +122,7 @@ import { resolveLanguageFromLocale } from './i18n/i18n-storage';
 import type { Language } from './i18n/i18n-types';
 import type { Area, Attachment, ChecklistItem, Project, RecurrenceWeekday, RelativeStartOffsetUnit, Task, TaskPriority, TaskStatus, TimeEstimate } from './types';
 import { generateUUID } from './uuid';
-import { isNativeInboxResume, ontoLatestInboxTask, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
+import { isNativeInboxResume, ontoLatestInboxTask, rebaseInboxDraft, type NativeInboxResume, type NativeInboxSessionState } from './native-host-contract-inbox-resume';
 import {
     isNativeInboxWriteRequest,
     prepareNativeInboxWrite,
@@ -3861,6 +3861,7 @@ type InboxProcessingEntry = {
     }>;
 };
 
+const SYNC_BOOKKEEPING_FIELDS = new Set<keyof Task>(['updatedAt', 'rev', 'revBy']);
 const INBOX_PROCESSING_MODES = new Set(['guided', 'quick']);
 const INBOX_TEXT_FIELDS = new Set(['title', 'description', 'tokenInput', 'projectSearch', 'assignedTo', 'delegateWho', 'nextAction']);
 const INBOX_DATE_FIELDS = new Set(['startTime', 'dueDate', 'reviewAt', 'followUp']);
@@ -3972,6 +3973,18 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         entry.taskRevision = inboxTaskRevision(task);
         entry.base = task;
         return true;
+    };
+
+    const takeSyncedChanges = (entry: InboxProcessingEntry, task: Task) => {
+        if (!entry.mergeSyncedChanges || inboxTaskRevision(task) === entry.taskRevision) return;
+        const fields = (Object.keys({ ...entry.base, ...task }) as Array<keyof Task>)
+            .filter((field) => !SYNC_BOOKKEEPING_FIELDS.has(field) && JSON.stringify(task[field] ?? null) !== JSON.stringify(entry.base[field] ?? null)).sort();
+        entry.draft = rebaseInboxDraft(entry, task, processInboxDefaultAreaId());
+        entry.base = task;
+        entry.taskRevision = inboxTaskRevision(task);
+        logInfo('Native Process Inbox saved onto a synced change', {
+            scope: 'native-host', category: 'sync', force: true, context: { releaseCheck: 'v1.4.1/ios-inbox-merge', fields: fields.join(',') },
+        });
     };
 
     const buildView = (entry: InboxProcessingEntry): NativeInboxProcessingView | null => {
@@ -4339,6 +4352,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             } else if (inboxTaskRevision(latest) !== entry.taskRevision) {
                 entry.draft = reloadProcessInboxDraft(entry.draft, latest, processInboxDefaultAreaId());
                 entry.taskRevision = inboxTaskRevision(latest);
+                entry.base = latest;
             }
             return { ok: true, value: result(entry, null, null) };
         },
@@ -4481,6 +4495,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                     entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: submit.projectId }, plan);
                     return { ok: true, value: { kind: 'flow', result: result(entry, null, null) } };
                 }
+                takeSyncedChanges(entry, task);
                 try {
                     const preparation = prepareNativeInboxWrite({ request: input, source: task, state,
                         mode: entry.mode, answers: entry.answers, draft: entry.draft, plan,
@@ -4499,6 +4514,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 entry.draft = answer.draft;
                 return { ok: true, value: { kind: 'flow', result: result(entry, null, null) } };
             }
+            takeSyncedChanges(entry, task);
             try {
                 const preparation = prepareNativeInboxWrite({ request: input, source: task, state,
                     mode: entry.mode, answers: entry.answers, draft: entry.draft, plan,
@@ -4528,6 +4544,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             const { state, plan, parseTitle } = context();
             const checked = current({ ...input, step: resolveProcessInboxStep(entry.answers, entry.mode, plan) });
             if (!checked.ok) return checked;
+            takeSyncedChanges(entry, checked.value.task);
             try {
                 const preparation = prepareNativeInboxWrite({ request: input, source: checked.value.task, state,
                     mode: entry.mode, answers: entry.answers, draft: entry.draft, plan,

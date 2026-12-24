@@ -7135,7 +7135,7 @@ globalThis.MindwtrHost = {
     inboxStartDetailed(mode: string): string {
         return submit(async () => {
             requireSaved();
-            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', includeDetails: true }));
+            return unwrap(contract.startInboxProcessing({ mode: mode as 'guided' | 'quick', includeDetails: true, mergeSyncedChanges: true }));
         });
     },
     inboxEditorReload(json: string): string {

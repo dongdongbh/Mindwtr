@@ -7,6 +7,8 @@ import {
     type ProcessInboxDraft,
     type ProcessInboxMode,
 } from './process-inbox-model';
+import { hasTimeComponent, safeFormatDate } from './date';
+import { mergeTokenList } from './store-latest-updates';
 import type { Task } from './types';
 
 export type NativeInboxSessionState = { opened: Task; answers: ProcessInboxAnswers };
@@ -130,5 +132,28 @@ export function ontoLatestInboxTask(
         task: changedDate('startTime') ? { ...latest, startTime: base.startTime } : latest,
         base: { ...base, ...pick(latest, [...DESTINATION_FIELDS, ...DATE_FIELDS, 'viewSectionIds']) },
         draft: { ...draft, ...pick(createProcessInboxDraft(latest, defaultAreaId), untouched) },
+    };
+}
+
+const SINGLE_FIELDS = ['title', 'description', 'assignedTo', 'priority', 'energyLevel', 'timeEstimate'] as const;
+
+export function rebaseInboxDraft(
+    { base, draft }: { base: Task; draft: ProcessInboxDraft },
+    latest: Task,
+    defaultAreaId: string | null,
+): ProcessInboxDraft {
+    const opened = createProcessInboxDraft(base, defaultAreaId);
+    const fresh = createProcessInboxDraft(latest, defaultAreaId);
+    const merged = ontoLatestInboxTask({ base, draft }, latest, defaultAreaId).draft;
+    const { startTime } = merged;
+    const pickedStart = startTime && draft.dirtyScheduleFields.includes('startTime') && !startTime.dateOnly && !startTime.time;
+    const openedTime = base.startTime && hasTimeComponent(base.startTime) ? safeFormatDate(base.startTime, 'HH:mm') : '';
+    return {
+        ...merged,
+        ...pick(fresh, SINGLE_FIELDS.filter((field) => draft[field] === opened[field])),
+        ...(draft.titleBeforeConversion === opened.title ? { titleBeforeConversion: fresh.title } : {}),
+        contexts: mergeTokenList(opened.contexts, draft.contexts, fresh.contexts),
+        tags: mergeTokenList(opened.tags, draft.tags, fresh.tags),
+        ...(pickedStart ? { startTime: { ...startTime, ...(openedTime ? { time: openedTime } : { useDefaultTime: true }) } } : {}),
     };
 }

@@ -1289,7 +1289,10 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         do { _ = try await attach.value; XCTFail("The manual sync still runs") }
         catch let refusal as CoreHostRejection { XCTAssertEqual(refusal.message, "NOT_READY: Sync is busy (attachment-wait)") }
         XCTAssertGreaterThan(Date().timeIntervalSince(started), 4)
-        try await assertSyncSaved(sync, "The manual sync is not stopped")
+        let manual = try object(await sync.operation.value)
+        XCTAssertEqual(manual["ok"] as? Bool, true, "The manual sync is not stopped")
+        let statusAfter = try object(XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String))
+        XCTAssertEqual(statusAfter["lastSyncStatus"] as? String, "success")
         _ = try await sync.host.beginAttachmentDraftV4(expectedSession: snapshot.sessionID, expectedGeneration: 1)
         await sync.host.close()
     }

@@ -11445,6 +11445,30 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(confirmations, 1)
     }
 
+    func testProcessInboxSkipAfterTheItemChangedKeepsTheTypedTitleAndTheOtherChanges() async throws {
+        let core = host(HostIOFaults(), bundleURL: try dateBundle(at: "2026-11-03T12:00:00.000Z"))
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Item title"])]))
+        let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+        let session = try XCTUnwrap(opened["sessionId"] as? String), view = try XCTUnwrap(opened["view"] as? [String: Any])
+        func type(_ title: String) async throws {
+            _ = try await core.call("inboxStep", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+                "step": try XCTUnwrap(view["step"]), "edit": ["type": "set", "field": "title", "value": title]])]))
+        }
+        try await type("Typed titl")
+        let editor = try object(await core.call("editorModel", argumentsJSON: json([id])))
+        _ = try await core.call("saveDraft", argumentsJSON: datePayload(id, editor: editor, patch: ["title": "Other title", "description": "Other note"]))
+        try await type("Typed title")
+        let skipped = try object(await core.call("inboxSkip", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+            "requestId": UUID().uuidString.lowercased()])])))
+        XCTAssertEqual(skipped["kind"] as? String, "saved")
+        XCTAssertEqual(try storedTask(id)["title"] as? String, "Typed title")
+        XCTAssertEqual(try storedTask(id)["description"] as? String, "Other note")
+        XCTAssertEqual(try storedTask(id)["status"] as? String, "inbox")
+        await core.close()
+    }
+
     func testProcessInboxDetailedSectionFilingPersistsAndInvalidSectionsNeverWrite() async throws {
         let retainedID = try await seedDestinationTask()
         let faults = HostIOFaults(), core = host(faults, bundleURL: try dateBundle(at: "2026-11-03T12:00:00.000Z"))
