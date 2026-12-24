@@ -274,7 +274,7 @@ describe('Process Inbox opened again after a restart', () => {
         ok(await host.setLanguage({ storedLanguage: 'de', systemLocale: 'en-US' }));
         const view = start('guided');
         await syncIn({ status: 'next' });
-        const gone = { ok: false, error: { code: 'STALE_REVISION', message: 'Dieser Eintrag ist nicht mehr im Eingang.' } };
+        const gone = { ok: false, error: { code: 'STALE_REVISION', message: 'This item is no longer in the Inbox.', userText: 'Dieser Eintrag ist nicht mehr im Eingang.' } };
         expect(resume(stored(view))).toEqual(gone);
         expect(host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step, mode: 'quick' })).toEqual(gone);
         ok(await host.setLanguage({ storedLanguage: 'en', systemLocale: 'en-US' }));
