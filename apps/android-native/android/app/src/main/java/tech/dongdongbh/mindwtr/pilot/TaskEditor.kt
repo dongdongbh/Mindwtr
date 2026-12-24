@@ -1658,14 +1658,23 @@ private fun RecurrenceField(model: InboxViewModel, editor: TaskEditor, locked: B
 }
 
 
+internal fun settledInput(text: String, drawn: String, core: String, coreChanged: Boolean, pending: Boolean, typing: Boolean): String =
+    if (pending || text != drawn || (typing && !coreChanged)) text else core
+
+
 @Composable
 private fun TypedInput(coreValue: String, description: String, enabled: Boolean, pending: Boolean, send: (String) -> Unit) {
 
 
     var text by remember { mutableStateOf(coreValue) }
+    var seen by remember { mutableStateOf(coreValue) }
+    var typing by remember { mutableStateOf(false) }
     val drawn = text
-    LaunchedEffect(coreValue) { if (!pending && text == drawn) text = coreValue }
-    EditorInput(text, { text = it; send(it) }, null, enabled, singleLine = true, description = description)
+    LaunchedEffect(coreValue, pending, typing) {
+        text = settledInput(text, drawn, coreValue, coreValue != seen, pending, typing)
+        seen = coreValue
+    }
+    EditorInput(text, { typing = true; text = it; send(it) }, null, enabled, singleLine = true, description = description, blurred = { typing = false })
 }
 
 
