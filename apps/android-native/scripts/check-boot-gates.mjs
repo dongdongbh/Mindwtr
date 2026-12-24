@@ -1219,7 +1219,7 @@ assert.match(model, /if \(processing\?\.takeUnless \{ it\.hidden \}\?\.taskId ==
 assert.match(editorUi, /RowOpen\.PICKER -> openPicker\(if \(id == "section"\) "section" else "destination"\)/);
 
 
-assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle && longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Tab,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.Tab, onClick = onClick\)\)/);
+assert.match(editorUi, /\.semantics \{ contentDescription = description \}\s+\.then\(if \(toggle && longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.Button,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else if \(toggle\) Modifier\.toggleable\(value = active, enabled = enabled, role = Role\.Button, onValueChange = \{ onClick\(\) \}\)\s+else if \(longPress != null\) Modifier\.semantics \{ selected = active \}\.combinedClickable\(enabled = enabled, role = Role\.RadioButton,\s+onLongClickLabel = longPress\.first, onLongClick = longPress\.second, onClick = onClick\)\s+else Modifier\.selectable\(selected = active, enabled = enabled, role = Role\.RadioButton, onClick = onClick\)\)/);
 
 assert.match(editorUi, /if \("done" in editor\.view\.statuses\) \{[\s\S]{0,400}?t\("task\.completedAtPromptTitle"\)[\s\S]{0,400}?completedAt\.openEditor\(\)/);
 assert.match(source('TaskEditor.kt'), /EditorChip\("editor-row-status", statusRowSemantics\(editorRowLabel\("status"\), value\), !locked, true, colors\.bg, \{ onStatusMenu\(true\) \}\) \{\s+Icon\(statusIcon\(status\), null, tint = colors\.text, modifier = Modifier\.size\(18\.dp\)\)\s+Text\(value\.text,/,
@@ -2576,6 +2576,17 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
     ], 'an error from the engine is shown through userMessage, never with only its code cut off');
     assert.match(activity, /else ShownFailure\(errorMessage\(message\)\.text, restart = false\)/, 'the failure banner and the start-up failure show the translated message');
 }
+{
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    const tabs = readdirSync(pilot).filter((name) => name.endsWith('.kt')).sort().flatMap((name) => {
+        const count = readFileSync(resolve(pilot, name), 'utf8').match(/Role\.Tab\b/g)?.length ?? 0;
+        return count ? [`${name} ${count}`] : [];
+    });
+    assert.deepEqual(tabs, ['AdaptiveShell.kt 1', 'ArchiveScreen.kt 1', 'MainActivity.kt 1', 'StatusListScreen.kt 1'], 'TalkBack says tab only on the main tabs, the Archive segments and the History tabs');
+    assert.match(searchUi, /Role\.Checkbox -> Modifier\.toggleable\(value = selected, role = role\) \{ onClick\(\) \}\s+Role\.RadioButton -> Modifier\.selectable\(selected = selected, role = role, onClick = onClick\)/);
+    assert.deepEqual([...searchUi.matchAll(/ FilterChip\([^\n]*Role\.(\w+)\) \{/g)].map(([, role]) => role), ['Button', 'RadioButton', 'Checkbox', 'Checkbox', 'Checkbox', 'RadioButton'],
+        'Search: a shown filter is a button that removes it, dates, scope and area are one choice, tokens, include and status combine');
+}
 const banner = activity.slice(activity.indexOf('class FailureBannerSlot'), activity.indexOf('private fun TabBar('));
 assert.match(banner, /fun FailureBanner\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{\s*val slot = LocalFailureBanners\.current \?: return FailureBannerCard\(message, action\)[\s\S]{0,400}DisposableEffect\(slot, content\) \{ val remove = slot\.put\(content\); onDispose\(remove\) \}/);
 assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBannerContent>, window: AdaptiveWindow\) \{\s+val shown = slot\.shown \?: return\s+Box\(\(shown\.frame\?\.let \{ Modifier\.within\(it, window\) \} \?: Modifier\.fillMaxWidth\(\)\)\.zIndex\(100f\)\.windowInsetsPadding\(WindowInsets\.safeDrawing\.only\(WindowInsetsSides\.Top\)\)\s+\.semantics \{ testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f \}/);
@@ -2845,7 +2856,7 @@ assert.match(model, /val started = if \(reopen\) InboxProcessing\.started\([^\n]
 assert.match(activity, /val flow = processing\?\.takeUnless \{ it\.hidden \}/);
 assert.match(processUi, /\.put\("hidden", hidden\)/);
 
-assert.match(searchUi, /for \(\(label, cleared\) in view\.chips\) FilterChip\(label, label, true, true\) \{ setSearchFilters\(cleared\) \}/);
+assert.match(searchUi, /for \(\(label, cleared\) in view\.chips\) FilterChip\(label, label, true, Role\.Button\) \{ setSearchFilters\(cleared\) \}/);
 assert.match(model, /acknowledged\(action\)\s+ui \{ finishAnswer\(reply\) \}/);
 assert.equal(code(model).match(/runtime\.(commitInboxProcessingStep|skipInboxProcessingTask)\(/g).length, 2);
 assert.match(model, /if \(UPDATE_REFUSALS\.any \{ message\.startsWith\(it\) \}\) ui \{ failedAction = null; processing\?\.let \{ keepProcessing\(if \(it\.hidden\) null else it\.copy\(pending = null\)\) \} \}/,

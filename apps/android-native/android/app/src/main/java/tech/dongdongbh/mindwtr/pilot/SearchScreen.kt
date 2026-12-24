@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -206,7 +207,7 @@ fun SearchScreen(model: InboxViewModel, state: SearchState) = with(model) {
         if (view != null && view.chips.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for ((label, cleared) in view.chips) FilterChip(label, label, true, true) { setSearchFilters(cleared) }
+                for ((label, cleared) in view.chips) FilterChip(label, label, true, Role.Button) { setSearchFilters(cleared) }
             }
         }
         val searching = trimmed.isNotEmpty() || view?.hasActiveFilters == true
@@ -320,11 +321,16 @@ private fun ResultRow(segments: List<Pair<String, Boolean>>, title: String, subt
 
 
 @Composable
-private fun FilterChip(label: String, description: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun FilterChip(label: String, description: String, selected: Boolean, role: Role, onClick: () -> Unit) {
     val c = LocalTheme.current.colors
     val shape = RoundedCornerShape(16.dp)
+    val press = when (role) {
+        Role.Checkbox -> Modifier.toggleable(value = selected, role = role) { onClick() }
+        Role.RadioButton -> Modifier.selectable(selected = selected, role = role, onClick = onClick)
+        else -> Modifier.clickable(role = role, onClick = onClick)
+    }
     Box(Modifier.clip(shape).background(if (selected) c.tint else c.filterBg).rnBorder(1.dp, c.border, shape)
-        .semantics { contentDescription = description }.selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+        .semantics { contentDescription = description }.then(press)
         .padding(horizontal = 10.dp, vertical = 6.dp)) {
         Text(label, style = rnText(12, 600), color = if (selected) c.onTint else c.text)
     }
@@ -368,7 +374,7 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                 chips(due) {
                     for (option in choice("due")) {
                         val value = option.getString("value")
-                        FilterChip(option.getString("label"), "$due: ${option.getString("label")}", filters.getString("duePreset") == value, true) { set(filters.withValue("duePreset", value)) }
+                        FilterChip(option.getString("label"), "$due: ${option.getString("label")}", filters.getString("duePreset") == value, Role.RadioButton) { set(filters.withValue("duePreset", value)) }
                     }
                 }
                 val location = options.getJSONObject("location")
@@ -380,21 +386,21 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                 val tokens = sections.getString("tokens")
                 chips(tokens) {
                     for (token in options.texts("tokens")) {
-                        FilterChip(token, "$tokens: $token", token in filters.texts("selectedTokens"), true) { set(filters.toggled("selectedTokens", token)) }
+                        FilterChip(token, "$tokens: $token", token in filters.texts("selectedTokens"), Role.Checkbox) { set(filters.toggled("selectedTokens", token)) }
                     }
                 }
                 val include = options.getJSONObject("include")
                 chips(include.getString("label")) {
                     for ((name, field) in listOf("completed" to "includeCompleted", "reference" to "includeReference", "hideFutureTasks" to "hideFutureTasks")) {
                         val on = filters.getBoolean(field)
-                        FilterChip(include.getString(name), "${include.getString("label")}: ${include.getString(name)}", on, true) { set(filters.withValue(field, !on)) }
+                        FilterChip(include.getString(name), "${include.getString("label")}: ${include.getString(name)}", on, Role.Checkbox) { set(filters.withValue(field, !on)) }
                     }
                 }
                 val status = sections.getString("status")
                 chips(status) {
                     for (option in choice("statuses")) {
                         val value = option.getString("value")
-                        FilterChip(option.getString("label"), "$status: ${option.getString("label")}", value in filters.texts("selectedStatuses"), true) {
+                        FilterChip(option.getString("label"), "$status: ${option.getString("label")}", value in filters.texts("selectedStatuses"), Role.Checkbox) {
                             set(filters.toggled("selectedStatuses", value))
                         }
                     }
@@ -403,7 +409,7 @@ private fun FilterSheet(model: InboxViewModel, state: SearchState, view: SearchV
                     chips(section) {
                         for (option in choice(list)) {
                             val value = option.getString("value")
-                            FilterChip(option.getString("label"), "$section: ${option.getString("label")}", filters.getString(field) == value, true) { set(filters.withValue(field, value)) }
+                            FilterChip(option.getString("label"), "$section: ${option.getString("label")}", filters.getString(field) == value, Role.RadioButton) { set(filters.withValue(field, value)) }
                         }
                     }
                 }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -434,7 +435,7 @@ private fun StepBody(model: InboxViewModel, flow: InboxProcessing, locked: Boole
                     val shape = RoundedCornerShape(12.dp)
                     Box(Modifier.weight(1f).widthIn(min = 96.dp).heightIn(min = 48.dp).clip(shape).background(if (on) c.tint else c.cardBg)
                         .rnBorder(1.dp, if (on) c.tint else c.border, shape).semantics { contentDescription = label }
-                        .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(option.getJSONObject("edit")) }
+                        .selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(option.getJSONObject("edit")) }
                         .padding(horizontal = 10.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                         Text(label, style = rnText(14, 600), color = if (on) c.onTint else c.text, textAlign = TextAlign.Center)
                     }
@@ -537,7 +538,7 @@ private fun DateRow(row: JSONObject, locked: Boolean, send: (JSONObject) -> Unit
                 val shape = RoundedCornerShape(999.dp)
                 Box(Modifier.weight(1f).widthIn(min = 92.dp).heightIn(min = 34.dp).clip(shape).background(if (on) c.tint else c.filterBg)
                     .rnBorder(1.dp, if (on) c.tint else c.border, shape).semantics { contentDescription = "$label: $text" }
-                    .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(chip.getJSONObject("edit")) }
+                    .selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(chip.getJSONObject("edit")) }
                     .padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
                     Text(text, style = rnText(12, 600), color = if (on) c.onTint else c.secondaryText, textAlign = TextAlign.Center, maxLines = 2)
                 }
@@ -594,7 +595,7 @@ private fun OptionChip(option: JSONObject, prefix: String, locked: Boolean, send
     val edit = option.getJSONObject("edit")
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().clip(shape).background(if (on) c.filterBg else c.cardBg).rnBorder(1.dp, if (on) c.tint else c.border, shape)
-        .semantics { contentDescription = "$prefix: $label" }.selectable(selected = on, enabled = !locked, role = Role.Tab) { send(edit) }
+        .semantics { contentDescription = "$prefix: $label" }.selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(edit) }
         .padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (!edit.isNull("value")) Box(Modifier.padding(end = 8.dp).size(8.dp).clip(CircleShape).background(LocalTheme.current.identityColorOrNull(option.text("color")) ?: c.secondaryText))
         Text(label, style = rnText(14, 600), color = c.text)
@@ -780,6 +781,7 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
             Text(organization.getString("title"), style = rnText(18, 700), color = c.text, modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
             for ((labelName, listName) in listOf("priorityLabel" to "priorities", "energyLabel" to "energyLevels", "timeEstimateLabel" to "timeEstimates")) {
                 val label = organization.text(labelName) ?: continue
+                val clearsOnSecondTap = listName == "priorities"
                 Text(label, style = rnText(12, 600), color = c.secondaryText, modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
                 FlowRow(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (option in organization.items(listName)) {
@@ -788,7 +790,8 @@ private fun MoreOptions(flow: InboxProcessing, more: JSONObject, locked: Boolean
                         val chipShape = RoundedCornerShape(10.dp)
                         Box(Modifier.clip(chipShape).background(if (on) c.tint else c.filterBg).rnBorder(1.dp, if (on) c.tint else c.border, chipShape)
                             .semantics { contentDescription = "$label: $text" }
-                            .selectable(selected = on, enabled = !locked, role = Role.Tab) { send(option.getJSONObject("edit")) }
+                            .then(if (clearsOnSecondTap) Modifier.toggleable(value = on, enabled = !locked, role = Role.Checkbox) { send(option.getJSONObject("edit")) }
+                                else Modifier.selectable(selected = on, enabled = !locked, role = Role.RadioButton) { send(option.getJSONObject("edit")) })
                             .padding(horizontal = 10.dp, vertical = 8.dp)) {
                             Text(text, style = rnText(13, 600), color = if (on) c.onTint else c.text)
                         }

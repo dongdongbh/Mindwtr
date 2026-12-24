@@ -1437,7 +1437,7 @@ internal fun QuickDateChips(fieldLabel: String, chips: List<QuickDate>, enabled:
             Box(Modifier.weight(1f).widthIn(min = 92.dp).heightIn(min = minHeight.dp).clip(shape).background(if (chip.selected) c.tint else c.filterBg)
                 .rnBorder(1.dp, if (chip.selected) c.tint else c.border, shape)
                 .semantics { contentDescription = "$fieldLabel: ${chip.label}" }
-                .selectable(selected = chip.selected, enabled = enabled, role = Role.Tab) { choose(chip.value) }
+                .selectable(selected = chip.selected, enabled = enabled, role = Role.RadioButton) { choose(chip.value) }
                 .padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
                 Text(chip.label, style = rnText(12, 600), color = if (chip.selected) c.onTint else c.secondaryText, textAlign = TextAlign.Center, maxLines = 2)
             }
@@ -1969,9 +1969,9 @@ private fun Chip(active: Boolean, enabled: Boolean, description: String, onClick
                 onLongClickLabel = longPress.first, onLongClick = longPress.second, onClick = onClick)
             else if (toggle) Modifier.toggleable(value = active, enabled = enabled, role = Role.Button, onValueChange = { onClick() })
 
-            else if (longPress != null) Modifier.semantics { selected = active }.combinedClickable(enabled = enabled, role = Role.Tab,
+            else if (longPress != null) Modifier.semantics { selected = active }.combinedClickable(enabled = enabled, role = Role.RadioButton,
                 onLongClickLabel = longPress.first, onLongClick = longPress.second, onClick = onClick)
-            else Modifier.selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = onClick))
+            else Modifier.selectable(selected = active, enabled = enabled, role = Role.RadioButton, onClick = onClick))
         .padding(horizontal = horizontal.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (compact) Arrangement.Center else Arrangement.Start) {
         content(if (active) c.onTint else c.secondaryText)

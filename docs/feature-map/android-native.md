@@ -237,6 +237,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `global-search`, `search-result`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/SearchScreen.kt`
 - Checks: `apps/android-native/scripts/check-search-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/ProjectReturnTest.kt`
+- Screen reader: in the filters sheet, tokens, include and status are checkboxes, because they combine; due date, scope and area are radio buttons. A filter shown above the results is a button that removes it. Only the main tabs, the Archive segments and the History tabs are tabs.
 - Notes: A task result opens the editor over the search. Its row on the list beneath is outlined for 3.5 seconds. A project result opens the project; Back returns to the search with its query, results and scroll position, as in RN. Closing a task result's editor keeps the scroll position too. This return survives rotation and process restore.
 
 ## Saved searches

@@ -79,6 +79,6 @@ private fun PersonChip(label: String, selected: Boolean, enabled: Boolean, onCli
     val c = LocalTheme.current.colors
     Text(label, style = rnText(12, 600), color = if (selected) c.onTint else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.widthIn(max = 180.dp).clip(CircleShape).background(if (selected) c.tint else c.filterBg).rnBorder(1.dp, c.border, CircleShape)
-            .semantics { contentDescription = label }.selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = label }.selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp))
 }

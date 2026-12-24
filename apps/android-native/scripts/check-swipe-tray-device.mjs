@@ -3,7 +3,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { besideRow, box, button, check, connect, EDGE_SAFE_X, evidenced, fail, hasText, inEditor, Stopped, tab, tabSelected, tagged, taskRow, withDescription } from './device.mjs';
+import { besideRow, box, button, check, connect, EDGE_SAFE_X, evidenced, fail, hasText, inEditor, isOn, Stopped, tab, tabSelected, tagged, taskRow, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -228,7 +228,7 @@ try {
             .filter((node) => { const [x1, y1, x2, y2] = box(node); return x1 <= l && y1 <= t && x2 >= r && y2 >= b; })
             .sort((a, z) => area(a) - area(z))[0];
     };
-    await waitFor('Tomorrow chosen', (current) => chipTarget(current)?.selected === 'true', 10_000);
+    await waitFor('Tomorrow chosen', (current) => isOn(chipTarget(current)), 10_000);
     check(stored(T.dates).rev === datesBefore.rev, '(e) a quick date changes only the sheet');
     await tapExpecting(tagged(await screen(), 'dates-save') ?? fail('no Save'), (current) => !datesOpen(current), 'the sheet to save and close');
     const tomorrow = new Date();
