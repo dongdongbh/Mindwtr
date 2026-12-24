@@ -11221,6 +11221,15 @@ mod tests {
                  (via the async thread pool) risks losing the close acknowledgment (B3)",
             ),
             (
+                "acknowledge_quit_request",
+                "one in-memory atomic update; a delayed answer would let the native \
+                 quit fallback exit while the page still asks about unsaved edits",
+            ),
+            (
+                "show_main_window",
+                "window show and focus calls only, no I/O",
+            ),
+            (
                 "quit_app",
                 "same shutdown-ordering rationale as acknowledge_close_request — \
                  app.exit(0) must not race a backgrounded caller (B3)",

@@ -131,7 +131,7 @@ import {
 } from './lib/desktop-sync-runtime';
 import { resolveCloseBehavior } from './lib/window-behavior';
 import { handleDesktopCloseRequest } from './lib/close-request-handler';
-import { beginCloseFlush, resetCloseFlushGate } from './lib/close-flush-gate';
+import { requestQuit } from './lib/quit-request';
 import { hideMainWindowToTray } from './lib/hide-to-tray';
 import { useConfirmDialog } from './hooks/useConfirmDialog';
 import { useArchiveRetentionRunner } from './hooks/useArchiveRetentionRunner';
@@ -180,9 +180,6 @@ const DONATION_PROMPT_ENABLED = (
     || import.meta.env.VITE_DONATION_PROMPT_ENABLED === 'true'
 );
 const DONATION_PROMPT_STARTUP_DELAY_MS = 2000;
-
-
-const CLOSE_FLUSH_TIMEOUT_MS = 10_000;
 const MS_STORE_REVIEW_URL = 'ms-windows-store://review/?ProductId=9N0V5B0B6FRX';
 const MAC_APP_STORE_REVIEW_URL = 'macappstore://itunes.apple.com/app/id6758597144?action=write-review';
 
@@ -760,38 +757,35 @@ function App() {
             : undefined,
     }), [translateOrFallback]);
 
-    const hideToTray = useCallback(async () => {
-
-
-        resetCloseFlushGate();
-        await hideMainWindowToTray();
-    }, []);
-
-    const quitAfterCloseFlush = useCallback(async () => {
-
-
-        await beginCloseFlush({
-            flush: flushPendingSave,
-            timeoutMs: CLOSE_FLUSH_TIMEOUT_MS,
-            logStep: (step) => {
-                void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
-            },
-            reportError: (label, error) => {
-                void logError(error, { scope: 'app', step: label });
-            },
-        });
-        void logInfo('Close trace: invoking quit_app', { scope: 'app', force: true });
-        await invokeNative('quit_app');
-
-
-        void logInfo('Close trace: quit_app invoke returned without exit', { scope: 'app', force: true });
-    }, []);
-
-    const quitApp = useCallback(() => new Promise<void>((resolve, reject) => {
-        runAfterTaskEditExit(() => {
-            quitAfterCloseFlush().then(resolve, reject);
-        });
-    }), [quitAfterCloseFlush]);
+    const quitApp = useCallback(() => requestQuit({
+        confirmUnsavedQuit: () => requestConfirmation({
+            title: translateOrFallbackRef.current('app.closeStillSavingTitle', 'Mindwtr is still saving'),
+            description: translateOrFallbackRef.current(
+                'app.closeStillSavingBody',
+                'Mindwtr has not finished saving your recent changes. '
+                + 'Close anyway? Unsaved changes will be lost.'
+            ),
+            confirmLabel: translateOrFallbackRef.current('common.close', 'Close'),
+            destructive: true,
+            cancelLabel: translateOrFallbackRef.current('common.cancel', 'Cancel'),
+        }),
+        flush: flushPendingSave,
+        hasUnsavedChanges: () => useTaskStore.getState().persistenceFailure !== null,
+        logStep: (step) => {
+            void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
+        },
+        quit: async () => {
+            void logInfo('Close trace: invoking quit_app', { scope: 'app', force: true });
+            await invokeNative('quit_app');
+            void logInfo('Close trace: quit_app invoke returned without exit', { scope: 'app', force: true });
+        },
+        reportError: (label, error) => {
+            void logError(error, { scope: 'app', step: label });
+        },
+        showMainWindow: () => invokeNative<void>('show_main_window').catch((error) => {
+            void logError(error, { scope: 'app', step: 'showMainWindow' });
+        }),
+    }), [requestConfirmation]);
 
     useEffect(() => {
         if (import.meta.env.MODE === 'test' || import.meta.env.VITEST || process.env.NODE_ENV === 'test') return;
@@ -847,59 +841,10 @@ function App() {
         };
         window.addEventListener('beforeunload', handleUnload);
         let unlistenClose: (() => void) | null = null;
-        let closingPromise: Promise<void> | null = null;
-        let isClosing = false;
         if (isTauriRuntime()) {
             import('@tauri-apps/api/window')
                 .then(async ({ getCurrentWindow }) => {
-                    const window = getCurrentWindow();
-                    const unlisten = await window.onCloseRequested(async (event) => {
-                        if (closingPromise || isClosing) return;
-                        isClosing = true;
-                        event.preventDefault();
-
-
-                        const logStep = (step: string) => {
-                            void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
-                        };
-                        const boundedCloseFlushPromise = beginCloseFlush({
-                            flush: flushPendingSave,
-                            timeoutMs: CLOSE_FLUSH_TIMEOUT_MS,
-                            logStep,
-                            reportError,
-                        });
-                        closingPromise = boundedCloseFlushPromise.then(() => undefined);
-                        let timedOut = false;
-                        try {
-                            ({ timedOut } = await boundedCloseFlushPromise);
-                        } finally {
-
-
-                            closingPromise = null;
-                            isClosing = false;
-                        }
-                        if (!timedOut) return;
-                        const closeAnyway = await requestConfirmation({
-                            title: translateOrFallbackRef.current('app.closeStillSavingTitle', 'Mindwtr is still saving'),
-                            description: translateOrFallbackRef.current(
-                                'app.closeStillSavingBody',
-                                'Mindwtr has not finished saving your recent changes. '
-                                + 'Close anyway? Unsaved changes will be lost.'
-                            ),
-                            confirmLabel: translateOrFallbackRef.current('common.close', 'Close'),
-                            destructive: true,
-                            cancelLabel: translateOrFallbackRef.current('common.cancel', 'Cancel'),
-                        });
-                        if (!closeAnyway) {
-                            logStep('user kept the window open while save continues');
-
-
-                            resetCloseFlushGate();
-                            return;
-                        }
-                        logStep('user chose to close while save still pending');
-                        await quitApp().catch((error) => reportError('Quit failed', error));
-                    });
+                    const unlisten = await getCurrentWindow().onCloseRequested((event) => event.preventDefault());
                     if (disposed) {
                         unlisten();
                     } else {
@@ -1056,7 +1001,7 @@ function App() {
             SyncService.stopFileWatcher().catch((error) => reportError('File watcher failed', error));
             unsubscribeExternalSync();
         };
-    }, [fetchData, quitApp, requestConfirmation, sandboxMode, setError, showToast]);
+    }, [fetchData, sandboxMode, setError, showToast]);
 
     useEffect(() => {
         if (!startupDataReady || sandboxMode || !isTauriRuntime()) return;
@@ -1147,7 +1092,7 @@ function App() {
                         void logInfo(`Close trace: ${step}`, { scope: 'app', force: true });
                     },
                     getWindowSettings: () => useTaskStore.getState().settings?.window,
-                    hideToTray,
+                    hideToTray: hideMainWindowToTray,
                     isFlatpak,
                     promptOpenRef: closePromptOpenRef,
                     quitApp,
@@ -1169,7 +1114,32 @@ function App() {
             disposed = true;
             if (unlisten) unlisten();
         };
-    }, [hideToTray, isFlatpak, quitApp, sandboxMode, setClosePromptOpenValue, setClosePromptRememberValue, setError]);
+    }, [isFlatpak, quitApp, sandboxMode, setClosePromptOpenValue, setClosePromptRememberValue, setError]);
+
+    useEffect(() => {
+        if (!isTauriRuntime()) return;
+        const reportQuitError = (error: unknown) => {
+            void logError(error, { scope: 'app', step: 'quitRequest' });
+        };
+        const listening = import('@tauri-apps/api/event').then(({ listen }) => (
+            listen<number>('quit-requested', ({ payload: id }) => {
+                invokeNative('acknowledge_quit_request', { id })
+                    .then(() => {
+                        void logInfo('Quit request answered', {
+                            scope: 'app',
+                            force: true,
+                            extra: { releaseCheck: 'v1.4.1/desktop-quit-asks-page' },
+                        });
+                        return quitApp();
+                    })
+                    .catch(reportQuitError);
+            })
+        ));
+        listening.catch(reportQuitError);
+        return () => {
+            listening.then((unlisten) => unlisten(), () => undefined);
+        };
+    }, [quitApp]);
 
     useEffect(() => {
         if (!isTauriRuntime() || !isMacRuntime()) return;
@@ -1883,9 +1853,6 @@ function App() {
                         onRememberChange={setClosePromptRememberValue}
                         onCancel={() => {
                             setClosePromptOpenValue(false);
-
-
-                            resetCloseFlushGate();
                         }}
                         onStay={() => {
                             const apply = async () => {
@@ -1895,7 +1862,7 @@ function App() {
                                 setClosePromptOpenValue(false);
 
 
-                                await hideToTray();
+                                await hideMainWindowToTray();
                             };
                             apply().catch((error) => {
                                 setClosePromptOpenValue(false);

@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 import App from './App';
+import { resetAppLockStoreForTests } from './lib/app-lock';
 import { registerTaskEditExitRequest } from './components/Task/task-edit-session';
 import { LanguageProvider } from './contexts/language-context';
 import { dispatchDesktopOnboardingEvent } from './lib/desktop-onboarding-events';
@@ -137,6 +138,49 @@ describe('App', () => {
         } finally {
             release();
             unmount();
+            tauriInvoke.setNativeInvokeTransport(null);
+            eventSpy.mockRestore();
+            runtimeSpy.mockRestore();
+        }
+    });
+
+    it.each([false, true])('answers a tray or menu Quit and keeps unsaved edits, app locked: %s', async (locked) => {
+        const runtimeSpy = vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
+        let requestQuit: ((id: number) => unknown) | undefined;
+        const eventSpy = vi.spyOn(tauriEvent, 'listen').mockImplementation(async (name, handler) => {
+            if (name === 'quit-requested') {
+                requestQuit = (id) => handler({ event: name, id: 1, payload: id as never });
+            }
+            return () => {};
+        });
+        const commands: Array<[string, unknown]> = [];
+        const names = () => commands.map(([command]) => command);
+        tauriInvoke.setNativeInvokeTransport(async (command, args) => {
+            commands.push([command, args]);
+            if (command === 'list_system_fonts') return [] as never;
+            return undefined as never;
+        });
+        resetAppLockStoreForTests({ enabled: locked, locked });
+        let pendingExit: (() => void) | null = null;
+        const release = registerTaskEditExitRequest((action) => {
+            pendingExit = action;
+        });
+        const { unmount } = renderWithProviders(<App />);
+        try {
+            await waitFor(() => expect(requestQuit).toBeDefined());
+            act(() => {
+                void requestQuit?.(7);
+            });
+            await waitFor(() => expect(names()).toContain('show_main_window'));
+            expect(commands).toContainEqual(['acknowledge_quit_request', { id: 7 }]);
+            expect(names()).not.toContain('quit_app');
+
+            act(() => pendingExit?.());
+            await waitFor(() => expect(names()).toContain('quit_app'));
+        } finally {
+            release();
+            unmount();
+            resetAppLockStoreForTests();
             tauriInvoke.setNativeInvokeTransport(null);
             eventSpy.mockRestore();
             runtimeSpy.mockRestore();

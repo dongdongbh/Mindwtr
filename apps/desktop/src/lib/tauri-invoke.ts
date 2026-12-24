@@ -3,6 +3,7 @@ import { isSandboxMode } from '@mindwtr/core';
 
 const SANDBOX_NATIVE_COMMAND_ALLOWLIST = new Set([
     'acknowledge_close_request',
+    'acknowledge_quit_request',
 
     'app_lock_authenticate',
     'app_lock_dialog_begin',
@@ -17,6 +18,7 @@ const SANDBOX_NATIVE_COMMAND_ALLOWLIST = new Set([
     'plugin:window|set_background_color',
     'quit_app',
     'set_window_decorations',
+    'show_main_window',
 ]);
 
 export const isSandboxNativeCommandAllowed = (command: string): boolean => (

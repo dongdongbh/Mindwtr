@@ -178,12 +178,13 @@ use sync_encryption::{
     mark_sync_encryption_transition_incomplete, set_sync_encryption_key_material,
 };
 use ui::{
-    acknowledge_close_request, apply_global_quick_add_shortcut, build_tray_menu,
-    consume_quick_add_pending, create_quick_add_window, fit_quick_add_window,
+    acknowledge_close_request, acknowledge_quit_request, apply_global_quick_add_shortcut,
+    build_tray_menu, consume_quick_add_pending, create_quick_add_window, fit_quick_add_window,
     get_system_theme_preference, hide_quick_add_window, hide_quick_add_window_for_app,
-    notify_ui_ready, quit_app, reveal_main_window_after_timeout, set_global_quick_add_shortcut,
-    set_tray_labels, set_tray_tooltip, set_tray_visible, set_window_decorations,
-    show_macos_widget_quick_add_window, show_main, show_quick_add_window, MainWindowReveal,
+    notify_ui_ready, quit_app, request_quit, reveal_main_window_after_timeout,
+    set_global_quick_add_shortcut, set_tray_labels, set_tray_tooltip, set_tray_visible,
+    set_window_decorations, show_macos_widget_quick_add_window, show_main, show_main_window,
+    show_quick_add_window, MainWindowReveal, QuitRequests,
 };
 
 mod app_lock;
@@ -571,6 +572,8 @@ async fn send_replacing_notification(
 
 #[cfg(target_os = "macos")]
 const MENU_SETTINGS_ID: &str = "app_settings";
+#[cfg(target_os = "macos")]
+const MENU_QUIT_ID: &str = "app_quit";
 #[cfg(target_os = "macos")]
 const MENU_HELP_DOCS_ID: &str = "help_docs";
 #[cfg(target_os = "macos")]
@@ -1784,6 +1787,7 @@ pub fn run() {
         .plugin(workspaces::init_script_plugin())
         .manage(QuickAddPending(Mutex::new(None)))
         .manage(CloseRequestHandled(AtomicBool::new(false)))
+        .manage(QuitRequests::default())
         .manage(GlobalQuickAddShortcutState(Mutex::new(None)))
         .manage(QuickAddFocusState::default())
         .manage(MainWindowReveal::default())
@@ -1811,6 +1815,16 @@ pub fn run() {
                 let settings_item =
                     MenuItem::with_id(handle, MENU_SETTINGS_ID, "Settings…", true, Some("Cmd+,"))?;
                 app_submenu.insert(&settings_item, 2)?;
+                if let Some(system_quit_item) = app_submenu.items()?.last() {
+                    app_submenu.remove(system_quit_item)?;
+                }
+                app_submenu.append(&MenuItem::with_id(
+                    handle,
+                    MENU_QUIT_ID,
+                    "Quit Mindwtr",
+                    true,
+                    Some("Cmd+Q"),
+                )?)?;
             }
             if let Some(help_submenu) = menu
                 .get(HELP_SUBMENU_ID)
@@ -1840,6 +1854,7 @@ pub fn run() {
                 show_main(app);
                 let _ = app.emit_to("main", "open-settings", ());
             }
+            MENU_QUIT_ID => request_quit(app),
             MENU_HELP_DOCS_ID => {
                 let _ = open::that_detached("https://github.com/dongdongbh/Mindwtr#readme");
             }
@@ -2253,7 +2268,7 @@ pub fn run() {
                                 app_lock::engage_from_tray(app);
                             }
                             "quit" => {
-                                app.exit(0);
+                                request_quit(app);
                             }
                             _ => {}
                         })
@@ -2351,6 +2366,8 @@ pub fn run() {
             get_db_path_cmd,
             get_sqlite_data_version,
             acknowledge_close_request,
+            acknowledge_quit_request,
+            show_main_window,
             get_ai_key,
             set_ai_key,
             get_ai_key_strict,
