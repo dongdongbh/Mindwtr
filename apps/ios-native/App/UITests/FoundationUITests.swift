@@ -8665,12 +8665,12 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["process-inbox-progress"].label, "0/4 tasks")
         processTap("process-inbox-notes-toggle")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "process-inbox-notes").firstMatch.value as? String, "Saved notes final")
-        processText("process-inbox-title", "Unsaved close draft")
+        processText("process-inbox-title", "Saved by close")
         boardTap(app, "process-inbox-close")
         boardEnabled(app.buttons["inbox-process-primary"])
         boardTap(app, "inbox-process-primary")
         boardEnabled(title)
-        XCTAssertEqual(title.value as? String, "Process edited final")
+        XCTAssertEqual(title.value as? String, "Saved by close")
         boardTap(app, "process-inbox-close")
         if app.buttons["tab-review"].exists { boardTap(app, "tab-review") }
         else { boardTap(app, "tab-menu"); boardTap(app, "menu-review") }
@@ -41698,6 +41698,92 @@ extension FoundationUITests {
         XCTAssertFalse(title.exists)
     }
 
+    private func processInboxText(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func openProcessInboxWithNote(_ app: XCUIApplication, title: String, note: String) {
+        boardTap(app, "inbox-process-primary")
+        let field = processInboxText(app, "process-inbox-title")
+        boardEnabled(field, timeout: 30)
+        XCTAssertEqual(field.value as? String, title)
+        let notes = processInboxText(app, "process-inbox-notes")
+        if !notes.exists { boardTap(app, "process-inbox-notes-toggle") }
+        XCTAssertTrue(notes.waitForExistence(timeout: 10))
+        let shown = notes.value as? String ?? ""
+        XCTAssertEqual(shown == notes.placeholderValue ? "" : shown, note)
+    }
+
+    private func processInboxCloseApp() -> XCUIApplication {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("close-draft", "Close original")])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        return app
+    }
+
+    func testClosingProcessInboxSavesTheTypedTitleAndNote() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: "Close typed title")
+        replaceTextView(processInboxText(app, "process-inbox-notes"), with: "Close typed note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Close typed title", note: "Close typed note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        app.terminate(); app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close typed title", note: "Close typed note")
+    }
+
+    func testClosingProcessInboxAsksOnlyAfterARefusedSaveAndKeepsTheText() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title"), error = app.staticTexts["process-inbox-error"]
+        let refused = "Close refused /due:someday-maybe", discard = app.buttons["process-inbox-discard-confirm"].firstMatch
+        replaceTextView(title, with: refused)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(error.waitForExistence(timeout: 20), "A refused save leaves Process Inbox open with its message")
+        XCTAssertEqual(title.value as? String, refused)
+        XCTAssertFalse(discard.exists)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10), "The second Close asks before the text is lost")
+        app.alerts.firstMatch.buttons["Cancel"].tap()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.value as? String, refused)
+        replaceTextView(title, with: "Close accepted")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "Corrected text is saved without a question")
+        openProcessInboxWithNote(app, title: "Close accepted", note: "")
+        replaceTextView(title, with: refused)
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(discard.waitForExistence(timeout: 10))
+        discard.tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Close accepted", note: "")
+    }
+
+    func testClosingProcessInboxFinishesAfterTryAgain() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        failCommit(app, "inboxPreparedCommit")
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title")
+        replaceTextView(title, with: "Close after retry")
+        boardTap(app, "process-inbox-close")
+        let retry = app.buttons["process-inbox-save-retry"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 20))
+        XCTAssertEqual(title.value as? String, "Close after retry")
+        revealPagedElement(app, retry, in: app.scrollViews["process-inbox-scroll"])
+        retry.tap()
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "Try again saves the text and finishes the close")
+        openProcessInboxWithNote(app, title: "Close after retry", note: "")
+    }
+
     func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
         continueAfterFailure = false
         for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),
@@ -41710,6 +41796,7 @@ extension FoundationUITests {
             boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
             boardTap(app, "inbox-process-primary")
             boardEnabled(app.buttons["process-inbox-edit"], timeout: 30)
+            replaceTextView(processInboxText(app, "process-inbox-title"), with: "Guided typed")
             boardTap(app, "process-inbox-edit")
             boardEnabled(app.textFields["task-editor-title"], timeout: 30)
             let control = app.buttons[field]
@@ -41719,6 +41806,9 @@ extension FoundationUITests {
             boardEnabled(app.buttons[page], timeout: 30)
             XCTAssertFalse(app.buttons["process-inbox-close"].exists, "Process Inbox closes before the link opens its page")
             XCTAssertFalse(app.staticTexts["persistence-error"].exists)
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+            openProcessInboxWithNote(app, title: "Guided typed", note: "")
             app.terminate()
         }
     }

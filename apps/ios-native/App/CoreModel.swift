@@ -459,8 +459,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
     private(set) var processInboxView: CoreObject = [:] {
-        didSet { processInboxAIViewChanged(oldValue, processInboxView) }
+        didSet {
+            processInboxAIViewChanged(oldValue, processInboxView)
+            if ["sessionId", "taskId"].contains(where: { oldValue.text($0) != processInboxView.text($0) }) {
+                processInboxSavedText = processInboxView.object("draft")
+            }
+        }
     }
+    @ObservationIgnored private var processInboxSavedText: CoreObject = [:]
+    @ObservationIgnored private var processInboxCloseRefused = false
+    @ObservationIgnored private var processInboxClosing = false
+    var processInboxDiscardPresented = false
     private(set) var processInboxNotice: CoreObject = [:]
     private(set) var processInboxToast = ""
     private(set) var processInboxUndoLabel = ""
@@ -45827,6 +45836,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             clearProcessInboxUndoOffer()
             processInboxEditorReturn = nil
+            processInboxClosing = false
+            processInboxCloseRefused = false
             processInboxCaller = caller
             processInboxSessionID = session.isEmpty ? nil : session
             processInboxView = view
@@ -45916,6 +45927,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     && !view.text("step").isEmpty && view.text("mode") == owner.mode else { throw CocoaError(.coderReadCorrupt) }
             processInboxEditorReturn?.reloaded = result
             guard processInboxEditorCurrent(owner) else { return }
+            let draft = view.object("draft")
+            for field in ["title", "description"] where draft.text(field) != processInboxInputs[field] {
+                processInboxSavedText[field] = draft.text(field)
+            }
             processInboxView = view
             syncProcessInboxInputs()
             processInboxReadError = nil
@@ -46120,6 +46135,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             edit = ["type": "setExtraAction", "index": index, "value": value]
         } else { return }
         processInboxInputs[field] = value
+        processInboxCloseRefused = false
 
 
         if processInboxPendingEdits.last?.text("type") == edit.text("type")
@@ -46278,6 +46294,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         busy = true
         defer { processInboxTransitioning = false; finishOperation() }
         guard await waitForProcessInboxEdits() else { return }
+        await writeProcessInboxSkip()
+    }
+
+    private func writeProcessInboxSkip() async {
         do {
             let requestID = UUID().uuidString.lowercased()
             guard let session = processInboxSessionID else { throw CocoaError(.coderReadCorrupt) }
@@ -46301,6 +46321,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxRequestTaskID = nil
             processInboxUndoPending = nil
             retryNeeded = false
+            refuseProcessInboxClose()
             processInboxError = self.userMessage(failure)
         } else {
             retryNeeded = processInboxRequest != nil
@@ -46350,7 +46371,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             retryNeeded = false
             processInboxError = nil
             processInboxAfterRequestID = requestID
-            await readProcessInboxAfterCommit()
+            if processInboxClosing { await endProcessInbox() } else { await readProcessInboxAfterCommit() }
         default: throw CocoaError(.coderReadCorrupt)
         }
     }
@@ -46478,6 +46499,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if heldWhileBusy({ [weak self] in await self?.retryProcessInboxRead() }) { return }
         guard processInboxPresented, !busy, !retryNeeded, processInboxRequest == nil,
               processInboxReadError != nil else { return }
+        processInboxCloseRefused = false
         busy = true
         defer { finishOperation() }
         if processInboxEditorReturn?.pending == true {
@@ -46508,14 +46530,43 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         } catch { processInboxReadError = self.userMessage(error) }
     }
 
-    func closeProcessInbox() async {
+    private var processInboxTextUnsaved: Bool {
+        guard !processInboxView.isEmpty, processInboxAfterRequestID == nil else { return false }
+        return ["title", "description"].contains { (processInboxInputs[$0] ?? "") != processInboxSavedText.text($0) }
+    }
+
+    private func refuseProcessInboxClose() {
+        processInboxCloseRefused = processInboxClosing
+        processInboxClosing = false
+    }
+
+    func closeProcessInbox(discardingText: Bool = false) async {
         retireProcessInboxAI()
         processInboxAISettingsVisit = nil
         guard processInboxCloseEnabled else { return }
+        if processInboxEditorReturn?.pending == true {
+            await resumeProcessInboxTaskEditor()
+            guard processInboxCloseEnabled else { return }
+        }
+        let savesText = processInboxTextUnsaved && !discardingText
+        if savesText, processInboxCloseRefused { processInboxDiscardPresented = true; return }
         processInboxTransitioning = true
         busy = true
         defer { processInboxTransitioning = false; finishOperation() }
-        if let task = processInboxEditTask { await task.value }
+        guard savesText else {
+            if let task = processInboxEditTask { await task.value }
+            await endProcessInbox()
+            return
+        }
+        processInboxClosing = true
+        guard await waitForProcessInboxEdits() else { refuseProcessInboxClose(); return }
+        await writeProcessInboxSkip()
+        if processInboxRequest == nil, processInboxClosing { refuseProcessInboxClose() }
+    }
+
+    private func endProcessInbox() async {
+        processInboxClosing = false
+        processInboxCloseRefused = false
         do {
             if let session = processInboxSessionID {
                 do { _ = try await query("inboxEnd", [session]) }
@@ -46535,6 +46586,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxInputs = [:]
             processInboxPendingEdits = []
             processInboxAfterRequestID = nil
+            processInboxDiscardPresented = false
             if caller == .inbox {
                 do { try await readInbox() }
                 catch { self.error = self.userMessage(error) }
@@ -49308,6 +49360,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     processInboxRequestID = nil
                     processInboxRequestTaskID = nil
                     processInboxUndoPending = nil
+                    refuseProcessInboxClose()
                     processInboxError = self.userMessage(error)
                 }
                 reviewAIApplyPending = nil

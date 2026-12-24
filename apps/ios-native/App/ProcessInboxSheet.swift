@@ -56,6 +56,14 @@ struct ProcessInboxSheet: View {
         .sheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } })) {
             datePickerSheet
         }
+        .alert(model.label("taskEdit.discardChanges"), isPresented: Binding(
+            get: { model.processInboxDiscardPresented }, set: { model.processInboxDiscardPresented = $0 })) {
+            Button(model.label("common.discard"), role: .destructive) {
+                Task { await model.closeProcessInbox(discardingText: true) }
+            }
+            .accessibilityIdentifier("process-inbox-discard-confirm")
+            Button(model.label("common.cancel"), role: .cancel) {}
+        } message: { Text(model.label("taskEdit.discardChangesDesc")) }
     }
 
     private func presentDatePicker(_ row: CoreObject, time: Bool) {
