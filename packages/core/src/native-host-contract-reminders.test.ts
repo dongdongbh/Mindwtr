@@ -126,6 +126,84 @@ describe('native host contract: reminders', () => {
             .toEqual(tasks.map((entry) => [entry.startTime, entry.dueDate, entry.reviewAt]));
     });
 
+    describe('iOS reminders whose time names no time zone', () => {
+        const NEW_YORK = 'America/New_York', LONDON = 'Europe/London';
+        const settings = { dateOnlyDueReminderTime: '09:00', dateOnlyStartReminderTime: '08:15' };
+        const local = (day: number, hour: number, minute = 0) => ({ month: 9, day, hour, minute, second: 0 });
+        const planIn = async (host: Host, zone: string, previous?: { alarms: string; state: string }, extra: object = {}) => {
+            vi.stubEnv('TZ', zone);
+            return value(await host.planReminderAlarms({ storedAlarms: previous?.alarms ?? null, storedState: previous?.state ?? null, permissionGranted: true, ...extra }));
+        };
+        const calendars = (plan: { schedule: { key: string; calendar?: unknown }[] }) => Object.fromEntries(plan.schedule.map((alarm) => [alarm.key, alarm.calendar]));
+        afterEach(() => { vi.unstubAllEnvs(); });
+
+        it('gives the local date and time only when the saved time has no zone', async () => {
+            freezeClock();
+            await seed(settings, [
+                task({ id: 'due', dueDate: '2026-09-29', repeatReminderMinutes: 60 }),
+                task({ id: 'ahead', dueDate: '2026-09-29', dueReminderLeadMinutes: 1440, reminderPolicy: 'due' }),
+                task({ id: 'start', startTime: '2026-09-30' }),
+                task({ id: 'review', reviewAt: '2026-09-29T16:30' }),
+                task({ id: 'default-time', dueDate: '2026-09-29T07:45' }),
+                task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' }),
+                task({ id: 'offset', reviewAt: '2026-09-29T13:00:00-04:00' }),
+            ]);
+            const host = await openHost('ios');
+            await useTaskStore.getState().addProject('Plan', '#111111', { reviewAt: '2026-09-29T10:00' });
+            const projectId = useTaskStore.getState().projects[0].id;
+            const plan = await planIn(host, NEW_YORK), found = calendars(plan);
+            expect(found).toEqual({
+                'task:due': local(29, 9), 'task:due:r1': local(29, 10), 'task:due:r2': local(29, 11),
+                [plan.schedule.find((alarm) => alarm.key.startsWith('task:ahead'))!.key]: local(28, 9),
+                'task:start': local(30, 8, 15), 'task:review': local(29, 16, 30), 'task:default-time': local(29, 7, 45),
+                [`project:${projectId}`]: local(29, 10), 'task:fixed': undefined, 'task:offset': undefined,
+            });
+            expect(plan.schedule.every((alarm) => alarm.repeat === 'once')).toBe(true);
+        });
+
+        it('keeps the notification after a flight when it came at the new local time', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29' })]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK), [alarm] = first.schedule;
+            expect(alarm).toMatchObject({ fireAtMs: Date.parse('2026-09-29T13:00:00Z'), calendar: local(29, 9) });
+            vi.setSystemTime(new Date('2026-09-28T20:00:00Z'));
+            const landed = await planIn(host, LONDON, first);
+            expect(landed.schedule).toMatchObject([{ id: alarm.id, fireAtMs: Date.parse('2026-09-29T08:00:00Z'), calendar: local(29, 9) }]);
+            vi.setSystemTime(new Date('2026-09-29T09:00:00Z'));
+            const opened = await planIn(host, LONDON, first, { remake: [alarm.key], fired: [alarm.id], shown: [alarm.id] });
+            expect(opened.schedule).toEqual([]);
+            expect(opened.cancel).toEqual([{ key: alarm.key, id: alarm.id, reason: 'expired' }]);
+            expect(JSON.parse(opened.state)).toMatchObject({ [alarm.key]: { kind: 'delivered', id: alarm.id } });
+        });
+
+        it('makes an alarm from an older version again, once', async () => {
+            freezeClock();
+            await seed(settings, [task({ id: 'due', dueDate: '2026-09-29' }), task({ id: 'fixed', dueDate: '2026-09-29T13:00:00.000Z' })]);
+            const host = await openHost('ios'), first = await planIn(host, NEW_YORK);
+            const older = JSON.parse(first.alarms);
+            for (const entry of Object.values(older) as { signature: string }[]) {
+                const signed = JSON.parse(entry.signature.slice('native:'.length));
+                delete signed.data.localTime;
+                entry.signature = `native:${JSON.stringify(signed)}`;
+            }
+            const updated = await planIn(host, NEW_YORK, { alarms: JSON.stringify(older), state: first.state });
+            expect(calendars(updated)).toEqual({ 'task:due': local(29, 9) });
+            expect((await planIn(host, NEW_YORK, updated)).schedule).toEqual([]);
+        });
+
+        it('keeps a fixed moment for the second pass through a repeated clock hour, for Snooze and on Android', async () => {
+            vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-31T12:00:00Z') });
+            await seed({ dateOnlyDueReminderTime: '00:30' }, [task({ id: 'due', dueDate: '2026-11-01', repeatReminderMinutes: 60 })]);
+            const host = await openHost('ios');
+            expect(calendars(await planIn(host, NEW_YORK))).toEqual({
+                'task:due': { ...local(1, 0, 30), month: 11 }, 'task:due:r1': { ...local(1, 1, 30), month: 11 }, 'task:due:r2': undefined,
+            });
+            expect(value(await host.snoozeReminder(snoozeRequest(newRequestId())))).not.toHaveProperty('calendar');
+            const android = await planIn(await openHost('android'), NEW_YORK);
+            expect(android.schedule.every((alarm) => !alarm.calendar && !(alarm.details.data as object).hasOwnProperty('localTime'))).toBe(true);
+        });
+    });
+
     it.each(['android', 'ios'] as const)('gives advance alerts durable identities, replaces deadlines and supports Done/Snooze (%s)', async (platform) => {
         freezeClock();
         await seed({}, [task({ id: 'advance', dueDate: '2026-09-28T12:00:00Z', dueReminderLeadMinutes: 60, repeatReminderMinutes: 30 })]);
