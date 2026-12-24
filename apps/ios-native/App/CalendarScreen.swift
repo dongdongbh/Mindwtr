@@ -1,3 +1,4 @@
+import MindwtrNativeCore
 import SwiftUI
 
 struct CalendarScreen: View {
@@ -879,18 +880,25 @@ private struct CalendarItemLabel: View {
         default: return palette.text
         }
     }
+    private func color(_ ink: NativeCalendarItemInk) -> Color {
+        switch ink {
+        case .onAccent: return palette.onTint
+        case .tone(let name): return tone(name)
+        }
+    }
     private var fill: Color {
-        if timed && !item.flag("projected") && tones.text("fill") == "tint" { return palette.tint }
+        if NativeCalendarItemInk.fillsWithAccent(tones: tones, timed: timed, projected: item.flag("projected")) { return palette.tint }
         if tones.text("fill") == "input" { return palette.filter }
         return tones.text("fill").isEmpty ? .clear : tone(tones.text("fill")).opacity(palette.dark ? 0.2 : 0.12)
     }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 1 : 5) {
             Text(item.text("title")).rnFont(compact ? 10 : 14, .semibold)
-                .foregroundStyle(tones.text("text").isEmpty && timed ? palette.onTint : tone(tones.text("text")))
+                .foregroundStyle(color(.title(tones: tones, timed: timed, projected: item.flag("projected"))))
                 .strikethrough(tones.flag("struck")).lineLimit(compact ? 1 : 3)
             if !compact && !item.text("detail").isEmpty {
-                Text(item.text("detail")).rnFont(11).foregroundStyle(timed && !item.flag("projected") ? palette.onTint.opacity(0.85) : palette.secondary)
+                Text(item.text("detail")).rnFont(11)
+                    .foregroundStyle(color(.detail(tones: tones, timed: timed, projected: item.flag("projected"))))
             }
         }
         .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
