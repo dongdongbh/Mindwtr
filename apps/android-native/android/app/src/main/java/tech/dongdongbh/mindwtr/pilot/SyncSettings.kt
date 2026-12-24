@@ -310,7 +310,7 @@ class SyncSettingsModel(private val menu: MenuModel) {
                     Log.w(CoreHost.TAG, "Sync screen command failed command=$name code=${error.message?.substringBefore(':')}")
                     val message = error.message.orEmpty()
                     failed(message.substringAfter(": "))
-                    shell.showToast(null, message.substringAfter(": "), if (message.startsWith("STALE_REVISION")) "warning" else "error")
+                    shell.showToast(null, shell.userMessage(message), if (message.startsWith("STALE_REVISION")) "warning" else "error")
                 }
                 settings.refresh()
             }

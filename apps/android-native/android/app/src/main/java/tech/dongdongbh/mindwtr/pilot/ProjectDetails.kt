@@ -457,7 +457,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         val fields = projectRepeatEdit(count, unit, stored.getInt("maxCount")) ?: run { repeatError = "projects.repeatInvalidInterval"; return }
         repeatError = null; repeatMenu = false
         edit(projectId, "repeat", answer = { read() }, refused = { message ->
-            repeatError = if (message == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"
+            repeatError = if (message.substringAfter(": ") == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"
         }) { put("count", fields.get("count")).put("unit", fields.get("unit")) }
     }
 
@@ -625,7 +625,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun lifecycle(action: String) {
         actionsOpen = false; actionConfirm = null
 
-        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), if (action == "cancel") t("projects.cancelFailed") else message, "error") }) {
+        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), if (action == "cancel") t("projects.cancelFailed") else shell.userMessage(message), "error") }) {
             put("action", action)
         }
     }
@@ -642,7 +642,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
     fun completeFromReview(projectId: String) {
         dismissReviewCompletion()
         shell.menu.editOwn("weekly") { put("keepProjectsStep", true) }
-        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), message, "error") }) { put("action", "complete") }
+        edit(projectId, "lifecycle", refused = { message -> shell.showToast(t("common.error"), shell.userMessage(message), "error") }) { put("action", "complete") }
     }
 
     fun dismissReviewCompletion() { if (shell.menu.dialog?.optString("kind") == WEEKLY_COMPLETE_DIALOG) shell.menu.keepDialog(null) }
@@ -948,7 +948,7 @@ class ProjectDetailsModel(private val shell: InboxViewModel) : FilterSheetHost {
         val message = failure.message.orEmpty()
         if (message.startsWith("STALE_REVISION")) {
             answers.remove(action.id)
-            refusals.remove(action.id)?.let { refused -> shell.ui { refused(message.substringAfter(": ")) } }
+            refusals.remove(action.id)?.let { refused -> shell.ui { refused(message) } }
         }
         throw failure
     }

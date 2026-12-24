@@ -284,7 +284,7 @@ class CalendarModel(private val menu: MenuModel, private val saved: SavedStateHa
             reply.onSuccess { answered -> keepComposer(now.copy(view = answered, edits = now.edits.drop(1))) }
                 .onFailure { failure ->
 
-                    shell.showToast(null, (failure.message ?: failure.javaClass.simpleName).substringAfter(": "), "warning")
+                    shell.showToast(null, shell.userMessage(failure.message ?: failure.javaClass.simpleName), "warning")
                     keepComposer(now.copy(edits = emptyList(), saveQueued = false))
                 }
             pumpComposer()

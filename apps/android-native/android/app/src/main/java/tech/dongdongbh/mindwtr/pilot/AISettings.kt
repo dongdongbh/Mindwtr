@@ -281,7 +281,7 @@ class AISettingsModel(private val menu: MenuModel) {
                 result.exceptionOrNull()?.let { error ->
 
                     Log.w(CoreHost.TAG, "AI screen command failed command=$name code=${error.message?.substringBefore(':')}")
-                    shell.showToast(null, error.message.orEmpty().substringAfter(": "), "error")
+                    shell.showToast(null, shell.userMessage(error.message.orEmpty()), "error")
                 }
                 menu.whenIdle { settings.refresh() }
             }

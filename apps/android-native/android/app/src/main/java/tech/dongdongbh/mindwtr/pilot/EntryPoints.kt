@@ -237,7 +237,7 @@ class EntryRouter(private val shell: InboxViewModel, dir: File, private val stag
         when (val outcome = lifecycle.failed(entry, message)) {
             is EntryLifecycle.Failure.Retry -> threads.later(outcome.delayMs) { pump() }
             is EntryLifecycle.Failure.Refused -> {
-                shell.showToast(null, outcome.notice, "warning")
+                shell.showToast(null, shell.userMessage(outcome.error), "warning")
                 lifecycle.dismissed(entry)
                 stager.discard(entry.id)
             }

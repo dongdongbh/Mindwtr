@@ -10,7 +10,8 @@ import org.junit.Test
 
 class HostStoppedBannerTest {
     private fun loadLabels() = Labels.load(JSONObject().put("language", "de").put("missing", JSONArray()).put("strings", JSONObject()
-        .put("common.appStopped", "Mindwtr reagiert nicht mehr.").put("common.restart", "Neu starten").put("common.retry", "Erneut versuchen")),
+        .put("common.appStopped", "Mindwtr reagiert nicht mehr.").put("common.restart", "Neu starten").put("common.retry", "Erneut versuchen")
+        .put("settings.feedback.actionFailed", "Aktion fehlgeschlagen.")),
         reportLoaded = {})
 
     @Test fun aStoppedHostShowsTheTranslatedStopMessageWithRestartInsteadOfTheRawError() {
@@ -29,10 +30,10 @@ class HostStoppedBannerTest {
         assertEquals(RESTART_ENGLISH, Labels.loadedOr("common.restart", RESTART_ENGLISH))
     }
 
-    @Test fun aRunningHostShowsItsOwnErrorWithItsOwnAction() {
+    @Test fun aRunningHostShowsATranslatedErrorWithItsOwnAction() {
         loadLabels()
         val shown = shownFailure("SAVE_FAILED: disk full", hostStopped = false)
-        assertEquals("SAVE_FAILED: disk full", shown.message)
+        assertEquals("Aktion fehlgeschlagen. (disk full)", shown.message)
         assertFalse(shown.restart)
     }
 }

@@ -1564,9 +1564,9 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
             }
 
 
-            staleMoveLine(action.kind, failure.message)?.let { line -> shell.ui {
+            staleMoveLine(action.kind, failure.message)?.let { shell.ui {
                 if (action.kind == "somedayProjectMove") dialog?.takeIf { it.optString("kind") == "move" && it.optString("projectId") == action.title }?.let { keepDialog(null) }
-                shell.showToast(t("common.error"), line, "error", durationMs = 4200)
+                shell.showToast(t("common.error"), shell.userMessage(failure.message.orEmpty()), "error", durationMs = 4200)
             } }
 
             if (action.kind == "dataSetting") shell.ui { settings.archiveSaveFailed(true, action) }

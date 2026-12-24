@@ -241,7 +241,22 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     var slowStart by mutableStateOf(false); private set
     var writable by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
-    var error by mutableStateOf<String?>(null); private set
+    private val replacedErrors = ReplacedErrorLog(android.os.SystemClock::uptimeMillis)
+    private var rawError by mutableStateOf<String?>(null)
+    var error: String?
+        get() = rawError
+        private set(value) {
+            rawError = value
+            if (value != null && !Workspace.hostStopped) userMessage(value)
+        }
+
+    internal fun userMessage(raw: String): String {
+        val shown = errorMessage(raw)
+        shown.replacedCode?.takeIf(replacedErrors::due)?.let {
+            logLine("Native Android error message replaced releaseCheck=v1.4.1/android-error-message-localized", "code" to it)
+        }
+        return shown.text
+    }
 
 
     var capture by mutableStateOf<CaptureDraft?>(null); private set
@@ -837,7 +852,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val ended = read.flow.exceptionOrNull()?.message.orEmpty()
             if (ended.startsWith("INVALID_INPUT")) setAsideDrafts(mapOf("processing" to true))
             keepProcessing(read.flow.getOrNull())
-            if (ended.startsWith("STALE_REVISION")) showToast(null, ended.substringAfter(": "), "warning")
+            if (ended.startsWith("STALE_REVISION")) showToast(null, userMessage(ended), "warning")
         }
         return unread
     }
@@ -858,7 +873,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         var unread = showDrafts(read)
         if (unread.isNotEmpty() && !Workspace.hostStopped) {
             val failure = (if ("editorKey" in unread) read.editor else read.flow)?.exceptionOrNull()
-            showToast(null, failure?.message.orEmpty().substringAfter(": "), "warning")
+            showToast(null, userMessage(failure?.message.orEmpty()), "warning")
             if (key != null && "editorKey" in unread) setAsideDrafts(mapOf("editorKey" to key))
             unread = unread - "editorKey"
         }
@@ -1742,7 +1757,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         Thread({
             val outcome = runCatching { runtime.pullSync() }.getOrElse { failure ->
                 Log.w(CoreHost.TAG, "Pull to sync failed ${failureForLog(failure)}")
-                pullSyncFailure(t("settings.lastSyncError"), failure)
+                pullSyncFailure(t("settings.lastSyncError"), failure, ::userMessage)
             }
             ui {
                 pullRunning = false
@@ -2172,7 +2187,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (keptForRestart(failure)) return@background
 
                 Log.w(CoreHost.TAG, "Capture request refused", failure)
-                showToast(null, (failure.message ?: failure.javaClass.simpleName).substringAfter(": "), "warning")
+                showToast(null, userMessage(failure.message ?: failure.javaClass.simpleName), "warning")
                 keepCapture(now.refused())
             }
             pumpCapture()
@@ -2567,7 +2582,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
                     val message = failure.message ?: failure.javaClass.simpleName
-                    showToast(null, message.substringAfter(": "), "warning")
+                    showToast(null, userMessage(message), "warning")
                     keepProcessing(now.copy(edits = emptyList(), queued = null), persist = false)
                     if (message.startsWith("STALE_REVISION")) openProcessing()
                 }
@@ -2605,7 +2620,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             }
             val started = if (reopen) InboxProcessing.started(runtime.startInboxProcessing(processingMode)) else null
             acknowledged(action)
-            ui { keepProcessing(started); showToast(null, message.substringAfter(": "), "warning") }
+            ui { keepProcessing(started); showToast(null, userMessage(message), "warning") }
             return@perform
         }
         acknowledged(action)

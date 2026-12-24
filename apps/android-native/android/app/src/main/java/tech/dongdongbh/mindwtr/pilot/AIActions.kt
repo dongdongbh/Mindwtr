@@ -212,7 +212,7 @@ class AIActionsModel(private val shell: InboxViewModel) {
                 reply.optJSONArray("suggestions")?.let { list -> next = next.copy(suggestions = List(list.length()) { list.getJSONObject(it) }) }
                 reply.optJSONArray("selectedIds")?.let { ids -> next = next.copy(selected = List(ids.length()) { ids.getString(it) }.toSet()) }
                 review = next
-            }.onFailure { if (it !is CancellationException) review = review.copy(error = it.message.orEmpty().substringAfter(": ")) }
+            }.onFailure { if (it !is CancellationException) review = review.copy(error = shell.userMessage(it.message.orEmpty())) }
         }
     }
 
@@ -265,7 +265,7 @@ class AIActionsModel(private val shell: InboxViewModel) {
             result.onSuccess { if (fits()) show(it, apply) }.onFailure { failure ->
                 if (failure is CancellationException) return@onFailure
                 Log.w(CoreHost.TAG, "AI request failed request=$name code=${failure.message?.substringBefore(':')}")
-                shell.showToast(null, failure.message.orEmpty().substringAfter(": "), "error")
+                shell.showToast(null, shell.userMessage(failure.message.orEmpty()), "error")
             }
         }
     }

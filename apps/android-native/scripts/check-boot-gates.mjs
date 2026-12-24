@@ -949,7 +949,7 @@ assert.equal(hostEntry.match(/repeatingProjectCompletion/g)?.length, 1, 'no seco
 assert.match(rowUi, /StatusMenuAction\(t\("task\.moveToProjectOrArea"\), idle\) \{ openDestination\(task\) \}/);
 
 
-assert.match(source('MenuModel.kt'), /staleMoveLine\(action\.kind, failure\.message\)\?\.let \{ line -> shell\.ui \{/);
+assert.match(source('MenuModel.kt'), /staleMoveLine\(action\.kind, failure\.message\)\?\.let \{ shell\.ui \{/);
 assert.match(editorUi, /\.paneScrim\(theme\.pickerScrim\)\.pointerInput\(Unit\) \{ detectTapGestures \{ dismiss\(\) \} \}\.paneImePadding\(\)\.padding\(20\.dp\)/);
 assert.match(scrimUi, /fun Modifier\.paneImePadding\(\): Modifier = if \(LocalDialogPlace\.current == null\) imePadding\(\) else windowImePadding\(\)/);
 assert.match(rowUi, /Text\(label, style = rnText\(14, 500\), color = c\.text, textAlign = TextAlign\.Center\)/);
@@ -2567,6 +2567,15 @@ assert.match(windowUi, /const val EXPANDED_NAV_MIN_WIDTH = 600f\s+const val EXPA
 assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Alignment\.BottomCenter\)\.fillMaxWidth\(\)\.heightIn\(max = \(height \* 0\.82f\)\.dp\)/, 'below 600 dp the More sheet stays full width');
 
 
+{
+    const pilot = resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot');
+    const stripped = readdirSync(pilot).filter((name) => name.endsWith('.kt')).map((name) => [name, readFileSync(resolve(pilot, name), 'utf8')]).flatMap(([name, text]) => [...text.matchAll(/^.*\.substringAfter\(": "\).*$/gm)].map(([line]) => `${name}: ${line.trim()}`));
+    assert.deepEqual(stripped, [
+        'ProjectDetails.kt: repeatError = if (message.substringAfter(": ") == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"',
+        'SyncSettings.kt: failed(message.substringAfter(": "))',
+    ], 'an error from the engine is shown through userMessage, never with only its code cut off');
+    assert.match(activity, /else ShownFailure\(errorMessage\(message\)\.text, restart = false\)/, 'the failure banner and the start-up failure show the translated message');
+}
 const banner = activity.slice(activity.indexOf('class FailureBannerSlot'), activity.indexOf('private fun TabBar('));
 assert.match(banner, /fun FailureBanner\(message: String, action: @Composable RowScope\.\(\) -> Unit\) \{\s*val slot = LocalFailureBanners\.current \?: return FailureBannerCard\(message, action\)[\s\S]{0,400}DisposableEffect\(slot, content\) \{ val remove = slot\.put\(content\); onDispose\(remove\) \}/);
 assert.match(banner, /fun FailureBannerHost\(slot: FailureBannerSlot<FailureBannerContent>, window: AdaptiveWindow\) \{\s+val shown = slot\.shown \?: return\s+Box\(\(shown\.frame\?\.let \{ Modifier\.within\(it, window\) \} \?: Modifier\.fillMaxWidth\(\)\)\.zIndex\(100f\)\.windowInsetsPadding\(WindowInsets\.safeDrawing\.only\(WindowInsetsSides\.Top\)\)\s+\.semantics \{ testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = -1f \}/);
@@ -4242,7 +4251,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
 
     assert.match(entryKt, /private val lifecycle = EntryLifecycle\(queue\) \{ SystemClock\.uptimeMillis\(\) \}/);
     assert.match(entryKt, /\} catch \(failure: Throwable\) \{\s+ui\(threads\.guarded \{ failed\(entry, failure\.message\) \}\)\s+if \(!entryRetryable\(failure\.message\)\) return@perform\s+throw failure\s+\}\s+ui\(threads\.guarded \{ menu\.whenIdle\(threads\.guarded \{ opened\(entry, reply, view\) \}\) \}\)/);
-    assert.match(entryKt, /is EntryLifecycle\.Failure\.Retry -> threads\.later\(outcome\.delayMs\) \{ pump\(\) \}\s+is EntryLifecycle\.Failure\.Refused -> \{\s+shell\.showToast\(null, outcome\.notice, \"warning\"\)\s+lifecycle\.dismissed\(entry\)/, 'a refused entry shows its notice before it leaves');
+    assert.match(entryKt, /is EntryLifecycle\.Failure\.Retry -> threads\.later\(outcome\.delayMs\) \{ pump\(\) \}\s+is EntryLifecycle\.Failure\.Refused -> \{\s+shell\.showToast\(null, shell\.userMessage\(outcome\.error\), \"warning\"\)\s+lifecycle\.dismissed\(entry\)/, 'a refused entry shows its notice before it leaves');
 
     assert.match(entryKt, /if \(!ready \|\| locked \|\| \(workOpen && reply\.optJSONObject\("contextAutomation"\) == null\)\) \{\s+lifecycle\.deferred\(entry\)\s+return\s+\}\s+if \(!shell\.editorClean && reply\.optJSONObject\("contextAutomation"\) == null\) return shell\.paneSettle\.request\(SettleGoal\.Close, \{ lifecycle\.deferred\(entry\) \}\) \{\s+opened\(entry, reply, view\)\s+\}\s+open\(reply, view, runCatching \{ JSONObject\(entry\.input\)\.optString\("url"\)\.ifEmpty \{ null \} \}\.getOrNull\(\)\)\s+lifecycle\.opened\(entry\)/);
     assert.doesNotMatch(code(entryKt), /queue\.remove\(/, 'only EntryLifecycle takes an entry out of the queue');
@@ -10687,7 +10696,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
 
 
     assert.match(details, /fun openActions\(\) \{\s+storeTyped\(\)\s+actionsOpen = true/);
-    assert.match(details, /if \(message\.startsWith\("STALE_REVISION"\)\) \{\s+answers\.remove\(action\.id\)\s+refusals\.remove\(action\.id\)\?\.let \{ refused -> shell\.ui \{ refused\(message\.substringAfter\(": "\)\) \} \}/);
+    assert.match(details, /if \(message\.startsWith\("STALE_REVISION"\)\) \{\s+answers\.remove\(action\.id\)\s+refusals\.remove\(action\.id\)\?\.let \{ refused -> shell\.ui \{ refused\(message\) \} \}/);
     assert.match(details, /put\("destinationProjectId", destination\)\.put\("title", title\)\.put\("expected", expected\)/);
 
     assert.match(header, /val listState = rememberSaveable\(openProjectId, saver = LazyListState\.Saver\) \{ LazyListState\(\) \}[\s\S]{0,300}listState\.scrollToItem\(0\)[\s\S]{0,2600}LazyColumn\([^\n]*state = listState/);

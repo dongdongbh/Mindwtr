@@ -158,6 +158,8 @@ object Labels {
 
     fun loadedOr(name: String, english: String): String = strings[name] ?: english
 
+    fun isTranslated(text: String): Boolean = strings.containsValue(text)
+
     private fun missing(name: String) {
         if (logged.add(name)) Log.w(CoreHost.TAG, "Native Android label missing label=$name")
     }

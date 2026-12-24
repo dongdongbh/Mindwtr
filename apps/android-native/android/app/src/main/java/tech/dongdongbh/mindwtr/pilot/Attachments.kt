@@ -294,7 +294,7 @@ class AttachmentsModel(private val shell: InboxViewModel) {
             val input = runCatching { build(context).put("owner", ownerJson(owner)) }.getOrElse { failure ->
                 Log.w(CoreHost.TAG, "${attachmentLaunchLog("command", null, failure)} kind=$kind")
                 onDone?.invoke(null)
-                shell.ui { alert = failure.message }
+                shell.ui { alert = shell.userMessage(failure.message.orEmpty()) }
                 return@Thread
             }
             shell.ui { send(FailedAction(kind, requestId, input.toString())) }
@@ -370,7 +370,7 @@ class AttachmentsModel(private val shell: InboxViewModel) {
                 downloading = downloading - attachmentId
                 result.onFailure { failure ->
                     Log.w(CoreHost.TAG, "Attachment ${if (open) "open" else "download"} failed code=${attachmentCodeForLog(failure.message)}")
-                    alert = failure.message.orEmpty().substringAfter(": ")
+                    alert = shell.userMessage(failure.message.orEmpty())
                 }
                 result.onSuccess { reply ->
                     reply.menuText("message")?.let { alert = it }

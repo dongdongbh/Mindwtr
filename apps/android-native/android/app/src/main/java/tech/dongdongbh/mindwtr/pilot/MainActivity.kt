@@ -433,7 +433,7 @@ fun FailureBannerHost(slot: FailureBannerSlot<FailureBannerContent>, window: Ada
 internal class ShownFailure(val message: String, val restart: Boolean)
 
 internal fun shownFailure(message: String, hostStopped: Boolean): ShownFailure =
-    if (hostStopped) ShownFailure(Labels.loadedOr("common.appStopped", STOPPED_ENGLISH), restart = true) else ShownFailure(message, restart = false)
+    if (hostStopped) ShownFailure(Labels.loadedOr("common.appStopped", STOPPED_ENGLISH), restart = true) else ShownFailure(errorMessage(message).text, restart = false)
 
 internal const val STOPPED_ENGLISH = "Mindwtr stopped responding. Restart Mindwtr to keep working."
 internal const val RESTART_ENGLISH = "Restart"
