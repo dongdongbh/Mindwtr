@@ -2428,12 +2428,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await saveTask()
     }
 
+    private func markOwedCompletionSaved() -> Bool {
+        guard let owed = taskCompletionOwed, taskPresented, host === owed.host, viewedTaskID == owed.taskID,
+              taskRecoverySession == owed.session else { return false }
+        taskCompletionOwed?.saved = true
+        return true
+    }
+
+    private func finishClosedTask() async {
+        guard !taskPreviewCompleting, !busy else { return }
+        if taskPresented, !retryNeeded { taskCompletionOwed = nil }
+        guard !taskPresented, !retryNeeded else { return }
+        if let owed = taskCompletionOwed, owed.saved {
+            taskCompletionOwed = nil
+            if host === owed.host {
+                taskPreviewCompleting = true
+                await completeSavedTask(owed)
+                taskPreviewCompleting = false
+            }
+        }
+        await resumeProcessInboxTaskEditor()
+    }
+
     private func dismissRetriedTask() {
+        if markOwedCompletionSaved() { dismissTask(); return }
         if !saveClosesTask, taskPresented, !taskCoversList, !taskHidesList { keepSavedTask() } else { dismissTask() }
     }
 
     private func dismissSavedTask(refreshCaller: Bool = true) {
-        if taskSettling, !saveClosesTask, taskPresented, !taskCoversList { keepSavedTask(refreshCaller: refreshCaller) }
+        if markOwedCompletionSaved() { dismissTask(refreshCaller: refreshCaller) }
+        else if taskSettling, !saveClosesTask, taskPresented, !taskCoversList { keepSavedTask(refreshCaller: refreshCaller) }
         else { dismissTask(refreshCaller: refreshCaller) }
     }
 
@@ -2549,7 +2573,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard !taskPresented || (viewedTaskID == id && taskRecoverySession == session) else { return false }
             switch NativeTaskSettlePolicy.step(taskPresented ? openTaskState(saveAttempted: saveAttempted) : nil) {
             case .ready:
-                if !taskPresented { taskReopenOwed = (id, surface, moreFields) }
+                if !taskPresented, !taskPreviewCompleting, taskCompletionOwed == nil { taskReopenOwed = (id, surface, moreFields) }
                 if saveAttempted { logTaskSettle("saved") }
                 return true
             case .save where !busy && !retryNeeded:
@@ -3876,6 +3900,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     var markdownReferenceTaskID: String { viewedTaskID }
     private var taskSavePending = false
     private(set) var taskPreviewCompleting = false
+    private struct OwedTaskCompletion {
+        let host: CoreHost
+        let taskID: String
+        let session: String
+        var saved = false
+    }
+    @ObservationIgnored private var taskCompletionOwed: OwedTaskCompletion?
     private var taskChecklistLoaded = false
     private var taskOriginalChecklist: [CoreObject] = []
     private var taskOriginalAttachments: [CoreObject] = []
@@ -13241,7 +13272,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard selectedSurface != .trash || trashPurgeConfirmation == nil else { return }
         guard !appLock.concealed, !savedSearchWritePresented, !settingsSyncRestartRequired,
               calendarSettingsCloseTask == nil else { return }
-        if processInboxEditorReturn?.pending == true { await resumeProcessInboxTaskEditor() }
+        if processInboxEditorReturn?.pending == true { await finishClosedTask() }
         if reviewProjectTaskEditor != nil { await resumeReviewProjectTaskEditor() }
         if taskStartupSaveReceipt != nil {
             guard !busy else { refreshRequested = true; return }
@@ -41657,6 +41688,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !busy, !retryNeeded, !taskReferenceOpening, !taskAttachmentOpening, !taskPersonCreateOwed, !taskSavePending, taskChecklistWriteKind == nil,
               !taskChecklistReadPending, !taskScheduleUpdating else { return }
         guard !taskDirty else { return }
+        taskCompletionOwed = nil
         Task { await discardCleanTaskSnapshotAndClose() }
     }
 
@@ -41665,6 +41697,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         retireTaskAI()
         guard !busy, !retryNeeded, !taskReferenceOpening, !taskAttachmentOpening, !taskPersonCreateOwed, !taskSavePending, taskChecklistWriteKind == nil,
               !taskChecklistReadPending, !taskScheduleUpdating else { return }
+        taskCompletionOwed = nil
         Task { await discardTaskRecoveryDraft(close: true) }
     }
 
@@ -42107,6 +42140,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private func dismissTask(refreshCaller: Bool = true, resumeProcessing: Bool = true) {
         cancelTaskPromotion()
+        if taskCompletionOwed?.saved != true { taskCompletionOwed = nil }
         var processingReturn = processInboxEditorReturn
         let returningToProcessing = processingReturn.map { processInboxEditorOwned($0)
             && $0.editorTaskID == viewedTaskID && $0.editorSession == taskRecoverySession } == true
@@ -42144,7 +42178,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             taskRecoveryAttachmentsOwned = false
         }
         if returningToProcessing {
-            if resumeProcessing { Task { await resumeProcessInboxTaskEditor() } }
+            if resumeProcessing { Task { await finishClosedTask() } }
         } else if refreshCaller { Task { await refresh() } }
     }
 
@@ -43264,19 +43298,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func completeTaskFromPreview() async {
-        guard taskPreviewCompletionEnabled else { return }
-        let id = viewedTaskID
-        let currentHost = host
+        guard taskPreviewCompletionEnabled, let host else { return }
+        taskCompletionOwed = OwedTaskCompletion(host: host, taskID: viewedTaskID, session: taskRecoverySession)
         taskPreviewCompleting = true
-        defer { taskPreviewCompleting = false }
         await saveTask(previewCompletion: true)
-        guard !taskPresented, !retryNeeded, taskError == nil, host === currentHost, let currentHost else { return }
+        taskPreviewCompleting = false
+        await finishClosedTask()
+    }
+
+    private func completeSavedTask(_ owed: OwedTaskCompletion) async {
         do {
-            let view = try await query("taskView", [try json(["id": id, "offset": 0, "limit": 1])])
-            guard host === currentHost, !taskPresented, view.text("id") == id, !view.text("taskRevision").isEmpty else { return }
-            await saveTaskCompletion(id, taskRevision: view.text("taskRevision"))
-            guard taskActionNotice.text("operation") == "completion", taskActionNotice.text("id") == id else { return }
-            _ = try? await currentHost.call("logLine", argumentsJSON: self.json([
+            let view = try await query("taskView", [try json(["id": owed.taskID, "offset": 0, "limit": 1])])
+            guard host === owed.host, !taskPresented, view.text("id") == owed.taskID, !view.text("taskRevision").isEmpty else { return }
+            await saveTaskCompletion(owed.taskID, taskRevision: view.text("taskRevision"))
+            guard taskActionNotice.text("operation") == "completion", taskActionNotice.text("id") == owed.taskID else { return }
+            _ = try? await owed.host.call("logLine", argumentsJSON: self.json([
                 "Native iOS Preview task completion saved",
                 #"{"releaseCheck":"v1.3.9/preview-mark-done","platform":"ios","outcome":"saved"}"#,
             ]))
@@ -43302,6 +43338,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         guard !cancel || taskEditor.flag("canCancel") else { return }
         guard intent != .skip || taskEditor.flag("canSkipOccurrence") else { return }
+        if !previewCompletion { taskCompletionOwed = nil }
         guard taskDirty || intent != nil || ownedSave else { await discardCleanTaskSnapshotAndClose(); return }
         let id = viewedTaskID
         let session = taskChecklistSession
@@ -46437,7 +46474,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         defer { finishOperation() }
         if processInboxEditorReturn?.pending == true {
             busy = false
-            await resumeProcessInboxTaskEditor()
+            await finishClosedTask()
             return
         }
         if processInboxAfterRequestID != nil { await readProcessInboxAfterCommit(); return }
@@ -51435,8 +51472,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if reviewProjectTaskEditor != nil { Task { await resumeReviewProjectTaskEditor() } }
         if !taskChecklistAppendQueue.waiting.isEmpty { Task { await sendTaskChecklistAppends() } }
         if !inlineChecklistQueues.isEmpty { Task { await sendInlineChecklistItems() } }
-        if processInboxEditorReturn?.pending == true, openTaskYields, !retryNeeded, processInboxReadError == nil {
-            Task { await resumeProcessInboxTaskEditor() }
+        if taskCompletionOwed != nil || (processInboxEditorReturn?.pending == true && openTaskYields && !retryNeeded && processInboxReadError == nil) {
+            Task { await finishClosedTask() }
         }
         if let pending = rowSwipeOwner {
             markRowSwipeRetry(pending); refreshRequested = false; return

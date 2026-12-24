@@ -41622,6 +41622,52 @@ extension FoundationUITests {
         boardTap(app, "process-inbox-close")
     }
 
+    func testProcessInboxDoneInTheEditorFinishesTheTaskAndShowsTheNextOne() throws {
+        let app = try processEditorApp("DONE"); defer { app.terminate() }
+        processEditorCapture(app, ["Guided done first", "Guided done second"])
+        boardTap(app, "inbox-process-primary")
+        let processing = app.descendants(matching: .any).matching(identifier: "process-inbox-title").firstMatch
+        boardEnabled(processing, timeout: 30)
+        let first = processing.value as? String ?? "", next = first == "Guided done first" ? "Guided done second" : "Guided done first"
+        for changed in [first, next] {
+            boardTap(app, "process-inbox-edit")
+            let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
+            boardEnabled(title, timeout: 30)
+            XCTAssertEqual(title.value as? String, changed)
+            if changed == first { replaceTextView(title, with: changed + " edited") }
+            boardTap(app, "task-preview-mark-done")
+            XCTAssertTrue(title.waitForNonExistence(timeout: 30))
+            if changed == first {
+                expectation(for: NSPredicate(format: "value == %@", next), evaluatedWith: processing)
+                waitForExpectations(timeout: 20)
+            } else {
+                XCTAssertTrue(processing.waitForNonExistence(timeout: 20), "No task is left to process")
+            }
+            XCTAssertFalse(app.staticTexts["process-inbox-error"].exists)
+            XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        }
+    }
+
+    func testDoneInTheEditorSurvivesTryAgainAfterALostSave() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        failCommit(app, "draftCommit", count: 3)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: [seedTask("retry-done", "Retry done", status: "next")])),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        app.open(URL(string: "mindwtr-native-dev://open?task=retry-done")!)
+        showTaskForm(app)
+        let title = app.textFields["task-editor-title"]
+        boardEnabled(title, timeout: 30)
+        replaceProjectNotesText(title, with: "Retry done edited")
+        boardTap(app, "task-preview-mark-done")
+        let retry = app.buttons["task-view-retry"]
+        for _ in 0..<3 { boardEnabled(retry, timeout: 30); retry.tap() }
+        XCTAssertTrue(app.buttons["task-completion-undo"].waitForExistence(timeout: 30))
+        XCTAssertFalse(title.exists)
+    }
+
     func testProjectAndContextLinksInTheProcessInboxEditorCloseProcessInboxFirst() throws {
         continueAfterFailure = false
         for (field, link, page) in [("task-editor-destination", "task-field-open-project", "project-back"),
