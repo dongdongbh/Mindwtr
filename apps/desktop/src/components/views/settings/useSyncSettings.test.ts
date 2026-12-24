@@ -26,6 +26,7 @@ import {
     BackupSourceFileError,
     isConnectionAllowed,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
+    useTaskStore,
     type SyncBackend,
 } from '@mindwtr/core';
 import { SyncService } from '../../../lib/sync-service';
@@ -649,6 +650,43 @@ describe('useSyncSettings cloud token validation', () => {
 
         expect(result.current.syncPageProps.syncError).toBe('Sync failed');
         expect(showToast).toHaveBeenCalledWith('Sync failed', 'error');
+    });
+
+    it('names the reason when a self-hosted server refuses the test, the sync or an earlier sync', async () => {
+        languageMocks.t.mockImplementation((key: string) => `localized:${key}`);
+        const refusal = 'Cloud GET failed (403): Forbidden — Token namespace creation is disabled';
+        const text = 'localized:settings.cloudRefusalUnknownToken';
+        const previousSettings = useTaskStore.getState().settings;
+        useTaskStore.setState({ settings: { ...previousSettings, lastSyncError: refusal, lastSyncHistory: [{
+            at: '2026-12-24T09:00:00.000Z', status: 'error', error: refusal, conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0,
+        }] } });
+        vi.spyOn(SyncService, 'testCloudConnection').mockRejectedValueOnce(new Error(refusal));
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: false, error: refusal });
+        const showToast = vi.fn();
+        useUiStore.setState({ showToast } as never);
+        const { result } = setup(vi.fn(), vi.fn().mockResolvedValue(true), true);
+        await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+        await stageBackend(result, 'cloud');
+        act(() => {
+            void result.current.syncPageProps.onCloudProviderChange('selfhosted');
+            result.current.syncPageProps.onCloudUrlChange('https://cloud.example');
+            result.current.syncPageProps.onCloudTokenChange('test-token-1234567890');
+        });
+
+        await act(async () => { await result.current.syncPageProps.onTestCloudConnection(); });
+        expect(result.current.syncPageProps.syncError).toBe(text);
+        expect(showToast).toHaveBeenLastCalledWith(text, 'error');
+
+        await act(async () => { await result.current.syncPageProps.onSaveCloud(); });
+        expect(showToast).toHaveBeenLastCalledWith(`localized:settings.sync.verificationFailed\n${text}`, 'error', 6000);
+
+        vi.mocked(SyncService.performSync).mockResolvedValueOnce({ success: true }).mockResolvedValueOnce({ success: false, error: refusal });
+        await act(async () => { await result.current.syncPageProps.onSaveCloud(); });
+        expect(showToast).toHaveBeenLastCalledWith(`${text} localized:settings.sync.incompleteAfterSwitch`, 'error');
+
+        expect(result.current.syncPageProps.lastSyncError).toBe(text);
+        expect(result.current.syncPageProps.lastSyncHistory.map((entry) => entry.error)).toEqual([text]);
+        useTaskStore.setState({ settings: previousSettings });
     });
 
     it('renders structured backup warnings through the active desktop locale', async () => {

@@ -1746,6 +1746,13 @@ export const daOverrides: Record<string, string> = {
     'settings.syncIssueAccessibility':
         'Synkronisering kræver opmærksomhed. Tryk for at åbne indstillinger for synkroniseringsdetaljer.',
     'settings.syncFailureOffline': 'Tjek din internetforbindelse, og prøv igen.',
+    'settings.cloudRefusalUnknownToken': 'Serveren kender ikke dette adgangstoken og accepterer ikke nye. Kontrollér tokenet i Indstillinger → Synkronisering, eller spørg den, der driver serveren.',
+    'settings.cloudRefusalAccountLimit': 'Serveren har nået sin grænse for antal konti. Kontrollér tokenet i Indstillinger → Synkronisering, eller bed den, der driver serveren, om at hæve grænsen.',
+    'settings.cloudRefusalCaptureToken': 'Dette adgangstoken kan kun tilføje opgaver. Angiv et token med fuld adgang i Indstillinger → Synkronisering.',
+    'settings.cloudRefusalInvalidData': 'Serveren afviste dette bibliotek, fordi et element i det ikke er gyldigt. Opdater Mindwtr på dine enheder og på serveren, og synkroniser igen.',
+    'settings.cloudRefusalStoredData': 'Serveren kan ikke læse sin gemte kopi af dit bibliotek. Dine data på denne enhed er i sikkerhed. Kontrollér serverens log.',
+    'settings.cloudRefusalStorage': 'Serveren kan ikke bruge sit lager lige nu. Dine data på denne enhed er i sikkerhed. Kontrollér disken og datamappen på serveren.',
+    'settings.cloudRefusalTooLarge': 'Dit bibliotek er større, end serveren tillader. Hæv MINDWTR_CLOUD_MAX_DATA_BODY_BYTES på serveren og en eventuel størrelsesgrænse i en proxy foran den.',
     'settings.syncFailureAuth':
         'Gengodkend eller gennemse dine synkroniseringslegitimationsoplysninger i Indstillinger → Synkroniser.',
     'settings.syncFailurePermission':

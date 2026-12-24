@@ -3570,6 +3570,50 @@ fn wrong_sync_server_hint(status: reqwest::StatusCode) -> &'static str {
     }
 }
 
+const CLOUD_REFUSAL_REASONS: [&str; 7] = [
+    "Token namespace creation is disabled",
+    "Token namespace limit reached",
+    "Capture-only token",
+    "Invalid data",
+    "Stored data failed validation",
+    "Failed to read data",
+    "Cloud storage unavailable",
+];
+
+fn cloud_refusal_reason(response_body: &str) -> Option<&'static str> {
+    let response: Value = serde_json::from_str(response_body).ok()?;
+    let error = response.get("error")?.as_str()?;
+    CLOUD_REFUSAL_REASONS
+        .into_iter()
+        .find(|reason| error.starts_with(reason))
+}
+
+fn cloud_error_body(response: reqwest::blocking::Response) -> String {
+    use std::io::Read;
+    let mut body = Vec::new();
+    let _ = response
+        .take(CLOUD_ERROR_BODY_MAX_BYTES as u64 + 1)
+        .read_to_end(&mut body);
+    if body.len() > CLOUD_ERROR_BODY_MAX_BYTES {
+        String::new()
+    } else {
+        String::from_utf8_lossy(&body).into_owned()
+    }
+}
+
+fn cloud_failure_message(method: &str, response: reqwest::blocking::Response) -> String {
+    let status = response.status();
+    let reason = cloud_refusal_reason(&cloud_error_body(response))
+        .map(|reason| format!(" — {reason}"))
+        .unwrap_or_default();
+    format!(
+        "Cloud {method} failed ({}): {}{}{reason}",
+        status.as_u16(),
+        status.canonical_reason().unwrap_or_default(),
+        wrong_sync_server_hint(status)
+    )
+}
+
 fn cloud_data_too_large_message(body_bytes: usize, response_body: &str) -> String {
     let limit_bytes = serde_json::from_str::<Value>(response_body)
         .ok()
@@ -3615,12 +3659,7 @@ fn cloud_get_json_blocking(app: &tauri::AppHandle) -> Result<Value, String> {
         return Ok(Value::Null);
     }
     if !response.status().is_success() {
-        return Err(format!(
-            "Cloud GET failed ({}): {}{}",
-            response.status().as_u16(),
-            response.status().canonical_reason().unwrap_or_default(),
-            wrong_sync_server_hint(response.status())
-        ));
+        return Err(cloud_failure_message("GET", response));
     }
 
     let body = response
@@ -3671,26 +3710,13 @@ fn cloud_put_payload(
         .map_err(|e| format_reqwest_send_error("Cloud request failed", &e))?;
 
     if response.status() == reqwest::StatusCode::PAYLOAD_TOO_LARGE {
-        use std::io::Read;
-        let mut body = Vec::new();
-        let _ = response
-            .take(CLOUD_ERROR_BODY_MAX_BYTES as u64 + 1)
-            .read_to_end(&mut body);
-
-        let body = if body.len() > CLOUD_ERROR_BODY_MAX_BYTES {
-            String::new()
-        } else {
-            String::from_utf8_lossy(&body).into_owned()
-        };
-        return Err(cloud_data_too_large_message(payload_len, &body));
+        return Err(cloud_data_too_large_message(
+            payload_len,
+            &cloud_error_body(response),
+        ));
     }
     if !response.status().is_success() {
-        return Err(format!(
-            "Cloud PUT failed ({}): {}{}",
-            response.status().as_u16(),
-            response.status().canonical_reason().unwrap_or_default(),
-            wrong_sync_server_hint(response.status())
-        ));
+        return Err(cloud_failure_message("PUT", response));
     }
     let mut result = remote_json_write_result_from_headers(response.headers());
     if let Ok(body) = response.text() {
@@ -4007,6 +4033,66 @@ mod tests {
         assert_eq!(
             cloud_data_too_large_message(1234, "<html>nginx</html>"),
             "Cloud PUT failed (413): the sync data (1234 bytes) is larger than the server's limit. Raise MINDWTR_CLOUD_MAX_DATA_BODY_BYTES on the server (and any proxy body limit)."
+        );
+    }
+
+    #[test]
+    fn cloud_refusal_reasons_match_the_shared_fixture() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/__fixtures__/cloud-refusal-reasons.json"
+        ))
+        .expect("fixture");
+        let named: std::collections::BTreeSet<&str> = cases
+            .iter()
+            .filter_map(|case| case["reason"].as_str())
+            .collect();
+        assert_eq!(named, CLOUD_REFUSAL_REASONS.into_iter().collect());
+        for case in &cases {
+            let body = case["body"].as_str().expect("body");
+            assert_eq!(
+                cloud_refusal_reason(body),
+                case["reason"].as_str(),
+                "{body}"
+            );
+        }
+    }
+
+    #[test]
+    fn cloud_put_names_a_known_refusal_and_hides_an_unknown_one() {
+        use std::io::{Read, Write};
+
+        let put_refused_with = |status: &str, body: &str| {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind cloud test server");
+            let url = format!("http://{}/v1/data", listener.local_addr().expect("address"));
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().expect("accept cloud request");
+                let _ = stream.read(&mut [0u8; 4096]);
+                let _ = stream.write_all(response.as_bytes());
+            });
+            let client = cloud_blocking_http_client(None, true).expect("client");
+            let error =
+                cloud_put_payload(&client, &url, "", "{}".to_string()).expect_err("refused");
+            server.join().expect("server thread");
+            error
+        };
+
+        assert_eq!(
+            put_refused_with(
+                "403 Forbidden",
+                r#"{"error":"Token namespace creation is disabled"}"#
+            ),
+            "Cloud PUT failed (403): Forbidden — Token namespace creation is disabled"
+        );
+        assert_eq!(
+            put_refused_with(
+                "500 Internal Server Error",
+                r#"{"error":"https://cloud.private.example refused Bearer s3cr3t"}"#
+            ),
+            "Cloud PUT failed (500): Internal Server Error"
         );
     }
 

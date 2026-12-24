@@ -537,6 +537,14 @@ describe('Layout sync conflict surface', () => {
         expect(settingsButton.getAttribute('title')).toMatch(/^Settings\nSync failed: Network timeout\nLast sync:/);
         expect(settingsButton.getAttribute('title')).not.toContain('Sync failed. Sync failed');
         errorRender.unmount();
+
+        act(() => {
+            useTaskStore.setState((state) => ({
+                ...state,
+                settings: { ...state.settings, lastSyncError: 'Cloud GET failed (403): Forbidden — Capture-only token' },
+            }));
+        });
+        expect(renderLayout().getAllByRole('button', { name: /This access token can only add tasks/ })).not.toHaveLength(0);
     });
 
     it('runs manual sync from the sidebar sync button', async () => {

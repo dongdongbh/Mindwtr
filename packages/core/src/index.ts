@@ -248,6 +248,7 @@ export * from './webdav';
 export * from './webdav-attachment-inventory';
 export * from './webdav-capability-proof';
 export * from './cloud';
+export { getCloudRefusalText } from './cloud-refusal';
 export * from './http-utils';
 export * from './retry-utils';
 export * from './async-queue';

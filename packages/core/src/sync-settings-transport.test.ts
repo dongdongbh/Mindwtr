@@ -177,6 +177,14 @@ describe('sync settings transport', () => {
         expect(syncs).toEqual([]);
     });
 
+    it('names the reason when a self-hosted server refuses the connection test', async () => {
+        const cloudGetJson = async () => { throw new Error('Cloud GET failed (403): Forbidden — Capture-only token'); };
+        const { transport, toasts } = setup([], { cloudGetJson });
+        await transport.load().done;
+        await transport.handleTestConnection('cloud', { cloudProvider: 'selfhosted', cloud: { allowInsecureHttp: false, token: 'throwaway-token-1234567890', url: 'https://cloud.example.com' } });
+        expect(toasts.at(-1)).toMatchObject({ title: 'settings.syncMobile.connectionFailed', message: 'settings.cloudRefusalCaptureToken' });
+    });
+
     it.each(['throw', 'reject'] as const)('preserves probe success when diagnostics %s', async (sink) => {
         const { transport, host, toasts } = setup([]);
         await transport.load().done;
