@@ -397,6 +397,13 @@ export function ProjectsSidebar({
         }, 0);
     }, []);
 
+    const openContextMenu = useCallback((event: React.MouseEvent<HTMLDivElement>, projectId: string) => {
+        event.preventDefault();
+        event.stopPropagation();
+        contextMenuReturnFocusRef.current = projectRowRefs.current.get(projectId) ?? null;
+        setContextMenu({ projectId, x: event.clientX, y: event.clientY });
+    }, []);
+
     const closeContextMenu = useCallback(() => {
         setContextMenu(null);
         const returnFocus = contextMenuReturnFocusRef.current;
@@ -465,6 +472,7 @@ export function ProjectsSidebar({
         if (!contextMenu) return;
         const handlePointer = (event: Event) => {
             if (contextMenuRef.current && contextMenuRef.current.contains(event.target as Node)) return;
+            contextMenuReturnFocusRef.current = null;
             closeContextMenu();
         };
         window.addEventListener('mousedown', handlePointer);
@@ -728,15 +736,7 @@ export function ProjectsSidebar({
                                                     )}
                                                     onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                     onClick={(event) => handleProjectClick(event, project.id)}
-                                                    onContextMenu={(event) => {
-                                                        event.preventDefault();
-                                                        contextMenuReturnFocusRef.current = projectRowRefs.current.get(project.id) ?? null;
-                                                        setContextMenu({
-                                                            projectId: project.id,
-                                                            x: event.clientX,
-                                                            y: event.clientY,
-                                                        });
-                                                    }}
+                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
                                                 >
                                                     <div
                                                         className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-1 focus-visible:ring-offset-background"
@@ -903,14 +903,7 @@ export function ProjectsSidebar({
                                                                     onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                                     onClick={(event) => handleProjectClick(event, project.id)}
                                                                     onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                    onContextMenu={(event) => {
-                                                                        event.preventDefault();
-                                                                        setContextMenu({
-                                                                            projectId: project.id,
-                                                                            x: event.clientX,
-                                                                                y: event.clientY,
-                                                                            });
-                                                                        }}
+                                                                    onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                     >
                                                                         <div className="flex items-center gap-2 px-2 py-2">
                                                                             <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
@@ -1005,14 +998,7 @@ export function ProjectsSidebar({
                                                                             onMouseDown={(event) => handleProjectMouseDown(event, project.id)}
                                                                             onClick={(event) => handleProjectClick(event, project.id)}
                                                                             onKeyDown={(event) => handleProjectKeyDown(event, project.id)}
-                                                                            onContextMenu={(event) => {
-                                                                                event.preventDefault();
-                                                                                setContextMenu({
-                                                                                    projectId: project.id,
-                                                                                    x: event.clientX,
-                                                                                    y: event.clientY,
-                                                                                });
-                                                                            }}
+                                                                            onContextMenu={(event) => openContextMenu(event, project.id)}
                                                                         >
                                                                             <div className="flex items-center gap-2 px-2 py-2">
                                                                                 <div data-project-leading-icon className="relative flex h-8 w-8 flex-none items-center justify-center">
