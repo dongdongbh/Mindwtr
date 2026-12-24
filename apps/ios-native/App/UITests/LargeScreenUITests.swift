@@ -1025,6 +1025,8 @@ extension FoundationUITests {
         XCTAssertTrue(app.keyboards.firstMatch.exists, "No new save attempt closes the keyboard")
         title.typeText(" x")
         XCTAssertTrue((title.value as? String ?? "").contains("x"))
+        let settles = (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("ios-open-task-settle") }
+        XCTAssertEqual(settles.count, 1, "The open task is saved only once for the item")
         app.terminate()
     }
 

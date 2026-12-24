@@ -4052,7 +4052,7 @@ final class FoundationUITests: XCTestCase {
         _ = try XCTUnwrap(box.read()).get()
     }
 
-    private func staleSyncAppLog(_ library: String) -> [String]? {
+    func staleSyncAppLog(_ library: String) -> [String]? {
         #if targetEnvironment(simulator)
         let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
         let relative = "Library/Application Support/NativeUITests/" + library + "/logs/mindwtr.log"
@@ -36405,6 +36405,18 @@ extension FoundationUITests {
         XCTAssertEqual(again["addAttempts"] as? Int, 1, "Leaving with nothing owed adds no alarm")
     }
 
+    func testAChangeAtTheEndOfTheLeaveCheckIsCheckedWhileStillAway() throws {
+        let app = try task586App("IDLE", flags: ["--native-alarm-change-after-leave-check"], tasks: [seedTask("alarm-late", "Alarm late task")])
+        defer { app.terminate() }
+        task586Wait(app) { $0["outcome"] as? String == "retained" && $0["alarmDirty"] as? Bool == false }
+        boardTap(app, "tab-inbox")
+        boardTap(app, "task-status-alarm-late"); boardTap(app, "task-complete")
+        XCUIDevice.shared.press(.home)
+        RunLoop.current.run(until: Date().addingTimeInterval(5))
+        let checks = (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("Native iOS alarms checked after leaving") }
+        XCTAssertEqual(checks.count, 2, "The late change is checked before the app returns, and only once")
+    }
+
     func testTask586HostRetirementRejectsLateHeldCallbackAndDrainsItsSlot() throws {
         let app = try task586App("RETIRE", flags: ["--native-pomodoro-alarm-hold-first-add"]); defer { app.terminate() }
         task586Wait(app) { $0["heldAdd"] as? Bool == true }
@@ -41441,11 +41453,11 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    func testDropboxSyncsInTheBackgroundAfterTheAppIsLeft() throws {
+    private func dropboxBackgroundRun(_ extra: [String] = []) throws -> (app: XCUIApplication, line: String) {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
-        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-background-sync-on-leave"]
-        app.launch(); defer { app.terminate() }
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-background-sync-on-leave"] + extra
+        app.launch()
         task736OpenInbox(app)
         task371OpenSync(app, openFlow: false, backend: "off")
         boardEnabled(app.buttons["sync-option-dropbox"], timeout: 30)
@@ -41468,7 +41480,18 @@ extension FoundationUITests {
             Thread.sleep(forTimeInterval: 1)
             ended = staleSyncAppLog(library)?.last { $0.contains("Native iOS background sync ended") }
         }
-        let line = try XCTUnwrap(ended, "The background run must end with a log line")
+        return (app, try XCTUnwrap(ended, "The background run must end with a log line"))
+    }
+
+    func testABackgroundSyncSaysWhenTheReminderCheckAfterItWasRefused() throws {
+        let (app, line) = try dropboxBackgroundRun(["--native-background-reminder-checks-refused"]); defer { app.terminate() }
+        XCTAssertTrue(line.contains("synced"), line)
+        XCTAssertTrue(line.contains("failed"), "A refused check is not logged as replanned: \(line)")
+        XCTAssertFalse(line.contains("replanned"), line)
+    }
+
+    func testDropboxSyncsInTheBackgroundAfterTheAppIsLeft() throws {
+        let (app, line) = try dropboxBackgroundRun(); defer { app.terminate() }
         for part in ["v1.4.1/ios-dropbox-background-sync", "dropbox", "finished", "synced"] {
             XCTAssertTrue(line.contains(part), "\(part) is missing in \(line)")
         }

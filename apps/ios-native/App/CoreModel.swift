@@ -552,6 +552,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var pomodoroAlarmTestState = ""
     private var pomodoroAlarmTestOutcome = ""
     @ObservationIgnored private var alarmLeaveTestConfirmed = ""
+    @ObservationIgnored private var alarmLeaveTestLateChange = false
+    @ObservationIgnored private var reminderTestChecksRefused = false
     @ObservationIgnored private var pomodoroAlarmTestTimerChecksOnlyAway = false
     private var pomodoroAlarmTestHost: CoreHost?
     #endif
@@ -8821,6 +8823,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if arguments.contains("--native-pomodoro-alarm-fixture") {
                         pomodoroAlarmTestEnabled = true
                         pomodoroAlarmTestTimerChecksOnlyAway = arguments.contains("--native-pomodoro-alarm-timer-checks-only-away")
+                        alarmLeaveTestLateChange = arguments.contains("--native-alarm-change-after-leave-check")
                         try await host!.configureIsolatedPomodoroAlarmFixture(
                             holdFirstAdd: arguments.contains("--native-pomodoro-alarm-hold-first-add"),
                             denied: arguments.contains("--native-pomodoro-alarm-denied"),
@@ -11073,14 +11076,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         reminderLeaveTask = Task { [weak self] in
             guard let self else { return }
             await self.settleReminderLifecycle()
-            if let observed, let token { await self.runAlarmLeaveCheck(observed, token: token) }
+            var checkedAt = self.alarmWakeTickets
+            if let observed, let token { checkedAt = await self.runAlarmLeaveCheck(observed, token: token) }
             self.endReminderDrain(id)
             self.reminderLeaveTask = nil
             if self.reminderSceneActive { self.admitReminderLifecycle() }
+            else if checkedAt != self.alarmWakeTickets { self.checkAlarmsAfterLeaving() }
         }
     }
 
-    private func runAlarmLeaveCheck(_ observed: CoreHost, token: UUID) async {
+    private var alarmWakeTickets: [UInt64] { [reminderWakeTicket, pomodoroAlarmWakeTicket] }
+
+    private func runAlarmLeaveCheck(_ observed: CoreHost, token: UUID) async -> [UInt64] {
         var attempt = 0, pomodoroWaitsForReturn = false, confirmed: Set<String> = []
         while host === observed, completedStartupToken == token, workspaceAdmissionsOpen, ready, !reminderSceneActive,
               !settingsSyncRestartRequired, !appLockRecoveryPending, !Task.isCancelled {
@@ -11101,17 +11108,23 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             guard let delay = AlarmLeaveCheck.retryDelayMs(after: attempt) else { break }
             do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { break }
         }
+        let checkedAt = alarmWakeTickets
         #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
         alarmLeaveTestConfirmed = confirmed.sorted().joined(separator: "+")
         if confirmed.contains("pomodoro") { pomodoroAlarmTestTimerChecksOnlyAway = false }
+        if alarmLeaveTestLateChange, !confirmed.isEmpty { alarmLeaveTestLateChange = false; reminderWakeTicket &+= 1 }
         #endif
-        guard !confirmed.isEmpty, host === observed else { return }
+        guard !confirmed.isEmpty, host === observed else { return checkedAt }
         let alarms = confirmed.count == 2 ? "both" : confirmed.first ?? ""
         _ = try? await observed.call("logLine", argumentsJSON: json(["Native iOS alarms checked after leaving",
             try json(["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": alarms])]))
+        return checkedAt
     }
 
     private func confirmReminderAlarms(_ observed: CoreHost) async throws -> Double? {
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if reminderTestChecksRefused { throw CoreHostRejection(message: "NOT_READY: Alarm check refused") }
+        #endif
         let ticket = reminderWakeTicket
         let deadline = try validateReminderLifecycleReply(try await observed.reconcileReminders())
         if host === observed { reminderConfirmedTicket = ticket }
@@ -12902,10 +12915,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func replanRemindersAfterBackgroundSync(_ owner: ForegroundSyncOwner) async -> Bool {
         guard backgroundSyncCurrent(owner) else { return false }
         await reminderLeaveTask?.value
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        reminderTestChecksRefused = ProcessInfo.processInfo.arguments.contains("--native-background-reminder-checks-refused")
+        #endif
+        reminderWakeTicket &+= 1
         do {
             _ = try await confirmReminderAlarms(owner.host)
             return true
         } catch {
+            checkAlarmsAfterLeaving()
             await reminderLeaveTask?.value
             return !alarmLeaveCheck.reminders
         }
