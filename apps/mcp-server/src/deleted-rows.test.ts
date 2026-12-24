@@ -49,6 +49,7 @@ describe('edits of deleted rows in SQLite mode', () => {
     ['completing a repeating task', 'Task not found', () => service.completeTask('weekly')],
     ['updating a task', 'Task not found', () => service.updateTask({ id: 'weekly', title: 'Changed' })],
     ['replacing the links of a task', 'Task not found', () => service.updateTask({ id: 'weekly', attachments: [{ uri: 'https://example.com' }] })],
+    ['deleting a task again', 'Task not found', () => service.deleteTask('weekly')],
     ['updating a project', 'Project not found', () => service.updateProject({ id: 'project', title: 'Changed' })],
     ['updating a section', 'Section not found', () => service.updateSection({ id: 'section', title: 'Changed' })],
     ['updating an area', 'Area not found', () => service.updateArea({ id: 'area', name: 'Changed' })],

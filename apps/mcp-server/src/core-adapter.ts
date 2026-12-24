@@ -389,7 +389,10 @@ export const createCorePersistenceService = (
     ),
     deleteTask: async (id) => writeTask(
       'delete task',
-      (state) => state.deleteTask(id),
+      async (state) => {
+        requireLive(state._allTasks, id, 'Task');
+        return state.deleteTask(id);
+      },
       () => core.useTaskStore.getState()._allTasks.find((task) => task.id === id),
       `Task not found after delete: ${id}`,
     ),
