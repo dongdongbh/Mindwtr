@@ -170,9 +170,9 @@ private extension ProcessInboxPart {
             .background(palette.input, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
 
-            .disabled(!enabled)
+            .disabled(!model.processInboxTypingEnabled)
             .contentShape(Rectangle())
-            .onTapGesture { if enabled { ui.focus.wrappedValue = field } }
+            .onTapGesture { if model.processInboxTypingEnabled { ui.focus.wrappedValue = field } }
             .accessibilityLabel(label)
     }
 

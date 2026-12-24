@@ -2315,6 +2315,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var refreshTestBusyHold = false
     @ObservationIgnored private var saveTestBusyHold = 0
     @ObservationIgnored private var saveTestRefused = false
+    @ObservationIgnored private var processInboxTestRefusesLongTitles = false
     @ObservationIgnored private var calendarReadTestHoldOnce = false
     @ObservationIgnored private var historyRefreshTestHoldArmed = false
     @ObservationIgnored private var historyRefreshTestHoldOnce = false
@@ -4427,11 +4428,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return ready && mindSweepPresented && selectedSurface == caller
             && mindSweepRequest == nil && (caller != .review || (reviewGuidePresented && reviewKind == "weekly"))
     }
-    var processInboxControlsEnabled: Bool {
+    var processInboxControlsEnabled: Bool { processInboxTypingEnabled && processInboxReadError == nil }
+    var processInboxTypingEnabled: Bool {
         guard let caller = processInboxCaller else { return false }
         return ready && processInboxPresented && selectedSurface == caller && !processInboxView.isEmpty
             && !busy && !retryNeeded && !processInboxTransitioning && processInboxRequest == nil
-            && processInboxAfterRequestID == nil && processInboxReadError == nil
+            && processInboxAfterRequestID == nil && (processInboxReadError == nil || !processInboxPendingEdits.isEmpty)
             && !taskPresented && processInboxEditorReturn == nil
     }
     var processInboxUndoEnabled: Bool {
@@ -8745,6 +8747,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
                     saveTestBusyHold = arguments.contains("--native-save-long-hold") ? 5 : arguments.contains("--native-save-busy-hold") ? 2 : 0
                     saveTestRefused = arguments.contains("--native-save-refused")
+                    processInboxTestRefusesLongTitles = arguments.contains("--native-process-inbox-long-title-refused")
                     calendarReadTestHoldOnce = arguments.contains("--native-calendar-read-hold-once")
                     historyRefreshTestHoldArmed = arguments.contains("--native-history-refresh-hold-once")
                     #endif
@@ -46207,7 +46210,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func setProcessInboxInput(_ field: String, _ value: String) {
-        guard processInboxControlsEnabled, value != processInboxInputs[field] else { return }
+        guard processInboxTypingEnabled, value != processInboxInputs[field] else { return }
         let editable = ["title", "description", "tokenInput", "projectSearch", "assignedTo", "delegateWho", "nextAction"]
         let edit: CoreObject
         if editable.contains(field) {
@@ -46221,12 +46224,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         processInboxCloseRefused = false
 
 
-        if processInboxPendingEdits.last?.text("type") == edit.text("type")
-            && processInboxPendingEdits.last?.text("field") == edit.text("field")
-            && (edit.text("type") != "setExtraAction"
-                || processInboxPendingEdits.last?.number("index") == edit.number("index")) {
-            processInboxPendingEdits[processInboxPendingEdits.count - 1] = edit
-        } else { processInboxPendingEdits.append(edit) }
+        processInboxPendingEdits.removeAll {
+            $0.text("type") == edit.text("type") && $0.text("field") == edit.text("field") && $0.number("index") == edit.number("index")
+        }
+        processInboxPendingEdits.append(edit)
         scheduleProcessInboxEdits()
     }
 
@@ -46251,9 +46252,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     private func drainProcessInboxEdits() async {
-        while !processInboxPendingEdits.isEmpty && processInboxPresented && processInboxRequest == nil {
-            let edit = processInboxPendingEdits.removeFirst()
+        while let edit = processInboxPendingEdits.first, processInboxPresented, processInboxRequest == nil {
             do {
+                if processInboxTestRefusesLongTitles, edit.text("field") == "title", edit.text("value").count > 40 {
+                    throw CoreHostRejection(message: "INVALID_INPUT: The title is too long")
+                }
                 let input = try processInboxStepInput(edit: edit)
                 let next = try await query("inboxStep", [input])
                 guard processInboxPresented, next.text("sessionId") == processInboxSessionID,
@@ -46262,9 +46265,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 processInboxView = next
                 processInboxReadError = nil
+                if let first = processInboxPendingEdits.first, taskDraftValuesEqual(first, edit) { processInboxPendingEdits.removeFirst() }
             } catch {
-
-
                 processInboxReadError = self.userMessage(error)
                 return
             }

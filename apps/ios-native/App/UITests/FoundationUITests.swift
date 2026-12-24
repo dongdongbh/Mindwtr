@@ -41860,6 +41860,25 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close project title", note: "")
     }
 
+    func testRefusedProcessInboxTextCanBeCorrectedAndKeepsWhatWasTypedAfterIt() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        app.launchArguments.append("--native-process-inbox-long-title-refused")
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        let title = processInboxText(app, "process-inbox-title"), notes = processInboxText(app, "process-inbox-notes")
+        let refused = app.buttons["process-inbox-read-retry"]
+        replaceTextView(title, with: "A title that is much longer than the forty letters allowed here")
+        XCTAssertTrue(refused.waitForExistence(timeout: 10))
+        replaceTextView(notes, with: "Typed after the refusal")
+        XCTAssertTrue(refused.exists)
+        XCTAssertFalse(app.buttons["process-inbox-skip"].isEnabled, "Skip cannot save an older title")
+        replaceTextView(title, with: "Short title")
+        XCTAssertTrue(refused.waitForNonExistence(timeout: 10))
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Short title", note: "Typed after the refusal")
+    }
+
     func testClosingProcessInboxFinishesAfterTryAgain() throws {
         let app = processInboxCloseApp(); defer { app.terminate() }
         failCommit(app, "inboxPreparedCommit")
