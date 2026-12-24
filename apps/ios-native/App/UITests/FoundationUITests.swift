@@ -42018,16 +42018,23 @@ extension FoundationUITests {
 
     func testClosingProcessInboxFinishesAfterTryAgain() throws {
         let app = processInboxCloseApp(); defer { app.terminate() }
-        failCommit(app, "inboxPreparedCommit")
+        failCommit(app, "inboxPreparedCommit", count: 2)
         app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
         openProcessInboxWithNote(app, title: "Close original", note: "")
-        let title = processInboxText(app, "process-inbox-title")
+        let title = processInboxText(app, "process-inbox-title"), scroll = app.scrollViews["process-inbox-scroll"]
         replaceTextView(title, with: "Close after retry")
         boardTap(app, "process-inbox-close")
-        let retry = app.buttons["process-inbox-save-retry"]
+        let retry = app.buttons["process-inbox-save-retry"], error = app.staticTexts["process-inbox-error"]
         XCTAssertTrue(retry.waitForExistence(timeout: 20))
         XCTAssertEqual(title.value as? String, "Close after retry")
-        revealPagedElement(app, retry, in: app.scrollViews["process-inbox-scroll"])
+        revealPagedElement(app, retry, in: scroll)
+        retry.tap()
+        boardEnabled(retry, timeout: 20)
+        XCTAssertEqual(title.value as? String, "Close after retry")
+        revealPagedElement(app, error, in: scroll); revealPagedElement(app, retry, in: scroll)
+        XCTAssertTrue(error.exists && !error.label.isEmpty, "While the save waits, its message stays on the screen")
+        XCTAssertTrue(retry.isHittable, "Try again can be tapped again after it failed")
+        let shown = XCTAttachment(screenshot: app.screenshot()); shown.name = "Process Inbox save waits"; shown.lifetime = .keepAlways; add(shown)
         retry.tap()
         XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20), "Try again saves the text and finishes the close")
         openProcessInboxWithNote(app, title: "Close after retry", note: "")
