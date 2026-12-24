@@ -103,6 +103,12 @@ private fun typedField(input: JSONObject): String? = input.optJSONObject("edit")
 }
 
 
+internal fun List<JSONObject>.withEdit(input: JSONObject, inFlight: JSONObject?): List<JSONObject> {
+    val replaces = lastOrNull()?.let { it !== inFlight && typedField(it) != null && typedField(it) == typedField(input) } == true
+    return (if (replaces) dropLast(1) else this) + input
+}
+
+
 internal fun cannotResumeInbox(message: String?): Boolean = listOf("STALE_REVISION", "INVALID_INPUT").any { message?.startsWith(it) == true }
 
 

@@ -2552,7 +2552,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun editStep(input: JSONObject) {
         val current = processing ?: return
-        keepProcessing(current.copy(edits = current.edits + input, leaveRefused = false), persist = false)
+        keepProcessing(current.copy(edits = current.edits.withEdit(input, stepInFlight), leaveRefused = false), persist = false)
         pumpStep()
     }
 
