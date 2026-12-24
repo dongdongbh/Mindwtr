@@ -66,7 +66,7 @@ function collectCodeSlugs({ file, source, formatterSources = [] }) {
 
 
   if (file.endsWith(".kt")) {
-    for (const message of source.matchAll(/(?:\bLog\.(?:i|w)\([^,()]+,|\.logLine\()\s*"((?:\\[\s\S]|[^"\\])*)"/g)) {
+    for (const message of source.matchAll(/(?:\bLog\.(?:i|w)\([^,()]+,|\blogLine\()\s*"((?:\\[\s\S]|[^"\\])*)"/g)) {
       for (const match of message[1].matchAll(/\breleaseCheck=([\w./-]+)/g)) {
         sites.push({ file, slug: match[1] });
       }
@@ -283,6 +283,12 @@ describe("release diagnostics ledger", () => {
     expect(findUnemittedSlugs([slug], [{
       ...sources[0], source: sources[0].source + "logInfo('accepted', { releaseCheck: CHECK });",
     }].flatMap(collectCodeSlugs))).toEqual([]);
+  });
+
+  it("finds a Kotlin logLine call without a receiver", () => {
+    const file = "apps/android-native/android/app/src/main/java/Example.kt";
+    expect(collectCodeSlugs({ file, source: `logLine("Shown releaseCheck=v1.4.1/own-class-call", "code" to it)` }))
+      .toEqual([{ file, slug: "v1.4.1/own-class-call" }]);
   });
 
   it("tells the author that a Kotlin slug passed through a callback must move into a literal logLine string", () => {
