@@ -49,6 +49,12 @@ class ErrorMessageTest {
         assertShown(german, "unknown", "")
     }
 
+    @Test fun aReasonThatSpeaksToTheProgrammerStaysOut() {
+        loadGerman()
+        assertShown(german, "INVALID_INPUT", "INVALID_INPUT: A request UUID, a task, its ticks and its new items are required")
+        assertShown("Aufgabe nicht gefunden", null, "INVALID_INPUT: Aufgabe nicht gefunden")
+    }
+
     @Test fun anErrorBeforeTheLabelsLoadShowsEnglishAndNeverAKey() {
         load("")
         assertShown("Couldn't complete this action. Try again. (disk full)", "SAVE_FAILED", "SAVE_FAILED: disk full")
