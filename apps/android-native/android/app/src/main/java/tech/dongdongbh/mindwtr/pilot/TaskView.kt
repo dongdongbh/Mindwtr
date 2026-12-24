@@ -8,7 +8,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -584,7 +583,7 @@ fun ChecklistField(model: InboxViewModel, editor: TaskEditor, locked: Boolean, d
                                 .clickable(enabled = structuralEnabled) { actionRow = row.identity }, contentAlignment = Alignment.Center) {
                                 Icon(SettingsIonicons.ReorderTwo, null, tint = c.secondaryText, modifier = Modifier.size(22.dp))
                             }
-                            DropdownMenu(expanded = actionRow == row.identity, onDismissRequest = { actionRow = null }) {
+                            AnchoredMenu(expanded = actionRow == row.identity, onDismissRequest = { actionRow = null }) {
                                 fun move(to: Int) {
                                     actionRow = null; focusManager.clearFocus(); session.expectMove(index, to)
                                     editChecklist(JSONObject().put("kind", "move").put("from", index).put("to", to))

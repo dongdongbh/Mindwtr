@@ -40,7 +40,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -777,7 +776,7 @@ private fun ManageAreas(model: InboxViewModel, page: SettingsPage) = with(model.
                 Icon(Lucide.ArrowUpDown, null, tint = c.tint, modifier = Modifier.size(16.dp))
                 Text(t("sort.label"), style = rnText(14, 600), color = c.tint, modifier = Modifier.padding(start = 6.dp))
             }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+            AnchoredMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
                 for ((kind, key) in AREA_SORTS) {
                     DropdownMenuItem(text = { Text(t(key), style = rnText(14, 400), color = c.text) }, modifier = Modifier.testTag("manage-area-$kind"),
                         onClick = { open = false; settings.orderAreas(JSONObject().put("kind", kind)) })
@@ -801,7 +800,7 @@ private fun ManageAreas(model: InboxViewModel, page: SettingsPage) = with(model.
                 var open by remember(id) { mutableStateOf(false) }
                 Box {
                     RowButton(Ionicons.EllipsisHorizontal, "${t("common.more")}: $name", c.secondaryText, idle, "manage-area-more-$id") { open = true }
-                    DropdownMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                    AnchoredMenu(expanded = open, onDismissRequest = { open = false }, containerColor = c.cardBg, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
                         up?.let { intent ->
                             DropdownMenuItem(text = { Text(t("projects.moveUp"), style = rnText(14, 400), color = c.text) }, modifier = Modifier.testTag("manage-area-up-$id"),
                                 onClick = { open = false; settings.orderAreas(intent) })

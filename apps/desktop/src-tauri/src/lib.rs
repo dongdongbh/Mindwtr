@@ -902,6 +902,7 @@ unsafe extern "C" {
 struct LinuxDistroInfo {
     id: Option<String>,
     id_like: Vec<String>,
+    arch: String,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]

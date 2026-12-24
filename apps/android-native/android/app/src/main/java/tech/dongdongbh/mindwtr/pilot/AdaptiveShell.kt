@@ -88,7 +88,7 @@ internal fun Modifier.within(frame: WindowFrame, window: AdaptiveWindow): Modifi
 private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFrame, toasts: Boolean, content: @Composable BoxScope.() -> Unit) {
     val open = remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalAcrossFold provides window.acrossFold(frame), LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open,
-        LocalCrossedFold provides window.crossedFold, LocalPaneToasts provides toasts) {
+        LocalCrossedWindow provides window.takeIf { it.crossedFold != null }, LocalPaneToasts provides toasts) {
         Box(Modifier.zIndex(if (open.intValue > 0) 1f else 0f).then(if (window.framed) Modifier.within(frame, window) else Modifier.fillMaxSize()), content = content)
     }
 }
@@ -128,7 +128,7 @@ fun AdaptiveShell(model: InboxViewModel, window: AdaptiveWindow, panes: PaneFram
             Pane(window, frame, frame, paneToasts) {
                 if (open != null) {
                     key(open.id) { KeepsFieldFocus { TaskEditorScreen(model, open) } }
-                    if (!beside || searching != null) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
+                    if (!beside) ToastCard(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = 16.dp))
                 } else TaskPlaceholder()
                 if (panes.content != null && !window.folded) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().width(1.dp).background(c.border))
             }

@@ -118,6 +118,12 @@ jobs:
           if (( ${#rpms[@]} > 0 )); then mv -- "${rpms[@]}" "build_repo/rpm${REPO_DIR_SUFFIX}/"; fi
           gpg --armor --export > build_repo/mindwtr.gpg.key
 
+      - name: Set up QEMU for arm64 package rebuilds
+        if: contains(env.RELEASE_TAG, '-')
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
+        with:
+          platforms: arm64
+
       - name: Normalize prerelease package versions
         run: |
           set -euo pipefail
@@ -148,33 +154,41 @@ jobs:
             rm -rf "$workdir"
             echo "Stamped $(basename "$deb") as Version ${PKG_VERSION}"
           done
-          if (( ${#rpms[@]} > 0 )); then
+          for rpmfile in "${rpms[@]}"; do
+            rpm_arch="${rpmfile%.rpm}"
+            rpm_arch="${rpm_arch##*.}"
+            case "$rpm_arch" in
+              x86_64) container_platform="linux/amd64" ;;
+              aarch64) container_platform="linux/arm64" ;;
+              *)
+                echo "::error::No rebuild container for $(basename "$rpmfile") (architecture ${rpm_arch})." >&2
+                exit 1
+                ;;
+            esac
             docker run --rm \
+              --platform "$container_platform" \
               -e "PKG_VERSION=${PKG_VERSION}" \
+              -e "RPM_FILE=/work/${rpmfile}" \
               -v "$PWD:/work" \
               -w /work \
               fedora@sha256:99e203b80b1c3d8f7e161ec10a68fd02b081ef83a3963553e513c82846b97814 \
               bash -lc '
                 set -euo pipefail
                 dnf -q install -y rpmrebuild >/dev/null
-                shopt -s nullglob
-                rpms=( /work/build_repo/rpm*/*.rpm )
-                for rpmfile in "${rpms[@]}"; do
-                  outdir="$(mktemp -d)"
-                  rpmrebuild --notest-install --directory="$outdir" \
-                    --change-spec-preamble="sed -e '\''s/^Version:.*/Version: ${PKG_VERSION}/'\''" \
-                    -p "$rpmfile"
-                  rebuilt="$(find "$outdir" -name "*.rpm" -type f | head -n 1)"
-                  if [ -z "$rebuilt" ]; then
-                    echo "rpmrebuild produced no package for $rpmfile" >&2
-                    exit 1
-                  fi
-                  mv "$rebuilt" "$rpmfile"
-                  rm -rf "$outdir"
-                  echo "Stamped $(basename "$rpmfile") as Version ${PKG_VERSION}"
-                done
+                outdir="$(mktemp -d)"
+                rpmrebuild --notest-install --directory="$outdir" \
+                  --change-spec-preamble="sed -e '\''s/^Version:.*/Version: ${PKG_VERSION}/'\''" \
+                  -p "$RPM_FILE"
+                rebuilt="$(find "$outdir" -name "*.rpm" -type f | head -n 1)"
+                if [ -z "$rebuilt" ]; then
+                  echo "rpmrebuild produced no package for $RPM_FILE" >&2
+                  exit 1
+                fi
+                mv "$rebuilt" "$RPM_FILE"
+                rm -rf "$outdir"
+                echo "Stamped $(basename "$RPM_FILE") as Version ${PKG_VERSION}"
               '
-          fi
+          done
 
       - name: Build DEB Repo
         working-directory: build_repo/deb${{ env.REPO_DIR_SUFFIX }}

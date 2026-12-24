@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -448,16 +449,20 @@ private fun DetailsPane(model: InboxViewModel, view: JSONObject, details: JSONOb
     val text = view.getJSONObject("text")
     val shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     var roomBelow by remember { mutableIntStateOf(0) }
+    var area by remember { mutableStateOf(Rect.Zero) }
     val underKeyboard = with(density) { (WindowInsets.ime.getBottom(density) - roomBelow).coerceAtLeast(0).toDp() }
-    Box(Modifier.fillMaxSize().onPlaced { roomBelow = it.findRootCoordinates().size.height - it.boundsInRoot().bottom.roundToInt() }.padding(bottom = underKeyboard)) {
+    val half = LocalCrossedWindow.current?.let { dayPanelHalf(area.top / density.density, area.bottom / density.density, underKeyboard > 0.dp, it.foregroundFrame, it.navigationActionFrame) }
+    val tallest = half?.let { (top, bottom) -> ((bottom - top) / screen).coerceIn(0f, 0.9f) } ?: 0.9f
+    val lift = half?.let { (_, bottom) -> (area.bottom / density.density - bottom).coerceAtLeast(0f).dp } ?: underKeyboard
+    Box(Modifier.fillMaxSize().onPlaced { area = it.boundsInRoot(); roomBelow = it.findRootCoordinates().size.height - area.bottom.roundToInt() }.padding(bottom = lift)) {
 
-        Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * snap).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
+        Column(Modifier.align(Alignment.BottomCenter).then(if (LocalPaneFrame.current != null) Modifier.widthIn(max = DIALOG_MAX_WIDTH.dp) else Modifier).fillMaxWidth().height((screen * minOf(snap, tallest)).dp).clip(shape).background(c.cardBg).edge(c.border, top = true)
             .pointerInput(Unit) { detectTapGestures { } }) {
             val handle = "${text.getString("detailsHandle")}. ${text.getString("detailsHandleHint")}"
-            Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { delta -> snap = (snap - with(density) { delta.toDp().value } / screen).coerceIn(0f, 0.9f) },
+            Box(Modifier.fillMaxWidth().draggable(rememberDraggableState { delta -> snap = (minOf(snap, tallest) - with(density) { delta.toDp().value } / screen).coerceIn(0f, tallest) },
                 Orientation.Vertical, onDragStopped = { velocity ->
                     if (snap <= 0.2f || velocity > with(density) { 900.dp.toPx() }) calendar.go(details.getJSONObject("close"))
-                    else snap = listOf(collapsed, 0.58f, 0.9f).nearestTo(snap)
+                    else snap = listOf(collapsed, 0.58f, 0.9f).map { minOf(it, tallest) }.nearestTo(snap)
                 }).semantics { contentDescription = handle }.padding(top = 10.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(42.dp, 4.dp).clip(CircleShape).background(c.border))
             }

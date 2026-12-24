@@ -31,3 +31,19 @@ test("beta repository package versions preserve the prerelease tilde", () => {
   expect(normalizeStep.run).toContain("dnf -q install -y rpmrebuild");
   expect(normalizeStep.run).not.toContain("apt-get install -y rpm rpmrebuild");
 });
+
+test("each prerelease rpm is rebuilt in a container of its own architecture", () => {
+  const steps = parse(readFileSync(".github/workflows/publish-repo.yml", "utf8")).jobs["build-repo"].steps;
+  const qemuIndex = steps.findIndex((step) => step.name === "Set up QEMU for arm64 package rebuilds");
+  const normalizeIndex = steps.findIndex((step) => step.name === "Normalize prerelease package versions");
+  expect(qemuIndex).toBeGreaterThanOrEqual(0);
+  expect(normalizeIndex).toBeGreaterThan(qemuIndex);
+  expect(steps[qemuIndex].uses).toMatch(/^docker\/setup-qemu-action@[0-9a-f]{40}$/);
+  expect(steps[qemuIndex].with.platforms).toBe("arm64");
+
+  const run = steps[normalizeIndex].run;
+  expect(run).toContain('x86_64) container_platform="linux/amd64" ;;');
+  expect(run).toContain('aarch64) container_platform="linux/arm64" ;;');
+  expect(run).toContain('--platform "$container_platform"');
+  expect(run).toContain('-p "$RPM_FILE"');
+});

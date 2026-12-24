@@ -125,6 +125,15 @@ fun foldShift(top: Float, height: Float, fold: FoldFeature): Float {
     return if (top + height > highestBottom && top < fold.bottom + ADAPTIVE_HINGE_ACTION_GAP) highestBottom - height - top else 0f
 }
 
+fun menuTop(anchorTop: Float, anchorBottom: Float, height: Float, above: WindowFrame, below: WindowFrame): Float {
+    fun fits(top: Float) = listOf(above, below).any { top >= it.y && top + height <= it.y + it.height }
+    val half = if ((anchorTop + anchorBottom) / 2 < below.y) above else below
+    return listOf(anchorBottom, anchorTop - height).firstOrNull(::fits) ?: anchorBottom.coerceIn(half.y, max(half.y, half.y + half.height - height))
+}
+
+fun dayPanelHalf(areaTop: Float, areaBottom: Float, keyboardUp: Boolean, above: WindowFrame, below: WindowFrame): Pair<Float, Float> =
+    if (keyboardUp) max(areaTop, above.y) to above.y + above.height else below.y to min(areaBottom, below.y + below.height)
+
 data class MoreSheetFrame(val bottom: Float, val left: Float, val maxHeight: Float, val width: Float, val top: Float? = null)
 
 
@@ -285,7 +294,7 @@ val LocalPaneFrame = compositionLocalOf<WindowFrame?> { null }
 
 val LocalAcrossFold = compositionLocalOf { WindowEdges() }
 
-val LocalCrossedFold = compositionLocalOf<FoldFeature?> { null }
+val LocalCrossedWindow = compositionLocalOf<AdaptiveWindow?> { null }
 
 val LocalPaneToasts = compositionLocalOf { true }
 

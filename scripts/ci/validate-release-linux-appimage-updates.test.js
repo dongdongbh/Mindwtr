@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
@@ -59,8 +59,8 @@ test("stable tags resolve the gh-releases-zsync update information and the final
 test("the update information pattern follows the runner architecture", () => {
   expect(resolveUpdateInformation({ tagInput: "v1.4.1", ref: "", arch: "arm64" })).toEqual({
     version: "1.4.1",
-    appimage_name: "Mindwtr-1.4.1-aarch64.AppImage",
-    update_information: "gh-releases-zsync|dongdongbh|Mindwtr|latest|Mindwtr-*-aarch64.AppImage.zsync",
+    appimage_name: "Mindwtr-arm64-1.4.1.AppImage",
+    update_information: "gh-releases-zsync|dongdongbh|Mindwtr|latest|Mindwtr-arm64-*.AppImage.zsync",
   });
 });
 
@@ -135,7 +135,7 @@ test("the collected stable release carries the AppImage and its zsync file under
     RELEASE_APPIMAGE_NAME: "${{ steps.appimage_update.outputs.appimage_name }}",
   });
   expect(collect.run).toContain(
-    'cp "${APPIMAGE_PATH}.zsync" "release-artifacts/Mindwtr-${VERSION}-${ARCH}.AppImage.zsync"',
+    'cp "${APPIMAGE_PATH}.zsync" "release-artifacts/${APPIMAGE_ASSET}.zsync"',
   );
   expect(collect.run).toContain('"release-artifacts/$RELEASE_APPIMAGE_NAME" "release-artifacts/$RELEASE_APPIMAGE_NAME.zsync"');
   expect(collect.run).toContain('if [ ! -s "$STABLE_APPIMAGE_ASSET" ]; then');
@@ -150,4 +150,103 @@ test("AppImage lookups match only files ending in .AppImage, never the zsync fil
     expect(text).toContain('has_match "*.AppImage"');
     expect(text).not.toMatch(/\*\.AppImage\*/);
   }
+});
+
+test("each Linux architecture builds on its own native runner and uploads its own artifact, and only x86_64 builds the snap", () => {
+  const job = parse(workflowText).jobs.linux;
+  expect(job.strategy["fail-fast"]).toBe(false);
+  expect(job.strategy.matrix.include).toEqual([
+    { runner: "ubuntu-22.04", arch: "x86_64" },
+    { runner: "ubuntu-22.04-arm", arch: "aarch64" },
+  ]);
+  expect(job["runs-on"]).toBe("${{ matrix.runner }}");
+  expect(stepNamed("Upload Linux artifacts").with.name).toBe("release-linux-${{ matrix.arch }}");
+  expect(stepNamed("Build Snap").if).toBe("matrix.arch == 'x86_64'");
+  for (const step of steps.filter((candidate) => /snap/i.test(candidate.name) && candidate.name !== "Build Snap")) {
+    expect(step.if).toContain("steps.snap_build.outcome");
+  }
+});
+
+const baseVersion = JSON.parse(readFileSync("apps/desktop/src-tauri/tauri.conf.json", "utf8")).version;
+
+const collectLinuxAssets = ({ tag, arch }) => {
+  const dir = mkdtempSync(join(tmpdir(), "linux-assets-"));
+  try {
+    const binDir = join(dir, "bin");
+    mkdirSync(binDir);
+    writeFileSync(join(binDir, "uname"), `#!/bin/sh\necho ${arch}\n`);
+    chmodSync(join(binDir, "uname"), 0o755);
+    mkdirSync(join(dir, "apps/desktop/src-tauri"), { recursive: true });
+    writeFileSync(
+      join(dir, "apps/desktop/src-tauri/tauri.conf.json"),
+      readFileSync("apps/desktop/src-tauri/tauri.conf.json"),
+    );
+    const bundle = join(dir, "apps/desktop/src-tauri/target/release/bundle");
+    const tauriArch = { x86_64: { appimage: "amd64", deb: "amd64" }, aarch64: { appimage: "aarch64", deb: "arm64" } }[arch];
+    const appImage = join(bundle, "appimage", `Mindwtr_${baseVersion}_${tauriArch.appimage}.AppImage`);
+    const bundled = [
+      appImage,
+      `${appImage}.zsync`,
+      join(bundle, "deb", `Mindwtr_${baseVersion}_${tauriArch.deb}.deb`),
+      join(bundle, "rpm", `Mindwtr-${baseVersion}-1.${arch}.rpm`),
+    ];
+    for (const file of bundled) {
+      mkdirSync(join(file, ".."), { recursive: true });
+      writeFileSync(file, "x");
+    }
+    const resolved = resolveUpdateInformation({ tagInput: tag, ref: "", arch });
+    execFileSync(
+      "bash",
+      ["-c", stepNamed("Collect Linux artifacts").run.replaceAll("${{ inputs.tag || github.event.inputs.tag }}", tag)],
+      {
+        cwd: dir,
+        env: { PATH: `${binDir}:${process.env.PATH}`, GITHUB_REF: "", RELEASE_APPIMAGE_NAME: resolved.appimage_name ?? "" },
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    return readdirSync(join(dir, "release-artifacts"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("a 1.4.0 client's first AppImage and rpm match in a release listing is still the x86_64 file", () => {
+  for (const tag of [`v${baseVersion}`, `v${baseVersion}-rc.1`]) {
+    const version = tag.slice(1);
+    const x86 = collectLinuxAssets({ tag, arch: "x86_64" });
+    const arm = collectLinuxAssets({ tag, arch: "aarch64" });
+    expect(arm).toContain(`Mindwtr-arm64-${version}.AppImage`);
+    expect(arm).toContain(`mindwtr-arm64-${version}-1.aarch64.rpm`);
+    expect(arm).toContain(`mindwtr_${version}_arm64.deb`);
+    expect(x86).toContain(`Mindwtr-${version}-x86_64.AppImage`);
+
+    const listing = [
+      ...x86,
+      ...arm,
+      `mindwtr-${version}-foss.apk`,
+      `mindwtr-${version}.apk`,
+      `mindwtr_${version}_aarch64.dmg`,
+      `mindwtr_${version}_x64-setup.exe`,
+      "SHA256SUMS",
+    ].sort((a, b) => {
+      const left = a.toLowerCase();
+      const right = b.toLowerCase();
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+    expect(listing.find((name) => /\.AppImage$/i.test(name))).toBe(`Mindwtr-${version}-x86_64.AppImage`);
+    expect(listing.find((name) => /\.rpm$/i.test(name))).toBe(`mindwtr-${version}-1.x86_64.rpm`);
+    expect(listing.find((name) => /\.deb$/i.test(name))).toBe(`mindwtr_${version}_amd64.deb`);
+  }
+});
+
+test("the arm64 and x86_64 AppImage update patterns never match each other's zsync file", () => {
+  const x86 = resolveUpdateInformation({ tagInput: "v1.4.1", ref: "", arch: "x86_64" });
+  const arm = resolveUpdateInformation({ tagInput: "v1.4.1", ref: "", arch: "aarch64" });
+  const globToRegExp = (glob) => new RegExp(`^${glob.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`);
+  const x86Pattern = globToRegExp(x86.update_information.split("|").at(-1));
+  const armPattern = globToRegExp(arm.update_information.split("|").at(-1));
+  expect(x86Pattern.test(`${x86.appimage_name}.zsync`)).toBe(true);
+  expect(armPattern.test(`${arm.appimage_name}.zsync`)).toBe(true);
+  expect(x86Pattern.test(`${arm.appimage_name}.zsync`)).toBe(false);
+  expect(armPattern.test(`${x86.appimage_name}.zsync`)).toBe(false);
 });

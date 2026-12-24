@@ -78,6 +78,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS unlocked screen read before startup sync", ["releaseCheck": "v1.4.1/ios-unlock-read-before-sync", "outcome": "read"]),
             ("Native iOS Reminders import waited for sync", ["releaseCheck": "v1.4.1/ios-reminders-import-after-sync"]),
             ("Native iOS open task settled", ["releaseCheck": "v1.4.1/ios-open-task-settle", "outcome": "saved"]),
+            ("Native iOS calendar push waited for sync", ["releaseCheck": "v1.4.1/ios-calendar-push-after-sync"]),
             ("Native iOS tap during sync", ["releaseCheck": "v1.4.1/ios-tap-during-sync", "outcome": "shown"]),
             ("Native iOS sync released the app on return", ["releaseCheck": "v1.4.1/ios-return-releases-sync-busy", "operation": "syncLeave"]),
             ("Native iOS backup result shown", ["releaseCheck": "v1.3.10/ios-backup-result-model", "operation": "synthetic-operation", "outcome": "shown"]),

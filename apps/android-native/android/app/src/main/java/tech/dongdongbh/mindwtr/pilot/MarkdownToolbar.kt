@@ -283,10 +283,12 @@ internal fun MarkdownReferenceList(assist: MarkdownAssist, field: TextFieldValue
     val frame = android.graphics.Rect().also { view.getWindowVisibleDisplayFrame(it) }
     val windowTop = IntArray(2).also { view.rootView.getLocationOnScreen(it) }[1]
     val gap = with(density) { 8.dp.roundToPx() }
-    val (lineTop, lineBottom) = assist.lineInWindow(field.selection.start) ?: (frame.top - windowTop to frame.top - windowTop)
+    val foldTop = LocalCrossedWindow.current?.foregroundFrame?.let { ((it.y + it.height) * density.density).roundToInt() } ?: Int.MAX_VALUE
+    val (typedTop, lineBottom) = assist.lineInWindow(field.selection.start) ?: (frame.top - windowTop to frame.top - windowTop)
+    val bottom = minOf(frame.bottom - windowTop - gap, foldTop)
+    val lineTop = minOf(typedTop, bottom + gap)
     val wanted = with(density) { minOf(320.dp, 20.dp + 60.dp * shown.items.size).roundToPx() }
-    val card = referenceCard(lineTop, lineBottom, frame.top - windowTop + gap, frame.bottom - windowTop - gap, gap, wanted)
-    val bottom = frame.bottom - windowTop - gap
+    val card = referenceCard(lineTop, lineBottom, frame.top - windowTop + gap, bottom, gap, wanted)
     val position = remember(card, lineTop, bottom, gap) {
         object : PopupPositionProvider {
             override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) =
