@@ -2879,7 +2879,11 @@ public final class CoreHost: @unchecked Sendable {
     }
 
     private func stopSyncForAttachmentDraft() async throws {
+        let limit = ProcessInfo.processInfo.systemUptime + 5
         while try await performOnce(reminderOwned: true, appleRemindersOwned: true, { $0.stopSyncForAttachmentDraft() }) {
+            guard ProcessInfo.processInfo.systemUptime < limit else {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (attachment-wait)")
+            }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
     }

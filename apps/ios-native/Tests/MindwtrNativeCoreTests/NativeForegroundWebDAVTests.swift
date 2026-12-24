@@ -1082,7 +1082,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         let finished: ForegroundFlag, operation: Task<String, Error>, statusBefore: String?
     }
 
-    private func alarmsDuringASync(slowing method: String? = nil, configure: ((HostIOFaults) -> Void)? = nil,
+    private func alarmsDuringASync(request: (CoreHost) async throws -> (command: String, json: String) = { _ in ("syncStored", "{}") }, slowing method: String? = nil, bundle selected: URL? = nil, configure: ((HostIOFaults) -> Void)? = nil,
                                    beforeSync: (CoreHost) async throws -> Void = { _ in }) async throws -> AlarmSync {
         try await seed()
         let setup = core()
@@ -1095,15 +1095,16 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         faults.reminderPort = reminders; faults.pomodoroAlarmPort = pomodoro
         faults.notificationPermissionRead = { try await reminders.permission() }
         configure?(faults)
-        let host = core(faults: faults, selectedBundle: try method.map(slowHostMethodBundle))
+        let host = core(faults: faults, selectedBundle: try selected ?? method.map(slowHostMethodBundle))
         _ = try await host.start()
         try await beforeSync(host)
+        let request = try await request(host)
         let statusBefore = try manifestObject()["@mindwtr_local_sync_status_v1"] as? String
         let gate = remote.holdNextRequest(), finished = ForegroundFlag()
         addTeardownBlock { gate.release.signal(); await reminders.releaseAdd(); await host.close() }
         let operation = Task {
             defer { finished.set() }
-            return try await host.foregroundSync(command: "syncStored", requestJSON: "{}")
+            return try await host.foregroundSync(command: request.command, requestJSON: request.json)
         }
         XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The stored cycle must reach the network")
         return AlarmSync(host: host, reminders: reminders, pomodoro: pomodoro, gate: gate, finished: finished,
@@ -1128,6 +1129,19 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         timer["isRunning"] = true; session["timerState"] = timer
         session["phaseEndsAt"] = deadline.string(from: Date().addingTimeInterval(1200)); state["session"] = session
         _ = try rows("UPDATE native_pomodoro_session SET state_json=?", [json(state)])
+    }
+
+    private func attachmentDraftOfTheDueTask() throws -> EditorDraftSnapshot {
+        let sql = try SQLiteBridge(url: database); defer { sql.close() }
+        let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(sql.execute("SELECT id FROM tasks WHERE title='Due soon'", parametersJSON: "[]").utf8)) as? [[String: Any]])
+        let dueTaskID = try XCTUnwrap(rows.first?["id"] as? String)
+        let raw: [String: Any] = ["title": "", "note": "", "location": "", "estimate": "", "estimateResolved": "", "timeSpent": "", "timeSpentResolved": "",
+            "tokens": [:], "tokenCanonical": [:], "tokenResolved": [:], "tokenEdited": [], "checklistInputs": [:], "checklistAppend": "",
+            "relativeAmount": "", "relativeUnit": "", "relativeOwned": false, "relativeCommitRequested": false,
+            "recurrenceInputs": [:], "recurrenceOwned": [], "recurrenceCommitRequested": []]
+        let payload = try json(["version": 2, "taskID": dueTaskID, "tab": "task", "touchedBase": [:], "edited": [:], "raw": raw,
+            "scheduleEdits": [], "scheduleFailedID": NSNull(), "attachmentsOwned": true, "attachmentsBase": [], "attachments": [], "linkSheet": [:]] as [String: Any])
+        return EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: dueTaskID, generation: 1, payloadJSON: payload)
     }
 
     private func assertSyncSaved(_ sync: AlarmSync, _ message: String) async throws {
@@ -1205,17 +1219,83 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         await sync.host.close()
     }
 
+    func testASlowPomodoroAlarmStartDuringASyncDoesNotBlockTheNextCheck() async throws {
+        let source = try String(contentsOf: bundle, encoding: .utf8), read = "async readRowBaseline(){if(this.pomodoroBusy)"
+        XCTAssertEqual(source.components(separatedBy: read).count, 2, "The saved-row read of the Pomodoro adapter must be in the bundle once")
+        let slow = source.replacingOccurrences(of: read, with: """
+        async readRowBaseline(){if(globalThis.__slowBaseline){globalThis.__slowBaseline=false;await new Promise(done=>setTimeout(done,1000))}if(this.pomodoroBusy)
+        """) + """
+        ;(() => {
+            const begin = MindwtrHost.iosPomodoroAlarmBegin;
+            let first = true;
+            MindwtrHost.iosPomodoroAlarmBegin = function (...args) {
+                if (first) { first = false; globalThis.__slowBaseline = true; }
+                return begin.apply(MindwtrHost, args);
+            };
+        })();
+        """
+        let selected = root.appendingPathComponent("slow-baseline.js")
+        try slow.write(to: selected, atomically: true, encoding: .utf8)
+        let sync = try await alarmsDuringASync(bundle: selected)
+        do { _ = try await sync.host.reconcilePomodoroAlarms(); XCTFail("The slow start must be refused during the sync") }
+        catch { XCTAssertFalse(error is CancellationError) }
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        XCTAssertFalse(sync.finished.isSet)
+        let next = try object(await sync.host.reconcilePomodoroAlarms())
+        XCTAssertEqual(next["outcome"] as? String, "scheduled", "The refused start must not come back late and own the alarms")
+        sync.gate.release.signal()
+        try await assertSyncSaved(sync, "The sync survives the refused start")
+        let afterSync = try object(await sync.host.reconcilePomodoroAlarms())
+        XCTAssertEqual(afterSync["outcome"] as? String, "retained")
+        await sync.host.close()
+    }
+
+    func testASyncThatStartsDuringAReminderCheckAsksForAnotherCheckBeforeTheServerAnswers() async throws {
+        let wakes = ForegroundReminderWakes(), entered = expectation(description: "The alarm is being added")
+        var port: ForegroundReminderPort?, stopped: Task<String, Error>?, readyBefore = 0
+        let sync = try await alarmsDuringASync(configure: { port = $0.reminderPort as? ForegroundReminderPort }, beforeSync: { host in
+            let reminders = try XCTUnwrap(port)
+            _ = try await host.observeReminders { wakes.record($0) }
+            await reminders.holdAdd(entered)
+            stopped = Task { try await host.reconcileReminders() }
+            await self.fulfillment(of: [entered], timeout: 10)
+            readyBefore = wakes.readyCount
+            Task.detached { try await Task.sleep(nanoseconds: 500_000_000); await reminders.releaseAdd() }
+        })
+        do { _ = try await XCTUnwrap(stopped).value; XCTFail("The sync goes first") } catch { XCTAssertTrue(error is CancellationError) }
+        try await waitUntil { wakes.readyCount > readyBefore }
+        XCTAssertGreaterThan(wakes.readyCount, readyBefore, "The app is told to check again without another host call")
+        XCTAssertFalse(sync.finished.isSet, "The new check does not wait for the server")
+        sync.gate.release.signal()
+        try await assertSyncSaved(sync, "The sync goes on")
+        await sync.host.close()
+    }
+
+    func testAttachingAFileDuringAManualSyncSaysBusyAfterAFewSecondsAndWorksAfterTheSync() async throws {
+        let sync = try await alarmsDuringASync(request: { host in
+            _ = try await self.command(host, "openSyncSettings")
+            return ("syncNow", try self.json(["requestId": UUID().uuidString.lowercased(), "revision": try await self.revision(host), "webdav": self.fields]))
+        })
+        let snapshot = try attachmentDraftOfTheDueTask()
+        try await sync.host.checkpointEditorDraft(snapshot)
+        let started = Date()
+        let answered = expectation(description: "The attach step gives an answer")
+        let attach = Task {
+            defer { answered.fulfill() }
+            return try await sync.host.beginAttachmentDraftV4(expectedSession: snapshot.sessionID, expectedGeneration: 1)
+        }
+        await fulfillment(of: [answered], timeout: 12)
+        sync.gate.release.signal()
+        do { _ = try await attach.value; XCTFail("The manual sync still runs") }
+        catch let refusal as CoreHostRejection { XCTAssertEqual(refusal.message, "NOT_READY: Sync is busy (attachment-wait)") }
+        XCTAssertGreaterThan(Date().timeIntervalSince(started), 4)
+        try await assertSyncSaved(sync, "The manual sync is not stopped")
+        _ = try await sync.host.beginAttachmentDraftV4(expectedSession: snapshot.sessionID, expectedGeneration: 1)
+        await sync.host.close()
+    }
+
     func testAttachingAFileDuringASyncEndsTheSyncAsTryLaterAndKeepsTheDraft() async throws {
-        let sync = try await alarmsDuringASync(), sql = try SQLiteBridge(url: database); defer { sql.close() }
-        let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(sql.execute("SELECT id FROM tasks WHERE title='Due soon'", parametersJSON: "[]").utf8)) as? [[String: Any]])
-        let dueTaskID = try XCTUnwrap(rows.first?["id"] as? String)
-        let raw: [String: Any] = ["title": "", "note": "", "location": "", "estimate": "", "estimateResolved": "", "timeSpent": "", "timeSpentResolved": "",
-            "tokens": [:], "tokenCanonical": [:], "tokenResolved": [:], "tokenEdited": [], "checklistInputs": [:], "checklistAppend": "",
-            "relativeAmount": "", "relativeUnit": "", "relativeOwned": false, "relativeCommitRequested": false,
-            "recurrenceInputs": [:], "recurrenceOwned": [], "recurrenceCommitRequested": []]
-        let payload = try json(["version": 2, "taskID": dueTaskID, "tab": "task", "touchedBase": [:], "edited": [:], "raw": raw,
-            "scheduleEdits": [], "scheduleFailedID": NSNull(), "attachmentsOwned": true, "attachmentsBase": [], "attachments": [], "linkSheet": [:]] as [String: Any])
-        let snapshot = EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: dueTaskID, generation: 1, payloadJSON: payload)
+        let sync = try await alarmsDuringASync(), snapshot = try attachmentDraftOfTheDueTask()
         try await sync.host.checkpointEditorDraft(snapshot)
         _ = try await sync.host.beginAttachmentDraftV4(expectedSession: snapshot.sessionID, expectedGeneration: 1)
         sync.gate.release.signal()

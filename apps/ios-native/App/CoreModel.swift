@@ -2262,6 +2262,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func userMessage(_ failure: Error) -> String {
         let raw = failure.localizedDescription
+        if raw.hasPrefix("NOT_READY: Sync is busy") { return label("settings.syncBusyTryAgain") }
         let prefix = String(raw.prefix { $0 != ":" })
         let code = prefix.range(of: "^[A-Z][A-Z_]+$", options: .regularExpression) == nil ? nil : prefix
         let detail = code.map { String(raw.dropFirst($0.count + 1).drop(while: { $0 == " " })) } ?? raw
