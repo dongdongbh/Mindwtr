@@ -121,4 +121,10 @@ class WaitingDraftsTest {
         for (temporary in listOf("SAVE_FAILED: Personal data has unsaved changes", "NOT_READY: starting", "ACTION_FAILED: Retry them first", "Core inboxStart timed out",
             "Core host stopped: saveDraft", null)) assertEquals(temporary, false, cannotResumeInbox(temporary))
     }
+
+    @Test fun onlyADeletedTaskCountsAsGone() {
+        assertTrue(taskIsGone(IllegalStateException("TASK_NOT_FOUND: Task not found")))
+        for (kept in listOf("SAVE_FAILED: Personal data has unsaved changes", "NOT_READY: starting", "Core editorModel timed out", null))
+            assertFalse("$kept", taskIsGone(IllegalStateException(kept)))
+    }
 }

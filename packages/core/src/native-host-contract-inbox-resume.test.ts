@@ -342,6 +342,15 @@ describe('Process Inbox files values that belong together as one value', () => {
         diskFull = false;
         expect(reply).toMatchObject({ ok: false, error: { code: 'SAVE_FAILED' } });
     });
+
+    it('says that a task the user had open is gone once it is deleted', async () => {
+        await seed();
+        expect(host.getTaskEditorModel({ id: 'inbox-a' })).toMatchObject({ ok: true });
+        await useTaskStore.getState().deleteTask('inbox-a');
+        expect(host.getTaskEditorModel({ id: 'inbox-a' })).toMatchObject({ ok: false, error: { code: 'TASK_NOT_FOUND' } });
+        await boot();
+        expect(host.getTaskEditorModel({ id: 'inbox-a' })).toMatchObject({ ok: false, error: { code: 'TASK_NOT_FOUND' } });
+    });
 });
 
 describe('a random Process Inbox run', () => {
