@@ -1,0 +1,30 @@
+{
+  "before": {
+    "tasks": [
+      { "id": "task", "title": "Dig", "status": "next", "projectId": "project", "tags": ["#soil"], "contexts": [], "priority": "high", "order": 2, "orderNum": 2, "rev": 4, "revBy": "phone", "createdAt": "2026-12-01T09:00:00.000Z", "updatedAt": "2026-12-01T09:00:00.000Z" }
+    ],
+    "projects": [
+      { "id": "project", "title": "Garden", "status": "active", "color": "#112233", "areaId": "area", "areaTitle": "Home", "order": 3, "tagIds": [], "isSequential": true, "supportNotes": "Seeds", "rev": 5, "revBy": "phone", "createdAt": "2026-12-01T09:00:00.000Z", "updatedAt": "2026-12-01T09:00:00.000Z" }
+    ],
+    "sections": [
+      { "id": "section", "projectId": "project", "title": "Spring", "order": 0, "isCollapsed": false, "rev": 6, "revBy": "phone", "createdAt": "2026-12-01T09:00:00.000Z", "updatedAt": "2026-12-01T09:00:00.000Z" }
+    ],
+    "areas": [
+      { "id": "area", "name": "Home", "color": "#112233", "order": 1, "rev": 7, "revBy": "phone", "createdAt": "2026-12-01T09:00:00.000Z", "updatedAt": "2026-12-01T09:00:00.000Z" }
+    ],
+    "people": [],
+    "settings": { "deviceId": "desktop" }
+  },
+  "cases": [
+    { "collection": "tasks", "id": "task", "patch": { "title": "Dig", "priority": "high", "dueDate": null }, "changes": false },
+    { "collection": "tasks", "id": "task", "patch": { "order": 2.0 }, "changes": false },
+    { "collection": "tasks", "id": "task", "patch": { "title": "Dig deep" }, "changes": true },
+    { "collection": "projects", "id": "project", "patch": { "title": "Garden" }, "changes": false },
+    { "collection": "projects", "id": "project", "patch": { "status": "active", "areaId": "area", "order": 3, "colorOverride": null }, "changes": false },
+    { "collection": "projects", "id": "project", "patch": { "title": "Garden", "order": 4 }, "changes": true },
+    { "collection": "sections", "id": "section", "patch": { "title": "Spring" }, "changes": false },
+    { "collection": "sections", "id": "section", "patch": { "title": "Summer" }, "changes": true },
+    { "collection": "areas", "id": "area", "patch": { "name": "Home", "color": "#112233", "icon": null, "order": 1 }, "changes": false },
+    { "collection": "areas", "id": "area", "patch": { "icon": "home" }, "changes": true }
+  ]
+}

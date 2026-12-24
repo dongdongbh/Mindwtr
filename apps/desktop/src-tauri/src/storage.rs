@@ -5669,7 +5669,9 @@ where
         .map_err(|e| e.to_string())?;
     let result = (|| {
         let (mut canonical, read_stats) = read_project_mutation_data(conn, scope)?;
-        let (result, changed) = mutate(&mut canonical)?;
+        let stored = canonical.clone();
+        let (result, mut changed) = mutate(&mut canonical)?;
+        crate::local_api::drop_empty_writes(&stored, &mut canonical, &mut changed);
         for area in changed.areas {
             upsert_project_mutation_area_row(conn, &area)?;
         }

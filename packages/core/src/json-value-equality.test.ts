@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import emptyWrite from './fixtures/empty-write.json';
 import { areSameStoredRows, isSameStoredContent } from './json-value-equality';
 
 const row = { id: 'a', title: 'Garden', order: 1, createdAt: '2026-12-01', updatedAt: '2026-12-01', rev: 1, revBy: 'phone' };
@@ -20,5 +21,11 @@ describe('stored content comparison', () => {
         expect(areSameStoredRows([row], [row, other])).toBe(false);
         expect(areSameStoredRows([row, other], [other, row])).toBe(false);
         expect(areSameStoredRows(undefined, [])).toBe(true);
+    });
+
+    it.each(emptyWrite.cases)('agrees with the desktop Local API on $collection $patch', ({ collection, id, patch, changes }) => {
+        const stored = emptyWrite.before[collection as 'tasks' | 'projects' | 'sections' | 'areas'].find((candidate) => candidate.id === id)!;
+        const written = { ...stored, ...patch, rev: stored.rev + 1, revBy: 'desktop', updatedAt: '2026-12-02T09:00:00.000Z' };
+        expect(isSameStoredContent(stored, written)).toBe(!changes);
     });
 });

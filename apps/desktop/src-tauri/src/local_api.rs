@@ -1530,11 +1530,12 @@ pub(crate) fn execute_operation(
         }
         LocalOperation::WriteSection { target, title } => {
             let _guard = access.lock_write(write_lock)?;
-            let ((section, outcome), _) = mutate_project_rows_with_retries(
+            let ((section, outcome), persisted) = mutate_project_rows_with_retries(
                 app,
                 ProjectMutationReadScope::section_write(&target),
                 |data| write_section(data, &target, &title),
             )?;
+            let (section, outcome) = settled_section(&persisted, section, outcome);
             log::info!("Desktop Local API section write completed extra.releaseCheck=v1.3.10/local-api-section-write outcome={outcome}");
             return Ok(json!({"section":section}));
         }
@@ -2269,9 +2270,6 @@ fn write_section(
         existing["existing"] = Value::Bool(true);
         return Ok(((existing, "existing"), ProjectMutationRows::default()));
     }
-    if let Some(row) = current.filter(|row| row["title"] == title) {
-        return Ok(((row.clone(), "unchanged"), ProjectMutationRows::default()));
-    }
 
     let now = now_iso();
     let (section, outcome) = if let Some(row) = current {
@@ -2307,6 +2305,100 @@ fn write_section(
             ..Default::default()
         },
     ))
+}
+
+fn settled_section(
+    persisted: &Value,
+    section: Value,
+    outcome: &'static str,
+) -> (Value, &'static str) {
+    let stored = array_items(persisted, "sections")
+        .into_iter()
+        .find(|row| row["id"] == section["id"]);
+    match stored {
+        Some(stored)
+            if outcome == "renamed" && stored["rev"].as_i64() < section["rev"].as_i64() =>
+        {
+            (stored, "unchanged")
+        }
+        _ => (section, outcome),
+    }
+}
+
+fn same_json_value(left: &Value, right: &Value) -> bool {
+    match (left, right) {
+        (Value::Number(left), Value::Number(right)) => {
+            left == right || left.as_f64() == right.as_f64()
+        }
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| same_json_value(left, right))
+        }
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(field, value)| {
+                    right
+                        .get(field)
+                        .is_some_and(|other| same_json_value(value, other))
+                })
+        }
+        _ => left == right,
+    }
+}
+
+fn same_stored_content(left: &Map<String, Value>, right: &Map<String, Value>) -> bool {
+    let content =
+        |field: &&String| !matches!(field.as_str(), "rev" | "revBy" | "createdAt" | "updatedAt");
+    left.keys()
+        .chain(right.keys())
+        .filter(content)
+        .all(|field| {
+            same_json_value(
+                left.get(field).unwrap_or(&Value::Null),
+                right.get(field).unwrap_or(&Value::Null),
+            )
+        })
+}
+
+pub(crate) fn drop_empty_writes(
+    before: &Value,
+    after: &mut Value,
+    changed: &mut ProjectMutationRows,
+) {
+    let mut dropped = 0;
+    for (collection, rows) in [
+        ("areas", &mut changed.areas),
+        ("projects", &mut changed.projects),
+        ("sections", &mut changed.sections),
+    ] {
+        rows.retain(|row| {
+            let same_id = |other: &&Value| other["id"] == row["id"];
+            let Some(stored) = before[collection]
+                .as_array()
+                .and_then(|rows| rows.iter().find(same_id))
+            else {
+                return true;
+            };
+            let empty = matches!((stored.as_object(), row.as_object()),
+                (Some(stored), Some(row)) if same_stored_content(stored, row));
+            if empty {
+                dropped += 1;
+                if let Some(written) = after[collection]
+                    .as_array_mut()
+                    .and_then(|rows| rows.iter_mut().find(|other| other["id"] == row["id"]))
+                {
+                    *written = stored.clone();
+                }
+            }
+            !empty
+        });
+    }
+    if dropped > 0 {
+        log::info!("Desktop Local API skipped an empty write extra.releaseCheck=v1.4.1/local-api-empty-write rows={dropped}");
+    }
 }
 
 fn changed_entity_rows(before: &Value, after: &Value, collection: &str) -> Vec<Value> {
@@ -4154,10 +4246,6 @@ fn patch_task_in_data_at(
     }
     let mut meaningful_current = current.as_object().ok_or("Task is invalid")?.clone();
     let mut meaningful_candidate = candidate.clone();
-    for field in ["rev", "revBy", "updatedAt"] {
-        meaningful_current.remove(field);
-        meaningful_candidate.remove(field);
-    }
     for content in [&mut meaningful_current, &mut meaningful_candidate] {
         if content.get("showFutureRecurrence").and_then(Value::as_bool) != Some(true)
             || !content.contains_key("recurrence")
@@ -4165,7 +4253,7 @@ fn patch_task_in_data_at(
             content.remove("showFutureRecurrence");
         }
     }
-    if meaningful_current == meaningful_candidate {
+    if same_stored_content(&meaningful_current, &meaningful_candidate) {
         return Ok(current);
     }
     update_task_in_data(data, task_id, |task| {
@@ -9659,17 +9747,19 @@ mod tests {
                     let LocalOperation::WriteSection { target, title } = operation else {
                         panic!("expected section write")
                     };
-                    let mut response = Value::Null;
-                    crate::storage::local_project_operation_test_commit(
+                    let mut written = None;
+                    let persisted = crate::storage::local_project_operation_test_commit(
                         &conn,
                         ProjectMutationReadScope::section_write(&target),
                         |data| {
-                            let ((row, outcome), rows) = write_section(data, &target, &title)?;
-                            response = json!({"section":row,"outcome":outcome});
+                            let (section, rows) = write_section(data, &target, &title)?;
+                            written = Some(section);
                             Ok(((), rows))
                         },
                     )?;
-                    Ok(response)
+                    let (section, outcome) = written.unwrap();
+                    let (section, outcome) = settled_section(&persisted, section, outcome);
+                    Ok(json!({"section":section,"outcome":outcome}))
                 },
             )
         };
@@ -9721,10 +9811,9 @@ mod tests {
         assert_eq!(rename.body["section"]["id"], row["id"]);
         let after = snapshot();
         assert_eq!(before["tasks"], after["tasks"]);
-        assert_eq!(
-            request("PATCH", &path, json!({"title":"INBOX"}), true).body["outcome"],
-            "unchanged"
-        );
+        let unchanged = request("PATCH", &path, json!({"title":"INBOX"}), true);
+        assert_eq!(unchanged.body["outcome"], "unchanged");
+        assert_eq!(unchanged.body["section"]["rev"], 2);
         assert_eq!(after, snapshot());
     }
 
@@ -9757,6 +9846,108 @@ mod tests {
         )
         .unwrap();
         assert_eq!(after["projects"][0]["areaTitle"], "Home");
+        assert_eq!(after["projects"][0]["color"], "#112233");
+    }
+
+    #[test]
+    fn empty_writes_keep_the_stored_row_and_its_revision() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/fixtures/empty-write.json"
+        ))
+        .unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+            crate::storage::local_operation_test_seed(&mut conn, &fixture["before"]).unwrap();
+            let before = crate::storage::read_sqlite_data(&conn).unwrap();
+            let id = case["id"].as_str().unwrap();
+            let patch = case["patch"].as_object().unwrap();
+            let commit = |scope,
+                          mutate: &mut dyn FnMut(
+                &mut Value,
+            )
+                -> Result<((), ProjectMutationRows), String>| {
+                crate::storage::local_project_operation_test_commit(&conn, scope, mutate).unwrap()
+            };
+            let after = match case["collection"].as_str().unwrap() {
+                "tasks" => crate::storage::local_operation_test_commit(
+                    &conn,
+                    TaskMutationReadScope::patch(id, None, None, None, false),
+                    |data| {
+                        mutate_task_operation(
+                            data,
+                            &LocalOperation::PatchTask {
+                                id: id.into(),
+                                body: patch.clone(),
+                            },
+                        )
+                    },
+                )
+                .unwrap(),
+                "projects" => commit(
+                    ProjectMutationReadScope::patch(
+                        id,
+                        patch.get("areaId").and_then(Value::as_str),
+                        patch.contains_key("areaId"),
+                        patch.contains_key("status"),
+                    ),
+                    &mut |data| {
+                        let (project, tasks, sections) = patch_project_in_data(data, id, patch)?;
+                        Ok((
+                            (),
+                            ProjectMutationRows {
+                                projects: vec![project],
+                                tasks,
+                                sections,
+                                ..Default::default()
+                            },
+                        ))
+                    },
+                ),
+                "sections" => {
+                    let target = SectionTarget::Section(id.into());
+                    let title = patch["title"].as_str().unwrap();
+                    commit(
+                        ProjectMutationReadScope::section_write(&target),
+                        &mut |data| Ok(((), write_section(data, &target, title)?.1)),
+                    )
+                }
+                _ => commit(ProjectMutationReadScope::area_update(id), &mut |data| {
+                    Ok(((), patch_area_in_data(data, id, patch, &now_iso())?))
+                }),
+            };
+            let collection = case["collection"].as_str().unwrap();
+            assert_eq!(
+                after != before,
+                case["changes"] == true,
+                "{case}\nbefore {}\nafter {}",
+                before[collection],
+                after[collection]
+            );
+        }
+    }
+
+    #[test]
+    fn setting_an_area_to_its_own_color_still_repaints_a_project_with_another_color() {
+        let mut fixture: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/fixtures/empty-write.json"
+        ))
+        .unwrap();
+        let mut data = fixture["before"].take();
+        data["projects"][0]["color"] = json!("#ffffff");
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::local_operation_test_seed(&mut conn, &data).unwrap();
+        let patch = json!({"color": "#112233"});
+        let after = crate::storage::local_project_operation_test_commit(
+            &conn,
+            ProjectMutationReadScope::area_update("area"),
+            |data| {
+                let patch = patch.as_object().unwrap();
+                Ok(((), patch_area_in_data(data, "area", patch, &now_iso())?))
+            },
+        )
+        .unwrap();
+        assert_eq!(after["areas"][0]["rev"], 7);
+        assert_eq!(after["projects"][0]["rev"], 6);
         assert_eq!(after["projects"][0]["color"], "#112233");
     }
 
