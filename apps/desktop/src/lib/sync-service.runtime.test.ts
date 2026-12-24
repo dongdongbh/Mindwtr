@@ -3,7 +3,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, type AppData } from '@mindwtr/core';
+import { computeStableValueFingerprint, computeSyncPayloadFingerprint, performSyncCycle, type AppData, type Attachment } from '@mindwtr/core';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
 
 type MockStoreState = {
@@ -2291,5 +2291,88 @@ describe('desktop sync-service runtime', () => {
             globalThis.fetch = originalFetch;
             vi.restoreAllMocks();
         }
+    });
+
+    describe('Clean up attachments now, before this device has read the other devices', () => {
+        const CLOUD_KEY = 'attachments/att-1.txt';
+        const DELETE_URL = `https://sync.example.com/v1/${CLOUD_KEY}`;
+        const at = (time: string) => `2026-12-01T${time}:00.000Z`;
+        const library = (rev: number, revBy: string, title: string, attachment: Partial<Attachment>): AppData => ({
+            tasks: [{
+                id: 'task-1', title, status: 'next', tags: [], contexts: [], createdAt: at('09:00'),
+                updatedAt: attachment.updatedAt ?? at('09:00'), rev, revBy,
+                attachments: [{
+                    id: 'att-1', kind: 'file', title: 'doc.txt', uri: '', cloudKey: CLOUD_KEY, localStatus: 'missing',
+                    createdAt: at('09:00'), updatedAt: at('09:00'), ...attachment,
+                }],
+            }],
+            projects: [], sections: [], areas: [], people: [], settings: {},
+        });
+        const deletedHere = () => library(2, 'this-device', 'Task', { deletedAt: at('10:00'), updatedAt: at('10:00') });
+        const restoredElsewhere = () => library(3, 'other-device', 'Edited elsewhere', { updatedAt: at('10:05') });
+
+        const pressButton = async (backend: 'cloud' | 'file', remoteAtStart: AppData) => {
+            const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
+            let local = deletedHere();
+            let remote = remoteAtStart;
+            const deletedUrls: string[] = [];
+            storeStateRef.current = { ...storeStateRef.current, _allTasks: structuredClone(local.tasks) };
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_sync_backend') return backend;
+                if (command === 'get_sync_cloud_provider') return 'selfhosted';
+                if (command === 'get_cloud_config') return { url: 'https://sync.example.com', token: 'cloud-token', allowInsecureHttp: false };
+                if (command === 'get_sync_path') return '/sync/data.json';
+                if (command === 'create_data_snapshot') return undefined;
+                if (command === 'get_data') return structuredClone(local);
+                if (command === 'save_data') {
+                    local = structuredClone(args!.data as AppData);
+                    return undefined;
+                }
+                if (command === 'cloud_get_json') return structuredClone(remote);
+                if (command === 'read_sync_file_versioned') {
+                    return { data: structuredClone(remote), fingerprint: computeStableValueFingerprint(remote), source: 'primary', needsRepair: false };
+                }
+                if (command === 'cloud_put_json' || command === 'write_sync_file') {
+                    remote = structuredClone(args!.data as AppData);
+                    return true;
+                }
+                throw new Error(`Unexpected command: ${command}`);
+            });
+            __syncServiceTestUtils.setDependenciesForTests({
+                performSyncCycle,
+                getTauriFetch: async () => (async (input: RequestInfo | URL, init?: RequestInit) => {
+                    if (init?.method === 'DELETE') {
+                        deletedUrls.push(String(input));
+                        return buildResponse(200, '{}');
+                    }
+                    return buildResponse(404, '');
+                }) as typeof fetch,
+            });
+
+            await SyncService.cleanupAttachmentsNow();
+            await SyncService.performSync();
+            return { deletedUrls, local: local.tasks[0], remote: remote.tasks[0] };
+        };
+
+        it.each(['cloud', 'file'] as const)('keeps an attachment that another device restored, on the %s backend', async (backend) => {
+            const result = await pressButton(backend, restoredElsewhere());
+
+            expect(result.deletedUrls).toEqual([]);
+            for (const task of [result.local, result.remote]) {
+                expect(task.title).toBe('Edited elsewhere');
+                expect(task.attachments).toHaveLength(1);
+                expect(task.attachments![0]).toMatchObject({ id: 'att-1', cloudKey: CLOUD_KEY });
+                expect(task.attachments![0].deletedAt).toBeUndefined();
+            }
+        });
+
+        it('deletes the self-hosted file when no device uses it', async () => {
+            const result = await pressButton('cloud', library(1, 'other-device', 'Task', {}));
+
+            expect(result.deletedUrls).toEqual([DELETE_URL]);
+            for (const task of [result.local, result.remote]) {
+                expect(task.attachments![0].deletedAt).toBe(at('10:00'));
+            }
+        });
     });
 });

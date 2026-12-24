@@ -3286,10 +3286,7 @@ export class SyncService {
     static async cleanupAttachmentsNow(): Promise<void> {
         if (!isTauriRuntimeEnv()) return;
         const backend = await SyncService.getSyncBackend();
-        const cloudProvider = backend === 'cloud' ? await SyncService.getCloudProvider() : null;
-        if (backend === 'webdav' || backend === 'cloudkit' || (backend === 'cloud' && cloudProvider === 'dropbox')) {
-
-
+        if (backend !== 'off') {
             const result = await SyncService.performSync({
                 manual: true,
                 ignorePendingRemoteWriteBackoff: true,
@@ -3298,36 +3295,31 @@ export class SyncService {
             return;
         }
         await runSyncDocumentExclusive(async () => {
-            const leaseToken = backend === 'file' ? await acquireFileSyncLease() : null;
-            try {
-                await syncServiceDependencies.flushPendingSave();
-                const localSnapshotChangeAt = getStoreState().lastDataChangeAt;
-                const ensureLocalSnapshotFresh = () => {
-                    ensureFreshLocalSyncSnapshot({
-                        localSnapshotChangeAt,
-                        getCurrentChangeAt: () => getStoreState().lastDataChangeAt,
-                        requestFollowUp: () => SyncService.requestQueuedSyncRun(),
-                    });
-                };
-                const data = await invokeSyncNative<AppData>('get_data');
-                ensureLocalSnapshotFresh();
-                const { appData: cleaned } = await cleanupOrphanedAttachments(
-                    data,
-                    backend,
-                    getAttachmentCleanupDeps(),
-                    { ensureLocalSnapshotFresh },
-                );
-
-
-                await runSyncStoreSave(async () => {
-                    ensureLocalSnapshotFresh();
-                    const canonical = await persistLocalDataForSync(cleaned, { baseline: data });
-                    syncServiceDependencies.applySyncedDataToStore(canonical ?? cleaned);
+            await syncServiceDependencies.flushPendingSave();
+            const localSnapshotChangeAt = getStoreState().lastDataChangeAt;
+            const ensureLocalSnapshotFresh = () => {
+                ensureFreshLocalSyncSnapshot({
+                    localSnapshotChangeAt,
+                    getCurrentChangeAt: () => getStoreState().lastDataChangeAt,
+                    requestFollowUp: () => SyncService.requestQueuedSyncRun(),
                 });
-                await getStoreState().fetchData({ silent: true });
-            } finally {
-                if (leaseToken) await releaseFileSyncLease(leaseToken);
-            }
+            };
+            const data = await invokeSyncNative<AppData>('get_data');
+            ensureLocalSnapshotFresh();
+            const { appData: cleaned } = await cleanupOrphanedAttachments(
+                data,
+                backend,
+                getAttachmentCleanupDeps(),
+                { ensureLocalSnapshotFresh },
+            );
+
+
+            await runSyncStoreSave(async () => {
+                ensureLocalSnapshotFresh();
+                const canonical = await persistLocalDataForSync(cleaned, { baseline: data });
+                syncServiceDependencies.applySyncedDataToStore(canonical ?? cleaned);
+            });
+            await getStoreState().fetchData({ silent: true });
         });
     }
 

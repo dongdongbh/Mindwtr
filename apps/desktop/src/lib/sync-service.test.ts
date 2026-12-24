@@ -3264,11 +3264,18 @@ describe('SyncService testability hooks', () => {
         expect(cleanupError).toEqual(new Error('stop after queue proof'));
     });
 
-    it('runs manual cleanup for iCloud as a full sync, so no iCloud file goes before the merge', async () => {
+    it.each([
+        ['iCloud', 'cloudkit', undefined],
+        ['WebDAV', 'webdav', undefined],
+        ['File Sync', 'file', undefined],
+        ['Dropbox', 'cloud', 'dropbox'],
+        ['a self-hosted server', 'cloud', 'selfhosted'],
+    ])('runs manual cleanup for %s as a full sync, so no file goes before the merge', async (_name, backend, provider) => {
         __syncServiceTestUtils.setDependenciesForTests({
             isTauriRuntime: () => true,
             invoke: vi.fn(async (command: string) => {
-                if (command === 'get_sync_backend') return 'cloudkit';
+                if (command === 'get_sync_backend') return backend;
+                if (command === 'get_sync_cloud_provider') return provider;
                 throw new Error(`unexpected command: ${command}`);
             }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
         });
@@ -3289,9 +3296,7 @@ describe('SyncService testability hooks', () => {
         const canonical = { ...data, settings: { deviceId: 'canonical-device' } } satisfies AppData;
         let command: Promise<unknown> | null = null;
         const invoke = vi.fn(async (command_: string) => {
-            if (command_ === 'get_sync_backend') return 'file';
-            if (command_ === 'acquire_file_sync_lease') return 'cleanup-lease';
-            if (command_ === 'release_file_sync_lease') return undefined;
+            if (command_ === 'get_sync_backend') return 'off';
             if (command_ === 'get_data') return data;
             if (command_ === 'save_data') {
                 events.push('save');
@@ -3329,9 +3334,7 @@ describe('SyncService testability hooks', () => {
         let releaseCommand!: () => void;
         const commandHeld = new Promise<void>((resolve) => { releaseCommand = resolve; });
         const invoke = vi.fn(async (command_: string) => {
-            if (command_ === 'get_sync_backend') return 'file';
-            if (command_ === 'acquire_file_sync_lease') return 'cleanup-lease';
-            if (command_ === 'release_file_sync_lease') return undefined;
+            if (command_ === 'get_sync_backend') return 'off';
             if (command_ === 'get_data') { events.push('read'); return data; }
             if (command_ === 'save_data') { events.push('save'); return data; }
             if (command_ === 'cleanup_attachment_temp_files') return undefined;
