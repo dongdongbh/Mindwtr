@@ -3011,7 +3011,10 @@ assert.deepEqual([.../val ATTACHMENT_COMMANDS = setOf\(([^)]*)\)/.exec(coreHost)
 
 
     assert.match(model, /fun closeProject\(\) \{[\s\S]{0,300}?projectDetails\.follow\(null\)/, 'Back stores the typed edits');
-    assert.match(code(source('ProjectDetails.kt')), /fun follow\(id: String\?\) \{\s*if \(id == projectId\) return\s*projectId\?\.let \{ old ->\s*for \(\(kind, text\) in editsOnLeave\(/, 'leaving a project stores its edits before anything resets');
+    assert.match(code(source('ProjectDetails.kt')), /fun follow\(id: String\?\) \{\s*if \(id == projectId\) return\s*storeTyped\(\)\s*titleDraft = null/, 'leaving a project stores its edits before anything resets');
+    assert.match(code(source('ProjectDetails.kt')), /fun storeTyped\(\) \{\s*val id = projectId \?: return\s*for \(\(kind, text\) in editsOnLeave\(titleDraft, titleBase\(sentTitle\.text, openedTitle, [^\n]+\), notesDraft, titleBase\(sentNotes\.text, openedNotes, raw\?\.let \{ storedNotes\(\) \}\)\)\) \{/, 'typed text is compared with what was sent or stored last');
+    assert.match(code(source('ProjectDetails.kt')), /if \(text != titleBase\(sentNotes\.text, openedNotes, storedNotes\(\)\)\) writeNotes\(text\) else settleNotes\(\)/, 'notes that are already sent are not sent again over a newer note');
+    assert.match(code(source('ProjectDetails.kt')), /if \(sentNotes\.settles\(notesDraft, storedNotes\(\), openedNotes\)\) \{ notesDraft = null; sentNotes\.clear\(\) \}/, 'saved notes make room for the stored ones');
 
     const tagField = code(source('ProjectDetails.kt')).split('BasicTextField(tagDraft')[1].split('testTag("project-tag-input")')[0];
     assert.doesNotMatch(tagField, /onDone = \{[^}]*Tag\(/, 'the tag field\'s Done changes no tag');
@@ -11133,7 +11136,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(viewModel, /fun saveCapture\(openAfterSave: Boolean\) \{\s+val current = capture \?: return\s+if \(voice\.state\.busy\) return\s+if \(current\.requests\.isNotEmpty\(\) \|\| captureInFlight != null\) \{[\s\S]*?return\s+\}\s+if \(voice\.state\.held && !busy\) \{\s+keepCapture\(current\.copy\(queuedSave = null\), persist = false\)\s+if \(voice\.saveHeld\(current\.text, current\.options, openAfterSave\)\) return/);
     assert.match(viewModel, /saved = \{ reply -> finishCapture\(/);
     assert.match(activity, /val label = t\(if \(model\.voice\.defaultAudio\) "quickAdd\.audioCaptureLabel" else "nav\.addTask"\)/);
-    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\); model\.storeProcessing\(\) \}/);
+    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\); model\.storeProcessing\(\); model\.projectDetails\.storeTyped\(\) \}/, 'the text of an open Process Inbox item and of an open project is stored when the app leaves the screen');
     assert.match(source('EntryPoints.kt'), /openedCapture\(it, capture\.getString\("text"\), AutoRecord\.forCaptureLink\(url\)\)/);
 }
 {
