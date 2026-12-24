@@ -44493,7 +44493,7 @@ extension FoundationUITests {
 
     private func captureFooterAboveKeyboard(_ shotName: String) {
         continueAfterFailure = false
-        let (app, _) = seededApp(seedDocument())
+        let (app, _) = seededApp(seedDocument(), arguments: ["-KeyboardPrediction", "YES"])
         defer { app.terminate() }
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 40); boardTap(app, "capture-open")
