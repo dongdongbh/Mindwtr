@@ -98,7 +98,7 @@ export function SettingsUpdateModal({
                     )}
                 >
                     <ExternalLink className="w-4 h-4" />
-                    {isDownloading ? t.downloadChecking : primaryActionLabel}
+                    {isDownloading ? t.downloadStarting : primaryActionLabel}
                 </button>
             </DialogFooter>
         </Dialog>
