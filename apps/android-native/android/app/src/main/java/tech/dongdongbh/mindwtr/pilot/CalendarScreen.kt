@@ -815,12 +815,11 @@ private fun WeekBlock(model: InboxViewModel, item: JSONObject, lane: Dp, compact
     val fill = when {
         event -> theme.wash(c.secondaryText, 0.16f, 0.32f)
         projected -> theme.wash(c.tint, 0.1f, 0.18f)
-        theme.isDark -> c.tint.copy(alpha = 0.85f)
-        else -> c.tint
+        else -> theme.blockFill
     }
     val accent = if (event) theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText else c.tint
     val titleColor = if (event) c.text else if (projected) c.tint else theme.blockText
-    val timeColor = if (event || projected) c.secondaryText else theme.blockText.copy(alpha = 0.9f)
+    val timeColor = if (event || projected) c.secondaryText else theme.blockTime
     val spoken = item.spoken()
     Column(Modifier.offset(x = place.x, y = place.top).width(place.width).height(place.height).clip(RoundedCornerShape(if (compact) 6.dp else 8.dp))
         .background(fill).leftBorder(accent, if (ultra) 2.dp else if (compact) 3.dp else 4.dp, projected).testTag("calendar-block")
@@ -1021,8 +1020,7 @@ private fun DayBlock(model: InboxViewModel, item: JSONObject, dayKey: String, ex
     val fill = when {
         event -> theme.wash(c.secondaryText, 0.18f, 0.35f)
         projected -> theme.wash(c.tint, 0.1f, 0.18f)
-        theme.isDark -> c.tint.copy(alpha = 0.85f)
-        else -> c.tint
+        else -> theme.blockFill
     }
     val border = when {
         event -> theme.identityColorOrNull(item.menuText("sourceColor")) ?: c.secondaryText
@@ -1066,7 +1064,7 @@ private fun DayBlock(model: InboxViewModel, item: JSONObject, dayKey: String, ex
             Text(item.getString("title"), style = if (event) rnText(13, 700) else if (compact) rnText(12, 800, 14) else rnText(13, 800), color = titleColor,
                 maxLines = if (event || compact) 1 else 2, overflow = TextOverflow.Ellipsis)
             if (showTime) item.menuText("detail")?.let {
-                Text(it, style = rnText(11, 400), color = if (event || projected) c.secondaryText else theme.blockText.copy(alpha = 0.9f), maxLines = 1,
+                Text(it, style = rnText(11, 400), color = if (event || projected) c.secondaryText else theme.blockTime, maxLines = 1,
                     modifier = Modifier.padding(top = 2.dp))
             }
         }

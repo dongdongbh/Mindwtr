@@ -475,7 +475,7 @@ fun RetryButton(onClick: () -> Unit, enabled: Boolean, tag: String? = null, labe
     Box(Modifier.fade(if (!enabled) 0.65f else if (pressed) 0.82f else 1f).heightIn(min = 40.dp).clip(shape).background(c.tint)
         .clickable(press, null, enabled = enabled, role = Role.Button, onClick = onClick)
         .then(if (tag != null) Modifier.testTag(tag) else Modifier).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-        Text(label, style = rnText(14, 600), color = theme.onAction)
+        Text(label, style = rnText(14, 600), color = theme.onActionSurface(c.tint))
     }
 }
 
