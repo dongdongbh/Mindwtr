@@ -43,12 +43,14 @@ type Folder = {
     names: () => string[];
     refuseCreate: (name: string) => void;
     refuseRead: (name: string) => void;
+    stopHalfwayThroughWriteOf: (name: string) => void;
 };
 
 const openSafFolder = (): Folder => {
     const documents = new Map<string, { name: string; bytes: Uint8Array }>();
     const refused = new Set<string>();
     const unreadable = new Set<string>();
+    const cutOff = new Set<string>();
     let sequence = 0;
     const add = (name: string, bytes: Uint8Array) => {
         sequence += 1;
@@ -67,7 +69,12 @@ const openSafFolder = (): Folder => {
                 if (unreadable.has(documents.get(uri)!.name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
                 return { bytes: documents.get(uri)!.bytes, lengthVerified: true };
             },
-            writeBytes: async (uri: string, bytes: Uint8Array) => { documents.get(uri)!.bytes = bytes; },
+            writeBytes: async (uri: string, bytes: Uint8Array) => {
+                const document = documents.get(uri)!;
+                const stops = cutOff.delete(document.name);
+                document.bytes = stops ? bytes.slice(0, bytes.length / 2) : bytes;
+                if (stops) throw new Error('APP_STOPPED');
+            },
             writeText: async () => undefined,
             createFile: async (_directory: string, name: string) => {
                 if (refused.has(name)) throw new Error('SAF_DOCUMENT_UNAVAILABLE');
@@ -87,6 +94,7 @@ const openSafFolder = (): Folder => {
         names: () => [...documents.values()].map((document) => document.name).sort(),
         refuseCreate: (name) => { refused.add(name); },
         refuseRead: (name) => { unreadable.add(name); },
+        stopHalfwayThroughWriteOf: (name) => { cutOff.add(name); },
     };
 };
 
@@ -94,7 +102,13 @@ const openPathFolder = (): Folder => {
     const files = new Map<string, Uint8Array>();
     const refused = new Set<string>();
     const unreadable = new Set<string>();
+    const cutOff = new Set<string>();
     const uriOf = (name: string) => `${PATH_DIR}/${name}`;
+    const writeFile = (uri: string, bytes: Uint8Array) => {
+        const stops = cutOff.delete(uri);
+        files.set(uri, stops ? bytes.slice(0, bytes.length / 2) : bytes);
+        if (stops) throw new Error('APP_STOPPED');
+    };
     return {
         syncFileUri: uriOf('data.json'),
         host: { path: {
@@ -106,14 +120,14 @@ const openPathFolder = (): Folder => {
                 return files.get(uri) ?? null;
             },
             readText: async (uri: string) => (files.has(uri) ? decode(files.get(uri)) : null),
-            writeBytes: async (uri: string, bytes: Uint8Array) => { files.set(uri, bytes); },
+            writeBytes: async (uri: string, bytes: Uint8Array) => { writeFile(uri, bytes); },
             createExclusive: async (uri: string) => {
                 if (refused.has(uri)) throw new Error('EACCES');
                 if (files.has(uri)) return 'exists' as const;
                 files.set(uri, new Uint8Array(0));
                 return 'created' as const;
             },
-            writeCreated: (uri: string, bytes: Uint8Array) => { files.set(uri, bytes); },
+            writeCreated: writeFile,
             delete: async (uri: string) => { files.delete(uri); },
             rename: (uri: string, name: string) => {
                 if (files.has(uriOf(name))) throw new Error('EEXIST');
@@ -127,6 +141,7 @@ const openPathFolder = (): Folder => {
         names: () => [...files.keys()].map((uri) => uri.slice(PATH_DIR.length + 1)).sort(),
         refuseCreate: (name) => { refused.add(uriOf(name)); },
         refuseRead: (name) => { unreadable.add(uriOf(name)); },
+        stopHalfwayThroughWriteOf: (name) => { cutOff.add(uriOf(name)); },
     };
 };
 
@@ -218,6 +233,13 @@ const openService = (folder: Folder) => {
     });
 };
 
+const DAMAGED_FILES = [
+    ['a cut-off encrypted file', async () => (await sealWith(PASSPHRASE, LEFTOVER_TEXT)).slice(0, 80)],
+    ['a file cut off inside its header', async () => (await sealWith(PASSPHRASE, LEFTOVER_TEXT)).slice(0, 20)],
+    ['an empty file', async () => new Uint8Array(0)],
+    ['a text file', async () => encode('cut off')],
+] as const;
+
 const expectNothingReadable = (folder: Folder) => {
     for (const name of folder.names()) expect(decode(folder.get(name)), name).not.toContain('SECRET-TITLE');
 };
@@ -260,6 +282,95 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(decode(folder.get('data.json.enc.tmp.stale-2'))).toBe('cut off');
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, `${SEALED_STALE}-2`, 'data.json.enc.tmp.stale-2'].sort());
             expect(await openWith(PASSPHRASE, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+        });
+
+        describe.each(DAMAGED_FILES)('with %s at the encrypted name', (_kind, damagedFile) => {
+            const openDamagedFolder = async (library: 'data.json' | 'data.json.enc') => {
+                const folder = openFolder();
+                const damaged = await damagedFile();
+                folder.put(library, library === 'data.json' ? encode(DOCUMENT_TEXT) : await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+                folder.put(SEALED_STALE, damaged);
+                folder.put(STALE, encode(LEFTOVER_TEXT));
+                const expectSealedBesideDamagedFile = async (passphrase: string) => {
+                    expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE, `${SEALED_STALE}-2`].sort());
+                    expect(folder.get(SEALED_STALE)).toEqual(damaged);
+                    expect(await openWith(passphrase, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+                    expect(await openWith(passphrase, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+                };
+                return { folder, expectSealedBesideDamagedFile };
+            };
+
+            it('turns encryption on', async () => {
+                const { folder, expectSealedBesideDamagedFile } = await openDamagedFolder('data.json');
+                const device = openDevice(folder);
+                await device.enable();
+                expect(device.state()).toMatchObject({ state: 'enabled' });
+                expect(device.state()?.incompleteTransition).toBeUndefined();
+                await expectSealedBesideDamagedFile(PASSPHRASE);
+            });
+
+            it('finishes turning encryption on after an earlier try stopped', async () => {
+                const { folder, expectSealedBesideDamagedFile } = await openDamagedFolder('data.json');
+                const device = openDevice(folder, { state: { state: 'off', incompleteTransition: 'enable' } });
+                await device.enable();
+                expect(device.state()?.incompleteTransition).toBeUndefined();
+                await expectSealedBesideDamagedFile(PASSPHRASE);
+            });
+
+            it('joins', async () => {
+                const { folder, expectSealedBesideDamagedFile } = await openDamagedFolder('data.json.enc');
+                const device = openDevice(folder, { state: { state: 'remote-encrypted-no-key' } });
+                expect(await device.join()).toBe('ok');
+                await expectSealedBesideDamagedFile(PASSPHRASE);
+            });
+
+            it('changes the passphrase', async () => {
+                const { folder, expectSealedBesideDamagedFile } = await openDamagedFolder('data.json.enc');
+                const device = openDevice(folder, { key: (await materialOf(PASSPHRASE)).key, state: { state: 'enabled' } });
+                await device.changePassphrase();
+                expect(device.state()?.incompleteTransition).toBeUndefined();
+                await expectSealedBesideDamagedFile(OTHER_PASSPHRASE);
+            });
+        });
+
+        it('turns encryption on at the second try when the app stopped halfway through the encrypted copy', async () => {
+            const folder = openFolder();
+            folder.put('data.json', encode(DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            folder.stopHalfwayThroughWriteOf(SEALED_STALE);
+            const device = openDevice(folder);
+            await expect(device.enable()).rejects.toThrow('APP_STOPPED');
+            const cutOff = folder.get(SEALED_STALE);
+            expect(device.state()).toEqual({ state: 'off', incompleteTransition: 'enable' });
+            expect(decode(folder.get('data.json'))).toBe(DOCUMENT_TEXT);
+
+            await device.enable();
+
+            expect(device.state()?.state).toBe('enabled');
+            expect(folder.get(SEALED_STALE)).toEqual(cutOff);
+            expect(await openWith(PASSPHRASE, folder.get(`${SEALED_STALE}-2`))).toBe(LEFTOVER_TEXT);
+            expectNothingReadable(folder);
+        });
+
+        it.each([
+            ['cannot be created', 'refuseCreate'],
+            ['is only half written', 'stopHalfwayThroughWriteOf'],
+        ] as const)('changes the passphrase completely when the encrypted copy of a leftover %s', async (_reason, failure) => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+            folder[failure](SEALED_STALE);
+            const device = openDevice(folder, { key: (await materialOf(PASSPHRASE)).key, state: { state: 'enabled' } });
+
+            await device.changePassphrase();
+
+            expect(device.state()?.state).toBe('enabled');
+            expect(device.state()?.incompleteTransition).toBeUndefined();
+            expect(await openWith(OTHER_PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
+            expect(decode(folder.get(STALE))).toBe(LEFTOVER_TEXT);
+            expect(device.leftoverLines()).toEqual([
+                { releaseCheck: 'v1.4.1/mobile-seals-leftover-temp', operation: 'change-passphrase', sealed: 0, failed: 1 },
+            ]);
         });
 
         it('finishes an interrupted run that had written the encrypted copy but not removed the readable one', async () => {

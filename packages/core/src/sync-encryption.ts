@@ -517,10 +517,12 @@ const revalidateRemoteInventory = async (
     expectedKinds: Map<string, SyncEncryptionRemoteEntryKind>,
     documentPosture: 'encrypted' | 'plaintext',
     keptAside: ReadonlySet<string>,
+    leftoverTemps: 'must-match' | 'may-change' = 'must-match',
 ): Promise<void> => {
+    const mayChange = (name: string): boolean => leftoverTemps === 'may-change' && LEFTOVER_TEMP_SUFFIX.test(name);
     for (const [name, kind] of expectedKinds) {
         const expectedRead = snapshotRemoteRead(expected, name);
-        if (kind !== 'document' || !expectedRead.bytes || keptAside.has(name)) continue;
+        if (kind !== 'document' || !expectedRead.bytes || keptAside.has(name) || mayChange(name)) continue;
         const encryptedName = name.includes('.enc');
         if ((documentPosture === 'encrypted') !== encryptedName) {
             throw new SyncEncryptionRemoteConflictError(
@@ -532,6 +534,7 @@ const revalidateRemoteInventory = async (
     const currentEntries = await remote.list();
     const currentReads = new Map<string, SyncEncryptionRemoteRead>();
     for (const entry of currentEntries) {
+        if (mayChange(entry.name)) continue;
         const current = await remote.read(entry.name);
         currentReads.set(entry.name, current);
         if (!expected.has(entry.name) && current.bytes) {
@@ -548,6 +551,7 @@ const revalidateRemoteInventory = async (
     }
 
     for (const name of expected.keys()) {
+        if (mayChange(name)) continue;
         const before = snapshotRemoteRead(expected, name);
         const current = currentReads.get(name) ?? await remote.read(name);
         if (!remoteReadsEqual(before, current)) {
@@ -679,7 +683,8 @@ const sealLeftoverDocument = async (
     const sourceVersion = requireExistingRemoteVersion(entry.name, source);
     const plain = source.bytes!;
     const holdsSameContent = async (bytes: Uint8Array): Promise<boolean> =>
-        await triesDecryptEntry(bytes, material.key, prims, entry)
+        inspectSyncArtifact(bytes).kind === 'encrypted'
+        && await triesDecryptEntry(bytes, material.key, prims, entry)
         && bytesEqual(await decryptSyncArtifact(bytes, material.key, prims, entryContext(entry)), plain);
     const sealedName = await freeLeftoverName(snapshot, syncEncryptedArtifactName(entry.name), holdsSameContent);
     if (!snapshotRemoteRead(snapshot, sealedName).bytes) {
@@ -709,7 +714,7 @@ const logSealedLeftoverDocuments = (
 };
 
 const sealLeftoverDocumentsBestEffort = async (
-    operation: 'join' | 'upgrade',
+    operation: 'join' | 'upgrade' | 'change-passphrase',
     remote: SyncEncryptionRemotePort,
     material: SyncKeyMaterial,
     prims: SyncCryptoPrimitives,
@@ -1177,12 +1182,11 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
     const expectedKinds = new Map(entries.map((entry) => [entry.name, entry.kind] as const));
 
 
-    const leftoverDocuments = entries.filter((entry) => isReadableLeftoverDocument(entry, snapshot));
     const keptAside = new Set<string>();
     for (const entry of entries) {
         if (entry.kind !== 'document' || isEncryptedName(entry.name)) continue;
         if (entry.leftover) {
-            if (!leftoverDocuments.includes(entry)) keptAside.add(entry.name);
+            if (!isReadableLeftoverDocument(entry, snapshot)) keptAside.add(entry.name);
             continue;
         }
         if (snapshotRemoteRead(snapshot, entry.name).bytes) {
@@ -1195,7 +1199,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
     const newSalt = prims.randomBytes(16);
     const newMaterial = await deriveSyncKeyMaterial(nextPassphrase, newSalt, kdfParams, prims);
 
-    const total = attachments.length + encDocuments.length + leftoverDocuments.length;
+    const total = attachments.length + encDocuments.length;
     let completed = 0;
     const report = (phase: SyncEncryptionTransitionProgress['phase']) => onProgress?.({ phase, completed, total });
 
@@ -1286,14 +1290,8 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         await rewrap(entry);
         completed += 1;
     }
-    for (const entry of leftoverDocuments) {
-        report('documents');
-        await ensureTransitionJournal();
-        expectedKinds.set(await sealLeftoverDocument(remote, entry, snapshot, newMaterial, prims), 'document');
-        completed += 1;
-    }
 
-    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted', keptAside);
+    await revalidateRemoteInventory(remote, snapshot, expectedKinds, 'encrypted', keptAside, 'may-change');
     await keyCache.setKey(newMaterial.key);
     try {
         await localState.write({
@@ -1318,7 +1316,7 @@ export async function runChangeSyncEncryptionPassphraseOverRemote(
         }
         throw stateError;
     }
-    logSealedLeftoverDocuments('change-passphrase', { sealed: leftoverDocuments.length, failed: 0 });
+    await sealLeftoverDocumentsBestEffort('change-passphrase', remote, newMaterial, prims);
     logEncryptionTransitionLeftovers('change-passphrase', { keptAside: keptAside.size, openedAsTarget: openedAsTarget.size, rewrappedWithOriginalName });
 }
 
