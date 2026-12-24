@@ -2588,6 +2588,12 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
         'Search: a shown filter is a button that removes it, dates, scope and area are one choice, tokens, include and status combine');
 }
 {
+    const fields = source('TaskEditor.kt');
+    assert.match(fields, /private fun TypedInput\([^)]*number: Boolean = true/, 'a repeat, relative start or time spent field opens the number keyboard');
+    assert.match(fields, /blurred = \{ typing = false \}, number = number\)/);
+    assert.deepEqual([...fields.matchAll(/TypedInput\((?:(?!TypedInput\()[\s\S])*?number = false/g)].map(([call]) => call.includes('customText')), [true], 'only the custom estimate takes letters');
+}
+{
     const attachments = source('Attachments.kt');
     assert.match(attachments, /when \(attachmentListState\(editor\.id, editor\.attachmentsNow, editorRead\)\) \{[\s\S]*?AttachmentListState\.Failed -> [\s\S]*?RetryButton\(::readEditor/, 'the task\'s attachments say what the read found');
     assert.equal(attachments.match(/t\("common\.none"\)/g).length, 1);
