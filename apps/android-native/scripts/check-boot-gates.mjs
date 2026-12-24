@@ -2574,6 +2574,12 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
         'ProjectDetails.kt: repeatError = if (message.substringAfter(": ") == "PROJECT_REPEAT_TASK_RECURRENCE") "projects.repeatTaskConflict" else "projects.repeatSaveFailed"',
         'SyncSettings.kt: failed(message.substringAfter(": "))',
     ], 'an error from the engine is shown through userMessage, never with only its code cut off');
+    const messageOnly = readdirSync(pilot).filter((name) => name.endsWith('.kt'))
+        .filter((name) => /userMessage\([^)]*\.message\b/.test(readFileSync(resolve(pilot, name), 'utf8')));
+    assert.deepEqual(messageOnly, [], 'a screen that holds the failure gives it whole to userMessage, so the text for the user is not lost');
+    assert.match(model, /if \(ended\.startsWith\("STALE_REVISION"\)\) showToast\(null, userMessage\(checkNotNull\(read\.flow\.exceptionOrNull\(\)\)\), "warning"\)/, 'a Process Inbox item that cannot resume shows the text for the user');
+    assert.match(model, /val shown = userMessage\(failure\)\s+showToast\(null, shown, "warning"\)[\s\S]{0,240}?now\.refused\(next, shown\)/, 'a refused Process Inbox text keeps the message as it was shown');
+    assert.match(model, /leaveRefused = true\) else started\); showToast\(null, userMessage\(failure\), "warning"\) \}/, 'a Process Inbox answer that came too late shows the text for the user');
     assert.match(activity, /else ShownFailure\(errorMessage\(message\)\.text, restart = false\)/, 'the failure banner and the start-up failure show the translated message');
 }
 {
@@ -2889,9 +2895,9 @@ assert.match(model, /val saveStuck: Boolean get\(\) = failedAgain && failedActio
 assert.match(processUi, /val canLeave = !locked \|\| canAnswer\("inboxSkip", LEAVE_INBOX\) \|\| \(saveStuck && !busy\)/, 'a save that keeps failing never locks the user in Process Inbox');
 assert.match(processUi, /BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(canLeave\) leaveProcessing\(\) \}/, 'Back leaves as Close does, and asks after a refusal');
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);
-assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, message\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
+assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, shown\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
 assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
-assert.match(model, /persist = false\); return \}\s+val leaving = choice == LEAVE_INBOX\s+if \(leaving && current\.losesText && !current\.discarding\) return keepProcessing\(current\.copy\(asking = true, queued = null\), persist = false\)\s+current\.refusal\?\.takeUnless \{ leaving && current\.discarding \}\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
+assert.match(model, /persist = false\); return \}\s+val leaving = choice == LEAVE_INBOX\s+if \(leaving && current\.losesText && !current\.discarding\) return keepProcessing\(current\.copy\(asking = true, queued = null\), persist = false\)\s+current\.refusal\?\.takeUnless \{ leaving && current\.discarding \}\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, message, "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
 assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused, openedAction = it\.openedAction\)/, 'a refused text stays after a restart');
 assert.match(source('Labels.kt'), /"process\.textTooLong"/, 'a text over the limit is refused in the app language');
 for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {

@@ -250,8 +250,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (value != null && !Workspace.hostStopped) userMessage(value)
         }
 
-    internal fun userMessage(raw: String): String {
-        val shown = errorMessage(raw)
+    internal fun userMessage(raw: String): String = shownText(errorMessage(raw))
+    internal fun userMessage(failure: Throwable): String = shownText(errorMessage(failure))
+
+    private fun shownText(shown: ErrorMessage): String {
         shown.replacedCode?.takeIf(replacedErrors::due)?.let {
             logLine("Native Android error message replaced releaseCheck=v1.4.1/android-error-message-localized", "code" to it)
         }
@@ -854,7 +856,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val ended = read.flow.exceptionOrNull()?.message.orEmpty()
             if (ended.startsWith("INVALID_INPUT")) setAsideDrafts(mapOf("processing" to true))
             keepProcessing(read.flow.getOrNull())
-            if (ended.startsWith("STALE_REVISION")) showToast(null, userMessage(ended), "warning")
+            if (ended.startsWith("STALE_REVISION")) showToast(null, userMessage(checkNotNull(read.flow.exceptionOrNull())), "warning")
         }
         return unread
     }
@@ -875,7 +877,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         var unread = showDrafts(read)
         if (unread.isNotEmpty() && !Workspace.hostStopped) {
             val failure = (if ("editorKey" in unread) read.editor else read.flow)?.exceptionOrNull()
-            showToast(null, userMessage(failure?.message.orEmpty()), "warning")
+            showToast(null, failure?.let(::userMessage) ?: userMessage(""), "warning")
             if (key != null && "editorKey" in unread) setAsideDrafts(mapOf("editorKey" to key))
             unread = unread - "editorKey"
         }
@@ -2198,7 +2200,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (keptForRestart(failure)) return@background
 
                 Log.w(CoreHost.TAG, "Capture request refused", failure)
-                showToast(null, userMessage(failure.message ?: failure.javaClass.simpleName), "warning")
+                showToast(null, userMessage(failure), "warning")
                 keepCapture(now.refused())
             }
             pumpCapture()
@@ -2587,9 +2589,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
                     Log.w(CoreHost.TAG, "Process Inbox edit refused", failure)
                     val message = failure.message ?: failure.javaClass.simpleName
-                    showToast(null, userMessage(message), "warning")
+                    val shown = userMessage(failure)
+                    showToast(null, shown, "warning")
                     val stale = message.startsWith("STALE_REVISION")
-                    keepProcessing(if (stale) now.copy(edits = emptyList(), queued = null) else now.refused(next, message), persist = false)
+                    keepProcessing(if (stale) now.copy(edits = emptyList(), queued = null) else now.refused(next, shown), persist = false)
                     if (stale) openProcessing()
                 }
             pumpStep()
@@ -2609,7 +2612,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (leaving && current.losesText && !current.discarding) return keepProcessing(current.copy(asking = true, queued = null), persist = false)
         current.refusal?.takeUnless { leaving && current.discarding }?.let { message ->
             keepProcessing(current.copy(queued = null), persist = false)
-            return showToast(null, userMessage(message), "warning")
+            return showToast(null, message, "warning")
         }
         if (leaving && !current.typed) return finishLeaving()
         val action = stepAction(current, kind, choice)
@@ -2634,7 +2637,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             val stays = reopen && action.leavesInbox
             val started = if (reopen && !stays) InboxProcessing.started(runtime.startInboxProcessing(processingMode)) else null
             acknowledged(action)
-            ui { keepProcessing(if (stays) processing?.copy(pending = null, leaveRefused = true) else started); showToast(null, userMessage(message), "warning") }
+            ui { keepProcessing(if (stays) processing?.copy(pending = null, leaveRefused = true) else started); showToast(null, userMessage(failure), "warning") }
             return@perform
         }
         acknowledged(action)
