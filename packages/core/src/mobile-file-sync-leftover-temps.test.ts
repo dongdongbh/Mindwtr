@@ -202,6 +202,7 @@ const openService = (folder: Folder) => {
         state,
         crypto: defaultSyncCryptoPrimitives,
         fetch: vi.fn() as unknown as typeof fetch,
+        readTrustedLocalData: async () => data,
         parseWebdavXml: () => { throw new Error('unused'); },
         loadWebDavConfig: async () => null,
         webDavRequestOptions: () => ({}),
@@ -397,6 +398,18 @@ describe.each([['Android folder access', openSafFolder], ['a plain path', openPa
             expect(await service.provideSyncEncryptionPassphrase(PASSPHRASE)).toBe('ok');
 
             expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
+        });
+
+        it('upgrades through the encryption service with the leftover encrypted', async () => {
+            const folder = openFolder();
+            folder.put('data.json.enc', await sealWith(PASSPHRASE, DOCUMENT_TEXT));
+            folder.put(STALE, encode(LEFTOVER_TEXT));
+
+            await openService(folder).upgradeSyncEncryption(PASSPHRASE);
+
+            expect(folder.names()).toEqual(['data.json.enc', SEALED_STALE].sort());
+            expect(await openWith(PASSPHRASE, folder.get('data.json.enc'))).toBe(DOCUMENT_TEXT);
             expect(await openWith(PASSPHRASE, folder.get(SEALED_STALE))).toBe(LEFTOVER_TEXT);
         });
 

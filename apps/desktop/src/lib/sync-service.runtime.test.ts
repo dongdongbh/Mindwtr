@@ -3,7 +3,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, performSyncCycle, type AppData, type Attachment } from '@mindwtr/core';
+import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, performSyncCycle, setLogger, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
 
 type MockStoreState = {
@@ -2311,12 +2311,25 @@ describe('desktop sync-service runtime', () => {
         const deletedHere = () => library(2, 'this-device', 'Task', { deletedAt: at('10:00'), updatedAt: at('10:00') });
         const restoredElsewhere = () => library(3, 'other-device', 'Edited elsewhere', { updatedAt: at('10:05') });
 
-        const pressButton = async (backend: 'cloud' | 'file', remoteAtStart: AppData) => {
+        const deletedForeverHere = (): AppData => ({
+            ...library(4, 'this-device', '', {}),
+            tasks: [{ ...library(4, 'this-device', '(deleted)', {}).tasks[0], attachments: undefined,
+                updatedAt: at('10:00'), deletedAt: at('10:00'), purgedAt: at('10:00') }],
+            settings: { attachments: { pendingRemoteDeletes: [{ cloudKey: CLOUD_KEY, title: 'doc.txt' }] } },
+        });
+
+        const pressButton = async (backend: 'cloud' | 'file', remoteAtStart: AppData, localAtStart = deletedHere()) => {
             const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
-            let local = deletedHere();
+            let local = localAtStart;
             let remote = remoteAtStart;
             const deletedUrls: string[] = [];
-            storeStateRef.current = { ...storeStateRef.current, _allTasks: structuredClone(local.tasks) };
+            const cleanupLines: LogPayload[] = [];
+            setLogger((line) => {
+                if (line.context?.releaseCheck === 'v1.4.1/attachment-remote-delete-after-merge') cleanupLines.push(line);
+            });
+            storeStateRef.current = {
+                ...storeStateRef.current, _allTasks: structuredClone(local.tasks), settings: structuredClone(local.settings),
+            };
             invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
                 if (command === 'get_sync_backend') return backend;
                 if (command === 'get_sync_cloud_provider') return 'selfhosted';
@@ -2351,7 +2364,11 @@ describe('desktop sync-service runtime', () => {
 
             await SyncService.cleanupAttachmentsNow();
             await SyncService.performSync();
-            return { deletedUrls, local: local.tasks[0], remote: remote.tasks[0] };
+            setLogger(consoleLogger);
+            return {
+                deletedUrls, local: local.tasks[0], remote: remote.tasks[0],
+                pending: local.settings.attachments?.pendingRemoteDeletes, cleanupCounts: cleanupLines.map((line) => line.context),
+            };
         };
 
         it.each(['cloud', 'file'] as const)('keeps an attachment that another device restored, on the %s backend', async (backend) => {
@@ -2364,6 +2381,26 @@ describe('desktop sync-service runtime', () => {
                 expect(task.attachments![0]).toMatchObject({ id: 'att-1', cloudKey: CLOUD_KEY });
                 expect(task.attachments![0].deletedAt).toBeUndefined();
             }
+        });
+
+        it('keeps the self-hosted file of a task deleted forever here and edited later on another device', async () => {
+            const result = await pressButton('cloud', {
+                ...library(5, 'other-device', 'Edited elsewhere', {}),
+                tasks: [{ ...library(5, 'other-device', 'Edited elsewhere', {}).tasks[0], updatedAt: at('11:00') }],
+            }, deletedForeverHere());
+
+            expect(result.deletedUrls).toEqual([]);
+            for (const task of [result.local, result.remote]) {
+                expect(task.title).toBe('Edited elsewhere');
+                expect(task.deletedAt).toBeUndefined();
+                expect(task.purgedAt).toBeUndefined();
+                expect(task.attachments).toHaveLength(1);
+                expect(task.attachments![0]).toMatchObject({ id: 'att-1', cloudKey: CLOUD_KEY });
+            }
+            expect(result.pending).toBeUndefined();
+            expect(result.cleanupCounts).toEqual([
+                { releaseCheck: 'v1.4.1/attachment-remote-delete-after-merge', deleted: 0, keptLive: 1 },
+            ]);
         });
 
         it('deletes the self-hosted file when no device uses it', async () => {
