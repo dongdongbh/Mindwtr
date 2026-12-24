@@ -28,7 +28,7 @@ export type NativePreparedBoardOrder = { version: 1; request: NativeBoardOrderRe
     result: { changed: true; open: null } };
 export type NativeBoardOrderEnvelope = { request: NativeBoardOrderRequest; prepared: NativePreparedBoardOrder };
 export type NativeBoardOrderActions = { up: { afterId: string | null } | null; down: { afterId: string | null } | null };
-export type NativeBoardColumnOrder = { available: boolean; expectedOrder: string | null; moveUpLabel: string; moveDownLabel: string };
+export type NativeBoardColumnOrder = { available: boolean; moveUpLabel: string; moveDownLabel: string };
 type State = Pick<TaskStore, '_allTasks' | '_allProjects' | '_allSections' | '_allAreas' | 'settings'>;
 type Snapshot = { scope: NativeBoardOrderScope; filters: BoardFilterState; token: string };
 const canonical = (value: unknown) => JSON.stringify(value, (_name, part) => record(part)
@@ -128,8 +128,11 @@ export const boardOrderScope = (state: State, status: BoardStatus, shownIds: str
     const areaIds = new Set([...columnTasks.map(row => row.areaId), ...projects.map(row => row.areaId), ...areaFilter.included, ...areaFilter.excluded]);
     return { columnTasks, shownIds, areaFilter, projects, sections, areas: sorted(state._allAreas.filter(row => areaIds.has(row.id))) };
 };
+const boardOrderContent = (status: BoardStatus, filters: BoardFilterState, scope: NativeBoardOrderScope) => ['boardOrder', { status, filters, ...scope }];
+export const isBoardOrderWithinBytes = (status: BoardStatus, filters: BoardFilterState, scope: NativeBoardOrderScope): boolean =>
+    isNativeJsonWithinBytes(boardOrderContent(status, filters, scope));
 export const boardOrderToken = (status: BoardStatus, filters: BoardFilterState, scope: NativeBoardOrderScope): string | null => {
-    const content = ['boardOrder', { status, filters, ...scope }];
+    const content = boardOrderContent(status, filters, scope);
     if (!isNativeJsonWithinBytes(content)) return null;
     const value = canonical(content); const bytes = new Uint8Array(value.length * 2);
     for (let i = 0; i < value.length; i++) { const unit = value.charCodeAt(i); bytes[i * 2] = unit >>> 8; bytes[i * 2 + 1] = unit & 255; }

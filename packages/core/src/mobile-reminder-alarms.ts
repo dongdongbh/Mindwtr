@@ -10,6 +10,7 @@ import {
     type ReminderScheduleDiagnostics,
     type ReminderScheduleRequest,
 } from './schedule-utils';
+import { safeParseDate } from './date';
 import { isTaskActionable } from './task-status';
 import { isTaskReminderSelectionCurrent, shouldSendTaskReminders } from './task-reminder-policy';
 import type { AppLanguage, NotificationSettings, Project, Task } from './types';
@@ -189,6 +190,8 @@ export type ReminderAlarmPlanInput = {
     alarms: ReadonlyMap<string, ReminderAlarmEntry>;
 
     permissionGranted?: boolean;
+
+    keepLocalTimes?: boolean;
 };
 
 export type ReminderAlarmPlan = {
@@ -214,7 +217,24 @@ export type ReminderAlarmPlan = {
     | { mode: 'inactive' | 'revoked'; diagnostics: null }
 );
 
-const toReminderAlarmRequest = (request: ReminderScheduleRequest): ReminderAlarmRequest => {
+const LOCAL_TIME_PATTERN = /^\d{4}-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})$/;
+
+const formatUnambiguousLocalTime = (date: Date): string | null => {
+    const pad = (part: number, length = 2) => String(part).padStart(length, '0');
+    const localTime = `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+        + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    return LOCAL_TIME_PATTERN.test(localTime) && safeParseDate(localTime)?.getTime() === date.getTime() ? localTime : null;
+};
+
+export function getReminderAlarmLocalTime(config: ReminderAlarmConfig) {
+    const match = LOCAL_TIME_PATTERN.exec(config.data?.localTime ?? '');
+    if (!match) return null;
+    const [month, day, hour, minute, second] = match.slice(1).map(Number);
+    return { month, day, hour, minute, second };
+}
+
+const toReminderAlarmRequest = (request: ReminderScheduleRequest, keepLocalTimes: boolean): ReminderAlarmRequest => {
+    const localTime = keepLocalTimes && request.followsLocalTime ? formatUnambiguousLocalTime(request.fireAt) : null;
     const config: ReminderAlarmConfig = {
         title: request.title,
         message: request.message,
@@ -222,23 +242,30 @@ const toReminderAlarmRequest = (request: ReminderScheduleRequest): ReminderAlarm
         repeatInterval: request.repeatInterval,
         hasSnoozeAction: request.hasSnoozeAction,
         hasCompleteAction: request.hasCompleteAction,
-        data: request.data,
+        data: localTime ? { ...request.data, localTime } : request.data,
     };
     return { key: request.key, config, signature: buildReminderAlarmSignature(config) };
 };
 
 
-export function getSignedFireAtMs(entry: Pick<ReminderAlarmEntry, 'signature'>): number | null {
-    if (!entry.signature) return null;
+const readSignedTime = (entry: Pick<ReminderAlarmEntry, 'signature'>): { fireAt?: unknown; localTime?: string } => {
     try {
-        const fireAt = (JSON.parse(entry.signature) as { fireAt?: unknown }).fireAt;
-        const fireAtMs = typeof fireAt === 'string' ? Date.parse(fireAt) : Number.NaN;
-        return Number.isFinite(fireAtMs) ? fireAtMs : null;
+        const signed = JSON.parse(entry.signature ?? '') as { fireAt?: unknown; data?: { localTime?: unknown } };
+        return { fireAt: signed.fireAt, localTime: typeof signed.data?.localTime === 'string' ? signed.data.localTime : undefined };
     } catch {
-        return null;
+        return {};
     }
+};
+
+export function getSignedFireAtMs(entry: Pick<ReminderAlarmEntry, 'signature'>): number | null {
+    const { fireAt, localTime } = readSignedTime(entry);
+    if (localTime !== undefined) return safeParseDate(localTime)?.getTime() ?? null;
+    const fireAtMs = typeof fireAt === 'string' ? Date.parse(fireAt) : Number.NaN;
+    return Number.isFinite(fireAtMs) ? fireAtMs : null;
 }
 
+
+const EARLY_REMINDER_MOMENT = /(:s?a\d+):-?\d+$/;
 
 export function getActiveCancelReason(
     key: string,
@@ -261,7 +288,8 @@ export function getActiveCancelReason(
             dateOnlyStartReminderTime: context.settings.dateOnlyStartReminderTime,
             dateOnlyDueReminderTime: context.settings.dateOnlyDueReminderTime,
         });
-        return [plan.next, plan.advance, plan.startAdvance, ...plan.repeats].some((intent) => intent?.key === key && intent.scheduledAt.getTime() === firedAtMs)
+        const comparable = (value: string) => (readSignedTime(entry).localTime !== undefined ? value.replace(EARLY_REMINDER_MOMENT, '$1') : value);
+        return [plan.next, plan.advance, plan.startAdvance, ...plan.repeats].some((intent) => intent && comparable(intent.key) === comparable(key) && intent.scheduledAt.getTime() === firedAtMs)
             ? 'expired'
             : 'withdrawn';
     }
@@ -300,8 +328,8 @@ export function planReminderAlarms(input: ReminderAlarmPlanInput): ReminderAlarm
         translations: input.translations,
         maxOneShotReminders: input.maxOneShotReminders,
     });
-    const recurring = requests.filter((request) => request.repeatInterval).map(toReminderAlarmRequest);
-    const oneShot = requests.filter((request) => !request.repeatInterval).map(toReminderAlarmRequest);
+    const recurring = requests.filter((request) => request.repeatInterval).map((request) => toReminderAlarmRequest(request, false));
+    const oneShot = requests.filter((request) => !request.repeatInterval).map((request) => toReminderAlarmRequest(request, input.keepLocalTimes === true));
     const requested = new Set([...recurring, ...oneShot].map((request) => request.key));
 
     let taskById: Map<string, Task> | null = null;

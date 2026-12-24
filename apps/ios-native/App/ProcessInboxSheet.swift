@@ -47,15 +47,40 @@ struct ProcessInboxSheet: View {
             .accessibilityIdentifier("process-inbox-scroll")
         }
         .background(palette.bg.ignoresSafeArea())
+        .alert(model.label("taskRecovery.title"), isPresented: Binding(
+            get: { model.processInboxKeptOffer != nil }, set: { if !$0 { model.processInboxKeptOffer = nil } }),
+            presenting: model.processInboxKeptOffer) { kept in
+            if model.processInboxKeptOfferIsHere {
+                Button(model.label("process.keptTextUse")) { model.useInboxDraft(kept) }
+                    .accessibilityIdentifier("process-inbox-kept-use")
+            }
+            Button(model.label("process.keptTextCopy")) { model.discardInboxDraft(kept, copying: true) }
+                .accessibilityIdentifier("process-inbox-kept-copy")
+            Button(model.label("taskRecovery.discardDraft"), role: .destructive) { model.discardInboxDraft(kept) }
+                .accessibilityIdentifier("process-inbox-kept-discard")
+            Button(model.label("common.cancel"), role: .cancel) {}
+        } message: { kept in
+            Text(([model.label(model.processInboxKeptOfferIsHere ? "process.keptTextChanged" : "process.itemLeftInbox"), kept.title, kept.note]
+                .filter { !$0.isEmpty }.joined(separator: "\n\n")).prefix(1_000))
+        }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { Task { await model.closeProcessInbox() } }
         .onChange(of: view.text("taskId")) { _ in notesOpen = false; pickingField = nil }
         .onChange(of: pickingField) { field in if field != nil { model.retireProcessInboxAI() } }
         .onDisappear { model.retireProcessInboxAI() }
+        .task(id: view.text("taskId")) { await model.restoreInboxDraft() }
         .sheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } })) {
             datePickerSheet
         }
+        .alert(model.label("taskEdit.discardChanges"), isPresented: Binding(
+            get: { model.processInboxDiscardPresented }, set: { model.processInboxDiscardPresented = $0 })) {
+            Button(model.label("common.discard"), role: .destructive) {
+                Task { await model.closeProcessInbox(confirmed: true) }
+            }
+            .accessibilityIdentifier("process-inbox-discard-confirm")
+            Button(model.label("common.cancel"), role: .cancel) {}
+        } message: { Text(model.label("taskEdit.discardChangesDesc")) }
     }
 
     private func presentDatePicker(_ row: CoreObject, time: Bool) {
@@ -162,9 +187,9 @@ private extension ProcessInboxPart {
             .background(palette.input, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(palette.border, lineWidth: 1))
 
-            .disabled(!enabled)
+            .disabled(!model.processInboxTypingEnabled)
             .contentShape(Rectangle())
-            .onTapGesture { if enabled { ui.focus.wrappedValue = field } }
+            .onTapGesture { if model.processInboxTypingEnabled { ui.focus.wrappedValue = field } }
             .accessibilityLabel(label)
     }
 

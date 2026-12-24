@@ -26,6 +26,7 @@ export type TaskReminderIntent = {
     scheduledAt: Date;
     repeatIndex?: number;
     dateOnly?: boolean;
+    followsLocalTime?: boolean;
 };
 
 export type TaskReminderPlan = {
@@ -41,6 +42,7 @@ export type ProjectReviewReminderIntent = {
     projectId: string;
     kind: 'project-review';
     scheduledAt: Date;
+    followsLocalTime?: boolean;
 };
 
 export const REPEAT_REMINDER_INTERVAL_OPTIONS = [5, 10, 15, 30, 60] as const;
@@ -67,7 +69,7 @@ function getDueAdvanceReminderIntent(task: Task, now: Date, options: ScheduleOpt
     if (!isAfter(scheduledAt, now)) return null;
     const key = `task:${task.id}:a${lead}:${scheduledAt.getTime()}`;
     return { key, dedupeKey: key, taskId: task.id, kind: 'due-advance', scheduledAt,
-        ...(!hasTimeComponent(task.dueDate) ? { dateOnly: true } : {}) };
+        ...describeReminderTime(task.dueDate) };
 }
 
 function getStartAdvanceReminderIntent(task: Task, now: Date, options: ScheduleOptions): TaskReminderIntent | null {
@@ -79,7 +81,7 @@ function getStartAdvanceReminderIntent(task: Task, now: Date, options: ScheduleO
     if (!isAfter(scheduledAt, now)) return null;
     const key = `task:${task.id}:sa${lead}:${scheduledAt.getTime()}`;
     return { key, dedupeKey: key, taskId: task.id, kind: 'start-advance', scheduledAt,
-        ...(!hasTimeComponent(task.startTime) ? { dateOnly: true } : {}) };
+        ...describeReminderTime(task.startTime) };
 }
 
 export function resolveTaskReminderDate(value: string | undefined | null, defaultTime?: string): Date | null {
@@ -91,6 +93,11 @@ export function resolveTaskReminderDate(value: string | undefined | null, defaul
     const [hour, minute] = defaultTime.split(':').map(Number);
     date.setHours(hour, minute, 0, 0);
     return date;
+}
+
+function describeReminderTime(value: string | undefined): { dateOnly?: true; followsLocalTime?: true } {
+    if (!hasTimeComponent(value)) return { dateOnly: true, followsLocalTime: true };
+    return /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value ?? '') ? {} : { followsLocalTime: true };
 }
 
 function parseExplicitReminderDate(value: string | undefined | null): Date | null {
@@ -127,7 +134,7 @@ function getNextTaskReminderIntent(
             taskId: task.id,
             kind,
             scheduledAt,
-            ...(!hasTimeComponent(value) ? { dateOnly: true } : {}),
+            ...describeReminderTime(value),
         });
     };
 
@@ -206,7 +213,7 @@ export function getTaskReminderPlan(
             kind: 'due-repeat',
             scheduledAt,
             repeatIndex: index + 1,
-            ...(!hasTimeComponent(task.dueDate) ? { dateOnly: true } : {}),
+            ...describeReminderTime(task.dueDate),
         }),
     );
     const next = getNextTaskReminderIntent(task, now, options);
@@ -241,6 +248,7 @@ export function getProjectReviewReminderIntent(
         projectId: project.id,
         kind: 'project-review',
         scheduledAt,
+        ...describeReminderTime(project.reviewAt),
     };
 }
 
@@ -385,6 +393,7 @@ export type ReminderScheduleRequest = {
     repeatInterval?: 'daily' | 'weekly';
     hasSnoozeAction?: boolean;
     hasCompleteAction?: boolean;
+    followsLocalTime?: boolean;
     data: Record<string, string>;
 };
 
@@ -546,6 +555,7 @@ export function buildReminderSchedule(input: ReminderScheduleInput): ReminderSch
                     title: task.title,
                     message: buildReminderNotificationBody(task, 'due-repeat', translations),
                     fireAt: repeat.scheduledAt,
+                    ...(repeat.followsLocalTime ? { followsLocalTime: true } : {}),
                     hasSnoozeAction: true,
                     hasCompleteAction: true,
                     data: { kind: 'task-reminder', taskId: task.id, ...(repeat.dateOnly ? { dateOnly: 'true', dateOnlyKind: 'due' } : {}) },
@@ -559,6 +569,7 @@ export function buildReminderSchedule(input: ReminderScheduleInput): ReminderSch
                     title: task.title,
                     message: buildReminderNotificationBody(task, advance.kind, translations),
                     fireAt: advance.scheduledAt,
+                    ...(advance.followsLocalTime ? { followsLocalTime: true } : {}),
                     hasSnoozeAction: true,
                     hasCompleteAction: true,
                     data: { kind: advance.kind === 'start-advance' ? 'task-start-advance' : 'task-due-advance', taskId: task.id,
@@ -578,6 +589,7 @@ export function buildReminderSchedule(input: ReminderScheduleInput): ReminderSch
                 title: task.title,
                 message: buildReminderNotificationBody(task, next.kind, translations),
                 fireAt: next.scheduledAt,
+                ...(next.followsLocalTime ? { followsLocalTime: true } : {}),
                 hasSnoozeAction: true,
                 hasCompleteAction: !isReview,
                 data: { kind: isReview ? 'task-review' : 'task-reminder', taskId: task.id,
@@ -598,6 +610,7 @@ export function buildReminderSchedule(input: ReminderScheduleInput): ReminderSch
                 title: project.title,
                 message: reviewLabel,
                 fireAt: reminder.scheduledAt,
+                ...(reminder.followsLocalTime ? { followsLocalTime: true } : {}),
                 data: { kind: 'project-review', projectId: project.id },
             });
         }

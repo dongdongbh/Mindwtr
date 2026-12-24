@@ -1415,7 +1415,6 @@ struct TaskViewSheet: View {
                 get: { model.taskChecklistInputs[index] ?? item.text("title") },
                 set: { model.setTaskChecklistInput(index, text: $0) },
                 submit: { Task { await model.editTaskChecklist(["kind": "insertAfter", "index": index]) } }), axis: .vertical)
-                .lineLimit(1)
                 .rnFont(16).padding(.horizontal, 10).frame(minHeight: 44)
                 .background(palette.input, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.border, lineWidth: 1))
@@ -1640,7 +1639,6 @@ struct TaskViewSheet: View {
                     TextField(add.text("label"), text: ReturnKeySubmit.binding(
                         get: { model.taskChecklistAppendInput }, set: { model.setTaskChecklistAppendInput($0) },
                         submit: submitChecklistAppend), prompt: Text(add.text("label")).foregroundStyle(palette.tint), axis: .vertical)
-                    .lineLimit(1)
                     .rnFont(16)
                     .submitLabel(.done)
                     .focused($checklistAppendFocused)
@@ -1655,10 +1653,10 @@ struct TaskViewSheet: View {
     }
 
     private func submitChecklistAppend() {
-        guard !model.taskChecklistAppendInput.isEmpty else { return }
+        guard model.queueTaskChecklistAppend() else { return }
         checklistAppendRefocus = true
         Task {
-            await model.appendTaskChecklist()
+            await model.sendTaskChecklistAppends()
             checklistAppendFocused = true
             checklistAppendRefocus = false
         }
@@ -4288,11 +4286,15 @@ private struct EditorScrollProbeLabel: View {
 #endif
 
 enum ReturnKeySubmit {
+    private static var field = SingleLineReturnField()
+
     static func binding(get: @escaping () -> String, set: @escaping (String) -> Void,
                         submit: @escaping () -> Void) -> Binding<String> {
         Binding(get: get, set: { text in
-            switch SingleLineReturnKey.classify(text, current: get()) {
-            case .returnKey: submit()
+            switch field.classify(text, current: get()) {
+            case .returnKey:
+                submit()
+                field.submitted(text, current: get())
             case .text(let value): set(value)
             }
         })

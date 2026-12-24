@@ -5913,6 +5913,8 @@ final class CoreHostTests: XCTestCase {
         let retry = try object(await core.call("focusSortRetryOutcome", argumentsJSON: payload))
         XCTAssertEqual(try json(retry), try json(applied))
         await core.close()
+        let shared = try String(contentsOf: directory.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)
+        XCTAssertTrue(shared.contains("v1.4.1/native-focus-sort"), "The log that testers share shows the saved sort")
 
         let reopened = host()
         _ = try await reopened.start()
@@ -11441,6 +11443,82 @@ final class CoreHostTests: XCTestCase {
         let absent = try await core.retryPending(); XCTAssertNil(absent)
         XCTAssertEqual(try diagnostics197FullSnapshot(), saved); XCTAssertEqual(writes, 0); XCTAssertEqual(journals, 0)
         XCTAssertEqual(confirmations, 1)
+    }
+
+    func testProcessInboxSkipAfterTheItemChangedKeepsTheTypedTitleAndTheOtherChanges() async throws {
+        let core = host(HostIOFaults(), bundleURL: try dateBundle(at: "2026-11-03T12:00:00.000Z"))
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Item title"])]))
+        let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+        let session = try XCTUnwrap(opened["sessionId"] as? String), view = try XCTUnwrap(opened["view"] as? [String: Any])
+        func type(_ title: String) async throws {
+            _ = try await core.call("inboxStep", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+                "step": try XCTUnwrap(view["step"]), "edit": ["type": "set", "field": "title", "value": title]])]))
+        }
+        try await type("Typed titl")
+        let editor = try object(await core.call("editorModel", argumentsJSON: json([id])))
+        _ = try await core.call("saveDraft", argumentsJSON: datePayload(id, editor: editor, patch: ["title": "Other title", "description": "Other note"]))
+        try await type("Typed title")
+        let skipped = try object(await core.call("inboxSkip", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+            "requestId": UUID().uuidString.lowercased()])])))
+        XCTAssertEqual(skipped["kind"] as? String, "saved")
+        XCTAssertEqual(try storedTask(id)["title"] as? String, "Typed title")
+        XCTAssertEqual(try storedTask(id)["description"] as? String, "Other note")
+        XCTAssertEqual(try storedTask(id)["status"] as? String, "inbox")
+        await core.close()
+    }
+
+    func testProcessInboxSavesTheLongestTitleAndNoteAndSaysInTheAppLanguageWhenATextIsTooLong() async throws {
+        let faults = HostIOFaults(), bundle = try dateBundle(at: "2026-11-03T12:00:00.000Z"), core = host(faults, bundleURL: bundle)
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Item title"])]))
+        var session = "", step: Any = ""
+        func open() async throws {
+            let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+            session = try XCTUnwrap(opened["sessionId"] as? String)
+            step = try XCTUnwrap((opened["view"] as? [String: Any])?["step"])
+        }
+        func type(_ field: String, _ text: String) async throws {
+            _ = try await core.call("inboxStep", argumentsJSON: json([json(["sessionId": session, "taskId": id, "step": step,
+                "edit": ["type": "set", "field": field, "value": text]])]))
+        }
+        func skip() async throws {
+            let skipped = try object(await core.call("inboxSkip", argumentsJSON: json([json(["sessionId": session, "taskId": id,
+                "requestId": UUID().uuidString.lowercased()])])))
+            XCTAssertEqual(skipped["kind"] as? String, "saved")
+        }
+        for letter in ["a", "\u{6587}", "\u{5b57}"] {
+            let title = String(repeating: letter, count: 100_000), note = String(repeating: letter, count: 500_000)
+            try await open()
+            try await type("title", title); try await type("description", note)
+            try await skip()
+            let stored = try storedTask(id)
+            XCTAssertTrue(stored["title"] as? String == title); XCTAssertTrue(stored["description"] as? String == note)
+        }
+        try await open()
+        for (language, words) in [("en", "This text is too long. Shorten it to save it."), ("de", "Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern.")] {
+            _ = try await core.call("language", argumentsJSON: json([language, language]))
+            for (field, limit) in [("title", 100_000), ("description", 500_000)] {
+                do { try await type(field, String(repeating: "b", count: limit + 1)); XCTFail("A text over the limit is refused") }
+                catch { XCTAssertEqual(error.localizedDescription, "INVALID_INPUT: " + words) }
+            }
+        }
+        let title = String(repeating: "\u{9577}", count: 100_000), note = String(repeating: "\u{9577}", count: 500_000)
+        try await type("title", title); try await type("description", note)
+        faults.beforeSQL = { if $0 == "COMMIT" { throw HostFailure("Injected Process Inbox COMMIT failure") } }
+        await expectFailure("SAVE_FAILED") { try await skip() }
+        XCTAssertGreaterThan(try Data(contentsOf: journal).count, 12_000_000)
+        XCTAssertFalse(try storedTask(id)["description"] as? String == note)
+        await core.close()
+        let cold = host(HostIOFaults(), bundleURL: bundle)
+        _ = try await cold.start()
+        if FileManager.default.fileExists(atPath: journal.path) { _ = try await cold.retryPending() }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertTrue(try storedTask(id)["title"] as? String == title)
+        XCTAssertTrue(try storedTask(id)["description"] as? String == note)
+        await cold.close()
     }
 
     func testProcessInboxDetailedSectionFilingPersistsAndInvalidSectionsNeverWrite() async throws {

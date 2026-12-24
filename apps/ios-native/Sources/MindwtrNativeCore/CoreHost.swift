@@ -978,6 +978,8 @@ public final class CoreHost: @unchecked Sendable {
     public func setSyncProgressHandler(_ handler: NativeSyncProgressRelay.Handler?) { engine.syncProgress.set(handler) }
     private let whisperJobs = NativeWhisperInferenceJobs()
     public let workspaceMode: NativeWorkspaceMode
+    public var captureDraft: CaptureDraftFile { engine.captureDraft }
+    public var inboxDraft: InboxDraftFile { engine.inboxDraft }
     private enum Admission { case open, retiring, retired, unavailable }
     private let admissionLock = NSLock()
     private var admission = Admission.open
@@ -2877,6 +2879,16 @@ public final class CoreHost: @unchecked Sendable {
         }, onCancel: { token.cancel() })
     }
 
+    private func stopSyncForAttachmentDraft() async throws {
+        let limit = ProcessInfo.processInfo.systemUptime + 5
+        while try await performOnce(reminderOwned: true, appleRemindersOwned: true, { $0.stopSyncForAttachmentDraft() }) {
+            guard ProcessInfo.processInfo.systemUptime < limit else {
+                throw CoreHostRejection(message: "NOT_READY: Sync is busy (attachment-wait)")
+            }
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+    }
+
     public func beginAttachmentDraftV3(expectedSession: String, expectedGeneration: Int) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
@@ -2885,7 +2897,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV3(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -2897,7 +2910,8 @@ public final class CoreHost: @unchecked Sendable {
         defer { localAttachmentRequests.remove(id) }
         if Task.isCancelled { token.cancel() }
         return try await withTaskCancellationHandler(operation: {
-            try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
+            try await stopSyncForAttachmentDraft()
+            return try await perform { try $0.beginAttachmentDraftV4(expectedSession: expectedSession,
                 expectedGeneration: expectedGeneration, cancellation: token) }
         }, onCancel: { token.cancel() })
     }
@@ -3487,15 +3501,15 @@ public final class CoreHost: @unchecked Sendable {
         }
     }
 
-    public func reconcilePomodoroAlarms() async throws -> String {
+    public func reconcilePomodoroAlarms(requestingPermission: Bool = true) async throws -> String {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        let result = try await reconcileOwnedPomodoroAlarms()
+        let result = try await reconcileOwnedPomodoroAlarms(requestingPermission: requestingPermission)
         _ = try? await perform { $0.logPomodoroAlarmReadReuse() }
         return result
     }
 
-    private func reconcileOwnedPomodoroAlarms() async throws -> String {
+    private func reconcileOwnedPomodoroAlarms(requestingPermission: Bool) async throws -> String {
         let cancellation = NativeAttachmentCancellation(), request = UUID()
         localAttachmentRequests.register(cancellation, id: request)
         defer { localAttachmentRequests.remove(request) }
@@ -3506,7 +3520,7 @@ public final class CoreHost: @unchecked Sendable {
         defer { reminderEffects.finish(owner) }
         return try await withTaskCancellationHandler {
             do {
-                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation)
+                let result = try await runPomodoroAlarmReconciliation(owner: owner, cancellation: cancellation, requestingPermission: requestingPermission)
                 _ = try await perform(reminderOwned: true) { $0.finishPomodoroAlarmReconciliation(owner) }
                 return result
             } catch {
@@ -3587,7 +3601,8 @@ public final class CoreHost: @unchecked Sendable {
     }
     #endif
 
-    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation) async throws -> String {
+    private func runPomodoroAlarmReconciliation(owner: UUID, cancellation: NativeAttachmentCancellation,
+                                                requestingPermission: Bool) async throws -> String {
         let admission = try await perform(reminderOwned: true) { try $0.beginPomodoroAlarmReconciliation(owner, cancellation: cancellation) }
         let port = admission.port, namespace = admission.namespace
         func current() async throws {
@@ -3609,6 +3624,7 @@ public final class CoreHost: @unchecked Sendable {
                 pending: pending, delivered: delivered)
         }
         if permission.canAskAgain, plan.schedule != nil {
+            guard requestingPermission else { return #"{"outcome":"uncertain"}"# }
             let authorization = try notificationAuthorization.begin()
             do {
                 try await current()
@@ -3758,12 +3774,16 @@ public final class CoreHost: @unchecked Sendable {
             guard await reminderEffects.reserveOrdinary(cancellation: cancellation) else { throw CancellationError() }
             return try await withCheckedThrowingContinuation { continuation in
                 queue.async { [engine, reminderEffects] in
-                    let finish: (Result<String, Error>) -> Void = { result in
-                        reminderEffects.finishOrdinary()
+                    var admitted = true
+                    let releaseAdmission = {
+                        if admitted { admitted = false; reminderEffects.finishOrdinary() }
                         if !engine.hasAppleRemindersAccess {
                             engine.reminderPostOperation()
                             engine.searchPostOperation()
                         }
+                    }
+                    let finish: (Result<String, Error>) -> Void = { result in
+                        releaseAdmission()
                         continuation.resume(with: result)
                     }
                     do {
@@ -3774,6 +3794,7 @@ public final class CoreHost: @unchecked Sendable {
                         return
                     }
                     start(engine, finish)
+                    if admitted { releaseAdmission() }
                 }
             }
         }, onCancel: { cancellation.cancel() })
@@ -3881,12 +3902,15 @@ private final class Engine: @unchecked Sendable {
         let cancellation: NativeAttachmentCancellation
         let directoryFileSync: Bool
         var cancelRequested = false
+        var stoppedForAttachmentDraft = false
         var scopeLive = true
         var httpJobIDs: Set<String> = []
         var attachmentJobIDs: Set<String> = []
         var reads = 0
         var writes = 0
         var maxWaitMs = 0
+        var reminderCheckOwed = false
+        var loggedAlarms: Set<String> = []
         var onCancel: (() throws -> Void)?
         var onSuccess: ((JSContext, JSValue) throws -> Void)?
         var onTeardown: (() -> Void)?
@@ -4256,6 +4280,7 @@ private final class Engine: @unchecked Sendable {
     private static let ownedSaveMethod = "attachmentOwnedSaveCommit"
     private static let mixedSaveMethod = "attachmentFileEditSaveCommit"
     private static let ownedSaveMaximumBytes = 8 * 1024 * 1024
+    private static let inboxPreparedMaximumBytes = 16 * 1024 * 1024
     private static let ownedSaveRejectionBytes = 64 * 1024
     private static let ownedSaveFailure = HostFailure("SAVE_FAILED: Owned attachment Save could not be confirmed; retry the exact pending change")
     private struct OwnedSaveJournal {
@@ -4337,6 +4362,8 @@ private final class Engine: @unchecked Sendable {
     private var backupReplayReadOnly = false
     private var calendarPushDatabaseBinding: OwnedDiscardIdentity?
     private let journalURL: URL
+    let captureDraft: CaptureDraftFile
+    let inboxDraft: InboxDraftFile
     private let editorDrafts: EditorDraftStore
     private var legacyStorage: LegacyRNStorage?
     private let rnAdoptionContainerURL: URL?
@@ -4398,6 +4425,7 @@ private final class Engine: @unchecked Sendable {
         var final: [String?] = []
         var plan: NativeReminderEffects.Plan?
         var topUpAtMs: Double?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, generation: UInt64, runtime: JSContext, storage: NativeDeviceKV, dataVersion: Int64,
              namespace: String, port: any NativeReminderPort, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.generation = generation; self.runtime = runtime; self.storage = storage
@@ -4419,6 +4447,7 @@ private final class Engine: @unchecked Sendable {
         var cancellation: NativeAttachmentCancellation
         var expected: String?
         var mutation: (before: String?, after: String)?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, runtime: JSContext, storage: NativeDeviceKV, generation: UInt64, dataVersion: Int64,
              namespace: String, libraryID: String, scope: String, expected: String?, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.runtime = runtime; self.storage = storage; self.generation = generation
@@ -5032,6 +5061,8 @@ private final class Engine: @unchecked Sendable {
         self.deviceStorageLocation = deviceStorage
         journalURL = databaseURL.appendingPathExtension("pending.json")
         editorDrafts = EditorDraftStore(databaseURL: databaseURL)
+        captureDraft = CaptureDraftFile(databaseURL: databaseURL)
+        inboxDraft = InboxDraftFile(databaseURL: databaseURL)
     }
 
     private func loadPendingJournal(checkingEditorSnapshot: Bool = true) throws -> PendingCommand? {
@@ -7001,15 +7032,30 @@ private final class Engine: @unchecked Sendable {
         let rearmed = plan.schedule.filter { $0.armedSnoozeDeadline != nil }.count
         _ = try? reminderInvoke("iosReminderAcknowledged", [turn.session, plan.mode, plan.schedule.count, plan.cancel.count, collapsed, rearmed, retiredDeliveredRN], cancellation: turn.cancellation)
         try checkReminderReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["mode": plan.mode, "scheduled": plan.schedule.count, "cancelled": plan.cancel.count,
             "topUpAtMs": turn.topUpAtMs.map { $0 as Any } ?? NSNull()])
     }
     func finishReminderReconciliation(_ id: UUID) {
         guard let turn = reminderEffectsTurn, turn.id == id else { return }
-        if turn.storage.hasPendingReminderMutation { return }
+        if turn.storage.hasPendingReminderMutation {
+            turn.holdsEngine = false
+            scheduleSyncPump(immediate: true)
+            return
+        }
         reminderEffectsTurn = nil
         _ = try? reminderInvoke("iosReminderEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("reminders") }
         scheduleAttachmentIdle(immediate: true)
+    }
+    private var alarmTurnHoldsEngine: Bool {
+        reminderEffectsTurn?.holdsEngine == true || pomodoroAlarmTurn?.holdsEngine == true
+    }
+    private func logAlarmsDuringSync(_ alarms: String) {
+        guard let turn = activeSyncTurn, turn.loggedAlarms.insert(alarms).inserted else { return }
+        if let context = try? Self.ownedJSON(["releaseCheck": "v1.4.1/ios-alarms-during-sync", "alarms": alarms]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS alarms checked during sync", context])
+        }
     }
 
     private func requirePomodoroAlarmAuthority(_ turn: PomodoroAlarmTurn) throws {
@@ -7207,13 +7253,19 @@ private final class Engine: @unchecked Sendable {
         guard let turn = pomodoroAlarmTurn else { throw NativePomodoroAlarmEffects.unavailable }
         _ = try reminderInvoke("iosPomodoroAlarmAcknowledged", [turn.session, outcome], cancellation: turn.cancellation)
         try checkPomodoroAlarmReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["outcome": outcome])
     }
     func finishPomodoroAlarmReconciliation(_ id: UUID) {
         guard let turn = pomodoroAlarmTurn, turn.id == id else { return }
-        if turn.storage.hasPendingPomodoroAlarmMutation { return }
+        if turn.storage.hasPendingPomodoroAlarmMutation {
+            turn.holdsEngine = false
+            scheduleSyncPump(immediate: true)
+            return
+        }
         pomodoroAlarmTurn = nil
         _ = try? reminderInvoke("iosPomodoroAlarmEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("pomodoro") }
         if !pomodoroAlarmReuseLogged, turn.storage.reusedSnapshotReads > 0 { pomodoroAlarmReuseLogged = true; pomodoroAlarmReuseLogOwed = true }
         scheduleAttachmentIdle(immediate: true)
     }
@@ -19740,6 +19792,7 @@ private final class Engine: @unchecked Sendable {
             faults?.commandDiagnostic?("focusSortSaved")
 #endif
             NSLog("Native iOS Focus sort saved releaseCheck=v1.4.1/native-focus-sort outcome=confirmed")
+            _ = try? invoke("logLine", arguments: ["Native iOS Focus sort saved", #"{"releaseCheck":"v1.4.1/native-focus-sort","outcome":"confirmed"}"#])
         }
         if command.method == "taskListSortWrite", case .success = terminal {
 #if DEBUG
@@ -26660,9 +26713,9 @@ private final class Engine: @unchecked Sendable {
             return args
         }
         if command.method == "inboxPreparedCommit" {
-            guard command.argumentsJSON.utf8.count <= 12_000_000,
+            guard command.argumentsJSON.utf8.count <= 6 * Self.inboxPreparedMaximumBytes,
                   let args = try NativeJSON.jsonObject(with: Data(command.argumentsJSON.utf8)) as? [String], args.count == 1,
-                  args[0].utf8.count <= 2_000_000,
+                  args[0].utf8.count <= Self.inboxPreparedMaximumBytes,
                   let input = try NativeJSON.jsonObject(with: Data(args[0].utf8)) as? [String: Any],
                   Set(input.keys) == Set(["request", "prepared"]), let request = input["request"] as? [String: Any],
                   let prepared = input["prepared"] as? [String: Any], Self.isInteger(prepared["version"], equalTo: 1),
@@ -27395,7 +27448,8 @@ private final class Engine: @unchecked Sendable {
         case "Native iOS background sync hold ended":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync-hold", tokens: ["outcome", "heldMs"])
         case "Native iOS background sync ended":
-            valid = Self.clientDiagnostic(context, "v1.3.9/ios-background-sync", tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
+            valid = Self.clientDiagnostic(context, context["backend"] as? String == "dropbox" ? "v1.4.1/ios-dropbox-background-sync" : "v1.3.9/ios-background-sync",
+                tokens: ["outcome", "backend", "detail", "reminders", "durationMs"])
         case "Native iOS sync cancelled without a restart":
             valid = Self.clientDiagnostic(context, "v1.3.9/ios-sync-clean-cancel", tokens: ["operation"])
         case "Native iOS stale sync finished its operation":
@@ -27410,6 +27464,10 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminders-import-after-sync")
         case "Native iOS calendar push waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
+        case "Native iOS alarms checked after leaving":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-check-on-leave", fixed: ["outcome": "confirmed"], tokens: ["alarms"])
+        case "Native iOS typed text kept on leave":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-typed-text-on-leave", tokens: ["kind", "outcome"])
         case "Native iOS settings waited for sync":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-settings-wait-for-sync")
         case "Native iOS unlocked screen read before startup sync":
@@ -30947,7 +31005,8 @@ private final class Engine: @unchecked Sendable {
 
     func backgroundSyncBackend() throws -> String? {
         let stored = try requireDeviceStorageAdmission().multiGet(["@mindwtr_sync_backend", "@mindwtr_cloud_provider"])
-        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable)
+        return NativeBackgroundSync.backend(stored: stored[0].1, cloudProvider: stored[1].1, cloudKitAvailable: cloudKitAvailable,
+                                            dropboxAvailable: dropboxAuthorization != nil)
     }
 
     func cloudKitAccountProbe() throws -> @Sendable () async throws -> String {
@@ -31600,9 +31659,18 @@ private final class Engine: @unchecked Sendable {
         queue.asyncAfter(deadline: .now() + clampedSeconds, execute: item)
     }
 
+    func stopSyncForAttachmentDraft() -> Bool {
+        guard let turn = activeSyncTurn else { return false }
+        if NativeSyncTurnCancellation.commands.contains(turn.command) {
+            turn.stoppedForAttachmentDraft = true
+            turn.cancellation.cancel()
+        }
+        return true
+    }
+
     private func cancelActiveSyncTurn(id: UUID) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested else { return }
+        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested, !alarmTurnHoldsEngine else { return }
         turn.cancelRequested = true
         do {
             try turn.onCancel?()
@@ -31637,6 +31705,7 @@ private final class Engine: @unchecked Sendable {
             finishSyncTurn(turn, result: .failure(CancellationError()), outcomeOverride: "cancelled")
             return
         }
+        guard !alarmTurnHoldsEngine else { return }
         if turn.cancellation.isCancelled && !turn.cancelRequested {
             cancelActiveSyncTurn(id: turn.id)
             guard activeSyncTurn?.id == turn.id else { return }
@@ -31743,6 +31812,11 @@ private final class Engine: @unchecked Sendable {
         }
         let completion = turn.finish
         turn.finish = nil
+        var result = result
+        if turn.stoppedForAttachmentDraft, case .failure(let failure) = result, failure is CancellationError {
+            result = .failure(CoreHostRejection(message: "NOT_READY: Sync is busy (attachment-drafts)"))
+        }
+        if turn.reminderCheckOwed { reminderAdmissions.oweReadyWake() }
         scheduleAttachmentIdle(immediate: true)
         completion?(result)
     }
@@ -34551,6 +34625,12 @@ private final class Engine: @unchecked Sendable {
         }
         var reply: JSValue? = host.invokeMethod("poll", withArguments: [id])
         try checkException()
+        if let turn = activeSyncTurn, reminderOwnerAccess, reply == nil || reply!.isNull || reply!.isUndefined {
+            _ = host.invokeMethod("abort", withArguments: [id])
+            context.exception = nil
+            turn.reminderCheckOwed = true
+            throw NativeReminderEffects.unavailable
+        }
         while true {
             if reply == nil || reply!.isNull || reply!.isUndefined {
                 if !cancelled, localCancellation?.isCancelled == true {

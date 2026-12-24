@@ -32,6 +32,7 @@ vi.mock('expo-secure-store', () => ({
         storeMocks.secureItems.delete(key);
     }),
     WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly',
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 'afterFirstUnlockThisDeviceOnly',
 }));
 
 vi.mock('@react-native-async-storage/async-storage', () => ({

@@ -13,6 +13,7 @@ export const isNativeJsonWithinBytes = (value: unknown, limit = 2_000_000): bool
         return false;
     }
     if (typeof json !== 'string' || json.length > limit) return false;
+    if (json.length * 3 <= limit) return true;
     let bytes = 0;
     for (let index = 0; index < json.length; index++) {
         const unit = json.charCodeAt(index);

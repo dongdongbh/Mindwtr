@@ -74,6 +74,9 @@ final class NativeReminderEffects: @unchecked Sendable {
         guard !closed, ready, ordinaryReservations == 0, ordinaryBlockedReminder else { return false }
         ordinaryBlockedReminder = false; return true
     }
+    func oweReadyWake() {
+        lock.lock(); defer { lock.unlock() }; ordinaryBlockedReminder = !closed
+    }
     func clearOrdinaryReadyWake() {
         lock.lock(); defer { lock.unlock() }; ordinaryBlockedReminder = false
     }

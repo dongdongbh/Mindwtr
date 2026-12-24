@@ -9,6 +9,8 @@ import {
     buildReminderSnooze,
     getActiveCancelReason,
     getReminderAlarmCancelReason,
+    getReminderAlarmLocalTime,
+    getSignedFireAtMs,
     isReminderOwnerGone,
     MAX_PENDING_ONE_SHOT_REMINDER_ALARMS,
     planReminderAlarms,
@@ -43,7 +45,8 @@ export type NativeReminderAlarm = {
 
     repeat: 'once' | 'daily' | 'weekly';
 
-    calendar?: { hour: number; minute: number; weekday?: number };
+    calendar?: { hour: number; minute: number; weekday?: number }
+        | { month: number; day: number; hour: number; minute: number; second: number };
 
     details: Record<string, unknown>;
 
@@ -185,7 +188,7 @@ const undeliveredLateAlarms = ({ plan, held, delivered, nowMs }: {
     plan: ReminderAlarmPlan; held: ReadonlyMap<string, ReminderAlarmEntry>; delivered: (id: number) => boolean; nowMs: number;
 }) => plan.cancel.flatMap((key) => {
     const entry = held.get(key);
-    const dueAtMs = signedFireAtMs(entry?.signature);
+    const dueAtMs = getSignedFireAtMs({ signature: entry?.signature });
     if (!entry || delivered(entry.id) || dueAtMs === null || dueAtMs > nowMs || nowMs - dueAtMs > LATE_DELIVERY_LIMIT_MS
         || !(key.startsWith('task:') || key.startsWith('project:')) || getReminderAlarmCancelReason(plan, key) !== 'expired') return [];
     return [{ key, entry, dueAtMs }];
@@ -215,16 +218,6 @@ const isSnoozedTaskSkipped = (entry: SnoozeReminder, tasks: ReadonlyMap<string, 
     const task = tasks.get(key.slice('task:'.length).replace(/:(?:r\d+|s?a\d+:-?\d+)$/, ''));
     return Boolean(task && (!shouldSendTaskReminders(task, settings) || !isTaskReminderSelectionCurrent(task, entry.details.data, settings)));
 };
-
-const signedFireAtMs = (signature: string | undefined): number | null => {
-    try {
-        const fireAtMs = Date.parse((JSON.parse(signature ?? '') as { fireAt?: string }).fireAt ?? '');
-        return Number.isFinite(fireAtMs) ? fireAtMs : null;
-    } catch {
-        return null;
-    }
-};
-
 
 const allocateAlarmId = (key: string, taken: Set<number>, base: number): number => {
     let hash = 0x811c9dc5;
@@ -328,6 +321,7 @@ export function createReminderMethods(deps: ReminderDeps) {
                 maxOneShotReminders: Math.max(0, MAX_PENDING_ONE_SHOT_REMINDER_ALARMS[deps.reminderPlatform] - snoozeSlots),
                 alarms: held,
                 permissionGranted: input.permissionGranted,
+                keepLocalTimes: deps.reminderPlatform === 'ios',
             });
             const selectiveCount = plan.oneShot.filter(request => request.config.data?.reminderSelection).length;
             if (selectiveCount > 0) logInfo('Selective task reminders planned', { scope: 'notifications',
@@ -399,7 +393,7 @@ export function createReminderMethods(deps: ReminderDeps) {
                 const slot = digest && (key === 'digest:morning' ? digest.morning
                     : key === 'digest:evening' ? digest.evening : key === 'digest:weekly-review' ? digest.weekly : null);
                 const calendar = digest && slot ? { hour: slot.hour, minute: slot.minute,
-                    ...(key === 'digest:weekly-review' ? { weekday: digest.weekly.day } : {}) } : null;
+                    ...(key === 'digest:weekly-review' ? { weekday: digest.weekly.day } : {}) } : getReminderAlarmLocalTime(request.config);
                 schedule.push({
                     key,
                     id,
@@ -441,7 +435,7 @@ export function createReminderMethods(deps: ReminderDeps) {
                 if (!entry) return [];
                 const reason = getReminderAlarmCancelReason(plan, key);
                 if (reason === 'expired' && (key.startsWith('task:') || key.startsWith('project:')) && (!shown || shown.has(entry.id))) {
-                    remembered.set(key, { kind: 'delivered', id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}), firedAtMs: signedFireAtMs(entry.signature) ?? nowMs });
+                    remembered.set(key, { kind: 'delivered', id: entry.id, ...(entry.signature ? { signature: entry.signature } : {}), firedAtMs: getSignedFireAtMs(entry) ?? nowMs });
                 }
                 return [{ key, id: entry.id, reason }];
             });

@@ -657,9 +657,11 @@ struct InboxScreen: View {
                 ForEach(model.focusOrderView.objects("rows").map { FocusOrderItem(row: $0) }) { item in
                     let row = item.row
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(row.text("title")).rnFont(15, .semibold).foregroundStyle(palette.text).lineLimit(1)
+                        Text(row.text("title")).rnFont(15, .semibold).foregroundStyle(palette.text)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         if !row.text("secondaryLabel").isEmpty {
-                            Text(row.text("secondaryLabel")).rnFont(12).foregroundStyle(palette.secondary).lineLimit(1)
+                            Text(row.text("secondaryLabel")).rnFont(12).foregroundStyle(palette.secondary)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         }
                     }
                     .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
@@ -1197,6 +1199,7 @@ private struct InboxSurface: View {
 private struct FocusSurface: View {
     let model: CoreModel
     let palette: AppPalette
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var focusSavedActions: (id: String, label: String, canEarlier: Bool, canLater: Bool)? = nil
     @State private var focusReviewMenuTaskID: String? = nil
 
@@ -1581,7 +1584,7 @@ private struct FocusSurface: View {
                         .overlay(RoundedRectangle(cornerRadius: 10).stroke(
                             project.text("color").isEmpty ? palette.border : palette.einkSafe(Color(hex: project.text("color"))), lineWidth: 1))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(project.text("title")).rnFont(16, .bold).lineLimit(1)
+                        Text(project.text("title")).rnFont(16, .bold).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         Text(project.text("statusLabel")).rnFont(12, .semibold).foregroundStyle(palette.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1606,6 +1609,7 @@ private struct AreaOptionRow: View {
     let model: CoreModel
     let palette: AppPalette
     let option: CoreObject
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let included = option.text("state") == "included"
@@ -1617,7 +1621,7 @@ private struct AreaOptionRow: View {
                     Circle().fill(palette.einkSafe(Color(hex: option.text("color")))).frame(width: 8, height: 8)
                         .accessibilityHidden(true)
                 }
-                Text(option.text("label")).rnFont(15, .semibold).lineLimit(1).strikethrough(excluded)
+                Text(option.text("label")).rnFont(15, .semibold).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1).strikethrough(excluded)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if excluded { AppIcon(name: "x", size: 16) }
                 else if included {
@@ -3548,12 +3552,15 @@ struct TaskCard: View {
                 let add = checklistSection.object("add")
                 TextField("+ " + add.text("label"), text: ReturnKeySubmit.binding(
                     get: { checklistInput }, set: { checklistInput = $0 }, submit: submitInlineChecklistInput), axis: .vertical)
-                    .lineLimit(1)
                     .rnFont(14).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .focused($checklistInputFocused).submitLabel(.done)
                     .accessibilityLabel(add.text("label"))
                     .onChange(of: checklistInputFocused) { focused in if focused { checklistRefocus = false } }
-                    .onAppear { if checklistRefocus { Task { checklistInputFocused = true } } }
+                    .onAppear {
+                        showRefusedChecklistItem()
+                        if checklistRefocus { Task { checklistInputFocused = true } }
+                    }
+                    .onChange(of: model.inlineChecklistQueues[row.text("id")]?.refused) { showRefusedChecklistItem() }
                     .accessibilityIdentifier("task-inline-checklist-input-" + row.text("id"))
                     .disabled(!checklistWritable && !checklistInputFocused && !checklistRefocus)
             }
@@ -3568,21 +3575,18 @@ struct TaskCard: View {
     }
 
     private func submitInlineChecklistInput() {
-        guard !checklistInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let typed = checklistInput
+        guard !typed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         checklistRefocus = true
-        guard checklistWritable else {
-            Task { checklistInputFocused = true }
-            return
-        }
         beforeAction?()
-        if model.heldForOpenTask(reopeningFirst: true, { _ in submitInlineChecklistInput() }) { return }
-        let displayed = row, view = checklistView, input = checklistInput, identity = checklistIdentity
-        Task {
-            let accepted = await model.submitInlineChecklist(displayed, view: view, title: input)
-            guard identity == checklistIdentity else { return }
-            if accepted && checklistInput == input { checklistInput = "" }
-            checklistInputFocused = true
-        }
+        checklistInput = ""
+        model.queueInlineChecklistItem(typed, taskID: row.text("id"))
+        showRefusedChecklistItem()
+        Task { checklistInputFocused = true }
+    }
+
+    private func showRefusedChecklistItem() {
+        checklistInput = model.inlineChecklistField(checklistInput, taskID: row.text("id"))
     }
 
     private func loadInlineChecklist(more: Bool = false, displayed current: CoreObject? = nil) {

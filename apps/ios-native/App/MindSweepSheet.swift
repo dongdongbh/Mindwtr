@@ -119,7 +119,7 @@ struct MindSweepSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(labels.text("groupCaptured")).rnFont(13, .semibold).foregroundStyle(palette.secondary)
                     ForEach(captured.indices, id: \.self) { index in
-                        Text("• " + captured[index]).rnFont(14).lineLimit(1)
+                        Text("• " + captured[index]).rnFont(14).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                             .accessibilityIdentifier("mind-sweep-captured-" + group.text("id") + "-" + String(index))
                     }
                 }
