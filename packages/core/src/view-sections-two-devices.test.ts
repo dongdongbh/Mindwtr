@@ -114,6 +114,10 @@ const itemOf = (entity: Entity, patch: Partial<Item>): Item => ({
     ...patch,
 }) as Item;
 
+const sharedItem = (entity: Entity, shared: SharedFile): Item => (
+    (entity === 'task' ? shared.document!.tasks[0] : shared.document!.projects[0]) as Item
+);
+
 const twoPhones = async (entity: Entity) => {
     const shared: SharedFile = { document: null, uploads: 0 };
     const phoneA = await openPhone(entity, itemOf(entity, {
@@ -166,6 +170,7 @@ describe('a section in a view on two phones that each store their data in SQLite
         for (const phone of [phoneA, phoneB]) {
             expect(await phone.item()).toMatchObject({ title: 'Edited on phone B', viewSectionIds: SOMEDAY });
         }
+        expect(sharedItem(entity, shared)).toMatchObject({ title: 'Edited on phone B', viewSectionIds: SOMEDAY });
     });
 
     it.each([
@@ -183,7 +188,10 @@ describe('a section in a view on two phones that each store their data in SQLite
         for (const phone of [phoneA, phoneB]) {
             await phone.sync();
             expect((await phone.item()).viewSectionIds).toEqual({});
+            expect((await phone.item()).title).toBe('Edited on phone B');
         }
+        expect(sharedItem(entity, shared)).toMatchObject({ title: 'Edited on phone B' });
+        expect(sharedItem(entity, shared).viewSectionIds).toEqual({});
         expect(shared.uploads).toBe(uploadsWhenSettled);
     });
 });

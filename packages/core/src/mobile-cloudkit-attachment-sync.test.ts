@@ -301,19 +301,25 @@ describe('iCloud attachment deletes in a full sync', () => {
         };
         const pending = () => disk.data.settings.attachments?.pendingRemoteDeletes;
         const cleanupIsDue = () => { disk.data.settings.attachments!.lastCleanupAt = undefined; };
-        return { ...f, disk, events, run, pending, cleanup, cleanupIsDue };
+        return { ...f, disk, cloud, events, run, pending, cleanup, cleanupIsDue };
     };
 
     afterEach(() => resetRestoreUndoAttachmentHold());
 
     it.each([
-        ['edited', editedElsewhere],
-        ['turned into a project', turnedIntoProjectElsewhere],
-    ])('keeps the file when the task deleted here was %s on another device', async (_name, remote) => {
+        ['edited', editedElsewhere, 'Edited later'],
+        ['turned into a project', turnedIntoProjectElsewhere, 'Synthetic project'],
+    ])('keeps the file when the task deleted here was %s on another device', async (_name, remote, survivingTitle) => {
         const d = device(deletedForeverHere(), remote());
         expect(await d.run()).toMatchObject({ success: true });
         expect(d.remove).not.toHaveBeenCalled();
-        expect([...d.disk.data.tasks, ...d.disk.data.projects].some((owner) => !owner.deletedAt && owner.attachments?.length)).toBe(true);
+        for (const copy of [d.disk.data, d.cloud.data]) {
+            const live = [...copy.tasks, ...copy.projects].filter((owner) => !owner.deletedAt && !owner.purgedAt);
+            expect(live.map((owner) => owner.title)).toEqual([survivingTitle]);
+            expect(live[0].attachments).toHaveLength(1);
+            expect(live[0].attachments![0]).toMatchObject({ id: 'attachment-1', cloudKey: 'cloudkit:attachment-1' });
+            expect(live[0].attachments![0].deletedAt).toBeUndefined();
+        }
         expect(d.pending()).toBeUndefined();
     });
 
