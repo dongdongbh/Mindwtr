@@ -1166,12 +1166,13 @@ describe('canonical local reads contract', () => {
                 const host = await nativeHost(control);
                 const view = nativeValue(host.getBoardView({ limit: 100 }));
                 const column = view.columns.find((entry) => entry.status === 'next');
-                if (!column?.order?.expectedOrder || column.cards.length < 2) throw new Error('Board order fixture missing');
+                if (!column?.order?.available || column.cards.length < 2) throw new Error('Board order fixture missing');
                 const movedId = column.cards[1].row.id;
+                const [expectedOrder] = nativeValue(host.getBoardList({ filters: view.filters, list: 'order', status: 'next', offset: 0, limit: 1, revision: view.revision })).items as string[];
                 const request = { requestId: '00000000-0000-4000-8000-000000000733', action: {
                     type: 'orderCard' as const, taskId: movedId, status: 'next' as const, afterId: null,
                     filters: view.filters, taskRevision: taskRevisionOf(useTaskStore.getState()._tasksById.get(movedId)!),
-                    expectedOrder: column.order.expectedOrder,
+                    expectedOrder,
                 } };
                 const planned = nativeValue(host.prepareBoardAction(request));
                 if (planned.kind !== 'prepared' || !('scope' in planned.prepared)) throw new Error('Board order did not prepare');

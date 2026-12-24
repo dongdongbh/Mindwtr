@@ -55,7 +55,7 @@ import type { AppData, Area, Project, Section, Task } from './types';
 import { resolveI18nText } from './i18n';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { logInfo } from './logger';
-import { boardOrderWritability, createBoardOrderMethods,
+import { boardOrderScope, boardOrderWritability, createBoardOrderMethods, isBoardOrderWithinBytes,
     type NativeBoardOrderRequest, type NativePreparedBoardOrder, type NativeBoardOrderActions, type NativeBoardColumnOrder } from './native-host-contract-board-order';
 
 type NativeHostErrorCode = Extract<NativeHostResult<never>, { ok: false }>['error']['code'];
@@ -66,6 +66,7 @@ export type BoardViewDeps = {
     save: () => Promise<NativeHostResult<null>>;
 
     revision: (now: Date) => string;
+    dataRevision: () => string;
     t: () => Translate;
 
     rows: (tasks: readonly Task[], now: Date) => NativeTaskRow[];
@@ -133,7 +134,7 @@ export type NativeBoardView = {
 };
 
 export type NativeBoardChip = { id: string; label: string; excluded: boolean; edit: BoardFilterEdit };
-export type NativeBoardList = 'cards' | 'tokens' | 'projects' | 'chips';
+export type NativeBoardList = 'cards' | 'tokens' | 'projects' | 'chips' | 'order';
 
 export type NativeBoardAction =
 
@@ -390,13 +391,11 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
         const ordering = new Map<BoardStatus, { order: NativeBoardColumnOrder; actions: Map<string, NativeBoardOrderActions> }>();
         if (includeOrdering) for (const column of columns) {
             const actions = new Map<string, NativeBoardOrderActions>();
-            let token: string | null = null;
+            let available = false;
             try {
-                const snapshot = orderMethods.snapshot(filters, column.status, now, state, { filters, columns });
-                const scope = snapshot?.scope;
-
-                token = snapshot?.token ?? null;
-                if (token && scope && typeof state.settings.deviceId === 'string' && state.settings.deviceId.trim()) {
+                const scope = boardOrderScope(state, column.status, column.tasks.map((row) => row.id));
+                available = isBoardOrderWithinBytes(column.status, filters, scope);
+                if (available && typeof state.settings.deviceId === 'string' && state.settings.deviceId.trim()) {
                     const writable = boardOrderWritability(scope);
                     for (let index = 0; index < column.tasks.length; index++) {
                         const row = column.tasks[index];
@@ -405,8 +404,8 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
                             down: index === column.tasks.length - 1 ? null : { afterId: column.tasks[index + 1].id } });
                     }
                 }
-            } catch { token = null; }
-            ordering.set(column.status, { order: { available: token !== null, expectedOrder: token,
+            } catch { available = false; }
+            ordering.set(column.status, { order: { available,
                 moveUpLabel: resolveI18nText(t, 'projects.moveUp'), moveDownLabel: resolveI18nText(t, 'projects.moveDown') }, actions });
         }
         return { view, columns, lists, search, badges, timeEstimatesEnabled, ordering };
@@ -1092,12 +1091,21 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             const valid = isObjectRecord(input) && typeof input.revision === 'string' && isWindow(input)
-                && (input.list === 'tokens' || input.list === 'projects' || input.list === 'chips' || (input.list === 'cards' && isBoardStatus(input.status)))
+                && (input.list === 'tokens' || input.list === 'projects' || input.list === 'chips' || (input.list === 'cards' && isBoardStatus(input.status))
+                    || (input.list === 'order' && deps.cardOrder && isBoardStatus(input.status)))
                 && (input.query === undefined || (isText(input.query) && (input.list === 'tokens' || input.list === 'projects')));
             const read = valid ? readBoard({ filters: input.filters }) : null;
-            if (!read) return fail('INVALID_INPUT', 'The view\'s filters, a list (a column\'s status for cards), a picker query only for tokens or projects, a valid window and its revision are required');
-            if (read.revision !== input.revision) return fail('STALE_REVISION', 'The Board changed; read it again');
+            if (!read) return fail('INVALID_INPUT', 'The view\'s filters, a list (a column\'s status for cards and order), a picker query only for tokens or projects, a valid window and its revision are required');
+            const current = input.list === 'order' ? input.revision.startsWith(`${deps.dataRevision()}:`) : read.revision === input.revision;
+            if (!current) return fail('STALE_REVISION', 'The Board changed; read it again');
             const { board, now } = read;
+            if (input.list === 'order') {
+                const filters = board.view.filters;
+                const token = orderMethods.snapshot(filters, input.status!, now, useTaskStore.getState(), { filters, columns: board.columns })?.token;
+                if (!token) return fail('ACTION_FAILED', 'This Board column cannot be reordered');
+                return { ok: true, value: { version: NATIVE_HOST_CONTRACT_VERSION, revision: read.revision, list: input.list,
+                    total: board.columns.find((entry) => entry.status === input.status)!.tasks.length, items: [token] } };
+            }
             let total: number;
             let items: unknown[];
             if (input.list === 'cards') {

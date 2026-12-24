@@ -22,9 +22,9 @@ const raw = async (sqlite: Sqlite) => Object.fromEntries(await Promise.all(['tas
     .map(async table => [table, await sqlite.sql(`SELECT * FROM ${table} ORDER BY rowid`)])));
 const request = (sqlite: Sqlite, id = 'b', afterId: string | null = null, status: BoardStatus = 'next', filters?: object): NativeBoardOrderRequest => {
     const view = value(sqlite.host.getBoardView({ limit: 1, ...(filters ? { filters } : {}) }));
-    const column = view.columns.find(c => c.status === status)!;
+    const [expectedOrder] = value(sqlite.host.getBoardList({ filters: view.filters, list: 'order', status, offset: 0, limit: 1, revision: view.revision })).items as string[];
     return { requestId: UUID, action: { type: 'orderCard', taskId: id, status, afterId, filters: view.filters,
-        taskRevision: taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!), expectedOrder: column.order!.expectedOrder! } };
+        taskRevision: taskRevisionOf(useTaskStore.getState()._tasksById.get(id)!), expectedOrder } };
 };
 const prepare = (sqlite: Sqlite, r = request(sqlite)): NativeBoardOrderEnvelope => {
     const result = value(sqlite.host.prepareBoardAction(r));
@@ -155,10 +155,12 @@ describe('strict prepared Board same-column ordering', () => {
         const sqlite = await open(seed([task('a', 0), ...Array.from({ length: 24 }, (_, i) => task(`offpage-${i}`, i * 1024 + 1024, { description: 'é'.repeat(50000) }))]));
         try {
             const before = await raw(sqlite); const view = value(sqlite.host.getBoardView({ limit: 1 })); const column = view.columns.find(c => c.status === 'next')!;
-            expect(column.count).toBe(25); expect(column.order).toMatchObject({ available: false, expectedOrder: null });
+            expect(column.count).toBe(25); expect(column.order).toMatchObject({ available: false });
             expect(column.cards).toHaveLength(1); expect(column.cards[0].orderActions).toBeUndefined(); expect(column.cards[0].moveAllowed).toBe(true); expect(column.cards[0].completeAllowed).toBe(true);
             expect(value(sqlite.host.getBoardList({ list: 'cards', status: 'next', offset: 1, limit: 1, revision: view.revision, filters: view.filters })).total).toBe(25);
-            const r = request(sqlite, 'a'); r.action.expectedOrder = `boardOrder:${'a'.repeat(64)}`;
+            expect(sqlite.host.getBoardList({ list: 'order', status: 'next', offset: 0, limit: 1, revision: view.revision, filters: view.filters })).toMatchObject({ ok: false, error: { code: 'ACTION_FAILED' } });
+            const r: NativeBoardOrderRequest = { requestId: UUID, action: { type: 'orderCard', taskId: 'a', status: 'next', afterId: null, filters: view.filters,
+                taskRevision: taskRevisionOf(useTaskStore.getState()._tasksById.get('a')!), expectedOrder: `boardOrder:${'a'.repeat(64)}` } };
             expect(sqlite.host.prepareBoardAction(r)).toMatchObject({ ok: false }); expect(await raw(sqlite)).toEqual(before);
         } finally { await sqlite.close(); }
     });

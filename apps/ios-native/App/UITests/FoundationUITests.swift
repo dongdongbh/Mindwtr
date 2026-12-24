@@ -10205,12 +10205,16 @@ final class FoundationUITests: XCTestCase {
         let scroll = app.scrollViews["board-scroll"]
         revealPagedElement(app, app.buttons["board-more-next"], in: scroll)
         boardTap(app, "board-more-next")
+        expectation(for: NSPredicate(format: "count == 100"), evaluatedWith: tasks)
+        waitForExpectations(timeout: 15)
         boardEnabled(app.buttons["board-filter-open"])
-        XCTAssertEqual(tasks.count, 100)
+        let halfway = tasks.matching(NSPredicate(format: "label CONTAINS %@", "Native contexts page 75")).firstMatch
+        revealPagedElement(app, halfway, in: scroll)
         revealPagedElement(app, app.buttons["board-more-next"], in: scroll)
         boardTap(app, "board-more-next")
+        expectation(for: NSPredicate(format: "count == 103"), evaluatedWith: tasks)
+        waitForExpectations(timeout: 15)
         boardEnabled(app.buttons["board-filter-open"])
-        XCTAssertEqual(tasks.count, 103)
         XCTAssertFalse(app.buttons["board-more-next"].exists)
         let last = tasks.matching(NSPredicate(format: "label CONTAINS %@", "Native contexts page 102")).firstMatch
         revealPagedElement(app, last, in: scroll)

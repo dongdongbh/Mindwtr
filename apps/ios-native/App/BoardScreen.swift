@@ -584,8 +584,9 @@ struct BoardScreen: View {
         let moveTo = model.boardView.object("cardActions").object("moveTo")
         let complete = model.boardView.object("cardActions").object("complete")
         let filters = model.boardView.object("filters")
-        let orderActions = model.boardOrderActions(item, column: column, filters: filters)
-        let available = model.boardDragAvailable(item, column: column, filters: filters)
+        let revision = model.boardView.text("revision")
+        let orderActions = model.boardOrderActions(item, column: column, filters: filters, revision: revision)
+        let available = model.boardDragAvailable(item, column: column, filters: filters, revision: revision)
         let actionCard = SwipeActionCard(
             palette: palette, enabled: model.boardActionsEnabled, busy: model.busy, swipes: !columnsSideBySide, menu: false,
             id: "board-task-" + id,
@@ -600,9 +601,9 @@ struct BoardScreen: View {
             complete: { endInput(); Task { await model.completeBoardCard(item) } },
             orderActions: orderActions,
             order: { direction in
-                endInput(); Task { await model.orderBoardCard(item, column: column, filters: filters, direction: direction) }
+                endInput(); Task { await model.orderBoardCard(item, column: column, filters: filters, revision: revision, direction: direction) }
             },
-            lift: available ? { makeDragProvider(item: item, column: column, filters: filters) } : nil,
+            lift: available ? { makeDragProvider(item: item, column: column, filters: filters, revision: revision) } : nil,
             content: VStack(alignment: .leading, spacing: 8) {
                 Text(row.text("title")).rnFont(14, .medium).lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -637,7 +638,7 @@ struct BoardScreen: View {
             }
     }
 
-    private func makeDragProvider(item: CoreObject, column: CoreObject, filters: CoreObject) -> NSItemProvider {
+    private func makeDragProvider(item: CoreObject, column: CoreObject, filters: CoreObject, revision: String) -> NSItemProvider {
 
         guard drag.claim == nil else { return NSItemProvider() }
         func refuse(_ reason: String) -> NSItemProvider {
@@ -648,7 +649,7 @@ struct BoardScreen: View {
             return NSItemProvider()
         }
         guard scenePhase == .active else { return refuse("scene") }
-        guard let candidate = model.captureBoardDrag(item, column: column, filters: filters)
+        guard let candidate = model.captureBoardDrag(item, column: column, filters: filters, revision: revision)
         else { return refuse("admission") }
         guard let geometry = dragMeasurements.geometry(for: candidate)
         else { return refuse("geometry-missing") }

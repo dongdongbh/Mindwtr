@@ -819,9 +819,11 @@ final class NativeBoardMoveTests: XCTestCase {
         let cards = try XCTUnwrap(column["cards"] as? [[String: Any]])
         let row = try XCTUnwrap(cards.first { ($0["row"] as? [String: Any])?["id"] as? String == taskID }?["row"] as? [String: Any])
         let order = try XCTUnwrap(column["order"] as? [String: Any]); XCTAssertEqual(order["available"] as? Bool, true)
+        let token = try object(await core.call("menuRead", argumentsJSON: json(["boardList", json(["filters": try XCTUnwrap(view["filters"]),
+            "list": "order", "status": "next", "offset": 0, "limit": 1, "revision": try XCTUnwrap(view["revision"])])])))
         return try json([json(["requestId": UUID().uuidString, "action": ["type": "orderCard", "taskId": taskID,
             "taskRevision": try XCTUnwrap(row["taskRevision"]), "status": "next", "afterId": afterID as Any? ?? NSNull(),
-            "filters": try XCTUnwrap(view["filters"]), "expectedOrder": try XCTUnwrap(order["expectedOrder"])]])])
+            "filters": try XCTUnwrap(view["filters"]), "expectedOrder": try XCTUnwrap((token["items"] as? [String])?.first)]])])
     }
 
     private func boardOrderRows(_ ids: [String]) throws -> String { try json(ids.map { try storedTask($0) }) }

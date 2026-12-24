@@ -33,6 +33,7 @@ struct BoardOrderDragCapture: Equatable {
     let displayedJSON: String
     let columnJSON: String
     let filtersJSON: String
+    let revision: String
     let ids: [String]
     let headID: String?
 }
@@ -26638,13 +26639,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         await performBoardAction(request)
     }
 
-    func boardOrderActions(_ displayed: CoreObject, column: CoreObject, filters: CoreObject) -> [CoreObject] {
+    func boardOrderActions(_ displayed: CoreObject, column: CoreObject, filters: CoreObject, revision: String) -> [CoreObject] {
         let row = displayed.object("row"), order = column.object("order")
-        let status = column.text("status"), token = order.text("expectedOrder")
+        let status = column.text("status")
         guard boardActionsEnabled, !morePresented, !capturePresented, !boardActionPending,
               taskCompletionRequest == nil, taskActionUndoRequest == nil, !referenceProjectNextActionPending,
-              order.flag("available"), token.utf8.count == 75,
-              token.range(of: "^boardOrder:[0-9a-f]{64}$", options: .regularExpression) != nil, !filters.isEmpty,
+              order.flag("available"), !filters.isEmpty,
+              !revision.isEmpty, revision.utf8.elementsEqual(boardView.text("revision").utf8),
               ["inbox", "next", "waiting", "someday", "done"].contains(status),
               row.text("status").utf8.elementsEqual(status.utf8),
               !row.text("id").isEmpty, row.text("id").utf16.count <= 500,
@@ -26657,8 +26658,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let cards = columns[0].objects("cards").filter {
             $0.object("row").text("id").utf8.elementsEqual(row.text("id").utf8)
         }
-        guard currentOrder.flag("available"), currentOrder.text("expectedOrder").utf8.elementsEqual(token.utf8),
-              cards.count == 1,
+        guard currentOrder.flag("available"), cards.count == 1,
               cards[0].object("row").text("taskRevision").utf8.elementsEqual(row.text("taskRevision").utf8),
               cards[0].object("row").text("status").utf8.elementsEqual(status.utf8),
               let capturedActions = try? json(displayed.object("orderActions")),
@@ -26684,19 +26684,72 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         return actions
     }
 
-    func orderBoardCard(_ displayed: CoreObject, column: CoreObject, filters: CoreObject, direction: String) async {
-        guard let choice = boardOrderActions(displayed, column: column, filters: filters).first(where: {
+    func orderBoardCard(_ displayed: CoreObject, column: CoreObject, filters: CoreObject, revision: String, direction: String) async {
+        guard let choice = boardOrderActions(displayed, column: column, filters: filters, revision: revision).first(where: {
             $0.text("direction") == direction && $0.flag("enabled")
         }), let after = choice["afterId"] else { return }
         let row = displayed.object("row")
+        let submit: SettledAction = {
+            await $0.submitBoardOrder(row, column: column, filters: filters, revision: revision, afterID: after)
+        }
+        if heldForOpenTask(submit) { return }
+        await submit(self)
+    }
+
+    private func submitBoardOrder(_ row: CoreObject, column: CoreObject, filters: CoreObject, revision: String, afterID: Any) async {
+        busy = true
+        error = nil
+        guard let orderHost = host else { finishOperation(); return }
+        let foreground = foregroundSyncGeneration
+        func current() -> Bool {
+            host === orderHost && foregroundSyncGeneration == foreground && selectedSurface == .board && !appLock.concealed
+                && !Task.isCancelled && UIApplication.shared.applicationState == .active
+        }
         let request: String
         do {
+            let expectedOrder = try await readBoardOrderToken(column, filters: filters, revision: revision, current: current)
+            guard current() else { throw CancellationError() }
             request = try json(["requestId": UUID().uuidString, "action": [
                 "type": "orderCard", "taskId": row.text("id"), "taskRevision": row.text("taskRevision"),
-                "status": column.text("status"), "afterId": after, "filters": filters,
-                "expectedOrder": column.object("order").text("expectedOrder")]])
-        } catch { self.error = self.userMessage(error); return }
-        await performBoardAction(request)
+                "status": column.text("status"), "afterId": afterID, "filters": filters, "expectedOrder": expectedOrder]])
+        } catch {
+            guard host === orderHost else { return }
+            if current() { self.error = self.userMessage(error) }
+            finishOperation()
+            return
+        }
+        retainBoardAction(request)
+        await runBoardAction(request)
+    }
+
+    private func readBoardOrderToken(_ column: CoreObject, filters: CoreObject, revision: String, current: () -> Bool) async throws -> String {
+        for attempt in 0..<2 {
+            guard try boardView.text("revision") == revision || boardStillShows(column, filters: filters) else { break }
+            do { return try await queryBoardOrderToken(column, filters: filters) }
+            catch where attempt == 0 && error.localizedDescription.hasPrefix("STALE_REVISION:") && current() {
+                try await readSelectedSurface()
+                guard current(), boardCurrent else { throw error }
+            }
+        }
+        throw Self.boardOrderChanged
+    }
+
+    private static let boardOrderChanged = CoreHostRejection(message: "STALE_REVISION: The Board changed; read it again")
+
+    private func boardStillShows(_ column: CoreObject, filters: CoreObject) throws -> Bool {
+        let columns = boardView.objects("columns").filter { $0.text("status") == column.text("status") }
+        guard columns.count == 1 else { return false }
+        return try json(columns[0]).utf8.elementsEqual(json(column).utf8)
+            && json(boardView.object("filters")).utf8.elementsEqual(json(filters).utf8)
+    }
+
+    private func queryBoardOrderToken(_ column: CoreObject, filters: CoreObject) async throws -> String {
+        let page = try await query("menuRead", ["boardList", try json(["filters": filters, "list": "order", "status": column.text("status"),
+            "offset": 0, "limit": 1, "revision": boardView.text("revision")])])
+        guard page.number("version") == 1, page.text("list") == "order", let tokens = page["items"] as? [String], tokens.count == 1,
+              tokens[0].range(of: "^boardOrder:[0-9a-f]{64}$", options: .regularExpression) != nil else { throw CocoaError(.coderReadCorrupt) }
+        guard page.number("total") == column.number("count") else { throw Self.boardOrderChanged }
+        return tokens[0]
     }
 
     func boardDragSnapshotIsCurrent(_ displayed: CoreObject, column: CoreObject, filters: CoreObject) -> Bool {
@@ -26729,17 +26782,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
-    func boardDragAvailable(_ displayed: CoreObject, column: CoreObject, filters: CoreObject) -> Bool {
-        boardOrderActions(displayed, column: column, filters: filters).count == 2
+    func boardDragAvailable(_ displayed: CoreObject, column: CoreObject, filters: CoreObject, revision: String) -> Bool {
+        boardOrderActions(displayed, column: column, filters: filters, revision: revision).count == 2
             || !boardMoveDragDestinations(displayed, column: column, filters: filters).isEmpty
             || boardDragSnapshotIsCurrent(displayed, column: column, filters: filters) && boardCardCanComplete(displayed)
     }
 
-    func captureBoardDrag(_ displayed: CoreObject, column: CoreObject, filters: CoreObject) -> BoardOrderDragCapture? {
+    func captureBoardDrag(_ displayed: CoreObject, column: CoreObject, filters: CoreObject, revision: String) -> BoardOrderDragCapture? {
         let moveAllowed = !boardMoveDragDestinations(displayed, column: column, filters: filters).isEmpty
         let completionAllowed = boardDragSnapshotIsCurrent(displayed, column: column, filters: filters) && boardCardCanComplete(displayed)
         guard let host, !appLock.concealed,
-              moveAllowed || completionAllowed || boardOrderActions(displayed, column: column, filters: filters).count == 2,
+              moveAllowed || completionAllowed
+                || boardOrderActions(displayed, column: column, filters: filters, revision: revision).count == 2,
               let displayedJSON = try? json(displayed), let columnJSON = try? json(column),
               let filtersJSON = try? json(filters) else { return nil }
         let cards = column.objects("cards"), ids = cards.map { $0.object("row").text("id") }
@@ -26747,13 +26801,14 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let first = cards.first
         let headID = first.flatMap { item -> String? in
             guard item.object("orderActions")["up"] is NSNull,
-                  boardOrderActions(item, column: column, filters: filters).count == 2 else { return nil }
+                  boardOrderActions(item, column: column, filters: filters, revision: revision).count == 2 else { return nil }
             return item.object("row").text("id")
         }
         return BoardOrderDragCapture(nonce: UUID().uuidString, generation: boardGeneration, hostID: ObjectIdentifier(host),
             moveAllowed: moveAllowed, completionAllowed: completionAllowed,
             taskID: displayed.object("row").text("id"), status: column.text("status"),
-            displayedJSON: displayedJSON, columnJSON: columnJSON, filtersJSON: filtersJSON, ids: ids, headID: headID)
+            displayedJSON: displayedJSON, columnJSON: columnJSON, filtersJSON: filtersJSON, revision: revision,
+            ids: ids, headID: headID)
     }
 
     func boardOrderDragIsCurrent(_ capture: BoardOrderDragCapture) -> Bool {
@@ -26761,7 +26816,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               capture.generation == boardGeneration,
               let displayed = try? decode(capture.displayedJSON), let column = try? decode(capture.columnJSON),
               let filters = try? decode(capture.filtersJSON) else { return false }
-        return boardOrderActions(displayed, column: column, filters: filters).count == 2
+        return boardOrderActions(displayed, column: column, filters: filters, revision: capture.revision).count == 2
     }
 
     func boardMoveDragIsCurrent(_ capture: BoardOrderDragCapture, status: String) -> Bool {
@@ -26858,18 +26913,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 .flatMap { $0.objects("cards") }.filter { $0.object("row").text("id") == afterID }
             guard current.count == 1, current[0].object("row").text("status") == capture.status else { return false }
         }
-        let row = displayed.object("row")
-        guard let request = try? json(["requestId": UUID().uuidString, "action": [
-            "type": "orderCard", "taskId": row.text("id"), "taskRevision": row.text("taskRevision"),
-            "status": column.text("status"), "afterId": afterID as Any? ?? NSNull(), "filters": filters,
-            "expectedOrder": column.object("order").text("expectedOrder")]]), consume() else { return false }
-        retainBoardAction(request)
+        guard consume() else { return false }
+        busy = true
+        error = nil
         let submittedHost = host
         Task {
 
             _ = try? await submittedHost?.call("logLine", argumentsJSON: json([
                 "Native iOS Board drag submitted", #"{"releaseCheck":"v1.3.5/ios-board-drag"}"#]))
-            await runBoardAction(request)
+            await submitBoardOrder(displayed.object("row"), column: column, filters: filters, revision: capture.revision,
+                                   afterID: afterID as Any? ?? NSNull())
         }
         return true
     }
