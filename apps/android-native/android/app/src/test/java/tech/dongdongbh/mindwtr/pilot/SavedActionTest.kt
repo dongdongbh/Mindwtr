@@ -35,7 +35,7 @@ class SavedActionTest {
         ui {
             runSavedAction(::whenIdle,
                 readRevision = { use -> perform { ui { use("revision-after-save") } } },
-                send = { revision -> perform { sent += revision } })
+                send = { revision -> perform { sent += revision } }, ran = {})
         }
     }
 
@@ -65,7 +65,7 @@ class SavedActionTest {
 
     private inner class OpenTask(chosen: TaskEditor) {
         var editor = chosen
-        private val settle = PaneSettle({ OpenDraft("session", unsaved = true, blocked = false) }, { false }, {}, {}, { it() },
+        private val settle = PaneSettle({ OpenDraft("session", unsaved = true, blocked = false) }, { false }, {}, {}, { it() }, { it() },
             dropSavedStep = { editor = editor.withoutStepAfterSave() }, log = { _, _ -> })
 
         fun refuseSave(message: String) = settle.refused("session", tryAgain = !refusedUnwritten("saveDraft", message))

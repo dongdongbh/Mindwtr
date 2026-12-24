@@ -7,12 +7,24 @@ internal enum class SettleGoal { Act, Keep, Close }
 
 internal data class OpenDraft(val session: String, val unsaved: Boolean, val blocked: Boolean)
 
+internal typealias WaitingStep = (ran: () -> Unit) -> Unit
+
+internal class SettledSteps(private val whenIdle: (() -> Unit) -> Unit, private val steps: List<WaitingStep>) {
+    fun run() = runFrom(0)
+
+    private fun runFrom(index: Int) {
+        val step = steps.getOrNull(index) ?: return
+        whenIdle { step { runFrom(index + 1) } }
+    }
+}
+
 internal class PaneSettle(
     private val draft: () -> OpenDraft?,
     private val busy: () -> Boolean,
     private val save: () -> Unit,
     private val close: () -> Unit,
     private val whenIdle: (() -> Unit) -> Unit,
+    private val renewRevision: (() -> Unit) -> Unit,
     private val dropSavedStep: () -> Unit,
     private val log: (SettleGoal, String) -> Unit,
 ) {
@@ -53,15 +65,18 @@ internal class PaneSettle(
     fun keeps(session: String?, unasked: Boolean = false): Boolean =
         waiting?.takeIf { it.session == session }?.let { it.goal != SettleGoal.Close } ?: unasked
 
-    fun saved(session: String?): (() -> Unit)? {
+    fun saved(session: String?, chosen: WaitingStep? = null): SettledSteps? {
         refusedSession = null
-        val done = waiting?.takeIf { it.session == session } ?: return null
-        waiting = null
-        log(done.goal, "saved")
-        return {
-            done.acts.forEach { whenIdle(it.then) }
-            done.next?.let { next -> whenIdle { request(next.goal, next.refused, next.then) } }
+        val done = waiting?.takeIf { it.session == session }
+        if (done != null) {
+            waiting = null
+            log(done.goal, "saved")
         }
+        val acts = done?.acts.orEmpty().mapIndexed { index, act ->
+            { ran: () -> Unit -> if (index == 0) { act.then(); ran() } else renewRevision { act.then(); ran() } }
+        }
+        val next = done?.next?.let { next -> { ran: () -> Unit -> request(next.goal, next.refused, next.then); ran() } }
+        return (acts + listOfNotNull(chosen, next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, it) }
     }
 
     fun refused(session: String?, tryAgain: Boolean = false) {
@@ -86,33 +101,29 @@ internal class PaneSettle(
 
 internal class AfterSave(
     private val settle: PaneSettle,
-    private val whenIdle: (() -> Unit) -> Unit,
     private val close: (settle: Boolean) -> Unit,
     private val follow: (JSONObject) -> Unit,
-    private val runMenu: (String, SavedAction?) -> Unit,
+    private val runMenu: (String, SavedAction, () -> Unit) -> Unit,
 ) {
+    private fun chosen(taskId: String, owner: TaskEditor?, link: JSONObject?): WaitingStep? =
+        owner?.afterSave?.let { action -> { ran -> runMenu(taskId, action, ran) } } ?: link?.let { target -> { ran -> follow(target); ran() } }
+
     fun nothingToSave(open: TaskEditor, kept: Boolean) {
-        val next = settle.saved(open.session)
+        val steps = settle.saved(open.session, chosen(open.id, open, linkAfterSave(open, open, previewCompletion = false)))
         if (!kept) close(true)
-        linkAfterSave(open, open, previewCompletion = false)?.let(follow)
-        runMenu(open.id, open.afterSave)
-        next?.invoke()
+        steps?.run()
     }
 
     fun taskKept(owner: TaskEditor?, kept: TaskEditor, renew: () -> Unit) {
-        val next = settle.saved(kept.session)
+        val steps = settle.saved(kept.session, chosen(kept.id, owner, linkAfterSave(owner, kept, previewCompletion = false)))
         renew()
-        runMenu(kept.id, owner?.afterSave)
-        next?.invoke()
+        steps?.run()
     }
 
     fun taskClosed(taskId: String, owner: TaskEditor?, open: TaskEditor?, previewCompletion: Boolean) {
-        val link = linkAfterSave(owner, open, previewCompletion)
-        val next = settle.saved(owner?.session)
-        runMenu(taskId, owner?.afterSave)
+        val steps = settle.saved(owner?.session, chosen(taskId, owner, linkAfterSave(owner, open, previewCompletion)))
         close(false)
-        next?.invoke()
-        link?.let { target -> whenIdle { follow(target) } }
+        steps?.run()
     }
 }
 

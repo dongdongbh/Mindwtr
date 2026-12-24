@@ -15,16 +15,16 @@ class PaneSettleTest {
     private var saves = 0
     private val idle = ArrayDeque<() -> Unit>()
     private val events = mutableListOf<String>()
-    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, {},
+    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, { it() }, {},
         { goal, outcome -> events += "$goal $outcome" })
 
     private fun drain() { while (idle.isNotEmpty()) idle.removeFirst()() }
 
     private fun finishSave() {
         val kept = settle.keeps("first")
-        val next = settle.saved("first")
+        val steps = settle.saved("first")
         draft = draft?.copy(unsaved = false)?.takeIf { kept }
-        next?.invoke()
+        steps?.run()
         drain()
     }
 
@@ -125,9 +125,9 @@ class PaneSettleTest {
     @Test fun theRowWaitsUntilTheListActionHasEnded() {
         open("star", SettleGoal.Act)
         open("second")
-        val next = settle.saved("first")
+        val steps = settle.saved("first")
         draft = draft?.copy(unsaved = false)
-        next?.invoke()
+        steps?.run()
         idle.removeFirst()()
         assertEquals(listOf("Act saved", "open star"), events)
         drain()

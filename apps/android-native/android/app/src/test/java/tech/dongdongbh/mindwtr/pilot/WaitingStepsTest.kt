@@ -38,9 +38,10 @@ class WaitingStepsTest {
         val events = mutableListOf<String>()
 
         private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.dirty, blocked = false) } }, { busy }, { saveQueued = true }, ::close, ::whenIdle,
+            renewRevision = { then -> if (!perform(then) { savedRevision = revision }) then() },
             dropSavedStep = { editor = editor?.withoutStepAfterSave() }, log = { _, _ -> })
 
-        private val afterSave = AfterSave(settle, ::whenIdle, close = { close() }, follow = ::follow, runMenu = ::runMenu)
+        private val afterSave = AfterSave(settle, close = { close() }, follow = ::follow, runMenu = ::runMenu)
 
         private fun post(delay: Long, block: () -> Unit) { posts += Post(now + delay, block) }
 
@@ -64,11 +65,11 @@ class WaitingStepsTest {
             events += "link ${target.getString("id")}"
         }
 
-        private fun runMenu(id: String, action: SavedAction?) {
-            if (action == null) return
+        private fun runMenu(id: String, action: SavedAction, ran: () -> Unit) {
+            var read = ""
             runSavedAction(::whenIdle,
-                readRevision = { use -> perform { revision.let { read -> post(0) { use("$read") } } } },
-                send = { read -> write("menu ${action.kind}", read.toInt()) })
+                readRevision = { use -> if (!perform({ use(read) }) { read = "$revision" }) use(null) },
+                send = { sent -> write("menu ${action.kind}", sent.toInt()) }, ran)
         }
 
         private fun write(name: String, read: Int) {
@@ -107,6 +108,7 @@ class WaitingStepsTest {
     }
 
     private val star: App.() -> Unit = { tapList("star") }
+    private val delete: App.() -> Unit = { tapList("delete") }
     private val link: App.() -> Unit = { tapLink("p1") }
     private val promote: App.() -> Unit = { tapMenu("promote") }
     private val other: App.() -> Unit = { tapTask("second") }
@@ -134,5 +136,29 @@ class WaitingStepsTest {
         check(listOf("close", "menu promote"), promote)
         check(listOf("close", "link p1"), promote, link)
         check(listOf("close", "menu promote"), link, promote)
+    }
+
+    @Test fun aMenuActionRunsBeforeTheUserLeaves() {
+        check(listOf("close", "menu promote", "leave to settings"), promote, leave)
+        check(listOf("close", "menu promote", "leave to settings"), leave, promote)
+    }
+
+    @Test fun twoListActionsBothRun() {
+        check(listOf("star", "delete"), star, delete)
+    }
+
+    @Test fun aLinkOpensAfterTheListAction() {
+        check(listOf("star", "close", "link p1"), star, link)
+        check(listOf("star", "close", "link p1"), link, star)
+    }
+
+    @Test fun aMenuActionAndAListActionBothRun() {
+        check(listOf("star", "menu promote"), star, promote)
+        check(listOf("star", "menu promote"), promote, star)
+    }
+
+    @Test fun aMenuActionRunsBeforeTheNextTaskOpens() {
+        check(listOf("menu promote", "open second"), promote, other)
+        check(listOf("menu promote", "open second"), other, promote)
     }
 }

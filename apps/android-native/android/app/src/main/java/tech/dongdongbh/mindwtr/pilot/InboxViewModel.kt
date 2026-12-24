@@ -354,6 +354,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
             if (owed != null) error = owed
         },
         whenIdle = { then -> menu.whenIdle(then) },
+        renewRevision = ::renewSavedRevision,
         dropSavedStep = {
             editor?.let { open -> open.withoutStepAfterSave().takeIf { it !== open }?.let(::keepEditor) }
         },
@@ -364,13 +365,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     )
 
     private val afterSave = AfterSave(paneSettle,
-        whenIdle = { then -> menu.whenIdle(then) },
         close = ::closeEditor,
         follow = { target ->
             this@InboxViewModel.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to "link")
             followTaskTarget(target)
         },
-        runMenu = { taskId, action -> editorMenu.saved(taskId, action) },
+        runMenu = { taskId, action, ran -> editorMenu.saved(taskId, action, ran) },
     )
 
     internal fun leaveTask(then: () -> Unit): Unit = paneSettle.request(SettleGoal.Close, then = then)
@@ -1384,6 +1384,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         if (current.waiting || editsPending) { saveQueued = true; return }
         if (current.patch.isEmpty() && !current.checklistChanged && !current.attachmentsChanged) {
             val kept = staysAfterSave(current)
+            host?.savedRevision = SavedRevision(current.id, current.model.taskRevision, current.model.taskRevision)
             afterSave.nothingToSave(current, kept)
             return
         }
@@ -1456,6 +1457,16 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 }
             }
         }
+    }
+
+    internal fun taskRevision(runtime: CoreHost, taskId: String): String =
+        runtime.taskView(JSONObject().put("id", taskId).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
+
+    private fun renewSavedRevision(then: () -> Unit) {
+        val reading = tryPerform(finished = then) { runtime ->
+            runtime.savedRevision = runtime.savedRevision?.let { saved -> saved.copy(after = runCatching { taskRevision(runtime, saved.taskId) }.getOrDefault(saved.after)) }
+        }
+        if (!reading) then()
     }
 
     private fun renewEditor(current: TaskEditor, fresh: EditorModel) {

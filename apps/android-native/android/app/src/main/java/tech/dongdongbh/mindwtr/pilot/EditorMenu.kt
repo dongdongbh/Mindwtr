@@ -74,8 +74,8 @@ internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject
     )
 
 
-internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String) -> Unit) -> Unit, send: (String) -> Unit) =
-    whenIdle { readRevision { revision -> whenIdle { send(revision) } } }
+internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String?) -> Unit) -> Unit, send: (String) -> Unit, ran: () -> Unit) =
+    whenIdle { readRevision { revision -> whenIdle { revision?.let(send); ran() } } }
 
 
 data class SavedAction(val kind: String, val title: String?)
@@ -178,18 +178,15 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     }
 
 
-    fun saved(id: String, action: SavedAction?) {
-        if (action == null) return
-        runSavedAction(shell.menu::whenIdle,
-            readRevision = { use -> shell.perform { runtime ->
-                val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
-                shell.ui { use(revision) }
-            } },
-            send = { revision ->
-                shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
-                dispatch(id, revision, action.kind, action.title)
-            })
-    }
+    fun saved(id: String, action: SavedAction, ran: () -> Unit) = runSavedAction(shell.menu::whenIdle,
+        readRevision = { use ->
+            var revision: String? = null
+            if (!shell.tryPerform(finished = { use(revision) }) { runtime -> revision = shell.taskRevision(runtime, id) }) use(null)
+        },
+        send = { revision ->
+            shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
+            dispatch(id, revision, action.kind, action.title)
+        }, ran)
 
     private fun save(editor: TaskEditor) = editorActionSave(editor)
 
