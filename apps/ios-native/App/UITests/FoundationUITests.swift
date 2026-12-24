@@ -42321,6 +42321,29 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
+    func testCalendarAllDayAreaFitsItsTasks() throws {
+        continueAfterFailure = false
+        let calendar = Calendar.current
+        let day = calendar.date(byAdding: .hour, value: 36, to: calendar.startOfDay(for: Date()))!
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let key = String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let ids = [UUID().uuidString.lowercased(), UUID().uuidString.lowercased()]
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
+        let library = seedLibrary(app, seedDocument(
+            tasks: ids.enumerated().map { seedTask($1, "All-day \($0 + 1)", status: "next", ["startTime": key]) },
+            settings: ["language": "en", "theme": "light", "calendar": ["viewMode": "day"]]))
+        app.launchArguments = task192Arguments(library)
+        app.launch(); defer { app.terminate() }
+        calendarAllDayOpen(app, day: key)
+        let items = ids.map { app.buttons["calendar-item-scheduled-" + $0] }
+        for item in items { XCTAssertTrue(item.waitForExistence(timeout: 30)) }
+        let list = app.scrollViews["calendar-all-day-items"].frame
+        let content = items[0].frame.union(items[1].frame)
+        processEditorObserve(app, "Day with two all-day tasks")
+        XCTAssertEqual(list.height, content.height, accuracy: 1)
+        XCTAssertLessThanOrEqual(app.scrollViews["calendar-day-timeline"].frame.minY - content.maxY, 24)
+    }
+
     func testCalendarAllDayLargestLandscapeControlsAndTimelineRemainReachable() throws {
         continueAfterFailure = false
         let fixture = calendarAllDayFixture()

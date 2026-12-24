@@ -6,6 +6,7 @@ struct CalendarScreen: View {
     let palette: AppPalette
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var allDayExpanded = false
+    @State private var allDayListHeight = CGFloat.infinity
     @State private var weekOffset: CGFloat = 0
     @State private var measuredWeekdays = CalendarWeekdayMeasurements()
 
@@ -357,8 +358,9 @@ struct CalendarScreen: View {
                                 CalendarItemButton(item: shown[index].object("item"), model: model, palette: palette)
                             }
                         }
+                        .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { allDayListHeight = $0 }
                     }
-                    .frame(maxHeight: allDayListCap).accessibilityIdentifier("calendar-all-day-items")
+                    .frame(maxHeight: min(allDayListCap, allDayListHeight)).accessibilityIdentifier("calendar-all-day-items")
                     if !content.text("allDayMore").isEmpty {
                         Button { allDayExpanded.toggle() } label: {
                             Text(allDayExpanded ? text.text("allDayLess") : content.text("allDayMore"))
