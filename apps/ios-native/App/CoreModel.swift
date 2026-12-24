@@ -920,7 +920,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             current: backgroundSyncOwnsDropbox || nativeDropboxHostCurrent() && (active || nativeDropboxBrowserInactive), active: active)
     }
     private var backgroundSyncOwnsDropbox: Bool {
-        guard let owner = foregroundSyncOwner, owner.reason == .background else { return false }
+        guard let owner = foregroundSyncOwner, owner.reason == .background || owner.reason == .leave else { return false }
         return nativeDropboxAuthorizationHost === owner.host && owner.host.workspaceMode == .personal && backgroundSyncCurrent(owner)
     }
     private func settingsDropboxAuthorizationCurrent(_ requestID: String) -> Bool {
@@ -12677,6 +12677,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
             }
             guard self.backgroundSyncCurrent(owner) else { return }
+            self.refreshNativeDropboxAuthorization()
             do {
                 let result: CoreObject = try self.decode(try await owner.host.foregroundSync(command: owner.reason.command, requestJSON: "{}"))
                 try self.validateForegroundSyncReply(result)

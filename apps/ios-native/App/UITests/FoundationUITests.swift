@@ -41453,10 +41453,10 @@ extension FoundationUITests {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func dropboxBackgroundRun(_ extra: [String] = []) throws -> (app: XCUIApplication, line: String) {
+    private func dropboxConnectedApp(_ extra: [String], tasks: [[String: Any]] = []) throws -> (app: XCUIApplication, library: String) {
         continueAfterFailure = false
-        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument())
-        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server", "--native-background-sync-on-leave"] + extra
+        let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev"), library = seedLibrary(app, seedDocument(tasks: tasks))
+        app.launchArguments = task191LaunchArguments(library) + ["--native-dropbox-fixture-server"] + extra
         app.launch()
         task736OpenInbox(app)
         task371OpenSync(app, openFlow: false, backend: "off")
@@ -41473,6 +41473,28 @@ extension FoundationUITests {
         boardTap(app, "settings-back")
         XCTAssertTrue(app.buttons["settings-back"].waitForNonExistence(timeout: 30))
         Thread.sleep(forTimeInterval: 50)
+        return (app, library)
+    }
+
+    func testATaskAddedJustBeforeLeavingTheAppGoesToDropboxAtOnce() throws {
+        let (app, library) = try dropboxConnectedApp([], tasks: [seedTask("dropbox-leave", "Dropbox leave task")]); defer { app.terminate() }
+        func settled() -> [String] { (staleSyncAppLog(library) ?? []).filter { $0.contains("Native iOS automatic Dropbox sync settled") } }
+        let before = settled().count
+        boardTap(app, "task-status-dropbox-leave"); boardTap(app, "task-complete")
+        XCUIDevice.shared.press(.home)
+        var lines: [String] = []
+        for _ in 0..<20 where lines.isEmpty {
+            Thread.sleep(forTimeInterval: 1)
+            lines = Array(settled().dropFirst(before))
+        }
+        XCTAssertTrue(lines.contains { $0.contains("leave") && $0.contains("synced") }, "Leaving sends the change to Dropbox: \(lines)")
+        app.activate()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+    }
+
+    private func dropboxBackgroundRun(_ extra: [String] = []) throws -> (app: XCUIApplication, line: String) {
+        let (app, library) = try dropboxConnectedApp(["--native-background-sync-on-leave"] + extra)
         uiBatchCapture(app, "Dropbox background task")
         XCUIDevice.shared.press(.home)
         var ended: String?
