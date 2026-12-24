@@ -88,6 +88,10 @@ export type ComputeGlobalSearchResultsInput = {
 const buildDueMatcher = (duePreset: DuePreset, weekStart: number) => {
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfTomorrow = new Date(startOfToday);
+    startOfTomorrow.setDate(startOfToday.getDate() + 1);
+    const endOfTomorrow = new Date(startOfToday);
+    endOfTomorrow.setDate(startOfToday.getDate() + 2);
     const startOfWeek = new Date(startOfToday);
     const weekday = startOfWeek.getDay();
     const diffToWeekStart = (weekday - weekStart + 7) % 7;
@@ -105,12 +109,8 @@ const buildDueMatcher = (duePreset: DuePreset, weekStart: number) => {
         const due = safeParseDueDate(task.dueDate);
         if (!due) return false;
         if (duePreset === 'overdue') return due < startOfToday;
-        if (duePreset === 'today') return due >= startOfToday && due < new Date(startOfToday.getTime() + 86400000);
-        if (duePreset === 'tomorrow') {
-            const tomorrow = new Date(startOfToday.getTime() + 86400000);
-            const nextDay = new Date(startOfToday.getTime() + 2 * 86400000);
-            return due >= tomorrow && due < nextDay;
-        }
+        if (duePreset === 'today') return due >= startOfToday && due < startOfTomorrow;
+        if (duePreset === 'tomorrow') return due >= startOfTomorrow && due < endOfTomorrow;
         if (duePreset === 'this_week') return due >= startOfWeek && due < endOfWeek;
         if (duePreset === 'next_week') return due >= nextWeekStart && due < nextWeekEnd;
         return true;
