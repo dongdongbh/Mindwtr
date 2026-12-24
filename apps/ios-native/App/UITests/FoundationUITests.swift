@@ -39213,6 +39213,24 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["Waterproof"].waitForExistence(timeout: 15), "Save stores the typed title")
     }
 
+    func testCaptureSaveRightAfterTheLastLetterSavesTheWholeTitle() {
+        continueAfterFailure = false
+        let app = uiApp()
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "--native-capture-preview-hold",
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["capture-open"], timeout: 40)
+        boardTap(app, "capture-open")
+        let input = app.textViews["capture-input"]
+        boardEnabled(input); input.typeText("Water")
+        boardEnabled(app.buttons["capture-save"], timeout: 15)
+        input.typeText("proof")
+        app.buttons["capture-save"].tap()
+        XCTAssertTrue(input.waitForNonExistence(timeout: 4), "Save does not wait for the preview")
+        boardTap(app, "tab-inbox")
+        XCTAssertTrue(app.buttons["Waterproof"].waitForExistence(timeout: 15), "Save stores the typed title")
+    }
+
     func testCaptureCopilotKeepsSaveButtonsSteadyWhileTyping() throws {
         continueAfterFailure = true
         let app = try captureCopilotFixtureApp(saveProbe: true); defer { app.terminate() }
