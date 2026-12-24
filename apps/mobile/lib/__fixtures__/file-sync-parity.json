@@ -1231,6 +1231,10 @@
     "token-2"
    ],
    [
+    "fs.list",
+    "file://sync/"
+   ],
+   [
     "native.lock.revalidate",
     "token-2"
    ],
