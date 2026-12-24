@@ -17662,6 +17662,24 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testExpandAllWithFiveThousandTasksBuildsOnlyTheRowsNearTheScreen() {
+        continueAfterFailure = false
+        let app = uiApp()
+        let projects = (0..<5).map { seedProject("large-\($0)", "Large project \($0)") }
+        let tasks = (0..<5_000).map { seedTask("large-task-\($0)", "Large task \($0)", status: "next", ["projectId": "large-\($0 / 1_000)"]) }
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(tasks: tasks, projects: projects)),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); defer { app.terminate() }
+        openProjectRows(app)
+        boardEnabled(app.buttons["projects-expand-all"], timeout: 60)
+        let openTasks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "project-open-task-"))
+        let start = Date()
+        app.buttons["projects-expand-all"].tap()
+        XCTAssertTrue(openTasks.firstMatch.waitForExistence(timeout: 120))
+        print("EXPAND-ALL seconds=\(Date().timeIntervalSince(start)) rows=\(openTasks.count)")
+        XCTAssertLessThan(openTasks.count, 200)
+    }
+
     func testProjectsListRowExpandsOpenTasksAndOpensOneInTheEditor() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased()]

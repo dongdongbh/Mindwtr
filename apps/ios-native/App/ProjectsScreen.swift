@@ -347,9 +347,8 @@ struct ProjectsScreen: View {
     }
 
     private func projectOpenTasks(_ tasks: [CoreObject]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(tasks.map { $0.text("id") }, id: \.self) { taskID in
-                let title = tasks.first(where: { $0.text("id") == taskID })?.text("title") ?? ""
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(tasks.map { (id: $0.text("id"), title: $0.text("title")) }, id: \.id) { taskID, title in
                 Button { Task { await model.openTask(taskID) } } label: {
                     Text(title).rnFont(14).foregroundStyle(palette.secondary).lineLimit(2).multilineTextAlignment(.leading)
                         .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
