@@ -8978,6 +8978,36 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(cards.count, 1)
     }
 
+    func testBoardSwipeDeleteOffersUndoThatPutsTheCardBack() throws {
+        guard !boardOnPad else { throw XCTSkip("Side-by-side Board columns have no swipes") }
+        continueAfterFailure = false
+        let app = uiApp(); defer { app.terminate() }
+        app.launchArguments = ["--native-ui-test-library", boardSeedLibrary(app, [boardDraftTask()]),
+                               "-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"]
+        app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app)
+        let card = app.buttons["board-task-n-draft"], undo = app.buttons["task-delete-undo"]
+        func deleteCard() {
+            revealPagedElement(app, card, in: app.scrollViews["board-scroll"])
+            card.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).press(forDuration: 0.05,
+                thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+            XCTAssertTrue(card.waitForNonExistence(timeout: 15))
+            boardEnabled(undo, timeout: 5)
+            XCTAssertEqual(app.staticTexts["task-delete-notice"].label, "Task deleted")
+        }
+        deleteCard()
+        boardTap(app, "task-delete-undo")
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "Undo puts the card back on the Board")
+        XCTAssertFalse(undo.exists)
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "1")
+        deleteCard()
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "0")
+        app.terminate(); app.launch(); boardEnabled(app.buttons["tab-menu"], timeout: 40)
+        boardOpen(app)
+        XCTAssertEqual(app.staticTexts["board-count-next"].label, "0")
+        XCTAssertFalse(card.exists)
+    }
+
     private let boardStatuses = ["inbox", "next", "waiting", "someday", "done"]
 
     private var boardOnPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }

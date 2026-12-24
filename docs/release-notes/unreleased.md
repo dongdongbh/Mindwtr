@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS: on the Board, deleting a card by swipe now shows "Task deleted" with Undo, as in the lists. Before, one wrong swipe removed the task without a message.
 - iOS: a reminder you set just before leaving the app now gets its alarm. Before, if you added or changed a task and went to the Home Screen at once, iOS was not told about the reminder until you opened Mindwtr again, so it could be missed. A Pomodoro started just before leaving is covered too.
 - iOS: project notes and Add Task text you typed are no longer lost when iOS ends the app in the background. Leaving the app saves the project notes and keeps the Add Task title and note, which are there again the next time you open Add Task.
 - iOS: tapping a project, context or tag in the task editor while you process the Inbox now closes Process Inbox and opens that project or list. Before, the page opened behind Process Inbox.

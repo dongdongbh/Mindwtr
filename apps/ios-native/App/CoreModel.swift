@@ -2618,7 +2618,6 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var settledRows: [CoreObject] {
         switch selectedSurface {
-        case .board: return boardView.objects("columns").flatMap { $0.objects("cards") }.map { $0.object("row") }
         case .search: return searchView.objects("tasks")
         case .history: return history.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
         default: return taskCardRows(selectedSurface)
@@ -20225,6 +20224,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             rows = widgetList.objects("rows")
         case .reference:
             rows = reference.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
+        case .board:
+            rows = boardView.objects("columns").flatMap { $0.objects("cards") }.map { $0.object("row") }
         case .history:
             guard !historyArchived else { return [] }
             rows = history.objects("items").filter { $0.text("type") == "task" }.map { $0.object("row") }
@@ -20636,9 +20637,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let context = RowSwipeContext(host: activation.host, context: activation.context, foreground: activation.foreground, row: displayed)
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
         guard rowSwipeWarm(context), taskRowSwipeActivationCurrent(activation, row: displayed) else { return }
+        await deleteRowTask(context)
+    }
+    private func deleteRowTask(_ context: RowSwipeContext) async {
         do {
             let requestID = UUID().uuidString.lowercased()
-            let request = try json(["requestId": requestID, "taskId": displayed.text("id"), "taskRevision": displayed.text("taskRevision")])
+            let request = try json(["requestId": requestID, "taskId": context.row.text("id"), "taskRevision": context.row.text("taskRevision")])
             guard request.utf8.count <= 4_096 else { throw CocoaError(.coderReadCorrupt) }
             await performRowSwipeMutation(.init(context: context, operation: .delete, request: request,
                 requestID: requestID, focused: nil, deleteRequestID: requestID))
@@ -26529,9 +26533,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func performBoardSwipe(_ side: String, taskID: String) async {
         if heldForOpenTask({ await $0.performBoardSwipe(side, taskID: taskID) }) { return }
         guard boardActionsEnabled, !morePresented, !capturePresented, !boardActionPending,
-              let action = boardSwipeAction(side), boardView.objects("columns").contains(where: {
-                  $0.objects("cards").contains(where: { $0.object("row").text("id") == taskID })
-              }) else { return }
+              let action = boardSwipeAction(side), let currentHost = host,
+              let row = taskCardRows(.board).first(where: { $0.text("id") == taskID }) else { return }
+        if action == "trashTask" {
+            await deleteRowTask(.init(host: currentHost, context: taskCardPresentationContext,
+                                      foreground: foregroundSyncGeneration, row: row))
+            return
+        }
         let request: String
         do {
             request = try json(["requestId": UUID().uuidString,
