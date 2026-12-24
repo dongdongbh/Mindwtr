@@ -446,8 +446,11 @@ extension FoundationUITests {
         app.terminate()
     }
 
-    func testLargeNavigationStaysAboveTheKeyboard() throws {
-        let app = try largeApp(largeSeed)
+    func testLargeNavigationStaysAboveTheKeyboard() throws { try largeNavigationAboveKeyboard(wordSuggestions: true) }
+    func testLargeNavigationStaysAboveTheKeyboardWithoutWordSuggestions() throws { try largeNavigationAboveKeyboard(wordSuggestions: false) }
+
+    private func largeNavigationAboveKeyboard(wordSuggestions: Bool) throws {
+        let app = try largeApp(largeSeed, extra: ["-KeyboardPrediction", wordSuggestions ? "YES" : "NO"])
         let poses: [(String, Double, UIDeviceOrientation)] = XCUIDevice.shared.hinge != nil
             ? [("open", .pi, .portrait), ("closed", 0, .portrait)] : [("landscape", 0, .landscapeLeft), ("portrait", 0, .portrait)]
         for (name, angle, orientation) in poses {
