@@ -8111,6 +8111,114 @@ mod tests {
             .expect("disable beside the kept temps");
     }
 
+    const READABLE_LEFTOVER: &[u8] = br#"{"tasks":[{"id":"leftover"}]}"#;
+
+    fn encrypted_folder_with_readable_leftover() -> (tempfile::TempDir, SyncKeyMaterial) {
+        let dir = tempfile::tempdir().expect("temp dir");
+        seed_transition_folder(dir.path());
+        let material = enable_sync_encryption_in_dir(dir.path(), "first pass").expect("enable");
+        fs::write(
+            dir.path().join("data.json.tmp.stale-1700000000000"),
+            READABLE_LEFTOVER,
+        )
+        .expect("readable leftover");
+        (dir, material)
+    }
+
+    fn join_encrypted_folder(sync_dir: &Path, passphrase: &str) -> String {
+        provide_sync_encryption_passphrase_in_dir_with(
+            sync_dir,
+            passphrase,
+            || Ok(()),
+            |_, _| Ok(()),
+            || Ok(false),
+        )
+        .expect("join")
+    }
+
+    fn assert_leftover_sealed_with(sync_dir: &Path, key: &[u8; KEY_LEN]) {
+        assert!(!sync_dir.join("data.json.tmp.stale-1700000000000").exists());
+        let sealed = fs::read(sync_dir.join("data.json.enc.tmp.stale-1700000000000"))
+            .expect("sealed leftover");
+        assert_eq!(
+            decrypt_sync_document(&sealed, key).expect("sealed leftover decrypts"),
+            READABLE_LEFTOVER
+        );
+        let library = fs::read(sync_dir.join("data.json.enc")).expect("library");
+        assert_eq!(
+            decrypt_sync_document(&library, key).expect("library decrypts"),
+            br#"{"tasks":[{"id":"current"}]}"#
+        );
+    }
+
+    #[test]
+    fn joining_an_encrypted_folder_seals_a_readable_leftover_with_the_folder_key() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+
+        assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+
+        assert_leftover_sealed_with(dir.path(), &material.key);
+    }
+
+    #[test]
+    fn a_wrong_passphrase_leaves_a_readable_leftover_unchanged() {
+        let (dir, _) = encrypted_folder_with_readable_leftover();
+
+        assert_eq!(
+            join_encrypted_folder(dir.path(), "wrong pass"),
+            "wrong-passphrase"
+        );
+
+        assert_eq!(
+            fs::read(dir.path().join("data.json.tmp.stale-1700000000000")).expect("leftover"),
+            READABLE_LEFTOVER
+        );
+        assert!(!dir
+            .path()
+            .join("data.json.enc.tmp.stale-1700000000000")
+            .exists());
+    }
+
+    #[test]
+    fn changing_the_passphrase_seals_a_readable_leftover_with_the_new_key() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+
+        let next = change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+            .expect("change passphrase");
+
+        assert_leftover_sealed_with(dir.path(), &next.key);
+    }
+
+    #[test]
+    fn a_leftover_that_cannot_be_sealed_blocks_neither_join_nor_passphrase_change() {
+        let (dir, material) = encrypted_folder_with_readable_leftover();
+        let foreign =
+            derive_sync_key_material("other pass", random_salt(), SYNC_CRYPTO_DEFAULT_KDF_PARAMS)
+                .expect("foreign key");
+        let occupied =
+            encrypt_sync_document(b"other device", &foreign).expect("foreign sealed copy");
+        let sealed_path = dir.path().join("data.json.enc.tmp.stale-1700000000000");
+        fs::write(&sealed_path, &occupied).expect("occupied sealed name");
+        let second_leftover = dir.path().join("data.json.tmp.stale-1700000000001");
+        fs::write(&second_leftover, READABLE_LEFTOVER).expect("second leftover");
+
+        let before = release_check_lines_on_this_thread().len();
+        assert_eq!(join_encrypted_folder(dir.path(), "first pass"), "ok");
+        assert!(!second_leftover.exists());
+        assert_eq!(
+            release_check_lines_on_this_thread()[before..],
+            ["Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation=join sealed=1 failed=1".to_string()]
+        );
+        change_sync_encryption_passphrase_in_dir(dir.path(), &material.key, "next pass")
+            .expect("change passphrase");
+
+        assert_eq!(fs::read(&sealed_path).expect("occupied name"), occupied);
+        assert_eq!(
+            fs::read(dir.path().join("data.json.tmp.stale-1700000000000")).expect("leftover"),
+            READABLE_LEFTOVER
+        );
+    }
+
     #[test]
     fn an_interrupted_enable_leaves_both_generations_and_a_re_run_completes() {
         let dir = tempfile::tempdir().expect("temp dir");
@@ -20706,30 +20814,39 @@ fn leftover_plaintext_sync_temps(sync_dir: &Path) -> Result<Vec<SyncDocumentGene
     Ok(leftovers)
 }
 
-fn seal_leftover_plaintext_sync_temps(
+fn seal_leftover_plaintext_sync_temp(
     sync_dir: &Path,
+    leftover: &SyncDocumentGeneration,
     material: &SyncKeyMaterial,
 ) -> Result<(), String> {
     let temp = format!("{DATA_FILE_NAME}.tmp");
     let sealed_temp = format!("{}.tmp", encrypted_artifact_name(DATA_FILE_NAME));
+    let stale_suffix = leftover
+        .path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_prefix(&temp))
+        .filter(|suffix| !suffix.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            let millis = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|elapsed| elapsed.as_millis())
+                .unwrap_or_default();
+            format!(".stale-{millis}")
+        });
+    let target = sync_dir.join(format!("{sealed_temp}{stale_suffix}"));
+    seal_plaintext_generation_as(leftover, &target, material)?;
+    Ok(())
+}
+
+fn seal_leftover_plaintext_sync_temps(
+    sync_dir: &Path,
+    material: &SyncKeyMaterial,
+) -> Result<(), String> {
     let leftovers = leftover_plaintext_sync_temps(sync_dir)?;
     for leftover in &leftovers {
-        let stale_suffix = leftover
-            .path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .and_then(|name| name.strip_prefix(&temp))
-            .filter(|suffix| !suffix.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| {
-                let millis = SystemTime::now()
-                    .duration_since(UNIX_EPOCH)
-                    .map(|elapsed| elapsed.as_millis())
-                    .unwrap_or_default();
-                format!(".stale-{millis}")
-            });
-        let target = sync_dir.join(format!("{sealed_temp}{stale_suffix}"));
-        seal_plaintext_generation_as(leftover, &target, material)?;
+        seal_leftover_plaintext_sync_temp(sync_dir, leftover, material)?;
     }
     if !leftovers.is_empty() {
         log::info!(
@@ -20738,6 +20855,30 @@ fn seal_leftover_plaintext_sync_temps(
         );
     }
     Ok(())
+}
+
+fn seal_leftover_plaintext_sync_temps_best_effort(
+    sync_dir: &Path,
+    material: &SyncKeyMaterial,
+    operation: &str,
+) {
+    let (sealed, failed) = match leftover_plaintext_sync_temps(sync_dir) {
+        Ok(leftovers) => {
+            let sealed = leftovers
+                .iter()
+                .filter(|leftover| {
+                    seal_leftover_plaintext_sync_temp(sync_dir, leftover, material).is_ok()
+                })
+                .count();
+            (sealed, leftovers.len() - sealed)
+        }
+        Err(_) => (0, 1),
+    };
+    if sealed + failed > 0 {
+        log::info!(
+            "Sync encryption sealed leftover temp files in an encrypted folder extra.releaseCheck=v1.4.1/desktop-join-seals-leftover-temp operation={operation} sealed={sealed} failed={failed}"
+        );
+    }
 }
 
 fn preflight_enable_transition(
@@ -21208,6 +21349,7 @@ where
                 Some(version),
             )?;
         }
+        seal_leftover_plaintext_sync_temps_best_effort(sync_dir, &next, "change-passphrase");
         require_no_managed_plaintext_document_generations(&generation)?;
         revalidate_sync_lock(&lock, sync_dir)?;
         finalize(&lock, &next, &generation)?;
@@ -21445,6 +21587,7 @@ where
         })?;
         match outcome {
             Some(material) => {
+                seal_leftover_plaintext_sync_temps_best_effort(sync_dir, &material, "join");
                 let generation =
                     snapshot_managed_sync_document_generations(sync_dir, Some(&material), true)?;
                 finalize_enabled_file_generation_with(
