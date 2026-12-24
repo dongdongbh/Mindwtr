@@ -221,6 +221,60 @@ private final class ForegroundFlag: @unchecked Sendable {
     var isSet: Bool { lock.lock(); defer { lock.unlock() }; return value }
 }
 
+private actor ForegroundReminderPort: NativeReminderPort {
+    private var pendingValues: [NativeReminderObservation] = []
+    private var entered: XCTestExpectation?
+    private var held: CheckedContinuation<Void, Never>?
+    func holdAdd(_ expectation: XCTestExpectation) { entered = expectation }
+    func releaseAdd() { held?.resume(); held = nil }
+    func permission() async throws -> NativeNotificationPermission { .observed(status: .authorized, alertEnabled: true) }
+    func pending(namespace: String) async throws -> [NativeReminderObservation] { pendingValues }
+    func delivered(namespace: String) async throws -> [NativeReminderObservation] { [] }
+    func add(_ alarm: NativeReminderEffects.Alarm, namespace: String) async throws {
+        guard let value = try NativeJSON.jsonObject(with: Data(alarm.json.utf8)) as? [String: Any] else { throw NativeReminderEffects.unavailable }
+        let request = try NativeReminderRequest.make(alarm: value, namespace: namespace)
+        pendingValues.removeAll { $0.identifier == request.identifier }
+        pendingValues.append(.read(request, namespace: namespace))
+        if let entered {
+            self.entered = nil
+            await withCheckedContinuation { continuation in held = continuation; entered.fulfill() }
+        }
+    }
+    func removePending(_ identifiers: [String]) async throws { pendingValues.removeAll { identifiers.contains($0.identifier) } }
+    func removeDelivered(_ identifiers: [String]) async throws {}
+}
+
+private actor ForegroundPomodoroPort: NativePomodoroAlarmPort {
+    private var pendingValues: [NativePomodoroAlarmObservation] = []
+    func permission() async throws -> NativeNotificationPermission { .observed(status: .authorized, alertEnabled: true) }
+    func pending(namespace: String) async throws -> [NativePomodoroAlarmObservation] { pendingValues }
+    func delivered(namespace: String) async throws -> [NativePomodoroAlarmObservation] { [] }
+    func add(_ intentJSON: String, namespace: String, libraryID: String) async throws {
+        guard let value = try NativeJSON.jsonObject(with: Data(intentJSON.utf8)) as? [String: Any] else { throw NativePomodoroAlarmEffects.unavailable }
+        let request = try NativePomodoroRequest.make(intent: value, namespace: namespace, libraryID: libraryID)
+        pendingValues.removeAll { $0.identifier == request.identifier }
+        pendingValues.append(.read(request, namespace: namespace))
+    }
+    func removePending(_ identifiers: [String]) async throws { pendingValues.removeAll { identifiers.contains($0.identifier) } }
+    func removeDelivered(_ identifiers: [String]) async throws {}
+}
+
+private final class ForegroundReminderWakes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ready = 0
+    func record(_ event: NativeReminderWake) {
+        guard case .admissionReady = event else { return }
+        lock.lock(); ready += 1; lock.unlock()
+    }
+    var readyCount: Int { lock.lock(); defer { lock.unlock() }; return ready }
+}
+
+private final class ForegroundCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = 0
+    func next() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }
+}
+
 final class NativeForegroundWebDAVTests: XCTestCase {
     private var root: URL!, bundle: URL!, hostname: String!, service: String!, namespace: String!
     private var remote: ForegroundDAVStore!
@@ -1020,6 +1074,210 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertEqual(synced["ok"] as? Bool, true, "The manual pull waits for the save instead of being refused as busy")
         XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true)
         await host.close()
+    }
+
+    private struct AlarmSync {
+        let host: CoreHost, reminders: ForegroundReminderPort, pomodoro: ForegroundPomodoroPort
+        let gate: (reached: DispatchSemaphore, release: DispatchSemaphore)
+        let finished: ForegroundFlag, operation: Task<String, Error>, statusBefore: String?
+    }
+
+    private func alarmsDuringASync(slowing method: String? = nil, configure: ((HostIOFaults) -> Void)? = nil,
+                                   beforeSync: (CoreHost) async throws -> Void = { _ in }) async throws -> AlarmSync {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup)
+        _ = try await setup.writePomodoroTransition(requestJSON: json(["action": "initialize", "requestId": UUID().uuidString.lowercased(),
+            "observedAtMs": Int64(floor(Date().timeIntervalSince1970 * 1000)), "localDayKey": "2026-10-11", "durations": ["focusMinutes": 25, "breakMinutes": 5]]))
+        await setup.close()
+        try seedDueTaskAndRunningPomodoro()
+        let faults = HostIOFaults(), reminders = ForegroundReminderPort(), pomodoro = ForegroundPomodoroPort()
+        faults.reminderPort = reminders; faults.pomodoroAlarmPort = pomodoro
+        faults.notificationPermissionRead = { try await reminders.permission() }
+        configure?(faults)
+        let host = core(faults: faults, selectedBundle: try method.map(slowHostMethodBundle))
+        _ = try await host.start()
+        try await beforeSync(host)
+        let statusBefore = try manifestObject()["@mindwtr_local_sync_status_v1"] as? String
+        let gate = remote.holdNextRequest(), finished = ForegroundFlag()
+        addTeardownBlock { gate.release.signal(); await reminders.releaseAdd(); await host.close() }
+        let operation = Task {
+            defer { finished.set() }
+            return try await host.foregroundSync(command: "syncStored", requestJSON: "{}")
+        }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The stored cycle must reach the network")
+        return AlarmSync(host: host, reminders: reminders, pomodoro: pomodoro, gate: gate, finished: finished,
+                         operation: operation, statusBefore: statusBefore)
+    }
+
+    private func seedDueTaskAndRunningPomodoro() throws {
+        let sql = try SQLiteBridge(url: database); defer { sql.close() }
+        func rows(_ statement: String, _ values: [Any] = []) throws -> [[String: Any]] {
+            try XCTUnwrap(NativeJSON.jsonObject(with: Data(sql.execute(statement, parametersJSON: json(values)).utf8)) as? [[String: Any]])
+        }
+        let at = ISO8601DateFormatter().string(from: Date()), due = ISO8601DateFormatter().string(from: Date().addingTimeInterval(1200))
+        _ = try rows("INSERT INTO tasks(id,title,status,contexts,tags,dueDate,createdAt,updatedAt,rev,revBy,isFocusedToday,pushCount,showFutureRecurrence,suppressMindwtrReminders) VALUES (?,'Due soon','next','[]','[]',?,?,?,3,'fixture',0,0,0,0)",
+                     [UUID().uuidString.lowercased(), due, at, at])
+        var settings = try object(try XCTUnwrap(rows("SELECT data FROM settings WHERE id=1").first?["data"] as? String))
+        settings["notificationsEnabled"] = true; settings["dueDateNotificationsEnabled"] = true
+        settings["dailyDigestMorningEnabled"] = false; settings["dailyDigestEveningEnabled"] = false; settings["weeklyReviewEnabled"] = false
+        _ = try rows("UPDATE settings SET data=? WHERE id=1", [json(settings)])
+        var state = try object(try XCTUnwrap(rows("SELECT state_json FROM native_pomodoro_session").first?["state_json"] as? String))
+        var session = try XCTUnwrap(state["session"] as? [String: Any]), timer = try XCTUnwrap(session["timerState"] as? [String: Any])
+        let deadline = ISO8601DateFormatter(); deadline.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        timer["isRunning"] = true; session["timerState"] = timer
+        session["phaseEndsAt"] = deadline.string(from: Date().addingTimeInterval(1200)); state["session"] = session
+        _ = try rows("UPDATE native_pomodoro_session SET state_json=?", [json(state)])
+    }
+
+    private func assertSyncSaved(_ sync: AlarmSync, _ message: String) async throws {
+        let synced = try object(await sync.operation.value)
+        XCTAssertEqual((synced["value"] as? [String: Any])?["success"] as? Bool, true, message)
+        let statusAfter = try XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String)
+        XCTAssertNotEqual(statusAfter, sync.statusBefore, message)
+        XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success", message)
+    }
+
+    private func waitUntil(_ seconds: TimeInterval = 10, _ condition: () -> Bool) async throws {
+        let limit = Date().addingTimeInterval(seconds)
+        while !condition(), Date() < limit { try await Task.sleep(nanoseconds: 20_000_000) }
+    }
+
+    func testReminderAndPomodoroAlarmsAreArmedWhileASyncWaitsForTheServer() async throws {
+        let sync = try await alarmsDuringASync()
+        let reminders = try object(await sync.host.reconcileReminders())
+        XCTAssertEqual(reminders["scheduled"] as? Int, 1)
+        let pomodoro = try object(await sync.host.reconcilePomodoroAlarms())
+        XCTAssertEqual(pomodoro["outcome"] as? String, "scheduled")
+        XCTAssertFalse(sync.finished.isSet, "Both alarms are armed before the server answers")
+        let armed = try await sync.reminders.pending(namespace: namespace), timer = try await sync.pomodoro.pending(namespace: namespace)
+        XCTAssertEqual(armed.count, 1); XCTAssertEqual(timer.count, 1)
+        sync.gate.release.signal()
+        try await assertSyncSaved(sync, "Alarm work during the sync leaves the sync intact")
+        let proof = try markers("v1.4.1/ios-alarms-during-sync").compactMap { ($0["context"] as? [String: String])?["alarms"] }
+        XCTAssertEqual(proof, ["reminders", "pomodoro"])
+        await sync.host.close()
+    }
+
+    func testSnoozeDuringASyncIsSavedAndArmed() async throws {
+        let sync = try await alarmsDuringASync()
+        let request: [String: Any] = ["requestId": UUID().uuidString.lowercased(), "requestedAt": floor(Date().timeIntervalSince1970 * 1000),
+            "details": ["title": "Snoozed", "message": "Body", "tag": "task:" + taskID, "play_sound": true, "snooze_interval": 5,
+                        "data": ["alarmKey": "task:" + taskID, "taskId": taskID]] as [String: Any]]
+        _ = try await sync.host.snoozeReminder(requestJSON: json(request))
+        _ = try await sync.host.reconcileReminders()
+        XCTAssertFalse(sync.finished.isSet)
+        let armed = try await sync.reminders.pending(namespace: namespace)
+        XCTAssertEqual(armed.count, 2, "The due reminder and the snoozed reminder are both armed")
+        sync.gate.release.signal()
+        try await assertSyncSaved(sync, "A Snooze during the sync leaves the sync intact")
+        await sync.host.close()
+    }
+
+    func testAServerAnswerDuringAReminderCheckWaitsForTheCheckThenSyncs() async throws {
+        let sync = try await alarmsDuringASync(), entered = expectation(description: "The alarm is being added")
+        await sync.reminders.holdAdd(entered)
+        let check = Task { try await sync.host.reconcileReminders() }
+        await fulfillment(of: [entered], timeout: 10)
+        sync.gate.release.signal()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertFalse(sync.finished.isSet, "The sync waits while the reminder check owns device storage")
+        await sync.reminders.releaseAdd()
+        let checked = try object(await check.value)
+        XCTAssertEqual(checked["scheduled"] as? Int, 1)
+        try await assertSyncSaved(sync, "The sync goes on after the reminder check")
+        await sync.host.close()
+    }
+
+    func testAReminderReadThatCannotSettleDuringASyncEndsAndIsAskedForAgain() async throws {
+        let sync = try await alarmsDuringASync(slowing: "iosReminderPrepare"), wakes = ForegroundReminderWakes()
+        _ = try await sync.host.observeReminders { wakes.record($0) }
+        let check = Task { try await sync.host.reconcileReminders() }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        sync.gate.release.signal()
+        do { _ = try await check.value; XCTFail("A slow reminder read must not run the sync inside the reminder check") }
+        catch { XCTAssertEqual(error.localizedDescription, "NOT_READY: Reminder reconciliation is unavailable") }
+        try await assertSyncSaved(sync, "The sync saves instead of being refused inside the reminder check")
+        try await waitUntil { wakes.readyCount > 0 }
+        XCTAssertGreaterThan(wakes.readyCount, 0, "The app is told to check reminders again")
+        let again = try object(await sync.host.reconcileReminders())
+        XCTAssertEqual(again["scheduled"] as? Int, 1)
+        await sync.host.close()
+    }
+
+    func testATapThatStopsAReminderCheckDuringASyncAsksForAnotherCheckAtOnce() async throws {
+        let sync = try await alarmsDuringASync(), wakes = ForegroundReminderWakes(), entered = expectation(description: "The alarm is being added")
+        _ = try await sync.host.observeReminders { wakes.record($0) }
+        await sync.reminders.holdAdd(entered)
+        let check = Task { try await sync.host.reconcileReminders() }
+        await fulfillment(of: [entered], timeout: 10)
+        let tap = Task { try await sync.host.call("menuRead", argumentsJSON: "[\"more\",\"{}\"]") }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        await sync.reminders.releaseAdd()
+        do { _ = try await check.value; XCTFail("The tap goes first") } catch { XCTAssertTrue(error is CancellationError) }
+        _ = try await tap.value
+        try await waitUntil { wakes.readyCount > 0 }
+        XCTAssertGreaterThan(wakes.readyCount, 0)
+        XCTAssertFalse(sync.finished.isSet, "The new check does not wait for the server")
+        let again = try object(await sync.host.reconcileReminders())
+        XCTAssertEqual(again["mode"] as? String, "active")
+        sync.gate.release.signal()
+        try await assertSyncSaved(sync, "The sync survives a stopped reminder check")
+        await sync.host.close()
+    }
+
+    func testCancellingASyncDuringAReminderCheckReleasesBoth() async throws {
+        let sync = try await alarmsDuringASync(), entered = expectation(description: "The alarm is being added")
+        await sync.reminders.holdAdd(entered)
+        let check = Task { try await sync.host.reconcileReminders() }
+        await fulfillment(of: [entered], timeout: 10)
+        sync.operation.cancel(); sync.gate.release.signal()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        await sync.reminders.releaseAdd()
+        let checked = try object(await check.value)
+        XCTAssertEqual(checked["scheduled"] as? Int, 1, "Cancelling the sync does not stop the reminder check")
+        do { _ = try await sync.operation.value; XCTFail("A cancelled sync must throw CancellationError") }
+        catch { XCTAssertTrue(error is CancellationError, "Expected CancellationError, got \(error)") }
+        let pulled = try await command(sync.host, "syncPull")
+        XCTAssertEqual(pulled["success"] as? Bool, true)
+        await sync.host.close()
+    }
+
+    func testClosingTheHostDuringAReminderCheckAndASyncReleasesBoth() async throws {
+        let sync = try await alarmsDuringASync(), entered = expectation(description: "The alarm is being added")
+        await sync.reminders.holdAdd(entered)
+        let check = Task { try await sync.host.reconcileReminders() }
+        await fulfillment(of: [entered], timeout: 10)
+        let closing = Task { await sync.host.close() }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        await sync.reminders.releaseAdd(); sync.gate.release.signal()
+        await closing.value
+        do { _ = try await check.value; XCTFail("A closing host cancels the check") } catch { XCTAssertTrue(error is CancellationError) }
+        do { _ = try await sync.operation.value; XCTFail("A closing host cancels the sync") } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
+    func testAnUnsettledReminderSaveDuringASyncDoesNotHoldTheSyncForever() async throws {
+        let refusals = ForegroundFlag(), calls = ForegroundCounter()
+        let sync = try await alarmsDuringASync(configure: { faults in
+            faults.configureDeviceStorage = { store in
+                store.faults.beforePromotion = {
+                    guard refusals.isSet, calls.next() == 2 else { return }
+                    throw HostFailure("Private final map refusal")
+                }
+            }
+        })
+        refusals.set()
+        do { _ = try await sync.host.reconcileReminders(); XCTFail("The final reminder save is refused") } catch {}
+        sync.gate.release.signal()
+        try await waitUntil(15) { sync.finished.isSet }
+        XCTAssertTrue(sync.finished.isSet, "The sync ends while the reminder save still waits for its retry")
+        _ = try? await sync.operation.value
+        do { _ = try await sync.host.reconcileReminders(); XCTFail("The first retry only settles the save") } catch {}
+        let again = try object(await sync.host.reconcileReminders())
+        XCTAssertEqual(again["mode"] as? String, "active")
+        let pulled = try await command(sync.host, "syncPull")
+        XCTAssertEqual(pulled["success"] as? Bool, true)
+        await sync.host.close()
     }
 
     func testLocalWriteDuringRemotePutSavesImmediatelyWithoutAbortingPutAndFollowUpUploadsIt() async throws {

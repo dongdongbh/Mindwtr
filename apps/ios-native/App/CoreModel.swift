@@ -10773,10 +10773,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 } catch is CoreHostRejection { notificationResponseRetry?.terminalOutcome = "refused" }
                 if notificationResponseRetry?.terminalOutcome == nil {
                     guard notificationResponseCurrent(owner) else { throw CancellationError() }
-                    let reconciled = try await owner.host.reconcileReminders()
-                    guard notificationResponseCurrent(owner) else { throw CancellationError() }
-                    _ = try validateReminderLifecycleReply(reconciled)
                     notificationResponseRetry?.terminalOutcome = "confirmed"
+                    reminderWakeTicket &+= 1
+                    do {
+                        _ = try await confirmReminderAlarms(owner.host)
+                        reminderAttemptedTicket = reminderConfirmedTicket
+                    } catch {
+                        reminderDebounceReady = true
+                        checkAlarmsAfterLeaving()
+                    }
+                    guard notificationResponseCurrent(owner) else { throw CancellationError() }
                     if notificationResponseForeground { refreshRequested = true }
                 }
             case .open:
@@ -12758,9 +12764,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard backgroundSyncCurrent(owner) else { return false }
         await reminderLeaveTask?.value
         do {
-            _ = try validateReminderLifecycleReply(try await owner.host.reconcileReminders())
+            _ = try await confirmReminderAlarms(owner.host)
             return true
-        } catch { return false }
+        } catch {
+            await reminderLeaveTask?.value
+            return !alarmLeaveCheck.reminders
+        }
     }
 
     private func backgroundSyncCurrent(_ owner: ForegroundSyncOwner) -> Bool {

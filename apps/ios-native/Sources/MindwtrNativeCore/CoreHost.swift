@@ -3760,12 +3760,16 @@ public final class CoreHost: @unchecked Sendable {
             guard await reminderEffects.reserveOrdinary(cancellation: cancellation) else { throw CancellationError() }
             return try await withCheckedThrowingContinuation { continuation in
                 queue.async { [engine, reminderEffects] in
-                    let finish: (Result<String, Error>) -> Void = { result in
-                        reminderEffects.finishOrdinary()
+                    var admitted = true
+                    let releaseAdmission = {
+                        if admitted { admitted = false; reminderEffects.finishOrdinary() }
                         if !engine.hasAppleRemindersAccess {
                             engine.reminderPostOperation()
                             engine.searchPostOperation()
                         }
+                    }
+                    let finish: (Result<String, Error>) -> Void = { result in
+                        releaseAdmission()
                         continuation.resume(with: result)
                     }
                     do {
@@ -3776,6 +3780,7 @@ public final class CoreHost: @unchecked Sendable {
                         return
                     }
                     start(engine, finish)
+                    if admitted { releaseAdmission() }
                 }
             }
         }, onCancel: { cancellation.cancel() })
@@ -3889,6 +3894,8 @@ private final class Engine: @unchecked Sendable {
         var reads = 0
         var writes = 0
         var maxWaitMs = 0
+        var reminderCheckOwed = false
+        var loggedAlarms: Set<String> = []
         var onCancel: (() throws -> Void)?
         var onSuccess: ((JSContext, JSValue) throws -> Void)?
         var onTeardown: (() -> Void)?
@@ -4400,6 +4407,7 @@ private final class Engine: @unchecked Sendable {
         var final: [String?] = []
         var plan: NativeReminderEffects.Plan?
         var topUpAtMs: Double?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, generation: UInt64, runtime: JSContext, storage: NativeDeviceKV, dataVersion: Int64,
              namespace: String, port: any NativeReminderPort, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.generation = generation; self.runtime = runtime; self.storage = storage
@@ -4421,6 +4429,7 @@ private final class Engine: @unchecked Sendable {
         var cancellation: NativeAttachmentCancellation
         var expected: String?
         var mutation: (before: String?, after: String)?
+        var holdsEngine = true, confirmed = false
         init(id: UUID, runtime: JSContext, storage: NativeDeviceKV, generation: UInt64, dataVersion: Int64,
              namespace: String, libraryID: String, scope: String, expected: String?, cancellation: NativeAttachmentCancellation) {
             self.id = id; self.runtime = runtime; self.storage = storage; self.generation = generation
@@ -7003,15 +7012,30 @@ private final class Engine: @unchecked Sendable {
         let rearmed = plan.schedule.filter { $0.armedSnoozeDeadline != nil }.count
         _ = try? reminderInvoke("iosReminderAcknowledged", [turn.session, plan.mode, plan.schedule.count, plan.cancel.count, collapsed, rearmed, retiredDeliveredRN], cancellation: turn.cancellation)
         try checkReminderReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["mode": plan.mode, "scheduled": plan.schedule.count, "cancelled": plan.cancel.count,
             "topUpAtMs": turn.topUpAtMs.map { $0 as Any } ?? NSNull()])
     }
     func finishReminderReconciliation(_ id: UUID) {
         guard let turn = reminderEffectsTurn, turn.id == id else { return }
-        if turn.storage.hasPendingReminderMutation { return }
+        if turn.storage.hasPendingReminderMutation {
+            turn.holdsEngine = false
+            scheduleSyncPump(immediate: true)
+            return
+        }
         reminderEffectsTurn = nil
         _ = try? reminderInvoke("iosReminderEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("reminders") }
         scheduleAttachmentIdle(immediate: true)
+    }
+    private var alarmTurnHoldsEngine: Bool {
+        reminderEffectsTurn?.holdsEngine == true || pomodoroAlarmTurn?.holdsEngine == true
+    }
+    private func logAlarmsDuringSync(_ alarms: String) {
+        guard let turn = activeSyncTurn, turn.loggedAlarms.insert(alarms).inserted else { return }
+        if let context = try? Self.ownedJSON(["releaseCheck": "v1.4.1/ios-alarms-during-sync", "alarms": alarms]) {
+            _ = try? invoke("logLine", arguments: ["Native iOS alarms checked during sync", context])
+        }
     }
 
     private func requirePomodoroAlarmAuthority(_ turn: PomodoroAlarmTurn) throws {
@@ -7209,13 +7233,19 @@ private final class Engine: @unchecked Sendable {
         guard let turn = pomodoroAlarmTurn else { throw NativePomodoroAlarmEffects.unavailable }
         _ = try reminderInvoke("iosPomodoroAlarmAcknowledged", [turn.session, outcome], cancellation: turn.cancellation)
         try checkPomodoroAlarmReconciliation(id)
+        turn.confirmed = true
         return try Self.ownedJSON(["outcome": outcome])
     }
     func finishPomodoroAlarmReconciliation(_ id: UUID) {
         guard let turn = pomodoroAlarmTurn, turn.id == id else { return }
-        if turn.storage.hasPendingPomodoroAlarmMutation { return }
+        if turn.storage.hasPendingPomodoroAlarmMutation {
+            turn.holdsEngine = false
+            scheduleSyncPump(immediate: true)
+            return
+        }
         pomodoroAlarmTurn = nil
         _ = try? reminderInvoke("iosPomodoroAlarmEnd", [turn.session])
+        if turn.confirmed { logAlarmsDuringSync("pomodoro") }
         if !pomodoroAlarmReuseLogged, turn.storage.reusedSnapshotReads > 0 { pomodoroAlarmReuseLogged = true; pomodoroAlarmReuseLogOwed = true }
         scheduleAttachmentIdle(immediate: true)
     }
@@ -31606,7 +31636,7 @@ private final class Engine: @unchecked Sendable {
 
     private func cancelActiveSyncTurn(id: UUID) {
         dispatchPrecondition(condition: .onQueue(queue))
-        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested else { return }
+        guard let turn = activeSyncTurn, turn.id == id, !turn.cancelRequested, !alarmTurnHoldsEngine else { return }
         turn.cancelRequested = true
         do {
             try turn.onCancel?()
@@ -31641,6 +31671,7 @@ private final class Engine: @unchecked Sendable {
             finishSyncTurn(turn, result: .failure(CancellationError()), outcomeOverride: "cancelled")
             return
         }
+        guard !alarmTurnHoldsEngine else { return }
         if turn.cancellation.isCancelled && !turn.cancelRequested {
             cancelActiveSyncTurn(id: turn.id)
             guard activeSyncTurn?.id == turn.id else { return }
@@ -31747,6 +31778,7 @@ private final class Engine: @unchecked Sendable {
         }
         let completion = turn.finish
         turn.finish = nil
+        if turn.reminderCheckOwed { reminderAdmissions.oweReadyWake() }
         scheduleAttachmentIdle(immediate: true)
         completion?(result)
     }
@@ -34555,6 +34587,12 @@ private final class Engine: @unchecked Sendable {
         }
         var reply: JSValue? = host.invokeMethod("poll", withArguments: [id])
         try checkException()
+        if let turn = activeSyncTurn, reminderOwnerAccess, reply == nil || reply!.isNull || reply!.isUndefined {
+            _ = host.invokeMethod("abort", withArguments: [id])
+            context.exception = nil
+            turn.reminderCheckOwed = true
+            throw NativeReminderEffects.unavailable
+        }
         while true {
             if reply == nil || reply!.isNull || reply!.isUndefined {
                 if !cancelled, localCancellation?.isCancelled == true {
