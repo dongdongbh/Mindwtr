@@ -138,7 +138,9 @@ data class InboxProcessing(
     val losesText: Boolean get() {
         val draft = view.getJSONObject("draft")
         val actions = draft.optJSONArray("extraActions") ?: JSONArray()
+        val opened = view.optJSONObject("session")?.optJSONObject("opened")
         return refused.isNotEmpty() || draft.typedText("delegateWho").isNotEmpty()
+            || draft.typedText("assignedTo") != opened?.typedText("assignedTo").orEmpty()
             || (0 until actions.length()).any { actions.getString(it).isNotBlank() }
             || (converting && draft.typedText("nextAction") != openedAction.trim())
     }

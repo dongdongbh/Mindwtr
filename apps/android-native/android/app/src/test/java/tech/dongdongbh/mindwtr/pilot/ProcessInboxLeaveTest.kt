@@ -96,4 +96,17 @@ class ProcessInboxLeaveTest {
         assertFalse("a filing choice ends as before", stored.copy(pending = leave.copy(kind = "inboxCommit", title = "trash")).reopens)
         assertTrue(stored.copy(pending = null).reopens)
     }
+
+    @Test fun leavingAsksBeforeATypedAssignedPersonIsLost() {
+        fun assigned(before: String?, now: String) = InboxProcessing("s", step("assignedTo" to now)
+            .put("session", JSONObject().put("opened", JSONObject().put("title", "Call Bob").put("assignedTo", before))))
+        assertTrue("a typed name", assigned(null, "Sam").losesText)
+        assertTrue("a changed name", assigned("Kim", "Sam").losesText)
+        assertTrue("a removed name", assigned("Kim", "").losesText)
+        assertFalse("the name was on the task", assigned("Kim", "Kim").losesText)
+        assertFalse("typed and removed again", assigned(null, " ").losesText)
+        val restarted = { flow: InboxProcessing -> InboxProcessing.restore(JSONObject(flow.state().toString())) }
+        assertTrue("typed, after a restart", restarted(assigned("Kim", "Sam")).losesText)
+        assertFalse("not typed, after a restart", restarted(assigned("Kim", "Kim")).losesText)
+    }
 }
