@@ -41905,6 +41905,56 @@ extension FoundationUITests {
         openProcessInboxWithNote(app, title: "Close project title", note: "")
     }
 
+    func testProcessInboxTextTypedBeforeTheSystemEndsTheAppComesBack() throws {
+        let app = processInboxCloseApp(); defer { app.terminate() }
+        let kept = app.alerts.firstMatch
+        func endAndReopen() {
+            XCUIDevice.shared.press(.home)
+            XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["tab-inbox"], timeout: 40)
+            if !app.buttons["tab-inbox"].isSelected { boardTap(app, "tab-inbox") }
+        }
+        func shows(_ title: String, _ note: String) {
+            boardEnabled(app.buttons["process-inbox-close"], timeout: 20)
+            if !processInboxText(app, "process-inbox-notes").waitForExistence(timeout: 2) { boardTap(app, "process-inbox-notes-toggle") }
+            expectation(for: NSPredicate(format: "value == %@", title), evaluatedWith: processInboxText(app, "process-inbox-title"))
+            expectation(for: NSPredicate(format: "value == %@", note), evaluatedWith: processInboxText(app, "process-inbox-notes"))
+            waitForExpectations(timeout: 15)
+        }
+        app.launch(); boardEnabled(app.buttons["inbox-process-primary"], timeout: 40)
+        openProcessInboxWithNote(app, title: "Close original", note: "")
+        replaceTextView(processInboxText(app, "process-inbox-title"), with: "Kept title")
+        replaceTextView(processInboxText(app, "process-inbox-notes"), with: "Kept note")
+        endAndReopen()
+        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30); boardTap(app, "inbox-process-primary")
+        shows("Kept title", "Kept note")
+        XCTAssertFalse(kept.exists)
+        endAndReopen()
+        boardTap(app, "task-title-close-draft"); showTaskForm(app)
+        let title = app.textFields["task-editor-title"]
+        boardEnabled(title, timeout: 20)
+        replaceProjectNotesText(title, with: "Changed meanwhile")
+        boardTap(app, "task-editor-save")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 20))
+        boardEnabled(app.buttons["inbox-process-primary"], timeout: 30); boardTap(app, "inbox-process-primary")
+        let use = app.buttons["process-inbox-kept-use"].firstMatch
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "A changed item is not overwritten without a question")
+        XCTAssertTrue(kept.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Kept title'")).firstMatch.exists)
+        kept.buttons["Cancel"].tap()
+        XCTAssertEqual(processInboxText(app, "process-inbox-title").value as? String, "Changed meanwhile")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        boardTap(app, "inbox-process-primary")
+        XCTAssertTrue(use.waitForExistence(timeout: 15), "Cancel keeps the text for later")
+        use.tap()
+        shows("Kept title", "Kept note")
+        boardTap(app, "process-inbox-close")
+        XCTAssertTrue(app.buttons["process-inbox-close"].waitForNonExistence(timeout: 20))
+        openProcessInboxWithNote(app, title: "Kept title", note: "Kept note")
+        XCTAssertFalse(use.waitForExistence(timeout: 3), "Saved text is not offered again")
+    }
+
     func testRefusedProcessInboxTextCanBeCorrectedAndKeepsWhatWasTypedAfterIt() throws {
         let app = processInboxCloseApp(); defer { app.terminate() }
         app.launchArguments.append("--native-process-inbox-long-title-refused")

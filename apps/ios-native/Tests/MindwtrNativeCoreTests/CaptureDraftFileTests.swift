@@ -25,6 +25,19 @@ final class CaptureDraftFileTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
     }
 
+    func testInboxTextIsKeptPerItemInItsOwnFileAndUnchangedTextIsNotKept() throws {
+        let inbox = InboxDraftFile(databaseURL: folder.appendingPathComponent("core.sqlite"))
+        func typed(_ id: String, _ task: String, _ title: String) -> InboxDraft {
+            InboxDraft(keptID: id, taskID: task, title: title, note: "Note", openedTitle: "Opened", openedNote: "Note")
+        }
+        try file.keep(call)
+        try inbox.keep(typed("1", "task-a", "Typed a")); try inbox.keep(typed("2", "task-b", "Typed b"))
+        XCTAssertEqual(try inbox.readOldestFirst(), [typed("1", "task-a", "Typed a"), typed("2", "task-b", "Typed b")])
+        try inbox.keep(typed("1", "task-a", "Opened"))
+        XCTAssertEqual(try inbox.readOldestFirst(), [typed("2", "task-b", "Typed b")], "Text put back as it was is not kept")
+        XCTAssertEqual(try file.readOldestFirst(), [call])
+    }
+
     func testAnEmptyFieldRemovesTheOlderText() throws {
         try file.keep(call)
         try file.keep(CaptureDraft(captureID: call.captureID, text: " \n", note: ""))

@@ -464,10 +464,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxAIViewChanged(oldValue, processInboxView)
             if ["sessionId", "taskId"].contains(where: { oldValue.text($0) != processInboxView.text($0) }) {
                 processInboxSavedText = processInboxView.object("draft")
+                processInboxKeptID = UUID().uuidString
+                processInboxKeptOffer = nil
             }
         }
     }
     @ObservationIgnored private var processInboxSavedText: CoreObject = [:]
+    @ObservationIgnored private var processInboxKeptID = ""
+    @ObservationIgnored private var processInboxWaitingTaskIDs: Set<String>?
+    var processInboxKeptOffer: InboxDraft?
     @ObservationIgnored private var processInboxOfferedNextAction: String?
     @ObservationIgnored private var processInboxCloseRefused = false
     @ObservationIgnored private var processInboxClosing = false
@@ -6461,6 +6466,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func keepTypedTextInBackground() {
         keepCaptureDraft()
+        keepInboxDraft()
         guard projectNotesDirty, !projectNotesWritePending, typedTextLeaveTask == nil, let currentHost = host else { return }
         var lease = UIBackgroundTaskIdentifier.invalid
         let endLease = {
@@ -6521,6 +6527,70 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
         } catch { logTypedTextKept("capture", outcome: "damaged", owner: currentHost) }
     }
+
+    private func keepInboxDraft() {
+        guard let host, processInboxSessionID != nil, !processInboxView.text("taskId").isEmpty, processInboxAfterRequestID == nil else { return }
+        do {
+            try host.inboxDraft.keep(InboxDraft(keptID: processInboxKeptID, taskID: processInboxView.text("taskId"),
+                title: processInboxInputs["title"] ?? "", note: processInboxInputs["description"] ?? "",
+                openedTitle: processInboxSavedText.text("title"), openedNote: processInboxSavedText.text("description")))
+        } catch { logTypedTextKept("inbox", outcome: "failed", owner: host) }
+    }
+
+    private func forgetInboxDraft(_ identifier: String) {
+        guard let host else { return }
+        do { try host.inboxDraft.remove(identifier) }
+        catch { logTypedTextKept("inbox", outcome: "failed", owner: host) }
+    }
+
+    func restoreInboxDraft() async {
+        guard let currentHost = host, let session = processInboxSessionID ?? (processInboxPresented ? "" : nil) else { return }
+        let taskID = processInboxView.text("taskId")
+        do {
+            for kept in try currentHost.inboxDraft.readOldestFirst() where kept.keptID != processInboxKeptID {
+                let here = kept.taskID == taskID
+                guard here || processInboxWaitingTaskIDs?.contains(kept.taskID) == false else { continue }
+                if here {
+                    while !processInboxTypingEnabled {
+                        guard processInboxPresented else { return }
+                        try await Task.sleep(nanoseconds: 20_000_000)
+                    }
+                }
+                guard host === currentHost, (processInboxSessionID ?? "") == session, processInboxView.text("taskId") == taskID,
+                      processInboxKeptOffer == nil else { return }
+                let title = processInboxSavedText.text("title"), note = processInboxSavedText.text("description")
+                if here, kept.isSame(title: title, note: note) {
+                    try currentHost.inboxDraft.remove(kept.keptID)
+                    logTypedTextKept("inbox", outcome: "saved-before", owner: currentHost)
+                } else if here, kept.wasOpened(title: title, note: note), !processInboxTextUnsaved {
+                    useInboxDraft(kept)
+                    return
+                } else {
+                    processInboxKeptOffer = kept
+                    logTypedTextKept("inbox", outcome: here ? "item-changed" : "item-gone", owner: currentHost)
+                    return
+                }
+            }
+        } catch is CancellationError {
+        } catch { logTypedTextKept("inbox", outcome: "damaged", owner: currentHost) }
+    }
+
+    func useInboxDraft(_ kept: InboxDraft) {
+        guard let currentHost = host, processInboxTypingEnabled, kept.taskID == processInboxView.text("taskId") else { return }
+        processInboxKeptOffer = nil
+        processInboxKeptID = kept.keptID
+        setProcessInboxInput("title", kept.title)
+        setProcessInboxInput("description", kept.note)
+        logTypedTextKept("inbox", outcome: "restored", owner: currentHost)
+    }
+
+    func discardInboxDraft(_ kept: InboxDraft, copying: Bool = false) {
+        if copying { UIPasteboard.general.string = [kept.title, kept.note].filter { !$0.isEmpty }.joined(separator: "\n\n") }
+        processInboxKeptOffer = nil
+        forgetInboxDraft(kept.keptID)
+    }
+
+    var processInboxKeptOfferIsHere: Bool { processInboxKeptOffer.map { $0.taskID == processInboxView.text("taskId") } ?? false }
 
     private func endTaskRecoveryBackgroundClaim(_ claim: Int) {
         guard claim == taskRecoveryBackgroundGeneration, taskRecoveryBackgroundTask != .invalid else { return }
@@ -45945,6 +46015,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxCaller = caller
             processInboxSessionID = session.isEmpty ? nil : session
             processInboxView = view
+            let queue = started.object("queue"), waiting = queue["taskIds"] as? [String] ?? []
+            processInboxWaitingTaskIDs = waiting.count == queue.number("total") ? Set(waiting) : nil
             processInboxNotice = [:]
             processInboxToast = ""
             processInboxError = nil
@@ -46469,6 +46541,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
 
 
+            forgetInboxDraft(processInboxKeptID)
             processInboxRequest = nil
             processInboxRequestMethod = nil
             processInboxRequestID = nil
@@ -46687,6 +46760,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 do { _ = try await query("inboxEnd", [session]) }
                 catch { if !isDefiniteRejection(error) { throw error } }
             }
+            forgetInboxDraft(processInboxKeptID)
             let caller = processInboxCaller
             clearProcessInboxUndoOffer()
             processInboxPresented = false
@@ -46702,6 +46776,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             processInboxPendingEdits = []
             processInboxAfterRequestID = nil
             processInboxDiscardPresented = false
+            processInboxKeptOffer = nil
             if caller == .inbox {
                 do { try await readInbox() }
                 catch { self.error = self.userMessage(error) }

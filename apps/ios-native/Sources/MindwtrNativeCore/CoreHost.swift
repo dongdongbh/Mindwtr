@@ -979,6 +979,7 @@ public final class CoreHost: @unchecked Sendable {
     private let whisperJobs = NativeWhisperInferenceJobs()
     public let workspaceMode: NativeWorkspaceMode
     public var captureDraft: CaptureDraftFile { engine.captureDraft }
+    public var inboxDraft: InboxDraftFile { engine.inboxDraft }
     private enum Admission { case open, retiring, retired, unavailable }
     private let admissionLock = NSLock()
     private var admission = Admission.open
@@ -4361,6 +4362,7 @@ private final class Engine: @unchecked Sendable {
     private var calendarPushDatabaseBinding: OwnedDiscardIdentity?
     private let journalURL: URL
     let captureDraft: CaptureDraftFile
+    let inboxDraft: InboxDraftFile
     private let editorDrafts: EditorDraftStore
     private var legacyStorage: LegacyRNStorage?
     private let rnAdoptionContainerURL: URL?
@@ -5059,6 +5061,7 @@ private final class Engine: @unchecked Sendable {
         journalURL = databaseURL.appendingPathExtension("pending.json")
         editorDrafts = EditorDraftStore(databaseURL: databaseURL)
         captureDraft = CaptureDraftFile(databaseURL: databaseURL)
+        inboxDraft = InboxDraftFile(databaseURL: databaseURL)
     }
 
     private func loadPendingJournal(checkingEditorSnapshot: Bool = true) throws -> PendingCommand? {
