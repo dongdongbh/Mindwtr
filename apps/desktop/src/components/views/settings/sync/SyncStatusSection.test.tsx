@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getTranslationsSync, loadTranslations } from '@mindwtr/core';
+import { configureDateFormatting, getTranslationsSync, loadTranslations } from '@mindwtr/core';
 
 import { SyncStatusSection } from './SyncStatusSection';
 import { buildSettingsLabels, getEnglishSettingsLabels } from '../labels';
@@ -96,6 +96,25 @@ describe('SyncStatusSection', () => {
         expect(getByRole('button', { name: new RegExp(escapeRegex(secondSnapshot)) })).toBeDisabled();
         expect(queryByText(firstSnapshot)).not.toBeInTheDocument();
         expect(queryByText(secondSnapshot)).not.toBeInTheDocument();
+    });
+
+    it.each([
+        ['German', { language: 'de', systemLocale: 'de-DE' }, '24. Dez. 2026 21:58:05'],
+        ['English 12-hour', { language: 'en', systemLocale: 'en-US', timeFormat: '12h' }, '12/24/2026 9:58 PM'],
+        ['Persian', { language: 'fa', systemLocale: 'fa-IR', calendarSystem: 'jalali', timeFormat: '24h' }, '1405/10/03 21:58'],
+    ])('shows a snapshot time with the %s language, calendar and clock', (_name, config, expected) => {
+        const at = new Date(2026, 11, 24, 21, 58, 5);
+        const stamp = at.toISOString().slice(0, 19).replace(/:/g, '-');
+        configureDateFormatting(config);
+        try {
+            const { getByRole, getByText } = renderStatus(new Date().toISOString(), {
+                snapshots: [`data.${stamp}.123456789.1.snapshot.json`],
+            });
+            fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
+            expect(getByText(expected)).toBeInTheDocument();
+        } finally {
+            configureDateFormatting({ systemLocale: 'en-US' });
+        }
     });
 
     it('names a snapshot literally in its Restore label, even with $ replacement patterns', () => {

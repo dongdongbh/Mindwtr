@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Project } from '@mindwtr/core';
+import { configureDateFormatting, type Project } from '@mindwtr/core';
 
 import { ProjectDetailsHeader } from './ProjectDetailsHeader';
 import { expectMenuArrowKeys } from '../../../test/menu-keyboard';
@@ -54,6 +54,25 @@ function buildProject(overrides: Partial<Project> = {}): Project {
 const openMenu = () => fireEvent.click(screen.getByRole('button', { name: /^More options: / }));
 
 describe('ProjectDetailsHeader', () => {
+    it.each([
+        ['English', { language: 'en', systemLocale: 'en-US' }, 'Due Date: Dec 24'],
+        ['German', { language: 'de', systemLocale: 'de-DE' }, 'Due Date: 24. Dez.'],
+        ['Persian', { language: 'fa', systemLocale: 'fa-IR', calendarSystem: 'jalali' }, 'Due Date: 3 دی'],
+    ])('shows the due date in the %s order and calendar', (_name, config, expected) => {
+        configureDateFormatting(config);
+        try {
+            render(<ProjectDetailsHeader
+                project={buildProject()} projectColor="#2563eb" isSequential={false} dueDate="2026-12-24"
+                editTitle="Launch site" onEditTitleChange={vi.fn()} onCommitTitle={vi.fn()} onResetTitle={vi.fn()}
+                detailsExpanded={false} onToggleDetails={vi.fn()} onDuplicate={vi.fn()}
+                onArchive={vi.fn()} onReactivate={vi.fn()} onDelete={vi.fn()} t={t}
+            />);
+            expect(screen.getByText(expected)).toBeInTheDocument();
+        } finally {
+            configureDateFormatting({ systemLocale: 'en-US' });
+        }
+    });
+
     it('grows a wrapped title when its available width changes and releases the observer', () => {
         let resize: (() => void) | undefined;
         const disconnect = vi.fn();

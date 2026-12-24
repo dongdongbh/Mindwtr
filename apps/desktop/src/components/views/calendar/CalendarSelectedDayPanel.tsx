@@ -1,7 +1,6 @@
-import { format } from 'date-fns';
 import type { DragEvent } from 'react';
 import { Check, Clock, MoreHorizontal, Plus, X } from 'lucide-react';
-import { getProjectedRecurrenceDisplayLabel, hasTimeComponent, isProjectedRecurringTask, safeFormatDate, safeParseDate } from '@mindwtr/core';
+import { createCalendarLocaleDates, getProjectedRecurrenceDisplayLabel, hasTimeComponent, isProjectedRecurringTask, safeFormatDate, safeParseDate } from '@mindwtr/core';
 
 import { cn } from '../../../lib/utils';
 import { reportError } from '../../../lib/report-error';
@@ -22,6 +21,7 @@ type CalendarSelectedDayPanelController = Pick<
     | 'getExternalCalendarColor'
     | 'getTaskAccentColor'
     | 'isExternalLoading'
+    | 'locale'
     | 'markTaskDone'
     | 'openQuickAddForDate'
     | 'openTaskFromCalendar'
@@ -59,6 +59,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
         getExternalCalendarColor,
         getTaskAccentColor,
         isExternalLoading,
+        locale,
         markTaskDone,
         openQuickAddForDate,
         openTaskFromCalendar,
@@ -91,7 +92,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
         <div className="rounded-lg border border-border bg-card [container-type:inline-size]">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
                 <div>
-                    <div className="text-sm font-semibold">{format(selectedDate, 'PPPP')}</div>
+                    <div className="text-sm font-semibold">{createCalendarLocaleDates(locale).longDate(selectedDate)}</div>
                     <div className="text-xs text-muted-foreground">
                         {selectedTaskRows.length + selectedExternalEvents.length} {resolveText('calendar.items', 'items')}
                     </div>

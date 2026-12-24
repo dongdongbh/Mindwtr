@@ -115,7 +115,7 @@ const buildBackupConfirmation = (
 ): string => [
     validation.metadata?.backupAt
         ? formatText('settings.backupMobile.backupDateLabel', 'Backup date: {{backupDate}}', {
-            backupDate: new Date(validation.metadata.backupAt).toLocaleString(),
+            backupDate: safeFormatDate(validation.metadata.backupAt, 'PPpp', validation.metadata.backupAt),
         })
         : validation.metadata?.fileName
             ? formatText('settings.backupMobile.fileLabel', 'File: {{fileName}}', {

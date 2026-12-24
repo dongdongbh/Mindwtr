@@ -56,8 +56,8 @@ describe('CalendarOpenTaskModal', () => {
     });
 });
 
-it('offers retained context history only after typing in the calendar composer', () => {
-    render(<LanguageProvider><CalendarTaskComposerModal controller={{
+const renderComposer = (overrides: Record<string, unknown> = {}) => render(
+    <LanguageProvider><CalendarTaskComposerModal controller={{
         areas: [], projects: [], quickAddSuggestionTokens: ['@active-only'],
         quickAddContextHistory: ['@active-only', '@Seasonal Planning'],
         closeTaskComposer: vi.fn(), saveTaskComposer: vi.fn(), selectTaskComposerTask: vi.fn(),
@@ -66,7 +66,25 @@ it('offers retained context history only after typing in the calendar composer',
         resolveText: (_key: string, fallback: string) => fallback, t: (key: string) => key,
         updateTaskComposerDuration: vi.fn(), updateTaskComposerEndTime: vi.fn(), updateTaskComposerMode: vi.fn(),
         updateTaskComposerQuery: vi.fn(), updateTaskComposerStart: vi.fn(), updateTaskComposerTitle: vi.fn(),
-    } as never} /></LanguageProvider>);
+        ...overrides,
+    } as never} /></LanguageProvider>,
+);
+
+it.each([
+    ['en-US', 'Sun, Sep 27'],
+    ['de-DE', 'So., 27. Sept.'],
+])('shows the composer day in the %s order', (locale, expected) => {
+    renderComposer({ locale });
+    expect(screen.getByText(expected)).toBeInTheDocument();
+});
+
+it('shows the composer day in the Persian calendar', () => {
+    renderComposer({ locale: 'fa-IR-u-ca-persian' });
+    expect(screen.getByText(/مهر/)).toBeInTheDocument();
+});
+
+it('offers retained context history only after typing in the calendar composer', () => {
+    renderComposer();
     const input = screen.getByLabelText('Task title');
     fireEvent.change(input, { target: { value: '@' } });
     expect(screen.queryByRole('option', { name: '@Seasonal Planning' })).not.toBeInTheDocument();

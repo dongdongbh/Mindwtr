@@ -150,7 +150,7 @@ export function SyncStatusSection({
         if (![year, month, date, hour, minute, second].every(Number.isFinite)) return fileName;
         const utc = new Date(Date.UTC(year, month - 1, date, hour, minute, second));
         if (Number.isNaN(utc.getTime())) return fileName;
-        return utc.toLocaleString();
+        return safeFormatDate(utc, 'PPpp', fileName);
     };
     const [syncOptionsOpen, setSyncOptionsOpen] = useState(false);
     const [syncHistoryOpen, setSyncHistoryOpen] = useState(false);

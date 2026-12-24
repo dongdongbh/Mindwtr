@@ -1,7 +1,6 @@
 import { useCallback, type KeyboardEvent } from 'react';
-import { format } from 'date-fns';
 import { Check, Search, X } from 'lucide-react';
-import { CALENDAR_TIME_ESTIMATE_OPTIONS, formatCalendarDurationLabel, safeParseDate, tFallback } from '@mindwtr/core';
+import { CALENDAR_TIME_ESTIMATE_OPTIONS, createCalendarLocaleDates, formatCalendarDurationLabel, safeParseDate, tFallback } from '@mindwtr/core';
 
 import { TaskInput } from '../../Task/TaskInput';
 import { TaskItem } from '../../TaskItem';
@@ -26,6 +25,7 @@ type CalendarTaskComposerModalController = Pick<
     DesktopCalendarController,
     | 'areas'
     | 'closeTaskComposer'
+    | 'locale'
     | 'projects'
     | 'quickAddSuggestionTokens'
     | 'quickAddContextHistory'
@@ -123,6 +123,7 @@ export function CalendarTaskComposerModal({ controller }: CalendarTaskComposerMo
     const {
         areas,
         closeTaskComposer,
+        locale,
         projects,
         quickAddSuggestionTokens,
         quickAddContextHistory,
@@ -167,7 +168,7 @@ export function CalendarTaskComposerModal({ controller }: CalendarTaskComposerMo
                     <div>
                         <h3 className="text-base font-semibold">{resolveText('calendar.addToCalendar', 'Add to calendar')}</h3>
                         <p className="text-xs text-muted-foreground">
-                            {format(combineDateAndTime(taskComposer.startDateValue, taskComposer.startTimeValue) ?? new Date(), 'EEE, MMM d')}
+                            {createCalendarLocaleDates(locale).shortDate(combineDateAndTime(taskComposer.startDateValue, taskComposer.startTimeValue) ?? new Date())}
                         </p>
                     </div>
                     <button

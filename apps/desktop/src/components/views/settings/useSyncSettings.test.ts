@@ -24,6 +24,7 @@ vi.mock('../../../contexts/language-context', () => ({
 
 import {
     BackupSourceFileError,
+    configureDateFormatting,
     isConnectionAllowed,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
     useTaskStore,
@@ -713,6 +714,27 @@ describe('useSyncSettings cloud token validation', () => {
 
         expect(requestConfirmation.mock.calls[0]?.[0].message).toContain('localized:settings.backupDiagnostics.newerVersion');
         expect(requestConfirmation.mock.calls[0]?.[0].message).not.toContain('raw newer-version warning');
+    });
+
+    it('shows the backup time with the app language, calendar and clock', async () => {
+        const requestConfirmation = vi.fn().mockResolvedValue(false);
+        vi.spyOn(dataTransfer, 'inspectDesktopBackup').mockResolvedValue({
+            valid: true,
+            data: { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} },
+            errors: [], warnings: [], diagnostics: [],
+            metadata: { backupAt: new Date(2026, 11, 24, 21, 58).toISOString(), taskCount: 0, projectCount: 0, sectionCount: 0, areaCount: 0 },
+        });
+        configureDateFormatting({ language: 'fa', systemLocale: 'fa-IR', calendarSystem: 'jalali', timeFormat: '24h' });
+        try {
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => {
+                await result.current.dataTransferProps.onRestoreBackup();
+            });
+        } finally {
+            configureDateFormatting({ systemLocale: 'en-US' });
+        }
+        expect(requestConfirmation.mock.calls[0]?.[0].message).toContain('Backup date: 1405/10/03 21:58');
     });
 
     it('localizes a structured oversized-backup error on desktop', async () => {
