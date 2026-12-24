@@ -839,7 +839,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Editor draft not restored ${failureForLog(failure)}") }
         },
         flow?.let {
-            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.copy(refused = it.refused) }
+            runCatching { InboxProcessing.started(runtime.startInboxProcessing(processingMode, it.resume().toString()))?.copy(refused = it.refused, openedAction = it.openedAction) }
                 .onFailure { failure -> Log.w(CoreHost.TAG, "Process Inbox not resumed ${failureForLog(failure)}") }
         })
 
@@ -1892,13 +1892,22 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun tickRowChecklistItem(taskId: String, item: RowChecklistItem) = editRowChecklist(taskId) { it.tick(item) }
 
-    fun typeRowChecklistDraft(taskId: String, text: String) { rowChecklistDrafts[taskId] = text }
+    fun typeRowChecklistDraft(taskId: String, text: String) {
+        rowChecklistDrafts[taskId] = text
+        if (text.isBlank()) rowChecklistEdits.cleared(taskId) { rowChecklists[taskId]?.let { showRefusedRowChecklistTitle(taskId, it) } }
+    }
+
+    fun rowChecklistProblem(taskId: String): String? {
+        rowChecklistVersion
+        return rowChecklistEdits.problem(taskId)
+    }
 
     fun submitRowChecklistDraft(taskId: String): Boolean {
         val read = rowChecklists[taskId] ?: return false
         val title = rowChecklistDrafts[taskId].orEmpty().trim()
         if (title.isEmpty() || !rowChecklistTappable(read)) return false
         rowChecklistDrafts[taskId] = ""
+        rowChecklistEdits.problemHandled(taskId)
         editRowChecklist(taskId) { it.added += UUID.randomUUID().toString() to title }
         showRefusedRowChecklistTitle(taskId, read)
         return true
@@ -1910,8 +1919,8 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         rowChecklistEdits.edit(taskId, edit)
     }
 
-    internal fun rowChecklistSettled(taskId: String, outcome: RowChecklistOutcome) {
-        val written = rowChecklistEdits.settled(taskId, outcome)
+    internal fun rowChecklistSettled(taskId: String, outcome: RowChecklistOutcome, reason: String? = null) {
+        val written = rowChecklistEdits.settled(taskId, outcome, reason)
         if (outcome == RowChecklistOutcome.Dropped && rowChecklistOpen[taskId] == true) readRowChecklist(taskId)
         written ?: return
         rowChecklists[taskId]?.let { read ->
@@ -2548,7 +2557,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun editStep(input: JSONObject) {
         val current = processing ?: return
-        keepProcessing(current.copy(edits = current.edits.withEdit(input, stepInFlight), leaveRefused = false), persist = false)
+        keepProcessing(current.copy(edits = current.edits.withEdit(input, stepInFlight), leaveRefused = false, discarding = false), persist = false)
         pumpStep()
     }
 
@@ -2596,11 +2605,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun answer(kind: String, choice: String) {
         val current = processing ?: return
         if (current.edits.isNotEmpty() || stepInFlight != null) { keepProcessing(current.copy(queued = kind to choice), persist = false); return }
-        current.refusal?.let { message ->
+        val leaving = choice == LEAVE_INBOX
+        if (leaving && current.losesText && !current.discarding) return keepProcessing(current.copy(asking = true, queued = null), persist = false)
+        current.refusal?.takeUnless { leaving && current.discarding }?.let { message ->
             keepProcessing(current.copy(queued = null), persist = false)
             return showToast(null, userMessage(message), "warning")
         }
-        if (choice == LEAVE_INBOX && !current.typed) return finishLeaving()
+        if (leaving && !current.typed) return finishLeaving()
         val action = stepAction(current, kind, choice)
         if (busy || (failedAction != null && failedAction != action)) return
         keepProcessing(current.copy(pending = action, queued = null))
@@ -2659,7 +2670,14 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     fun stayInProcessing() { processing?.let { keepProcessing(it.copy(asking = false), persist = false) } }
 
-    fun finishLeaving() {
+    fun discardAndLeave() {
+        val current = processing ?: return
+        if (!current.savesOnLeaving) return finishLeaving()
+        keepProcessing(current.copy(asking = false, discarding = true), persist = false)
+        answer("inboxSkip", LEAVE_INBOX)
+    }
+
+    private fun finishLeaving() {
         val then = afterLeaving
         afterLeaving = {}
         closeProcessing()

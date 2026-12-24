@@ -1531,8 +1531,14 @@ class MenuModel(internal val shell: InboxViewModel, private val saved: SavedStat
                 || ((action.kind in LANDLESS || action.kind == "projectNextAction") && failure.message?.startsWith("ACTION_FAILED") == true)
             if (action.kind == "taskRowChecklistEdit") {
                 val taskId = JSONObject(action.title).getString("taskId")
-                shell.ui { shell.rowChecklistSettled(taskId, if (refused) RowChecklistOutcome.Dropped else RowChecklistOutcome.Owed) }
+                val reason = failure.message?.takeIf { refused && !it.startsWith("TASK_NOT_FOUND") }?.let(shell::userMessage)
+                shell.ui { shell.rowChecklistSettled(taskId, if (refused) RowChecklistOutcome.Dropped else RowChecklistOutcome.Owed, reason) }
                 if (failure.message?.startsWith("TASK_NOT_FOUND") == true) { shell.acknowledged(action); return@perform }
+                if (refused && shell.rowChecklistOpen[taskId] == true) {
+                    Log.w(CoreHost.TAG, "Row checklist edit refused ${failureForLog(failure)}")
+                    shell.acknowledged(action)
+                    return@perform
+                }
             }
             if (refused && action.kind in CREATES) shell.ui { store.delete() }
 

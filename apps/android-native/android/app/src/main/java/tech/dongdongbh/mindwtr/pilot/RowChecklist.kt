@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 internal const val ROW_CHECKLIST_FLUSH_MS = 200L
+internal const val ROW_CHECKLIST_NEXT_REFUSED_MS = 1_000L
 
 data class RowChecklistItem(val id: String, val title: String, val completed: Boolean, val inline: List<JSONObject>)
 
@@ -38,6 +39,8 @@ internal fun mergeRowChecklist(first: RowChecklistPending?, second: RowChecklist
 
 enum class RowChecklistOutcome { Written, Dropped, Owed }
 
+data class RefusedRowChecklistItem(val id: String, val title: String, val reason: String?)
+
 class RowChecklistEdits(
     private val schedule: (key: String, delayMs: Long, run: () -> Unit) -> Unit,
     private val cancel: (key: String) -> Unit,
@@ -48,9 +51,13 @@ class RowChecklistEdits(
     private val outgoing = mutableMapOf<String, RowChecklistPending>()
     private val sent = mutableSetOf<String>()
     private val owed = mutableSetOf<String>()
-    private val refused = mutableMapOf<String, MutableList<Pair<String, String>>>()
+    private val refused = mutableMapOf<String, MutableList<RefusedRowChecklistItem>>()
+    private val problems = mutableMapOf<String, String>()
+    private val returned = mutableSetOf<String>()
 
     private fun key(taskId: String) = "rowChecklist:$taskId"
+
+    private fun returnKey(taskId: String) = "rowChecklistReturn:$taskId"
 
     fun edit(taskId: String, change: (RowChecklistPending) -> Unit) {
         change(pending.getOrPut(taskId) { RowChecklistPending() })
@@ -74,7 +81,7 @@ class RowChecklistEdits(
         changed()
     }
 
-    fun settled(taskId: String, outcome: RowChecklistOutcome): RowChecklistPending? {
+    fun settled(taskId: String, outcome: RowChecklistOutcome, reason: String? = null): RowChecklistPending? {
         val edit = outgoing[taskId] ?: return null
         if (outcome == RowChecklistOutcome.Owed) {
             owed += taskId
@@ -84,17 +91,41 @@ class RowChecklistEdits(
         outgoing.remove(taskId)
         sent -= taskId
         owed -= taskId
-        if (outcome == RowChecklistOutcome.Dropped) refused.getOrPut(taskId) { mutableListOf() } += edit.added
+        if (outcome == RowChecklistOutcome.Dropped) {
+            refused.getOrPut(taskId) { mutableListOf() } += edit.added.map { (id, title) -> RefusedRowChecklistItem(id, title, reason) }
+            showProblem(taskId, reason)
+        } else if (taskId !in returned && refused[taskId].isNullOrEmpty()) problems -= taskId
         if (pending.containsKey(taskId)) flush(taskId)
         changed()
         return edit.takeIf { outcome == RowChecklistOutcome.Written }
     }
 
     fun nextRefusedTitle(taskId: String, savedIds: Set<String>): String? {
-        val titles = refused[taskId] ?: return null
+        val items = refused[taskId] ?: return null
         val waitingIds = listOfNotNull(outgoing[taskId], pending[taskId]).flatMap { it.added }.map { it.first }
-        titles.removeAll { (id, _) -> id in savedIds || id in waitingIds }
-        return titles.removeFirstOrNull()?.second
+        items.removeAll { it.id in savedIds || it.id in waitingIds }
+        val next = items.removeFirstOrNull() ?: return null
+        returned += taskId
+        showProblem(taskId, next.reason)
+        return next.title
+    }
+
+    private fun showProblem(taskId: String, reason: String?) {
+        if (reason == null) problems -= taskId else problems[taskId] = reason
+        changed()
+    }
+
+    fun problem(taskId: String): String? = problems[taskId]
+
+    fun problemHandled(taskId: String) {
+        returned -= taskId
+        showProblem(taskId, null)
+    }
+
+    fun cleared(taskId: String, showNext: () -> Unit) {
+        problemHandled(taskId)
+        cancel(returnKey(taskId))
+        if (!refused[taskId].isNullOrEmpty()) schedule(returnKey(taskId), ROW_CHECKLIST_NEXT_REFUSED_MS, showNext)
     }
 
     fun isOwed(taskId: String) = taskId in owed

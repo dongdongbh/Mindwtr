@@ -111,6 +111,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -405,8 +406,8 @@ private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean,
         .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; selected = chosen; onClick { if (idle) calendar.select(key); idle } }
         .clickable(enabled = idle) { calendar.select(key) }.padding(if (compact) 3.dp else 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(if (compact) 28.dp else 32.dp).clip(CircleShape).background(if (today) c.tint else Color.Transparent), contentAlignment = Alignment.Center) {
-            Text(cell.getString("dayNumber"), style = rnText(if (compact) 13 else 14, if (today) 700 else 400), color = if (today) c.onTint else c.text)
+        Box(Modifier.size(if (compact) 28.dp else 32.dp).background(if (today) c.tint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            Text(cell.getString("dayNumber"), style = rnText(if (compact) 13 else 14, if (today) 700 else 400).capped(1.5f), color = if (today) c.onTint else c.text)
         }
         val preview = cell.menuObjects("preview")
         if (preview.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -416,7 +417,7 @@ private fun MonthCell(model: InboxViewModel, cell: JSONObject, compact: Boolean,
                 val fill = when (tones.menuText("fill")) { "tint" -> theme.wash(c.tint, 0.14f, 0.24f); "none" -> Color.Transparent; else -> theme.wash(c.secondaryText, 0.16f, 0.28f) }
                 val accent = if (item.getString("kind") == "event") source ?: c.secondaryText else theme.calendarTone(tones.menuText("accent")) ?: c.text
                 val struck = tones.optBoolean("struck")
-                Text(item.getString("title"), style = rnText(9, 700, 11).copy(textDecoration = if (struck) TextDecoration.LineThrough else null),
+                Text(item.getString("title"), style = rnText(9, 700, 11).capped(1.3f).copy(lineHeight = (11f / 9f).em, textDecoration = if (struck) TextDecoration.LineThrough else null),
                     color = theme.calendarTone(tones.menuText("text")) ?: c.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(fill).leftBorder(accent, 2.dp, tones.optBoolean("dashed"))
                         .padding(start = 5.dp, end = 3.dp, top = 1.dp, bottom = 1.dp))

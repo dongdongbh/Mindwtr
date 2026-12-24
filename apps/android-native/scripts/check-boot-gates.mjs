@@ -2589,6 +2589,9 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
 }
 {
     const row = source('TaskRowView.kt');
+    assert.match(row, /val problem = rowChecklistProblem\(taskId\)[\s\S]{0,200}LiveRegionMode\.Assertive[\s\S]{0,60}testTag\("row-checklist-error"\)[\s\S]{0,500}LaunchedEffect\(adding, all\.size, problem\) \{ if \(adding\) reveal\.bringIntoView\(\) \}[\s\S]{0,1200}testTag\("row-checklist-add"\)/, 'the error of a refused item stands above the item\'s field, where the keyboard cannot cover it');
+    assert.match(source('InboxViewModel.kt'), /text\.isBlank\(\)\) rowChecklistEdits\.cleared\(taskId\) \{[^\n]*showRefusedRowChecklistTitle/, 'an emptied field shows the next refused item');
+    assert.match(source('MenuModel.kt'), /if \(refused && shell\.rowChecklistOpen\[taskId\] == true\) \{[\s\S]{0,140}shell\.acknowledged\(action\)/, 'an open row shows the error itself, a closed row leaves it to the banner');
     assert.match(row, /if \(field\.text != draft\) field = TextFieldValue\(draft, TextRange\(draft\.length\)\)[\s\S]{0,120}BasicTextField\(field, /, 'the cursor stands behind a checklist item that came back');
 }
 {
@@ -2598,7 +2601,16 @@ assert.match(source('MoreSheet.kt'), /\(if \(frame == null\) Modifier\.align\(Al
     assert.deepEqual([...fields.matchAll(/TypedInput\((?:(?!TypedInput\()[\s\S])*?number = false/g)].map(([call]) => call.includes('customText')), [true], 'only the custom estimate takes letters');
 }
 {
+    const calendar = source('CalendarScreen.kt');
+    const cell = calendar.slice(calendar.indexOf('private fun MonthCell('), calendar.indexOf('private fun CountDot('));
+    assert.match(cell, /size\(if \(compact\) 28\.dp else 32\.dp\)\.background\([^\n]*, CircleShape\)[^\n]*\n\s*Text\(cell\.getString\("dayNumber"\), [^\n]*\.capped\(1\.5f\)/, 'the number of a Month day fits its circle at large text, and no clip cuts it');
+    assert.match(cell, /rnText\(9, 700, 11\)\.capped\(1\.3f\)\.copy\(lineHeight = \(11f \/ 9f\)\.em/, 'the task label still fits under the number of a Month day at large text');
+}
+{
     const attachments = source('Attachments.kt');
+    const buttons = attachments.slice(attachments.indexOf('fun EditorAttachments('), attachments.indexOf('if (photoChoiceOpen)'));
+    assert.equal(buttons.match(/AttachmentButton\([^\n]*, share, "attachment-add-/g)?.length, 3, 'the attachment buttons wrap to the next line at large text');
+    assert.doesNotMatch(attachments.slice(attachments.indexOf('private fun AttachmentButton('), attachments.indexOf('fun EditorAttachments(')), /maxLines|Ellipsis/);
     assert.match(attachments, /when \(attachmentListState\(editor\.id, editor\.attachmentsNow, editorRead\)\) \{[\s\S]*?AttachmentListState\.Failed -> [\s\S]*?RetryButton\(::readEditor/, 'the task\'s attachments say what the read found');
     assert.equal(attachments.match(/t\("common\.none"\)/g).length, 1);
     assert.match(attachments, /AttachmentListState\.Empty -> Text\(t\("common\.none"\)/, 'None shows only after a read found none');
@@ -2860,9 +2872,11 @@ assert.match(hostEntry, /inboxStep\(json: string\): string \{\s*return submit\(a
 assert.match(hostEntry, /inboxCommit\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxCommit', await contract\.commitInboxProcessingStep\(JSON\.parse\(json\)\)\)\);/);
 assert.match(hostEntry, /inboxSkip\(json: string\): string \{\s*return submit\(async \(\) => taskResult\('inboxSkip', await contract\.skipInboxProcessingTask\(JSON\.parse\(json\)\)\)\);/);
 assert.match(model, /private fun sendAnswer\(action: FailedAction, reopen: Boolean = true\) = perform\(action\) \{ runtime ->/);
-assert.match(model, /if \(choice == LEAVE_INBOX && !current\.typed\) return finishLeaving\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
+assert.match(model, /if \(leaving && !current\.typed\) return finishLeaving\(\)\s+val action = stepAction\(current, kind, choice\)/, 'leaving Process Inbox with typed text saves it as Skip does');
 assert.match(model, /fun leaveProcessing\(then: \(\) -> Unit = \{\}\) \{\s+val current = processing\?\.takeUnless \{ it\.hidden \} \?: return then\(\)\s+if \(busy\) return menu\.whenIdle \{ leaveProcessing\(then\) \}\s+afterLeaving = then\s+if \(current\.asksToLeave\) return keepProcessing\(current\.copy\(asking = true\), persist = false\)\s+ai\.cancelInbox\(\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Process Inbox asks before it leaves after a refusal');
 assert.match(model, /\?: if \(leaving\) finishLeaving\(\) else closeProcessing\(\)/, 'the next screen opens only after the typed text is saved');
+assert.match(model, /fun discardAndLeave\(\) \{\s+val current = processing \?: return\s+if \(!current\.savesOnLeaving\) return finishLeaving\(\)\s+keepProcessing\(current\.copy\(asking = false, discarding = true\), persist = false\)\s+answer\("inboxSkip", LEAVE_INBOX\)\s+\}/, 'Discard of a next action or a delegate name still saves the title and note');
+assert.match(processUi, /AlertButton\(t\("common\.discard"\), "destructive"\) \{ discardAndLeave\(\) \}/);
 assert.match(model, /internal fun leaveScreens\(then: \(\) -> Unit\): Unit = leaveTask \{ leaveProcessing\(then\) \}/);
 assert.equal(code(model).match(/closeProcessing\(\)/g).length, 3, 'only the end of the inbox and a finished leave close Process Inbox');
 for (const name of readdirSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot')).filter((name) => name.endsWith('.kt') && name !== 'InboxViewModel.kt')) assert.doesNotMatch(code(source(name)), /closeProcessing\(/, `${name} leaves Process Inbox through leaveScreens`);
@@ -2874,8 +2888,8 @@ assert.match(processUi, /BackHandler\(enabled = !failed \|\| canLeave\) \{ if \(
 assert.match(processUi, /clickable\(enabled = canLeave, role = Role\.Button\) \{ leaveProcessing\(\) \}/);
 assert.match(model, /val stale = message\.startsWith\("STALE_REVISION"\)\s+keepProcessing\(if \(stale\) now\.copy\(edits = emptyList\(\), queued = null\) else now\.refused\(next, message\), persist = false\)/, 'only the refused Process Inbox edit is dropped');
 assert.match(model, /reply\.onSuccess \{ view -> keepProcessing\(now\.accepted\(next, view\), persist = false\) \}/);
-assert.match(model, /persist = false\); return \}\s+current\.refusal\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
-assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused\)/, 'a refused text stays after a restart');
+assert.match(model, /persist = false\); return \}\s+val leaving = choice == LEAVE_INBOX\s+if \(leaving && current\.losesText && !current\.discarding\) return keepProcessing\(current\.copy\(asking = true, queued = null\), persist = false\)\s+current\.refusal\?\.takeUnless \{ leaving && current\.discarding \}\?\.let \{ message ->\s+keepProcessing\(current\.copy\(queued = null\), persist = false\)\s+return showToast\(null, userMessage\(message\), "warning"\)\s+\}/, 'no answer saves the shorter text while a typed text is refused');
+assert.match(model, /startInboxProcessing\(processingMode, it\.resume\(\)\.toString\(\)\)\)\?\.copy\(refused = it\.refused, openedAction = it\.openedAction\)/, 'a refused text stays after a restart');
 assert.match(source('Labels.kt'), /"process\.textTooLong"/, 'a text over the limit is refused in the app language');
 for (const field of ['title', 'description', 'delegateWho', 'nextAction', 'action$index', 'assignedTo']) {
     assert.ok(processUi.includes(`DraftInput("\${flow.taskId}:${field}", flow.shown("${field}", `), `Process Inbox ${field} keeps a refused text`);
@@ -2903,7 +2917,7 @@ assert.doesNotMatch(code(model), /saved\["processing"\] = (?!value != null)/, 't
 assert.match(model, /ProcessingStore\(Workspace\.dir\(app, "process-inbox", sandboxed\)\)/);
 assert.match(processUi, /FileOutputStream\(partial\)\.use \{ out -> out\.write\(state\.toString\(\)\.toByteArray\(\)\); out\.fd\.sync\(\) \}\s+check\(partial\.renameTo\(file\)\)/);
 
-assert.match(model, /current\.copy\(edits = current\.edits\.withEdit\(input, stepInFlight\), leaveRefused = false\)/, 'a new letter replaces the waiting edit of the same field, never the one in flight');
+assert.match(model, /current\.copy\(edits = current\.edits\.withEdit\(input, stepInFlight\), leaveRefused = false, discarding = false\)/, 'a new letter replaces the waiting edit of the same field, never the one in flight');
 assert.match(model, /val now = processing\?\.takeIf \{ it\.sessionId == current\.sessionId && it\.edits\.firstOrNull\(\) === next \}/);
 assert.match(processUi, /LaunchedEffect\(key, coreValue, typing, pending\) \{ if \(!typing && !pending && field\.text != coreValue\)/);
 assert.match(processUi, /\.onFocusChanged \{ typing = it\.isFocused \}/, 'a focused draft input keeps its typing over core replies');

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
@@ -67,6 +69,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -551,11 +554,12 @@ private fun AttachmentButton(icon: ImageVector, label: String, enabled: Boolean,
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag(tag).padding(horizontal = 8.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = c.tint, modifier = Modifier.size(16.dp))
-        Text(label, style = rnText(12, 700), color = c.tint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+        Text(label, style = rnText(12, 700), color = c.tint, textAlign = TextAlign.Center, modifier = Modifier.padding(start = 5.dp))
     }
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean) = with(model.attachments) {
     val c = LocalTheme.current.colors
@@ -581,12 +585,13 @@ fun EditorAttachments(model: InboxViewModel, editor: TaskEditor, locked: Boolean
     DisposableEffect(editor.id) { onDispose { markCapturingPhoto(false) } }
     LaunchedEffect(editor.id, editor.attachmentsNow, downloading, model.busy) { if (!model.busy) readEditor() }
     Spacer(Modifier.height(8.dp))
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AttachmentButton(Ionicons.DocumentAttachOutline, t("attachments.addFile"), !locked, Modifier.weight(1f), "attachment-add-file") { pickFile.launch(arrayOf("*/*")) }
-        AttachmentButton(Ionicons.ImageOutline, t("attachments.addPhoto"), !locked, Modifier.weight(1f), "attachment-add-photo") {
+    FlowRow(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val share = Modifier.weight(1f).fillMaxRowHeight()
+        AttachmentButton(Ionicons.DocumentAttachOutline, t("attachments.addFile"), !locked, share, "attachment-add-file") { pickFile.launch(arrayOf("*/*")) }
+        AttachmentButton(Ionicons.ImageOutline, t("attachments.addPhoto"), !locked, share, "attachment-add-photo") {
             photoChoiceOpen = true
         }
-        AttachmentButton(Ionicons.LinkOutline, t("attachments.addLink"), !locked, Modifier.weight(1f), "attachment-add-link") { openLink(owner) }
+        AttachmentButton(Ionicons.LinkOutline, t("attachments.addLink"), !locked, share, "attachment-add-link") { openLink(owner) }
     }
     if (photoChoiceOpen) {
         ThemedAlert(
