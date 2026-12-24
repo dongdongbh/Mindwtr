@@ -4851,13 +4851,16 @@ fn load_scoped_area(
     stats.statements += 1;
     let area = conn
         .query_row(
-            "SELECT id, name, deletedAt FROM areas WHERE id = ?1",
+            "SELECT id, name, color, deletedAt FROM areas WHERE id = ?1",
             [area_id],
             |row| {
                 let mut area = Map::new();
                 area.insert("id".to_string(), Value::String(row.get("id")?));
                 if let Some(name) = row.get::<_, Option<String>>("name")? {
                     area.insert("name".to_string(), Value::String(name));
+                }
+                if let Some(color) = row.get::<_, Option<String>>("color")? {
+                    area.insert("color".to_string(), Value::String(color));
                 }
                 if let Some(deleted_at) = row.get::<_, Option<String>>("deletedAt")? {
                     area.insert("deletedAt".to_string(), Value::String(deleted_at));

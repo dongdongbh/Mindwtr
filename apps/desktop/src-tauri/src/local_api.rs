@@ -9729,6 +9729,38 @@ mod tests {
     }
 
     #[test]
+    fn a_project_that_joins_an_area_takes_the_color_of_that_area() {
+        let data = json!({
+            "tasks": [], "sections": [], "people": [], "settings": {},
+            "projects": [{"id":"project","title":"Garden","status":"active","color":"#ffffff","createdAt":"2026-12-01","updatedAt":"2026-12-01"}],
+            "areas": [{"id":"area","name":"Home","color":"#112233","order":0,"createdAt":"2026-12-01","updatedAt":"2026-12-01"}]
+        });
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        crate::storage::local_operation_test_seed(&mut conn, &data).unwrap();
+        let after = crate::storage::local_project_operation_test_commit(
+            &conn,
+            ProjectMutationReadScope::patch("project", Some("area"), true, false),
+            |data| {
+                let patch = json!({"areaId": "area"});
+                let (project, tasks, sections) =
+                    patch_project_in_data(data, "project", patch.as_object().unwrap())?;
+                Ok((
+                    (),
+                    ProjectMutationRows {
+                        projects: vec![project],
+                        tasks,
+                        sections,
+                        ..Default::default()
+                    },
+                ))
+            },
+        )
+        .unwrap();
+        assert_eq!(after["projects"][0]["areaTitle"], "Home");
+        assert_eq!(after["projects"][0]["color"], "#112233");
+    }
+
+    #[test]
     fn area_patch_is_a_classified_write_operation() {
         let mut request = ApiRequest {
             method: "PATCH".into(),
