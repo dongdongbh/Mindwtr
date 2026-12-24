@@ -546,6 +546,10 @@ const ensureCoreReady = async (options: DbOptions) => {
         updateArea: async ({ id, updates }) => runWriteTransaction(async () => {
           const state = await session.open();
           requireLive(state._allAreas, id, 'Area');
+          const otherLiveAreas = state._allAreas.filter((area) => area.id !== id && !area.deletedAt);
+          if (updates.name !== undefined && core.isManageAreaNameTaken('newArea', updates.name, otherLiveAreas)) {
+            throw new ValidationError('Area name already exists');
+          }
           ensureActionSucceeded('update area', await state.updateArea(id, updates));
           await session.save();
           const updated = core.useTaskStore.getState()._allAreas.find((area) => area.id === id);
