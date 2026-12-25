@@ -32999,7 +32999,8 @@ extension FoundationUITests {
                     if stalledScans >= 2 && !forwardOnly { searchUp.toggle(); stalledScans = 0 }
                 } else { previousVisibleRows = nil; stalledScans = 0 }
                 let above = frame.isEmpty ? searchUp : frame.minY < viewport.minY
-                let distance = viewport.height * 0.6, y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
+                let needed = above ? viewport.minY - frame.minY : frame.maxY - viewport.maxY
+                let distance = min(viewport.height * 0.6, frame.isEmpty ? .infinity : max(44, needed + 24)), y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
                 origin.withOffset(CGVector(dx: viewport.midX, dy: y)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: viewport.midX, dy: y + (above ? distance : -distance))),
                     withVelocity: .slow, thenHoldForDuration: 0.15)
