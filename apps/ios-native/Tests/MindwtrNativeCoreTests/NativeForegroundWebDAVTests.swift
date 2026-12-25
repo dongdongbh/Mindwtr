@@ -99,7 +99,7 @@ private final class ForegroundDAVStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         version += 1; objects[path] = Object(bytes: bytes, etag: "\"fixture-v\(version)\"")
     }
-    func refuseGet(_ path: String, status: Int) { lock.lock(); getStatuses[path] = status; lock.unlock() }
+    func refuseGet(_ path: String, status: Int?) { lock.lock(); getStatuses[path] = status; lock.unlock() }
     func declareGetLength(_ path: String, bytes: Int) { lock.lock(); declaredLengths[path] = bytes; lock.unlock() }
     func omitTrailingSlashInCollectionHrefs() { lock.lock(); omitCollectionHrefSlash = true; lock.unlock() }
     func respond(_ request: URLRequest, body: Data) -> Reply {
@@ -889,6 +889,20 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             readmission: { true })
         let saved = try await host.readAIReadmittedSettingOptions(NativeAIReasoningEffortRequest.self)
         XCTAssertEqual(saved.value.rawValue, "high", "A setting chosen right after a sync is saved")
+        let fourth = try await command(host, "syncStored"); XCTAssertEqual(fourth["success"] as? Bool, true)
+        remote.refuseGet("/sync/data.json", status: 401)
+        try await Self.captureTask(host, "Edited before a failed sync")
+        let failed = try? await command(host, "syncPull"); XCTAssertNotEqual(failed?["success"] as? Bool, true)
+        await use("after a sync that failed")
+        remote.refuseGet("/sync/data.json", status: nil)
+        let fifth = try await command(host, "syncStored"); XCTAssertEqual(fifth["success"] as? Bool, true)
+        try await Self.captureTask(host, "Edited before a cancelled sync")
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncPull", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The sync must reach the network")
+        operation.cancel(); try await Task.sleep(nanoseconds: 50_000_000); gate.release.signal()
+        _ = try? await operation.value
+        await use("after a cancelled sync")
         await host.close()
     }
 
