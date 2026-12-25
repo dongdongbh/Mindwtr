@@ -162,7 +162,7 @@ export const daOverrides: Record<string, string> = {
     "settings.mcpError.exited": "MCP-serveren stoppede uventet. Prøv igen.",
     "settings.mcpError.config_failed": "Kunne ikke indlæse eller gemme MCP-indstillingerne. Prøv igen.",
     'settings.archiveRetention': "Opbevaring af arkiv",
-    'settings.archiveRetentionDesc': "Fjern automatisk arkiverede opgaver og projekter efter et valgt antal dage.",
+    'settings.archiveRetentionDesc': "Fjerner arkiverede opgaver og projekter permanent efter dette antal dage.",
     'settings.archiveRetentionSafety': "Fjernelse er permanent. Sikkerhedskopier og synkroniseringshistorik ændres ikke.",
     'settings.archiveRetentionCurrent': "Aktuel indstilling",
     'settings.archiveRetentionLearnMore': "Læs mere",
@@ -173,10 +173,10 @@ export const daOverrides: Record<string, string> = {
     'settings.archiveRetentionInvalid': "Indtast et helt tal mellem 1 og 36500.",
     'settings.archiveRetentionSaveFailed': "Arkivets opbevaring kunne ikke gemmes.",
     'settings.archiveRetentionConfirmTitle': "Ændr opbevaring af arkiv?",
-    'settings.archiveRetentionConfirmDescription': "Efter {days} dage fjernes relevante arkiverede elementer permanent fra dette bibliotek. Udvalget kontrolleres igen ved oprydning.",
+    'settings.archiveRetentionConfirmDescription': "Efter {days} dage fjernes arkiverede elementer permanent fra dette bibliotek. Tallene kan ændre sig, før oprydningen kører.",
     'settings.archiveRetentionConfirmAction': "Anvend indstilling",
     'settings.archiveRetentionCounts': "Relevante nu: {tasks} opgaver, {projects} projekter og {sections} sektioner.",
-    'settings.archiveRetentionLegacyCount': "{count} ældre arkiverede opgaver eller projekter uden dato får en ny fuld periode.",
+    'settings.archiveRetentionLegacyCount': "{count} ældre arkiverede opgaver eller projekter mangler dato. Deres periode starter nu.",
     'settings.archiveRetentionCandidates': "Relevante elementer nu:",
     'settings.archiveRetentionNoCandidates': "Ingen relevante elementer lige nu.",
     'settings.archiveRetentionSection': "Sektion",
@@ -213,7 +213,7 @@ export const daOverrides: Record<string, string> = {
     'sandbox.exitShort': 'Afslut',
     'sandbox.confirmTitle': 'Åbn sandkassen?',
     'sandbox.confirmDescription':
-        'Brug fiktive opgaver og projekter til at registrere en fejl eller give en demo. Dine personlige data forbliver adskilte. Ændringer i sandkassen kasseres, når du afslutter.',
+        'Brug fiktive opgaver til at registrere en fejl eller give en demo. Dine egne data forbliver adskilte. Ændringer i Sandbox slettes, når du afslutter.',
     'sandbox.enter': 'Åbn sandkasse',
     'workspaces.title': "Arbejdsrum",
     'workspaces.description': "Hold opgaver, vedhæftninger, synkroniseringsservere og indstillinger adskilt på denne computer. Der er ét arbejdsrum åbent ad gangen, og kun det synkroniserer og sender påmindelser.",
@@ -240,7 +240,7 @@ export const daOverrides: Record<string, string> = {
     'sandbox.title': 'Sandbox · Eksempeldata',
     'sandbox.exit': 'Afslut sandkasse',
     'sandbox.reset': 'Nulstil prøvedata',
-    'sandbox.description': 'Prøv Mindwtr med fiktive opgaver og projekter. Dine personlige data forbliver adskilte.',
+    'sandbox.description': 'Prøv Mindwtr med fiktive opgaver og projekter. Dine egne data forbliver adskilte.',
     'sandbox.notice': 'Ændringer her er midlertidige. Synkronisering og eksterne integrationer er ikke tilgængelige.',
     'sandbox.unavailable': 'Ikke tilgængelig i sandkasse',
     'sandbox.switching': 'Skifter arbejdsområde...',
@@ -1517,10 +1517,10 @@ export const daOverrides: Record<string, string> = {
     'settings.diagnosticsDesc': 'Hjælp med at fejlfinde problemer',
     'settings.analyticsHeartbeat': 'Fravælg diagnostik',
     'settings.analyticsHeartbeatDesc':
-        'Diagnostik er anonym og hjælper med at forbedre Mindwtr. Ingen opgavetekst, noter eller personlige data. Slå dette til for at stoppe med at sende.',
+        'Slå dette til for at stoppe anonym diagnostik. Den indeholder ingen opgavetekst, noter eller persondata.',
     'settings.analyticsHeartbeatDisableTitle': 'Fravælge diagnostik?',
     'settings.analyticsHeartbeatDisableDesc':
-        'Slå dette til for at stoppe anonym diagnostik. Der sendes ingen opgavetekst, noter eller personlige data.',
+        'Dette stopper anonym diagnostik. Den indeholder ingen opgavetekst, noter eller persondata.',
     'settings.analyticsHeartbeatDisableConfirm': 'Fravælg',
     'settings.analyticsHeartbeatKeepEnabled': 'Fortsæt med at sende',
     'settings.debugLogging': 'Debug logning',
@@ -1529,7 +1529,7 @@ export const daOverrides: Record<string, string> = {
     'settings.clearLog': 'Ryd log',
     'settings.shareLog': 'Del log',
     'settings.saveLog': 'Gem log',
-    'settings.logMissing': 'Logfilen er ikke fundet endnu. Aktiver logning og reproducer problemet først.',
+    'settings.logMissing': 'Ingen logfil endnu. Slå logning til, og fremkald problemet igen.',
     'settings.logCleared': 'Logfilen er ryddet.',
     'settings.logClearFailed': 'Logfilen kunne ikke ryddes.',
     'settings.shareUnavailable': 'Deling er ikke tilgængelig på denne enhed.',
@@ -2462,7 +2462,7 @@ export const daOverrides: Record<string, string> = {
         'Vælg, hvordan Mindwtr skal synkronisere dine data. Dropbox kræver kun ét klik i understøttede versioner; Filsynkronisering bruger lokale synkroniseringsmapper; WebDAV og Selvhostet understøtter brugerdefineret lagerplads.',
     'settings.attachmentsCleanup': 'Oprydning af bilag',
     'settings.attachmentsCleanupDesc':
-        'Fjern slettede eller forældreløse vedhæftede filer fra din enhed, og synkroniser lager.',
+        'Sletter ubrugte vedhæftede filer fra denne enhed og dit synkroniseringslager.',
     'settings.attachmentsCleanupLastRun': 'Sidste oprydning',
     'settings.attachmentsCleanupNever': 'Aldrig',
     'settings.attachmentsCleanupRun': 'Kør oprydning',
@@ -2544,12 +2544,12 @@ export const daOverrides: Record<string, string> = {
     'settings.recoverySnapshotsEmpty': 'Ingen snapshots endnu.',
     'settings.recoverySnapshotsRestore': 'Gendan',
     'settings.recoverySnapshotsRestoreNamed': 'Gendan snapshot {{snapshotName}}',
-    'settings.recoverySnapshotsConfirm': 'Gendan snapshot {snapshot}? Dette vil erstatte nuværende lokale data.',
+    'settings.recoverySnapshotsConfirm': 'Vil du gendanne {snapshot}? Det erstatter alle lokale data.',
     'settings.recoverySnapshotsConfirmTitle': 'Vil du gendanne øjebliksbillede?',
     'settings.undoImport': 'Fortryd',
     'settings.undoImportConfirmTitle': 'Vil du fortryde denne ændring?',
     'settings.undoImportConfirm':
-        'Vil du gendanne det øjebliksbillede, der blev taget lige før denne ændring ({{snapshotName}})? Alt, hvad du har ændret siden, bliver også rullet tilbage.',
+        'Vil du gendanne øjebliksbilledet fra før denne ændring ({{snapshotName}})? Du mister også alt, hvad du har ændret siden da.',
     'settings.recoverySnapshotsConfirmCancel': 'Annuller',
     'settings.developer': 'Udvikler',
     'settings.website': 'Udvikler hjemmeside',
@@ -2723,7 +2723,7 @@ export const daOverrides: Record<string, string> = {
         'Whisper-transskription kræver en dev-build eller produktionsbuild (ikke Expo Go).',
     'settings.backupMobile.backupDateLabel': 'Sikkerhedskopieringsdato: {{backupDate}}',
     'settings.backupMobile.backupRestoredWithSnapshot':
-        'Sikkerhedskopieringen blev gendannet. Gendannelsessnapshot gemt som {{snapshotName}}.',
+        'Sikkerhedskopi gendannet. Dine tidligere data er gemt som {{snapshotName}}.',
     'settings.backupMobile.backupPreviewCounts': 'Indeholder {{taskCount}} opgaver og {{projectCount}} projekter.',
     'settings.backupMobile.failedToExportBackup': 'Sikkerhedskopien kunne ikke eksporteres',
     'settings.backupMobile.fileLabel': 'Fil: {{fileName}}',
@@ -2733,9 +2733,9 @@ export const daOverrides: Record<string, string> = {
     'settings.backupMobile.importMindwtrCsvData': 'Vil du importere Mindwtr CSV data?',
     'settings.backupMobile.importTicktickData': 'Vil du importere TickTick-data?',
     'settings.backupMobile.importedTasksKeepOmnifocusNotesDatesTagsRecurrenceAndChecklist':
-        'Importerede opgaver opbevarer OmniFocus-noter, datoer, tags, gentagelser og tjeklister, når de understøttes.',
+        'Noter, datoer, tags, gentagelser og tjeklistepunkter fra OmniFocus bevares, når det understøttes.',
     'settings.backupMobile.importedTasksStayInInboxSoYouCanProcessThem':
-        'Importerede opgaver forbliver i indbakken, så du kan behandle dem i Mindwtr.',
+        'Importerede opgaver føjes til Indbakke, hvor du kan behandle dem.',
     'settings.backupMobile.importedTaskProjectCounts':
         'Importerede {{taskCount}} opgaver og {{projectCount}} projekt(er).',
     'settings.backupMobile.importedTodoistTasksIntoProjects':
@@ -2759,11 +2759,11 @@ export const daOverrides: Record<string, string> = {
     'settings.backupMobile.undoUnavailableTitle': 'Fortryd er muligvis ikke tilgængelig',
     'settings.backupMobile.undoUnavailableConfirm': 'Dette bibliotek kan være for stort til at fortryde denne ændring. Et gendannelsesbillede gemmes stadig først. Fortsæt?',
     'settings.backupMobile.undoUnavailableContinue': 'Fortsæt',
-    'settings.backupMobile.undoUnavailableResult': 'Fortryd er ikke tilgængelig for denne ændring: biblioteket er for stort.',
+    'settings.backupMobile.undoUnavailableResult': 'Du kan ikke fortryde denne ændring: Biblioteket er for stort.',
     'settings.backupMobile.restoreFailed': 'Gendannelse mislykkedes',
     'settings.backupMobile.restoreRecoverySnapshot': 'Vil du gendanne gendannelsesbillede?',
     'settings.backupMobile.restoreSnapshotReplaceLocalData':
-        'Gendan {{snapshotName}}? Dette vil erstatte nuværende lokale data.',
+        'Vil du gendanne {{snapshotName}}? Det erstatter alle lokale data.',
     'settings.backupMobile.theSelectedFileIsNotASupportedDgtGtdExport':
         'Den valgte fil er ikke en understøttet DGT GTD-eksport.',
     'settings.backupMobile.theSelectedFileIsNotASupportedOmnifocusExport':
@@ -2776,7 +2776,7 @@ export const daOverrides: Record<string, string> = {
         'Den valgte fil er ikke en understøttet Mindwtr CSV-fil.',
     'settings.backupMobile.thisFileIsNotAValidMindwtrBackup': 'Filen er ikke en gyldig Mindwtr-sikkerhedskopi.',
     'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot':
-        'Dette vil erstatte alle nuværende lokale data. Et øjebliksbillede af gendannelse gemmes først.',
+        'Dette erstatter alle data på denne enhed. Et gendannelsesøjebliksbillede gemmes først.',
     'settings.backupMobile.omnifocusAreasCreated': '{{areaCount}} område(r) blev oprettet fra OmniFocus-mapper.',
     'settings.backupMobile.dgtAreasWillBeCreated': '{{areaCount}} område(r) vil blive oprettet fra DGT-mapper.',
     'settings.backupMobile.mindwtrCsvAreasWillBeCreated': '{{areaCount}} område(r) oprettes fra kolonnen Område.',
@@ -2806,15 +2806,15 @@ export const daOverrides: Record<string, string> = {
         '{{subtaskCount}} underopgave(r) bliver tjeklistepunkter.',
     'settings.backupMobile.tasksStayedOutsideProjects': '{{taskCount}} opgave(r) forblev uden for projekter.',
     'settings.backupMobile.tasksWillStayOutsideProjects':
-        '{{taskCount}} opgaver vil forblive uden for projekter, så du kan behandle dem i Mindwtr.',
+        '{{taskCount}} opgave(r) forbliver uden for projekter.',
     'settings.appleRemindersImport.appleReminders': 'Apple-påmindelser',
     'settings.appleRemindersImport.autoImport': 'Importér automatisk',
-    'settings.appleRemindersImport.autoImportDescription': 'Hver gang Mindwtr åbnes, føjes nye ufærdige påmindelser fra denne liste til Indbakken.',
+    'settings.appleRemindersImport.autoImportDescription': 'Når Mindwtr åbnes, føjes nye ufuldstændige påmindelser fra denne liste til Indbakke.',
     'settings.appleRemindersImport.captureList': 'Registreringsliste',
     'settings.appleRemindersImport.chooseCaptureList': 'Vælg en påmindelsesliste',
     'settings.appleRemindersImport.deleteAfterImport': 'Slet importerede påmindelser',
     'settings.appleRemindersImport.deleteAfterImportDescription':
-        'Fjern påmindelser fra Apple-påmindelser, efter at Mindwtr føjer dem til indbakken. Gendannelsessnapshots kan ikke gendanne påmindelser, der er slettet fra Apple-påmindelser.',
+        'Fjerner hver påmindelse fra Apple Reminders efter import. Et gendannelsesøjebliksbillede kan ikke gendanne den der.',
     'settings.appleRemindersImport.deleteFailedCount':
         '{{taskCount}} importerede påmindelser kunne ikke slettes fra Apple Reminders.',
     'settings.appleRemindersImport.deletedCount': 'Slettede {{taskCount}} importerede påmindelser fra Apple Reminders.',
@@ -2824,7 +2824,7 @@ export const daOverrides: Record<string, string> = {
     'settings.appleRemindersImport.importIncompleteDeleteDescription':
         'Tilføjer nye ufuldstændige påmindelser til indbakken og fjerner derefter importerede påmindelser fra Apple-påmindelser.',
     'settings.appleRemindersImport.importIncompleteDescription':
-        'Tilføjer nye ufuldstændige påmindelser til indbakken. Påmindelser forbliver i Apple Reminders.',
+        'Føjer nye ufuldstændige påmindelser til Indbakke. De bliver også i Apple Reminders.',
     'settings.appleRemindersImport.noListsFound': 'Der blev ikke fundet nogen Apple-påmindelseslister på denne enhed.',
     'settings.appleRemindersImport.nothingNew': 'Intet nyt at importere',
     'settings.appleRemindersImport.permissionRequired':
@@ -2968,20 +2968,20 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.icloudTemporarilyUnavailable': 'iCloud midlertidigt utilgængelig',
     'settings.syncMobile.icloudUnavailable': 'iCloud ikke tilgængelig',
     'settings.syncMobile.importDgtGtdJsonOrZipExportsIntoMindwtrAreas':
-        'Importer DGT GTD JSON eller ZIP eksport til Mindwtr områder, projekter og opgaver.',
+        'Områder, projekter og opgaver fra en DGT GTD JSON- eller ZIP-eksport.',
     'settings.syncMobile.importFromDgtGtd': 'Import fra DGT GTD',
     'settings.syncMobile.importFromMindwtrCsv': 'Importer fra Mindwtr CSV',
     'settings.syncMobile.importFromOmnifocus': 'Importer fra OmniFocus',
     'settings.syncMobile.importFromTodoist': 'Importer fra Todoist',
     'settings.syncMobile.importFromTicktick': 'Importer fra TickTick',
     'settings.syncMobile.importMindwtrCsvFileIntoMindwtrAreasProjectsAndTasks':
-        'Importer en generisk Mindwtr CSV-fil til Mindwtr-områder, projekter, sektioner og opgaver.',
+        'Områder, projekter, sektioner og opgaver fra en Mindwtr CSV-fil.',
     'settings.syncMobile.importOmnifocusCsvJsonOrZipExportsIntoMindwtrProjects':
-        'Importer OmniFocus CSV, JSON eller ZIP-eksport til Mindwtr-projekter og indbakkeopgaver.',
+        'Projekter og indbakkeopgaver fra en OmniFocus CSV-, JSON- eller ZIP-eksport.',
     'settings.syncMobile.importTodoistCsvOrZipExportsIntoMindwtrProjects':
         'Importer Todoist CSV eller ZIP eksport til Mindwtr projekter.',
     'settings.syncMobile.importTicktickCsvOrZipBackupsIntoMindwtrAreas':
-        'Importer TickTick CSV eller ZIP sikkerhedskopier til Mindwtr områder, projekter og opgaver.',
+        'Områder, projekter og opgaver fra en TickTick CSV- eller ZIP-sikkerhedskopi.',
     'settings.syncMobile.insecureHttpEnabled': 'Usikker HTTP aktiveret',
     'settings.syncMobile.invalidRedirectUri': 'Ugyldig omdirigerings-URI',
     'settings.syncMobile.invalidSyncFile': 'Ugyldig synkroniseringsfil',
@@ -2997,7 +2997,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.openDropboxOauthSignInInBrowser': 'Åbn Dropbox OAuth-logon i browseren.',
     'settings.syncMobile.pendingRemoteDeletes': 'Afventer fjernsletninger',
     'settings.syncMobile.pleaseChooseAMindwtrBackupJsonFileInTheTarget':
-        'Vælg en Mindwtr-sikkerhedskopi i JSON-format i målmappen, og prøv derefter "Vælg mappe" igen.',
+        'Vælg en Mindwtr JSON-sikkerhedskopifil i målmappen, og tryk så på "Vælg Mappe" igen.',
     'settings.syncMobile.pleaseConnectDropboxFirst': 'Tilslut venligst Dropbox først.',
     'settings.syncMobile.pleaseEnterAValidSelfHostedUrlHttpHttps':
         'Indtast venligst en gyldig selv-hostet URL (http/https).',
@@ -3308,26 +3308,26 @@ export const daOverrides: Record<string, string> = {
     'settings.speechOfflineDownloadModel': 'Downloader model',
     'settings.speechOfflineInstalling': 'Installerer',
     'settings.backupDesc':
-        'Eksporter en fuld sikkerhedskopi, eller gendan eller flet lokale data fra en sikkerhedskopifil.',
-    'settings.importDataDesc': 'Importer Todoist, TickTick, DGT GTD, OmniFocus og Mindwtr CSV eksporter.',
+        'Gem en fuld sikkerhedskopi, eller gendan eller flet en fra en fil.',
+    'settings.importDataDesc': 'Hent opgaver ind fra andre apps eller en Mindwtr CSV-fil.',
     'settings.exportBackupDesc': 'Gem de aktuelle lokale data som en JSON-sikkerhedskopi.',
     'settings.exportCsv': 'Eksporter CSV',
     'settings.exportCsvDesc':
-        'Gem dine live-opgaver som en Mindwtr CSV-fil. Ved import tilføjes nye opgaver, og opgaver, der allerede findes, springes over.',
+        'Gemmer alle opgaver, også arkiverede, som en Mindwtr CSV-fil. En import springer opgaver over, du allerede har.',
     'settings.exportCsvSuccess': 'CSV eksporteret med succes!',
     'settings.exportCsvFailed': 'Kunne ikke eksportere CSV',
     'settings.exportTaskNotes': 'Eksporter som opgavenoter',
     'settings.exportTaskNotesDesc':
-        'Gem dine live-opgaver som Markdown-filer til Obsidians TaskNotes-plugin - én fil pr. opgave, pakket som en ZIP.',
+        'Gemmer dine opgaver som en ZIP med Markdown-filer til Obsidians TaskNotes-plugin.',
     'settings.exportTaskNotesSuccess': 'TaskNotes-filer blev eksporteret med succes!',
     'settings.exportTaskNotesFailed': 'Kunne ikke eksportere TaskNotes-filer',
     'settings.restoreBackup': 'Gendan sikkerhedskopi',
     'settings.restoreBackupDesc': 'Erstat lokale data med en Mindwtr-sikkerhedskopi i JSON-format.',
     'settings.mergeBackup': 'Flet sikkerhedskopi',
     'settings.mergeBackupDesc':
-        'Flet en Mindwtr-sikkerhedskopi i JSON-format med de lokale data, og behold den nyeste kopi af hvert element.',
+        'Føjer en Mindwtr-sikkerhedskopi til dine data. Den nyeste kopi af hvert element beholdes.',
     'settings.mergeBackupConfirm':
-        'Nyere elementer fra sikkerhedskopien flettes med dine nuværende data. Intet lokalt fjernes, og elementer, du har slettet her, forbliver slettet. Et gendannelsesøjebliksbillede gemmes først, når det er muligt.',
+        'Nyere elementer fra sikkerhedskopien flettes ind i dine data. Intet her fjernes, og elementer, du har slettet, forbliver slettet. Et gendannelsesøjebliksbillede gemmes først, når det er muligt.',
     'settings.mergeBackupAction': 'Flet sammen',
     'settings.mergeBackupSummary': '{{addedCount}} opgaver tilføjet, {{updatedCount}} opdateret.',
     'settings.mergeBackupFailed': 'Sammenfletning mislykkedes',
@@ -3335,18 +3335,18 @@ export const daOverrides: Record<string, string> = {
     'settings.importTodoistDesc': 'Importer Todoist CSV eller ZIP eksport til Mindwtr projekter.',
     'settings.importTickTick': 'Importer fra TickTick',
     'settings.importTickTickDesc':
-        'Importer TickTick CSV eller ZIP sikkerhedskopier til Mindwtr områder, projekter og opgaver.',
+        'Områder, projekter og opgaver fra en TickTick CSV- eller ZIP-sikkerhedskopi.',
     'settings.importDgt': 'Import fra DGT GTD',
-    'settings.importDgtDesc': 'Importer DGT GTD JSON eller ZIP eksporter til Mindwtr områder, projekter og opgaver.',
+    'settings.importDgtDesc': 'Områder, projekter og opgaver fra en DGT GTD JSON- eller ZIP-eksport.',
     'settings.importOmniFocus': 'Importer fra OmniFocus',
     'settings.importOmniFocusDesc':
-        'Importer OmniFocus CSV, JSON eller ZIP-eksport til Mindwtr-projekter og indbakkeopgaver.',
+        'Projekter og indbakkeopgaver fra en OmniFocus CSV-, JSON- eller ZIP-eksport.',
     'settings.importMindwtrCsv': 'Importer fra Mindwtr CSV',
     "settings.importMicrosoftTodo": "Importer fra Microsoft To Do",
     "settings.importMicrosoftTodoDesc": "Importer en CSV-fil med opgaver eksporteret fra klassisk Outlook til Windows.",
     "settings.importMicrosoftTodoConfirm": "Vil du importere opgaver fra Microsoft To Do?",
     'settings.importMindwtrCsvDesc':
-        'Importer en generisk Mindwtr CSV-fil til Mindwtr-områder, projekter, sektioner og opgaver.',
+        'Områder, projekter, sektioner og opgaver fra en Mindwtr CSV-fil.',
     'settings.syncBackendCloudkit': 'iCloud',
     'settings.networkProxyUrl': 'Proxy-URL',
     'settings.networkProxyUrlDesc': 'Valgfrit. Til synkronisering og anmodninger til eksterne kalendere.',
@@ -3361,7 +3361,7 @@ export const daOverrides: Record<string, string> = {
     'settings.attachmentsCleanupPendingDeletes': 'Afventer fjernsletninger',
     'settings.attachmentsCleanupPendingDeletesClear': 'Ryd afventende sletninger',
     'settings.attachmentsCleanupPendingDeletesConfirm':
-        'Ryd kun disse, hvis du ikke længere ønsker, at Mindwtr skal slette disse filer fra den gamle synkroniseringsbackend. Dette sletter ingen filer.',
+        'Mindwtr sletter så ikke længere disse filer fra den gamle synkroniseringsplacering. Rydning af listen sletter ingen filer.',
     'settings.attachmentsCleanupPendingDeletesConfirmAction': 'Fortsæt',
     'settings.attachmentsCleanupPendingDeletesConfirmTitle': 'Vil du rydde afventende sletninger af vedhæftede filer?',
     'settings.calendarChooseLocalFile': 'Vælg lokal .ics-fil',
@@ -3476,22 +3476,22 @@ export const daOverrides: Record<string, string> = {
         'Hvad det beskytter, hvilke servere der understøtter det, og hvordan adgangssætningen fungerer.',
     'settings.importSetupGuideTitle': 'Import opsætningsvejledning',
     'settings.importSetupGuideDesc':
-        'Vejledning til import fra Todoist, TickTick, DGT GTD, OmniFocus, Mindwtr CSV, Apple Reminders og sikkerhedskopier.',
+        'Til Todoist, TickTick, DGT GTD, OmniFocus, Apple Reminders, Mindwtr CSV og sikkerhedskopier.',
     'settings.backupDiagnostics.newerVersion':
-        'Denne sikkerhedskopi blev oprettet af en nyere Mindwtr version ({{version}}).',
+        'Denne sikkerhedskopi er fra en nyere Mindwtr-version ({{version}}).',
     'settings.backupDiagnostics.noActiveRecords':
         'Denne sikkerhedskopi indeholder ingen aktive opgaver eller projekter.',
     'settings.backupDiagnostics.olderVersion':
-        'Denne sikkerhedskopi blev oprettet af en ældre Mindwtr version ({{version}}).',
+        'Denne sikkerhedskopi er fra en ældre Mindwtr-version ({{version}}).',
     'settings.backupDiagnostics.tooLarge':
-        'Den valgte backupfil er for stor. Vælg en sikkerhedskopi, der ikke er større end {{maxSizeMb}} MB.',
+        'Denne sikkerhedskopifil er for stor. Grænsen er {{maxSizeMb}} MB.',
     'settings.backupDiagnostics.unknownSize':
-        'Mindwtr kunne ikke bekræfte den valgte backupfilstørrelse. Kopier det lokalt, og prøv igen.',
+        'Kunne ikke tjekke sikkerhedskopiens størrelse. Kopiér den til denne enhed, og prøv igen.',
     'settings.importDiagnostics.adjustedRecords':
-        '{{count}} importerede post(er) havde brug for en justering. Gennemgå de importerede data.',
+        '{{count}} importerede post(er) blev justeret. Tjek de importerede data.',
     'settings.importDiagnostics.cannotRead': 'Mindwtr kunne ikke læse denne eksport sikkert.',
     'settings.importDiagnostics.limitExceeded':
-        'Denne eksport overskrider en sikker importgrænse. Vælg en mindre eksport.',
+        'Denne eksport er for stor til sikker import. Vælg en mindre.',
     'settings.importDiagnostics.missingColumn': 'Denne eksport mangler den påkrævede kolonne: {{column}}.',
     'settings.importDiagnostics.noImportableRecords': 'Der blev ikke fundet nogen importerbare poster i denne eksport.',
     'settings.importDiagnostics.renamedContainer': '"{{from}}" blev omdøbt til "{{to}}" for at undgå et dubletnavn.',
@@ -3500,7 +3500,7 @@ export const daOverrides: Record<string, string> = {
     'settings.importDiagnostics.invalidArchiveEntries':
         '{{count}} arkivfil(er) kunne ikke parses og blev sprunget over.',
     'settings.importDiagnostics.missingParent':
-        '{{count}}-post(er) havde ingen matchende overordnet og blev importeret på det nærmeste sikre niveau.',
+        '{{count}} post(er) manglede et overordnet element og blev flyttet til nærmeste sikre niveau.',
     'settings.importDiagnostics.skippedArchiveEntries':
         '{{count}} ikke-understøttet arkivpost/entries blev sprunget over.',
     'settings.importDiagnostics.skippedExistingRecords':
@@ -3510,10 +3510,10 @@ export const daOverrides: Record<string, string> = {
     'settings.importDiagnostics.csvArchiveLocation': "CSV-element {{entry}}, række {{row}}, kolonne {{column}}",
     'settings.importDiagnostics.csvLocations': "Placeringer (CSV-poster; overskrift = række 1): {{locations}}.",
     'settings.importDiagnostics.csvLocationsMore': "{{count}} flere placeringer vises ikke.",
-    'settings.importDiagnostics.unmappedDate': '{{count}} datoværdi(er) kunne ikke tilknyttes og blev udeladt.',
+    'settings.importDiagnostics.unmappedDate': '{{count}} dato(er) kunne ikke læses og blev udeladt.',
     'settings.importDiagnostics.unmappedStatus':
-        '{{count}} statusværdi(er) kunne ikke kortlægges og bruges som en sikker standard.',
-    "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr kunne ikke læse tekstkodningen. Gem filen som CSV med UTF-8-kodning, og prøv igen.",
+        '{{count}} ukendte statusværdi(er) blev erstattet med en sikker standard.',
+    "settings.importDiagnostics.unsupportedTextEncoding": "Mindwtr kunne ikke læse denne fil. Gem den som UTF-8 CSV, og prøv igen.",
     'settings.importDiagnostics.unsupportedRecurrence':
         '{{count}} ikke-understøttede gentagelsesregler blev holdt som noter.',
     'settings.syncRemoteBusy':

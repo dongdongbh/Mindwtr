@@ -56,6 +56,13 @@
     "observations": [
      "encryption: a peer turned it off, mid-transition: the plaintext card description no longer assumes another device turned encryption off, because a newly selected plaintext location reaches the same card. The native contract also offers \"Encrypt this sync location\" before \"Turn off encryption\"; that action is native-only and is not part of this frozen observation."
     ]
+   },
+   {
+    "base": "367d9ed9f",
+    "command": "Edited by script: the old texts were replaced by the new ones, and the React Native and core replays pass, with shorter texts for data, backup and import",
+    "observations": [
+     "file: picker errors"
+    ]
    }
   ]
  },
@@ -12677,7 +12684,7 @@
     "toasts": [
      [
       "Invalid sync file",
-      "Please choose a Mindwtr backup JSON file in the target folder, then try \"Select Folder\" again.",
+      "Choose a Mindwtr backup JSON file in the target folder, then tap \"Select Folder\" again.",
       "warning",
       5200
      ]
