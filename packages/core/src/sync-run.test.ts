@@ -5588,6 +5588,20 @@ describe('local-only upload fast path', () => {
         expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')).toMatchObject({ rev: staysShort ? 6 : 5 });
     });
 
+    it('reads the server once, not twice, for an edit made before the app started', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-one-read');
+        bundle.policy.enableReadCheckSkip = true;
+        bundle.io.acquireRemoteMutationFence = vi.fn(async () => createFenceLease());
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, editTask('Captured from a widget', 5));
+
+        expect((await bundle.run()).success).toBe(true);
+
+        expect(refusals(bundle)).toHaveLength(1);
+        expect(bundle.io.readRemote).toHaveBeenCalledTimes(1);
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe('Captured from a widget');
+    });
+
     it('writes the same remote bytes a full cycle would have written', async () => {
         const fast = createHarness({
             local: messyLocal('Local task'),

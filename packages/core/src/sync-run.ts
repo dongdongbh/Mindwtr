@@ -144,6 +144,7 @@ type SharedSyncRunState = {
 
 
     localOnlyUploadFingerprint: string | null;
+    libraryMustReadServer: boolean;
     lastRemoteWriteFingerprint: string | null;
     lastRemoteWriteMergedServerData: boolean;
     remoteHasUnreadChanges: boolean;
@@ -675,6 +676,7 @@ class SharedSyncRunMachine {
         readCheckRemoteData: undefined,
         conditionalRemoteCandidate: null,
         localOnlyUploadFingerprint: null,
+        libraryMustReadServer: false,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
         remoteHasUnreadChanges: false,
@@ -779,7 +781,7 @@ class SharedSyncRunMachine {
                 localOnlyUpload = await this.tryArmLocalOnlyUploadFastPath();
             }
         }
-        if (!mustReachMerge && !skipResult && !localOnlyUpload && this.policy.enableReadCheckSkip) {
+        if (!mustReachMerge && !skipResult && !localOnlyUpload && !this.state.libraryMustReadServer && this.policy.enableReadCheckSkip) {
             skipResult = await this.trySkipUnchangedReadSync();
         }
         let result = skipResult;
@@ -1611,6 +1613,7 @@ class SharedSyncRunMachine {
             ? await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer)
             : 'not-checked-since-start';
         if (!reason) return false;
+        this.state.libraryMustReadServer = true;
         this.notifier.logInfo('Sync reads the server before it uploads', {
             releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
             backend: this.backend,
