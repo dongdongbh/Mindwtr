@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as logger from './logger';
 import fixtures from './saved-journals-v1.4.0-rules.fixtures.json';
-import { openSqliteHost } from './screen-parity.replay';
+import { openSqliteHost, value } from './screen-parity.replay';
 import { flushPendingSave, resetForTests } from './store';
-import type { AppData } from './types';
+import type { AppData, TaskEditorFieldId } from './types';
 
 type Json = Record<string, unknown>;
 type Reply = { ok: boolean; error?: unknown };
@@ -11,7 +11,10 @@ type Step = { validate: string; commit: string; prepared: Json & { request: Json
 type Journal = { name: string; library: AppData; steps: Step[]; after: { tasks: Json[] } };
 type Sqlite = Awaited<ReturnType<typeof openSqliteHost>>;
 
+type LayoutEdit = { type: 'taskEditorOrder' | 'taskEditorFieldSection'; field: TaskEditorFieldId; value: string | string[] };
+
 const journals = fixtures.journals as unknown as Journal[];
+const layoutJournals = journals.filter(({ steps }) => steps[0].validate === 'validatePreparedGtdWorkflow');
 const AFTER_THE_UPDATE = '2026-12-07T21:30:00.000Z';
 const TASK_COLUMNS = 'id, status, dueDate, isFocusedToday, focusOrder, viewSectionIds, recurrence, deletedAt';
 const copy = <T,>(entry: T): T => JSON.parse(JSON.stringify(entry)) as T;
@@ -51,6 +54,46 @@ describe('a save journal that v1.4.0 planned with a rule that has changed', () =
             await flushPendingSave();
             expect(await savedTasks(sqlite)).toEqual(journal.after.tasks);
             expect(acceptedLines(info.mock.calls)).toBeGreaterThan(0);
+        } finally { await sqlite.close(); }
+    });
+
+    it.each(layoutJournals)('leaves a normal task editor and is no longer offered: $name', async (journal) => {
+        const sqlite = await openLibrary(journal);
+        try {
+            const [step] = journal.steps;
+            const { edit } = step.prepared.request as { edit: LayoutEdit };
+            const host = sqlite.host;
+            const fresh = async () => value(await host.getGtdTaskEditorFieldOptions({}));
+            const requestFromToday = async (requestId: string) => host.prepareGtdWorkflow(
+                { requestId, edit, expected: (await fresh()).expected } as Parameters<typeof host.prepareGtdWorkflow>[0]);
+            const refused = { ok: false, error: { code: 'INVALID_INPUT' } };
+            expect(await requestFromToday('00000000-0000-4000-8000-000000000901')).toMatchObject(refused);
+
+            expect(await call(sqlite, step.commit, envelopeOf(step))).toMatchObject({ ok: true });
+            await flushPendingSave();
+            const { layout } = value(host.getTaskEditorModel({ id: 'call', mainFields: true }));
+            const shown = layout.sections.flatMap(({ fields }) => fields);
+            const section = layout.sections.find(({ fields }) => fields.includes(edit.field))?.id;
+            expect(layout.showStatusField).toBe(true);
+            expect(layout.mainFields).toEqual(expect.arrayContaining(['status', 'description']));
+            expect([...shown].sort()).toEqual([...new Set(shown)].sort());
+            expect(shown).toEqual(expect.arrayContaining(['status', 'project', 'area', 'description', 'dueDate']));
+            expect(section).toBe(edit.type === 'taskEditorFieldSection' ? edit.value : 'basic');
+            const { taskEditor } = await fresh();
+            expect(taskEditor.headerFields?.map(({ id, visible }) => [id, visible])).toEqual([['status', true], ['project', true], ['area', true]]);
+            expect(taskEditor.groups.flatMap(({ fields }) => fields.map(({ id }) => id as string))).not.toContain('status');
+        } finally { await sqlite.close(); }
+    });
+
+    it.each(layoutJournals)('is still refused when no version offered that move: $name', async (journal) => {
+        const sqlite = await openLibrary(journal);
+        try {
+            const [step] = journal.steps;
+            const { edit } = step.prepared.request as { edit: LayoutEdit };
+            const otherValue = edit.type === 'taskEditorFieldSection' ? 'basic' : [...edit.value as string[]].reverse();
+            const envelope = JSON.parse(JSON.stringify(envelopeOf(step)).replaceAll(JSON.stringify(edit.value), JSON.stringify(otherValue)));
+            expect(envelope.request.edit.value).toEqual(otherValue);
+            expect(await call(sqlite, step.validate, envelope)).toMatchObject({ ok: false });
         } finally { await sqlite.close(); }
     });
 
