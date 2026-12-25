@@ -2943,14 +2943,22 @@ private struct PersianCalendar: ViewModifier {
     @Environment(\.timeZone) private var timeZone
     let firstWeekday: Int?
 
+    private var latinDigitLocale: Locale {
+        var components = Locale.Components(locale: locale)
+        components.numberingSystem = Locale.NumberingSystem("latn")
+        return Locale(components: components)
+    }
+
     func body(content: Content) -> some View {
-        content.transformEnvironment(\.calendar) { calendar in
-            guard let firstWeekday else { return }
-            calendar = Calendar(identifier: .persian)
-            calendar.locale = locale
-            calendar.timeZone = timeZone
-            calendar.firstWeekday = firstWeekday
-        }
+        content
+            .transformEnvironment(\.calendar) { calendar in
+                guard let firstWeekday else { return }
+                calendar = Calendar(identifier: .persian)
+                calendar.locale = latinDigitLocale
+                calendar.timeZone = timeZone
+                calendar.firstWeekday = firstWeekday
+            }
+            .transformEnvironment(\.locale) { if firstWeekday != nil { $0 = latinDigitLocale } }
     }
 }
 
