@@ -105,6 +105,9 @@ fun FocusRowMenuDialog(model: InboxViewModel, open: FocusRowMenu, close: (FocusR
             val context = LocalContext.current
             val dark = LocalTheme.current.isDark
             val custom = open.menu.getJSONObject("custom")
+            AppClock.jalali?.let { names ->
+                return JalaliDayPicker(names, null, pickerDays(custom.getString("min"), custom.menuText("max")), { close(null) }) { day -> model.pickFocusDefer(open, day) }
+            }
             val place = LocalDialogPlace.current
             DisposableEffect(open, dark, place) {
                 val dialog = appDatePickerDialog(context, dark)
