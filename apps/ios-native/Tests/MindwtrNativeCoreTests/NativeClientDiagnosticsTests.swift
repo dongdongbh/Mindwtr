@@ -182,6 +182,23 @@ final class NativeClientDiagnosticsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
     }
 
+    func testATapOnALinkToAnotherAppIsWrittenToTheSavedDiagnostics() async throws {
+        let core = try await preparedHost(), before = try rows()
+        let apps = ["upnote": "UpNote", "obsidian": "Obsidian", "message": "Apple Mail", "x-devonthink-item": "DEVONthink"]
+        for scheme in apps.keys.sorted() {
+            let reply = try await core.call("logLinkHandoff", argumentsJSON: json(["failed", "markdown", scheme]))
+            XCTAssertEqual(reply, "{}")
+        }
+        let saved = try await lines(core)
+        for (scheme, app) in apps {
+            XCTAssertTrue(saved.contains { line in
+                line["message"] as? String == "Native \(app) handoff failed"
+                    && (line["context"] as? [String: String])?["scheme"] == scheme
+            }, scheme)
+        }
+        XCTAssertEqual(try rows(), before)
+    }
+
     func testActualJSCAdmitsOnlyApprovedClientMarkersIntoSavedDiagnosticsWithoutDomainWrites() async throws {
         let core = try await preparedHost(), before = try rows()
         for (message, context) in approved {

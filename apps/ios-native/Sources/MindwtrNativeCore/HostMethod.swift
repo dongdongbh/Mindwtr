@@ -21,7 +21,7 @@ struct HostMethod: Equatable {
 
     static let registry: [String: HostMethod] = [
         "pomodoroPanelReadHost": .readText.owned(by: .pomodoro), "pomodoroAlarmReadHost": .readNone.owned(by: .pomodoro), "pomodoroSessionReadHost": .readNone.owned(by: .pomodoro), "pomodoroTransitionWrite": .writeText.owned(by: .pomodoro), "pomodoroTransitionRetryOutcome": .readText.owned(by: .pomodoro), "pomodoroTasks": .readText,
-        "logLine": .readPair,
+        "logLine": .readPair, "logLinkHandoff": .read(.string, .string, .string),
         "dataSetting": .writeText, "gettingStarted": .writeText,
         "beginStartupPrompts": .readText, "startupPromptAction": .readText, "supportPromptShown": .writeText, "attemptAboutStoreReview": .readText, "sendAboutHeartbeat": .readNone, "syncAboutAnalyticsOptOut": .readNone,
         "archiveRetentionOptions": .readNone, "archiveRetentionReview": .readText,

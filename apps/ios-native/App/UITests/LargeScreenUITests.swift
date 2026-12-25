@@ -1105,6 +1105,7 @@ extension FoundationUITests {
         largeShot("row-item-refused")
         XCTAssertEqual(input.value as? String, "Passport")
         XCTAssertEqual(title.value as? String, "Large task 1 kept")
+        if !title.isHittable { app.scrollViews["task-editor-scroll"].swipeDown() }
         title.tap()
         Thread.sleep(forTimeInterval: 3)
         XCTAssertTrue(app.keyboards.firstMatch.exists, "No new save attempt closes the keyboard")
