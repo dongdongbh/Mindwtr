@@ -2034,9 +2034,9 @@ const scenarioInstallJournal = async () => {
     const at = new Date().toISOString();
     const attachments = [
         { id: ids.replaced, kind: 'file', title: 'kept.txt', uri: `file:///data/user/0/${PKG}/files/attachments/${ids.replaced}.txt`, mimeType: 'text/plain',
-            size: original.length, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original), createdAt: at, updatedAt: at },
+            size: original.length, createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original) },
         { id: ids.downloading, kind: 'file', title: 'pending.txt', uri: '', mimeType: 'text/plain', size: download.length,
-            cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download), createdAt: at, updatedAt: at },
+            createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download) },
     ];
     const db = pullDatabase('20-attach');
     execFileSync('bun', ['-e', `
