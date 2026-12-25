@@ -1879,7 +1879,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiModel': 'Model',
     'settings.aiBaseUrl': 'Brugerdefineret OpenAI-kompatibel base URL',
     'settings.aiBaseUrlHint':
-        "Adressen på din server, f.eks. llama.cpp, Ollama, LM Studio, OpenRouter, GLM eller vLLM.",
+        "Adressen på din OpenAI-kompatible server, f.eks. Ollama, LM Studio eller vLLM.",
     'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
     'settings.aiExtraBodyParams': 'Ekstra anmodningsparametre',
     'settings.aiExtraBodyParamsDesc': 'Valgfrit JSON-objekt flettet ind i OpenAI-kompatible anmodninger.',

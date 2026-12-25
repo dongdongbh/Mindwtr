@@ -1823,7 +1823,7 @@ export const faOverrides: Record<string, string> = {
         'settings.aiProvider': 'ارائه‌دهنده',
         'settings.aiModel': 'مدل',
         'settings.aiBaseUrl': 'آدرس پایه سفارشی سازگار با OpenAI',
-        'settings.aiBaseUrlHint': 'نشانی سرور شما، مانند llama.cpp، Ollama، LM Studio، OpenRouter، GLM یا vLLM.',
+        'settings.aiBaseUrlHint': 'نشانی سرور سازگار با OpenAI شما، مانند Ollama، LM Studio یا vLLM.',
         'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
         'settings.aiExtraBodyParams': 'پارامترهای اضافه درخواست',
         'settings.aiExtraBodyParamsDesc': 'یک شیء JSON اختیاری که در درخواست‌های سازگار با OpenAI ادغام می‌شود.',

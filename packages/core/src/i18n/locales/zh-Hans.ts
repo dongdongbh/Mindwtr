@@ -1782,7 +1782,7 @@ export const zhHans: Record<string, string> = {
         'settings.aiProvider': '服务商',
         'settings.aiModel': '模型',
         'settings.aiBaseUrl': '自定义 OpenAI 兼容基础 URL',
-        'settings.aiBaseUrlHint': '你的服务器地址，如 llama.cpp、Ollama、LM Studio、OpenRouter、GLM 或 vLLM。',
+        'settings.aiBaseUrlHint': '你的 OpenAI 兼容服务器地址，如 Ollama、LM Studio 或 vLLM。',
         'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
         'settings.aiExtraBodyParams': '额外请求参数',
         'settings.aiExtraBodyParamsDesc': '可选 JSON 对象，会合并到 OpenAI 兼容请求中。',

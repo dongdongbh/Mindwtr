@@ -1480,7 +1480,7 @@ export const csOverrides: Record<string, string> = {
         'settings.aiEnable': 'Zapnout AI asistenta',
         'settings.aiProvider': 'Poskytovatel',
         'settings.aiBaseUrl': 'Vlastní základní URL kompatibilní s OpenAI',
-        'settings.aiBaseUrlHint': 'Adresa vašeho serveru, například llama.cpp, Ollama, LM Studio, OpenRouter, GLM nebo vLLM.',
+        'settings.aiBaseUrlHint': 'Adresa vašeho serveru kompatibilního s OpenAI, například Ollama, LM Studio nebo vLLM.',
         'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
         'settings.aiExtraBodyParams': 'Další parametry požadavku',
         'settings.aiExtraBodyParamsDesc': 'Volitelný JSON objekt slučovaný do OpenAI-kompatibilních požadavků.',

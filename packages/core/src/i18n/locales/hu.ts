@@ -1793,7 +1793,7 @@ export const huOverrides: Record<string, string> = {
     'settings.aiProvider': 'Szolgáltató',
     'settings.aiModel': 'Modell',
     'settings.aiBaseUrl': 'Egyéni, OpenAI-kompatibilis alap URL',
-    'settings.aiBaseUrlHint': 'A szervere címe, például llama.cpp, Ollama, LM Studio, OpenRouter, GLM vagy vLLM.',
+    'settings.aiBaseUrlHint': 'Az OpenAI-kompatibilis szervere címe, például Ollama, LM Studio vagy vLLM.',
     'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
     'settings.aiExtraBodyParams': 'További kérésparaméterek',
     'settings.aiExtraBodyParamsDesc': 'Opcionális JSON objektum, amely beolvasztásra kerül az OpenAI-kompatibilis kérésekbe.',

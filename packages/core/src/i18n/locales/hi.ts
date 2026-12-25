@@ -1193,7 +1193,7 @@ export const hiOverrides: Record<string, string> = {
         'settings.aiProvider': 'प्रदाता',
         'settings.aiModel': 'मॉडल',
         'settings.aiBaseUrl': 'कस्टम OpenAI-संगत आधार URL',
-        'settings.aiBaseUrlHint': 'आपके सर्वर का पता, जैसे llama.cpp, Ollama, LM Studio, OpenRouter, GLM या vLLM।',
+        'settings.aiBaseUrlHint': 'आपके OpenAI-संगत सर्वर का पता, जैसे Ollama, LM Studio या vLLM।',
         'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
         'settings.aiExtraBodyParams': 'अतिरिक्त अनुरोध पैरामीटर',
         'settings.aiExtraBodyParamsDesc': 'OpenAI-संगत अनुरोधों में मिलाया जाने वाला वैकल्पिक JSON ऑब्जेक्ट।',
