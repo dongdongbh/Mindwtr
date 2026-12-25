@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
@@ -2894,6 +2894,24 @@ describe('desktop sync-service runtime', () => {
                     expect((await sync()).fullReads).toBe(0);
                 }
                 expect(revisions(cloud.MindwtrTask)).toEqual({ a: 15, b: 5 });
+            });
+
+            it('reads everything once because of a purge, and once more after its own delete', async () => {
+                const deletedAt = '2026-04-04T00:00:00.000Z';
+                const [task] = libraryAt(5).tasks;
+                const purged = { ...task, id: 'x', rev: 4, updatedAt: deletedAt, deletedAt, purgedAt: deletedAt };
+                vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-04-10T00:00:00.000Z') });
+                onTestFinished(() => { vi.useRealTimers(); });
+                const { state, cloud, sync } = await openMac({ ...libraryAt(5), tasks: [task, purged] });
+                expect(revisions(cloud.MindwtrTask)).toHaveProperty('x');
+                vi.setSystemTime(new Date('2026-08-01T00:00:00.000Z'));
+                replaceDatabase(state, { ...state.local, tasks: state.local.tasks.filter((row) => row.id !== 'x') });
+
+                const reads: number[] = [];
+                for (let count = 0; count < 4; count += 1) reads.push((await sync()).fullReads);
+
+                expect(reads).toEqual([1, 0, 1, 0]);
+                expect(revisions(cloud.MindwtrTask)).toEqual({ a: 5 });
             });
         });
 
