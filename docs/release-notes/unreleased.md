@@ -317,3 +317,4 @@ Changes collected since the latest stable release.
 - Desktop, iOS and Android: the texts in Settings are shorter and easier to understand in every language. The hint for dates in quick add only shows words that work in your language.
 - All apps: the notice before you turn on the AI assistant now lists everything that Mindwtr sends to the AI service, including other tasks and projects.
 - All apps: shorter, plainer helper texts on empty pages and in the reviews.
+- All apps, in German: the button that closes a date picker or ends a selection now says "Fertig". Before, it said "Erledigt", which looked like it marks the task as done.

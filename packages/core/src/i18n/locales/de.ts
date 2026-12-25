@@ -1439,7 +1439,7 @@ export const deOverrides: Record<string, string> = {
         'common.back': 'Zurück',
         'common.close': 'Schließen',
         'common.play': 'Abspielen',
-        'common.done': 'Erledigt',
+        'common.done': 'Fertig',
         'common.hideKeyboard': 'Tastatur ausblenden',
         'common.showCompleted': 'Erledigte anzeigen',
         'common.hideCompleted': 'Erledigte ausblenden',
@@ -1458,7 +1458,7 @@ export const deOverrides: Record<string, string> = {
 
 
         'bulk.select': 'Auswählen',
-        'bulk.exitSelect': 'Erledigt',
+        'bulk.exitSelect': 'Fertig',
         'bulk.selected': 'ausgewählt',
         'bulk.moveTo': 'Verschieben nach',
         'bulk.addTag': 'Schlagwort hinzufügen',

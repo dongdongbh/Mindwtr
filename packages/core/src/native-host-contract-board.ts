@@ -382,7 +382,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
                     right: { label: cardText.delete, actions: BOARD_CARD_SWIPES.right.actions },
                 },
                 errorTitle: cardText.errorTitle,
-                complete: { label: resolveI18nText(t, 'common.done') },
+                complete: { label: resolveI18nText(t, 'status.done') },
                 moveTo: { label: t('task.moveTo'), destinations: columns
                     .filter(column => ['inbox', 'next', 'waiting', 'someday'].includes(column.status))
                     .map(column => ({ status: column.status as NativeBoardMoveStatus, label: column.label })) },
