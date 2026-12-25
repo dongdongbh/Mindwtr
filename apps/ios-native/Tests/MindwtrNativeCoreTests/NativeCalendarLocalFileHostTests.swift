@@ -179,6 +179,26 @@ final class NativeCalendarLocalFileHostTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: owned), original); try privacy(library)
     }
 
+    func testLocalCalendarFileStillLoadsAfterEachMoveOfTheAppFolder() async throws {
+        for production in [true, false] {
+            let applications = "Application-\(production)/Application/"
+            var library = try library(applications + UUID().uuidString + (production ? "" : "/Library/NativeUITests/" + UUID().uuidString), rnCandidate: production)
+            let core = host(library); _ = try await core.start(); let input = try await request(core)
+            let added = try await core.addLocalCalendarSubscription(selectedURL: source(library), requestJSON: input); try result(added.resultJSON)
+            await core.close(); let saved = try json(settings(library))
+            for _ in 0..<2 {
+                let layout = production ? AppFolderLayout.production : .library
+                library = Library(root: try layout.move(library.root), rnCandidate: production)
+                let cold = host(library); _ = try await cold.start()
+                _ = try await cold.calendarRead(requestJSON: "{\"op\":\"openSettings\"}"); try await toast(cold, tone: "success")
+                let formatter = ISO8601DateFormatter(), start = Date().addingTimeInterval(-86_400), end = Date().addingTimeInterval(86_400)
+                let feed = try await cold.calendarRead(requestJSON: json(["op": "feed", "slot": "calendar", "start": formatter.string(from: start), "end": formatter.string(from: end), "refresh": true]))
+                XCTAssertTrue(feed.contains("PRIVATE_LOCAL_EVENT"), "production \(production)"); await cold.close()
+                XCTAssertEqual(try json(settings(library)), saved)
+            }
+        }
+    }
+
     func testCandidateDocumentsCalendarReadsAndRefusesReplacedBoundCacheAncestor() async throws {
         let library = try library("candidate-calendar", rnCandidate: true), io = CalendarFileHostIO()
         let core = host(library, io: io); _ = try await core.start()

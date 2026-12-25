@@ -586,8 +586,7 @@ final class NativeAttachmentFiles {
             .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard old.count == current.count else { throw NativeAttachmentFilesError.invalidRequest }
         if !zip(old, current).allSatisfy({ Self.equalName($0.0, $0.1) }) {
-            guard let container = Self.movedAppContainerIndex(old, current), container + 1 < current.count,
-                  Self.equalName(current[container + 1], "Library") else {
+            guard Self.movedAppContainerIndex(old, current) != nil else {
                 throw NativeAttachmentFilesError.invalidRequest
             }
         }
