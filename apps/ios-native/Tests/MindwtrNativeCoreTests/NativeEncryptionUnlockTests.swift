@@ -1413,7 +1413,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
             XCTAssertEqual(options.first { $0["selected"] as? Bool == true }?["option"] as? String, "webdav")
             XCTAssertTrue(model["off"] is NSNull, "Settings must keep the saved WebDAV target available for shared recovery")
             let card = try XCTUnwrap(model["encryption"] as? [String:Any]), cardRows = try XCTUnwrap(card["rows"] as? [[String:Any]])
-            XCTAssertTrue(cardRows.contains { $0["tone"] as? String == "danger" && ($0["text"] as? String)?.contains("Sync remains paused") == true },
+            XCTAssertTrue(cardRows.contains { $0["tone"] as? String == "danger" && ($0["text"] as? String)?.contains("sync stays paused") == true },
                 "Actual persisted incomplete state must stay visibly paused")
             XCTAssertEqual(try Data(contentsOf: manifest), originalManifest)
             #if os(macOS)
