@@ -105,6 +105,7 @@ const queueRecordingDeviceOperation = <T,>(operation: () => Promise<T>): Promise
 
 type QuickAddOpenDetail = {
     initialProps?: Partial<Task>;
+    statusIsProjectDefault?: boolean;
     initialValue?: string;
     captureMode?: 'text' | 'audio';
 };
@@ -188,6 +189,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
     const [selectedAreaId, setSelectedAreaId] = useState('');
     const [destinationOverride, setDestinationOverride] = useState<CaptureDestination>();
     const [initialProps, setInitialProps] = useState<Partial<Task> | null>(null);
+    const [statusIsProjectDefault, setStatusIsProjectDefault] = useState(false);
     const [focusNewTask, setFocusNewTask] = useState(false);
     const [forcedCaptureMode, setForcedCaptureMode] = useState<'text' | 'audio' | null>(null);
     const [captureMode, setCaptureMode] = useState<'text' | 'audio'>(
@@ -375,6 +377,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             setRecordingBusy(false);
             setIsRecording(false);
             setInitialProps(detail?.initialProps ?? null);
+            setStatusIsProjectDefault(detail?.statusIsProjectDefault === true);
             setSelectedAreaId(detail?.initialProps?.areaId ?? (detail?.initialProps?.projectId ? '' : defaultAreaId));
             setDestinationOverride(undefined);
             setAudioRecoveryPending(false);
@@ -825,7 +828,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             const prepared = await prepareCaptureTask({
                 parsed: { ...parsedInput, title: displayTitle }, rawInput: value, projects: current.projects,
                 areas: current.areas, sections: current.sections, initialProps: initialProps ?? undefined,
-                extraProps: { attachments }, selectedAreaId,
+                statusIsProjectDefault, extraProps: { attachments }, selectedAreaId,
                 destination: resolvedDestination.projectToCreate && isCaptureDestinationAvailable(admittedDestination, current)
                     ? undefined : admittedDestination,
             }, { addProject });
@@ -969,6 +972,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         notifyStandaloneTaskSaved,
         showToast,
         standaloneWindow,
+        statusIsProjectDefault,
         settings.ai,
         settings.gtd?.saveAudioAttachments,
         t,
@@ -1033,11 +1037,12 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             sections: useTaskStore.getState().sections,
             destination: destination.projectToCreate && destination.available ? undefined : destination.destination,
             initialProps: initialProps ?? undefined,
+            statusIsProjectDefault,
             extraProps: mergedAttachments ? { attachments: mergedAttachments } : undefined,
             selectedAreaId,
             starNewTask: focusNewTask && canFocusNewTask,
         };
-    }, [areas, canFocusNewTask, destinationOverride, focusNewTask, initialProps, projects, sections, selectedAreaId, t]);
+    }, [areas, canFocusNewTask, destinationOverride, focusNewTask, initialProps, projects, sections, selectedAreaId, statusIsProjectDefault, t]);
 
     const createTaskFromParsedQuickAdd = useCallback(async ({
         currentAreas,

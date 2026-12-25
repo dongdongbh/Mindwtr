@@ -29,7 +29,7 @@ import { Attachment,
     resolveTaskSortByForFeatures,
     sortTasksBy,
     splitCompletedTasks, tFallback, undoProjectDelete, updateProjectFromDraft, useTaskStore,
-    buildQuickAddParseOptions, executeCaptureTransaction, parseQuickAdd, } from '@mindwtr/core';
+    buildQuickAddParseOptions, executeCaptureTransaction, parseQuickAdd, resolveNewProjectTaskStatus, } from '@mindwtr/core';
 import { useDndMonitor } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -619,9 +619,10 @@ export function ProjectWorkspace({
             detail: {
                 initialProps: {
                     projectId: current.id,
-                    status: 'next',
+                    status: resolveNewProjectTaskStatus(useTaskStore.getState().settings),
                     ...(sectionId ? { sectionId } : {}),
                 },
+                statusIsProjectDefault: true,
             },
         }));
         return true;
@@ -1240,14 +1241,15 @@ export function ProjectWorkspace({
         const sectionId = getSectionIdFromContainer(containerId);
         const failMessage = tFallback(t, 'task.addFailed', 'Failed to add task');
         try {
-            const { addTask, addProject } = useTaskStore.getState();
+            const { addTask, addProject, settings: currentSettings } = useTaskStore.getState();
             const parsed = parseQuickAdd(text, projects, new Date(), areas, buildQuickAddParseOptions(settings, { tasks: allTasks }));
             const transaction = await executeCaptureTransaction(
                 {
                     parsed,
                     rawInput: text,
                     projects,
-                    initialProps: { projectId: current.id, status: 'next', ...(sectionId ? { sectionId } : {}) },
+                    initialProps: { projectId: current.id, status: resolveNewProjectTaskStatus(currentSettings), ...(sectionId ? { sectionId } : {}) },
+                    statusIsProjectDefault: true,
                 },
                 { addProject, addTask },
             );
