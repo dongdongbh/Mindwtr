@@ -240,7 +240,7 @@ private final class SandboxEngine: @unchecked Sendable {
     private func value(_ reply: String) throws -> String {
         guard let envelope = try NativeJSON.jsonObject(with: Data(reply.utf8)) as? [String: Any], let ok = boolean(envelope["ok"]) else { throw NativeSandboxRuntimeError.unavailable }
         if !ok {
-            guard Set(envelope.keys) == Set(["ok", "error"]), let error = envelope["error"] as? [String: Any], Set(error.keys) == Set(["code", "message"]),
+            guard Set(envelope.keys) == Set(["ok", "error"]), let error = envelope["error"] as? [String: Any], CoreErrorReply.hasExpectedKeys(error),
                   let code = error["code"] as? String, !code.isEmpty, code.utf16.count <= 64,
                   let message = error["message"] as? String, message.utf16.count <= 4096 else { throw NativeSandboxRuntimeError.unavailable }
             if code == "CANCELLED" { throw CancellationError() }
