@@ -30,7 +30,8 @@ function fixture(owned = true) {
         getCalendarSyncEntry: mock(async () => mapping), getAllCalendarSyncEntries: mock(async () => [mapping]),
         upsertCalendarSyncEntry: mock(async () => undefined), deleteCalendarSyncEntry: mock(async () => undefined),
     } as unknown as SqliteAdapter;
-    let currentAdapter = adapter;
+    let currentAdapter = adapter, run: object | null = {};
+    const earlierRunOperationReleased = mock(() => undefined);
     const values = new Map([[CALENDAR_PUSH_PENDING_KEY, 'legacy-android-marker'], ['other', 'ordinary']]);
     const storage = {
         getItem: mock(async (name: string) => values.get(name) ?? null),
@@ -63,9 +64,10 @@ function fixture(owned = true) {
     const requestPartialSync = mock((_taskIds: string[]) => undefined);
     const host = createIOSCalendarHost({ call, storage, adapter: () => currentAdapter,
         fetch: mock(async () => new Response('')) as typeof fetch, log: { info() {}, warn() {}, error() {} },
-        ...(owned ? { push: { call: pushCall, requestPartialSync } } : {}),
+        ...(owned ? { push: { call: pushCall, requestPartialSync, run: () => run, earlierRunOperationReleased } } : {}),
     });
-    return { host, adapter, mapping, storage, values, state, call, pushCall, requestPartialSync,
+    return { host, adapter, mapping, storage, values, state, call, pushCall, requestPartialSync, earlierRunOperationReleased,
+        setRun: (next: object | null) => { run = next; },
         replaceAdapter: () => { currentAdapter = {} as SqliteAdapter; } };
 }
 
@@ -268,6 +270,36 @@ describe('private iOS calendar push adapter', () => {
         await f.host.syncEntries!.upsert(expected);
         expect(f.pushCall.mock.calls.at(-1)).toEqual([{ op: 'ackMapping', operationId: OP1, entry: expected }]);
         await f.host.calendars.deleteEvent!('new-id', context);
+    });
+
+    it.each(['write', 'delete mapping'] as const)('drops a delivered operation of an earlier run only inside a later run, before %s', async (next) => {
+        const f = fixture(), context = { taskId: 'task-é', calendarId: 'calendar-é' };
+        const update = () => f.host.calendars.updateEvent!('event-é', details(), context);
+        await update();
+        await expect(update()).rejects.toThrow('pending operation');
+        f.setRun(null);
+        await expect(update()).rejects.toThrow('pending operation');
+        expect(f.earlierRunOperationReleased).not.toHaveBeenCalled();
+        f.setRun({});
+        await f.host.syncEntries!.getAll('ios');
+        if (next === 'write') {
+            await update();
+            await expect(update()).rejects.toThrow('pending operation');
+        } else {
+            await f.host.syncEntries!.delete('task-é', 'ios');
+            expect(f.pushCall.mock.calls.at(-1)).toEqual([{ op: 'deleteMapping', expected: row() }]);
+        }
+        expect(f.earlierRunOperationReleased).toHaveBeenCalledTimes(1);
+    });
+
+    it('refuses a second write in a later run while the first write still waits for the phone', async () => {
+        const f = fixture(), gate = deferred(), context = { taskId: 'task-é', calendarId: 'calendar-é' };
+        f.pushCall.mockImplementationOnce(async () => { await gate.promise; return { operationId: OP1, result: { kind: 'completed' } }; });
+        const first = f.host.calendars.updateEvent!('event-é', details(), context);
+        f.setRun({});
+        await expect(f.host.calendars.updateEvent!('event-é', details(), context)).rejects.toThrow('pending operation');
+        gate.release(); await first;
+        expect(f.earlierRunOperationReleased).not.toHaveBeenCalled();
     });
 
     it.each([

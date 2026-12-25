@@ -3080,6 +3080,11 @@ struct TaskCard: View {
             && checklistView.text("taskRevision").utf8.elementsEqual(row.text("taskRevision").utf8)
             && model.inlineChecklistEnabled(row, writing: true, surface: listSurface)
     }
+    private var checklistTicksSaving: Bool { model.inlineChecklistTicks[row.text("id")]?.isEmpty == false }
+    private var checklistAcceptsNextTick: Bool {
+        !readOnly && onSelection == nil && !checklistView.isEmpty && !checklistView.flag("readOnly")
+            && model.inlineChecklistNextTickAccepted(row, surface: listSurface)
+    }
     private var meta: CoreObject { row.object("meta") }
     private var swipeCandidate: Bool {
         !readOnly && onSelection == nil && !swipeInteractionDisabled && model.taskRowSwipeRowEligible(row, surface: listSurface)
@@ -3350,7 +3355,7 @@ struct TaskCard: View {
         .onChange(of: displayedContext + ":" + row.text("id")) { _ in resetInlineChecklist(); retireDefaultStatusMenu() }
         .onChange(of: InlineChecklistRevision(row: row)) { current in
             retireDefaultStatusMenu()
-            if checklistInputFocused { checklistRefocus = true } else { checklistView = [:] }
+            if checklistInputFocused { checklistRefocus = true }
             if checklistExpanded { loadInlineChecklist(displayed: current.row) }
         }
         .onChange(of: onSelection != nil) { selecting in
@@ -3506,16 +3511,13 @@ struct TaskCard: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(NativeChecklistHideDone.visible(checklistSection.objects("items"), hideDone: model.checklistHideDone).map { InlineChecklistEntry(value: $0) }) { item in
                 let entry = item.value
+                let completed = model.inlineChecklistTicks[row.text("id")]?.completed(entry.text("id")) ?? entry.flag("completed")
                 Button {
                     beforeAction?(); checklistInputFocused = false
-                    let displayed = row, view = checklistView
-                    model.withSettledRow(displayed) { settled in
-                        guard settled.text("taskRevision") == displayed.text("taskRevision") else { loadInlineChecklist(displayed: settled); return }
-                        Task { await model.submitInlineChecklist(displayed, view: view, itemID: entry.text("id"), completed: !entry.flag("completed")) }
-                    }
+                    model.queueInlineChecklistTick(entry.text("id"), completed: !completed, taskID: row.text("id"))
                 } label: {
                     HStack(alignment: .top, spacing: 8) {
-                        NativeMarkdownChecklistMarker(bullet: false, completed: entry.flag("completed"), palette: palette)
+                        NativeMarkdownChecklistMarker(bullet: false, completed: completed, palette: palette)
                             .frame(width: 44, height: 44)
                         Text(NativeMarkdownInline.attributedText(entry.objects("inline"), labels: checklistView.object("markdownLabels"), palette: palette))
                             .rnFont(14).fixedSize(horizontal: false, vertical: true)
@@ -3523,10 +3525,13 @@ struct TaskCard: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).disabled(!checklistWritable)
+                .buttonStyle(.plain)
+                .transformEnvironment(\.isEnabled) { enabled in
+                    enabled = checklistTicksSaving ? checklistAcceptsNextTick : enabled && checklistWritable
+                }
                 .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(model.label(entry.flag("completed") ? "status.done" : "status.active"))
-                .accessibilityAddTraits(entry.flag("completed") ? .isSelected : [])
+                .accessibilityValue(model.label(completed ? "status.done" : "status.active"))
+                .accessibilityAddTraits(completed ? .isSelected : [])
                 .accessibilityIdentifier("task-inline-checklist-toggle-" + row.text("id") + "-" + entry.text("id"))
             }
             if !checklistSection.objects("items").isEmpty {
@@ -3534,7 +3539,7 @@ struct TaskCard: View {
                                     done: meta.objects("parts").first { $0.text("kind") == "checklist" }?.number("completed") ?? 0,
                                     size: 11, identifier: "task-inline-checklist-hide-done-" + row.text("id"))
             }
-            if checklistReadTask != nil {
+            if checklistReadTask != nil && checklistView.isEmpty {
                 Text(model.label("common.loading")).rnFont(14).foregroundStyle(palette.secondary)
             }
             if let checklistError {
@@ -3601,6 +3606,7 @@ struct TaskCard: View {
                 let view = try await model.readInlineChecklist(displayed, context: context, previous: previous)
                 guard !Task.isCancelled, checklistReadID == readID, checklistExpanded, identity == checklistIdentity else { return }
                 checklistView = view
+                model.inlineChecklistShown(taskID: row.text("id"))
             } catch is CancellationError {} catch {
                 guard !Task.isCancelled, checklistReadID == readID, checklistExpanded, identity == checklistIdentity else { return }
                 checklistError = model.userMessage(error)
