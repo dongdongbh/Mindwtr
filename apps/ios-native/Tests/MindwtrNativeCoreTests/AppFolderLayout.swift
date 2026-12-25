@@ -53,7 +53,7 @@ enum AppFolderLayout {
         let stop = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0), path = root.path
         Thread.detachNewThread {
             while stop.wait(timeout: .now()) == .timedOut {
-                for name in FileManager.default.enumerator(atPath: path)?.compactMap({ $0 as? String }) ?? [] where !name.contains("Application Support") {
+                for name in FileManager.default.enumerator(atPath: path)?.compactMap({ $0 as? String }) ?? [] where !name.contains("Application Support") && !name.contains(".db") {
                     let file = Darwin.open(path + "/" + name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
                     guard file >= 0 else { continue }
                     var value = stat()
