@@ -816,7 +816,20 @@ struct NativeAttachmentDraftStore {
         default: return false
         }
     }
+    static func isRefusedReservation(_ operation: MixedOperation) -> Bool {
+        guard case .add(let add) = operation else { return false }
+        return add.phase == .intent && add.reason == .interruptedReservation
+    }
     private static func retained(_ previous: MixedRecord, in current: MixedRecord) throws {
+        if let refused = previous.operations.last, isRefusedReservation(refused),
+           current.operations.count == previous.operations.count - 1 {
+            try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
+                && equal(previous.session.taskID, current.session.taskID) && same(previous.session.checkpoint, current.session.checkpoint)
+                && previous.session.state == .active && current.session.state == .active && previous.discard == nil && current.discard == nil
+                && previous.checkpointAdvance == nil && current.checkpointAdvance == nil
+                && zip(previous.operations, current.operations).allSatisfy { sameMixedOperation($0.0, $0.1) })
+            return
+        }
         try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
             && equal(previous.session.taskID, current.session.taskID)
             && current.operations.count >= previous.operations.count && current.operations.count <= previous.operations.count + 1)

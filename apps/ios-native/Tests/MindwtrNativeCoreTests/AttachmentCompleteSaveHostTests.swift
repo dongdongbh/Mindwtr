@@ -321,6 +321,35 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
             await host.close()
         }
     }
+    func testDraftWithAFileThatWasRefusedBeforeAnyWriteKeepsItsTextAndEarlierFileAfterAnUpdate() async throws {
+        for (version, earlierFile) in [(3, false), (4, false), (3, true), (4, true)] {
+            let context = "\(version) \(earlierFile)", fixture = try isolate(); defer { root = fixture }
+            try installInApplicationFolder()
+            let host = try await seed(historyVersion: version), earlier = earlierFile ? try await add(host) : nil
+            await boundary(.afterReservation, host: host); await refused({ _ = try await self.add(host) })
+            guard case .add(let stuck) = try XCTUnwrap(record().operations.last) else { return XCTFail(context) }
+            XCTAssertEqual(stuck.reason, .interruptedReservation, context)
+            let marker = stuck.requestId.replacingOccurrences(of: "-", with: "")
+            for name in try FileManager.default.contentsOfDirectory(atPath: managed.path) where name.contains(marker) {
+                try FileManager.default.removeItem(at: managed.appendingPathComponent(name))
+            }
+            try? FileManager.default.removeItem(at: XCTUnwrap(URL(string: stuck.source.sourceURI)))
+            let typed = try latest(); await host.close(); try moveApplicationFolder()
+            let cold = core(); _ = try await cold.start(); _ = try await cold.readEditorDraft()
+            _ = try await cold.recoverAttachmentDraftV3(expectedSession: typed.sessionID)
+            XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-refused-file-dropped"), context)
+            XCTAssertEqual(try latest(), typed, context); XCTAssertEqual(try record().operations.count, earlierFile ? 1 : 0, context)
+            _ = try await save(cold); try released()
+            XCTAssertEqual(try task()["title"] as? String, title, context); XCTAssertEqual(try task()["description"] as? String, notes, context)
+            let saved = try XCTUnwrap(NativeJSON.jsonObject(with: Data(XCTUnwrap(task()["attachments"] as? String).utf8)) as? [[String: Any]])
+            XCTAssertEqual(saved.count, earlierFile ? 2 : 1, context)
+            if let earlier {
+                let leaf = try XCTUnwrap(URL(string: earlier.targetURI)).lastPathComponent
+                XCTAssertEqual(try Data(contentsOf: managed.appendingPathComponent(leaf)), Data("borrowed source bytes".utf8), context)
+            }
+            await cold.close()
+        }
+    }
     func testMovedDraftSavesItsFileAndTheReplacedFileIsCleaned() async throws {
         for (version, moves) in [(3, 1), (4, 1), (3, 2), (4, 2)] {
             let fixture = try isolate(); defer { root = fixture }
