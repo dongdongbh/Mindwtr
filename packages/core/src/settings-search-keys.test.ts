@@ -175,6 +175,11 @@ describe('settings search key roster', () => {
         expect(results.map((r) => r.key)).toEqual(['general']);
     });
 
+    it('finds the status of new project tasks on the GTD page', () => {
+        expect(matchSettingsSearchResults(english, 'new project tasks').map((r) => [r.pageId, r.key])).toEqual([['gtd', 'defaultProjectTaskStatus']]);
+        expect(getSettingsSearchPageEnglishText('gtd')).toContain('New project tasks start as');
+    });
+
     it('returns nothing for an empty query', () => {
         expect(matchSettingsSearchResults(english, '   ')).toEqual([]);
     });

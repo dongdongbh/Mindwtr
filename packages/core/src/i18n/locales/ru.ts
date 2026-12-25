@@ -2791,6 +2791,8 @@ export const ruOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "Даты начала по-прежнему определяют доступность. Если выключено, доступные задачи отображаются в Следующих действиях, если у них не наступил срок, они не просрочены и не добавлены в фокус вручную.",
     "settings.defaultProjectFlowMode": "Порядок выполнения проекта по умолчанию",
     "settings.defaultProjectFlowModeDesc": "Применяется только при создании новых проектов. Существующие проекты сохраняют текущий порядок выполнения.",
+    "settings.defaultProjectTaskStatus": "Начальный статус новых задач проекта",
+    "settings.defaultProjectTaskStatusDesc": "Применяется, когда вы добавляете задачу внутри проекта. Существующие задачи сохраняют свой статус.",
     "settings.projectFlowParallel": "Параллельно",
     "settings.projectFlowSequential": "Последовательно",
     "settings.featureTimeline": "Временная шкала",

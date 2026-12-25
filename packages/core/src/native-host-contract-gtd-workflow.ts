@@ -518,7 +518,7 @@ export function createGtdWorkflowMethods(deps: { readiness: () => NativeHostResu
         const gtd = data.settings.gtd;
         const display = { ...data.settings, gtd: { defaultScheduleTime: gtd?.defaultScheduleTime,
             focusTaskLimit: gtd?.focusTaskLimit, focusIncludeStartDates: gtd?.focusIncludeStartDates,
-            defaultProjectFlowMode: gtd?.defaultProjectFlowMode } };
+            defaultProjectFlowMode: gtd?.defaultProjectFlowMode, defaultProjectTaskStatus: gtd?.defaultProjectTaskStatus } };
         return buildGtdSettingsModel({ settings: display, areas: [],
             taskOpenMode: 'automatic', t: deps.t() }).hub;
     };

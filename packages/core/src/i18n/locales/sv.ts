@@ -1937,6 +1937,8 @@ export const svOverrides: Record<string, string> = {
         'settings.focusIncludeStartDatesDesc': 'Startdatum styr fortfarande när en uppgift blir tillgänglig. När detta är av visas tillgängliga uppgifter i Nästa åtgärder, utom om de förfaller idag, är försenade eller har lagts till i fokus manuellt.',
         'settings.defaultProjectFlowMode': 'Standardflöde för projekt',
         'settings.defaultProjectFlowModeDesc': 'Gäller endast när nya projekt skapas. Befintliga projekt behåller sitt nuvarande flöde.',
+        'settings.defaultProjectTaskStatus': 'Nya projektuppgifter börjar som',
+        'settings.defaultProjectTaskStatusDesc': 'Gäller när du lägger till en uppgift i ett projekt. Befintliga uppgifter behåller sin status.',
         'settings.projectFlowParallel': 'Parallellt',
         'settings.projectFlowSequential': 'Sekventiellt',
         'settings.timeEstimatePresets': 'Förinställningar för tidsuppskattning',

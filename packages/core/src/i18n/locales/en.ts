@@ -1963,6 +1963,8 @@ const labels = {
         'settings.focusIncludeStartDatesDesc': 'Start dates still control availability. When off, available tasks appear in Next Actions unless due, overdue, or manually focused.',
         'settings.defaultProjectFlowMode': 'Default project flow',
         'settings.defaultProjectFlowModeDesc': 'Applies only when creating new projects. Existing projects keep their current flow.',
+        'settings.defaultProjectTaskStatus': 'New project tasks start as',
+        'settings.defaultProjectTaskStatusDesc': 'Applies when you add a task inside a project. Existing tasks keep their status.',
         'settings.projectFlowParallel': 'Parallel',
         'settings.projectFlowSequential': 'Sequential',
         'settings.timeEstimatePresets': 'Time estimate presets',

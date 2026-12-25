@@ -29,6 +29,7 @@ export type CaptureAssemblyInput = {
     starNewTask?: boolean;
 
     suppressDetectedDate?: boolean;
+    statusIsProjectDefault?: boolean;
 };
 
 export type CaptureProjectToCreate = {
@@ -331,6 +332,10 @@ export function planCaptureTask(
     if (!statusChosen && props.status === 'inbox') {
         const { status: _defaultStatus, ...unchosen } = props;
         props = { ...props, status: resolveCaptureStatusForStart(unchosen, 'inbox') };
+    }
+    const leavesProject = !props.projectId && !assembly.projectToCreate;
+    if (input.statusIsProjectDefault && !statusChosen && props.status === 'someday' && (props.isFocusedToday || leavesProject)) {
+        props = { ...props, status: 'next' };
     }
 
 

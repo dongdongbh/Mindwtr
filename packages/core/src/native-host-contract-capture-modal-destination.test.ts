@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openScreenHost, requestId, value } from './screen-parity.replay';
 import { flushPendingSave, resetForTests, useTaskStore } from './store';
+import type { CaptureModalParams } from './capture-modal-model';
+import type { NativeCaptureModalDraft } from './native-host-contract-capture-modal';
 import type { Area, Project } from './types';
 
 const at = '2026-11-14T00:00:00.000Z';
@@ -47,6 +49,36 @@ describe('native capture screen destination', () => {
         const changed = value(host.editCaptureModal({ params, draft: opened.draft,
             edit: { type: 'selectDestination', destination: { kind: 'project', id: 'p-home' } } }));
         expect(changed.view.destination.value).toEqual({ kind: 'project', id: 'p-home' });
+    });
+
+    it('opens the capture screen inside a project with the status from the setting', async () => {
+        const host = await open();
+        const section = await useTaskStore.getState().addSection('p-home', 'Planning');
+        if (!section) throw new Error('Section missing');
+        const projectTask = { projectId: 'p-home', sectionId: section.id };
+        const save = async (text: string, change?: (draft: NativeCaptureModalDraft, params: CaptureModalParams) => NativeCaptureModalDraft) => {
+            const { params, draft } = value(host.openCaptureModal({ projectTask }));
+            const captureId = requestId();
+            const typed = { ...draft, text };
+            value(await host.submitCaptureModal({ params: params!, draft: change ? change(typed, params!) : typed, captureId }));
+            return useTaskStore.getState()._allTasks.find(task => task.id === captureId);
+        };
+        expect(await save('Buy brushes')).toMatchObject({ projectId: 'p-home', sectionId: section.id, status: 'next' });
+        await useTaskStore.getState().updateSettings({ gtd: { defaultProjectTaskStatus: 'someday' } });
+        expect(await save('Buy paint')).toMatchObject({ projectId: 'p-home', sectionId: section.id, status: 'someday' });
+        expect(await save('Buy tape /next')).toMatchObject({ status: 'next' });
+        expect(await save('Buy rollers /*')).toMatchObject({ status: 'next', isFocusedToday: true });
+        expect(await save('Buy bread', (draft, params) => value(host.editCaptureModal({ params, draft,
+            edit: { type: 'selectDestination', destination: { kind: 'none' } } })).draft)).toMatchObject({ status: 'next', projectId: undefined });
+        const { params } = value(host.openCaptureModal({ projectTask }));
+        expect(params).toMatchObject({ returnTo: '/projects-screen?projectId=p-home' });
+        const lineIds = [requestId(), requestId()];
+        const opened = value(host.openCaptureModal({ projectTask }));
+        value(await host.submitCaptureModalLines({ params: opened.params!, draft: { ...opened.draft, text: 'One\nTwo' }, captureIds: lineIds }));
+        expect(lineIds.map(id => useTaskStore.getState()._allTasks.find(task => task.id === id)?.status)).toEqual(['someday', 'someday']);
+        expect('params' in value(host.openCaptureModal({ params: {} }))).toBe(false);
+        for (const input of [{ projectTask: {} }, { projectTask, params: {} }, { projectTask: { projectId: 'p-home', status: 'next' } }])
+            expect(host.openCaptureModal(input as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
     });
 
     it('retains missing contextual destinations and refuses text and bulk without writing a replacement', async () => {

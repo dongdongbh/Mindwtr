@@ -36,10 +36,11 @@ import {
     type QuickCaptureView,
 } from './quick-capture-model';
 import { findSelectableProjectByTitleAndArea, isSelectableProjectForTaskAssignment } from './project-utils';
+import { resolveNewProjectTaskStatus } from './project-task-status';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { isSandboxMode } from './sandbox';
 import { flushPendingSave, getStorageAdapter, useTaskStore } from './store';
-import type { AppData, AppSettings, Attachment, Project, Task, TaskPriority, TimeEstimate } from './types';
+import type { AppData, AppSettings, Attachment, DefaultProjectTaskStatus, Project, Task, TaskPriority, TimeEstimate } from './types';
 import { getSavedTaxonomyTokens } from './taxonomy-catalog';
 import { buildNewTask } from './task-creation';
 import { buildNewProject } from './store-projects/project-actions';
@@ -190,11 +191,13 @@ const OPTION_CHECKS: Record<Exclude<keyof QuickCaptureOptions, 'destination' | '
 };
 
 
+const isProjectTaskStatus = (value: unknown): value is DefaultProjectTaskStatus => value === 'next' || value === 'someday';
+
 const readOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
     if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status']) || !keys.every((key) => key in value && OPTION_CHECKS[key](value[key]))
-        || (value.status !== undefined && value.status !== 'next')
+        || (value.status !== undefined && !isProjectTaskStatus(value.status))
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination))) return null;
     if (value.sectionId !== undefined && (!isText(value.sectionId) || !value.sectionId || !value.projectId)) return null;
@@ -213,6 +216,14 @@ const hasKeys = (value: Record<string, unknown>, required: readonly string[], op
     required.every((key) => Object.prototype.hasOwnProperty.call(value, key))
     && Object.keys(value).every((key) => required.includes(key) || optional.includes(key))
 );
+
+type CaptureContextProps = Pick<Partial<Task>, 'projectId' | 'sectionId' | 'areaId' | 'status'>;
+export type NativeNewProjectTask = { projectId: string; sectionId?: string };
+export const readNewProjectTask = (input: Record<string, unknown>): NativeNewProjectTask | null => {
+    const task = input.projectTask;
+    return hasKeys(input, ['projectTask']) && isObjectRecord(task) && hasKeys(task, ['projectId'], ['sectionId'])
+        && Object.values(task).every((id) => isText(id) && id.length > 0) ? task as NativeNewProjectTask : null;
+};
 const isInstant = (value: unknown): value is string => isText(value, 64) && INSTANT_PATTERN.test(value)
     && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 const isCaptureDate = (value: unknown): value is string => isInstant(value) || (
@@ -227,7 +238,7 @@ const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
     if (!isObjectRecord(value)) return null;
     const keys = Object.keys(OPTION_CHECKS) as (keyof typeof OPTION_CHECKS)[];
     if (!hasKeys(value, keys, ['destination', 'sectionId', 'audioDestination', 'status'])
-        || (value.status !== undefined && value.status !== 'next')
+        || (value.status !== undefined && !isProjectTaskStatus(value.status))
         || (value.destination !== undefined && !readCaptureDestination(value.destination))
         || (value.audioDestination !== undefined && !readCaptureDestinationSnapshot(value.audioDestination)) || !keys.every((key) => key === 'dueDate' || key === 'startTime'
         ? value[key] === null || isCaptureDate(value[key]) : OPTION_CHECKS[key](value[key]))) return null;
@@ -237,7 +248,7 @@ const readOriginalOptions = (value: unknown): QuickCaptureOptions | null => {
         ...(value.destination !== undefined ? { destination: readCaptureDestination(value.destination)! } : {}),
         ...(value.audioDestination !== undefined ? { audioDestination: readCaptureDestinationSnapshot(value.audioDestination)! } : {}),
         ...(typeof value.sectionId === 'string' ? { sectionId: value.sectionId } : {}),
-        ...(value.status === 'next' ? { status: 'next' } : {}) } as QuickCaptureOptions;
+        ...(isProjectTaskStatus(value.status) ? { status: value.status } : {}) } as QuickCaptureOptions;
 };
 
 const readCaptureRequest = (value: unknown): NativeQuickCaptureInput | null => {
@@ -972,18 +983,22 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         },
 
 
-        openQuickCapture(input?: { initialProps?: Pick<Partial<Task>, 'projectId' | 'sectionId' | 'areaId' | 'status'> }): NativeHostResult<NativeQuickCaptureView> {
+        openQuickCapture(request?: { initialProps?: CaptureContextProps } | { projectTask: NativeNewProjectTask }): NativeHostResult<NativeQuickCaptureView> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
             rebuildParseOptions();
+            const projectTask = isObjectRecord(request) && 'projectTask' in request ? readNewProjectTask(request) : undefined;
+            if (projectTask === null) return fail('INVALID_INPUT', 'projectTask must hold a projectId and an optional sectionId');
+            const status = projectTask ? resolveNewProjectTaskStatus(useTaskStore.getState().settings) : undefined;
+            const input = projectTask ? { initialProps: projectTask } : request as { initialProps?: CaptureContextProps } | undefined;
             if (!input?.initialProps) return view('', freshOptions(false), null);
             if (!isObjectRecord(input) || !hasKeys(input, [], ['initialProps']) || !isObjectRecord(input.initialProps)
                 || !hasKeys(input.initialProps, [], ['projectId', 'sectionId', 'areaId', 'status'])
-                || (input.initialProps.status !== undefined && (input.initialProps.status !== 'next' || !input.initialProps.projectId))
+                || ('status' in input.initialProps && (input.initialProps.status !== 'next' || !input.initialProps.projectId))
                 || !Object.values(input.initialProps).every(value => isText(value) && value.length > 0))
                 return fail('INVALID_INPUT', 'Capture context is invalid');
             const state = useTaskStore.getState();
-            const initial = input.initialProps;
+            const initial: CaptureContextProps = input.initialProps;
             const requested = initial.projectId ? { kind: 'project' as const, id: initial.projectId,
                 ...(initial.sectionId ? { sectionId: initial.sectionId } : {}) }
                 : initial.areaId ? { kind: 'area' as const, id: initial.areaId } : { kind: 'none' as const };
@@ -997,7 +1012,8 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
                 : options.areaId ? { kind: 'area' as const, id: options.areaId } : { kind: 'none' as const };
             if (!isCaptureDestinationAvailable(destination, { projects: state.projects, areas: state.areas, sections: state.sections }))
                 return fail('INVALID_INPUT', 'Capture context is not available');
-            return view('', initial.status ? { ...options, status: 'next' } : options, null);
+            const openedStatus = status ?? (initial.status ? 'next' : undefined);
+            return view('', openedStatus ? { ...options, status: openedStatus } : options, null);
         },
 
 

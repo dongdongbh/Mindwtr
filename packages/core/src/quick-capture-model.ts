@@ -28,14 +28,14 @@ import { resolveFeatureFlags } from './resolve-feature-flags';
 import type { StoreActionResult } from './store-types';
 import { getQuickDateLabel } from './task-editor-schedule';
 import { getRetainedTaskContexts, getTaskContextMatches } from './task-token-usage';
-import type { AppSettings, Area, Project, Section, Task, TaskPriority } from './types';
+import type { AppSettings, Area, DefaultProjectTaskStatus, Project, Section, Task, TaskPriority } from './types';
 
 
 export type QuickCaptureOptions = {
     destination?: CaptureDestination;
     audioDestination?: CaptureDestinationSnapshot;
     sectionId?: string;
-    status?: 'next';
+    status?: DefaultProjectTaskStatus;
 
     note: string;
 
@@ -531,6 +531,7 @@ export function buildQuickCaptureRequest(
             fallbackTitle: input.fallbackTitle,
             projects,
             initialProps: options.status ? { ...preset, status: options.status } : preset,
+            ...(options.status ? { statusIsProjectDefault: true } : {}),
             extraProps: input.extraProps,
             selectedAreaId: options.audioDestination ? (options.audioDestination.destination.kind === 'area' ? options.audioDestination.destination.id : null) : options.areaId,
             destination: resolvedDestination.projectToCreate && resolvedDestination.available ? undefined : resolvedDestination.destination,

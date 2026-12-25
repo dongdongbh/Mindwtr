@@ -112,6 +112,37 @@ describe('native host contract: the capture popup', () => {
         expect(host.getQuickCaptureView({ text: 'x', options: { ...options, status: 'waiting' as 'next' } })).toMatchObject({ ok: false });
     });
 
+    it('opens a capture inside a project with the status from the setting and keeps it for that window', async () => {
+        const { host } = await openHost();
+        const section = await useTaskStore.getState().addSection('p-home', 'Planning');
+        if (!section) throw new Error('Section was not created');
+        const projectTask = { projectId: 'p-home', sectionId: section.id };
+        expect(value(host.openQuickCapture({ projectTask })).options.status).toBe('next');
+        await useTaskStore.getState().updateSettings({ gtd: { defaultProjectTaskStatus: 'someday' } });
+        const options = value(host.openQuickCapture({ projectTask })).options;
+        expect(options).toMatchObject({ projectId: 'p-home', sectionId: section.id, status: 'someday' });
+        await useTaskStore.getState().updateSettings({ gtd: { defaultProjectTaskStatus: 'next' } });
+        const save = async (text: string, from = options) => {
+            const captureId = generateUUID();
+            expect(value(await host.submitQuickCapture({ text, options: from, captureId }))).toMatchObject({ kind: 'saved', taskId: captureId });
+            return useTaskStore.getState()._allTasks.find((task) => task.id === captureId);
+        };
+        expect(await save('Order paint')).toMatchObject({ projectId: 'p-home', sectionId: section.id, status: 'someday' });
+        expect(await save('Call the painter /waiting')).toMatchObject({ status: 'waiting' });
+        const starred = value(host.editQuickCapture({ text: 'Paint today', options, edit: { type: 'toggleFocus' } })).view.options;
+        expect(await save('Paint today', starred)).toMatchObject({ status: 'next', isFocusedToday: true });
+        expect(value(host.openQuickCapture({ initialProps: { projectId: 'p-home' } })).options.status).toBeUndefined();
+        expect(value(host.openQuickCapture()).options.status).toBeUndefined();
+    });
+
+    it('refuses a project capture without a live project or with unknown fields', async () => {
+        const { host } = await openHost();
+        for (const input of [{ projectTask: {} }, { projectTask: { projectId: 'missing' } }, { projectTask: { projectId: 'p-home', status: 'someday' } },
+            { projectTask: { projectId: 'p-home' }, initialProps: { projectId: 'p-home' } }, { projectTask: null }]) {
+            expect(host.openQuickCapture(input as never)).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+        }
+    });
+
     it('keeps a captured bare link as an attachment so its page title can be looked up (#1606)', async () => {
         const { host } = await openHost();
         const options = value(host.openQuickCapture()).options;

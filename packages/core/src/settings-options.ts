@@ -19,6 +19,7 @@ type TextSizeValue = NonNullable<AppearanceSettings['textSize']>;
 type MobileQuickAccessViewValue = NonNullable<AppearanceSettings['mobileQuickAccessView']>;
 type FocusGroupByValue = NonNullable<GtdSettings['focusGroupBy']>;
 type DefaultProjectFlowModeValue = NonNullable<GtdSettings['defaultProjectFlowMode']>;
+type DefaultProjectTaskStatusValue = NonNullable<GtdSettings['defaultProjectTaskStatus']>;
 type DefaultTaskAreaModeValue = NonNullable<GtdSettings['defaultAreaMode']>;
 type SpeechToTextSettings = NonNullable<AiSettings['speechToText']>;
 type SpeechToTextProviderValue = NonNullable<SpeechToTextSettings['provider']>;
@@ -98,6 +99,11 @@ const DEFAULT_PROJECT_FLOW_MODE_VALUE_FLAGS: Record<DefaultProjectFlowModeValue,
     sequential: true,
 };
 
+const DEFAULT_PROJECT_TASK_STATUS_VALUE_FLAGS: Record<DefaultProjectTaskStatusValue, true> = {
+    next: true,
+    someday: true,
+};
+
 const DEFAULT_TASK_AREA_MODE_VALUE_FLAGS: Record<DefaultTaskAreaModeValue, true> = {
     none: true,
     fixed: true,
@@ -166,6 +172,9 @@ export const SETTINGS_FOCUS_GROUP_BY_VALUE_SET = new Set<FocusGroupByValue>(SETT
 export const SETTINGS_DEFAULT_PROJECT_FLOW_MODE_VALUES = Object.keys(DEFAULT_PROJECT_FLOW_MODE_VALUE_FLAGS) as DefaultProjectFlowModeValue[];
 export const SETTINGS_DEFAULT_PROJECT_FLOW_MODE_VALUE_SET = new Set<DefaultProjectFlowModeValue>(SETTINGS_DEFAULT_PROJECT_FLOW_MODE_VALUES);
 
+export const SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUES = Object.keys(DEFAULT_PROJECT_TASK_STATUS_VALUE_FLAGS) as DefaultProjectTaskStatusValue[];
+export const SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUE_SET = new Set<DefaultProjectTaskStatusValue>(SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUES);
+
 export const SETTINGS_DEFAULT_TASK_AREA_MODE_VALUES = Object.keys(DEFAULT_TASK_AREA_MODE_VALUE_FLAGS) as DefaultTaskAreaModeValue[];
 export const SETTINGS_DEFAULT_TASK_AREA_MODE_VALUE_SET = new Set<DefaultTaskAreaModeValue>(SETTINGS_DEFAULT_TASK_AREA_MODE_VALUES);
 
@@ -208,6 +217,7 @@ export const GTD_SYNCED_FIELD_KEYS = [
     'focusGroupBy',
     'focusSortBy',
     'defaultProjectFlowMode',
+    'defaultProjectTaskStatus',
     'naturalLanguageDates',
     'viewSections',
     'saveAudioAttachments',

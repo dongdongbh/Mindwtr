@@ -2062,6 +2062,8 @@ export const itOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "Le date di inizio controllano comunque la disponibilità. Se disattivato, le attività disponibili compaiono in Prossimi passi, a meno che non siano in scadenza, scadute o aggiunte a mano alle scelte di oggi.",
     "settings.defaultProjectFlowMode": "Flusso predefinito dei progetti",
     "settings.defaultProjectFlowModeDesc": "Si applica solo alla creazione di nuovi progetti. I progetti esistenti mantengono il flusso attuale.",
+    "settings.defaultProjectTaskStatus": "Stato iniziale delle nuove attività di progetto",
+    "settings.defaultProjectTaskStatusDesc": "Si applica quando aggiungi un’attività all’interno di un progetto. Le attività esistenti mantengono il loro stato.",
     "settings.projectFlowParallel": "Parallelo",
     "settings.projectFlowSequential": "Sequenziale",
         'settings.timeEstimatePresets': 'Preset tempo stimato',
