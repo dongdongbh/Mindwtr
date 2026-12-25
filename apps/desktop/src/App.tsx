@@ -217,7 +217,7 @@ const writeDesktopOnboardingDismissed = () => {
 const buildUpdateReminderAnnouncement = (info: DesktopUpdateReminderInfo): AppAnnouncement => ({
     id: `update-reminder-${info.latestVersion}`,
     title: 'Update available',
-    body: `Mindwtr ${info.latestVersion} is available. You are using ${info.currentVersion}. Update when you have a minute to keep fixes and improvements current.`,
+    body: `Mindwtr ${info.latestVersion} is available. You are using ${info.currentVersion}.`,
     action: {
         type: 'url',
         label: info.actionLabel ?? 'View release',

@@ -2,7 +2,9 @@
 
 Changes collected since the latest stable release.
 
+- Android: the date picker uses the Persian (Jalali) calendar when you chose it in Settings.
 - iOS and Android: with File Sync, when the sync file in your folder is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one. When this device holds your items, sync still repairs the file with them, and an empty file still works for a new start.
+- Mindwtr starts in Italian on an Italian system, unless you already chose a language. The Italian translation is complete again. (#1719)
 - Desktop and iOS: a time typed with a dot, such as `14.30`, is now accepted like `14:30`. Before, a time field on desktop went back to the old time without a message. (#1717)
 - Desktop, iOS and Android: links to an email in Apple Mail (`message://`) and to an item in DEVONthink (`x-devonthink-item://`) now open from task descriptions and project notes. Write them as `[name](link)`. If no app on the device can open the link, Mindwtr says so and offers to copy it. (#1716)
 - Desktop, iOS and Android: you can choose whether a task you add inside a project starts as Next or Someday, in Settings › GTD › New project tasks start as. A status you type, such as /next or /waiting, still comes first, and a task with a star, a start date or a due date starts as Next. Existing tasks do not change, and the choice syncs to your other devices.
@@ -315,3 +317,5 @@ Changes collected since the latest stable release.
 - All apps: the date of a projected repeat in the Calendar now uses the date order of your language and the Persian calendar when it is on. Before, it was always month first, such as "Dez. 24" in German. On iOS and Android with the Persian calendar, the Calendar's titles now show the day before the month.
 - Desktop, iOS and Android: the texts in Settings are shorter and easier to understand in every language. The hint for dates in quick add only shows words that work in your language.
 - All apps: the notice before you turn on the AI assistant now lists everything that Mindwtr sends to the AI service, including other tasks and projects.
+- All apps: shorter, plainer helper texts on empty pages and in the reviews.
+- All apps, in German: the button that closes a date picker or ends a selection now says "Fertig". Before, it said "Erledigt", which looked like it marks the task as done. In Polish, the button that ends a selection now says "Gotowe" instead of "Zrobione" for the same reason.
