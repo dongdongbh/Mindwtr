@@ -2414,7 +2414,7 @@ describe('desktop sync-service runtime', () => {
         });
     });
 
-    describe('Run cleanup when a remote delete failed an hour ago', () => {
+    describe('a library on a remote service with a remote delete that failed an hour ago', () => {
         type RemoteDeleteService = 'WebDAV' | 'Dropbox' | 'self-hosted' | 'iCloud';
         const SERVICES: RemoteDeleteService[] = ['WebDAV', 'Dropbox', 'self-hosted', 'iCloud'];
         const FILE_NAME = 'att-1.txt';
@@ -2539,6 +2539,37 @@ describe('desktop sync-service runtime', () => {
             setNativeInvokeTransport(null);
             vi.unstubAllGlobals();
             vi.restoreAllMocks();
+        });
+
+        it.each([
+            { service: 'WebDAV' as const, reading: 'fails' },
+            { service: 'WebDAV' as const, reading: 'finds no tasks' },
+            { service: 'self-hosted' as const, reading: 'fails' },
+            { service: 'self-hosted' as const, reading: 'finds no tasks' },
+        ])('sends nothing to $service while the database here is damaged and reading it $reading', async ({ service, reading }) => {
+            const { SyncService, state } = await openLibrary(service);
+            const empty: AppData = { tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} };
+            const onServer = { ...empty, tasks: [{ ...localData.tasks[0], id: 'server-task', attachments: undefined }] };
+            state.local = empty;
+            state.remote = structuredClone(onServer);
+            storeStateRef.current = { ...storeStateRef.current, _allTasks: [], settings: {}, lastDataChangeAt: 0 };
+            const answer = invokeMock.getMockImplementation()!;
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'save_data' || command === 'create_data_snapshot' || (command === 'get_data' && reading === 'fails')) {
+                    throw new Error('file is not a database');
+                }
+                return answer(command, args);
+            });
+
+            await SyncService.performSync();
+            await SyncService.performSync({ manual: true });
+            addTaskHere();
+            await SyncService.performSync();
+            const result = await SyncService.performSync({ manual: true });
+
+            expect(result.success).toBe(false);
+            expect(state.uploads).toBe(0);
+            expect(state.remote).toEqual(onServer);
         });
 
         it.each(SERVICES)('sends the %s delete again at once', async (service) => {
