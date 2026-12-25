@@ -689,6 +689,22 @@ describe('runSharedSyncCycle', () => {
             }
         });
 
+        it.each([
+            ['no numbers', null],
+            ['numbers without the newest change time', JSON.stringify({ sizes: [[9, 99], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false })],
+        ])('reads nothing twice after an update that left a read position with %s, and saves them after that sync', async (_situation, size) => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            expect(device.cloud.position).not.toBeNull();
+            device.cloud.size = size;
+            device.cloud.fullReads = 0;
+
+            expect((await device.run()).success).toBe(true);
+
+            expect(device.cloud.fullReads).toBe(0);
+            expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[2, 11], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: expect.any(Number) });
+        });
+
         it('saves the library size of the same moment when the read check finds both sides equal', async () => {
             const device = openICloud([stamped('a', 5)], { policy: { enableReadCheckSkip: true } });
             await device.settle();

@@ -852,7 +852,8 @@ describe('event-owned iOS stored/resume pacing', () => {
             for (let count = 0; count < 4; count += 1) runs.push(await phone.run());
 
             expect(runs.map((sync) => sync.readsBecauseSmaller)).toEqual([1, 0, 0, 0]);
-            expect(runs[3]!.fullReads).toBe(0);
+            const readsAfterOwnDelete = runs.map((sync) => sync.fullReads - sync.readsBecauseSmaller);
+            expect(readsAfterOwnDelete).toEqual([0, 0, 1, 0]);
             expect(phone.cloudRevisions()).toEqual({ a: 15 });
         });
     });
