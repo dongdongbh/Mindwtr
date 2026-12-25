@@ -215,6 +215,22 @@ try {
     }
     const alarmsBefore = alarms();
     const before = realRows();
+    const realId = before.tasks.find((task) => task.title === realTitle).id;
+    const realSpans = [];
+    const promotedByReal = (after) => {
+        const was = before.tasks.find((task) => task.id === realId);
+        const now = after.tasks.find((task) => task.id === realId);
+        const at = Date.parse(now?.updatedAt ?? '');
+        return was?.status === 'inbox' && now?.status === 'next' && at >= due - 1000
+            && realSpans.some(([from, to]) => at >= from - 1000 && at <= (to ?? Infinity));
+    };
+    const promotionLine = (line, after) => line.startsWith(`tasks ${realId}: `) && promotedByReal(after) && /^tasks [^:]+: (status|rev|updatedAt)(, (status|rev|updatedAt))*$/.test(line);
+    const sameButPromotion = (message) => {
+        const after = realRows();
+        const diff = changes(before, after).filter((line) => !promotionLine(line, after));
+        if (diff.length) console.log(`info - changed rows: ${diff.join('; ')}`);
+        check(diff.length === 0, message);
+    };
     const logStart = logText().length;
     check(before.tasks.some((task) => task.title === realTitle) && !banner(await screen()),
         `the real workspace holds ${realTitle}, due ${local(due)}, with its alarm armed; no sandbox banner`);
@@ -288,13 +304,15 @@ try {
     same(before, realRows(), 'after Reset the real rows are still byte-identical');
 
     await device.stopApp();
+    realSpans.push([phoneNow()]);
     launch();
     nodes = await appUp('the app after a kill inside the sandbox');
     check(!banner(nodes), 'a kill inside the sandbox comes back to the real workspace');
-    same(before, realRows(), 'after the kill the real rows are still byte-identical');
+    sameButPromotion(`after the kill the real rows are byte-identical, except the real workspace itself promoting ${realTitle} from Inbox to Next once its due time passed`);
     await waitFor('the real alarm re-armed', () => alarms().includes(due), 60_000, 2000);
     check(true, 'the real reminder alarm is armed again in the real workspace');
 
+    realSpans.at(-1).push(phoneNow());
     nodes = await enterSandbox();
     heldTitle = `SB1196Held${randomInt(100000, 999999)}`;
     const heldId = randomUUID();
@@ -319,28 +337,22 @@ try {
     check(banner(nodes) && !nodes.some((node) => node.text === realTitle), 'its tap opens no task in the sandbox; the sandbox stays');
     shot('sandbox-after-reminder-tap');
 
-    same(before, realRows(), 'with the sandbox still open after the real reminder fired, the real tasks and settings rows are byte-identical');
+    sameButPromotion('with the sandbox still open after the real reminder fired, the real tasks and settings rows are byte-identical, except a promotion the real workspace made before the sandbox opened');
     const exitedAt = phoneNow();
+    realSpans.push([exitedAt]);
     const exitPid = pid();
     await tap(tagged(nodes, 'sandbox-exit-button') ?? fail('no Exit in the banner'));
     await waitFor('a new process after Exit', () => { const now = pid(); return now && now !== exitPid; }, 60_000, 500);
     nodes = await waitFor('the real workspace after Exit', (next) => !banner(next) && (settled(next) || inEditor(next)), 90_000);
     nodes = await waitFor('the held reminder tap', (next) => inEditor(next) && next.some((node) => node.text === realTitle), 30_000);
     check(true, `after Exit the held reminder tap opens the real task ${realTitle}`);
-    const realId = before.tasks.find((task) => task.title === realTitle).id;
-    const promoted = (id) => {
-        const was = before.tasks.find((task) => task.id === id);
-        const now = after.tasks.find((task) => task.id === id);
-        return id === realId && was?.status === 'inbox' && now?.status === 'next' && Date.parse(now.updatedAt) >= exitedAt - 1000;
-    };
     const heldRows = () => realRows().tasks.filter((task) => task.title === heldTitle && !task.deletedAt);
     await waitFor(`the held capture ${heldTitle} in the real database`, () => heldRows().length > 0, 60_000);
     await sleep(3000);
     const held = heldRows();
     check(held.length === 1, `after Exit the real capture made during the sandbox lands in the real database exactly once (${held.length})`);
     const after = realRows();
-    const diff = changes(before, after).filter((line) => !(line.startsWith(`tasks ${realId}: `) && promoted(realId) && /^tasks [^:]+: (status|rev|updatedAt)(, (status|rev|updatedAt))*$/.test(line))
-        && line !== `tasks ${held[0].id} added`);
+    const diff = changes(before, after).filter((line) => !promotionLine(line, after) && line !== `tasks ${held[0].id} added`);
     if (diff.length) console.log(`info - changed rows: ${diff.join('; ')}`);
     check(diff.length === 0, `after Exit nothing in the real rows changed except the held capture and the real workspace itself promoting ${realTitle} from Inbox to Next once its due time passed`);
     const lines = logText().slice(logStart);

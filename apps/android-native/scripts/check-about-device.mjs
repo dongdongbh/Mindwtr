@@ -30,7 +30,7 @@ const work = resolve(app, 'android/build/about-check');
 const coreSrc = resolve(app, '../../packages/core/src');
 const { en } = await import(resolve(coreSrc, 'i18n/locales/en.ts'));
 const rnApp = JSON.parse(readFileSync(resolve(app, '../mobile/app.json'), 'utf8')).expo;
-const VERSION = rnApp.version;
+const VERSION = /^versionName=(.+)$/m.exec(readFileSync(resolve(app, 'version.properties'), 'utf8'))[1].trim();
 const NEWER = '9.9.9';
 
 
@@ -167,12 +167,14 @@ try {
     const beat = JSON.parse(beats[0].body);
     writeFileSync(resolve(work, 'heartbeat.json'), `${JSON.stringify(beat, null, 1)}\n`);
     const keys = Object.keys(beat);
-    check(keys.join() === ['distinct_id', 'profile_id', 'platform', 'channel', 'app_version', 'version', 'device_class', 'os_major', 'locale'].join(),
-        `(a) RN's keys in RN's order: ${keys.join(', ')}`);
+    check(keys.join() === ['distinct_id', 'profile_id', 'platform', 'channel', 'app_version', 'version', 'device_class', 'device_model', 'os_major', 'locale'].join(),
+        `(a) core's keys in core's order, with the device model: ${keys.join(', ')}`);
+    const model = `${sh('getprop ro.product.manufacturer').trim()} ${sh('getprop ro.product.model').trim()}`.trim();
+    check(beat.device_model === model, `(a) device_model is the phone's manufacturer and model "${model}" (${beat.device_model})`);
     check(/^[0-9a-f-]{36}$/.test(beat.distinct_id) && /^[0-9a-f-]{36}$/.test(beat.profile_id), `(a) a UUID distinct id and the synced profile id`);
     check(beat.platform === 'android' && beat.channel === 'play-store' && beat.app_version === VERSION && beat.version === VERSION
         && beat.device_class === 'phone' && beat.os_major === `android-${release.match(/\d+/)[0]}` && /^[a-z]{2}(-[A-Z]{2})?/.test(beat.locale),
-        `(a) RN's values: ${JSON.stringify({ ...beat, distinct_id: '…', profile_id: '…' })}`);
+        `(a) the values, with the native app's version ${VERSION}: ${JSON.stringify({ ...beat, distinct_id: '…', profile_id: '…' })}`);
     check(beats[0].headers['content-type'] === 'application/json', '(a) sent as JSON');
 
 
