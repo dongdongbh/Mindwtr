@@ -26,6 +26,7 @@ struct TaskViewSheet: View {
     let palette: AppPalette
     @State private var noteWriting = false
     @State private var noteFocused = false
+    @State private var notePasting = false
     @State private var checklistEditing = false
     @State private var layoutHelpShown = false
     @State private var referenceLeavePrompt = false
@@ -585,8 +586,9 @@ struct TaskViewSheet: View {
             Text(strings.text("taskEdit.discardChangesDesc"))
         }
         .onChange(of: model.taskReferenceLeave != nil) { _, pending in referenceLeavePrompt = pending }
-        .onChange(of: noteFocused) { _, focused in if !focused && !busy { noteWriting = false } }
-        .onChange(of: busy) { _, running in if !running && !noteFocused { noteWriting = false } }
+        .onChange(of: noteFocused) { _, _ in endNoteWritingIfIdle() }
+        .onChange(of: busy) { _, _ in endNoteWritingIfIdle() }
+        .onChange(of: notePasting) { _, _ in endNoteWritingIfIdle() }
         .alert(strings.text("taskEdit.editorLayoutHelpLabel"), isPresented: $layoutHelpShown) {
             Button(strings.text("common.ok")) {}.accessibilityIdentifier("task-editor-layout-help-dismiss")
         } message: {
@@ -825,6 +827,10 @@ struct TaskViewSheet: View {
         endEditingBeforeAction()
         checklistEditing = false
         DispatchQueue.main.async { checklistAppendFocused = true }
+    }
+
+    private func endNoteWritingIfIdle() {
+        if !noteFocused && !busy && !notePasting { noteWriting = false }
     }
 
     private func initializeSections() {
@@ -1139,7 +1145,7 @@ struct TaskViewSheet: View {
                     enabled: !model.taskScheduleUpdating, pairs: true, fontSize: 16, minHeight: 24,
                     rightToLeft: model.taskEditorDraftDirection == "rtl", palette: palette,
                     label: strings.text("taskEdit.descriptionLabel"), identifier: "task-editor-note",
-                    focused: $noteFocused, focusOnAppear: true,
+                    focused: $noteFocused, pasting: $notePasting, focusOnAppear: true,
                     referenceTaskID: model.markdownReferenceTaskID, read: { await model.markdownEditorRead($0, $1) },
                     pasteImages: { await model.importPastedTaskNoteImages($0) })
                 if model.taskNoteDraft.isEmpty {
@@ -4403,6 +4409,7 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
     let label: String
     let identifier: String
     var focused: Binding<Bool>?
+    var pasting: Binding<Bool>?
     var focusOnAppear = false
     var referenceTaskID: String?
     let read: @MainActor (String, CoreObject) async -> CoreObject?
@@ -4634,15 +4641,27 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
             guard parent.enabled, let importImages = parent.pasteImages, let view, view.markedTextRange == nil else { return }
             let selected = view.selectedRange
             let base = NativeMarkdownEdit(text: view.text ?? "", start: selected.location, end: NSMaxRange(selected))
-            Task { [weak self] in
+            let wasFocused = view.isFirstResponder
+            parent.pasting?.wrappedValue = true
+            Task {
                 let ids = await importImages(providers)
-                guard let self, let view = self.view, !ids.isEmpty else { return }
-                let current = view.text ?? ""
+                defer { Task { await self.endPasting(refocus: wasFocused) } }
+                guard !ids.isEmpty else { return }
+                let current = parent.text
                 let before = current.utf16.elementsEqual(base.text.utf16)
                     ? base : NativeMarkdownEdit(text: current, start: current.utf16.count, end: current.utf16.count)
-                guard let edit = self.history.applyImages(before: before, attachmentIDs: ids) else { return }
-                self.show(edit, in: view)
+                guard let edit = history.applyImages(before: before, attachmentIDs: ids) else { return }
+                if let view = self.view { show(edit, in: view) } else { parent.text = edit.text }
             }
+        }
+
+        private func endPasting(refocus: Bool) async {
+            for _ in 0..<20 where refocus {
+                guard let view, view.window != nil, !view.isFirstResponder else { break }
+                if parent.enabled, view.isUserInteractionEnabled, view.becomeFirstResponder() { break }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            parent.pasting?.wrappedValue = false
         }
 
         private func show(_ edit: NativeMarkdownEdit, in view: UITextView) {

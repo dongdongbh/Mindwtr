@@ -5974,10 +5974,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func importPastedTaskNoteImages(_ providers: [NSItemProvider]) async -> [String] {
+        let session = taskRecoverySession
         var added: [String] = []
         for provider in providers {
+            await settlePastedImageImport(session) { self.canAddTaskFile }
             let known = Set(taskAttachments.map { $0.text("id") })
             guard let pickerID = await prepareTaskAttachmentImport(kind: .photo, presentPicker: false) else { break }
+            await settlePastedImageImport(session) { !self.busy }
             await completeTaskAttachmentImport(.success(.photo(provider)), pickerID: pickerID)
             let fresh = taskAttachments.filter { $0.text("kind") == "file" && !known.contains($0.text("id")) }
             guard fresh.count == 1 else { break }
@@ -5992,7 +5995,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 ]))
             }
         }
+        await settlePastedImageImport(session) { !self.taskRecoverySaving }
+        guard taskRecoverySession == session else { return [] }
+        if added.count < providers.count, taskAttachmentError == nil { taskAttachmentError = label("settings.feedback.actionFailed") }
         return added
+    }
+
+    private func settlePastedImageImport(_ session: String, until ready: () -> Bool) async {
+        for _ in 0..<50 where taskPresented && taskRecoverySession == session && !ready() {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
     }
 
     func setTaskFileImporterPresented(_ value: Bool, pickerID: UUID?) {
