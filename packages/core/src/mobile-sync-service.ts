@@ -1459,6 +1459,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
             try {
               await host.storage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size);
             } catch (error) {
+              this.cloudKitReadPositionPending = false;
               logSyncWarning('Failed to save the iCloud library size', error);
             }
           },

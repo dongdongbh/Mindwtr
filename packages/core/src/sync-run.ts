@@ -1708,6 +1708,7 @@ class SharedSyncRunMachine {
                 backend: this.backend,
             });
         }
+        await this.rememberCloudKitLibrarySize(localData);
         await this.persistUnchangedSyncStatus();
         if (this.canPublishIdleCycleSnapshot()) {
             const scope = this.state.fastSyncScope;

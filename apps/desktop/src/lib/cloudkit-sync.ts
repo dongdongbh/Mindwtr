@@ -207,16 +207,7 @@ export const clearCloudKitWriteBaseline = (): void => {
 
 export const cloudKitLibrarySizeStore: CloudKitLibrarySizeStore = {
     load: async () => localStorage.getItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY),
-    save: async (size) => {
-        try {
-            localStorage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size);
-        } catch (error) {
-            void logWarn('Failed to save the iCloud library size', {
-                scope: 'cloudkit',
-                extra: { error: error instanceof Error ? error.message : String(error) },
-            });
-        }
-    },
+    save: async (size) => localStorage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size),
     forgetReadPosition: async () => localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY),
 };
 

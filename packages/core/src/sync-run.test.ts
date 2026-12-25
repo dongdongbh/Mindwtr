@@ -689,6 +689,20 @@ describe('runSharedSyncCycle', () => {
             }
         });
 
+        it('saves the library size of the same moment when the read check finds both sides equal', async () => {
+            const device = openICloud([stamped('a', 5)], { policy: { enableReadCheckSkip: true } });
+            await device.settle();
+            const newer = { ...device.harness.persisted, tasks: [stamped('a', 6), stamped('b', 6)] };
+            device.replaceDatabase(newer);
+            device.harness.remote = { ...device.harness.remote!, tasks: cloneAppData(newer).tasks };
+            device.cloud.serial += 1;
+
+            expect(await device.run()).toMatchObject({ skipped: 'unchanged' });
+
+            expect(device.cloud.position).toBe(String(device.cloud.serial));
+            expect(JSON.parse(device.cloud.size!).sizes[0]).toEqual([2, 12]);
+        });
+
         const OLD_DELETE = '2026-06-20T00:00:00.000Z';
         const oldDeleted = (id: string) => stamped(id, 9, { updatedAt: OLD_DELETE, deletedAt: OLD_DELETE, purgedAt: OLD_DELETE });
 

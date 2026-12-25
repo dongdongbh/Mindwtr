@@ -3578,7 +3578,17 @@ export class SyncService {
                     writeFastSyncState: async (state) => writeFastSyncState(state, logSyncWarning),
                     readUnreachableAttachments: async () => localStorage.getItem(UNREACHABLE_ATTACHMENTS_KEY),
                     writeUnreachableAttachments: async (raw) => localStorage.setItem(UNREACHABLE_ATTACHMENTS_KEY, raw),
-                    cloudKitLibrarySize: cloudKitLibrarySizeStore,
+                    cloudKitLibrarySize: {
+                        ...cloudKitLibrarySizeStore,
+                        save: async (size) => {
+                            try {
+                                await cloudKitLibrarySizeStore.save(size);
+                            } catch (error) {
+                                context.cloudKitReadPositionPending = false;
+                                logSyncWarning('Failed to save the iCloud library size', error);
+                            }
+                        },
+                    },
                     injectExternalCalendars: (data) => injectExternalCalendars(data),
                     persistExternalCalendars: (data) => persistExternalCalendars(data),
                 },

@@ -1506,6 +1506,22 @@ describe('desktop sync-service runtime', () => {
         expect(JSON.parse(localStorage.getItem('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBe(localData.tasks.length);
     });
 
+    it('keeps the old CloudKit change token when the iCloud library size cannot be saved', async () => {
+        localStorage.removeItem('@mindwtr_cloudkit_library_size_v1');
+        const setItem = localStorage.setItem.bind(localStorage);
+        const refuseSize = vi.spyOn(localStorage, 'setItem').mockImplementation((name, value) => {
+            if (name === '@mindwtr_cloudkit_library_size_v1') throw new Error('The quota has been exceeded.');
+            setItem(name, value);
+        });
+
+        const result = await runCloudKitCycle({ backendOverride: 'cloudkit' });
+        refuseSize.mockRestore();
+
+        expect(result.success).toBe(true);
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(commitCloudKitChangeTokenMock).not.toHaveBeenCalled();
+    });
+
     it('never commits the CloudKit change token for an activation probe', async () => {
         const result = await runCloudKitCycle({ activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' } });
 
