@@ -27,7 +27,7 @@ class WaitingStepsTest {
 
     private enum class Save { Nothing, Written }
 
-    private inner class App {
+    private inner class App(private val unsavable: String? = null) {
         private val posts = mutableListOf<Post>()
         private var now = 0L
         private var busy = false
@@ -35,12 +35,14 @@ class WaitingStepsTest {
         private var savedRevision = 1
         private var editor: TaskEditor? = TaskEditor.open(model, moreOpen = false).edit(mapOf("title" to "Edited"))
         private var shown = 1
+        private var owesTryAgain = false
+        var messages = 0
         val events = mutableListOf<String>()
         val signs = mutableListOf<String>()
         var menuStartedOnFreshPane: Boolean? = null
 
         val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, {}, ::close, ::whenIdle,
-            renewRevision = { then -> if (!perform({ shown = savedRevision; then() }) { savedRevision = revision }) then() },
+            renewRevision = { then -> if (owesTryAgain || !perform({ shown = savedRevision; then() }) { savedRevision = revision }) then() },
             runChosen = { _, step, ran -> if (step is UserStep.Menu) runMenu(step.action, ran) else { follow((step as UserStep.Link).target); ran() } }, keepChosen = {},
             log = { _, _ -> })
 
@@ -49,7 +51,10 @@ class WaitingStepsTest {
         private fun whenIdle(block: () -> Unit) { if (busy) post(200) { whenIdle(block) } else block() }
 
         private fun perform(finished: () -> Unit = {}, work: () -> Unit): Boolean {
-            if (busy) return false
+            if (busy || owesTryAgain) {
+                if (settle.running) messages += 1
+                return false
+            }
             busy = true
             post(30) { work(); post(0) { busy = false; finished() } }
             return true
@@ -76,6 +81,10 @@ class WaitingStepsTest {
 
         private fun write(name: String, read: Int) {
             if (settle.running) signs += name
+            if (name == unsavable) {
+                perform { owesTryAgain = true }
+                return
+            }
             if (!perform { if (read == revision) { revision += 1; events += name } else events += "$name lost" }) events += "$name dropped"
         }
 
@@ -171,6 +180,12 @@ class WaitingStepsTest {
         val app = App().apply { star(); delete(); promote(); finishSave(Save.Written) }
         assertEquals(listOf("star", "delete", "menu promote"), app.signs)
         assertEquals(false, app.settle.running)
+    }
+
+    @Test fun aMenuActionThatCannotStartWhileTryAgainIsOwedShowsAMessage() {
+        val app = App(unsavable = "star").apply { star(); promote(); finishSave(Save.Written) }
+        assertEquals(listOf<String>(), app.events.filter { it.startsWith("menu") })
+        assertEquals(1, app.messages)
     }
 
     @Test fun aMenuActionRunsBeforeTheNextTaskOpens() {

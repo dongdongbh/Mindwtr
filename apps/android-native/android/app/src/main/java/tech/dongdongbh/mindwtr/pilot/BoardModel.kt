@@ -204,7 +204,7 @@ class BoardModel(private val menu: MenuModel, private val saved: SavedStateHandl
 
     fun done(action: FailedAction, reply: JSONObject) {
         if (action.kind != "boardCreate") return
-
+        if (shell.paneSettle.goesOn) return
         reply.optJSONObject("open")?.let { open -> menu.whenIdle { shell.openEditor(open.getString("taskId"), "task") } }
     }
 }

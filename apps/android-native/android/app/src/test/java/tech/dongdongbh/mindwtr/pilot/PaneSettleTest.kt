@@ -225,7 +225,7 @@ class PaneSettleTest {
         assertNull(settle.chosen("first"))
         busy = false
         finishSave()
-        assertEquals(listOf("open second"), events)
+        assertEquals(listOf("Keep saved", "open second"), events)
     }
 
     @Test fun aLinkLeavesTheListActionsAlone() {

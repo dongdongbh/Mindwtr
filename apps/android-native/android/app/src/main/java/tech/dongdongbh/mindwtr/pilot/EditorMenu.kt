@@ -226,9 +226,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             "promote" -> {
                 shell.showToast(t("common.success"), t(if (reply.optBoolean("reused")) "task.promoteToProjectMoved" else "task.promoteToProjectCreated"), "success")
                 shell.closeEditor()
-
-                val projectId = reply.getString("projectId")
-                shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+                openProjectUnlessTheUserGoesOn(reply)
             }
 
             "expandChecklist" -> {
@@ -240,8 +238,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
                 shell.showToast(t("common.success"), t("task.promoteToProjectCreated"), "success", t("common.undo"), 5200) {
                     send(taskId, revision, JSONObject().put("kind", "expandChecklistUndo").put("expandRequestId", input.getString("requestId")))
                 }
-                val projectId = reply.getString("projectId")
-                shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+                openProjectUnlessTheUserGoesOn(reply)
             }
 
 
@@ -272,6 +269,11 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         }
     }
 
+
+    private fun openProjectUnlessTheUserGoesOn(reply: JSONObject) {
+        val projectId = reply.getString("projectId")
+        if (!shell.paneSettle.goesOn) shell.menu.whenIdle { shell.menu.openProjects(projectId) }
+    }
 
     private fun share(context: Context, editor: TaskEditor) = shell.perform { runtime ->
         val input = JSONObject().put("id", editor.id).put("taskRevision", editor.model.taskRevision)

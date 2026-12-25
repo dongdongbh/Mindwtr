@@ -57,6 +57,7 @@ internal class PaneSettle(
     private var chosen: Chosen? = null
     private var refusedSession: String? = null
     var running = false; private set
+    var goesOn = false; private set
 
     fun chosen(session: String?): UserStep? = chosen?.takeIf { it.session == session }?.step
 
@@ -89,14 +90,14 @@ internal class PaneSettle(
                 if (goal == SettleGoal.Close) close()
                 then()
             }
-            busy() -> {
+            busy() && chosen(open.session) == null -> {
                 leavesTheLink(open.session, goal)
                 whenIdle { request(goal, refused, then) }
             }
             else -> {
                 waiting = Waiting(open.session, emptyList(), null).plus(step)
                 leavesTheLink(open.session, goal)
-                save()
+                if (!busy()) save()
             }
         }
     }
@@ -116,7 +117,8 @@ internal class PaneSettle(
         val onTheTask = (acts + listOfNotNull(picked)).mapIndexed<WaitingStep, WaitingStep> { index, step ->
             if (index == 0) step else { ran -> renewRevision { step(ran) } }
         }
-        val next = done?.next?.let<Step, WaitingStep> { next -> { ran -> request(next.goal, next.refused, next.then); ran() } }
+        val next = done?.next?.let<Step, WaitingStep> { next -> { ran -> goesOn = false; request(next.goal, next.refused, next.then); ran() } }
+        goesOn = next != null
         return (onTheTask + listOfNotNull(next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, { running = it }, it) }
     }
 

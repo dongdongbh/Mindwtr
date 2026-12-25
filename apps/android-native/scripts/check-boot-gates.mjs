@@ -1129,6 +1129,7 @@ assert.match(model, /val restored = draft\.editor\s+val pending = draft\.owedSav
 assert.equal(code(model).match(/PendingFailure\(failed, message, menu\.page, editor, paneSettle\.chosen\(editor\?\.session\), /g).length, 2, 'a recorded failure carries the waiting step');
 assert.equal(code(model).match(/\berror = null\b/g).length, 4, 'perform and a read\'s success (no retry owed), closeEditor, and an accepted edit clearing only a refused edit\'s message');
 assert.match(model, /if \(error != null && error == editRefusal\) error = null/);
+assert.match(model, /saveQueued = false\s+if \(failedAction == null\) error = null\s+conflict = false\s+paneSettle\.closed\(\)/, 'closing a task keeps the message and Try again of a write that is still owed');
 assert.match(model, /if \(failedAction == null\) error = null\s+\}/, 'a read\'s success never clears an owed retry\'s failure');
 assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.kind != "storage" \}\s+if \(owed == null\) \{\s+error = message[\s\S]{0,120}?if \(failed != null\) failedAction = failed/);
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
@@ -3793,6 +3794,11 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(model, /if \(failedAction != null\) return\s+if \(editsPending \|\| current\.waiting\) main\.postDelayed\(\{ whenEdited\(session, then\) \}, 100\)\s+else if \(current\.checklistAdd\.isBlank\(\)\) then\(current\)/, 'a refused checklist item stays in its line and stops Skip and Cancel');
     assert.match(model, /val waited = paneSettle\.running/, 'a waiting step that cannot start shows a message');
     assert.match(model, /val dropped = waited && failed == null\s+if \(dropped\) ui \{ showToast\(null, if \(taskIsGone\(failure\)\) t\("task\.linkNotFound"\) else userMessage\(failure\)\) \}/, 'a waiting step that is refused shows why');
+    assert.match(source('EditorMenu.kt'), /if \(!shell\.tryPerform\(finished = \{ use\(revision\) \}\) \{ runtime -> revision = shell\.taskRevision\(runtime, id\) \}\) use\(null\)/, 'a menu action chosen before a save reads the revision again just before it runs');
+    assert.match(model, /fun taskRevision\(runtime: CoreHost, taskId: String\): String =\s+runtime\.taskView\(JSONObject\(\)\.put\("id", taskId\)[^\n]*\.getString\("taskRevision"\)/);
+    assert.match(model, /read = runCatching \{ readEditor\(runtime, saved\.taskId\) \}\.onSuccess \{ runtime\.savedRevision = saved\.copy\(after = it\.taskRevision\) \}/, 'the next waiting step gets the revision that the step before it left');
+    assert.match(source('EditorMenu.kt'), /"promote" -> \{[\s\S]{0,400}?openProjectUnlessTheUserGoesOn\(reply\)[\s\S]{0,1200}?openProjectUnlessTheUserGoesOn\(reply\)/, 'Create project does not open its project over a task or screen picked later');
+    assert.match(source('BoardModel.kt'), /if \(shell\.paneSettle\.goesOn\) return\s+reply\.optJSONObject\("open"\)/, 'Duplicate does not open the copy over a task or screen picked later');
     for (const [kind, act] of [['COMPLETE', 'shell\\.complete\\(taskId, taskRevision, askNext = true\\)'], ['DUPLICATE', 'shell\\.menu\\.board\\.duplicate\\(taskId\\)']]) {
         assert.match(source('EditorMenu.kt'), new RegExp(`${kind}_AFTER_SAVE -> \\{\\s*if \\(shell\\.editor\\?\\.id == taskId\\) shell\\.closeEditor\\(\\)\\s*${act}`), `${kind} closes only the task it ran on`);
     }
