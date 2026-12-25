@@ -1119,6 +1119,13 @@ final class NativeForegroundWebDAVTests: XCTestCase {
                          operation: operation, statusBefore: statusBefore)
     }
 
+    private func alarmsDuringALaterSync(slowing method: String? = nil) async throws -> AlarmSync {
+        try await alarmsDuringASync(request: { _ in ("syncPull", "{}") }, slowing: method) {
+            let first = try await self.command($0, "syncPull")
+            XCTAssertEqual(first["success"] as? Bool, true, "The first sync after the start has read the server")
+        }
+    }
+
     private func seedDueTaskAndRunningPomodoro() throws {
         let sql = try SQLiteBridge(url: database); defer { sql.close() }
         func rows(_ statement: String, _ values: [Any] = []) throws -> [[String: Any]] {
@@ -1244,7 +1251,22 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         let armed = try await sync.reminders.pending(namespace: namespace)
         XCTAssertEqual(armed.count, 2, "The due reminder and the snoozed reminder are both armed")
         sync.gate.release.signal()
-        try await assertSyncSaved(sync, "A Snooze during the sync leaves the sync intact")
+        let stopped = try object(await sync.operation.value)
+        XCTAssertEqual((stopped["value"] as? [String: Any])?["success"] as? Bool, true, "A Snooze during the first sync after the start is no sync error")
+        XCTAssertEqual((stopped["value"] as? [String: Any])?["skipped"] as? Bool, true, "That sync ends without an upload, because this device changed while it read the server")
+        let schedule = try await sync.host.syncChangeSchedule()
+        let delayMs = try XCTUnwrap(schedule.delayMs, "The app is told to sync again soon")
+        XCTAssertLessThanOrEqual(delayMs, 15_000)
+        try await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+        let next = try await command(sync.host, "syncChange")
+        XCTAssertEqual(next["success"] as? Bool, true); XCTAssertEqual(next["skipped"] as? Bool, false)
+        let statusAfter = try XCTUnwrap(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String)
+        XCTAssertNotEqual(statusAfter, sync.statusBefore, "The next sync saves")
+        XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success")
+        let kept = try await sync.reminders.pending(namespace: namespace)
+        XCTAssertEqual(kept.count, 2, "Both reminders stay armed")
+        XCTAssertEqual(try markers("v1.4.1/ios-stopped-sync-runs-again").map { $0["context"] as? [String: String] },
+            [["releaseCheck": "v1.4.1/ios-stopped-sync-runs-again", "outcome": "scheduled"]])
         await sync.host.close()
     }
 
@@ -1264,7 +1286,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
     }
 
     func testAReminderReadThatCannotSettleDuringASyncEndsAndIsAskedForAgain() async throws {
-        let sync = try await alarmsDuringASync(slowing: "iosReminderPrepare"), wakes = ForegroundReminderWakes()
+        let sync = try await alarmsDuringALaterSync(slowing: "iosReminderPrepare"), wakes = ForegroundReminderWakes()
         _ = try await sync.host.observeReminders { wakes.record($0) }
         let check = Task { try await sync.host.reconcileReminders() }
         try await Task.sleep(nanoseconds: 300_000_000)
@@ -1460,7 +1482,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
     }
 
     func testARefusedReminderAlarmAndItsThreeLaterTriesDoNotStopARunningSync() async throws {
-        let sync = try await alarmsDuringASync(), wakes = ForegroundReminderWakes()
+        let sync = try await alarmsDuringALaterSync(), wakes = ForegroundReminderWakes()
         _ = try await sync.host.observeReminders { wakes.record($0) }
         await sync.reminders.refuseAdds()
         for _ in 0..<4 { do { _ = try await sync.host.reconcileReminders(); XCTFail("The alarm is refused") } catch {} }
