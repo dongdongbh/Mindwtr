@@ -1492,6 +1492,36 @@ describe('desktop sync-service runtime', () => {
         expect(commitCloudKitChangeTokenMock).toHaveBeenCalledTimes(1);
     });
 
+    it.each([[1, 'token'], [50, null]])('reads from the start of iCloud only when the library here became smaller than %s tasks', async (count, tokenAtRead) => {
+        localStorage.setItem('@mindwtr_cloudkit_change_token', 'token');
+        localStorage.setItem('@mindwtr_cloudkit_library_size_v1', JSON.stringify({
+            sizes: [[count, 0], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: 0, stillSmallerAfterFullRead: false,
+        }));
+        const tokens: (string | null)[] = [];
+        commitCloudKitChangeTokenMock.mockImplementationOnce(() => { tokens.push(localStorage.getItem('@mindwtr_cloudkit_change_token')); });
+
+        expect((await runCloudKitCycle({ backendOverride: 'cloudkit' }, false, null)).success).toBe(true);
+
+        expect(tokens).toEqual([tokenAtRead]);
+        expect(JSON.parse(localStorage.getItem('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBe(localData.tasks.length);
+    });
+
+    it('keeps the old CloudKit change token when the iCloud library size cannot be saved', async () => {
+        localStorage.removeItem('@mindwtr_cloudkit_library_size_v1');
+        const setItem = localStorage.setItem.bind(localStorage);
+        const refuseSize = vi.spyOn(localStorage, 'setItem').mockImplementation((name, value) => {
+            if (name === '@mindwtr_cloudkit_library_size_v1') throw new Error('The quota has been exceeded.');
+            setItem(name, value);
+        });
+
+        const result = await runCloudKitCycle({ backendOverride: 'cloudkit' });
+        refuseSize.mockRestore();
+
+        expect(result.success).toBe(true);
+        expect(readRemoteCloudKitMock).toHaveBeenCalled();
+        expect(commitCloudKitChangeTokenMock).not.toHaveBeenCalled();
+    });
+
     it('never commits the CloudKit change token for an activation probe', async () => {
         const result = await runCloudKitCycle({ activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' } });
 
@@ -2414,8 +2444,8 @@ describe('desktop sync-service runtime', () => {
         });
     });
 
-    describe('Run cleanup when a remote delete failed an hour ago', () => {
-        type RemoteDeleteService = 'WebDAV' | 'Dropbox' | 'self-hosted' | 'iCloud';
+    describe('Run cleanup when a remote delete failed an hour ago, and a replaced local database', () => {
+        type RemoteDeleteService = 'WebDAV' | 'Dropbox' | 'self-hosted' | 'iCloud' | 'File';
         const SERVICES: RemoteDeleteService[] = ['WebDAV', 'Dropbox', 'self-hosted', 'iCloud'];
         const FILE_NAME = 'att-1.txt';
 
@@ -2437,6 +2467,7 @@ describe('desktop sync-service runtime', () => {
                 } as AppData,
                 remote: null as AppData | null,
                 uploads: 0,
+                reads: 0,
                 deletes: [] as string[],
                 deleteFails: false,
                 onRemoteRead: undefined as (() => void) | undefined,
@@ -2453,6 +2484,7 @@ describe('desktop sync-service runtime', () => {
             const readRemote = () => {
                 const read = state.onRemoteRead;
                 state.onRemoteRead = undefined;
+                state.reads += 1;
                 read?.();
                 return structuredClone(state.remote);
             };
@@ -2460,7 +2492,11 @@ describe('desktop sync-service runtime', () => {
                 ...storeStateRef.current, _allTasks: structuredClone(state.local.tasks), settings: structuredClone(state.local.settings),
             };
             invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
-                if (command === 'get_sync_backend') return { WebDAV: 'webdav', Dropbox: 'cloud', 'self-hosted': 'cloud', iCloud: 'cloudkit' }[service];
+                if (command === 'get_sync_backend') return { WebDAV: 'webdav', Dropbox: 'cloud', 'self-hosted': 'cloud', iCloud: 'cloudkit', File: 'file' }[service];
+                if (command === 'get_sync_path') return '/sync/data.json';
+                if (command === 'read_sync_file_versioned') {
+                    return { data: readRemote(), fingerprint: 'file:v1:sha256=data-v1', source: 'primary', needsRepair: false };
+                }
                 if (command === 'get_sync_cloud_provider') return service === 'Dropbox' ? 'dropbox' : 'selfhosted';
                 if (command === 'get_cloud_config') return { url: 'https://sync.example.com', token: 'cloud-token', allowInsecureHttp: false };
                 if (command === 'get_webdav_config') {
@@ -2475,7 +2511,7 @@ describe('desktop sync-service runtime', () => {
                 }
                 if (command === 'cloud_get_json') return readRemote();
                 if (command === 'webdav_get_json') return { data: readRemote(), exists: true, strongEtag: '"data-v1"' };
-                if (command === 'cloud_put_json' || command === 'webdav_put_json') {
+                if (command === 'cloud_put_json' || command === 'webdav_put_json' || command === 'write_sync_file') {
                     upload(args!.data as AppData);
                     return true;
                 }
@@ -2497,6 +2533,7 @@ describe('desktop sync-service runtime', () => {
                     upload(JSON.parse(typeof init!.body === 'string' ? init!.body : new TextDecoder().decode(init!.body as Uint8Array)) as AppData);
                     return buildResponse(200, '{"rev":"data-v1"}', { etag: '"data-v1"' });
                 }
+                if (url.endsWith('/get_metadata')) return buildResponse(200, '{".tag":"file","rev":"data-v1"}');
                 if (url === 'https://content.dropboxapi.com/2/files/download') {
                     return buildResponse(200, JSON.stringify(readRemote()), { 'dropbox-api-result': '{"rev":"data-v1"}' });
                 }
@@ -2539,6 +2576,174 @@ describe('desktop sync-service runtime', () => {
             setNativeInvokeTransport(null);
             vi.unstubAllGlobals();
             vi.restoreAllMocks();
+        });
+
+        const libraryAt = (rev: number, ids = ['a', 'b']): AppData => ({
+            tasks: ids.map((id) => ({
+                ...localData.tasks[0], id, attachments: undefined, rev, title: `${id} at revision ${rev}`, updatedAt: `2026-04-0${rev}T00:00:00.000Z`,
+            })),
+            projects: [], sections: [], areas: [], people: [], settings: {},
+        });
+        const serverTitles = (state: { remote: AppData | null }) => state.remote!.tasks.map((task) => task.title).sort();
+        const replaceDatabase = (state: { local: AppData }, library: AppData) => {
+            state.local = structuredClone(library);
+            storeStateRef.current = { ...storeStateRef.current, _allTasks: structuredClone(library.tasks), settings: structuredClone(library.settings) };
+        };
+        const openSyncedLibrary = async (service: RemoteDeleteService) => {
+            localStorage.clear();
+            const { SyncService, state } = await openLibrary(service);
+            replaceDatabase(state, libraryAt(5));
+            state.remote = libraryAt(5);
+            await SyncService.performSync();
+            await SyncService.performSync();
+            state.uploads = 0;
+            state.reads = 0;
+            return { SyncService, state };
+        };
+        const restartApp = async (SyncService: Awaited<ReturnType<typeof openLibrary>>['SyncService']) => {
+            const syncState = localStorage.getItem('mindwtr-fast-sync-state-v1');
+            expect(syncState).not.toBeNull();
+            await SyncService.resetForTests();
+            (SyncService as unknown as { didMigrate: boolean }).didMigrate = true;
+            localStorage.setItem('mindwtr-fast-sync-state-v1', syncState!);
+        };
+        const NEWEST = ['a at revision 5', 'b at revision 5'];
+
+        it.each(['WebDAV', 'Dropbox', 'self-hosted', 'File'] as const)('brings every %s task back when the app starts with a new empty database', async (service) => {
+            const { SyncService, state } = await openSyncedLibrary(service);
+            if (service !== 'File') await restartApp(SyncService);
+            replaceDatabase(state, libraryAt(5, []));
+
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+
+            expect(serverTitles(state)).toEqual(NEWEST);
+            expect(state.local.tasks.map((task) => task.title).sort()).toEqual(NEWEST);
+        });
+
+        it.each(['WebDAV', 'Dropbox'] as const)('keeps every %s task when a new empty database already holds one new task', async (service) => {
+            const { SyncService, state } = await openSyncedLibrary(service);
+            await restartApp(SyncService);
+            replaceDatabase(state, libraryAt(5, []));
+            addTaskHere();
+
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+
+            expect(serverTitles(state)).toEqual(['Task', ...NEWEST]);
+            expect(state.local.tasks.map((task) => task.title).sort()).toEqual(['Task', ...NEWEST]);
+        });
+
+        it.each([
+            ['WebDAV', 'the app starts'], ['WebDAV', 'the app is running'], ['Dropbox', 'the app starts'], ['Dropbox', 'the app is running'],
+        ] as const)('keeps the newer %s rows when %s with an older copy that has as many tasks', async (service, moment) => {
+            const { SyncService, state } = await openSyncedLibrary(service);
+            if (moment === 'the app starts') await restartApp(SyncService);
+            replaceDatabase(state, libraryAt(2));
+
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+
+            expect(serverTitles(state)).toEqual(NEWEST);
+            expect(state.local.tasks.map((task) => task.title).sort()).toEqual(NEWEST);
+        });
+
+        describe('with the iCloud records of a Mac', () => {
+            type CloudRow = Record<string, unknown> & { id: string; rev?: number };
+            const DARK = {
+                theme: 'dark', syncPreferences: { appearance: true }, syncPreferencesUpdatedAt: { appearance: '2026-04-05T00:00:00.000Z' },
+            } as AppData['settings'];
+            const revisions = (rows: readonly { id: string; rev?: number }[] = []) => Object.fromEntries(rows.map((row) => [row.id, row.rev]));
+
+            const openMac = async (library: AppData) => {
+                localStorage.clear();
+                const { SyncService, state } = await openLibrary('iCloud');
+                const { __syncServiceTestUtils } = await syncServiceModulePromise;
+                const real = await vi.importActual<typeof import('./cloudkit-sync')>('./cloudkit-sync');
+                const cloud: Record<string, CloudRow[]> = {};
+                const changes: { recordType: string; id: string }[] = [];
+                const commands: string[] = [];
+                setNativeInvokeTransport((async (command: string, args: Record<string, string> & { recordIds: string[] }) => {
+                    commands.push(command);
+                    const stored = cloud[args?.recordType] ?? [];
+                    if (command === 'cloudkit_fetch_all_records') return structuredClone(stored);
+                    if (command === 'cloudkit_fetch_changes') {
+                        const records: Record<string, CloudRow[]> = {};
+                        const deletedIDs: Record<string, string[]> = {};
+                        const unread = new Map(changes.slice(Number(args.changeToken ?? 0)).map((entry) => [`${entry.recordType}/${entry.id}`, entry]));
+                        for (const { recordType, id } of unread.values()) {
+                            const row = cloud[recordType]?.find((candidate) => candidate.id === id);
+                            if (row) (records[recordType] ??= []).push(structuredClone(row));
+                            else (deletedIDs[recordType] ??= []).push(id);
+                        }
+                        return { records, deletedIDs, changeToken: String(changes.length) };
+                    }
+                    if (command === 'cloudkit_save_records') {
+                        const rows = JSON.parse(args.recordsJson) as CloudRow[];
+                        cloud[args.recordType] = [...stored.filter((row) => !rows.some((saved) => saved.id === row.id)), ...rows];
+                        changes.push(...rows.map(({ id }) => ({ recordType: args.recordType, id })));
+                        return { conflictIDs: [], savedCount: rows.length };
+                    }
+                    if (command === 'cloudkit_delete_records') {
+                        cloud[args.recordType] = stored.filter((row) => !args.recordIds.includes(row.id));
+                        changes.push(...args.recordIds.map((id) => ({ recordType: args.recordType, id })));
+                    }
+                    return null;
+                }) as Parameters<typeof setNativeInvokeTransport>[0]);
+                __syncServiceTestUtils.setDependenciesForTests({
+                    readRemoteCloudKit: real.readRemoteCloudKit,
+                    writeRemoteCloudKit: real.writeRemoteCloudKit,
+                    commitCloudKitChangeToken: real.commitCloudKitChangeToken,
+                });
+                const sync = async () => {
+                    commands.length = 0;
+                    expect(await SyncService.performSync()).toMatchObject({ success: true });
+                    return { commands: [...commands], fullReads: commands.filter((command) => command === 'cloudkit_fetch_all_records').length / 6 };
+                };
+                replaceDatabase(state, library);
+                for (let count = 0; count < 3; count += 1) await sync();
+                return { state, cloud, sync };
+            };
+
+            it.each([
+                ['is empty', { ...libraryAt(5, []), settings: {} }],
+                ['is an older copy', libraryAt(2)],
+            ])('brings all tasks and the settings back when the database %s, before anything goes up', async (_situation, replacement) => {
+                const { state, cloud, sync } = await openMac({ ...libraryAt(5), settings: DARK });
+                expect(cloud.MindwtrSettings).toHaveLength(1);
+                replaceDatabase(state, replacement);
+
+                const { commands, fullReads } = await sync();
+
+                expect(fullReads).toBe(1);
+                const firstUpload = commands.findIndex((command) => command === 'cloudkit_save_records' || command === 'cloudkit_delete_records');
+                if (firstUpload >= 0) expect(firstUpload).toBeGreaterThan(commands.lastIndexOf('cloudkit_fetch_all_records'));
+                expect(revisions(state.local.tasks)).toEqual({ a: 5, b: 5 });
+                expect(revisions(cloud.MindwtrTask)).toEqual({ a: 5, b: 5 });
+                expect(state.local.settings.theme).toBe('dark');
+                expect(cloud.MindwtrSettings[0].payload).toMatchObject({ theme: 'dark' });
+                expect((await sync()).fullReads).toBe(0);
+            });
+
+            it('reads nothing again for ten edits', async () => {
+                const { state, cloud, sync } = await openMac(libraryAt(5));
+                for (let edit = 1; edit <= 10; edit += 1) {
+                    const [first, second] = libraryAt(5).tasks;
+                    replaceDatabase(state, { ...state.local, tasks: [{ ...first, rev: 5 + edit, updatedAt: `2026-04-06T00:00:${10 + edit}.000Z` }, second] });
+                    expect((await sync()).fullReads).toBe(0);
+                }
+                expect(revisions(cloud.MindwtrTask)).toEqual({ a: 15, b: 5 });
+            });
+        });
+
+        it.each(['WebDAV', 'Dropbox'] as const)('uploads each %s edit without a download while the app runs, also after a start without edits', async (service) => {
+            const { SyncService, state } = await openSyncedLibrary(service);
+            await restartApp(SyncService);
+
+            expect(await SyncService.performSync()).toMatchObject({ skipped: 'unchanged' });
+            addTaskHere();
+            expect(await SyncService.performSync()).toMatchObject({ success: true });
+
+            expect(state.reads).toBe(0);
+            expect(state.uploads).toBe(1);
+            expect(serverTitles(state)).toEqual(['Task', ...NEWEST]);
         });
 
         it.each(SERVICES)('sends the %s delete again at once', async (service) => {

@@ -12,6 +12,7 @@ vi.mock("./app-log", () => ({ logInfo, logWarn, logError }));
 
 import {
   clearCloudKitWriteBaseline,
+  cloudKitLibrarySizeStore,
   CloudKitAttachmentNotFoundError,
   commitCloudKitChangeToken,
   ensureCloudKitReady,
@@ -379,6 +380,17 @@ describe("desktop CloudKit transport", () => {
     commitCloudKitChangeToken();
 
     expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-2");
+  });
+
+  it("reads every record again after the read position was forgotten, then goes on from the new one", async () => {
+    localStorage.setItem(CHANGE_TOKEN_KEY, "token-current");
+    installFullFetchMock("token-after-reread");
+    await cloudKitLibrarySizeStore.forgetReadPosition();
+
+    expect((await readRemoteCloudKit())?.tasks.map((task) => task.id)).toEqual(["task-1"]);
+    commitCloudKitChangeToken();
+
+    expect(localStorage.getItem(CHANGE_TOKEN_KEY)).toBe("token-after-reread");
   });
 
   it("reads every record once after the upgrade even when the saved token is already past them", async () => {

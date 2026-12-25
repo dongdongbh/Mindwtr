@@ -37,6 +37,7 @@ import {
     performSyncCycle,
     normalizeAppData,
     normalizeWebdavUrl,
+    forgetCheckedSyncLibrary,
     isSyncLocationEmpty,
     probeWebdavSyncCompatibility,
     normalizeCloudUrl,
@@ -140,6 +141,7 @@ import {
 } from './sync-attachment-backends';
 import {
     clearCloudKitWriteBaseline,
+    cloudKitLibrarySizeStore,
     ensureCloudKitReady,
     readRemoteCloudKit,
     writeRemoteCloudKit,
@@ -1427,6 +1429,7 @@ export class SyncService {
         SyncService.pendingDropboxFinalizeHandles.clear();
         SyncService.pendingDropboxCredentialHandleListeners.clear();
         clearFastSyncState();
+        forgetCheckedSyncLibrary();
         clearLocalSyncStatus();
         clearAttachmentSyncState();
     }
@@ -3575,6 +3578,17 @@ export class SyncService {
                     writeFastSyncState: async (state) => writeFastSyncState(state, logSyncWarning),
                     readUnreachableAttachments: async () => localStorage.getItem(UNREACHABLE_ATTACHMENTS_KEY),
                     writeUnreachableAttachments: async (raw) => localStorage.setItem(UNREACHABLE_ATTACHMENTS_KEY, raw),
+                    cloudKitLibrarySize: {
+                        ...cloudKitLibrarySizeStore,
+                        save: async (size) => {
+                            try {
+                                await cloudKitLibrarySizeStore.save(size);
+                            } catch (error) {
+                                context.cloudKitReadPositionPending = false;
+                                logSyncWarning('Failed to save the iCloud library size', error);
+                            }
+                        },
+                    },
                     injectExternalCalendars: (data) => injectExternalCalendars(data),
                     persistExternalCalendars: (data) => persistExternalCalendars(data),
                 },
