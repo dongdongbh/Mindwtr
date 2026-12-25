@@ -927,7 +927,7 @@ jobs:
             echo "FASTLANE_SCREENSHOTS_PATH=$FASTLANE_SCREENSHOTS_DIR" >> "$GITHUB_ENV"
             echo "SKIP_SCREENSHOTS_FOR_UPLOAD=false" >> "$GITHUB_ENV"
           else
-            echo "::warning::No iOS App Store screenshots found under apps/mobile/screenshots/{iphone,ipad,watch}; skipping screenshot upload."
+            echo "::warning::No iOS App Store screenshots found under apps/mobile/screenshots/{iphone,iphone-duo,ipad,watch}; skipping screenshot upload."
             echo "FASTLANE_SCREENSHOTS_PATH=" >> "$GITHUB_ENV"
             echo "SKIP_SCREENSHOTS_FOR_UPLOAD=true" >> "$GITHUB_ENV"
           fi

@@ -93,6 +93,25 @@ validate_apple_exact_dir() {
   done < <(image_files "${dir}")
 }
 
+validate_single_iphone_size() {
+  local dir="$1"
+  local first_short_side=""
+  local file=""
+  while IFS= read -r file; do
+    local width=""
+    local height=""
+    if ! read -r width height < <(read_dimensions "${file}"); then
+      continue
+    fi
+    local short_side=$((width < height ? width : height))
+    if [ -n "${first_short_side}" ] && [ "${short_side}" -ne "${first_short_side}" ]; then
+      record_failure "${file}" "iPhone screenshots mix ${first_short_side} and ${short_side} pixel sizes; use one iPhone size for the whole set."
+      return
+    fi
+    first_short_side="${short_side}"
+  done < <(image_files "${dir}")
+}
+
 validate_apple_creative_dir() {
   local dir="$1"
   if [ ! -d "${dir}" ]; then
@@ -273,7 +292,9 @@ validate_msstore_dir() {
   done < <(image_files "${dir}")
 }
 
-validate_apple_exact_dir "apps/mobile/screenshots/iphone" "1290x2796" "2796x1290"
+validate_apple_exact_dir "apps/mobile/screenshots/iphone" "1320x2868" "2868x1320" "1290x2796" "2796x1290"
+validate_single_iphone_size "apps/mobile/screenshots/iphone"
+validate_apple_exact_dir "apps/mobile/screenshots/iphone-duo" "1398x2034" "2034x1398" "2007x2853" "2853x2007"
 validate_apple_exact_dir "apps/mobile/screenshots/ipad" "2064x2752" "2752x2064"
 validate_apple_exact_dir "apps/mobile/screenshots/watch" "422x514" "410x502" "416x496" "396x484" "368x448" "312x390"
 validate_apple_creative_dir "apps/mobile/screenshots/appstore"

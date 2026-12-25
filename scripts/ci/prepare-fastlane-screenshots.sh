@@ -51,39 +51,24 @@ read_dimensions() {
   return 1
 }
 
-resolve_target_dimensions() {
+accepted_sizes() {
   local label="$1"
-  local source_width="$2"
-  local source_height="$3"
 
   case "${PLATFORM}:${label}" in
     ios:iPhone)
-      if [ "${source_width}" -ge "${source_height}" ]; then
-        echo "2796 1290"
-      else
-        echo "1290 2796"
-      fi
+      echo "1320x2868 2868x1320 1290x2796 2796x1290"
+      ;;
+    ios:iPhoneDuo)
+      echo "1398x2034 2034x1398 2007x2853 2853x2007"
       ;;
     ios:iPad)
-      if [ "${source_width}" -ge "${source_height}" ]; then
-        echo "2752 2064"
-      else
-        echo "2064 2752"
-      fi
+      echo "2064x2752 2752x2064"
       ;;
     ios:AppleWatch)
-      case "${source_width}x${source_height}" in
-        422x514|410x502|416x496|396x484|368x448|312x390)
-          echo "${source_width} ${source_height}"
-          ;;
-        *)
-          echo "Unsupported Apple Watch screenshot size: ${source_width}x${source_height}" >&2
-          exit 1
-          ;;
-      esac
+      echo "422x514 410x502 416x496 396x484 368x448 312x390"
       ;;
     macos:macOS)
-      echo "1440 900"
+      echo "1440x900"
       ;;
     *)
       echo "Unsupported screenshot target: ${PLATFORM}:${label}" >&2
@@ -92,25 +77,42 @@ resolve_target_dimensions() {
   esac
 }
 
+iphone_set_short_side=""
+
+require_single_iphone_size() {
+  local path="$1"
+  local width="$2"
+  local height="$3"
+  local short_side=$((width < height ? width : height))
+
+  if [ -n "${iphone_set_short_side}" ] && [ "${short_side}" -ne "${iphone_set_short_side}" ]; then
+    echo "::error file=${path}::iPhone screenshots mix ${iphone_set_short_side} and ${short_side} pixel sizes; use one iPhone size for the whole set." >&2
+    exit 1
+  fi
+  iphone_set_short_side="${short_side}"
+}
+
 copy_screenshot() {
   local src_path="$1"
   local dest_path="$2"
   local label="$3"
-  local source_width=""
-  local source_height=""
-  local target_width=""
-  local target_height=""
+  local width=""
+  local height=""
+  local sizes=""
 
-  if ! read -r source_width source_height < <(read_dimensions "${src_path}"); then
+  if ! read -r width height < <(read_dimensions "${src_path}"); then
     echo "::error::Unable to determine screenshot dimensions for ${src_path}." >&2
     exit 1
   fi
 
-  read -r target_width target_height < <(resolve_target_dimensions "${label}" "${source_width}" "${source_height}")
-
-  if [ "${source_width}" -ne "${target_width}" ] || [ "${source_height}" -ne "${target_height}" ]; then
-    echo "::error file=${src_path}::${label} screenshot is ${source_width}x${source_height}; expected ${target_width}x${target_height}." >&2
+  sizes="$(accepted_sizes "${label}")"
+  if [[ " ${sizes} " != *" ${width}x${height} "* ]]; then
+    echo "::error file=${src_path}::${label} screenshot is ${width}x${height}; accepted sizes: ${sizes}." >&2
     exit 1
+  fi
+
+  if [ "${label}" = "iPhone" ]; then
+    require_single_iphone_size "${src_path}" "${width}" "${height}"
   fi
 
   cp "${src_path}" "${dest_path}"
@@ -161,6 +163,7 @@ prepare_ios_locale() {
   local dest_dir="${FASTLANE_SCREENSHOTS_DIR}/${locale}"
   mkdir -p "${dest_dir}"
   copy_group "${SOURCE_ROOT}/iphone" "iphone" "${dest_dir}" "iPhone"
+  copy_group "${SOURCE_ROOT}/iphone-duo" "iphone-duo" "${dest_dir}" "iPhoneDuo"
   copy_group "${SOURCE_ROOT}/ipad" "ipad" "${dest_dir}" "iPad"
   copy_group "${SOURCE_ROOT}/watch" "watch" "${dest_dir}" "AppleWatch"
 }
