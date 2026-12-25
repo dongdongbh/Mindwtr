@@ -339,7 +339,13 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
             let leaf = try XCTUnwrap(URL(string: added.targetURI)).lastPathComponent
             XCTAssertEqual(try Data(contentsOf: managed.appendingPathComponent(leaf)), Data("borrowed source bytes".utf8))
             XCTAssertFalse(FileManager.default.fileExists(atPath: target().path), "\(version) \(moves)")
-            XCTAssertTrue(try XCTUnwrap(task()["attachments"] as? String).contains(leaf))
+            let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(XCTUnwrap(task()["attachments"] as? String).utf8)) as? [[String: Any]])
+            let row = try XCTUnwrap(rows.first { ($0["uri"] as? String)?.hasSuffix(leaf) == true })
+            if version == 4 {
+                let answer = try object(await host.prepareTaskFileOpen(requestJSON: json(["owner": ["kind": "task", "taskId": taskID, "attachments": rows], "attachmentId": XCTUnwrap(row["id"])])))
+                XCTAssertEqual(answer["status"] as? String, "available")
+                XCTAssertEqual((answer["open"] as? [String: Any])?["uri"] as? String, managed.appendingPathComponent(leaf).absoluteString)
+            }
             await host.close(); XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-folder-moved"))
         }
     }
