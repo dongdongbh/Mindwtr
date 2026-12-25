@@ -5570,6 +5570,24 @@ describe('local-only upload fast path', () => {
         expect(bundle.io.readRemote).not.toHaveBeenCalled();
     });
 
+    it.each([
+        ['an older copy', (data: AppData) => ({ ...editTask('Old title', 2)(data), tasks: editTask('Old title', 2)(data).tasks.filter((task) => task.id !== 't-new') }), false],
+        ['another edit', editTask('Second edit', 6), true],
+    ])('checks the library again when it changes to %s right after the check', async (_situation, change, staysShort) => {
+        const bundle = await openSettled(messyLocal('Local task'), `scope-late-${staysShort}`);
+        saveLocally(bundle, (data) => ({ ...editTask('First edit', 5)(data), tasks: [...editTask('First edit', 5)(data).tasks, createTask('t-new', 'Added here')] }));
+        await bundle.run();
+        saveLocally(bundle, editTask('First edit again', 5));
+        bundle.hooks.onMergePhaseStart = () => saveLocally(bundle, change);
+
+        expect((await bundle.run()).success).toBe(true);
+
+        expect(vi.mocked(bundle.io.readRemote).mock.calls.length > 0).toBe(!staysShort);
+        expect(refusals(bundle)).toHaveLength(staysShort ? 0 : 1);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('t-new');
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')).toMatchObject({ rev: staysShort ? 6 : 5 });
+    });
+
     it('writes the same remote bytes a full cycle would have written', async () => {
         const fast = createHarness({
             local: messyLocal('Local task'),

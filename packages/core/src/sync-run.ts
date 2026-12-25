@@ -1606,6 +1606,29 @@ class SharedSyncRunMachine {
     }
 
 
+    private async mustReadServerBeforeUpload(cached: FastSyncState | null, localData: AppData): Promise<boolean> {
+        const reason = cached
+            ? await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer)
+            : 'not-checked-since-start';
+        if (!reason) return false;
+        this.notifier.logInfo('Sync reads the server before it uploads', {
+            releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
+            backend: this.backend,
+            reason,
+        });
+        return true;
+    }
+
+    private async readLocalDataForMerge(): Promise<AppData> {
+        const checkedData = this.state.localDataCache?.data;
+        const localData = await this.readLocalDataForSyncCycle();
+        if (this.state.localOnlyUploadFingerprint && localData !== checkedData
+            && await this.mustReadServerBeforeUpload(await this.readFastSyncState(this.state.fastSyncScope!), localData)) {
+            this.state.localOnlyUploadFingerprint = null;
+        }
+        return localData;
+    }
+
     private async tryArmLocalOnlyUploadFastPath(): Promise<boolean> {
 
 
@@ -1645,15 +1668,7 @@ class SharedSyncRunMachine {
             return false;
         }
         if (!remoteFingerprint || remoteFingerprint !== cached.remoteFingerprint) return false;
-        const uncheckedReason = await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer);
-        if (uncheckedReason) {
-            this.notifier.logInfo('Sync reads the server before it uploads', {
-                releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
-                backend: this.backend,
-                reason: uncheckedReason,
-            });
-            return false;
-        }
+        if (await this.mustReadServerBeforeUpload(cached, localData)) return false;
         if (!io.adoptRemoteFingerprintForWrite(remoteFingerprint)) return false;
 
 
@@ -2286,7 +2301,7 @@ class SharedSyncRunMachine {
     private buildSyncCycleIO(keptAttachmentIds?: ReadonlySet<string>): SyncCycleIO {
         return {
             readLocal: async () => {
-                const localData = await this.readLocalDataForSyncCycle();
+                const localData = await this.readLocalDataForMerge();
 
 
                 const data = this.options.activationProbe
