@@ -5723,7 +5723,9 @@ final class FoundationUITests: XCTestCase {
             app.terminate(); app.launch()
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-            boardTap(app, "project-open-task1600-project")
+            let projectRow = app.buttons["project-open-task1600-project"]
+            XCTAssertTrue(projectRow.waitForExistence(timeout: 30))
+            projectRow.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
             XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
             for (button, task, status) in additions {
                 boardTap(app, button)
