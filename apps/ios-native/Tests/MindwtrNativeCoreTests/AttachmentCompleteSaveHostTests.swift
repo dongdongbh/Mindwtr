@@ -4,15 +4,16 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentCompleteSaveHostTests: XCTestCase {
+class AttachmentCompleteSaveHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private typealias Store = NativeAttachmentDraftStore
     private var root: URL!
     private var bundle: URL!
     private var originalBundle: URL!
     private var scheduleBase: [String: Any]!
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var managed: URL { layout.managed(root) }
+    private var cache: URL { layout.cache(root) }
     private var store: Store { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -34,7 +35,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
     private func json(_ value: Any) throws -> String { String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), as: UTF8.self) }
     private func object(_ raw: String) throws -> [String: Any] { try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any]) }
     private func core(_ faults: HostIOFaults = HostIOFaults()) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults)
+        let host = layout.host(root, bundle: bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ args: [Any] = []) throws -> String {
@@ -170,12 +171,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
     }
     private func relocatedTerminal(withAdd: Bool = false, stop: AttachmentDraftBoundary = .beforeSaveTarget(0)) async throws
         -> (original: URL, arguments: String, result: String) {
-        let fixture = try XCTUnwrap(root), application = fixture.appendingPathComponent("Application", isDirectory: true)
-        let oldContainer = application.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let newContainer = application.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let suffix = "Library/NativeUITests/" + UUID().uuidString
-        root = oldContainer.appendingPathComponent(suffix, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try installInApplicationFolder()
         let original = try XCTUnwrap(root), host = try await seed()
         if withAdd { _ = try await add(host) }; try await remove(host)
         await boundary(stop, host: host)
@@ -183,8 +179,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
         let result = try XCTUnwrap(known?.resultJSON), arguments = try XCTUnwrap(journalObject()["argumentsJSON"] as? String)
         let savedRows = try rows(), bytes = try Data(contentsOf: journal), identity = try inode(journal), parent = try inode(managed)
         let owner = try store.readMixed().map { _ in try Data(contentsOf: store.url) }
-        await host.close(); try FileManager.default.moveItem(at: oldContainer, to: newContainer)
-        root = newContainer.appendingPathComponent(suffix, isDirectory: true)
+        await host.close(); try moveApplicationFolder()
         XCTAssertEqual(try inode(journal), identity); XCTAssertEqual(try Data(contentsOf: journal), bytes)
         XCTAssertEqual(try inode(managed), parent); XCTAssertEqual(try rows(), savedRows)
         if let owner { XCTAssertEqual(try Data(contentsOf: store.url), owner) } else { XCTAssertNil(try store.readMixed()) }
@@ -220,7 +215,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
         XCTAssertEqual(attachments.first { $0["id"] as? String == live.requestId }?["fileHash"] as? String, live.source.sha256)
         XCTAssertNotNil(attachments.first { $0["id"] as? String == first.requestId }?["deletedAt"])
         XCTAssertEqual(try Data(contentsOf: target), bytes); XCTAssertEqual(try inode(target), identity)
-        let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"))
+        let log = try String(contentsOf: database.deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log"))
         XCTAssertTrue(log.contains("v1.3.5/ios-task-file-hash")); XCTAssertFalse(log.contains(live.source.sha256))
     }
     func testHashedInterruptedAddColdResumeAndDiscardKeepBorrowedBytesAndUseHistory4() async throws {
@@ -307,28 +302,15 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
             if mode == "removed-add" { let added = try await add(host); try await remove(host, id: added.requestId) }
             _ = try await save(host); try released()
             XCTAssertEqual(try task()["rev"] as? Int, 2)
-            let log = try String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"))
+            let log = try String(contentsOf: database.deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log"))
             XCTAssertFalse(log.contains("v1.3.5/ios-task-file-hash"), mode)
             await host.close()
         }
     }
 
-    private func installInApplicationFolder() throws {
-        root = try XCTUnwrap(root).appendingPathComponent("Application/" + UUID().uuidString + "/Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-    private func moveApplicationFolder(foreign: Bool = false) throws {
-        let library = try XCTUnwrap(root), suffix = library.pathComponents.suffix(3).joined(separator: "/")
-        let old = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let next = foreign ? old.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
-            : old.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: old, to: next)
-        root = next.appendingPathComponent(suffix, isDirectory: true)
-    }
-    private func movedLog() -> String {
-        (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
-    }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private func movedLog() -> String { layout.log(root) }
     func testMovedDraftSavesItsFileAndTheReplacedFileIsCleaned() async throws {
         for (version, moves) in [(3, 1), (4, 1), (3, 2), (4, 2)] {
             let fixture = try isolate(); defer { root = fixture }
@@ -409,13 +391,39 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
             XCTAssertEqual(try task()["title"] as? String, title, "\(point)"); await cold.close()
         }
     }
+    func testMovedSaveOfOnlyARemovedFileStoppedAtEveryStepStartsAndFinishes() async throws {
+        for point in [AttachmentDraftBoundary.afterSaveFreeze, .afterSaveJournal, .afterSaveCommit, .afterSaveTerminal, .beforeSaveTarget(0),
+                      .afterSaveTarget(0), .afterSaveSettled, .afterSaveRelease] {
+            for version in [3, 4] {
+                let fixture = try isolate(); defer { root = fixture }
+                try installInApplicationFolder()
+                let host = try await seed(historyVersion: version); try await remove(host)
+                await boundary(point, host: host); await refused { _ = try await self.save(host) }
+                await host.close(); try moveApplicationFolder()
+                let cold = core(); _ = try await cold.start(); _ = try await cold.readEditorDraft()
+                if try editor.read() != nil { _ = try await save(cold) }
+                try released(); XCTAssertEqual(try task()["title"] as? String, title, "\(point) \(version)"); await cold.close()
+            }
+        }
+    }
+    func testSaveFromAForeignFolderIsRefusedBeforeAnyWriteAndTheNextStartWorks() async throws {
+        let fixture = try XCTUnwrap(root); defer { root = fixture }
+        try installInApplicationFolder()
+        let host = try await seed(historyVersion: 4), added = try await add(host)
+        await host.close(); try moveApplicationFolder(foreign: true)
+        let kept = managed.appendingPathComponent(try XCTUnwrap(URL(string: added.targetURI)).lastPathComponent), bytes = try Data(contentsOf: kept)
+        let savedRows = try rows(), draft = try Data(contentsOf: editor.url)
+        for _ in 0..<2 {
+            let cold = core(noWrites()); _ = try await cold.start()
+            await refused { _ = try await self.save(cold) }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try Data(contentsOf: editor.url), draft)
+            await cold.close()
+        }
+        XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: kept), bytes)
+    }
     func testTerminalRemoveRelocatesSameInodeContainerWithoutRewritingFrozenAuthority() async throws {
-        let fixture = try XCTUnwrap(root), application = fixture.appendingPathComponent("Application", isDirectory: true)
-        let oldContainer = application.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let newContainer = application.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let suffix = "Library/NativeUITests/" + UUID().uuidString
-        root = oldContainer.appendingPathComponent(suffix, isDirectory: true); defer { root = fixture }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fixture = try XCTUnwrap(root); defer { root = fixture }
+        try installInApplicationFolder()
         let host = try await seed(); try await remove(host)
         await boundary(.beforeSaveTarget(0), host: host)
         let known = await refused({ _ = try await self.save(host) }, saved: true)
@@ -430,8 +438,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
         let sidecarIdentity = try inode(store.url), journalIdentity = try inode(journal)
         let ownerBytes = try Data(contentsOf: store.url), journalBytes = try Data(contentsOf: journal)
         await host.close()
-        try FileManager.default.moveItem(at: oldContainer, to: newContainer)
-        root = newContainer.appendingPathComponent(suffix, isDirectory: true)
+        try moveApplicationFolder()
         XCTAssertNotEqual(target().absoluteString, originalURI)
         XCTAssertEqual(try inode(root), oldRootIdentity); XCTAssertEqual(try inode(managed), parentIdentity)
         XCTAssertEqual(try inode(target()), fileIdentity); XCTAssertEqual(try inode(store.url), sidecarIdentity)
@@ -475,7 +482,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
         XCTAssertEqual(try json(XCTUnwrap(recovered["result"])), try json(object(frozen.result)))
         XCTAssertEqual(jobs, 0); XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: published), bytes)
         XCTAssertEqual(try inode(published), identity); try released()
-        let logs = (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
+        let logs = (try? String(contentsOf: database.deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
         XCTAssertFalse(logs.contains("v1.3.5/ios-attachment-container-recovery"), "already-settled Add clearing is not relocated cleanup")
     }
 
@@ -484,7 +491,7 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
             let fixture = try isolate(); defer { root = fixture }
             let frozen = try await relocatedTerminal(), bytes = try Data(contentsOf: target()), identity = try inode(target())
             var attachment = baseline(0)
-            if !currentProject { attachment["uri"] = frozen.original.appendingPathComponent("attachment-files/documents/attachments/baseline-0.txt").absoluteString }
+            if !currentProject { attachment["uri"] = layout.managed(frozen.original).appendingPathComponent("baseline-0.txt").absoluteString }
             if currentProject {
                 _ = try sql("INSERT INTO projects(id,title,status,color,supportNotes,attachments,createdAt,updatedAt,rev,revBy) VALUES ('relocated-reference','Live reference','active','#94a3b8','',?,?,?,1,'fixture')",
                     [json([attachment]), at, at])
@@ -539,16 +546,17 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
             let bytes = try Data(contentsOf: journal), ownerBytes = try Data(contentsOf: store.url), savedRows = try rows()
             let fileIdentity = try inode(target()), parentIdentity = try inode(managed), library = try XCTUnwrap(root)
             if change == "library" {
+                guard layout == .library else { root = fixture; continue }
                 let changed = library.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
                 try FileManager.default.moveItem(at: library, to: changed); root = changed
             } else {
-                let container = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                let container = layout == .production ? library : library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
                 let changed = change == "prefix"
                     ? container.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
                     : container.deletingLastPathComponent().appendingPathComponent("not-a-container-uuid", isDirectory: true)
                 try FileManager.default.createDirectory(at: changed.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try FileManager.default.moveItem(at: container, to: changed)
-                root = changed.appendingPathComponent("Library/NativeUITests/" + library.lastPathComponent, isDirectory: true)
+                root = layout == .production ? changed : changed.appendingPathComponent("Library/NativeUITests/" + library.lastPathComponent, isDirectory: true)
             }
             XCTAssertEqual(try inode(managed), parentIdentity); XCTAssertEqual(try inode(target()), fileIdentity)
             let faults = HostIOFaults(), cold = core(faults); var queries = 0
@@ -967,4 +975,8 @@ final class AttachmentCompleteSaveHostTests: XCTestCase {
         XCTAssertEqual(try latest(), snapshot); XCTAssertNil(try editor.read()?.attempt)
         XCTAssertEqual(try Data(contentsOf: store.url), sidecar); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
+}
+
+final class AttachmentCompleteSaveHostProductionLayoutTests: AttachmentCompleteSaveHostTests {
+    override var layout: AppFolderLayout { .production }
 }

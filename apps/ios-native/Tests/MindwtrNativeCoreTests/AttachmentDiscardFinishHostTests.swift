@@ -4,13 +4,14 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentDiscardFinishHostTests: XCTestCase {
+class AttachmentDiscardFinishHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private var root: URL!
     private var bundle: URL!
     private var originalBundle: URL!
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var cache: URL { layout.cache(root) }
+    private var managed: URL { layout.managed(root) }
     private var store: NativeAttachmentDraftStore { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -39,7 +40,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; return try encoder.encode(value)
     }
     private func core(_ faults: HostIOFaults = HostIOFaults()) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults)
+        let host = layout.host(root, bundle: bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ args: [Any] = []) throws -> String {
@@ -122,22 +123,9 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
     private func finish(_ host: CoreHost, _ record: NativeAttachmentDraftStore.Record) async throws -> String {
         try await host.finishAttachmentDraftDiscard(expectedSession: record.session.sessionID, requestId: XCTUnwrap(record.discard?.requestId))
     }
-    private func installInApplicationFolder() throws {
-        root = try XCTUnwrap(root).appendingPathComponent("Application/" + UUID().uuidString + "/Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-    private func moveApplicationFolder(foreign: Bool = false) throws {
-        let library = try XCTUnwrap(root), suffix = library.pathComponents.suffix(3).joined(separator: "/")
-        let old = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let next = foreign ? old.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
-            : old.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: old, to: next)
-        root = next.appendingPathComponent(suffix, isDirectory: true)
-    }
-    private func movedLog() -> String {
-        (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
-    }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private func movedLog() -> String { layout.log(root) }
     func testMovedDraftOfTheFirstTwoFormatsIsDiscarded() async throws {
         let fixture = try XCTUnwrap(root); defer { root = fixture }
         for version in [1, 2] {
@@ -170,7 +158,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         XCTAssertEqual(op.phase, .stagePrepared); XCTAssertNil(op.filled); XCTAssertNil(op.published)
         let stage = try XCTUnwrap(URL(string: proof.uri))
         if content == "partial" {
-            let files = try NativeAttachmentFiles(libraryRoot: root)
+            let files = try layout.files(root)
             XCTAssertThrowsError(try files.fillReservedAttachmentStage(
                 sourceProof: .init(sourceURI: op.source.sourceURI, sha256: op.source.sha256, size: op.source.size,
                     identity: op.source.identity, cacheRootIdentity: op.source.cacheRootIdentity, parentIdentity: op.source.parentIdentity),
@@ -233,7 +221,7 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
         managed.appendingPathComponent(".mindwtr-install-" + op.requestId.replacingOccurrences(of: "-", with: "") + ".candidate", isDirectory: true)
     }
     private func diagnosticText() throws -> String {
-        let file = root.appendingPathComponent("logs/mindwtr.log")
+        let file = database.deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log")
         return FileManager.default.fileExists(atPath: file.path) ? try String(contentsOf: file) : ""
     }
     private func failure(_ work: () async throws -> Void, file: StaticString = #filePath, line: UInt = #line) async {
@@ -1539,4 +1527,8 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
             XCTAssertLessThan(try JSONEncoder().encode(command).count, 32 * 1024)
         }
     }
+}
+
+final class AttachmentDiscardFinishHostProductionLayoutTests: AttachmentDiscardFinishHostTests {
+    override var layout: AppFolderLayout { .production }
 }

@@ -12008,18 +12008,8 @@ private final class Engine: @unchecked Sendable {
             return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: nil)
         }
         let old = oldPath.split(separator: "/").map(String.init), fresh = newPath.split(separator: "/").map(String.init)
-        func containerUUID(_ text: String) -> Bool {
-            text.utf8.count == 36 && UUID(uuidString: text)?.uuidString.lowercased() == text.lowercased()
-        }
-        let positions = fresh.indices.filter { index in
-            index >= 2 && ownedEqual(fresh[index], "Library") && ownedEqual(fresh[index - 2], "Application")
-                && containerUUID(fresh[index - 1])
-        }
-        guard positions.count == 1, let library = positions.first, old.count == fresh.count,
-              containerUUID(old[library - 1]), zip(old.indices, old).allSatisfy({ pair in
-                  pair.0 == library - 1 || ownedEqual(pair.1, fresh[pair.0])
-              }) else { throw ownedSaveFailure }
-        return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: library - 1)
+        guard let container = NativeAttachmentFiles.movedAppContainerIndex(old, fresh) else { throw ownedSaveFailure }
+        return .init(originalManagedURI: original, currentManagedURI: current, containerComponentIndex: container)
     }
     private func requireMixedSaveRelocation(_ relocation: MixedSaveRelocation) throws {
         let actual = try Self.mixedSaveRelocation(original: relocation.originalManagedURI, current: mixedSaveManagedURI())
@@ -12424,6 +12414,7 @@ private final class Engine: @unchecked Sendable {
             let turn = MixedSaveTurn(generation: attachmentGeneration, runtime: runtime, jobs: jobs, record: prepared.binding,
                 editor: try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000))
             turn.validated = try mixedSaveJournal(command, checkingNative: false)
+            _ = try draftManagedURI(prepared.binding.record)
             try requireUnjournaledMixedSave(prepared, turn: turn, attempt: nil, cancellation: cancellation)
             try editorDrafts.freezeOwnedSaveMatching(expected: prepared.snapshot, attempt: attempt)
             turn.editor = try mixedSaveFileBinding(editorDrafts.url, maximumBytes: 3_000_000)

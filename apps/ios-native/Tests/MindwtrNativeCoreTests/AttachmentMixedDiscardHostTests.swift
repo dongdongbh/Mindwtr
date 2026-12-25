@@ -4,14 +4,15 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentMixedDiscardHostTests: XCTestCase {
+class AttachmentMixedDiscardHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private typealias Store = NativeAttachmentDraftStore
     private var root: URL!
     private var bundle: URL!
     private var originalBundle: URL!
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var managed: URL { layout.managed(root) }
+    private var cache: URL { layout.cache(root) }
     private var store: Store { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -33,7 +34,7 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]; return try encoder.encode(value)
     }
     private func core(_ faults: HostIOFaults = HostIOFaults()) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults)
+        let host = layout.host(root, bundle: bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ args: [Any] = []) throws -> String {
@@ -204,22 +205,9 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
             XCTAssertEqual(try inode(baselineTarget()), identity); await host.close()
         }
     }
-    private func installInApplicationFolder() throws {
-        root = try XCTUnwrap(root).appendingPathComponent("Application/" + UUID().uuidString + "/Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
-    private func moveApplicationFolder(foreign: Bool = false) throws {
-        let library = try XCTUnwrap(root), suffix = library.pathComponents.suffix(3).joined(separator: "/")
-        let old = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let next = foreign ? old.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
-            : old.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try FileManager.default.moveItem(at: old, to: next)
-        root = next.appendingPathComponent(suffix, isDirectory: true)
-    }
-    private func movedLog() -> String {
-        (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
-    }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private func movedLog() -> String { layout.log(root) }
     func testMovedDraftIsDiscardedAndOnlyItsOwnFileIsDeleted() async throws {
         for (moves, detachFirst) in [(1, true), (1, false), (2, true), (2, false)] {
             let fixture = try isolate(); defer { root = fixture }
@@ -659,7 +647,7 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         func compact(_ value: Any) throws -> String {
             String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
         }
-        let files = try NativeAttachmentFiles(libraryRoot: root)
+        let files = try layout.files(root)
         let installer = try NativeAttachmentInstaller(managedRoot: managed, sourceRoots: [cache])
         let sourceProof = NativeAttachmentFiles.CacheSourceProof(sourceURI: template.source.sourceURI, sha256: template.source.sha256,
             size: template.source.size, identity: template.source.identity, cacheRootIdentity: template.source.cacheRootIdentity,
@@ -860,4 +848,8 @@ final class AttachmentMixedDiscardHostTests: XCTestCase {
         let decision = try record(); _ = try await finish(host, decision); try released()
         let absent = try await host.readAttachmentDraft(); XCTAssertEqual(absent, "null"); XCTAssertEqual(try domain(), beforeRows)
     }
+}
+
+final class AttachmentMixedDiscardHostProductionLayoutTests: AttachmentMixedDiscardHostTests {
+    override var layout: AppFolderLayout { .production }
 }
