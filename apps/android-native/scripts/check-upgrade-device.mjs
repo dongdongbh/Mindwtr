@@ -398,6 +398,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
     import { readFileSync } from 'node:fs';
     import { SqliteAdapter } from '${coreSrc}/sqlite-adapter.ts';
     import { legacyImportMismatch, planLegacyJsonImport } from '${coreSrc}/legacy-json-import.ts';
+    import { undoPlannedLoadMigrations } from '${import.meta.dirname}/upgrade-settings.mjs';
     const db = new Database(process.env.CHECK_DB);
     const client = {
         run: async (sql, params = []) => { db.query(sql).run(...params); },
@@ -417,6 +418,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
         ? Boolean(stored) && typeof stored === 'object' && Object.keys(planned).every((key) => kept(planned[key], stored[key]))
         : JSON.stringify(planned) === JSON.stringify(stored));
     if (plan.merged) {
+        saved.settings = undoPlannedLoadMigrations(plan.merged.settings, saved.settings);
         delete saved.settings.migrations;
         delete plan.merged.settings.migrations;
         if (kept(plan.merged.settings, saved.settings)) saved.settings = plan.merged.settings;
