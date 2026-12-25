@@ -4662,6 +4662,23 @@ describe('runSharedSyncCycle', () => {
         expect(harness.infos.some((info) => info.message.includes('Repairing corrupted WebDAV'))).toBe(true);
     });
 
+    it.each([
+        ['no rows, in an automatic sync', [], {}, 0],
+        ['no rows, in a sync that compares both sides first', [], { policy: { enableReadCheckSkip: true } }, 0],
+        ['no rows, in Sync now', [], { manual: true }, 0],
+        ['one row, in an automatic sync', [createTask('t-local', 'Local task')], {}, 1],
+    ] as [string, Task[], HarnessConfig, number][])('writes a damaged File Sync file only from a library with rows (%s)', async (_situation, tasks, config, writes) => {
+        const { io, harness, run } = createHarness({
+            backend: 'file', local: createData(tasks), remote: createData([]),
+            io: { isRemoteFileUnreadable: () => true, requiresRemoteRepair: () => true }, ...config,
+        });
+
+        expect((await run()).success).toBe(writes === 1);
+
+        expect(io.writeRemote).toHaveBeenCalledTimes(writes);
+        expect(harness.infos.filter((info) => info.extra?.releaseCheck === 'v1.4.1/file-sync-unreadable-file-kept')).toHaveLength(1 - writes);
+    });
+
     describe('a WebDAV file that cannot be read', () => {
         const syncWithUnreadableFile = async (local: AppData, overrides: HarnessConfig = {}) => {
             const opened = createHarness({

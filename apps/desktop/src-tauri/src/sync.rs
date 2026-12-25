@@ -4760,6 +4760,27 @@ mod tests {
     }
 
     #[test]
+    fn damaged_primary_without_recovery_copy_is_an_error_and_stays_unchanged() {
+        for damaged in [
+            &b"{\"tasks\": [{\"id\": \"t9\""[..],
+            b"not-json",
+            b"{\"note\": 1}",
+        ] {
+            let dir = tempfile::tempdir().expect("temp dir");
+            let primary = dir.path().join(DATA_FILE_NAME);
+            fs::write(&primary, damaged).expect("write damaged primary");
+            let lock = acquire_sync_lock(dir.path()).expect("sync lock");
+            let root = RetainedSyncRoot::new(dir.path(), &lock);
+
+            read_sync_file_versioned_from_retained_root_with(&root, SyncFileCrypto::Off)
+                .expect_err("a damaged file must not read as an empty library");
+
+            assert_eq!(fs::read(&primary).expect("primary still there"), damaged);
+            release_sync_lock(&lock);
+        }
+    }
+
+    #[test]
     fn recovered_backup_is_repaired_without_rotating_corrupt_primary() {
         let dir = tempfile::tempdir().expect("temp dir");
         let primary = dir.path().join(DATA_FILE_NAME);

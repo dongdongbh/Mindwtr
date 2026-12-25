@@ -2069,6 +2069,66 @@ it('runs picked activation through two fresh real shared File cycles, then one s
     directory.close(); resetForTests();
 });
 
+describe('a damaged File Sync file on iPhone and iPad', () => {
+    const root = 'file:///app/selected/', path = root + 'data.json', bookmark = 'b3JpZ2luYWw=';
+    const row = { id: 't1', title: 'Here', status: 'inbox', tags: [], contexts: [], createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z', rev: 1, revBy: 'here' } as unknown as core.Task;
+
+    const syncFolderWith = async (content: string, tasks: core.Task[], kind: 'automatic' | 'manual') => {
+        resetForTests(); iosFiles();
+        const library: AppData = { tasks, projects: [], sections: [], areas: [], people: [], settings: {} };
+        core.setStorageAdapter({ getData: async () => structuredClone(library), saveData: async () => undefined });
+        const fixture = host({ [SYNC_BACKEND_KEY]: 'file', '@mindwtr_sync_path': path, '@mindwtr_sync_path_bookmark': bookmark },
+            false, async () => structuredClone(library), async () => false);
+        core.useTaskStore.setState({ _allTasks: tasks, _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {}, lastDataChangeAt: 0 } as never);
+        const files = new Map([[path, new TextEncoder().encode(content)]]);
+        const ops: string[] = [];
+        const reply = (value: unknown) => ({ id: 'reply', value });
+        const call: import('./host-file-sync').NativeFileSyncCall = async (request) => {
+            ops.push(String(request.op));
+            const uri = String(request.uri), bytes = files.get(uri);
+            switch (request.op) {
+            case 'prepare': return reply({ rootURI: root, canonicalPath: path });
+            case 'open': case 'revalidate': case 'close': return reply(null);
+            case 'list': return reply([...files.keys()].map((name) => name.slice(root.length)));
+            case 'info': return reply(uri === root ? { exists: true, size: 0 } : bytes ? { exists: true, size: bytes.length } : { exists: false });
+            case 'read': return bytes ? { id: 'reply', value: 'bytes', body: true, base64: core.bytesToBase64(bytes) } : reply('absent');
+            case 'create': files.set(uri, new Uint8Array()); return reply('created');
+            case 'writeCreated': files.set(uri, core.base64ToBytes(String(request.base64))); return reply(null);
+            case 'renameObserved': {
+                const target = root + encodeURIComponent(String(request.name));
+                files.set(target, bytes!); files.delete(uri); return reply(target);
+            }
+            case 'deleteOwned': files.delete(uri); return reply(null);
+            default: throw new Error('Unexpected native operation');
+            }
+        };
+        const directory = createIosDirectoryFileSync(fixture.bindings, call, (text) => JSON.stringify(
+            JSON.parse(text).phase === 'begin' ? { turn: 'directory-1', bookmark, expectedPath: path } : { closed: true }));
+        const sync = createNativeSync({ ...fixture.bindings, ...directory });
+        const result = await (kind === 'manual' ? sync.performStoredManualSync() : sync.performStoredAutomaticSync('startup')).catch((error: unknown) => ({ success: false, error }));
+        directory.close(); resetForTests();
+        return { result, ops, text: () => new TextDecoder().decode(files.get(path)), lines: fixture.lines };
+    };
+
+    it.each(['automatic', 'manual'] as const)('stays as it is when this device holds no rows (%s sync)', async (kind) => {
+        const { result, ops, text, lines } = await syncFolderWith('{"tasks": [', [], kind);
+
+        expect(result.success).toBe(false);
+        expect(text()).toBe('{"tasks": [');
+        expect(ops).toContain('read');
+        expect(ops.filter((op) => ['create', 'writeCreated', 'renameObserved', 'deleteOwned'].includes(op))).toEqual([]);
+        expect(lines).toContain('Sync left an unreadable sync file unchanged; this device holds no rows');
+    });
+
+    it.each([['damaged file and one task here', '{"tasks": [', [row]], ['empty file and no rows here', '', []]] as [string, string, core.Task[]][])(
+        'is written as before with a %s', async (_situation, content, tasks) => {
+            const { result, text } = await syncFolderWith(content, tasks, 'manual');
+
+            expect(result.success).toBe(true);
+            expect((JSON.parse(text()) as AppData).tasks.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
+        });
+});
+
 const missingFilesFolder = async (stored: Record<string, string>) => {
     resetForTests(); iosFiles();
     const at = '2026-11-01T00:00:00.000Z';

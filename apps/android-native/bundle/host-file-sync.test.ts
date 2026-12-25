@@ -95,12 +95,12 @@ const lock = () => {
     return { call, calls, hold: () => { busy = true; }, revoke: () => { revoked = true; } };
 };
 
-const local: AppData = {
+const libraryHere: AppData = {
     tasks: [{ id: 't1', title: 'mine', status: 'inbox', createdAt: '2026-10-18T00:00:00.000Z', updatedAt: '2026-10-18T00:00:00.000Z' } as never],
     projects: [], sections: [], areas: [], settings: {},
 };
 
-const host = (stored: Record<string, string>) => {
+const host = (stored: Record<string, string>, local: AppData = libraryHere) => {
     const kv = new Map(Object.entries(stored));
     const entries: core.DiagnosticsLogEntry[] = [];
     const saved: AppData[] = [];
@@ -236,7 +236,7 @@ describe('native Android File Sync', () => {
 
     it('merges the folder\'s data.json and writes the merged file back', async () => {
         const { folder } = install();
-        folder.put('data.json', JSON.stringify({ ...local, tasks: [{ ...local.tasks[0], id: 't2', title: 'peer' }] }));
+        folder.put('data.json', JSON.stringify({ ...libraryHere, tasks: [{ ...libraryHere.tasks[0], id: 't2', title: 'peer' }] }));
         const { sync, saved } = host({ [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: ROOT });
         expect(await sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
         const titles = JSON.parse(folder.text('data.json')!).tasks.map((task: { title: string }) => task.title).sort();
@@ -291,11 +291,47 @@ describe('native Android File Sync', () => {
     it('a damaged data.json beside a retained copy stops the cycle with the copy counted', async () => {
         const { folder } = install();
         folder.put('data.json', '{"tasks": [');
-        folder.put('data.json.bak', JSON.stringify(local));
+        folder.put('data.json.bak', JSON.stringify(libraryHere));
         const { sync, cycleLine } = host({ [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: ROOT });
         expect(await sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: false });
         expect(folder.text('data.json')).toBe('{"tasks": [');
         expect(cycleLine()).toEqual([expect.objectContaining({ outcome: 'retained-refused', retained: '1' })]);
+    });
+
+    describe('a sync file that cannot be read, with no earlier copy beside it', () => {
+        const noRows: AppData = { tasks: [], projects: [], sections: [], areas: [], people: [], settings: { theme: 'dark' } };
+        const CUT = '{"tasks": [{"id": "t9", "title": "Private words';
+        const syncFolderWith = async (content: string, library: AppData) => {
+            const { folder } = install();
+            folder.put('data.json', content);
+            core.useTaskStore.setState({ _allTasks: library.tasks, _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: library.settings } as never);
+            const { sync, entries } = host({ [SYNC_BACKEND_KEY]: 'file', [SYNC_PATH_KEY]: ROOT }, library);
+            const result = await sync.settingsHost.performSync(undefined, { manual: true });
+            return { folder, entries, result };
+        };
+
+        it.each([['cut off', CUT], ['not JSON', 'Private words'], ['JSON without tasks', '{"note": "Private words"}'], ['only zero bytes', '\0\0\0\0']])(
+            'stays as it is when this device holds no rows (%s)', async (_kind, content) => {
+                const { folder, entries, result } = await syncFolderWith(content, noRows);
+
+                expect(result).toMatchObject({ success: false });
+                expect(folder.text('data.json')).toBe(content);
+                expect(folder.ops.filter((op) => ['write', 'createFile', 'rename', 'delete'].includes(op))).toEqual([]);
+                expect(JSON.stringify([result, entries])).not.toContain('Private');
+                expect(entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/file-sync-unreadable-file-kept')).toHaveLength(1);
+            });
+
+        it.each([
+            ['a cut-off file and one task here', CUT, libraryHere],
+            ['a cut-off file and one deleted task here', CUT, { ...libraryHere, tasks: [{ ...libraryHere.tasks[0]!, deletedAt: '2026-10-18T00:00:00.000Z' }] }],
+            ['an empty file and no rows here', '', noRows],
+            ['a file with only a line break and no rows here', '\n', noRows],
+        ])('is written as before with %s', async (_kind, content, library) => {
+            const { folder, result } = await syncFolderWith(content, library);
+
+            expect(result).toMatchObject({ success: true });
+            expect((JSON.parse(folder.text('data.json')!) as AppData).tasks.map((task) => task.id)).toEqual(library.tasks.map((task) => task.id));
+        });
     });
 
     it('refuses a file:// sync path without touching the folder', async () => {

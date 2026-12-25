@@ -68,6 +68,7 @@ export type FileSyncReadResult = {
     fingerprint: string;
     source?: string;
     needsRepair?: boolean;
+    unreadable?: boolean;
 };
 
 
@@ -140,6 +141,7 @@ export function createSyncBackendIO(
 ): SyncBackendIO {
     let fileRemoteFingerprint: string | null = null;
     let fileRemoteNeedsRepair = false;
+    let fileRemoteUnreadable = false;
     let webdavDocumentVersion: WebDavDocumentVersion | null = null;
     let webdavDocumentSnapshot: string | null = null;
     let webdavReadFingerprint: string | null = null;
@@ -321,10 +323,12 @@ export function createSyncBackendIO(
         if (remote && isFileSyncReadResult(remote)) {
             fileRemoteFingerprint = remote.fingerprint;
             fileRemoteNeedsRepair = remote.needsRepair === true;
+            fileRemoteUnreadable = remote.unreadable === true;
             return remote.data;
         }
         fileRemoteFingerprint = null;
         fileRemoteNeedsRepair = false;
+        fileRemoteUnreadable = false;
         return remote;
     };
 
@@ -514,6 +518,7 @@ export function createSyncBackendIO(
             fileRemoteNeedsRepair = false;
         },
         requiresRemoteRepair: () => ctx.backend === 'file' && fileRemoteNeedsRepair,
+        isRemoteFileUnreadable: () => ctx.backend === 'file' && fileRemoteUnreadable,
         readRemoteFingerprint: async () => {
             if (ctx.backend === 'webdav') {
                 if (!ctx.webdav?.url) return null;

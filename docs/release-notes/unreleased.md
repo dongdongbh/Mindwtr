@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: with File Sync, when the sync file in your folder is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one. When this device holds your items, sync still repairs the file with them, and an empty file still works for a new start.
 - Desktop and iOS: a time typed with a dot, such as `14.30`, is now accepted like `14:30`. Before, a time field on desktop went back to the old time without a message. (#1717)
 - Desktop, iOS and Android: links to an email in Apple Mail (`message://`) and to an item in DEVONthink (`x-devonthink-item://`) now open from task descriptions and project notes. Write them as `[name](link)`. If no app on the device can open the link, Mindwtr says so and offers to copy it. (#1716)
 - Desktop, iOS and Android: you can choose whether a task you add inside a project starts as Next or Someday, in Settings › GTD › New project tasks start as. A status you type, such as /next or /waiting, still comes first, and a task with a star, a start date or a due date starts as Next. Existing tasks do not change, and the choice syncs to your other devices.

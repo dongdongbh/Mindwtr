@@ -1317,6 +1317,13 @@ class SharedSyncRunMachine {
             } else {
                 await this.readAllCloudKitRecordsWhenLibraryIsSmaller();
                 raw = await this.requireIo().readRemote();
+                if (this.requireIo().isRemoteFileUnreadable?.() && isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable sync file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/file-sync-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw new Error('File Sync stopped: the sync file is damaged and this device holds no items; nothing was written');
+                }
             }
 
 

@@ -780,6 +780,7 @@ export const createMobileFileSync = (host: MobileFileSyncFullHost) => {
 
 
             needsRepair: true,
+            unreadable: !recovered && !!snapshot.bytes && new TextDecoder().decode(snapshot.bytes).trim() !== '',
         };
     };
 

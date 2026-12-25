@@ -122,6 +122,7 @@ export interface SyncBackendIO {
 
 
     requiresRemoteRepair?(): boolean;
+    isRemoteFileUnreadable?(): boolean;
 
 
     readRemoteFingerprint?(): Promise<string | null>;
