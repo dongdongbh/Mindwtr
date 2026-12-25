@@ -40,6 +40,7 @@ export const SETTINGS_SEARCH_PAGE_KEYS: Record<SettingsSearchPageId, readonly Se
         'focusTaskLimit',
         'focusIncludeStartDates',
         'defaultProjectFlowMode',
+        'defaultProjectTaskStatus',
         'features',
         { key: 'featureTimeline', section: 'features' },
         { key: 'featurePomodoro', section: 'features' },

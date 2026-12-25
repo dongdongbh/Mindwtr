@@ -1900,6 +1900,8 @@ export const zhHant: Record<string, string> = {
         'settings.focusIncludeStartDatesDesc': '開始日期仍決定任務何時可執行。關閉後，可執行的任務會顯示在下一步行動中，除非已到期、逾期或手動加入今日焦點。',
         'settings.defaultProjectFlowMode': '預設專案流程',
         'settings.defaultProjectFlowModeDesc': '僅在建立新專案時應用。現有專案保留當前流程。',
+        'settings.defaultProjectTaskStatus': '專案中新任務的初始狀態',
+        'settings.defaultProjectTaskStatusDesc': '在專案內新增任務時應用。現有任務保留其狀態。帶星號、開始日期或截止日期的任務仍以「下一步」開始。',
         'settings.projectFlowParallel': '並行',
         'settings.projectFlowSequential': '順序',
         'settings.timeEstimatePresets': '時間預估選項',

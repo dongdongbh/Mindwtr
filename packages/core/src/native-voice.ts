@@ -210,10 +210,11 @@ export function createNativeVoiceMethods(deps: QuickCaptureDeps) {
         validResult: (value, request) => readNativeVoiceCaptureResult(value, request) !== null,
         plan: (request) => {
             const fallback = buildAudioNoteTitle(deps.t()('quickAdd.audioNoteTitle'), new Date(request.recordedAt), deps.formatDate());
-            const input = { text: request.text.trim() ? request.text : fallback,
+            const isGeneratedTitle = !request.text.trim();
+            const input = { text: isGeneratedTitle ? fallback : request.text,
                 options: request.options, captureId: request.requestId, openAfterSave: request.openAfterSave };
-            const result = request.applied === null ? capture.prepareQuickCapture(input)
-                : capture.prepareQuickCaptureCopilot({ capture: input, applied: request.applied });
+            const result = request.applied === null ? capture.prepareQuickCapture(input, isGeneratedTitle)
+                : capture.prepareQuickCaptureCopilot({ capture: input, applied: request.applied }, isGeneratedTitle);
             if (!result.ok) return result;
             if (result.value.kind !== 'prepared') return fail('INVALID_INPUT', 'Audio capture is limited to a single valid task');
             const base = result.value.prepared;

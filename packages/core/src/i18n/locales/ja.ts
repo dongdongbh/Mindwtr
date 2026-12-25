@@ -1962,6 +1962,8 @@ export const jaOverrides: Record<string, string> = {
         'settings.focusIncludeStartDatesDesc': '開始日は引き続きタスクが着手可能になる時期を決めます。オフにすると、着手可能なタスクは期限が今日・期限切れ・手動でフォーカスに追加した場合を除き、「次のアクション」に表示されます。',
         'settings.defaultProjectFlowMode': 'プロジェクトの既定の進め方',
         'settings.defaultProjectFlowModeDesc': '新しく作るプロジェクトにだけ適用されます。既存のプロジェクトの設定は変わりません。',
+        'settings.defaultProjectTaskStatus': 'プロジェクトの新しいタスクの初期ステータス',
+        'settings.defaultProjectTaskStatusDesc': 'プロジェクトの中でタスクを追加したときに適用されます。既存のタスクのステータスは変わりません。スター、開始日、期限のあるタスクは、これまでどおり「次のアクション」になります。',
         'settings.projectFlowParallel': '並行',
         'settings.projectFlowSequential': '順次',
         'settings.timeEstimatePresets': '所要時間の候補',

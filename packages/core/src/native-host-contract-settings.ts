@@ -301,6 +301,7 @@ function readGtdEdit(value: unknown, liveAreaIds: Set<string>): GtdSettingsEdit 
         switch (type) {
             case 'focusTaskLimit': return only('value') && FOCUS_TASK_LIMIT_OPTIONS.includes(v as never);
             case 'defaultProjectFlowMode': return only('value') && (v === 'parallel' || v === 'sequential');
+            case 'defaultProjectTaskStatus': return only('value') && (v === 'next' || v === 'someday');
             case 'autoArchiveDays': return only('value') && GTD_AUTO_ARCHIVE_DAY_OPTIONS.includes(v as number);
             case 'pomodoroDurations': return only('focusMinutes', 'breakMinutes') && isText(value.focusMinutes, 20) && isText(value.breakMinutes, 20);
             case 'captureMethod': return only('value') && (v === 'text' || v === 'audio');

@@ -108,7 +108,8 @@ describe('native host contract: project next-action prompt', () => {
     });
 
     it('Add parses the capture sheet\'s quick-add grammar into the project as Next unless a status is typed (321443606, #859)', async () => {
-        const host = await openHost({ tasks: [task('last', 'next')], projects: [project()] });
+        const host = await openHost({ tasks: [task('last', 'next')], projects: [project()],
+            settings: { deviceId: 'device-a', gtd: { defaultProjectTaskStatus: 'someday' } } });
         await complete(host, 'last');
         const plain = value(await host.runProjectNextAction({ requestId: generateUUID(), taskId: 'last', action: 'add', text: ' Draft brief @phone ', openAfterSave: false, projectId: 'project', sectionId: null }));
         expect(stored(plain.id)).toMatchObject({ status: 'next', projectId: 'project', contexts: ['@phone'] });

@@ -1912,6 +1912,8 @@ export const huOverrides: Record<string, string> = {
     'settings.focusIncludeStartDatesDesc': 'A kezdési dátum továbbra is meghatározza, mikortól végezhető el a feladat. Kikapcsolva az elérhető feladatok a Következő teendők között jelennek meg, kivéve ha esedékesek, lejártak vagy kézzel fókuszba kerültek.',
     'settings.defaultProjectFlowMode': 'Alapértelmezett projektfolyamat',
     'settings.defaultProjectFlowModeDesc': 'Csak új projektek létrehozásakor érvényes. A meglévő projektek megtartják a jelenlegi folyamatukat.',
+    'settings.defaultProjectTaskStatus': 'Az új projektfeladatok kezdő állapota',
+    'settings.defaultProjectTaskStatusDesc': 'Akkor érvényes, ha egy projekten belül adsz hozzá feladatot. A meglévő feladatok megtartják az állapotukat. A csillagozott, valamint a kezdő dátummal vagy határidővel rendelkező feladatok állapota továbbra is „Következő” lesz.',
     'settings.projectFlowParallel': 'Párhuzamos',
     'settings.projectFlowSequential': 'Szekvenciális',
     'settings.timeEstimatePresets': 'Időbecslés-előbeállítások',

@@ -1593,6 +1593,8 @@ export const csOverrides: Record<string, string> = {
         'settings.focusTaskLimitDesc': 'Maximum úkolů, které lze označit hvězdičkou pro dnešní fokus.',
         'settings.defaultProjectFlowMode': 'Výchozí tok projektu',
         'settings.defaultProjectFlowModeDesc': 'Platí jen pro nové projekty. Existující projekty si ponechají svůj tok.',
+        'settings.defaultProjectTaskStatus': 'Nové úkoly v projektu začínají jako',
+        'settings.defaultProjectTaskStatusDesc': 'Platí, když přidáte úkol uvnitř projektu. Existující úkoly si ponechají svůj stav. Úkoly s hvězdičkou, datem zahájení nebo termínem i nadále začínají jako „Další“.',
         'settings.projectFlowParallel': 'Paralelní',
         'settings.projectFlowSequential': 'Sekvenční',
         'settings.timeEstimatePresets': 'Předvolby odhadu času',

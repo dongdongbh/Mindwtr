@@ -2783,6 +2783,8 @@ export const arOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "تظل تواريخ البدء تتحكم في الإتاحة. عند الإيقاف، تظهر المهام المتاحة في الإجراءات التالية ما لم تكن مستحقة أو متأخرة أو مضافة يدويًا إلى التركيز.",
     "settings.defaultProjectFlowMode": "نمط سير المشروع الافتراضي",
     "settings.defaultProjectFlowModeDesc": "ينطبق فقط عند إنشاء مشاريع جديدة. تحتفظ المشاريع الموجودة بنمط سيرها الحالي.",
+    "settings.defaultProjectTaskStatus": "حالة البدء لمهام المشروع الجديدة",
+    "settings.defaultProjectTaskStatusDesc": "ينطبق عند إضافة مهمة داخل مشروع. تحتفظ المهام الموجودة بحالتها. المهام التي لها نجمة أو تاريخ بدء أو تاريخ استحقاق تبدأ دائمًا بحالة «التالي».",
     "settings.projectFlowParallel": "موازي",
     "settings.projectFlowSequential": "تسلسلي",
     "settings.featurePomodoroDesc": "تفعيل لوحة بومودورو الاختيارية في عرض التركيز.",

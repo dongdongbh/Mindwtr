@@ -16529,7 +16529,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let options = try await query(editing ? "gtdTaskEditorOpenOptions" : inboxing ? "gtdInboxOptions" : reviewing ? "gtdReviewOptions" : "gtdWorkflowOptions", ["{}"])
         let contentKey = editing ? "taskEditor" : inboxing ? "inbox" : reviewing ? "review" : "hub"
         var content = options.object(contentKey), expected = options.object("expected")
-        let fields = editing ? ["scheduling", "organization", "details"] : inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]
+        let fields = editing ? ["scheduling", "organization", "details"] : inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus", "pomodoro", "matrix"]
         guard Set(options.keys) == Set([contentKey, "expected"]), !content.text("title").isEmpty,
               Set(expected.keys) == Set(fields) else { throw CocoaError(.coderReadCorrupt) }
         if editing {
@@ -45875,12 +45875,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 $0.text("type") == "section" && $0.text("sectionId") == sectionID
             }) else { return }
         }
-        await openCapture(projectNextAction: true, projectSectionID: sectionID)
+        await openCapture(projectTask: true, projectSectionID: sectionID)
     }
 
-    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectNextAction: Bool = false, projectSectionID: String? = nil) async {
+    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectTask: Bool = false, projectSectionID: String? = nil) async {
         if heldWhileBusy({ [weak self] in
-            await self?.openCapture(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID)
+            await self?.openCapture(admission: admission, projectTask: projectTask, projectSectionID: projectSectionID)
         }) { return }
         guard admission?() != false, shareCaptureOwner == nil else { return }
         observeDiagnosticsConcealment()
@@ -45911,21 +45911,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             Task { await refreshCaptureCopilotOptions() }
             return
         }
-        guard await openCaptureView(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID) else { return }
+        guard await openCaptureView(admission: admission, projectTask: projectTask, projectSectionID: projectSectionID) else { return }
         await refreshCaptureCopilotOptions()
     }
 
-    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool, projectSectionID: String?) async -> Bool {
-        var initialProps: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
+    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectTask: Bool, projectSectionID: String?) async -> Bool {
+        var project: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
             ? ["projectId": projectHeader.text("id")] : [:]
-        if projectNextAction && !initialProps.isEmpty { initialProps["status"] = "next" }
-        if let projectSectionID, !initialProps.isEmpty { initialProps["sectionId"] = projectSectionID }
+        if let projectSectionID, !project.isEmpty { project["sectionId"] = projectSectionID }
+        let context: CoreObject = project.isEmpty ? [:] : [projectTask ? "projectTask" : "initialProps": project]
         dropCapturePreread()
         busy = true
         defer { finishOperation() }
         do {
             guard let opened = try await readCaptureOpenView(addAnother: captureAddAnotherDefault, admission: admission,
-                                                           initialProps: initialProps),
+                                                           context: context),
                   admission?() != false else { return false }
             applyCaptureOpenView(opened)
             presentCapture()
@@ -45938,9 +45938,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var captureAddAnotherDefault: Bool { (preferenceDefaults.object(forKey: preference) as? Bool) ?? initialAddAnother }
 
-    private func readCaptureOpenView(addAnother: Bool, admission: (@MainActor () -> Bool)?, initialProps: CoreObject = [:]) async throws -> CoreObject? {
-        let arguments = initialProps.isEmpty ? [] : [try json(["initialProps": initialProps])]
-        var opened = try await query(initialProps.isEmpty ? "captureOpen" : "captureOpenContext", arguments, beforeDispatch: admission)
+    private func readCaptureOpenView(addAnother: Bool, admission: (@MainActor () -> Bool)?, context: CoreObject = [:]) async throws -> CoreObject? {
+        let arguments = context.isEmpty ? [] : [try json(context)]
+        var opened = try await query(context.isEmpty ? "captureOpen" : "captureOpenContext", arguments, beforeDispatch: admission)
         guard admission?() != false else { return nil }
         if addAnother {
             let result = try await query("captureEdit", [try json([

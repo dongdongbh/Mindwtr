@@ -12,6 +12,7 @@ import { generateUUID } from './uuid';
 import { getTranslator } from './i18n';
 import { buildGtdSettingsModel, resolveGtdPomodoroDurations, TASK_EDITOR_HEADER_FIELDS } from './gtd-settings-model';
 import { getSavedTaxonomyTokens } from './taxonomy-catalog';
+import { resolveNewProjectTaskStatus } from './project-task-status';
 
 const ID = '00000000-0000-4000-8000-000000000103';
 const AT = '2026-09-01T00:00:00.000Z';
@@ -51,7 +52,7 @@ async function open(start: AppData, fail?: () => boolean, failRead?: () => boole
 }
 
 async function planned(env: Awaited<ReturnType<typeof open>>,
-    edit: Extract<GtdWorkflowEdit, { type: 'defaultScheduleTime' | 'focusTaskLimit' | 'focusIncludeStartDates' | 'defaultProjectFlowMode' }>) {
+    edit: Extract<GtdWorkflowEdit, { type: 'defaultScheduleTime' | 'focusTaskLimit' | 'focusIncludeStartDates' | 'defaultProjectFlowMode' | 'defaultProjectTaskStatus' }>) {
     const options = await env.host.getGtdWorkflowOptions({});
     if (!options.ok) throw new Error(JSON.stringify(options));
     const request: NativeGtdWorkflowRequest = { requestId: ID, edit, expected: options.value.expected[edit.type] };
@@ -1185,11 +1186,12 @@ describe('prepared GTD workflow defaults', () => {
         { type: 'focusTaskLimit', value: 5 },
         { type: 'focusIncludeStartDates', value: false },
         { type: 'defaultProjectFlowMode', value: 'sequential' },
+        { type: 'defaultProjectTaskStatus', value: 'someday' },
     ] as const)('saves and cold-replays $type with only the chosen raw field and GTD stamp', async (edit) => {
         const env = await open(initial());
         const { options, envelope, prepared } = await planned(env, edit);
         expect(Object.keys(options.expected).sort()).toEqual([
-            'defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode', 'pomodoro', 'matrix'].sort());
+            'defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode', 'defaultProjectTaskStatus', 'pomodoro', 'matrix'].sort());
         expect(options.expected[edit.type]).toMatchObject({ present: false, value: null, stampPresent: true, stamp: AT });
         expect(options.hub[edit.type].label).toEqual(expect.any(String));
         expect(env.host.validatePreparedGtdWorkflow(envelope)).toEqual({ ok: true, value: prepared.result });
@@ -1215,6 +1217,8 @@ describe('prepared GTD workflow defaults', () => {
                 focusIncludeStartDates: { value: false, edit: { type: 'focusIncludeStartDates', value: true } },
             } } });
             env.changeSaved((data) => ({ ...data, settings: { ...data.settings, language: 'ko' } }));
+        } else if (edit.type === 'defaultProjectTaskStatus') {
+            expect(resolveNewProjectTaskStatus(env.data().settings)).toBe('someday');
         } else {
             const project = env.host.prepareProjectCreate({ requestId: '10300000-0000-4000-8000-000000000103',
                 title: 'Uses saved GTD flow', areaId: null });
@@ -1256,6 +1260,10 @@ describe('prepared GTD workflow defaults', () => {
         }
         expect(options.value.hub.defaultProjectFlowMode.options.map((row) => row.value))
             .toEqual(['parallel', 'sequential']);
+        for (const value of ['waiting', 'inbox', '', true])
+            expect(await env.host.prepareGtdWorkflow({ requestId: ID,
+                edit: { type: 'defaultProjectTaskStatus', value }, expected: options.value.expected.defaultProjectTaskStatus }))
+                .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
         for (const value of [0, 6, 100, '5'])
             expect(await env.host.prepareGtdWorkflow({ requestId: ID,
                 edit: { type: 'focusTaskLimit', value }, expected: options.value.expected.focusTaskLimit }))
@@ -1381,7 +1389,7 @@ describe('prepared GTD workflow defaults', () => {
                 error: { code: 'INVALID_INPUT' } });
         }
         for (const [type, bad] of [['focusTaskLimit', '5'], ['defaultScheduleTime', 930],
-            ['defaultProjectFlowMode', null]] as const) {
+            ['defaultProjectFlowMode', null], ['defaultProjectTaskStatus', null]] as const) {
             const start = initial(); start.settings.gtd = { ...start.settings.gtd, [type]: bad };
             const other = await open(start);
             expect(await other.host.getGtdWorkflowOptions({})).toMatchObject({ ok: false,

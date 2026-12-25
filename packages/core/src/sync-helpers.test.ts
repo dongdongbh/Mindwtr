@@ -94,6 +94,7 @@ const GTD_SYNCED_FIELD_SAMPLE_VALUES: Record<GtdSyncedFieldKey, GtdSettings[GtdS
     focusGroupBy: 'project',
     focusSortBy: 'due',
     defaultProjectFlowMode: 'sequential',
+    defaultProjectTaskStatus: 'someday',
     naturalLanguageDates: false,
     taskEditor: {
         order: ['status', 'priority'],
