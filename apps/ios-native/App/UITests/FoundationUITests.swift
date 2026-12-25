@@ -16722,6 +16722,25 @@ final class FoundationUITests: XCTestCase {
         datePickerFollowsThePersianCalendar(language: "en", month: "Farvardin", gregorianMonth: "March")
     }
 
+    func testDatePickerOnAnIranianIPhoneShowsTheDigitsOfTheApp() {
+        for (due, month, day) in [("2026-12-25", "دی 1405", "4"), ("2025-03-20", "اسفند 1403", "30")] {
+            let app = uiApp()
+            app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+                tasks: [seedTask("jalali-due", "Jalali due", ["dueDate": due])],
+                settings: ["language": "fa", "calendarSystem": "jalali"])))
+            app.launch()
+            let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-jalali-due"]
+            boardEnabled(row, timeout: 40); row.tap()
+            showTaskForm(app)
+            editorOpenSheet(app, "dueDate")
+            let words = month.split(separator: " ").map(String.init)
+            let picker = openDueDatePicker(app, month: words[0], year: words[1])
+            let selected = picker.collectionViews.firstMatch.buttons.containing(NSPredicate(format: "label == %@", day)).firstMatch
+            XCTAssertTrue(selected.exists && selected.isSelected, due)
+            app.terminate()
+        }
+    }
+
     func testCompactAndWheelDatePickersFollowThePersianCalendar() {
         let app = uiApp()
         app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
