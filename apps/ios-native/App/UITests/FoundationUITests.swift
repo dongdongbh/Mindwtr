@@ -32639,7 +32639,8 @@ extension FoundationUITests {
         XCTAssertTrue(task191Prompt(app).waitForNonExistence(timeout: 30))
         if edit {
             boardEnabled(app.buttons["task-view-close"], timeout: 30)
-            XCTAssertTrue(app.textFields["task-editor-title"].exists); XCTAssertTrue(app.buttons["task-editor-save"].exists)
+            XCTAssertTrue(app.textFields["task-editor-title"].exists)
+            XCTAssertFalse(app.buttons["task-editor-save"].exists, "A new task without a change shows no Save")
             XCTAssertTrue((app.textFields["task-editor-title"].value as? String ?? "").contains("Task191 created edit"))
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         } else { XCTAssertFalse(app.buttons["task-editor-save"].exists) }
