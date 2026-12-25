@@ -124,6 +124,32 @@ describe('native voice real SQLite metadata ownership', () => {
         expect(rows(env.db).find(row => (row as { id: string }).id === 'raw')).toEqual(beforeRaw[0]);
     });
 
+    it.each([
+        ['a spoken due date', '', 'someday', { dueDate: '2026-10-30' }, 'next'],
+        ['a spoken start date', '', 'someday', { startTime: '2026-10-30' }, 'next'],
+        ['no spoken date', '', 'someday', {}, 'someday'],
+        ['a typed Someday', 'Paint /someday', 'someday', { dueDate: '2026-10-30' }, 'someday'],
+        ['a later Someday on a task added as Next', '', 'next', { dueDate: '2026-10-30' }, 'someday'],
+    ] as const)('decides the status of a recorded project task with %s, also after a restart', async (_label, text, status, spoken, expected) => {
+        const data = seedData();
+        data.projects = [{ id: 'paint', title: 'Paint', status: 'active', color: '#123456', order: 0, tagIds: [], createdAt: AT, updatedAt: AT }];
+        const path = newPath(), env = await open(path, true, data);
+        const request = captureRequest({ text });
+        request.options = { ...request.options, projectId: 'paint', status };
+        const saved = command(await env.methods.commitCapture(await preparedCapture(env, request)));
+        expect(saved.taskAtSave).toMatchObject({ projectId: 'paint', status });
+        if (status === 'next') {
+            await useTaskStore.getState().updateTask(ID, { status: 'someday' });
+            await flushPendingSave();
+        }
+        const speech = await preparedResult(env, request, { transcript: 'Buy brushes', title: 'Buy brushes', tags: ['shop'], ...spoken });
+        close(env.db);
+        const cold = await open(path);
+        expect(command(await cold.methods.recoverResult(speech))).toEqual({ kind: 'authorized' });
+        expect(command(await cold.methods.commitResult(speech))).toEqual({ taskId: ID, outcome: 'applied' });
+        expect((await cold.adapter.getData({ rawTasks: true })).tasks.find(task => task.id === ID)).toMatchObject({ status: expected, ...spoken });
+    });
+
     it('preserves applied copilot metadata through frozen cold capture recovery and never discards it as generated', async () => {
         const path = newPath(), env = await open(path, true);
         const request = captureRequest({ applied: { tags: ['#accepted'], context: '@accepted', timeEstimate: '30min' } });
