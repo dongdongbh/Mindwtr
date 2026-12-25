@@ -185,7 +185,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
     }
 
 
-    fun saved(id: String, action: SavedAction, ran: () -> Unit) = runSavedAction(shell.menu::whenIdle,
+    fun saved(id: String, action: SavedAction, ran: () -> Unit): Unit = runSavedAction({ then -> shell.menu.whenIdle { shell.paneSettle.asWaitingStep(then) } },
         readRevision = { use ->
             var revision: String? = null
             if (!shell.tryPerform(finished = { use(revision) }) { runtime -> revision = shell.taskRevision(runtime, id) }) use(null)

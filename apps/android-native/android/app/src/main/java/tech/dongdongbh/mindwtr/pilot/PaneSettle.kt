@@ -14,18 +14,12 @@ sealed interface UserStep {
 
 internal typealias WaitingStep = (ran: () -> Unit) -> Unit
 
-internal class SettledSteps(private val whenIdle: (() -> Unit) -> Unit, private val running: (Boolean) -> Unit, private val steps: List<WaitingStep>) {
+internal class SettledSteps(private val whenIdle: (() -> Unit) -> Unit, private val asWaitingStep: (() -> Unit) -> Unit, private val steps: List<WaitingStep>) {
     fun run() = runFrom(0)
 
     private fun runFrom(index: Int) {
         val step = steps.getOrNull(index) ?: return
-        whenIdle {
-            running(true)
-            step {
-                running(false)
-                runFrom(index + 1)
-            }
-        }
+        whenIdle { asWaitingStep { step { runFrom(index + 1) } } }
     }
 }
 
@@ -58,6 +52,11 @@ internal class PaneSettle(
     private var refusedSession: String? = null
     var running = false; private set
     var goesOn = false; private set
+
+    fun asWaitingStep(start: () -> Unit) {
+        running = true
+        try { start() } finally { running = false }
+    }
 
     fun chosen(session: String?): UserStep? = chosen?.takeIf { it.session == session }?.step
 
@@ -115,11 +114,11 @@ internal class PaneSettle(
         }
         val acts = done?.acts.orEmpty().map<Step, WaitingStep> { act -> { ran -> act.then(); ran() } }
         val onTheTask = (acts + listOfNotNull(picked)).mapIndexed<WaitingStep, WaitingStep> { index, step ->
-            if (index == 0) step else { ran -> renewRevision { step(ran) } }
+            if (index == 0) step else { ran -> renewRevision { asWaitingStep { step(ran) } } }
         }
         val next = done?.next?.let<Step, WaitingStep> { next -> { ran -> goesOn = false; request(next.goal, next.refused, next.then); ran() } }
         goesOn = next != null
-        return (onTheTask + listOfNotNull(next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, { running = it }, it) }
+        return (onTheTask + listOfNotNull(next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, ::asWaitingStep, it) }
     }
 
     fun refused(session: String?, tryAgain: Boolean = false) {

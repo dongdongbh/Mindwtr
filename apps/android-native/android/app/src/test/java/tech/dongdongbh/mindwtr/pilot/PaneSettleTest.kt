@@ -199,6 +199,27 @@ class PaneSettleTest {
         assertEquals(listOf("task $promote"), events)
     }
 
+    private fun runningAfter(menuAction: (PaneSettle) -> Unit): Boolean {
+        lateinit var settle: PaneSettle
+        var open: OpenDraft? = draft
+        settle = PaneSettle({ open }, { false }, { }, { open = null }, { it() }, { it() }, { _, _, _ -> menuAction(settle) }, { }, { _, _ -> })
+        settle.choose("first", promote)
+        runCatching { settle.saved("first")?.run() }
+        return settle.running
+    }
+
+    @Test fun aStepIsNotRunningForeverWhenItNeverReportsItsEnd() = assertFalse(runningAfter { })
+
+    @Test fun aStepIsNotRunningForeverWhenItClosesTheTask() = assertFalse(runningAfter { it.closed() })
+
+    @Test fun aStepIsNotRunningForeverWhenItThrows() = assertFalse(runningAfter { error("the action failed") })
+
+    @Test fun aStepIsRunningWhileItStarts() {
+        var started = false
+        runningAfter { started = it.running }
+        assertTrue(started)
+    }
+
     @Test fun aSecondChoiceReplacesTheFirst() {
         for ((earlier, later) in listOf(link to promote, promote to link)) {
             settle.choose("first", earlier)

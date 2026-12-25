@@ -74,7 +74,7 @@ class WaitingStepsTest {
         private fun runMenu(action: SavedAction, ran: () -> Unit) {
             menuStartedOnFreshPane = editor == null || shown == revision
             var read = ""
-            runSavedAction(::whenIdle,
+            runSavedAction({ then -> whenIdle { settle.asWaitingStep(then) } },
                 readRevision = { use -> if (!perform({ use(read) }) { read = "$revision" }) use(null) },
                 send = { sent -> write("menu ${action.kind}", sent.toInt()) }, ran)
         }
@@ -186,6 +186,7 @@ class WaitingStepsTest {
         val app = App(unsavable = "star").apply { star(); promote(); finishSave(Save.Written) }
         assertEquals(listOf<String>(), app.events.filter { it.startsWith("menu") })
         assertEquals(1, app.messages)
+        assertEquals(false, app.settle.running)
     }
 
     @Test fun aMenuActionRunsBeforeTheNextTaskOpens() {
