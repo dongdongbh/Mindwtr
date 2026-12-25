@@ -90,14 +90,14 @@ internal class PaneSettle(
                 if (goal == SettleGoal.Close) close()
                 then()
             }
-            busy() -> {
+            busy() && chosen(open.session) == null -> {
                 leavesTheLink(open.session, goal)
                 whenIdle { request(goal, refused, then) }
             }
             else -> {
                 waiting = Waiting(open.session, emptyList(), null).plus(step)
                 leavesTheLink(open.session, goal)
-                save()
+                if (!busy()) save()
             }
         }
     }

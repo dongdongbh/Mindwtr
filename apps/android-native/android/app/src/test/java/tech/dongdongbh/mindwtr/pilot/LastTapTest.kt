@@ -68,6 +68,9 @@ class LastTapTest {
 
     @Test fun queuedPromoteThenRow() = check("editor=second screen=inbox", App(editsPending = true).apply { tapMenu("promote"); until(50); tapRow("second"); until(100); editsDone() })
     @Test fun queuedDuplicateThenRow() = check("editor=second screen=inbox", App(editsPending = true).apply { tapMenu("duplicate"); until(50); tapRow("second"); until(100); editsDone() })
+    @Test fun promoteThenRailWhileTheSaveRuns() = check("editor=null screen=focus", App().apply { tapMenu("promote"); until(50); tapRail("focus") })
+    @Test fun duplicateThenRailWhileTheSaveRuns() = check("editor=null screen=focus", App().apply { tapMenu("duplicate"); until(50); tapRail("focus") })
+    @Test fun completeThenRailRunsInOrder() { val a = App().apply { tapMenu("complete"); until(50); tapRail("focus"); until(20_000) }; assertEquals("[saved first, close first, complete, screen focus]", a.events.toString()) }
     @Test fun linkThenRail() = check("editor=null screen=focus", App().apply { tapLink("p1"); until(50); tapRail("focus") })
     @Test fun promoteAlone() = check("editor=null screen=project", App().apply { tapMenu("promote") })
 }
