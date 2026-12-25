@@ -2,6 +2,8 @@
 
 Changes collected since the latest stable release.
 
+- iOS: ticking items in a checklist that you opened on a task in a list no longer makes the list jump or closes the checklist. The tick shows at once, and you can tick the next items while the first one is being saved.
+- iOS: with Push to calendar on, a task's calendar event keeps following the task. Before, when an update to the calendar was interrupted, for example because you changed a task at that moment, the event of one task could stop changing until you restarted Mindwtr.
 - Desktop, iOS and Android: AI Clarify now turns a suggested time such as "45 minutes" into a normal time estimate, and leaves out a time that it cannot read. Before, desktop saved the words of the AI as the estimate, and on iOS and Android you could not apply the suggestion.
 - iOS and Android: a task now opens also when it holds a time estimate, priority, energy level, repeat rule, date or completion time that Mindwtr does not know. Such a value can come from an older version or from a script that uses the self-hosted server. Before, the task did not open. The value stays as it is until you choose another one.
 - Android: the date picker uses the Persian (Jalali) calendar when you chose it in Settings.
