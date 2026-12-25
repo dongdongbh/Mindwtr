@@ -1927,6 +1927,8 @@ export const ukOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "Дата початку й далі визначає доступність завдання. Якщо вимкнути, доступні завдання з’являються в Наступних діях, крім тих, що мають термін сьогодні, прострочені або додані до фокусу вручну.",
     "settings.defaultProjectFlowMode": "Потік проекту за замовчуванням",
     "settings.defaultProjectFlowModeDesc": "Застосовується тільки при створенні нових проектів. Існуючі проекти зберігають поточний потік.",
+    "settings.defaultProjectTaskStatus": "Початковий статус нових завдань проекту",
+    "settings.defaultProjectTaskStatusDesc": "Застосовується, коли ви додаєте завдання всередині проекту. Існуючі завдання зберігають свій статус.",
     "settings.projectFlowParallel": "Паралельний",
     "settings.projectFlowSequential": "Послідовний",
     "settings.timeEstimatePresets": "Попередні налаштування оцінки часу",

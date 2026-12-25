@@ -1942,6 +1942,8 @@ export const faOverrides: Record<string, string> = {
         'settings.focusIncludeStartDatesDesc': 'تاریخ شروع همچنان زمان در دسترس شدن کار را تعیین می‌کند. اگر خاموش باشد، کارهای در دسترس در اقدام‌های بعدی نمایش داده می‌شوند، مگر اینکه موعدشان رسیده یا گذشته باشد یا دستی به تمرکز افزوده شده باشند.',
         'settings.defaultProjectFlowMode': 'روند پیش‌فرض پروژه',
         'settings.defaultProjectFlowModeDesc': 'فقط هنگام ایجاد پروژه‌های جدید اعمال می‌شود. پروژه‌های موجود روند فعلی خود را حفظ می‌کنند.',
+        'settings.defaultProjectTaskStatus': 'وضعیت آغازین کارهای جدید پروژه',
+        'settings.defaultProjectTaskStatusDesc': 'هنگام افزودن کار درون یک پروژه اعمال می‌شود. کارهای موجود وضعیت خود را حفظ می‌کنند.',
         'settings.projectFlowParallel': 'موازی',
         'settings.projectFlowSequential': 'ترتیبی',
         'settings.timeEstimatePresets': 'پیش‌تنظیم‌های برآورد زمان',

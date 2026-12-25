@@ -1597,6 +1597,8 @@ export const frOverrides: Record<string, string> = {
         'settings.focusTaskLimitDesc': 'Définissez le nombre maximum de tâches à conserver dans vos priorités du jour.',
         'settings.defaultProjectFlowMode': 'Mode de flux de projet par défaut',
         'settings.defaultProjectFlowModeDesc': 'Choisissez le mode de flux de projet par défaut. Uniquement disponible à la création de projets, les projets existants gardent leur flux.',
+        'settings.defaultProjectTaskStatus': 'Statut des nouvelles tâches de projet',
+        'settings.defaultProjectTaskStatusDesc': 'S’applique lorsque vous ajoutez une tâche dans un projet. Les tâches existantes gardent leur statut.',
         'settings.projectFlowParallel': 'Parallèle',
         'settings.projectFlowSequential': 'Séquentiel',
         'settings.timeEstimatePresets': 'Préréglages d’estimation de temps',

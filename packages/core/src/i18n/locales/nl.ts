@@ -2534,6 +2534,8 @@ export const nlOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "Startdatums bepalen nog steeds de beschikbaarheid. Als dit uitstaat, verschijnen beschikbare taken in Volgende acties, tenzij ze een deadline hebben, te laat zijn of handmatig in focus zijn gezet.",
     "settings.defaultProjectFlowMode": "Standaard projectverloop",
     "settings.defaultProjectFlowModeDesc": "Geldt alleen voor nieuwe projecten. Bestaande projecten houden hun huidige verloop.",
+    "settings.defaultProjectTaskStatus": "Nieuwe projecttaken beginnen als",
+    "settings.defaultProjectTaskStatusDesc": "Geldt wanneer je een taak binnen een project toevoegt. Bestaande taken houden hun status.",
     "settings.projectFlowParallel": "Parallel",
     "settings.projectFlowSequential": "Opeenvolgend",
     "settings.timeEstimatePresets": "Voorinstellingen voor tijdsinschatting",

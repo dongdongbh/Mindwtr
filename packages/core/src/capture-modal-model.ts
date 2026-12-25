@@ -18,7 +18,7 @@ import type { StoreActionResult } from './store-types';
 import { sanitizeAttachmentUriForSyncMerge } from './sync-normalization';
 import { getSavedTaxonomyTokens } from './taxonomy-catalog';
 import { getUsedTaskTokens } from './task-token-usage';
-import type { AppSettings, Area, Attachment, Project, Task, TimeEstimate } from './types';
+import type { AppSettings, Area, Attachment, DefaultProjectTaskStatus, Project, Task, TimeEstimate } from './types';
 import { readCaptureDestination, type CaptureDestination } from './capture-destination';
 import { getBareHttpUrl } from './attachment-link-utils';
 
@@ -86,6 +86,18 @@ export function readCaptureModalInitialDestination(value: CaptureModalParam): Ca
     if (props.areaId !== undefined) return readCaptureDestination({ kind: 'area', id: props.areaId });
     return undefined;
 }
+
+export const isCaptureModalStatusProjectDefault = (value: CaptureModalParam): boolean => (
+    parseInitialPropsJson(value).statusIsProjectDefault === true
+);
+
+export const buildNewProjectTaskParams = (
+    task: { projectId: string; sectionId?: string },
+    status: DefaultProjectTaskStatus,
+): CaptureModalParams => ({
+    initialProps: JSON.stringify({ ...task, status, statusIsProjectDefault: true }),
+    returnTo: `/projects-screen?projectId=${encodeURIComponent(task.projectId)}`,
+});
 
 const normalizeInitialTokenList = (value: unknown, prefix?: '@' | '#'): string[] | undefined => {
     if (!Array.isArray(value)) return undefined;
@@ -281,6 +293,7 @@ export function buildCaptureModalRequest(input: {
     projects: readonly Project[];
 
     initialProps: Partial<Task>;
+    statusIsProjectDefault?: boolean;
 
     projectParam: string;
 
@@ -310,6 +323,7 @@ export function buildCaptureModalRequest(input: {
             rawInput: input.text,
             projects: input.projects,
             initialProps: surfaceProps,
+            ...(input.statusIsProjectDefault ? { statusIsProjectDefault: true } : {}),
             selectedAreaId: input.defaultAreaId,
             starNewTask: false,
         },
