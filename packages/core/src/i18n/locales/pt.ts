@@ -2868,7 +2868,7 @@ export const ptOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "Fluxo padrão de projetos",
     "settings.defaultProjectFlowModeDesc": "Aplica-se apenas ao criar novos projetos. Os projetos existentes mantêm o fluxo atual.",
     "settings.defaultProjectTaskStatus": "Novas tarefas de projeto começam como",
-    "settings.defaultProjectTaskStatusDesc": "Aplica-se ao adicionar uma tarefa dentro de um projeto. As tarefas existentes mantêm o status.",
+    "settings.defaultProjectTaskStatusDesc": "Aplica-se ao adicionar uma tarefa dentro de um projeto. As tarefas existentes mantêm o status. Tarefas com estrela, data de início ou data de vencimento ainda começam como “Próximo”.",
     "settings.projectFlowParallel": "Paralelo",
     "settings.projectFlowSequential": "Sequencial",
     "settings.featureTimeline": "Visualização de linha do tempo",

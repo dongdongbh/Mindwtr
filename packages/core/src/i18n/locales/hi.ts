@@ -2793,7 +2793,7 @@ export const hiOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "डिफ़ॉल्ट परियोजना प्रवाह",
     "settings.defaultProjectFlowModeDesc": "केवल नई परियोजनाएँ बनाते समय लागू होता है। मौजूदा परियोजनाएँ अपना मौजूदा प्रवाह रखती हैं।",
     "settings.defaultProjectTaskStatus": "परियोजना के नए कार्यों की शुरुआती स्थिति",
-    "settings.defaultProjectTaskStatusDesc": "जब आप किसी परियोजना के अंदर कार्य जोड़ते हैं, तब लागू होता है। मौजूदा कार्य अपनी स्थिति बनाए रखते हैं।",
+    "settings.defaultProjectTaskStatusDesc": "जब आप किसी परियोजना के अंदर कार्य जोड़ते हैं, तब लागू होता है। मौजूदा कार्य अपनी स्थिति बनाए रखते हैं। तारांकित, आरंभ तिथि या नियत तिथि वाले कार्य फिर भी “अगला” के रूप में शुरू होते हैं।",
     "settings.projectFlowParallel": "समानांतर",
     "settings.projectFlowSequential": "क्रमबद्ध",
     "settings.featureTimeline": "समयरेखा दृश्य",

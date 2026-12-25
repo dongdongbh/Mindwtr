@@ -334,7 +334,8 @@ export function planCaptureTask(
         props = { ...props, status: resolveCaptureStatusForStart(unchosen, 'inbox') };
     }
     const leavesProject = !props.projectId && !assembly.projectToCreate;
-    if (input.statusIsProjectDefault && !statusChosen && props.status === 'someday' && (props.isFocusedToday || leavesProject)) {
+    const isCommitted = Boolean(props.isFocusedToday || props.startTime || props.dueDate);
+    if (input.statusIsProjectDefault && !statusChosen && props.status === 'someday' && (isCommitted || leavesProject)) {
         props = { ...props, status: 'next' };
     }
 

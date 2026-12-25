@@ -131,6 +131,8 @@ describe('native host contract: the capture popup', () => {
         expect(await save('Call the painter /waiting')).toMatchObject({ status: 'waiting' });
         const starred = value(host.editQuickCapture({ text: 'Paint today', options, edit: { type: 'toggleFocus' } })).view.options;
         expect(await save('Paint today', starred)).toMatchObject({ status: 'next', isFocusedToday: true });
+        for (const dated of [{ ...options, dueDate: '2027-03-01' }, { ...options, startTime: '2027-03-01' }])
+            expect((await save(`Paint with ${dated.dueDate ? 'due' : 'start'} date`, dated))?.status).toBe('next');
         expect(value(host.openQuickCapture({ initialProps: { projectId: 'p-home' } })).options.status).toBeUndefined();
         expect(value(host.openQuickCapture()).options.status).toBeUndefined();
     });

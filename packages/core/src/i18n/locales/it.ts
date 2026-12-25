@@ -2063,7 +2063,7 @@ export const itOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "Flusso predefinito dei progetti",
     "settings.defaultProjectFlowModeDesc": "Si applica solo alla creazione di nuovi progetti. I progetti esistenti mantengono il flusso attuale.",
     "settings.defaultProjectTaskStatus": "Stato iniziale delle nuove attività di progetto",
-    "settings.defaultProjectTaskStatusDesc": "Si applica quando aggiungi un’attività all’interno di un progetto. Le attività esistenti mantengono il loro stato.",
+    "settings.defaultProjectTaskStatusDesc": "Si applica quando aggiungi un’attività all’interno di un progetto. Le attività esistenti mantengono il loro stato. Le attività con una stella, una data di inizio o una scadenza iniziano comunque come «Prossimo passo».",
     "settings.projectFlowParallel": "Parallelo",
     "settings.projectFlowSequential": "Sequenziale",
         'settings.timeEstimatePresets': 'Preset tempo stimato',

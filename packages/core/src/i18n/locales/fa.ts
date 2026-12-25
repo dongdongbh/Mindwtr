@@ -1943,7 +1943,7 @@ export const faOverrides: Record<string, string> = {
         'settings.defaultProjectFlowMode': 'روند پیش‌فرض پروژه',
         'settings.defaultProjectFlowModeDesc': 'فقط هنگام ایجاد پروژه‌های جدید اعمال می‌شود. پروژه‌های موجود روند فعلی خود را حفظ می‌کنند.',
         'settings.defaultProjectTaskStatus': 'وضعیت آغازین کارهای جدید پروژه',
-        'settings.defaultProjectTaskStatusDesc': 'هنگام افزودن کار درون یک پروژه اعمال می‌شود. کارهای موجود وضعیت خود را حفظ می‌کنند.',
+        'settings.defaultProjectTaskStatusDesc': 'هنگام افزودن کار درون یک پروژه اعمال می‌شود. کارهای موجود وضعیت خود را حفظ می‌کنند. کارهای دارای ستاره، تاریخ شروع یا سررسید همچنان با وضعیت «بعدی» آغاز می‌شوند.',
         'settings.projectFlowParallel': 'موازی',
         'settings.projectFlowSequential': 'ترتیبی',
         'settings.timeEstimatePresets': 'پیش‌تنظیم‌های برآورد زمان',

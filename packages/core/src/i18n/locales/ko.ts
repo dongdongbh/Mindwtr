@@ -1746,7 +1746,7 @@ export const koOverrides: Record<string, string> = {
         'settings.defaultProjectFlowMode': '기본 프로젝트 흐름',
         'settings.defaultProjectFlowModeDesc': '새 프로젝트를 생성할 때만 적용됩니다. 기존 프로젝트는 현재 흐름을 유지합니다.',
         'settings.defaultProjectTaskStatus': '새 프로젝트 할 일의 시작 상태',
-        'settings.defaultProjectTaskStatusDesc': '프로젝트 안에서 할 일을 추가할 때 적용됩니다. 기존 할 일은 현재 상태를 유지합니다.',
+        'settings.defaultProjectTaskStatusDesc': '프로젝트 안에서 할 일을 추가할 때 적용됩니다. 기존 할 일은 현재 상태를 유지합니다. 별표, 시작일 또는 마감일이 있는 할 일은 그대로 ‘다음’ 상태로 시작합니다.',
         'settings.projectFlowParallel': '병렬',
         'settings.projectFlowSequential': '순차',
         'settings.timeEstimatePresets': '시간 추정 사전 설정',

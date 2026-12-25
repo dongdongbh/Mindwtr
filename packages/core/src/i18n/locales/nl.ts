@@ -2535,7 +2535,7 @@ export const nlOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "Standaard projectverloop",
     "settings.defaultProjectFlowModeDesc": "Geldt alleen voor nieuwe projecten. Bestaande projecten houden hun huidige verloop.",
     "settings.defaultProjectTaskStatus": "Nieuwe projecttaken beginnen als",
-    "settings.defaultProjectTaskStatusDesc": "Geldt wanneer je een taak binnen een project toevoegt. Bestaande taken houden hun status.",
+    "settings.defaultProjectTaskStatusDesc": "Geldt wanneer je een taak binnen een project toevoegt. Bestaande taken houden hun status. Taken met een ster, startdatum of deadline beginnen nog steeds als ‘Volgende’.",
     "settings.projectFlowParallel": "Parallel",
     "settings.projectFlowSequential": "Opeenvolgend",
     "settings.timeEstimatePresets": "Voorinstellingen voor tijdsinschatting",

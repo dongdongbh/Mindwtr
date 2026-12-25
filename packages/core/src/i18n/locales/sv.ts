@@ -1938,7 +1938,7 @@ export const svOverrides: Record<string, string> = {
         'settings.defaultProjectFlowMode': 'Standardflöde för projekt',
         'settings.defaultProjectFlowModeDesc': 'Gäller endast när nya projekt skapas. Befintliga projekt behåller sitt nuvarande flöde.',
         'settings.defaultProjectTaskStatus': 'Nya projektuppgifter börjar som',
-        'settings.defaultProjectTaskStatusDesc': 'Gäller när du lägger till en uppgift i ett projekt. Befintliga uppgifter behåller sin status.',
+        'settings.defaultProjectTaskStatusDesc': 'Gäller när du lägger till en uppgift i ett projekt. Befintliga uppgifter behåller sin status. Uppgifter med stjärna, startdatum eller förfallodatum börjar ändå som ”Nästa”.',
         'settings.projectFlowParallel': 'Parallellt',
         'settings.projectFlowSequential': 'Sekventiellt',
         'settings.timeEstimatePresets': 'Förinställningar för tidsuppskattning',

@@ -1901,7 +1901,7 @@ export const zhHans: Record<string, string> = {
         'settings.defaultProjectFlowMode': '默认项目流程',
         'settings.defaultProjectFlowModeDesc': '仅在创建新项目时应用。现有项目保留当前流程。',
         'settings.defaultProjectTaskStatus': '项目中新任务的初始状态',
-        'settings.defaultProjectTaskStatusDesc': '在项目内添加任务时应用。现有任务保留其状态。',
+        'settings.defaultProjectTaskStatusDesc': '在项目内添加任务时应用。现有任务保留其状态。带星标、开始日期或截止日期的任务仍以“下一步”开始。',
         'settings.projectFlowParallel': '并行',
         'settings.projectFlowSequential': '顺序',
         'settings.timeEstimatePresets': '时间预估选项',

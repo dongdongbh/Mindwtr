@@ -2082,12 +2082,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     fun openProjectCapture(projectId: String, sectionId: String? = null) {
         if (capture != null || captureModal.open != null) return
         if ("capturing" in waitingDrafts || "captureModal" in waitingDrafts) return openWaitingDrafts()
-        val initialProps = JSONObject().put("projectId", projectId).put("status", "next").put("sectionId", sectionId)
-        val params = JSONObject().put("initialProps", initialProps.toString())
-            .put("returnTo", "/projects-screen?projectId=${android.net.Uri.encode(projectId)}")
+        val projectTask = JSONObject().put("projectId", projectId).put("sectionId", sectionId)
         perform { runtime ->
-            val reply = runtime.menuRead("captureModalOpen", JSONObject().put("params", params).toString())
-            ui { captureModal.opened(params, reply) }
+            val reply = runtime.menuRead("captureModalOpen", JSONObject().put("projectTask", projectTask).toString())
+            ui { captureModal.opened(reply.getJSONObject("params"), reply) }
         }
     }
 
