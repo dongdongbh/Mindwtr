@@ -3649,7 +3649,7 @@ struct TaskCard: View {
             } else { return .discarded }
             return .handled
         }
-        if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
+        if let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme),
            let original = NativeMarkdownLinkURL.originalHref(url, runs: meta.object("description").objects("inline")) {
             Task {
                 await NativeNoteAppLink.open(original, surface: "markdown", admission: { model.workspaceAdmissionsOpen }) { opened in
@@ -3659,7 +3659,7 @@ struct TaskCard: View {
             }
             return .handled
         }
-        return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+        return NativeMarkdownLinkURL.systemSchemes.contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
     }
 
     private var focusBlockedReason: String {

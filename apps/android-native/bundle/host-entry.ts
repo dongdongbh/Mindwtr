@@ -530,6 +530,7 @@ const collectFeedbackDiagnostics = async (): Promise<string | null> => {
 };
 
 
+const LINK_APP_NAMES: Record<string, string> = { upnote: 'UpNote', obsidian: 'Obsidian', message: 'Apple Mail', 'x-devonthink-item': 'DEVONthink' };
 const QUEUE = `files/${PENDING_CAPTURES_DIRECTORY}`;
 const pendingCaptureQueue = {
     list: async () => JSON.parse(checked(native().fileList(QUEUE))) as string[] | null,
@@ -7710,10 +7711,10 @@ globalThis.MindwtrHost = {
     logLinkHandoff(outcome: string, surface: string, scheme = 'upnote'): string {
         return submit(async () => {
             if (!['opened', 'failed'].includes(outcome) || !['markdown', 'attachment'].includes(surface)
-                || !['upnote', 'obsidian'].includes(scheme)) return {};
+                || !Object.hasOwn(LINK_APP_NAMES, scheme)) return {};
             const meta = { scope: 'links', force: true, context: { outcome, surface, scheme,
                 ...(scheme === 'obsidian' ? { releaseCheck: 'v1.3.9/ios-native-obsidian-link' } : {}) } };
-            const noteApp = scheme === 'upnote' ? 'UpNote' : 'Obsidian';
+            const noteApp = LINK_APP_NAMES[scheme];
             if (outcome === 'failed') logWarn(`Native ${noteApp} handoff failed`, meta);
             else logInfo(`Native ${noteApp} handoff accepted`, meta);
             return {};

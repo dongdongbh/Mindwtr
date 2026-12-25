@@ -5332,7 +5332,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func recordNoteAppHandoff(_ outcome: String, surface: String, scheme: String = "upnote") async {
-        guard workspaceAdmissionsOpen, ["upnote", "obsidian"].contains(scheme) else { return }
+        guard workspaceAdmissionsOpen, NativeMarkdownLinkURL.appSchemes.contains(scheme) else { return }
         _ = await refusalLogged("logLinkHandoff", { try await query("logLinkHandoff", [outcome, surface, scheme]) })
     }
     private let taskRecoveryScheduleFields = ["startTime", "dueDate", "relativeStartOffset", "reviewAt"]
