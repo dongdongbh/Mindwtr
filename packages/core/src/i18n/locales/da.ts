@@ -2183,7 +2183,7 @@ export const daOverrides: Record<string, string> = {
     'errorBoundary.retry': 'Prøv igen',
     'persistence.failureMessage': 'Dine seneste ændringer kunne ikke gemmes. Hold Mindwtr åben, og prøv igen.',
     'persistence.databaseDamaged': "Databasefilen på denne computer er beskadiget, så Mindwtr kan ikke gemme dine ændringer. Du ser den seneste kopi, der kunne læses. Eksporter en sikkerhedskopi, før du lukker Mindwtr.",
-    'persistence.databaseUnreadable': "Mindwtr kunne ikke læse dine opgaver: databasen er beskadiget. Tilføj ikke opgaver nu. Afslut Mindwtr, og flyt data.json og alle filer, der begynder med mindwtr.db, til dit skrivebord. Start derefter Mindwtr, og gendan et øjebliksbillede (Indstillinger › Synkronisering) eller en sikkerhedskopi (Indstillinger › Data).",
+    'persistence.databaseUnreadable': "Mindwtr kunne ikke læse dine opgaver: databasen er beskadiget. Tilføj ikke opgaver nu. Afslut Mindwtr, og flyt data.json og alle filer, der begynder med mindwtr.db, til dit skrivebord. Start derefter Mindwtr. Hvis du bruger synkronisering, så vent, til den er færdig: dine opgaver kommer tilbage. Kun hvis de ikke kommer tilbage, skal du gendanne et øjebliksbillede (Indstillinger › Synkronisering) eller en sikkerhedskopi (Indstillinger › Data).",
     'persistence.retrying': 'Gemmer...',
     'persistence.saved': 'Ændringer gemt',
     'audio.loading': 'Indlæser lyd...',

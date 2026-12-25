@@ -1420,6 +1420,34 @@ describe('backup transfer', () => {
         }
     });
 
+    describe('start with a new empty library after the database was unreadable', () => {
+        const restoredAt = '2026-04-01T00:00:10.000Z';
+        const base = buildAppData();
+        const snapshot: AppData = { ...base, settings: {} };
+        const empty: AppData = { ...base, tasks: [], settings: {} };
+        const server: AppData = {
+            ...snapshot,
+            tasks: [
+                { ...base.tasks[0], title: 'Newer title', updatedAt: '2026-03-31T00:00:00.000Z', rev: 9, revBy: 'other-device' },
+                { ...base.tasks[0], id: 'newer-task', title: 'Added after the snapshot', updatedAt: '2026-03-31T00:00:00.000Z', rev: 1, revBy: 'other-device' },
+            ],
+        };
+        const liveTitles = (data: AppData) => data.tasks.filter((task) => !task.deletedAt).map((task) => task.title).sort();
+
+        it('gets everything back from sync alone', () => {
+            expect(liveTitles(mergeAppData(empty, server, { nowIso: restoredAt }))).toEqual(['Added after the snapshot', 'Newer title']);
+        });
+
+        it('deletes newer tasks on every device when an old snapshot is restored after that sync', () => {
+            const afterSync = mergeAppData(empty, server, { nowIso: restoredAt });
+            const restored = prepareRestoredBackupDataForSync(snapshot, { previousData: afterSync, restoredAt });
+            const nextSync = mergeAppData(restored, server, { nowIso: restoredAt });
+
+            expect(liveTitles(nextSync)).toEqual([base.tasks[0].title]);
+            expect(nextSync.tasks.find((task) => task.id === 'newer-task')?.deletedAt).toBe(restoredAt);
+        });
+    });
+
     describe('a value that the older backup does not have', () => {
         const restoredAt = '2026-12-23T12:00:00.000Z';
         const reference = {

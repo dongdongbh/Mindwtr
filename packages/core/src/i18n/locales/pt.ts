@@ -2938,7 +2938,7 @@ export const ptOverrides: Record<string, string> = {
     "common.change": "Alterar",
     "persistence.failureMessage": "Não foi possível salvar suas alterações mais recentes. Mantenha o Mindwtr aberto e tente novamente.",
     "persistence.databaseDamaged": "O arquivo do banco de dados neste computador está danificado, por isso o Mindwtr não consegue salvar suas alterações. Você está vendo a última cópia que pôde ser lida. Exporte um backup antes de fechar o Mindwtr.",
-    "persistence.databaseUnreadable": "O Mindwtr não conseguiu ler suas tarefas: o banco de dados está danificado. Não adicione tarefas agora. Saia do Mindwtr e mova data.json e todos os arquivos que começam com mindwtr.db para a sua área de trabalho. Depois abra o Mindwtr e restaure um instantâneo (Configurações › Sincronização) ou um backup (Configurações › Dados).",
+    "persistence.databaseUnreadable": "O Mindwtr não conseguiu ler suas tarefas: o banco de dados está danificado. Não adicione tarefas agora. Saia do Mindwtr e mova data.json e todos os arquivos que começam com mindwtr.db para a sua área de trabalho. Depois abra o Mindwtr. Se você usa a sincronização, espere ela terminar: suas tarefas voltam. Somente se elas não voltarem, restaure um instantâneo (Configurações › Sincronização) ou um backup (Configurações › Dados).",
     "persistence.retrying": "Salvando…",
     "persistence.saved": "Alterações salvas",
     "attachments.retryTranscription": "Transcrever novamente",

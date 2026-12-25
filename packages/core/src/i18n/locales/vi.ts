@@ -3454,7 +3454,7 @@ export const viOverrides: Record<string, string> = {
     "common.reviewLater": "Xem lại sau",
     "persistence.failureMessage": "Không thể lưu các thay đổi mới nhất của bạn. Hãy giữ Mindwtr mở và thử lại.",
     "persistence.databaseDamaged": "Tệp cơ sở dữ liệu trên máy tính này bị hỏng nên Mindwtr không thể lưu các thay đổi của bạn. Bạn đang xem bản sao cuối cùng còn đọc được. Hãy xuất bản sao lưu trước khi đóng Mindwtr.",
-    "persistence.databaseUnreadable": "Mindwtr không thể đọc các nhiệm vụ của bạn: cơ sở dữ liệu bị hỏng. Đừng thêm nhiệm vụ lúc này. Hãy thoát Mindwtr và chuyển data.json cùng mọi tệp có tên bắt đầu bằng mindwtr.db ra màn hình nền. Sau đó mở Mindwtr và khôi phục một ảnh chụp khôi phục (Cài đặt › Đồng bộ) hoặc bản sao lưu (Cài đặt › Dữ liệu).",
+    "persistence.databaseUnreadable": "Mindwtr không thể đọc các nhiệm vụ của bạn: cơ sở dữ liệu bị hỏng. Đừng thêm nhiệm vụ lúc này. Hãy thoát Mindwtr và chuyển data.json cùng mọi tệp có tên bắt đầu bằng mindwtr.db ra màn hình nền. Sau đó mở Mindwtr. Nếu bạn dùng đồng bộ, hãy đợi đến khi đồng bộ xong: các nhiệm vụ của bạn sẽ trở lại. Chỉ khôi phục ảnh chụp khôi phục (Cài đặt › Đồng bộ) hoặc bản sao lưu (Cài đặt › Dữ liệu) khi các nhiệm vụ không trở lại.",
     "persistence.retrying": "Đang lưu…",
     "persistence.saved": "Đã lưu thay đổi",
     "bulk.deleteFailed": "Không thể xóa các nhiệm vụ đã chọn",
