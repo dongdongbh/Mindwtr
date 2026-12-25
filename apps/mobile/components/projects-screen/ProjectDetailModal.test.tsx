@@ -1576,7 +1576,7 @@ describe('ProjectDetailModal lifecycle actions', () => {
         expect(findContainingModal(archiveAction)?.props.visible).toBe(true);
         const description = archiveAction.findAll((node) => (
             typeof node.props.children === 'string'
-            && node.props.children.toLowerCase().includes('archived')
+            && node.props.children.toLowerCase().includes('moves it to completed')
         ));
         expect(description.length).toBeGreaterThan(0);
     });

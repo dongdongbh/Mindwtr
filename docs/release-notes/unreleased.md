@@ -315,3 +315,4 @@ Changes collected since the latest stable release.
 - All apps: the date of a projected repeat in the Calendar now uses the date order of your language and the Persian calendar when it is on. Before, it was always month first, such as "Dez. 24" in German. On iOS and Android with the Persian calendar, the Calendar's titles now show the day before the month.
 - Desktop, iOS and Android: the texts in Settings are shorter and easier to understand in every language. The hint for dates in quick add only shows words that work in your language.
 - All apps: the notice before you turn on the AI assistant now lists everything that Mindwtr sends to the AI service, including other tasks and projects.
+- All apps: shorter, plainer helper texts on empty pages and in the reviews.

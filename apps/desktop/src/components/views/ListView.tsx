@@ -1189,7 +1189,7 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
             case 'inbox':
                 return {
                     title: tFallback(t, 'list.inbox', 'Inbox'),
-                    body: resolveText('inbox.emptyAddHint', 'Inbox is clear. Capture something new.'),
+                    body: resolveText('inbox.emptyAddHint', 'New tasks go here until you sort them.'),
                     action: tFallback(t, 'nav.addTask', 'Add task'),
                 };
             case 'next':
@@ -1200,22 +1200,22 @@ const ListViewContent = memo(function ListViewContent({ title, statusFilter }: L
             case 'waiting':
                 return {
                     title: resolveText('waiting.empty', tFallback(t, 'list.waiting', 'Waiting')),
-                    body: resolveText('waiting.emptyHint', 'Track delegated or pending items.'),
+                    body: resolveText('waiting.emptyHint', 'For tasks that someone else has to do first.'),
                 };
             case 'someday':
                 return {
                     title: resolveText('someday.empty', tFallback(t, 'list.someday', 'Someday')),
-                    body: resolveText('someday.emptyHint', 'Store ideas for later.'),
+                    body: resolveText('someday.emptyHint', 'For ideas and goals you may start later.'),
                 };
             case 'reference':
                 return {
                     title: resolveText('reference.empty', tFallback(t, 'list.reference', 'Reference')),
-                    body: resolveText('reference.emptyHint', 'Reference holds info you might want later — no action required.'),
+                    body: resolveText('reference.emptyHint', 'For information you want to keep but don\'t need to act on.'),
                 };
             case 'done':
                 return {
                     title: tFallback(t, 'list.done', 'Done'),
-                    body: resolveText('done.emptyHint', 'Completed tasks land here — a running log of what you finished.'),
+                    body: resolveText('done.emptyHint', 'Completed tasks appear here.'),
                 };
             default:
                 return {

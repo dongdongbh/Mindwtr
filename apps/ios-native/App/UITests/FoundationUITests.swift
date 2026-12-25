@@ -8927,7 +8927,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mind-sweep-captured-")).count, 0)
         for _ in 0..<4 { sweepTap("mind-sweep-next") }
         XCTAssertEqual(app.staticTexts["mind-sweep-summary-count"].label,
-            "Nothing surfaced this time — your head may already be clear.")
+            "Nothing captured this time.")
         boardTap(app, "mind-sweep-close")
         app.terminate(); app.launch()
         boardEnabled(app.buttons["search-open"], timeout: 30)

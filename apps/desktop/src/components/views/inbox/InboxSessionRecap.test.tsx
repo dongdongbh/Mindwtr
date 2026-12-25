@@ -77,7 +77,7 @@ describe('Inbox session recap completion paths', () => {
         await waitFor(() => expect(returned.getByTestId('inbox-session-recap').querySelector('summary')).toHaveTextContent('(2)'));
         expect(returned.getByText('Task two').closest('[data-task-id]')).toHaveAttribute('data-recently-completed', 'true');
         returned.unmount();
-        expect(renderInbox().getByText('Capture anything on your mind here — organize later.')).toBeInTheDocument();
+        expect(renderInbox().getByText('New tasks go here until you sort them.')).toBeInTheDocument();
         expect(logInfo).toHaveBeenCalledWith('Inbox session completions recorded', {
             scope: 'inbox', extra: { releaseCheck: 'v1.3.9/inbox-session-recap', entries: 1 },
         });
