@@ -199,6 +199,11 @@ final class NativeCalendarLocalFileHostTests: XCTestCase {
         }
     }
 
+    func testLocalCalendarFileIsAddedWhileTheSystemTouchesTheFileRecords() async throws {
+        let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
+        try await testLocalCalendarFileStillLoadsAfterEachMoveOfTheAppFolder()
+    }
+
     func testCandidateDocumentsCalendarReadsAndRefusesReplacedBoundCacheAncestor() async throws {
         let library = try library("candidate-calendar", rnCandidate: true), io = CalendarFileHostIO()
         let core = host(library, io: io); _ = try await core.start()

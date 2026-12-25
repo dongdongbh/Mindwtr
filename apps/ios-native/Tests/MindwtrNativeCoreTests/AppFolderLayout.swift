@@ -49,6 +49,23 @@ enum AppFolderLayout {
         return root
     }
 
+    static func touchFileRecords(under root: URL) -> () -> Void {
+        let stop = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0), path = root.path
+        Thread.detachNewThread {
+            while stop.wait(timeout: .now()) == .timedOut {
+                for name in FileManager.default.enumerator(atPath: path)?.compactMap({ $0 as? String }) ?? [] where !name.contains("Application Support") {
+                    let file = Darwin.open(path + "/" + name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+                    guard file >= 0 else { continue }
+                    var value = stat()
+                    if fstat(file, &value) == 0, value.st_mode & S_IFMT == S_IFREG { _ = fchmod(file, value.st_mode & 0o7777) }
+                    Darwin.close(file)
+                }
+            }
+            stopped.signal()
+        }
+        return { stop.signal(); stopped.wait() }
+    }
+
     func move(_ root: URL, foreign: Bool = false) throws -> URL {
         let suffix = self == .production ? [] : root.pathComponents.suffix(3)
         let old = suffix.reduce(root) { url, _ in url.deletingLastPathComponent() }

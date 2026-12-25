@@ -3,6 +3,7 @@ import CryptoKit
 import JavaScriptCore
 import Security
 import Darwin
+import AttachmentFileInstallerEngine
 import MindwtrWatchPayloadValidation
 
 #if DEBUG
@@ -11882,13 +11883,8 @@ private final class Engine: @unchecked Sendable {
             result.append(buffer.prefix(count))
         }
         var after = stat(), named = stat()
-        func same(_ lhs: stat, _ rhs: stat) -> Bool {
-            lhs.st_dev == rhs.st_dev && lhs.st_ino == rhs.st_ino && lhs.st_mode == rhs.st_mode
-                && lhs.st_nlink == rhs.st_nlink && lhs.st_size == rhs.st_size
-                && lhs.st_mtimespec.tv_sec == rhs.st_mtimespec.tv_sec && lhs.st_mtimespec.tv_nsec == rhs.st_mtimespec.tv_nsec
-        }
         guard result.count == Int(before.st_size), fstat(fd, &after) == 0, lstat(target.path, &named) == 0,
-              same(before, after), same(after, named) else { throw failure }
+              UnchangedFileMark(before) == UnchangedFileMark(after), UnchangedFileMark(after) == UnchangedFileMark(named) else { throw failure }
         return result
     }
     private func ownedEncoded<T: Encodable>(_ value: T) throws -> Data {

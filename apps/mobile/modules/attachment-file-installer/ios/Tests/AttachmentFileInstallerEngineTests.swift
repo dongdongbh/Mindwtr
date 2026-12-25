@@ -841,6 +841,66 @@ final class RetainedProviderInstallerEngineTests: XCTestCase {
     }
   }
 
+  func testInstallJournalFromBeforeAnAppFolderMoveIsKeptAndDoesNotBlockOtherInstalls() throws {
+    let container = "Application/" + UUID().uuidString, movedContainer = "Application/" + UUID().uuidString
+    for sameApplication in [true, false] {
+      try withFixture(container: container) { old in
+        let engine = old.engine { if $0 == .afterInitialJournal { throw Interrupted.boundary } }
+        XCTAssertThrowsError(try old.install(old.stage("new"), old.file("owned.txt"), "new", engine: engine))
+        let journal = try XCTUnwrap(old.artifacts(suffix: ".journal").first), recorded = try Data(contentsOf: journal)
+        try withFixture(container: sameApplication ? movedContainer : "Other/" + movedContainer, base: old.base) { moved in
+          let kept = moved.file(journal.lastPathComponent), target = moved.file("owned.txt")
+          try recorded.write(to: kept)
+          let stage = try moved.stage("next")
+          if sameApplication {
+            guard case .installed = try moved.install(stage, target, "next") else { return XCTFail("Expected install after the move") }
+            XCTAssertEqual(try Data(contentsOf: target), Data("next".utf8))
+          } else {
+            XCTAssertThrowsError(try moved.install(stage, target, "next"))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+          }
+          XCTAssertEqual(try Data(contentsOf: kept), recorded)
+        }
+      }
+    }
+  }
+
+  func testEveryFileStepFinishesWhileTheSystemTouchesTheFileRecords() throws {
+    try withFixture { fixture in
+      let stop = fixture.touchFileRecords()
+      defer { stop() }
+      let facade = try AttachmentFileInstaller(targetRoot: fixture.managed, sourceRoots: [fixture.managed])
+      let large = fixture.file("large.bin"), content = String(repeating: "x", count: 8 * 1024 * 1024)
+      try Data(content.utf8).write(to: large)
+      XCTAssertEqual(try facade.hash(large).sha256, fixture.digest(content))
+      for round in 0..<20 {
+        let operation = String(format: "%032x", round), text = "published \(round)", published = fixture.file("published-\(round).txt")
+        let prepared = try facade.prepareImmutableStage(targetInput: published, operationId: operation)
+        let writer = try facade.openPreparedStageForWriting(prepared, targetInput: published)
+        defer { writer.close() }
+        for byte in Data(text.utf8) { try writer.append(Data([byte])) }
+        try writer.synchronize(); writer.close()
+        guard case .published = try facade.publishImmutable(stagedInput: prepared.stagedUrl, targetInput: published,
+          expectedStagedSha256: fixture.digest(text), expectedStagedIdentity: prepared.stagedIdentity,
+          expectedDirectoryIdentity: prepared.directoryIdentity, expectedPrivateDirectoryIdentity: prepared.privateDirectoryIdentity,
+          directoryDescriptor: fixture.descriptor, requireAuthority: fixture.check) else { return XCTFail("Expected publication") }
+        XCTAssertEqual(try facade.hash(published).sha256, fixture.digest(text))
+        XCTAssertEqual(try facade.hash(published, directoryDescriptor: fixture.descriptor, requireAuthority: fixture.check).sha256, fixture.digest(text))
+        let unused = try facade.prepareImmutableStage(targetInput: published, operationId: operation,
+          directoryDescriptor: fixture.descriptor, requireAuthority: fixture.check)
+        guard case .removed = try facade.retireOwnedPrivateStage(stagedInput: unused.stagedUrl, targetInput: published, operationId: operation,
+          expectedStagedIdentity: unused.stagedIdentity, expectedDirectoryIdentity: unused.directoryIdentity,
+          expectedPrivateDirectoryIdentity: unused.privateDirectoryIdentity, directoryDescriptor: fixture.descriptor, requireAuthority: fixture.check)
+        else { return XCTFail("Expected retirement") }
+        let target = fixture.file("installed-\(round).txt")
+        guard case .installed = try fixture.install(fixture.stage("first"), target, "first"),
+          case .installed = try fixture.install(fixture.stage("second"), target, "second", expected: .present(sha256: fixture.digest("first")))
+        else { return XCTFail("Expected install") }
+        XCTAssertEqual(try Data(contentsOf: target), Data("second".utf8)); XCTAssertEqual(try fixture.artifacts(), [])
+      }
+    }
+  }
+
   func testRetainedJournalInventoryCountsOnlyEligibleRecordsAndDoesNotRecoverUnrelatedTarget() throws {
     try withFixture { fixture in
       for index in 0..<10_001 { try Data().write(to: fixture.file("ordinary-\(index)")) }
@@ -924,9 +984,9 @@ final class RetainedProviderInstallerEngineTests: XCTestCase {
     }
   }
 
-  private func withFixture(_ body: (RetainedRawFixture) throws -> Void) throws {
-    let fixture = try RetainedRawFixture()
-    defer { Darwin.close(fixture.descriptor); try? FileManager.default.removeItem(at: fixture.root) }
+  private func withFixture(container: String = "", base: URL? = nil, _ body: (RetainedRawFixture) throws -> Void) throws {
+    let fixture = try RetainedRawFixture(container: container, base: base)
+    defer { Darwin.close(fixture.descriptor); try? FileManager.default.removeItem(at: base == nil ? fixture.base : fixture.root) }
     try body(fixture)
   }
 }
@@ -941,17 +1001,19 @@ private final class RetainedRawAttempt {
 }
 
 private struct RetainedRawFixture {
+  let base: URL
   let root: URL
   let managed: URL
   let descriptor: Int32
   let check: () throws -> Void
 
-  init() throws {
-    let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".mindwtr-native-tests/raw-installer-" + UUID().uuidString)
+  init(container: String, base existing: URL?) throws {
+    let base = existing ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".mindwtr-native-tests/raw-installer-" + UUID().uuidString)
     try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
     guard let physical = Darwin.realpath(base.path, nil) else { throw NSError(domain: "RetainedRawFixture", code: 1) }
-    root = URL(fileURLWithPath: String(cString: physical), isDirectory: true)
+    self.base = URL(fileURLWithPath: String(cString: physical), isDirectory: true)
     free(physical)
+    root = container.isEmpty ? self.base : self.base.appendingPathComponent(container, isDirectory: true)
     managed = root.appendingPathComponent("Documents/attachments", isDirectory: true)
     try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: true)
     let descriptor = Darwin.open(managed.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
@@ -970,6 +1032,22 @@ private struct RetainedRawFixture {
     let lock = Darwin.openat(descriptor, ".mindwtr-attachment-installer.lock", O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
     guard lock >= 0 else { Darwin.close(descriptor); throw NSError(domain: "RetainedRawFixture", code: 6) }
     Darwin.close(lock)
+  }
+  func touchFileRecords() -> () -> Void {
+    let stop = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0), root = managed.path
+    Thread.detachNewThread {
+      while stop.wait(timeout: .now()) == .timedOut {
+        for name in FileManager.default.enumerator(atPath: root)?.compactMap({ $0 as? String }) ?? [] {
+          let file = Darwin.open(root + "/" + name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+          guard file >= 0 else { continue }
+          var value = stat()
+          if fstat(file, &value) == 0 { _ = fchmod(file, value.st_mode & 0o7777) }
+          Darwin.close(file)
+        }
+      }
+      stopped.signal()
+    }
+    return { stop.signal(); stopped.wait() }
   }
   func file(_ name: String) -> URL { managed.appendingPathComponent(name) }
   func stage(_ text: String) throws -> URL {

@@ -104,32 +104,20 @@ final class ProjectFileAddHostTests: XCTestCase {
         return { fired }
     }
     private func markers() throws -> Int {
-        let log = root.appendingPathComponent("logs/mindwtr.log")
-        guard FileManager.default.fileExists(atPath: log.path) else { return 0 }
-        return try String(contentsOf: log).components(separatedBy: "v1.3.5/ios-project-file-add").count - 1
+        layout.log(root).components(separatedBy: "v1.3.5/ios-project-file-add").count - 1
     }
     private func assertNoTaskOwner(file: StaticString = #filePath, line: UInt = #line) throws {
         XCTAssertNil(try NativeAttachmentDraftStore(databaseURL: database).readMixed(), file: file, line: line)
         XCTAssertNil(try EditorDraftStore(databaseURL: database).read(), file: file, line: line)
     }
 
-    private func changeOnlyCtime(_ file: URL) throws {
-        let fd = Darwin.open(file.path, O_RDWR | O_NOFOLLOW_ANY | O_CLOEXEC)
-        guard fd >= 0 else { throw HostFailure("Fixture metadata open failed") }
-        defer { Darwin.close(fd) }
-        var before = stat(), after = stat()
-        guard fstat(fd, &before) == 0 else { throw HostFailure("Fixture metadata stat failed") }
-        let marker = Data([0x2a])
-        let result = marker.withUnsafeBytes {
-            Darwin.fsetxattr(fd, "com.mindwtr.fixture.ctime", $0.baseAddress, $0.count, 0, 0)
+    func testProjectFileIsAddedWhileTheSystemTouchesTheFileRecords() async throws {
+        for selected in [AppFolderLayout.production, .library] {
+            layout = selected
+            let stop = AppFolderLayout.touchFileRecords(under: fixtureRoot); defer { stop() }
+            try await testActualProviderAddUsesMeasuredBytesAndColdProjectFileOpenWithoutTaskOwner()
+            try FileManager.default.removeItem(at: root)
         }
-        guard result == 0, fstat(fd, &after) == 0 else { throw HostFailure("Fixture metadata mutation failed") }
-        XCTAssertTrue(before.st_dev == after.st_dev && before.st_ino == after.st_ino
-            && before.st_size == after.st_size && before.st_mode == after.st_mode && before.st_nlink == after.st_nlink
-            && before.st_mtimespec.tv_sec == after.st_mtimespec.tv_sec && before.st_mtimespec.tv_nsec == after.st_mtimespec.tv_nsec,
-            "Metadata fixture must preserve identity, bytes, mode, mtime and link count")
-        XCTAssertFalse(before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec && before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec,
-            "Metadata fixture must advance ctime")
     }
 
     func testActualProviderAddUsesMeasuredBytesAndColdProjectFileOpenWithoutTaskOwner() async throws {
@@ -574,54 +562,6 @@ final class ProjectFileAddHostTests: XCTestCase {
         _ = try await cold.recoverProjectFileAdd(requestId: id)
         XCTAssertEqual(try stored().filter { $0["id"] as? String == id }.count, 1)
         XCTAssertEqual(try inode(file), identity); XCTAssertEqual(try Data(contentsOf: file), bytes)
-    }
-
-    func testMutableProviderOutputCtimeChangeStillRequiresExactPublishedContent() async throws {
-        let picked = try await seed("mutable-ctime"), hooks = NativeAttachmentHostHooks()
-        var changed = false
-        hooks.configureJobs = { jobs in jobs.beforeProviderOutputNamedStat = { frozen in
-            guard !frozen && !changed else { return }
-            let entries = try FileManager.default.contentsOfDirectory(at: self.cache, includingPropertiesForKeys: nil)
-            XCTAssertEqual(entries.count, 1)
-            try self.changeOnlyCtime(XCTUnwrap(entries.first))
-            changed = true
-        } }
-        let host = core(); try await host.configureAttachmentHost(hooks); _ = try await host.start()
-        let input = try await request(host), id = try XCTUnwrap(input["requestId"] as? String)
-        let before = try otherRows(), originalIdentity = try inode(picked)
-        let reply = try object(await host.addProviderProjectAttachment(selectedURL: picked, requestJSON: json(input)))
-        XCTAssertTrue(changed); XCTAssertEqual(reply["attachmentIds"] as? [String], [id])
-        let file = try XCTUnwrap(URL(string: XCTUnwrap(stored().first?["uri"] as? String))), identity = try inode(file)
-        XCTAssertEqual(try Data(contentsOf: file), bytes); XCTAssertEqual(try Data(contentsOf: picked), bytes)
-        XCTAssertEqual(try inode(picked), originalIdentity); XCTAssertEqual(try otherRows(), before)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); try assertNoTaskOwner()
-        await host.close(); let cold = core(); _ = try await cold.start()
-        let opened = try object(await cold.prepareProjectFileOpen(requestJSON: json(["projectId": projectID, "attachmentId": id])))
-        XCTAssertEqual(opened["status"] as? String, "available")
-        XCTAssertEqual(try Data(contentsOf: file), bytes); XCTAssertEqual(try inode(file), identity)
-        XCTAssertEqual(try stored().filter { $0["id"] as? String == id }.count, 1)
-    }
-
-    func testFrozenProviderOutputCtimeChangeRefusesBeforeIntentAndKeepsDomainAndSource() async throws {
-        let picked = try await seed("frozen-ctime"), hooks = NativeAttachmentHostHooks()
-        var changed = false
-        hooks.configureJobs = { jobs in jobs.beforeProviderOutputNamedStat = { frozen in
-            guard frozen && !changed else { return }
-            let entries = try FileManager.default.contentsOfDirectory(at: self.cache, includingPropertiesForKeys: nil)
-            XCTAssertEqual(entries.count, 1)
-            try self.changeOnlyCtime(XCTUnwrap(entries.first))
-            changed = true
-        } }
-        let host = core(); try await host.configureAttachmentHost(hooks); _ = try await host.start()
-        let input = try await request(host), before = try projectRows(), other = try otherRows(), originalIdentity = try inode(picked)
-        let failure = await refused { _ = try await host.addProviderProjectAttachment(selectedURL: picked, requestJSON: self.json(input)) }
-        XCTAssertTrue(changed); XCTAssertTrue(failure is NativeAttachmentFilesError)
-        let summary = try await host.projectFileAddSummary(); XCTAssertEqual(summary, "null")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
-        XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: managed, includingPropertiesForKeys: nil).count, 0)
-        XCTAssertEqual(try projectRows(), before); XCTAssertEqual(try otherRows(), other)
-        XCTAssertEqual(try Data(contentsOf: picked), bytes); XCTAssertEqual(try inode(picked), originalIdentity)
-        try assertNoTaskOwner()
     }
 
     private func hashMarkers() throws -> Int {

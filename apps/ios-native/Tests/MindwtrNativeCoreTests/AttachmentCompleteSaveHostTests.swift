@@ -310,16 +310,11 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
     private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
     private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
     private func movedLog() -> String { layout.log(root) }
-    func testAddRemoveAndSaveFinishWhileTheSystemTouchesTheJournalFileRecords() async throws {
+    func testAddRemoveAndSaveFinishWhileTheSystemTouchesTheFileRecords() async throws {
         for version in [3, 4] {
             let fixture = try isolate(); defer { root = fixture }
             let host = try await seed(historyVersion: version)
-            let paths = [store.url, editor.url, journal].map(\.path), stop = DispatchSemaphore(value: 0), stopped = DispatchSemaphore(value: 0)
-            Thread.detachNewThread {
-                while stop.wait(timeout: .now()) == .timedOut { for path in paths { _ = Darwin.chmod(path, 0o600) } }
-                stopped.signal()
-            }
-            defer { stop.signal(); stopped.wait() }
+            let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
             let added = try await add(host); try await remove(host); _ = try await save(host); try released()
             let leaf = try XCTUnwrap(URL(string: added.targetURI)).lastPathComponent
             XCTAssertEqual(try Data(contentsOf: managed.appendingPathComponent(leaf)), Data("borrowed source bytes".utf8))
