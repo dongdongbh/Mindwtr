@@ -2795,6 +2795,7 @@ private struct TaskScheduleField: View {
             guard value != previous else { return }
             model.setTaskPickedDate(field, mode: mode, value: value)
         }), displayedComponents: pickerMode == "time" ? .hourAndMinute : .date)
+            .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
     }
 }
 
@@ -2931,9 +2932,30 @@ struct TaskRowDatesDialog: View {
                 }), displayedComponents: .date)
                 .datePickerStyle(.graphical).disabled(locked).labelsHidden()
                 .accessibilityLabel(label).accessibilityIdentifier("row-dates-" + field + "-picker")
+                .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
             }
         }
     }
+}
+
+private struct PersianCalendar: ViewModifier {
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
+    let firstWeekday: Int?
+
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.calendar) { calendar in
+            guard let firstWeekday else { return }
+            calendar = Calendar(identifier: .persian)
+            calendar.locale = locale
+            calendar.timeZone = timeZone
+            calendar.firstWeekday = firstWeekday
+        }
+    }
+}
+
+extension View {
+    func persianCalendar(firstWeekday: Int?) -> some View { modifier(PersianCalendar(firstWeekday: firstWeekday)) }
 }
 
 enum TaskDatePickerComponents {
@@ -3215,6 +3237,7 @@ private struct TaskRecurrenceField: View {
             }), displayedComponents: .date)
                 .datePickerStyle(.graphical).labelsHidden().tint(palette.tint)
                 .accessibilityLabel(model.label("recurrence.endsOnDate")).accessibilityIdentifier("task-recurrence-until-picker")
+                .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
         }
     }
 }
@@ -3391,6 +3414,7 @@ private struct TaskBackdatedCompletionDialog: View {
                 .datePickerStyle(.wheel).labelsHidden().tint(palette.tint)
                 .accessibilityLabel(model.label("task.completedAtPromptTitle"))
                 .accessibilityIdentifier("task-backdate-picker").disabled(frozen)
+                .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
             if initial.showMinutes {
                 Text(model.label("taskEdit.timeSpentLabel").uppercased()).rnFont(14)
                     .foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)

@@ -3306,6 +3306,7 @@ private struct ProjectDateMetadataRow: View {
             .datePickerStyle(.compact).labelsHidden().tint(palette.tint)
             .disabled(model.busy || model.projectDatePending || model.retryNeeded)
             .accessibilityLabel(label).accessibilityIdentifier("project-date-picker")
+            .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
         if field == "reviewAt" {
             picker.environment(\.timeZone, model.projectDateOpeningTimeZone ?? .current)
         } else {

@@ -2129,6 +2129,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var currentLanguage = "" {
         didSet { if currentLanguage != oldValue { retireReviewAI(); retireProcessInboxAI(); retireTaskAI(clearOptions: true); retireCaptureCopilot(clearApplied: false); dropCapturePreread() } }
     }
+    private(set) var persianCalendarFirstWeekday: Int?
     private(set) var capture: CoreObject = [:]
     private struct CapturePreread {
         let host: ObjectIdentifier
@@ -19276,6 +19277,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
         _ = try await query("language", [uiLanguage, NativeAppLocale.phoneIdentifier()])
         _ = try await query("iosSystemDateFormat", [Self.systemShortDateFormat()])
+        try await readPersianCalendar()
         if uiLanguage != currentLanguage || strings.isEmpty { try await readStrings() }
         if currentLanguage != uiLanguage { currentLanguage = uiLanguage }
         if !writes.isEmpty {
@@ -19283,6 +19285,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             if preferenceDefaults.object(forKey: key) as? String != uiLanguage { preferenceDefaults.set(uiLanguage, forKey: key) }
             storedLanguage = uiLanguage
         }
+    }
+
+    private func readPersianCalendar() async throws {
+        let jalali = try await query("clockFormat")["jalali"]
+        var firstWeekday: Int?
+        if let names = jalali as? CoreObject {
+            guard let weekStart = names["weekStart"] as? Int, (0...6).contains(weekStart) else { throw CocoaError(.coderReadCorrupt) }
+            firstWeekday = weekStart + 1
+        } else if !(jalali is NSNull) { throw CocoaError(.coderReadCorrupt) }
+        if persianCalendarFirstWeekday != firstWeekday { persianCalendarFirstWeekday = firstWeekday }
     }
 
     private static func systemShortDateFormat() -> String {
@@ -19399,6 +19411,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 moreMenu = try await query("menuRead", ["more", "{}"])
             }
             if generalPreferenceEdit.text("type") == "theme" { try await readTheme() }
+            if ["calendarSystem", "weekStart"].contains(generalPreferenceEdit.text("type")) { try await readPersianCalendar() }
             generalPreferenceAwaitingRefresh = false
             if generalPreferenceAcknowledged {
                 generalPreferencePicker = nil

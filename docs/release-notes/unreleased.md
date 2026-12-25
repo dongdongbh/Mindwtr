@@ -3,6 +3,7 @@
 Changes collected since the latest stable release.
 
 - Android: the date picker uses the Persian (Jalali) calendar when you chose it in Settings.
+- iOS: the date pickers use the Persian (Jalali) calendar when you chose it in Settings.
 - iOS and Android: with File Sync, when the sync file in your folder is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one. When this device holds your items, sync still repairs the file with them, and an empty file still works for a new start.
 - Mindwtr starts in Italian on an Italian system, unless you already chose a language. The Italian translation is complete again. (#1719)
 - Desktop and iOS: a time typed with a dot, such as `14.30`, is now accepted like `14:30`. Before, a time field on desktop went back to the old time without a message. (#1717)

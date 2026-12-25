@@ -824,6 +824,7 @@ struct TaskRowBackdateDialog: View {
                                     .datePickerStyle(.wheel).labelsHidden().tint(palette.tint)
                                     .accessibilityLabel(options.text("title"))
                                     .accessibilityIdentifier(identifierPrefix + "-picker").disabled(frozen)
+                                    .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
                                 if options.flag("showTimeSpent") {
                                     Text(options.text("timeSpentLabel").uppercased()).rnFont(14)
                                         .foregroundStyle(palette.secondary).accessibilityAddTraits(.isHeader)
