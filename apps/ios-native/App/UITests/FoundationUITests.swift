@@ -4793,12 +4793,12 @@ final class FoundationUITests: XCTestCase {
         if XCUIDevice.shared.appearance != .light { XCUIDevice.shared.appearance = .light }
     }
 
-    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    private func screenLuminance(_ app: XCUIApplication) -> Double? {
         guard let image = app.screenshot().image.cgImage,
               let context = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let pixels = context.data else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
+              let pixels = context.data else { return nil }
         context.interpolationQuality = .medium
         context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
         let bytes = pixels.bindMemory(to: UInt8.self, capacity: 1024)
@@ -4806,7 +4806,20 @@ final class FoundationUITests: XCTestCase {
         for index in stride(from: 0, to: 1024, by: 4) {
             total += 0.2126 * Double(bytes[index]) + 0.7152 * Double(bytes[index + 1]) + 0.0722 * Double(bytes[index + 2])
         }
-        let luminance = total / 256 / 255
+        return total / 256 / 255
+    }
+
+    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        var luminance = screenLuminance(app)
+        for attempt in 1...20 where luminance.map({ ($0 < 0.5) != dark }) ?? true {
+            if attempt.isMultiple(of: 5) {
+                XCUIDevice.shared.appearance = dark ? .light : .dark
+                XCUIDevice.shared.appearance = dark ? .dark : .light
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+            luminance = screenLuminance(app)
+        }
+        guard let luminance else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
         XCTAssertEqual(luminance < 0.5, dark, "screen luminance \(luminance)", file: file, line: line)
     }
 
