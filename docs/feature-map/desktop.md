@@ -493,7 +493,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Settings › GTD
 
-- Reach: Settings › GTD. Auto-archive done tasks, Default schedule time, Today's focus limit, Include tasks starting today in Today, Default project flow, Features (Timeline view, Pomodoro timer), Default capture method (including Look up page titles), Weekly review flow, Inbox processing, Task editor layout.
+- Reach: Settings › GTD. Auto-archive done tasks, Default schedule time, Today's focus limit, Include tasks starting today in Today, Default project flow, New project tasks start as (Next or Someday; used by Add task in a project or section and by the inline insert above or below), Features (Timeline view, Pomodoro timer), Default capture method (including Look up page titles), Weekly review flow, Inbox processing, Task editor layout.
 - Code: `apps/desktop/src/components/views/settings/SettingsGtdPage.tsx`
 - Checks: `apps/desktop/src/components/views/settings/SettingsGtdPage.test.tsx`
 
