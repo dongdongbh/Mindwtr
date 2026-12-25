@@ -268,11 +268,12 @@ private actor ForegroundPomodoroPort: NativePomodoroAlarmPort {
 
 private final class ForegroundReminderWakes: @unchecked Sendable {
     private let lock = NSLock()
-    private var ready = 0
+    private var ready = 0, changes = 0
     func record(_ event: NativeReminderWake) {
-        guard case .admissionReady = event else { return }
-        lock.lock(); ready += 1; lock.unlock()
+        lock.lock(); defer { lock.unlock() }
+        if case .admissionReady = event { ready += 1 } else { changes += 1 }
     }
+    var changeCount: Int { lock.lock(); defer { lock.unlock() }; return changes }
     var readyCount: Int { lock.lock(); defer { lock.unlock() }; return ready }
 }
 
@@ -1433,6 +1434,8 @@ final class NativeForegroundWebDAVTests: XCTestCase {
                 }
             }
         })
+        let wakes = ForegroundReminderWakes()
+        _ = try await sync.host.observeReminders { wakes.record($0) }
         refusals.set()
         do { _ = try await check(sync.host); XCTFail("The final alarm save is refused") } catch {}
         sync.gate.release.signal()
@@ -1450,13 +1453,15 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         XCTAssertTrue(["healthy", "syncing"].contains(badge), "The badge must not ask for attention, but says \(badge)")
+        XCTAssertEqual(wakes.changeCount, 0, "A sync that ends as try later is no reminder change, so it starts no new tries")
         let pulled = try await command(sync.host, "syncPull")
         XCTAssertEqual(pulled["success"] as? Bool, true)
         await sync.host.close()
     }
 
     func testARefusedReminderAlarmAndItsThreeLaterTriesDoNotStopARunningSync() async throws {
-        let sync = try await alarmsDuringASync()
+        let sync = try await alarmsDuringASync(), wakes = ForegroundReminderWakes()
+        _ = try await sync.host.observeReminders { wakes.record($0) }
         await sync.reminders.refuseAdds()
         for _ in 0..<4 { do { _ = try await sync.host.reconcileReminders(); XCTFail("The alarm is refused") } catch {} }
         let refusals = await sync.reminders.refusals
@@ -1465,6 +1470,14 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         sync.gate.release.signal()
         let reply = try object(await sync.operation.value)
         XCTAssertEqual((reply["value"] as? [String: Any])?["success"] as? Bool, true)
+        for _ in 0..<2 {
+            let repeated = try await command(sync.host, "syncPull")
+            XCTAssertEqual(repeated["success"] as? Bool, true)
+        }
+        XCTAssertEqual(wakes.changeCount, 0, "A sync that brings nothing new is no reminder change, so it starts no new tries")
+        try await Self.captureTask(sync.host, "A real change")
+        try await waitUntil { wakes.changeCount > 0 }
+        XCTAssertGreaterThan(wakes.changeCount, 0, "A new task is a reminder change")
         await sync.host.close()
     }
 
