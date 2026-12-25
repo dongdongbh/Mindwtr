@@ -3404,7 +3404,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var entityLinkCleanupDelivery: UInt64?
     #if DEBUG && targetEnvironment(simulator)
     private var entityLinkDeferredTestDelivered = false
-    private var entityLinkTestReadFailures = 0
+    private var entityLinkTestReadFails = false
     private(set) var entityLinkTestReadEnabled = false
     private(set) var entityLinkTestReadState = ""
     private var entityLinkTestHeldOnce = false
@@ -8758,7 +8758,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         for (key, value) in values { isolatedDefaults.set(value, forKey: devicePreferencePrefix + key) }
                     }
                     notificationContextTestReadFailures = arguments.contains("--native-response-context-read-failure") ? 2 : 0
-                    entityLinkTestReadFailures = arguments.contains("--native-entity-read-failure") ? 2 : 0
+                    entityLinkTestReadFails = arguments.contains("--native-entity-read-failure")
                     entityLinkTestReadEnabled = ["read-latest", "read-background"].contains(
                         ProcessInfo.processInfo.environment["MINDWTR_ENTITY_TEST_DELIVERY"] ?? "")
                     taskOwnedCheckpointTestFailure = arguments.contains("--native-owned-checkpoint-failure")
@@ -10743,8 +10743,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             do {
                 #if DEBUG && targetEnvironment(simulator)
-                if self.entityLinkTestReadFailures > 0 {
-                    self.entityLinkTestReadFailures -= 1
+                if self.entityLinkTestReadFails {
                     throw CocoaError(.coderReadCorrupt)
                 }
                 #endif
@@ -12551,6 +12550,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if foregroundSyncSceneActive { pomodoroNeedsRead = true; admitPomodoroRuntime() }
         else { pomodoroWake?.cancel(); pomodoroWake = nil }
         guard foregroundSyncSceneActive else {
+            #if DEBUG && targetEnvironment(simulator)
+            entityLinkTestReadFails = false
+            #endif
             clearInboxTaskSelection(); clearProjectTaskSelection()
             if !nativeDropboxBrowserInactive { cancelForegroundSync() }
             return
