@@ -882,7 +882,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsSyncStatus: String?
     private(set) var settingsSyncChecking = false
     private(set) var settingsSyncNeedsReload = false
-    private var settingsSyncReopenOwed = false
+    private(set) var settingsSyncReopenOwed = false
+    private var settingsSyncRefusedByRunningSync = false
     private var settingsSyncDraftLost = false
     private(set) var settingsSyncRestartRequired = false
     private var nativeDropboxAuthorization: NativeDropboxAuthorization?
@@ -15221,9 +15222,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return result
         } catch let refusal as CoreHostRejection {
             settingsSyncError = label("settings.syncBusyTryAgain")
+            settingsSyncRefusedByRunningSync = refusal.message.hasSuffix("(invoking)")
             await logSyncEndedWithoutRestart(command, refused: refusal)
             return nil
         } catch {
+            settingsSyncRefusedByRunningSync = false
             requireSettingsSyncRestart(capturedHost)
             return nil
         }
@@ -15645,8 +15648,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let session = settingsSyncSession
         busy = true
         defer { finishOperation() }
-        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
+        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -15679,11 +15685,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let session = settingsSyncSession
         busy = true
         defer { finishOperation() }
-        guard let closed = await callSettingsSync("closeSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session) else { return }
+        guard let closed = await callSettingsSync("closeSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session) else { return }
         guard closed.flag("ok") else { _ = settingsSyncValue(closed, action: false); return }
-        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
+        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -15722,6 +15734,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncErrorToast = nil
         if settingsSyncPresented { settingsSyncNeedsReload = true }
         settingsSyncReopenOwed = reopen
+    }
+
+    private func oweSyncSettingsReload(_ capturedHost: CoreHost, _ session: UUID) {
+        guard settingsSyncCurrent(capturedHost, session) else { return }
+        settingsSyncNeedsReload = true
+        guard settingsSyncRefusedByRunningSync else { return }
+        settingsSyncError = nil
+        settingsSyncReopenOwed = true
+        Task {
+            while self.settingsSyncReopenOwed, self.settingsSyncCurrent(capturedHost, session) {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if !self.syncRunning, !(await capturedHost.syncTurnOpen()) { self.reopenSyncSettingsIfOwed() }
+            }
+        }
     }
 
     private func reopenSyncSettingsIfOwed() {

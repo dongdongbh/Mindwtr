@@ -45990,6 +45990,33 @@ extension FoundationUITests {
         task337NoRestartGate(app, timeout: 3)
     }
 
+    func testSyncSettingsBesideAKeptTaskDraftOfferReloadInsteadOfEndlessProgress() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("sync-kept-draft", "Sync kept draft")]))
+        app.launchArguments = task191LaunchArguments(library)
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        boardEnabled(app.buttons["Sync kept draft"], timeout: 30); app.buttons["Sync kept draft"].tap()
+        showTaskForm(app)
+        let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
+        boardEnabled(title); appendToTaskTitle(title, " changed")
+        boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
+        app.terminate(); app.launch()
+        boardEnabled(title, timeout: 30)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-for-later")
+        boardEnabled(app.buttons["task-recovery-open"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-settings")
+        revealPagedElement(app, app.buttons["settings-sync"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-sync")
+        let reload = app.buttons["sync-reload"]
+        boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.staticTexts["sync-error"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["sync-progress"].exists, "Nothing loads while the kept draft refuses the page")
+        boardTap(app, "sync-reload"); boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.buttons["sync-back"].isEnabled)
+    }
+
     func testSyncNowOfflineShowsTheOfflineMessage() throws {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
