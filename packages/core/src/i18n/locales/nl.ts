@@ -2651,7 +2651,7 @@ export const nlOverrides: Record<string, string> = {
     "errorBoundary.retry": "Opnieuw proberen",
     "persistence.failureMessage": "Je laatste wijzigingen konden niet worden opgeslagen. Houd Mindwtr open en probeer het opnieuw.",
     "persistence.databaseDamaged": "Het databasebestand op deze computer is beschadigd, waardoor Mindwtr uw wijzigingen niet kan opslaan. U ziet de laatste kopie die nog leesbaar was. Exporteer een back-up voordat u Mindwtr sluit.",
-    "persistence.databaseUnreadable": "Mindwtr kon uw taken niet lezen: de database is beschadigd. Voeg nu geen taken toe. Sluit Mindwtr af en verplaats data.json en alle bestanden die met mindwtr.db beginnen naar uw bureaublad. Start daarna Mindwtr en herstel een momentopname (Instellingen › Synchronisatie) of een back-up (Instellingen › Gegevens).",
+    "persistence.databaseUnreadable": "Mindwtr kon uw taken niet lezen: de database is beschadigd. Voeg nu geen taken toe. Sluit Mindwtr af en verplaats data.json en alle bestanden die met mindwtr.db beginnen naar uw bureaublad. Start daarna Mindwtr. Gebruikt u synchronisatie, wacht dan tot die klaar is: uw taken komen terug. Alleen als ze niet terugkomen, herstelt u een momentopname (Instellingen › Synchronisatie) of een back-up (Instellingen › Gegevens).",
     "persistence.retrying": "Opslaan…",
     "persistence.saved": "Wijzigingen opgeslagen",
     "audio.loading": "Audio laden...",

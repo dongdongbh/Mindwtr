@@ -2078,7 +2078,7 @@ export const huOverrides: Record<string, string> = {
     'errorBoundary.retry': 'Próbálja meg újra',
     'persistence.failureMessage': 'A legutóbbi módosításait nem sikerült menteni. Tartsa nyitva a Mindwtr-t, és próbálja meg újra.',
     'persistence.databaseDamaged': "Az adatbázisfájl ezen a számítógépen megsérült, ezért a Mindwtr nem tudja menteni a módosításait. Az utolsó olvasható másolatot látja. Exportáljon biztonsági mentést, mielőtt bezárja a Mindwtr alkalmazást.",
-    'persistence.databaseUnreadable': "A Mindwtr nem tudta beolvasni a feladatait: az adatbázis megsérült. Most ne adjon hozzá feladatokat. Lépjen ki a Mindwtr alkalmazásból, és helyezze át a data.json fájlt és minden mindwtr.db kezdetű fájlt az asztalra. Ezután indítsa el a Mindwtr alkalmazást, és állítson vissza egy pillanatképet (Beállítások › Szinkronizálás) vagy egy biztonsági mentést (Beállítások › Adatok).",
+    'persistence.databaseUnreadable': "A Mindwtr nem tudta beolvasni a feladatait: az adatbázis megsérült. Most ne adjon hozzá feladatokat. Lépjen ki a Mindwtr alkalmazásból, és helyezze át a data.json fájlt és minden mindwtr.db kezdetű fájlt az asztalra. Ezután indítsa el a Mindwtr alkalmazást. Ha szinkronizálást használ, várja meg, amíg befejeződik: a feladatai visszatérnek. Csak akkor állítson vissza egy pillanatképet (Beállítások › Szinkronizálás) vagy egy biztonsági mentést (Beállítások › Adatok), ha a feladatok nem térnek vissza.",
     'persistence.retrying': 'Mentés…',
     'persistence.saved': 'Változtatások mentve',
     'audio.loading': 'Hang betöltése…',

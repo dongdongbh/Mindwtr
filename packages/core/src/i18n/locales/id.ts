@@ -2102,7 +2102,7 @@ export const idOverrides: Record<string, string> = {
     'errorBoundary.retry': 'Coba lagi',
     'persistence.failureMessage': 'Perubahan terbaru Anda tidak dapat disimpan. Biarkan Mindwtr tetap terbuka lalu coba lagi.',
     'persistence.databaseDamaged': "File basis data di komputer ini rusak, sehingga Mindwtr tidak dapat menyimpan perubahan Anda. Anda melihat salinan terakhir yang masih bisa dibaca. Ekspor cadangan sebelum menutup Mindwtr.",
-    'persistence.databaseUnreadable': "Mindwtr tidak dapat membaca tugas Anda: basis data rusak. Jangan tambahkan tugas sekarang. Keluar dari Mindwtr dan pindahkan data.json dan semua file yang diawali dengan mindwtr.db ke desktop. Lalu buka Mindwtr dan pulihkan snapshot (Pengaturan › Sinkronisasi) atau cadangan (Pengaturan › Data).",
+    'persistence.databaseUnreadable': "Mindwtr tidak dapat membaca tugas Anda: basis data rusak. Jangan tambahkan tugas sekarang. Keluar dari Mindwtr dan pindahkan data.json dan semua file yang diawali dengan mindwtr.db ke desktop. Lalu buka Mindwtr. Jika Anda menggunakan sinkronisasi, tunggu sampai selesai: tugas Anda akan kembali. Hanya jika tugas tidak kembali, pulihkan snapshot (Pengaturan › Sinkronisasi) atau cadangan (Pengaturan › Data).",
     'persistence.retrying': 'Menyimpan…',
     'persistence.saved': 'Perubahan disimpan',
     'audio.loading': 'Memuat audio...',
