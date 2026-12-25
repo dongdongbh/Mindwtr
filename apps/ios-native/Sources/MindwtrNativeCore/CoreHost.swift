@@ -4023,6 +4023,7 @@ private final class Engine: @unchecked Sendable {
         var journal: MixedSaveFileBinding?
         var acknowledged: ProjectAddState?
         var unacknowledged = false
+        var movedFolder: MovedDraftFolder?
         var managedDirectoryIdentity: String?
         var receipt: NativeAttachmentFiles.ProviderCacheCopyReceipt?
         init(runtime: JSContext, jobs: NativeAttachmentFileJobs, generation: UInt64, started: Bool, activation: Bool,
@@ -4072,6 +4073,7 @@ private final class Engine: @unchecked Sendable {
         var journal: MixedSaveFileBinding?
         var acknowledged: ProjectDownloadState?
         var unacknowledged = false
+        var movedFolder: MovedDraftFolder?
         var managedDirectoryIdentity: String?
         var receipt: NativeAttachmentFiles.ProviderCacheCopyReceipt?
         var source: NativeAttachmentFiles.CacheSourceProof?
@@ -5772,6 +5774,7 @@ private final class Engine: @unchecked Sendable {
                 #endif
                 try verifyRNAdoptionDirectories()
                 NSLog("Native iOS RN candidate storage admitted releaseCheck=v1.3.9/ios-rn-candidate-storage outcome=ready")
+                if let command = pending, command.method == Self.projectDownloadMethod { _ = try captureProjectDownloadTurn(command: command) }
             }
             started = true
             emitCleanupAcknowledgement()
@@ -5842,7 +5845,7 @@ private final class Engine: @unchecked Sendable {
         if let command = pending, command.method == Self.mixedSaveMethod { _ = try validateMixedSave(command) }
         if let command = pending, command.method == Self.projectDownloadMethod {
             let state = try projectDownloadJournal(command)
-            _ = try captureProjectDownloadTurn(command: command)
+            if deviceStorage != nil { _ = try captureProjectDownloadTurn(command: command) }
             _ = try invoke("projectFileAvailabilityWriteValidate", arguments: [state.envelopeJSON, Self.projectDownloadBackend(state.config)])
             try requireProjectDownloadTurn()
         }
@@ -9573,7 +9576,8 @@ private final class Engine: @unchecked Sendable {
                   attachment["size"] as? Int64 == file.source.size, file.source.size > 0, file.source.size <= 4 * 1024 * 1024,
                   let id = request["requestId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
                   file.operationID.utf8.count == 32, file.operationID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
-                  file.targetURI == URL(string: try projectManagedURI())?.appendingPathComponent(id + ".m4a").absoluteString else { throw NativeVoiceJSON.invalid }
+                  file.targetURI == URL(string: file.targetURI)?.deletingLastPathComponent().appendingPathComponent(id + ".m4a").absoluteString else { throw NativeVoiceJSON.invalid }
+            _ = try movedVoiceFolder(file)
         } else if action == .capture { guard request["attachment"] is NSNull else { throw NativeVoiceJSON.invalid } }
         return args[0]
     }
@@ -9680,16 +9684,16 @@ private final class Engine: @unchecked Sendable {
             voiceWarmEnvelope = (action.commit, envelope)
         }
         if var file = command.voiceFiles {
-            let port = try newVoiceFiles()
+            let port = try newVoiceFiles(), folder = try movedVoiceFolder(file)
             if file.stage == nil {
                 file.operationID = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
                 command.voiceFiles = file; pending = command; try persist(command)
-                file.stage = try port.reserve(file)
+                file.stage = try port.reserve(file.located(in: folder))
                 command.voiceFiles = file; pending = command; try persist(command)
             }
-            try port.publish(file)
+            try port.publish(file.located(in: folder))
             try requireVoiceBinding(binding, cancellation: cancellation)
-            try port.verify(file)
+            try port.verify(file.located(in: folder))
         }
         try persist(command)
         let value = try invokeVoice(action.commit, [envelope], binding: binding, cancellation: cancellation)
@@ -9703,8 +9707,9 @@ private final class Engine: @unchecked Sendable {
         try validateVoiceResult(action, proven, request: request)
         guard Self.equalJSON(try NativeJSON.jsonObject(with: Data(value.utf8)), try NativeJSON.jsonObject(with: Data(proven.utf8))) else { throw HostFailure("SAVE_FAILED: Native voice outcome cannot be verified") }
         var terminal = command; terminal.terminal = .success(value); pending = terminal; try persist(terminal)
-        if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file) }
+        if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file.located(in: try movedVoiceFolder(file))) }
         try clearPending(); voiceWarmEnvelope = nil
+        logMovedStep(command.voiceFiles.flatMap { try? movedVoiceFolder($0) })
         acknowledgeVoice(action == .settings ? "settings" : action == .capture ? "capture" : "speech", action == .result ? ((try NativeVoiceJSON.object(value, maximum: 2 * 1024 * 1024)["outcome"] as? String) ?? "failed") : "saved", binding: binding)
         return value
     }
@@ -30761,8 +30766,9 @@ private final class Engine: @unchecked Sendable {
                 let outcome: String
                 if retained { outcome = "retained" }
                 else {
-                    let value = try self.cleanupFile(.retireBaseline(attachmentID: request.attachmentID, proof: captured.proof),
-                        turn: turn, cancellation: cancellation, ownedProof: captured.proof)
+                    let proof = try self.movedCleanupProof(captured.proof)
+                    let value = try self.cleanupFile(.retireBaseline(attachmentID: request.attachmentID, proof: proof),
+                        turn: turn, cancellation: cancellation, ownedProof: proof)
                     guard Set(value.keys) == Set(["status"]), let status = value["status"] as? String,
                           ["removed", "absent", "generationChanged", "unsafeEntry"].contains(status) else { throw Self.cleanupFailure }
                     outcome = ["removed", "absent"].contains(status) ? status : "retained"
@@ -32073,6 +32079,29 @@ private final class Engine: @unchecked Sendable {
         let path = try NativeAttachmentFiles.filePath(databaseURL.deletingLastPathComponent().absoluteString)
         return URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("attachment-files/documents/attachments", isDirectory: true).absoluteString
     }
+    private func movedFolder(_ recordedManagedURI: String) throws -> MovedDraftFolder? {
+        let current = try projectManagedURI()
+        _ = try Self.mixedSaveRelocation(original: recordedManagedURI, current: current)
+        return MovedDraftFolder(recordedURI: recordedManagedURI, currentURI: current)
+    }
+    private func movedProjectFolder(_ envelopeJSON: String) throws -> MovedDraftFolder? {
+        guard let request = try Self.projectObject(envelopeJSON)["request"] as? [String: Any],
+              let recorded = request["managedDirectoryURI"] as? String else { throw Self.projectFileAddFailure }
+        return try movedFolder(recorded)
+    }
+    private func movedVoiceFolder(_ file: NativeVoiceFileSettlement) throws -> MovedDraftFolder? {
+        guard let folder = URL(string: file.targetURI)?.deletingLastPathComponent().absoluteString else { throw NativeVoiceJSON.invalid }
+        return try movedFolder(folder)
+    }
+    private func logMovedStep(_ folder: MovedDraftFolder?) {
+        guard folder != nil else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", "finished"])
+    }
+    private func movedCleanupProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof) throws -> NativeAttachmentFiles.BaselineAttachmentProof {
+        guard let folder = URL(string: proof.targetURI)?.deletingLastPathComponent().absoluteString,
+              let target = MovedDraftFolder(recordedURI: folder, currentURI: try projectManagedURI())?.current(proof.targetURI) else { return proof }
+        return .init(targetURI: target, sha256: proof.sha256, size: proof.size, identity: proof.identity, directoryIdentity: proof.directoryIdentity)
+    }
     private func projectCacheURI() throws -> String {
         if let container = rnAdoptionContainerURL, attachmentJobs == nil {
             return container.appendingPathComponent("Library/Caches", isDirectory: true).absoluteString
@@ -32722,7 +32751,7 @@ private final class Engine: @unchecked Sendable {
               let original = preflight["attachmentJSON"] as? String,
               let selected = try NativeJSON.jsonObject(with: Data(original.utf8)) as? [String: Any],
               selected["id"] as? String == attachment, selected["kind"] as? String == "file", selected["deletedAt"] == nil,
-              let target = preflight["targetURI"] as? String, taskDownloadManagedPath(target, root: try projectManagedURI()),
+              let target = preflight["targetURI"] as? String,
               state.columns.count >= Self.projectLegacyColumnCount, Set(state.columns).count == state.columns.count,
               Set(before.keys) == Set(state.columns).union(["_rowid"]), Self.isInteger(before["_rowid"]), before["id"] as? String == project,
               before["deletedAt"] is NSNull, before["purgedAt"] is NSNull,
@@ -32732,7 +32761,8 @@ private final class Engine: @unchecked Sendable {
               Set(envelope.keys) == Set(["request", "prepared"]), let enriched = envelope["request"] as? [String: Any],
               enriched["version"] as? Int == 1, enriched["requestId"] as? String == state.requestId,
               enriched["projectId"] as? String == project, enriched["attachmentId"] as? String == attachment,
-              enriched["revision"] as? String == revision, enriched["managedDirectoryURI"] as? String == (try projectManagedURI()),
+              enriched["revision"] as? String == revision, let managed = enriched["managedDirectoryURI"] as? String,
+              taskDownloadManagedPath(target, root: managed),
               let prepared = envelope["prepared"] as? [String: Any], prepared["attachmentJSON"] as? String == original,
               prepared["targetURI"] as? String == target,
               let effect = prepared["effect"] as? [String: Any], effect["projectId"] as? String == project,
@@ -32743,6 +32773,7 @@ private final class Engine: @unchecked Sendable {
               state.config.count == Self.taskDownloadConfigKeys.count,
               Self.taskDownloadSelfHosted(Array(zip(Self.taskDownloadConfigKeys, state.config))) || Self.taskDownloadDropbox(Array(zip(Self.taskDownloadConfigKeys, state.config))) || state.config[0] == "webdav",
               Self.taskDownloadDropbox(Array(zip(Self.taskDownloadConfigKeys, state.config))) || state.config[state.config[0] == "webdav" ? 1 : 5]?.isEmpty == false else { throw Self.projectDownloadFailure }
+        let cache = try projectCacheURI(), recordedCache = try movedFolder(managed)?.recorded(cache) ?? cache
         let rank = ProjectDownloadPhase.allCases.firstIndex(of: state.phase)!
         let result = try Self.ownedJSON(prepared["result"] as Any)
         if metadataOnly {
@@ -32766,12 +32797,12 @@ private final class Engine: @unchecked Sendable {
                   source.sha256.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }),
                   [source.identity, source.cacheRootIdentity, source.parentIdentity].allSatisfy(Self.projectToken) else { throw Self.projectDownloadFailure }
             guard let sourceURL = URL(string: source.sourceURI),
-                  Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, try projectCacheURI()),
+                  Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, recordedCache),
                   Self.ownedDiscardUUID(sourceURL.lastPathComponent) != nil else { throw Self.projectDownloadFailure }
             if let directory = state.managedDirectoryIdentity { guard Self.projectToken(directory) else { throw Self.projectDownloadFailure } }
             if let stage = state.stage {
                 guard state.reservationStarted, state.managedDirectoryIdentity == stage.directoryIdentity,
-                      stage.uri == (try projectManagedURI()) + ".mindwtr-install-" + state.requestId.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
+                      stage.uri == managed + ".mindwtr-install-" + state.requestId.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
                       [stage.identity, stage.directoryIdentity, stage.privateDirectoryIdentity].allSatisfy(Self.projectToken) else { throw Self.projectDownloadFailure }
             }
             if let filled = state.filled {
@@ -32835,6 +32866,7 @@ private final class Engine: @unchecked Sendable {
         if let command {
             let state = try projectDownloadJournal(command)
             turn.acknowledged = state; turn.managedDirectoryIdentity = state.version == 2 ? try projectManagedIdentity() : state.managedDirectoryIdentity
+            turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
             try configureProjectDownloadWitness(state, turn: turn)
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
         projectDownloadTurn = turn
@@ -32983,7 +33015,8 @@ private final class Engine: @unchecked Sendable {
     private func projectDownloadFile(_ request: NativeAttachmentDraftFileRequest, turn: ProjectDownloadTurn,
                                      cancellation: NativeAttachmentCancellation) throws -> [String: Any] {
         try requireProjectDownloadTurn(strict: false)
-        let id = try turn.jobs.submitDraft(request)
+        let located = turn.movedFolder?.locating(request)
+        let id = try turn.jobs.submitDraft(located?.request ?? request)
         while true {
             let raw = turn.jobs.takeDraft(id)
             if !raw.isEmpty {
@@ -32996,7 +33029,7 @@ private final class Engine: @unchecked Sendable {
                     turn.managedDirectoryIdentity = identity
                 }
                 try requireProjectDownloadTurn(strict: false)
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if cancellation.isCancelled { turn.jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)
@@ -33379,7 +33412,7 @@ private final class Engine: @unchecked Sendable {
         if !state.sourceRetired {
             try projectDownloadBoundary(.beforeSourceCleanup)
             turn.jobs.drain()
-            _ = try turn.jobs.retireAdoptedProjectDownloadSource(projectSource(source), requireOwner: { try self.requireProjectDownloadTurn(strict: false) })
+            _ = try turn.jobs.retireAdoptedProjectDownloadSource(projectSource(source, in: turn.movedFolder), requireOwner: { try self.requireProjectDownloadTurn(strict: false) })
             state.sourceRetired = true; turn.receipt = nil
             try writeProjectDownloadState(state, turn: turn); try projectDownloadBoundary(.afterSourceCleanup)
         }
@@ -33404,6 +33437,7 @@ private final class Engine: @unchecked Sendable {
         let outcome = state.abandoned ? "abandoned" : state.version == 2 ? "unrecoverable" : effect["outcome"] as? String == "noop" ? "noop" : "saved"
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [state.config[0] == "webdav" ? "webdav-project-download" : Self.projectDownloadBackend(state.config) == "dropbox" ? "dropbox-project-download" : "selfhosted-project-download", outcome])
         try requireProjectDownloadTurn(strict: false)
+        logMovedStep(turn.movedFolder)
         projectDownloadAcknowledgedTurn = turn
         projectDownloadTurn = nil
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON((Self.projectObject(state.envelopeJSON)["prepared"] as! [String: Any])["result"]!)
@@ -33433,13 +33467,13 @@ private final class Engine: @unchecked Sendable {
               let prepared = envelope["prepared"] as? [String: Any],
               enriched["requestId"] as? String == id, enriched["projectId"] as? String == project,
               Self.ownedEqual(try Self.ownedJSON(enriched["expected"] as Any), try Self.ownedJSON(request["expected"] as Any)),
-              enriched["managedDirectoryURI"] as? String == (try projectManagedURI()),
+              let managed = enriched["managedDirectoryURI"] as? String,
               let picked = enriched["picked"] as? [String: Any], picked["uri"] as? String == state.source.sourceURI,
               Self.isInteger(enriched["measuredSize"]) && (enriched["measuredSize"] as? NSNumber)?.int64Value == state.source.size,
               prepared["version"] as? Int == (state.version == 2 ? 4 : 3), prepared["kind"] as? String == "project-file-add",
               let target = prepared["targetURI"] as? String,
               target.utf8.count <= 16 * 1024, let targetURL = URL(string: target),
-              Self.ownedEqual(targetURL.deletingLastPathComponent().absoluteString, try projectManagedURI()),
+              Self.ownedEqual(targetURL.deletingLastPathComponent().absoluteString, managed),
               !targetURL.lastPathComponent.hasPrefix("."), !targetURL.lastPathComponent.isEmpty,
               let result = prepared["result"] as? [String: Any], Set(result.keys) == Set(["id", "attachmentIds"]),
               result["id"] as? String == project, result["attachmentIds"] as? [String] == [id],
@@ -33456,14 +33490,15 @@ private final class Engine: @unchecked Sendable {
         } else {
             guard Set(enriched.keys) == Set(["requestId", "projectId", "expected", "picked", "measuredSize", "managedDirectoryURI"]) else { throw Self.projectFileAddFailure }
         }
+        let cache = try projectCacheURI(), recordedCache = try movedFolder(managed)?.recorded(cache) ?? cache
         guard let sourceURL = URL(string: state.source.sourceURI),
-              Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, try projectCacheURI()),
+              Self.ownedEqual(sourceURL.deletingLastPathComponent().absoluteString, recordedCache),
               Self.ownedDiscardUUID(sourceURL.lastPathComponent) != nil else { throw Self.projectFileAddFailure }
         let rank = ProjectAddPhase.allCases.firstIndex(of: state.phase)!
         if let directory = state.managedDirectoryIdentity { guard Self.projectToken(directory) else { throw Self.projectFileAddFailure } }
         if let stage = state.stage {
             guard state.reservationStarted, state.managedDirectoryIdentity == stage.directoryIdentity,
-                  stage.uri == (try projectManagedURI()) + ".mindwtr-install-" + id.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
+                  stage.uri == managed + ".mindwtr-install-" + id.replacingOccurrences(of: "-", with: "") + ".candidate/stage",
                   [stage.identity, stage.directoryIdentity, stage.privateDirectoryIdentity].allSatisfy(Self.projectToken) else { throw Self.projectFileAddFailure }
         }
         if let filled = state.filled {
@@ -33555,7 +33590,8 @@ private final class Engine: @unchecked Sendable {
         let turn = ProjectAddTurn(runtime: runtime, jobs: jobs, generation: attachmentGeneration, started: started,
                                   activation: recoveryActivationPending, command: command, journal: binding)
         if let command {
-            turn.acknowledged = try projectFileAddJournal(command)
+            let state = try projectFileAddJournal(command)
+            turn.acknowledged = state; turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
             turn.managedDirectoryIdentity = turn.acknowledged?.managedDirectoryIdentity
             guard try projectManagedIdentity() == turn.managedDirectoryIdentity else { throw Self.projectFileAddFailure }
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
@@ -33621,7 +33657,8 @@ private final class Engine: @unchecked Sendable {
         if !ignoringCancellation { try cancellation.check() }
         let createsManaged: Bool
         if case .ensureManagedDirectoryProof = request { createsManaged = true } else { createsManaged = false }
-        let id = try turn.jobs.submitDraft(request)
+        let located = turn.movedFolder?.locating(request)
+        let id = try turn.jobs.submitDraft(located?.request ?? request)
         while true {
             let raw = turn.jobs.takeDraft(id)
             if !raw.isEmpty {
@@ -33637,14 +33674,14 @@ private final class Engine: @unchecked Sendable {
                 try requireProjectFileAddTurn()
         try requireProjectDownloadTurn()
                 if !ignoringCancellation { try cancellation.check() }
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if !ignoringCancellation && cancellation.isCancelled { turn.jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)
         }
     }
-    private func projectSource(_ proof: ProjectSource) -> NativeAttachmentFiles.CacheSourceProof {
-        .init(sourceURI: proof.sourceURI, sha256: proof.sha256, size: proof.size, identity: proof.identity,
+    private func projectSource(_ proof: ProjectSource, in folder: MovedDraftFolder? = nil) -> NativeAttachmentFiles.CacheSourceProof {
+        .init(sourceURI: folder?.current(proof.sourceURI) ?? proof.sourceURI, sha256: proof.sha256, size: proof.size, identity: proof.identity,
               cacheRootIdentity: proof.cacheRootIdentity, parentIdentity: proof.parentIdentity)
     }
     private func projectStage(_ proof: ProjectStage) -> NativeAttachmentFiles.ReservedAttachmentStageProof {
@@ -33803,7 +33840,7 @@ private final class Engine: @unchecked Sendable {
                 state.published = try JSONDecoder().decode(ProjectPublished.self, from: Data(Self.ownedJSON(value).utf8))
                 try writeProjectState(state, turn: turn)
             } else {
-                guard try ownedDiscardIdentity(URL(string: target)!) == nil else { throw Self.projectFileAddFailure }
+                guard try ownedDiscardIdentity(URL(string: turn.movedFolder?.current(target) ?? target)!) == nil else { throw Self.projectFileAddFailure }
             }
         }
         if !state.targetRetired {
@@ -33811,7 +33848,7 @@ private final class Engine: @unchecked Sendable {
                 try projectBoundary(.beforeAbandonTarget)
                 _ = try projectAbandonTargetHandoff(state, turn: turn, cancellation: cancellation)
                 try projectBoundary(.afterAbandonTarget)
-            } else { guard try ownedDiscardIdentity(URL(string: target)!) == nil else { throw Self.projectFileAddFailure } }
+            } else { guard try ownedDiscardIdentity(URL(string: turn.movedFolder?.current(target) ?? target)!) == nil else { throw Self.projectFileAddFailure } }
             state.targetRetired = true; try writeProjectState(state, turn: turn)
         }
         if !state.stageRetired {
@@ -33979,6 +34016,7 @@ private final class Engine: @unchecked Sendable {
             try requireProjectFileAddTurn()
         try requireProjectDownloadTurn()
         }
+        logMovedStep(turn.movedFolder)
         projectFileAddTurn = nil
         let envelope = try Self.projectObject(state.envelopeJSON), prepared = envelope["prepared"] as! [String: Any]
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON(prepared["result"]!)

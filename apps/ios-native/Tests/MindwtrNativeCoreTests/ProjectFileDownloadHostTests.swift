@@ -47,12 +47,13 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     private var unknownBefore = 0
     private let projectID = "project-download-405", attachmentID = "40500000-1111-4111-8111-111111111111"
     private let at = "2026-10-07T12:00:00.000Z", bytes = Data([0, 255, 128, 7]) + Data("Project download / 文\n".utf8)
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
+    private var layout = AppFolderLayout.library
+    private var database: URL { layout.database(root) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
+    private var managed: URL { layout.managed(root) }
     private var target: URL { managed.appendingPathComponent(attachmentID + ".txt") }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
-    private var container: URL { root.appendingPathComponent("container", isDirectory: true) }
+    private var cache: URL { layout.cache(root) }
+    private var container: URL { layout == .production ? root : root.appendingPathComponent("container", isDirectory: true) }
     private var manifest: URL { container.appendingPathComponent("Library/Application Support/" + namespace + "/RCTAsyncLocalStorage_V1/manifest.json") }
     private enum Injected: Error { case boundary }
     override func setUpWithError() throws {
@@ -82,7 +83,8 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         configuration.protocolClasses = [ProjectDownloadHTTPProtocol.self]; faults.httpConfiguration = configuration
         if faults.secretService == nil { faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased() }
         if !secureRead && faults.secretStatus == nil { faults.secretStatus = { operation, _ in operation == "get" ? errSecItemNotFound : nil } }
-        let core = CoreHost(databaseURL: database, bundleURL: bundle, faults: faults, deviceStorage: (containerURL: container, bundleIdentifier: namespace))
+        let core = layout == .production ? layout.host(root, bundle: bundle, faults: faults)
+            : CoreHost(databaseURL: database, bundleURL: bundle, faults: faults, deviceStorage: (containerURL: container, bundleIdentifier: namespace))
         addTeardownBlock { await core.close() }; return core
     }
     private func sql(_ text: String, _ args: [Any] = []) throws -> String {
@@ -115,7 +117,7 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     }
     private func retainedStart(_ core: CoreHost) async throws {
         do { _ = try await core.start(); XCTFail("Download must retain exact recovery") }
-        catch { XCTAssertTrue(error is CoreHostProjectFileAvailabilityRecovery, "Unexpected startup failure: \(type(of: error))") }
+        catch { XCTAssertTrue(error is CoreHostProjectFileAvailabilityRecovery, "Unexpected startup failure: \(type(of: error)) \((try? state()["phase"]) ?? "none")") }
     }
     private func assertNoTaskOwner() throws { XCTAssertNil(try EditorDraftStore(databaseURL: database).read()); XCTAssertNil(try NativeAttachmentDraftStore(databaseURL: database).readVersioned()) }
     private func cacheFiles() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: cache.path).sorted() }
@@ -128,6 +130,7 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         let rows = try XCTUnwrap(NativeJSON.jsonObject(with: Data(sql("SELECT attachments FROM projects WHERE id=?", [projectID]).utf8)) as? [[String: Any]])
         return try XCTUnwrap((NativeJSON.jsonObject(with: Data(XCTUnwrap(rows.first?["attachments"] as? String).utf8)) as? [[String: Any]])?.first)
     }
+    private func selectedURI() throws -> String { try selected()["uri"] as? String ?? "" }
     private func changeSelected(_ mutation: (inout [String: Any]) -> Void) throws {
         var item = try selected(); mutation(&item); _ = try sql("UPDATE projects SET attachments=? WHERE id=?", [json([item]), projectID])
     }
@@ -291,6 +294,48 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             let replay = try object(await cold.recoverProjectFileAvailability(requestId: id))
             XCTAssertEqual(replay["status"] as? String, "available"); XCTAssertEqual(try rows(), settled); XCTAssertEqual(try inode(target), identity)
             XCTAssertEqual(remote.counts[0], count + 1); await cold.close()
+        }
+    }
+
+    func testInterruptedDownloadFinishesOnTheProductionLayoutWithoutAMove() async throws {
+        let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
+        layout = .production; namespace = "tech.dongdongbh.mindwtr"
+        for boundary in [ProjectFileDownloadHostBoundary.afterIntent, .afterFilled, .afterPublicationProof, .afterDomainSaved] {
+            scenario(boundary.rawValue); try await seed()
+            let core = host(); _ = try await core.start(); let input = try await request(core), fired = await inject(core, boundary)
+            await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
+            XCTAssertTrue(fired(), boundary.rawValue); let id = try XCTUnwrap(state()["requestId"] as? String); await core.close()
+            let cold = host(); try await retainedStart(cold); _ = try await cold.recoverProjectFileAvailability(requestId: id); await cold.close()
+            XCTAssertEqual(try Data(contentsOf: target), bytes, boundary.rawValue); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+            let restarted = host(); _ = try await restarted.start(); await restarted.close()
+        }
+    }
+    func testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved() async throws {
+        let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
+        for selected in [AppFolderLayout.production, .library] {
+            for boundary in [ProjectFileDownloadHostBoundary.afterIntent, .afterStageProof, .afterFilled, .afterPublication, .afterPublicationProof, .afterCommit, .afterDomainSaved, .afterStageCleanup, .afterSourceCleanup, .afterSettled] {
+                for stops in [false, true] {
+                    layout = selected; namespace = selected == .production ? "tech.dongdongbh.mindwtr" : isolatedNamespace
+                    let context = "\(selected) \(boundary.rawValue) stops \(stops)"; scenario(context); root = try layout.install(in: fixtureRoot); try await seed()
+                    let core = host(); _ = try await core.start(); let input = try await request(core), count = remote.counts[0], fired = await inject(core, boundary)
+                    await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
+                    XCTAssertTrue(fired(), context); let id = try XCTUnwrap(state()["requestId"] as? String), committed = try selectedURI() != ""
+                    await core.close(); root = try layout.move(root)
+                    let cold = host(); try await retainedStart(cold)
+                    if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
+                    XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context); XCTAssertTrue(layout.log(root).contains("\"outcome\":\"finished\""), context); await cold.close()
+                    let kept = !stops || committed
+                    XCTAssertEqual(try selectedURI() != "", kept, context); XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kept, context)
+                    XCTAssertEqual(try cacheFiles().filter { UUID(uuidString: $0) != nil }, [], context); XCTAssertEqual(remote.counts[0], count + 1, context)
+                    let restarted = host(); _ = try await restarted.start()
+                    if kept {
+                        XCTAssertEqual(try Data(contentsOf: target), bytes, context)
+                        let opened = try object(await restarted.prepareProjectFileOpen(requestJSON: json(["projectId": projectID, "attachmentId": attachmentID])))
+                        XCTAssertEqual((opened["open"] as? [String: Any])?["kind"] as? String, "file", context)
+                    }
+                    await restarted.close()
+                }
+            }
         }
     }
 

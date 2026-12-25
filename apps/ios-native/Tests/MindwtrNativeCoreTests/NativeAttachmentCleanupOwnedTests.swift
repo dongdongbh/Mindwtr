@@ -19,9 +19,10 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
     private let taskID = UUID().uuidString.lowercased(), attachmentID = UUID().uuidString.lowercased()
     private let bytes = Data("Synthetic original cleanup generation".utf8)
     private let fixedFailure = "Attachment cleanup could not be confirmed; retry the retained request"
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
+    private var layout = AppFolderLayout.library
+    private var database: URL { layout.database(root) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
+    private var managed: URL { layout.managed(root) }
     private var target: URL { managed.appendingPathComponent(attachmentID + ".txt") }
 
     override func setUpWithError() throws {
@@ -48,7 +49,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         try XCTUnwrap(NativeJSON.jsonObject(with: Data(text.utf8)) as? [String: Any])
     }
     private func core(faults: HostIOFaults = HostIOFaults(), bundleURL: URL? = nil) -> CoreHost {
-        let value = CoreHost(databaseURL: database, bundleURL: bundleURL ?? bundle, faults: faults)
+        let value = layout.host(root, bundle: bundleURL ?? bundle, faults: faults)
         addTeardownBlock { await value.close() }; return value
     }
     private func attachment(id: String? = nil, uri: String? = nil, deleted: Bool = true) -> [String: Any] {
@@ -179,6 +180,34 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
             XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), terminal)
             if terminal { XCTAssertEqual(try Data(contentsOf: target), bytes) }
             XCTAssertFalse(frozen.isEmpty); await cold.close()
+        }
+    }
+
+    func testInterruptedCleanupFinishesAtTheNextStartAfterTheAppFolderMoved() async throws {
+        let base = root!; defer { root = base; layout = .library }
+        for selected in [AppFolderLayout.production, .library] {
+            for boundary in ["afterIntent", "beforeRetirement", "afterRetirement", "beforeTerminal", "afterTerminal", "beforeClear"] {
+                layout = selected; root = try layout.install(in: base); try await seed()
+                let value = core(faults: intentFault(boundary)); _ = try await value.start()
+                let before = try rows(), input = try request()
+                await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
+                root = try layout.move(root); let other = managed.appendingPathComponent("other-file.txt"); try bytes.write(to: other)
+                let cold = core(); _ = try await cold.start()
+                XCTAssertEqual(try rows(), before, boundary); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), boundary)
+                XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), boundary); XCTAssertEqual(try Data(contentsOf: other), bytes); await cold.close()
+            }
+        }
+    }
+    func testInterruptedCleanupKeepsAReplacedFileAfterTheAppFolderMoved() async throws {
+        let base = root!; defer { root = base; layout = .library }
+        for selected in [AppFolderLayout.production, .library] {
+            layout = selected; root = try layout.install(in: base); try await seed()
+            let value = core(faults: intentFault()); _ = try await value.start(); let input = try request()
+            await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
+            root = try layout.move(root); let replacement = Data("Replacement".utf8)
+            try FileManager.default.removeItem(at: target); try replacement.write(to: target)
+            let cold = core(); _ = try await cold.start(); await cold.close()
+            XCTAssertEqual(try Data(contentsOf: target), replacement); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         }
     }
 

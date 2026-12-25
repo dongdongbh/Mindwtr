@@ -278,6 +278,33 @@ final class NativeVoiceHostTests: XCTestCase {
         XCTAssertEqual(try rows("SELECT id FROM tasks").count, 1); XCTAssertEqual(state.count, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Documents/SQLite/attachment-files").path))
     }
+    func testInterruptedRecordingIsSavedAtTheNextStartAfterTheAppFolderMoved() async throws {
+        let fixture = root!; defer { root = fixture; rnCandidate = false }
+        for selected in [AppFolderLayout.production, .library] {
+            for journalWrite in 2...4 {
+                rnCandidate = selected == .production; root = try selected.install(in: fixture); let context = "\(selected) write \(journalWrite)"
+                try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data(json(["@mindwtr_sync_backend": "off"]).utf8).write(to: manifest)
+                if rnCandidate {
+                    try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    let sqlite = try SQLiteBridge(url: database); _ = try sqlite.execute("PRAGMA user_version = 0"); sqlite.close()
+                }
+                try await seed(enabled: false)
+                let core = host(); _ = try await core.start(); let (handle, raw) = try await recording(core)
+                state.failJournalOn(journalWrite)
+                let pending = try await core.stopVoiceCapture(handle, requestJSON: raw, readmission: { true })
+                XCTAssertEqual(pending, .savePending, context); XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path), context)
+                await core.close(); state.failJournalOn(nil); root = try selected.move(root)
+                let cold = host(); _ = try await cold.start(); await cold.close()
+                XCTAssertEqual(try rows("SELECT id FROM tasks").count, 1, context); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
+                let target = selected.managed(root).appendingPathComponent(handle.captureID.uuidString.lowercased() + ".m4a")
+                XCTAssertEqual(try Data(contentsOf: target), Data("synthetic AAC fixture".utf8), context)
+                XCTAssertTrue(selected.log(root).contains("\"outcome\":\"finished\""), context)
+                let restarted = host(); _ = try await restarted.start(); await restarted.close()
+                XCTAssertEqual(try rows("SELECT id FROM tasks").count, 1, context)
+            }
+        }
+    }
     func testOrdinaryCaptureAfterCompletedVoiceUsesCanonicalAddAnotherReset() async throws {
         try await seed()
         let core = host(); _ = try await core.start()

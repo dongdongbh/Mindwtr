@@ -63,6 +63,22 @@ struct MovedDraftFolder {
         guard uri.utf8.starts(with: currentContainer.utf8) else { return uri }
         return recordedContainer + String(decoding: uri.utf8.dropFirst(currentContainer.utf8.count), as: UTF8.self)
     }
+    func locating(_ request: NativeAttachmentDraftFileRequest) -> (request: NativeAttachmentDraftFileRequest, recordedReply: ([String: Any]) -> [String: Any]) {
+        var recordedNames: [String: String] = [:]
+        let located = request.mappingURIs { uri in
+            guard let current = current(uri), current != uri else { return uri }
+            recordedNames[current] = uri
+            return current
+        }
+        guard !recordedNames.isEmpty else { return (located, { $0 }) }
+        return (located, { reply in
+            var value = reply
+            for name in ["sourceURI", "stageURI", "targetURI"] {
+                if let uri = value[name] as? String { value[name] = recordedNames[uri] ?? recorded(uri) }
+            }
+            return value
+        })
+    }
 }
 
 final class NativeAttachmentDraftCoordinator {
@@ -2650,24 +2666,14 @@ final class NativeAttachmentDraftCoordinator {
     private func file(_ request: NativeAttachmentDraftFileRequest, cancellation: NativeAttachmentCancellation,
                       ignoringCancellation: Bool = false) throws -> [String: Any] {
         if !ignoringCancellation { try cancellation.check() }
-        var recordedNames: [String: String] = [:]
-        let located = request.mappingURIs { uri in
-            guard let current = movedFolder?.current(uri), current != uri else { return uri }
-            recordedNames[current] = uri
-            return current
-        }
-        let id = try jobs.submitDraft(located, maximumReadBytes: maximumReadBytes)
+        let located = movedFolder?.locating(request)
+        let id = try jobs.submitDraft(located?.request ?? request, maximumReadBytes: maximumReadBytes)
         while true {
             let raw = jobs.takeDraft(id)
             if !raw.isEmpty {
                 let answer = try Self.object(raw, limit: 64 * 1024)
-                guard answer["id"] as? String == id, Set(answer.keys) == Set(["id", "value"]), var value = answer["value"] as? [String: Any] else { throw Self.failure }
-                if let movedFolder, !recordedNames.isEmpty {
-                    for name in ["sourceURI", "stageURI", "targetURI"] {
-                        if let uri = value[name] as? String { value[name] = recordedNames[uri] ?? movedFolder.recorded(uri) }
-                    }
-                }
-                return value
+                guard answer["id"] as? String == id, Set(answer.keys) == Set(["id", "value"]), let value = answer["value"] as? [String: Any] else { throw Self.failure }
+                return located?.recordedReply(value) ?? value
             }
             if !ignoringCancellation && cancellation.isCancelled { jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)

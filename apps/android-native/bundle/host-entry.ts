@@ -8116,7 +8116,7 @@ globalThis.MindwtrHost = {
             const selfHostedAvailability = webdavTaskAvailability || ['selfhosted-task-availability', 'selfhosted-project-availability'].includes(operation) && outcome === 'confirmed';
             const preexistingReplay = operation === 'preexisting-journal-replay' && outcome === 'confirmed';
             const containerRecovery = operation === 'container-relocation' && outcome === 'confirmed';
-            const movedDraft = operation === 'draft-folder-moved' && ['saved', 'discarded'].includes(outcome);
+            const movedDraft = operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
             const fileOpen = operation === 'file-open' && outcome === 'prepared';
             const projectFileOpen = operation === 'project-file-open' && outcome === 'prepared';
             const relocatedOpen = ['relocated-task-file-open', 'relocated-project-file-open'].includes(operation) && outcome === 'prepared';

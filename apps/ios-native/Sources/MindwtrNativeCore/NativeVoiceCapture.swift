@@ -32,6 +32,16 @@ struct NativeVoiceFileSettlement: Codable {
     let targetURI: String
     var operationID: String
     var stage: Stage?
+
+    func located(in folder: MovedDraftFolder?) -> Self {
+        guard let folder else { return self }
+        func current(_ uri: String) -> String { folder.current(uri) ?? uri }
+        return .init(source: .init(.init(sourceURI: current(source.sourceURI), sha256: source.sha256, size: source.size, identity: source.identity,
+                cacheRootIdentity: source.cacheRootIdentity, parentIdentity: source.parentIdentity)),
+            targetURI: current(targetURI), operationID: operationID,
+            stage: stage.map { .init(.init(stageURI: current($0.stageURI), stagedIdentity: $0.stagedIdentity,
+                directoryIdentity: $0.directoryIdentity, privateDirectoryIdentity: $0.privateDirectoryIdentity)) })
+    }
 }
 
 final class NativeVoiceFiles: @unchecked Sendable {
