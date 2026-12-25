@@ -1350,7 +1350,7 @@ export const stripSensitiveSettings = (settings: AppData['settings']): AppData['
 };
 
 export const savedSettingsMatch = (saved: AppData['settings'], loaded: AppData['settings']): boolean =>
-    taskEditValuesEqual(withoutVolatileSyncStatus(stripSensitiveSettings(saved)), withoutVolatileSyncStatus(loaded));
+    taskEditValuesEqual(withoutVolatileSyncStatus(saved), withoutVolatileSyncStatus(loaded));
 
 export const normalizeAiSettingsForSync = (ai?: AiSettings): AiSettings | undefined => {
     if (!ai) return ai;

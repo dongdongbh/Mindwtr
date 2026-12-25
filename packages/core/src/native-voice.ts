@@ -3,6 +3,7 @@ import { createQuickCaptureMethods, type QuickCaptureDeps } from './native-host-
 import { detach } from './native-host-contract-project-shared';
 import { exact, isNativeJsonWithinBytes, record } from './native-json';
 import { taskEditValuesEqual } from './json-value-equality';
+import { savedSettingsMatch } from './store-helpers';
 import { toStableSyncJson } from './sync-helpers';
 import { createNativeRequestReceipts, NativeReceiptSqliteAdapter } from './native-request-receipts';
 import { getPersistenceStatus, getStorageAdapter, useTaskStore } from './store';
@@ -48,7 +49,7 @@ export function createNativeVoiceMethods(deps: QuickCaptureDeps) {
             if (!(adapter instanceof NativeReceiptSqliteAdapter) || !adapter.concurrentWritesGuarded) return fail('ACTION_FAILED', 'Voice needs guarded receipt storage');
             const baseline = await adapter.readRowBaseline(); ready();
             if (!baseline) throw new Error('STALE_REVISION');
-            if (!taskEditValuesEqual(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
+            if (!savedSettingsMatch(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
             frozen = JSON.parse(JSON.stringify(references));
             fullReadStarted = true;
             const snapshot = await adapter.getData({ rawTasks: true }); ready();
