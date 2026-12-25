@@ -1,4 +1,4 @@
-import { matchesSavedJournal } from './saved-journal-match';
+import { acceptOlderSavedJournal, matchesSavedJournal } from './saved-journal-match';
 import { PROJECT_SQLITE_COLUMNS, projectFromSqliteRow } from './project-sync-schema';
 import { SECTION_SQLITE_COLUMNS, sectionFromSqliteRow } from './section-sync-schema';
 import { AREA_SQLITE_COLUMNS, areaFromSqliteRow } from './area-sync-schema';
@@ -1577,10 +1577,11 @@ const ownedCompletionChild = (completion: NativeTaskCompletionEnvelope): Task | 
 };
 const sameSavedTask = (left: Task | undefined, right: Task): boolean =>
     Boolean(left) && samePreparedTask(left!, right);
-const completionUndoDirect = (completion: NativeTaskCompletionEnvelope, witness: Witness): Partial<Task> => {
+const completionUndoDirect = (completion: NativeTaskCompletionEnvelope, witness: Witness, restoresFocusOrder = true): Partial<Task> => {
     const before = completion.prepared.checklist.witness.source;
     const restoreFocus = before.isFocusedToday === true && witness.focusCount < witness.focusLimit;
-    return { status: before.status, isFocusedToday: restoreFocus, focusOrder: restoreFocus ? before.focusOrder : undefined };
+    return { status: before.status, isFocusedToday: restoreFocus,
+        focusOrder: restoreFocus && restoresFocusOrder ? before.focusOrder : undefined };
 };
 const planCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: Witness): PreparedChecklistEffect => {
     const planned = plan('save', completion.prepared.checklist.request, witness, false, true);
@@ -1603,7 +1604,7 @@ const planCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: W
 
 const focusOrderOf = (task: Task): Pick<Task, 'focusOrder'> => (task.focusOrder === undefined ? {} : { focusOrder: task.focusOrder });
 
-const planRawCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: Witness): PreparedChecklistEffect => {
+const planRawCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness: Witness, restoresFocusOrder = true): PreparedChecklistEffect => {
     const board = completion.prepared.kind === 'boardComplete';
     const row = completion.prepared.kind === 'rowComplete';
     const child = ownedCompletionChild(completion);
@@ -1625,7 +1626,8 @@ const planRawCompletionUndo = (completion: NativeTaskCompletionEnvelope, witness
     if (starred && witness.focusCount < witness.focusLimit) {
         const source = tasks.find((row) => row.id === witness.source.id)!;
         const focused = plan('save', completion.prepared.checklist.request, { ...witness, source,
-            lists: { ...lists, tasks }, direct: { isFocusedToday: true, ...focusOrderOf(completion.prepared.checklist.witness.source) }, directClears: [] }, false, true).effect;
+            lists: { ...lists, tasks }, direct: { isFocusedToday: true,
+                ...(restoresFocusOrder ? focusOrderOf(completion.prepared.checklist.witness.source) : {}) }, directClears: [] }, false, true).effect;
         tasks = tasks.map((row) => focused.tasks.find((item) => item.after.id === row.id)?.after ?? row);
     }
     return { ...moved, sourceBefore: witness.source, tasks: changedRows(witness.lists.tasks, tasks),
@@ -1690,10 +1692,14 @@ const readCompletionUndo = (value: unknown,
         || witness.focusLimit !== normalizeFocusTaskLimit((witness.settings.gtd as { focusTaskLimit?: number } | undefined)?.focusTaskLimit)
         || (reference && referenceContainerReadOnly(witness.source, witness.lists))
         || ((board || row) && !boardUndoContainerMatches(completion, witness.source, witness.lists))
-        || !same(restoreClears(witness.direct, witness.directClears), reference ? { status: 'reference' } : completionUndoDirect(completion, witness))
         || prepared.result.id !== witness.source.id) return null;
+    const matchesUndo = (restoresFocusOrder: boolean): boolean => (
+        same(restoreClears(witness.direct, witness.directClears),
+            reference ? { status: 'reference' } : completionUndoDirect(completion, witness, restoresFocusOrder))
+        && matchesSavedJournal(rawCompletion ? planRawCompletionUndo(completion, witness, restoresFocusOrder)
+            : planCompletionUndo(completion, witness), prepared.effect));
     try {
-        return matchesSavedJournal(rawCompletion ? planRawCompletionUndo(completion, witness) : planCompletionUndo(completion, witness), prepared.effect)
+        return (matchesUndo(true) || (matchesUndo(false) && acceptOlderSavedJournal()))
             && (!rawCompletion || prepared.version === 2 && validReferenceRawBefore(prepared.rawBefore, prepared.effect, witness.preparedAt))
             ? envelope as NativeTaskCompletionUndoEnvelope : null;
     } catch { return null; }
@@ -1943,12 +1949,15 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
                 deviceIdBefore: data.settings.deviceId ?? null,
                 focusCount: countFocusedTasksBeforeBoundary(lists.tasks, witness.futureBoundary, prepared.kind === 'rowQuickStatus' || prepared.kind === 'rowBackdate' || prepared.kind === 'rowDestination' || prepared.kind === 'rowDates' || prepared.kind === 'rowFocus' ? witnessDates(witness) : undefined),
                 focusLimit: normalizeFocusTaskLimit(data.settings.gtd?.focusTaskLimit) };
-            const current = prepared.kind === 'boardCompleteUndo' || prepared.kind === 'rowCompleteUndo' || prepared.kind === 'referenceCompleteUndo'
+            const isCompletionUndo = prepared.kind === 'boardCompleteUndo' || prepared.kind === 'rowCompleteUndo' || prepared.kind === 'referenceCompleteUndo';
+            const current = isCompletionUndo
                 ? planRawCompletionUndo(prepared.completion, currentWitness)
                 : prepared.kind === 'rowQuickStatus'
                     ? plan('save', rowQuickStatusSaveRequest(witness.source, prepared.request), currentWitness, false, false, rowQuickStatusSelection).effect
                     : plan('save', prepared.checklist.request, currentWitness, false, false, prepared.kind === 'rowBackdate' ? rowBackdateSelection : prepared.kind === 'rowDestination' ? rowDestinationSelection : prepared.kind === 'rowDates' ? rowDatesSelection : prepared.kind === 'rowFocus' ? rowFocusSelection : undefined, prepared.kind === 'boardComplete' || prepared.kind === 'rowComplete').effect;
-            return matchesSavedJournal(current, effect) ? { ok: true, value: null } : fail('STALE_REVISION', 'Reference guards changed since preparation');
+            return matchesSavedJournal(current, effect)
+                || (isCompletionUndo && matchesSavedJournal(planRawCompletionUndo(prepared.completion, currentWitness, false), effect))
+                ? { ok: true, value: null } : fail('STALE_REVISION', 'Reference guards changed since preparation');
         } catch { return fail('STALE_REVISION', 'Reference destination or recurring follow-up changed'); }
     };
     const checkHistoryRowAuthority = (envelope: NativeRawWriteEnvelope,
