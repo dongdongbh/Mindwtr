@@ -36417,6 +36417,36 @@ extension FoundationUITests {
         XCTAssertEqual(checks.count, 2, "The late change is checked before the app returns, and only once")
     }
 
+    private func alarmRetryLines(_ app: XCUIApplication) -> [String] {
+        (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("v1.4.1/ios-reminder-retry") }
+    }
+
+    func testARefusedReminderAlarmIsAddedByALaterTryWithoutAnyChange() throws {
+        continueAfterFailure = false
+        let app = uiApp(), due = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3_600))
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("alarm-refused", "Alarm refused task", status: "next", ["dueDate": due])],
+                                                    settings: ["notificationsEnabled": true]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-reminder-refuse-first-add"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40)
+        func added() -> [String] {
+            (staleSyncAppLog(library) ?? []).filter { $0.contains("Native iOS reminders reconciled") && $0.contains("\"scheduled\":\"1\"") }
+        }
+        for _ in 0..<40 where added().isEmpty || alarmRetryLines(app).isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(1)) }
+        XCTAssertEqual(added().count, 1, "A later try adds the refused alarm once")
+        let retry = try XCTUnwrap(alarmRetryLines(app).first, "The later try is logged")
+        XCTAssertEqual(alarmRetryLines(app).count, 1)
+        XCTAssertTrue(retry.contains("reminders"), retry)
+        XCTAssertFalse(retry.contains("Alarm refused task"))
+    }
+
+    func testTask586ARefusedPomodoroAlarmIsAddedByALaterTry() throws {
+        let app = try task586App("REFUSED", flags: ["--native-pomodoro-alarm-refuse-first-add"]); defer { app.terminate() }
+        let settled = task586Wait(app) { $0["addAttempts"] as? Int == 2 && $0["alarmDirty"] as? Bool == false }
+        XCTAssertEqual(settled["outcome"] as? String, "scheduled")
+        XCTAssertTrue(alarmRetryLines(app).contains { $0.contains("pomodoro") })
+    }
+
     func testTask586HostRetirementRejectsLateHeldCallbackAndDrainsItsSlot() throws {
         let app = try task586App("RETIRE", flags: ["--native-pomodoro-alarm-hold-first-add"]); defer { app.terminate() }
         task586Wait(app) { $0["heldAdd"] as? Bool == true }

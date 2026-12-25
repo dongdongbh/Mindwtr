@@ -60,14 +60,14 @@ final class NativeSystemPomodoroAlarmPort: NativePomodoroAlarmPort, @unchecked S
 #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
 
 actor NativeSimulatorPomodoroAlarmPort: NativePomodoroAlarmPort {
-    private let holdFirstAdd: Bool, denied: Bool, seedOwned: Bool
+    private let holdFirstAdd: Bool, refuseFirstAdd: Bool, denied: Bool, seedOwned: Bool
     private var bound = false, adds = 0, permissionReads = 0, pendingReads = 0, deliveredReads = 0
     private var removedPending = 0, removedDelivered = 0
     private var pendingValues: [NativePomodoroAlarmObservation] = [], deliveredValues: [NativePomodoroAlarmObservation] = []
     private var events: [String] = []
     private var heldAdd: CheckedContinuation<Void, Never>?
-    init(holdFirstAdd: Bool, denied: Bool, seedOwned: Bool) {
-        self.holdFirstAdd = holdFirstAdd; self.denied = denied; self.seedOwned = seedOwned
+    init(holdFirstAdd: Bool, refuseFirstAdd: Bool, denied: Bool, seedOwned: Bool) {
+        self.holdFirstAdd = holdFirstAdd; self.refuseFirstAdd = refuseFirstAdd; self.denied = denied; self.seedOwned = seedOwned
     }
     func bind(namespace: String, libraryID: String) throws {
         guard !bound else { return }; bound = true
@@ -92,6 +92,7 @@ actor NativeSimulatorPomodoroAlarmPort: NativePomodoroAlarmPort {
         }
         let request = try NativePomodoroRequest.make(intent: intent, namespace: namespace, libraryID: libraryID)
         adds += 1; record("add")
+        if refuseFirstAdd && adds == 1 { throw NativePomodoroAlarmEffects.unavailable }
         pendingValues.removeAll { $0.identifier == request.identifier }
         pendingValues.append(.read(request, namespace: namespace))
         if holdFirstAdd && adds == 1 { await withCheckedContinuation { heldAdd = $0; record("add-held") } }
