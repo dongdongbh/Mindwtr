@@ -331,6 +331,53 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(saved["status"] as? String, "next")
     }
 
+    func testProjectCaptureTakesItsStatusFromTheSettingAndKeepsItThroughAnEdit() async throws {
+        _ = try await seedDestinationTask()
+        let core = host()
+        _ = try await core.start()
+        func open() async throws -> [String: Any] {
+            let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json([
+                "projectTask": ["projectId": "destination-project-a"]])])))
+            return try XCTUnwrap(opened["options"] as? [String: Any])
+        }
+        func save(_ text: String, _ options: [String: Any]) async throws -> String {
+            let id = UUID().uuidString.lowercased()
+            _ = try await core.call("captureSubmit", argumentsJSON: json([json([
+                "text": text, "options": options, "captureId": id, "openAfterSave": false])]))
+            return id
+        }
+        let first = try await open()
+        XCTAssertEqual(first["status"] as? String, "next")
+        let next = try await save("Starts as Next", first)
+
+        let hub = try object(await core.call("gtdWorkflowOptions", argumentsJSON: json(["{}"])))
+        let expected = try XCTUnwrap((hub["expected"] as? [String: Any])?["defaultProjectTaskStatus"] as? [String: Any])
+        _ = try await core.call("gtdWorkflow", argumentsJSON: json([json(["requestId": UUID().uuidString.lowercased(),
+            "edit": ["type": "defaultProjectTaskStatus", "value": "someday"], "expected": expected])]))
+
+        let edited = try object(await core.call("captureEdit", argumentsJSON: json([json(["text": "", "options": open(),
+            "edit": ["type": "setAddAnother", "value": true]])])))
+        let options = try XCTUnwrap((edited["view"] as? [String: Any])?["options"] as? [String: Any])
+        XCTAssertEqual(options["status"] as? String, "someday")
+        let someday = try await save("Starts as Someday", options)
+        let typed = try await save("Typed status /waiting", options)
+        for (text, shown) in [("Plain", []), ("Dated /due:2027-03-01", []), ("Dated /someday /due:2027-03-01", ["Someday"])] {
+            let view = try object(await core.call("captureView", argumentsJSON: json([json(["text": text, "options": options])])))
+            let preview = try XCTUnwrap(view["preview"] as? [[String: Any]])
+            XCTAssertEqual(preview.filter { $0["kind"] as? String == "status" }.compactMap { $0["value"] as? String }, shown)
+        }
+        let dated = try await save("Dated /due:2027-03-01", options)
+        var picked = options; picked["startTime"] = "2027-03-01"
+        let started = try await save("Picked start date", picked)
+        let explicit = try await save("Dated and chosen /someday /due:2027-03-01", options)
+        await core.close()
+        for (id, status) in [(next, "next"), (someday, "someday"), (typed, "waiting"), (dated, "next"), (started, "next"), (explicit, "someday")] {
+            let saved = try storedTask(id)
+            XCTAssertEqual(saved["projectId"] as? String, "destination-project-a")
+            XCTAssertEqual(saved["status"] as? String, status)
+        }
+    }
+
     func testCapturedBareLinkOffersItsPageTitleLookupThroughTheRealBundle() async throws {
         let core = host()
         _ = try await core.start()
@@ -11469,6 +11516,59 @@ final class CoreHostTests: XCTestCase {
         await core.close()
     }
 
+    func testEveryRefusedProcessInboxCallBringsItsTextInTheAppLanguageBesideTheEnglishMessage() async throws {
+        let core = host(HostIOFaults(), bundleURL: try dateBundle(at: "2026-11-03T12:00:00.000Z"))
+        _ = try await core.start()
+        let id = UUID().uuidString.lowercased()
+        _ = try await core.call("mindSweepAdd", argumentsJSON: json([json(["requestId": id, "title": "Item title"])]))
+        func refusal(_ method: String, _ session: String, _ fields: [String: Any]) async throws -> Error {
+            var input: [String: Any] = ["sessionId": session, "taskId": id]
+            input.merge(fields) { $1 }
+            do { _ = try await core.call(method, argumentsJSON: json([json(input)])) }
+            catch { return error }
+            throw HostFailure("\(method) was not refused")
+        }
+        let interrupted = "Process Inbox was interrupted. Check whether your last change was saved."
+        let german = "Das Verarbeiten des Eingangs wurde unterbrochen. Pr\u{fc}fe, ob deine letzte \u{c4}nderung gespeichert wurde."
+        let left = "This item is no longer in the Inbox."
+        for (language, text, leftText) in [("en", interrupted, left), ("de", german, "Dieser Eintrag ist nicht mehr im Eingang.")] {
+            _ = try await core.call("language", argumentsJSON: json([language, language]))
+            let opened = try object(await core.call("inboxStartDetailed", argumentsJSON: json(["quick"])))
+            let session = try XCTUnwrap(opened["sessionId"] as? String)
+            let step = try XCTUnwrap((opened["view"] as? [String: Any])?["step"] as? String)
+            let gone = try await refusal("inboxSkip", session, ["taskId": UUID().uuidString.lowercased(), "requestId": UUID().uuidString.lowercased()])
+            XCTAssertEqual(gone.localizedDescription, "STALE_REVISION: " + left); XCTAssertEqual(gone.coreUserText, leftText)
+            _ = try await core.call("inboxEnd", argumentsJSON: json([session]))
+            let requests: [(method: String, fields: [String: Any])] = [
+                ("inboxStep", ["step": step, "edit": ["type": "set", "field": "title", "value": "Typed"]]),
+                ("inboxSkip", ["requestId": UUID().uuidString.lowercased()]),
+                ("inboxCommit", ["step": step, "decision": ["choice": "someday"], "requestId": UUID().uuidString.lowercased()]),
+            ]
+            for request in requests {
+                let refused = try await refusal(request.method, session, request.fields)
+                XCTAssertEqual(refused.localizedDescription, "STALE_REVISION: " + interrupted, request.method)
+                XCTAssertEqual(refused.coreUserText, text, request.method)
+            }
+        }
+        let withoutText = try await refusal("inboxStep", "", ["step": "none", "mode": "invalid"])
+        XCTAssertTrue(withoutText.localizedDescription.hasPrefix("INVALID_INPUT: "))
+        XCTAssertNil(withoutText.coreUserText)
+        XCTAssertNil(HostFailure("SAVE_FAILED: Not from the core").coreUserText)
+        XCTAssertNil(CocoaError(.fileNoSuchFile).coreUserText)
+        await core.close()
+    }
+
+    func testAnErrorInsideACoreReplyMayBringATextForTheUserAndNothingElse() {
+        let error: [String: Any] = ["code": "STALE_REVISION", "message": "Changed"]
+        func with(_ field: String, _ value: Any) -> [String: Any] { error.merging([field: value]) { $1 } }
+        XCTAssertTrue(CoreErrorReply.hasExpectedKeys(error))
+        XCTAssertTrue(CoreErrorReply.hasExpectedKeys(with("userText", "Ge\u{e4}ndert")))
+        XCTAssertFalse(CoreErrorReply.hasExpectedKeys(with("userText", 1)))
+        XCTAssertFalse(CoreErrorReply.hasExpectedKeys(with("userText", NSNull())))
+        XCTAssertFalse(CoreErrorReply.hasExpectedKeys(with("path", "/private")))
+        XCTAssertFalse(CoreErrorReply.hasExpectedKeys(["code": "STALE_REVISION", "userText": "Changed"]))
+    }
+
     func testProcessInboxSavesTheLongestTitleAndNoteAndSaysInTheAppLanguageWhenATextIsTooLong() async throws {
         let faults = HostIOFaults(), bundle = try dateBundle(at: "2026-11-03T12:00:00.000Z"), core = host(faults, bundleURL: bundle)
         _ = try await core.start()
@@ -11498,11 +11598,15 @@ final class CoreHostTests: XCTestCase {
             XCTAssertTrue(stored["title"] as? String == title); XCTAssertTrue(stored["description"] as? String == note)
         }
         try await open()
-        for (language, words) in [("en", "This text is too long. Shorten it to save it."), ("de", "Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern.")] {
+        let english = "This text is too long. Shorten it to save it."
+        for (language, words) in [("en", english), ("de", "Dieser Text ist zu lang. K\u{fc}rze ihn, um ihn zu speichern.")] {
             _ = try await core.call("language", argumentsJSON: json([language, language]))
             for (field, limit) in [("title", 100_000), ("description", 500_000)] {
                 do { try await type(field, String(repeating: "b", count: limit + 1)); XCTFail("A text over the limit is refused") }
-                catch { XCTAssertEqual(error.localizedDescription, "INVALID_INPUT: " + words) }
+                catch {
+                    XCTAssertEqual(error.localizedDescription, "INVALID_INPUT: " + english)
+                    XCTAssertEqual(error.coreUserText, words)
+                }
             }
         }
         let title = String(repeating: "\u{9577}", count: 100_000), note = String(repeating: "\u{9577}", count: 500_000)
@@ -16618,6 +16722,7 @@ final class CoreHostTests: XCTestCase {
     func testGtdWorkflowFocusStartDatesOffRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "focusIncludeStartDates", value: false, workflow: true) }
     func testGtdWorkflowFocusStartDatesOnRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "focusIncludeStartDates", value: true, workflow: true) }
     func testGtdWorkflowProjectFlowRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "defaultProjectFlowMode", value: "sequential", workflow: true) }
+    func testGtdWorkflowProjectTaskStatusRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "defaultProjectTaskStatus", value: "someday", workflow: true) }
     func testGtdAutoArchiveNeverRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "autoArchiveDays", value: 0, workflow: true) }
 
     func testGtdAutoArchiveOptionsAndNumericBoundary() async throws {

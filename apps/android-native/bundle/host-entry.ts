@@ -530,6 +530,7 @@ const collectFeedbackDiagnostics = async (): Promise<string | null> => {
 };
 
 
+const LINK_APP_NAMES: Record<string, string> = { upnote: 'UpNote', obsidian: 'Obsidian', message: 'Apple Mail', 'x-devonthink-item': 'DEVONthink' };
 const QUEUE = `files/${PENDING_CAPTURES_DIRECTORY}`;
 const pendingCaptureQueue = {
     list: async () => JSON.parse(checked(native().fileList(QUEUE))) as string[] | null,
@@ -7707,13 +7708,14 @@ globalThis.MindwtrHost = {
             return taskResult('reminderSnooze', result);
         });
     },
-    logLinkHandoff(outcome: string, surface: string, scheme = 'upnote'): string {
+    logLinkHandoff(outcome: string, surface: string, requestedScheme?: string): string {
         return submit(async () => {
+            const scheme = requestedScheme === undefined ? 'upnote' : requestedScheme;
             if (!['opened', 'failed'].includes(outcome) || !['markdown', 'attachment'].includes(surface)
-                || !['upnote', 'obsidian'].includes(scheme)) return {};
+                || !Object.hasOwn(LINK_APP_NAMES, scheme)) return {};
             const meta = { scope: 'links', force: true, context: { outcome, surface, scheme,
                 ...(scheme === 'obsidian' ? { releaseCheck: 'v1.3.9/ios-native-obsidian-link' } : {}) } };
-            const noteApp = scheme === 'upnote' ? 'UpNote' : 'Obsidian';
+            const noteApp = LINK_APP_NAMES[scheme];
             if (outcome === 'failed') logWarn(`Native ${noteApp} handoff failed`, meta);
             else logInfo(`Native ${noteApp} handoff accepted`, meta);
             return {};
@@ -7724,7 +7726,7 @@ globalThis.MindwtrHost = {
             try {
                 const warning = ['Native iOS reminder response settled', 'Native iOS personal intake check failed'].includes(message);
                 (warning ? logWarn : logInfo)(message, { scope: globalThis.__mindwtrHostPlatform === 'ios' ? 'native-ios' : 'native-android',
-                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS calendar push waited for sync', 'Native iOS settings waited for sync', 'Native iOS alarms checked during sync', 'Native iOS background sync ended', 'Native iOS alarms checked after leaving', 'Native iOS typed text kept on leave', 'Native iOS Focus sort saved', 'Native iOS tap during sync', 'Native iOS open task settled', 'Native iOS sync released the app on return', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
+                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS calendar push waited for sync', 'Native iOS settings waited for sync', 'Native iOS alarms checked during sync', 'Native iOS background sync ended', 'Native iOS alarms checked after leaving', 'Native iOS refused alarms confirmed by a later try', 'Native iOS typed text kept on leave', 'Native iOS Focus sort saved', 'Native iOS tap during sync', 'Native iOS open task settled', 'Native iOS sync released the app on return', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
             } catch {                                                    }
             return {};
         });

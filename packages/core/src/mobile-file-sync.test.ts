@@ -441,6 +441,29 @@ describe('File Sync log contexts', () => {
         expect(contexts()).not.toContain(PRIVATE);
     });
 
+    it.each([
+        ['cut off', '{"tasks": [', true],
+        ['empty', '', false],
+        ['only a line break', '\n', false],
+        ['missing', null, false],
+        ['readable', JSON.stringify(data), undefined],
+    ])('tells the iPhone sync whether data.json is damaged when it is %s', async (_state, content, unreadable) => {
+        const folder = pathFolder();
+        if (content !== null) folder.files.set(`${PATH_DIR}/data.json`, new TextEncoder().encode(content));
+        const { host } = fakeHost({ os: () => 'ios', path: folder.port });
+
+        expect((await createMobileFileSync(host).readSyncFileVersioned(`${PATH_DIR}/data.json`)).unreadable).toBe(unreadable);
+    });
+
+    it('stops the iPhone sync when iCloud Drive has not downloaded data.json', async () => {
+        const folder = pathFolder();
+        folder.files.set(`${PATH_DIR}/.data.json.icloud`, new Uint8Array([1]));
+        const { host } = fakeHost({ os: () => 'ios', path: folder.port });
+
+        await expect(createMobileFileSync(host).readSyncFileVersioned(`${PATH_DIR}/data.json`)).rejects.toThrow('iCloud');
+        expect([...folder.files.keys()]).toEqual([`${PATH_DIR}/.data.json.icloud`]);
+    });
+
     it('log a skipped backup rotation by its error name, not its text', async () => {
         const folder = pathFolder((name) => name === 'data.json.bak');
         folder.files.set(`${PATH_DIR}/data.json`, new TextEncoder().encode(JSON.stringify(data)));

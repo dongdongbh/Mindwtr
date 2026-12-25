@@ -56,6 +56,7 @@ internal val RECURRENCE_FIELDS = setOf("recurrence", "preserveChecklistOnRepeat"
 val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
 internal const val COMPLETE_AFTER_SAVE = "complete"
+internal const val DUPLICATE_AFTER_SAVE = "duplicate"
 
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
@@ -74,8 +75,8 @@ internal fun editorMenuActions(readOnly: Boolean, reference: Boolean, hasProject
     )
 
 
-internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String) -> Unit) -> Unit, send: (String) -> Unit) =
-    whenIdle { readRevision { revision -> whenIdle { send(revision) } } }
+internal fun runSavedAction(whenIdle: (() -> Unit) -> Unit, readRevision: ((String?) -> Unit) -> Unit, send: (String) -> Unit, ran: () -> Unit) =
+    whenIdle { readRevision { revision -> whenIdle { revision?.let(send); ran() } } }
 
 
 data class SavedAction(val kind: String, val title: String?)
@@ -105,7 +106,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.CopyId -> shell.copyTaskReference(context, editor.id, link = false)
             EditorMenuAction.Share -> share(context, editor)
 
-            EditorMenuAction.Duplicate -> { shell.closeEditor(); shell.menu.board.duplicate(editor.id) }
+            EditorMenuAction.Duplicate -> afterSaving(editor, DUPLICATE_AFTER_SAVE, null)
 
             EditorMenuAction.Promote ->
                 if (JSONArray(editor.checklistNow).length() > 0) openPromote(editor) else promote(editor.text("title"))
@@ -113,8 +114,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.ConvertToAction -> shell.editFields(mapOf("status" to "next"))
             EditorMenuAction.ConvertToSection -> afterSaving(editor, "convertToSection", null)
 
-            EditorMenuAction.Skip -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "skip").put("save", save(editor)))
-            EditorMenuAction.Cancel -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "cancel").put("save", save(editor)))
+            EditorMenuAction.Skip -> sendWithDraft(editor.session, "skip")
+            EditorMenuAction.Cancel -> sendWithDraft(editor.session, "cancel")
 
             EditorMenuAction.Delete -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "delete"))
         }
@@ -171,27 +172,34 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         shell.saveEditorThen(SavedAction(kind, title))
     }
 
-    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) {
-        if (kind != COMPLETE_AFTER_SAVE) return send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
-        if (shell.editor?.id == taskId) shell.closeEditor()
-        shell.complete(taskId, taskRevision, askNext = true)
+    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) = when (kind) {
+        COMPLETE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.complete(taskId, taskRevision, askNext = true)
+        }
+        DUPLICATE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.menu.board.duplicate(taskId)
+        }
+        else -> send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
     }
 
 
-    fun saved(id: String, action: SavedAction?) {
-        if (action == null) return
-        runSavedAction(shell.menu::whenIdle,
-            readRevision = { use -> shell.perform { runtime ->
-                val revision = runtime.taskView(JSONObject().put("id", id).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
-                shell.ui { use(revision) }
-            } },
-            send = { revision ->
-                shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
-                dispatch(id, revision, action.kind, action.title)
-            })
-    }
+    fun saved(id: String, action: SavedAction, ran: () -> Unit) = runSavedAction(shell.menu::whenIdle,
+        readRevision = { use ->
+            var revision: String? = null
+            if (!shell.tryPerform(finished = { use(revision) }) { runtime -> revision = shell.taskRevision(runtime, id) }) use(null)
+        },
+        send = { revision ->
+            shell.logLine("Native Android action ran after save releaseCheck=v1.4.1/android-after-save-action", "action" to action.kind)
+            dispatch(id, revision, action.kind, action.title)
+        }, ran)
 
-    private fun save(editor: TaskEditor) = editorActionSave(editor)
+    private fun sendWithDraft(session: String, kind: String) {
+        if (shell.failedAction != null) return
+        shell.submitChecklistAdd()
+        shell.whenEdited(session) { editor -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", kind).put("save", editorActionSave(editor))) }
+    }
 
     fun deleteRow(taskId: String, taskRevision: String): Unit =
         shell.settleOpenTask(taskId, SettleGoal.Act) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }

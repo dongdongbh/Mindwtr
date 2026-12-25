@@ -162,10 +162,10 @@ class RestoredDraftTest {
         assertEquals(0, folder.root.listFiles()!!.size)
     }
 
-    private fun savedBy140(name: String) = JSONObject(checkNotNull(javaClass.getResource("/task-draft-$name.json")).readText())
+    private fun storedDraft(name: String) = JSONObject(checkNotNull(javaClass.getResource("/task-draft-$name.json")).readText())
 
     @Test fun aDraftSavedBy140KeepsItsTextAndNeverRemovesASyncedContext() {
-        val restored = TaskEditor.restore(model("@home, @phone", rows("bread" to "bread", "milk" to "milk", "eggs" to "eggs")), savedBy140("v1.4.0-waiting"))
+        val restored = TaskEditor.restore(model("@home, @phone", rows("bread" to "bread", "milk" to "milk", "eggs" to "eggs")), storedDraft("v1.4.0-waiting"))
         val settled = restored.editor.resolve("contexts", "@home, @work", "@home, @work").resolve("assignedTo", "Alex", "Alex")
 
         assertEquals(listOf("Typed title", "Typed note", "@home, @work", "Alex"), listOf("title", "description", "contexts", "assignedTo").map(settled::text))
@@ -177,10 +177,43 @@ class RestoredDraftTest {
     }
 
     @Test fun aChecklistSavedBy140FindsItsRowById() {
-        val restored = TaskEditor.restore(model("@home", rows("bread" to "bread", "milk" to "milk", "eggs" to "eggs")), savedBy140("v1.4.0-applied"))
+        val restored = TaskEditor.restore(model("@home", rows("bread" to "bread", "milk" to "milk", "eggs" to "eggs")), storedDraft("v1.4.0-applied"))
 
         assertEquals("Milk 1L", titles(restored.editor.checklistNow)[restored.editor.sent().single().getInt("index")])
         assertEquals("Milk 2L", restored.editor.sent().single().getString("text"))
         assertEquals(false, restored.changesDropped)
+    }
+
+    private fun savedByMain(name: String): JSONObject {
+        for ((resource, file) in listOf("main-$name" to "editor-key.json", "main-seen" to "seen-main.json"))
+            folder.root.resolve(file).writeText(storedDraft(resource).toString())
+        return EditorDrafts(folder.root).read("key")!!
+    }
+
+    private val stepKeys = listOf("previewCompletionSeq", "followAfterSave", "afterSave")
+    private fun JSONObject.stored(keys: Collection<String>) = keys.associateWith { get(it).toString() }
+
+    @Test fun aDraftSavedByMainKeepsItsTextItsStepAndItsForm() {
+        val steps = mapOf("link" to UserStep.Link("""{"kind":"project","id":"p1"}"""), "menu" to UserStep.Menu(SavedAction("promote", "Trip")),
+            "complete" to UserStep.Menu(SavedAction("complete", null)))
+        for ((name, step) in steps) {
+            val saved = savedByMain(name)
+            val restored = TaskEditor.restore(model(), saved)
+            assertEquals("Typed title", restored.editor.text("title"))
+            assertEquals("request-1", restored.owedSave!!.getString("requestId"))
+            assertEquals(step, restored.chosen)
+            val written = restored.editor.state(restored.chosen)
+            val keys = written.keys().asSequence().toList()
+            assertEquals(saved.stored(keys), written.stored(keys))
+        }
+    }
+
+    @Test fun aDraftSavedBy140HasNoStepAndIsWrittenBackWithEmptyStepKeys() {
+        val saved = storedDraft("v1.4.0-waiting")
+        assertEquals(listOf(false, false), listOf("followAfterSave", "afterSave").map(saved::has))
+        val restored = TaskEditor.restore(model(), saved)
+        assertEquals(null, restored.chosen)
+        val written = restored.editor.state(restored.chosen)
+        assertEquals(listOf("null", "null", "null"), written.stored(stepKeys).values.toList())
     }
 }

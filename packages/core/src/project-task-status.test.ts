@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { planCaptureTask } from './capture';
+import { isSomedayProjectDefault, planCaptureTask } from './capture';
 import { parseProjectNextActionInput, parseQuickAdd } from './quick-add';
 import { getSequentialProjectTaskCues } from './project-utils';
 import { resolveNewProjectTaskStatus } from './project-task-status';
@@ -100,6 +100,17 @@ describe('status of a task added inside a project', () => {
     it('keeps an explicit Someday that also has a date', () => {
         expect(plan('Buy brushes /someday /start:2027-03-01 /due:2027-03-02').props.status).toBe('someday');
         expect(plan('Buy brushes /due:2027-03-02', { extraProps: { status: 'someday' } }).props.status).toBe('someday');
+    });
+
+    it.each([
+        ['a plain title', 'Buy brushes', {}, 'someday', true],
+        ['a typed Someday', 'Buy brushes /someday', {}, 'someday', false],
+        ['a picked Someday', 'Buy brushes', { extraProps: { status: 'someday' } }, 'someday', false],
+        ['a task saved as Next because of its star', 'Buy brushes', {}, 'next', false],
+        ['a window opened with its own Someday', 'Buy brushes', { statusIsProjectDefault: undefined }, 'someday', false],
+    ] as const)('knows whether a saved Someday is only the default: %s', (_label, text, extra, savedStatus, expected) => {
+        const input = { parsed: parseQuickAdd(text, [project], new Date(at), []), statusIsProjectDefault: true, ...extra };
+        expect(isSomedayProjectDefault(input, savedStatus)).toBe(expected);
     });
 
     it('never changes the answer to "What is the next action?"', () => {

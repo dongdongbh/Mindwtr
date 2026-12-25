@@ -17,10 +17,10 @@ internal fun errorMessage(raw: String): ErrorMessage {
     val code = raw.substringBefore(':').takeIf(ERROR_CODE::matches)
     val detail = if (code == null) raw else raw.drop(code.length + 1).trimStart(' ')
     val english = Labels.language.let { it.isNullOrEmpty() || it == "en" }
-    if (Labels.isTranslated(detail) || (code == null && english && raw.isNotEmpty())) return ErrorMessage(detail, null)
     val generic = Labels.loadedOr("settings.feedback.actionFailed", ACTION_FAILED_ENGLISH)
-    val reason = shownReason(detail).takeIf { code != PROGRAMMER_ERROR }
-    return ErrorMessage(reason?.let { "$generic ($it)" } ?: generic, code ?: "unknown")
+    if (code == PROGRAMMER_ERROR) return ErrorMessage(generic, code)
+    if (Labels.isTranslated(detail) || (code == null && english && raw.isNotEmpty())) return ErrorMessage(detail, null)
+    return ErrorMessage(shownReason(detail)?.let { "$generic ($it)" } ?: generic, code ?: "unknown")
 }
 
 private fun shownReason(detail: String): String? = detail.lineSequence().first().trim()

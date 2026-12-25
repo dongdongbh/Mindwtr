@@ -7,6 +7,8 @@ import {
     SyncFileLockBusyError,
     SyncFileLockUnavailableError,
 } from './sync-service-utils';
+import { isSmallerThanCloudKitLibrary, measureCloudKitLibrary, parseCloudKitLibrarySize } from './cloudkit-library-size';
+import { findUncheckedLibraryReasonPass, rememberCheckedLibraryPass } from './sync-checked-library';
 import type { FastSyncState } from './sync-fast-sync';
 import { keepRemoteAIProviderForm } from './ai-openai-compatible';
 import { toOlderPeerRemoteForm, type OlderPeerRemoteForm } from './sync-older-peer-fields';
@@ -142,6 +144,7 @@ type SharedSyncRunState = {
 
 
     localOnlyUploadFingerprint: string | null;
+    libraryMustReadServer: boolean;
     lastRemoteWriteFingerprint: string | null;
     lastRemoteWriteMergedServerData: boolean;
     remoteHasUnreadChanges: boolean;
@@ -673,6 +676,7 @@ class SharedSyncRunMachine {
         readCheckRemoteData: undefined,
         conditionalRemoteCandidate: null,
         localOnlyUploadFingerprint: null,
+        libraryMustReadServer: false,
         lastRemoteWriteFingerprint: null,
         lastRemoteWriteMergedServerData: false,
         remoteHasUnreadChanges: false,
@@ -777,7 +781,7 @@ class SharedSyncRunMachine {
                 localOnlyUpload = await this.tryArmLocalOnlyUploadFastPath();
             }
         }
-        if (!mustReachMerge && !skipResult && !localOnlyUpload && this.policy.enableReadCheckSkip) {
+        if (!mustReachMerge && !skipResult && !localOnlyUpload && !this.state.libraryMustReadServer && this.policy.enableReadCheckSkip) {
             skipResult = await this.trySkipUnchangedReadSync();
         }
         let result = skipResult;
@@ -1237,6 +1241,36 @@ class SharedSyncRunMachine {
         });
     }
 
+    private async readAllCloudKitRecordsWhenLibraryIsSmaller(): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        const localData = this.state.localDataCache?.data;
+        if (this.backend !== 'cloudkit' || this.options.activationProbe || !store || !localData) return;
+        const known = parseCloudKitLibrarySize(await store.load());
+        if (!known) return;
+        const isSmaller = isSmallerThanCloudKitLibrary(localData, known);
+        const readsAll = isSmaller && !known.stillSmallerAfterFullRead;
+        if (readsAll) await store.forgetReadPosition();
+        if (isSmaller !== known.stillSmallerAfterFullRead) {
+            await store.save(JSON.stringify({ ...known, stillSmallerAfterFullRead: isSmaller }));
+        }
+        if (!readsAll) return;
+        this.notifier.logInfo('Sync reads all iCloud records; this device holds fewer or older rows than after its last sync', {
+            releaseCheck: 'v1.4.1/cloudkit-smaller-library-reads-all',
+            backend: this.backend,
+        });
+    }
+
+    private async rememberCloudKitLibrarySize(data: AppData): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        if (this.backend !== 'cloudkit' || !store) return;
+        const saved = await store.load();
+        const measured = measureCloudKitLibrary(data);
+        const stillSmallerAfterFullRead = parseCloudKitLibrarySize(saved)?.stillSmallerAfterFullRead === true
+            && isSmallerThanCloudKitLibrary(await this.storage.readPersistedLocal(), measured);
+        const size = JSON.stringify({ ...measured, stillSmallerAfterFullRead });
+        if (size !== saved) await store.save(size);
+    }
+
     private async readRemoteForCycle(requireMutationFence = false): Promise<AppData | null> {
         if (requireMutationFence) {
             await this.ensureRemoteMutationFence();
@@ -1281,7 +1315,15 @@ class SharedSyncRunMachine {
                 });
                 raw = conditional.data;
             } else {
+                await this.readAllCloudKitRecordsWhenLibraryIsSmaller();
                 raw = await this.requireIo().readRemote();
+                if (this.requireIo().isRemoteFileUnreadable?.() && isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable sync file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/file-sync-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw new Error('File Sync stopped: the sync file is damaged and this device holds no items; nothing was written');
+                }
             }
 
 
@@ -1300,6 +1342,13 @@ class SharedSyncRunMachine {
             return data;
         } catch (error) {
             if (this.backend === 'webdav' && isWebdavInvalidJsonError(error)) {
+                if (isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable WebDAV file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/webdav-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw error;
+                }
                 this.state.webdavRemoteCorrupted = true;
                 this.state.remoteDataForCompare = null;
                 this.state.remoteLegacyAttachmentsChanged = false;
@@ -1557,7 +1606,7 @@ class SharedSyncRunMachine {
             localFingerprint,
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, localData);
         await this.persistUnchangedSyncStatus();
         this.publishIdleCycleSnapshot(localData, localFingerprint);
         this.notifier.logInfo('Sync fast check found no changes', { backend: this.backend });
@@ -1565,6 +1614,30 @@ class SharedSyncRunMachine {
         return { success: true, skipped: 'unchanged' };
     }
 
+
+    private async mustReadServerBeforeUpload(cached: FastSyncState | null, localData: AppData): Promise<boolean> {
+        const reason = cached
+            ? await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer)
+            : 'not-checked-since-start';
+        if (!reason) return false;
+        this.state.libraryMustReadServer = true;
+        this.notifier.logInfo('Sync reads the server before it uploads', {
+            releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
+            backend: this.backend,
+            reason,
+        });
+        return true;
+    }
+
+    private async readLocalDataForMerge(): Promise<AppData> {
+        const checkedData = this.state.localDataCache?.data;
+        const localData = await this.readLocalDataForSyncCycle();
+        if (this.state.localOnlyUploadFingerprint && localData !== checkedData
+            && await this.mustReadServerBeforeUpload(await this.readFastSyncState(this.state.fastSyncScope!), localData)) {
+            this.state.localOnlyUploadFingerprint = null;
+        }
+        return localData;
+    }
 
     private async tryArmLocalOnlyUploadFastPath(): Promise<boolean> {
 
@@ -1605,6 +1678,7 @@ class SharedSyncRunMachine {
             return false;
         }
         if (!remoteFingerprint || remoteFingerprint !== cached.remoteFingerprint) return false;
+        if (await this.mustReadServerBeforeUpload(cached, localData)) return false;
         if (!io.adoptRemoteFingerprintForWrite(remoteFingerprint)) return false;
 
 
@@ -1666,6 +1740,7 @@ class SharedSyncRunMachine {
                 backend: this.backend,
             });
         }
+        await this.rememberCloudKitLibrarySize(localData);
         await this.persistUnchangedSyncStatus();
         if (this.canPublishIdleCycleSnapshot()) {
             const scope = this.state.fastSyncScope;
@@ -1717,7 +1792,7 @@ class SharedSyncRunMachine {
             localFingerprint: await this.localDocumentFingerprint(data),
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, data);
         if (isSelfHostedVersionBeforeRead) {
             this.notifier.logInfo('Sync saved the server version from before its read', {
                 releaseCheck: 'v1.4.1/self-hosted-version-before-read',
@@ -1749,7 +1824,8 @@ class SharedSyncRunMachine {
         return value;
     }
 
-    private async writeFastSyncState(state: FastSyncState): Promise<void> {
+    private async writeFastSyncState(state: FastSyncState, data: AppData): Promise<void> {
+        await runSliced('sync:rememberLibrary', rememberCheckedLibraryPass(state, data), this.slicer);
         this.state.fastSyncStateCache = { scope: state.scope, value: state };
         await this.storage.writeFastSyncState(state);
     }
@@ -2235,7 +2311,7 @@ class SharedSyncRunMachine {
     private buildSyncCycleIO(keptAttachmentIds?: ReadonlySet<string>): SyncCycleIO {
         return {
             readLocal: async () => {
-                const localData = await this.readLocalDataForSyncCycle();
+                const localData = await this.readLocalDataForMerge();
 
 
                 const data = this.options.activationProbe
@@ -2419,6 +2495,7 @@ class SharedSyncRunMachine {
         this.ensureLocalSnapshotFresh(mergedData);
         await this.assertRemoteMutationFenceHeld();
         const localWriteSkipped = syncResult.localWriteSkipped && !this.state.wroteLocal ? true : undefined;
+        await this.rememberCloudKitLibrarySize(mergedData);
         await this.hooks.finalizeSuccess(mergedData, {
             status: syncResult.status,
             wroteLocal: this.state.wroteLocal,

@@ -82,6 +82,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS calendar push waited for sync", ["releaseCheck": "v1.4.1/ios-calendar-push-after-sync"]),
             ("Native iOS settings waited for sync", ["releaseCheck": "v1.4.1/ios-settings-wait-for-sync"]),
             ("Native iOS alarms checked after leaving", ["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": "both"]),
+            ("Native iOS refused alarms confirmed by a later try", ["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": "2", "alarms": "reminders"]),
             ("Native iOS typed text kept on leave", ["releaseCheck": "v1.4.1/ios-typed-text-on-leave", "kind": "notes", "outcome": "saved"]),
             ("Native iOS tap during sync", ["releaseCheck": "v1.4.1/ios-tap-during-sync", "outcome": "shown"]),
             ("Native iOS sync released the app on return", ["releaseCheck": "v1.4.1/ios-return-releases-sync-busy", "operation": "syncLeave"]),
@@ -179,6 +180,23 @@ final class NativeClientDiagnosticsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: log), bytes)
         XCTAssertEqual(try rows(), before)
         XCTAssertFalse(FileManager.default.fileExists(atPath: database.appendingPathExtension("pending.json").path))
+    }
+
+    func testATapOnALinkToAnotherAppIsWrittenToTheSavedDiagnostics() async throws {
+        let core = try await preparedHost(), before = try rows()
+        let apps = ["upnote": "UpNote", "obsidian": "Obsidian", "message": "Apple Mail", "x-devonthink-item": "DEVONthink"]
+        for scheme in apps.keys.sorted() {
+            let reply = try await core.call("logLinkHandoff", argumentsJSON: json(["failed", "markdown", scheme]))
+            XCTAssertEqual(reply, "{}")
+        }
+        let saved = try await lines(core)
+        for (scheme, app) in apps {
+            XCTAssertTrue(saved.contains { line in
+                line["message"] as? String == "Native \(app) handoff failed"
+                    && (line["context"] as? [String: String])?["scheme"] == scheme
+            }, scheme)
+        }
+        XCTAssertEqual(try rows(), before)
     }
 
     func testActualJSCAdmitsOnlyApprovedClientMarkersIntoSavedDiagnosticsWithoutDomainWrites() async throws {

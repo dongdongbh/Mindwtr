@@ -122,6 +122,7 @@ export interface SyncBackendIO {
 
 
     requiresRemoteRepair?(): boolean;
+    isRemoteFileUnreadable?(): boolean;
 
 
     readRemoteFingerprint?(): Promise<string | null>;
@@ -142,6 +143,12 @@ export type SyncStatusUpdates = Partial<Pick<AppSettings,
     'lastSyncAt' | 'lastSyncStatus' | 'lastSyncError' | 'lastSyncStats' | 'lastSyncHistory'
 >>;
 
+
+export type CloudKitLibrarySizeStore = {
+    load(): Promise<string | null>;
+    save(size: string): Promise<void>;
+    forgetReadPosition(): Promise<void>;
+};
 
 export interface SyncRunStorage {
 
@@ -173,6 +180,8 @@ export interface SyncRunStorage {
 
     readUnreachableAttachments?(): Promise<string | null>;
     writeUnreachableAttachments?(raw: string): Promise<void>;
+
+    cloudKitLibrarySize?: CloudKitLibrarySizeStore;
 
     injectExternalCalendars(data: AppData): Promise<AppData>;
 

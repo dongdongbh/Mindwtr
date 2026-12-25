@@ -2266,6 +2266,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func operationBusy(shown: Bool) -> Bool { shown ? busyShown && !taskSettling : busy }
 
     func userMessage(_ failure: Error) -> String {
+        if let userText = failure.coreUserText { return userText }
         let raw = failure.localizedDescription
         if raw.hasPrefix("NOT_READY: Sync is busy") { return label("settings.syncBusyTryAgain") }
         let prefix = String(raw.prefix { $0 != ":" })
@@ -3155,6 +3156,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var reminderLifecycleTask: Task<Void, Never>?
     private var reminderDebounceTask: Task<Void, Never>?
     private var reminderTopUpTask: Task<Void, Never>?
+    @ObservationIgnored private var alarmRetryTask: Task<Void, Never>?
+    @ObservationIgnored private var alarmRetry = AlarmRetry()
     private var reminderGeneration = 0
     private var reminderSceneActive = false
     private var reminderRevision: UInt64 = 0
@@ -5331,7 +5334,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func recordNoteAppHandoff(_ outcome: String, surface: String, scheme: String = "upnote") async {
-        guard workspaceAdmissionsOpen, ["upnote", "obsidian"].contains(scheme) else { return }
+        guard workspaceAdmissionsOpen, NativeMarkdownLinkURL.appSchemes.contains(scheme) else { return }
         _ = await refusalLogged("logLinkHandoff", { try await query("logLinkHandoff", [outcome, surface, scheme]) })
     }
     private let taskRecoveryScheduleFields = ["startTime", "dueDate", "relativeStartOffset", "reviewAt"]
@@ -8136,7 +8139,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsSyncReadTask, settingsSyncEncryptionTask, settingsSyncDirectoryTask, settingsDropboxTask, appleRemindersAutoTask, appleRemindersTask,
             gtdPomodoroNoticeTask, notificationSettingWrite.task, calendarSettingTask, calendarSettingsCloseTask, projectFilterReadTask,
             referenceBulkTagReadTask, referenceBulkRemoveTask, doneBulkTagReadTask, doneBulkRemoveTask, taskFileImportTask,
-            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderLeaveTask, reminderDebounceTask, reminderTopUpTask,
+            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderLeaveTask, reminderDebounceTask, reminderTopUpTask, alarmRetryTask,
             calendarPushLifecycleTask, calendarPushStopTask, searchLifecycleTask, searchDeadlineTask, notificationResponseTask,
             entityLinkTask, navigationReplayTask, shareCaptureTask, settingsSearchTask, boardReadTask, calendarReadTask, calendarFeedTask,
             previewTask, reviewAITask, reviewAIApplyTask, taskAIRequestTask, taskAIApplyTask, taskAIOptionsTask, captureCopilotTask, captureVoiceTask, captureVoiceEventsTask, voiceSpeechTask, voiceNoticeTask,
@@ -8868,6 +8871,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         dropboxServerLatency: arguments.contains("--native-dropbox-fixture-latency") ? 1.5 : 0,
                         dropboxServerRefusesEncryptedUploads: arguments.contains("--native-dropbox-fixture-refuse-encrypted-uploads"),
                         dropboxServerOffline: arguments.contains("--native-dropbox-fixture-offline"),
+                        refusedReminderAdds: arguments.contains("--native-reminder-refuse-first-add") ? 1 : 0,
                         dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -8897,6 +8901,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         alarmLeaveTestLateChange = arguments.contains("--native-alarm-change-after-leave-check")
                         try await host!.configureIsolatedPomodoroAlarmFixture(
                             holdFirstAdd: arguments.contains("--native-pomodoro-alarm-hold-first-add"),
+                            refusedAdds: arguments.contains("--native-pomodoro-alarm-refuse-every-add") ? .max
+                                : arguments.contains("--native-pomodoro-alarm-refuse-first-add") ? 1 : 0,
                             denied: arguments.contains("--native-pomodoro-alarm-denied"),
                             seedOwned: arguments.contains("--native-pomodoro-alarm-seed-owned"))
                         pomodoroAlarmTestHost = host
@@ -11123,6 +11129,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         reminderSceneActive = false; reminderGeneration += 1
         reminderDebounceTask?.cancel(); reminderDebounceTask = nil
         reminderTopUpTask?.cancel(); reminderTopUpTask = nil
+        alarmRetryTask?.cancel(); alarmRetryTask = nil
         reminderLifecycleTask?.cancel()
     }
 
@@ -11261,7 +11268,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             debounceReminderLifecycle()
         case .admissionReady(let revision):
             reminderRevision = max(reminderRevision, revision)
-            reminderWakeTicket &+= 1
+            wakeKeepingAlarmTries { reminderWakeTicket &+= 1 }
             wakePomodoroAlarmAfterQuietWork()
             admitPomodoroRuntime()
             admitReminderLifecycle()
@@ -11321,6 +11328,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private func wakeKeepingAlarmTries(_ wake: () -> Void) {
+        let before = alarmWakeTickets
+        wake()
+        alarmRetry.carry(from: before, to: alarmWakeTickets)
+    }
+
+    private func settleAlarmRetry(_ owner: ReminderLifecycleOwner) {
+        let wake = alarmWakeTickets, owed = alarmLeaveCheck
+        guard reminderLifecycleCurrent(owner), wake == [reminderAttemptedTicket, pomodoroAlarmAttemptedTicket] else { return }
+        if !owed.owed || !alarmRetry.belongs(to: wake) { alarmRetryTask?.cancel(); alarmRetryTask = nil }
+        let step = alarmRetry.settle(wake: wake, owed: owed, waiting: alarmRetryTask != nil)
+        if let confirmed = step.confirmed {
+            Task {
+                _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS refused alarms confirmed by a later try",
+                    try json(["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": String(step.attempt), "alarms": confirmed])]))
+            }
+        }
+        guard let delayMs = step.delayMs else { return }
+        alarmRetryTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: delayMs * 1_000_000) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.alarmRetryTask = nil
+            guard self.alarmRetry.belongs(to: self.alarmWakeTickets), self.reminderLifecycleCurrent(owner) else { return }
+            let owed = self.alarmLeaveCheck
+            if owed.reminders { self.reminderAttemptedTicket = self.reminderConfirmedTicket }
+            if owed.pomodoro { self.pomodoroAlarmAttemptedTicket = self.pomodoroAlarmConfirmedTicket }
+            self.admitReminderLifecycle()
+        }
+    }
+
     private func admitReminderLifecycle() {
         guard workspaceAdmissionsOpen else { return }
         if reminderAway { checkAlarmsAfterLeaving(); return }
@@ -11347,6 +11384,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             defer {
                 if self.reminderLifecycleOwner?.id == owner.id {
                     self.reminderLifecycleTask = nil; self.reminderLifecycleOwner = nil
+                    self.settleAlarmRetry(owner)
                     self.admitReminderLifecycle()
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
                     Task { await self.refreshPomodoroAlarmTestState() }
@@ -13308,7 +13346,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   value["toast"] == nil || Self.validPullToast(value["toast"]) else { throw CocoaError(.coderReadCorrupt) }
         } else {
             guard Set(result.keys) == Set(["ok", "error"]), let error = result["error"] as? CoreObject,
-                  Set(error.keys) == Set(["code", "message"]), error.text("code") == "ACTION_FAILED",
+                  CoreErrorReply.hasExpectedKeys(error), error.text("code") == "ACTION_FAILED",
                   error.text("message") == "This sync provider is not available in native iOS yet; the stored configuration is unchanged" else {
                 throw CocoaError(.coderReadCorrupt)
             }
@@ -15815,7 +15853,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let ok = settingsSyncWireBool(reply["ok"]) else { throw CocoaError(.coderReadCorrupt) }
         if !ok {
             let error = reply.object("error")
-            guard Set(reply.keys) == Set(["ok", "error"]), Set(error.keys) == Set(["code", "message"]),
+            guard Set(reply.keys) == Set(["ok", "error"]), CoreErrorReply.hasExpectedKeys(error),
                   error["code"] is String, error["message"] is String else { throw CocoaError(.coderReadCorrupt) }
         } else {
             guard Set(reply.keys) == Set(["ok", "value"]), let value = reply["value"] as? CoreObject else { throw CocoaError(.coderReadCorrupt) }
@@ -16491,7 +16529,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let options = try await query(editing ? "gtdTaskEditorOpenOptions" : inboxing ? "gtdInboxOptions" : reviewing ? "gtdReviewOptions" : "gtdWorkflowOptions", ["{}"])
         let contentKey = editing ? "taskEditor" : inboxing ? "inbox" : reviewing ? "review" : "hub"
         var content = options.object(contentKey), expected = options.object("expected")
-        let fields = editing ? ["scheduling", "organization", "details"] : inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]
+        let fields = editing ? ["scheduling", "organization", "details"] : inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus", "pomodoro", "matrix"]
         guard Set(options.keys) == Set([contentKey, "expected"]), !content.text("title").isEmpty,
               Set(expected.keys) == Set(fields) else { throw CocoaError(.coderReadCorrupt) }
         if editing {
@@ -40191,7 +40229,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return .resolution(status: status, message: message)
         }
         guard Set(result.keys) == Set(["ok", "error"]), let error = result["error"] as? CoreObject,
-              Set(error.keys) == Set(["code", "message"]), let code = error["code"] as? String,
+              CoreErrorReply.hasExpectedKeys(error), let code = error["code"] as? String,
               ["NOT_READY", "INVALID_INPUT", "STALE_REVISION", "TASK_NOT_FOUND", "ACTION_FAILED", "SAVE_FAILED"].contains(code),
               let message = error["message"] as? String else { throw CocoaError(.coderReadCorrupt) }
         return .refused(code: code, message: message)
@@ -45837,12 +45875,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 $0.text("type") == "section" && $0.text("sectionId") == sectionID
             }) else { return }
         }
-        await openCapture(projectNextAction: true, projectSectionID: sectionID)
+        await openCapture(projectTask: true, projectSectionID: sectionID)
     }
 
-    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectNextAction: Bool = false, projectSectionID: String? = nil) async {
+    func openCapture(admission: (@MainActor () -> Bool)? = nil, projectTask: Bool = false, projectSectionID: String? = nil) async {
         if heldWhileBusy({ [weak self] in
-            await self?.openCapture(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID)
+            await self?.openCapture(admission: admission, projectTask: projectTask, projectSectionID: projectSectionID)
         }) { return }
         guard admission?() != false, shareCaptureOwner == nil else { return }
         observeDiagnosticsConcealment()
@@ -45873,21 +45911,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             Task { await refreshCaptureCopilotOptions() }
             return
         }
-        guard await openCaptureView(admission: admission, projectNextAction: projectNextAction, projectSectionID: projectSectionID) else { return }
+        guard await openCaptureView(admission: admission, projectTask: projectTask, projectSectionID: projectSectionID) else { return }
         await refreshCaptureCopilotOptions()
     }
 
-    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectNextAction: Bool, projectSectionID: String?) async -> Bool {
-        var initialProps: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
+    private func openCaptureView(admission: (@MainActor () -> Bool)?, projectTask: Bool, projectSectionID: String?) async -> Bool {
+        var project: CoreObject = selectedSurface == .project && !projectHeader.text("id").isEmpty
             ? ["projectId": projectHeader.text("id")] : [:]
-        if projectNextAction && !initialProps.isEmpty { initialProps["status"] = "next" }
-        if let projectSectionID, !initialProps.isEmpty { initialProps["sectionId"] = projectSectionID }
+        if let projectSectionID, !project.isEmpty { project["sectionId"] = projectSectionID }
+        let context: CoreObject = project.isEmpty ? [:] : [projectTask ? "projectTask" : "initialProps": project]
         dropCapturePreread()
         busy = true
         defer { finishOperation() }
         do {
             guard let opened = try await readCaptureOpenView(addAnother: captureAddAnotherDefault, admission: admission,
-                                                           initialProps: initialProps),
+                                                           context: context),
                   admission?() != false else { return false }
             applyCaptureOpenView(opened)
             presentCapture()
@@ -45900,9 +45938,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     private var captureAddAnotherDefault: Bool { (preferenceDefaults.object(forKey: preference) as? Bool) ?? initialAddAnother }
 
-    private func readCaptureOpenView(addAnother: Bool, admission: (@MainActor () -> Bool)?, initialProps: CoreObject = [:]) async throws -> CoreObject? {
-        let arguments = initialProps.isEmpty ? [] : [try json(["initialProps": initialProps])]
-        var opened = try await query(initialProps.isEmpty ? "captureOpen" : "captureOpenContext", arguments, beforeDispatch: admission)
+    private func readCaptureOpenView(addAnother: Bool, admission: (@MainActor () -> Bool)?, context: CoreObject = [:]) async throws -> CoreObject? {
+        let arguments = context.isEmpty ? [] : [try json(context)]
+        var opened = try await query(context.isEmpty ? "captureOpen" : "captureOpenContext", arguments, beforeDispatch: admission)
         guard admission?() != false else { return nil }
         if addAnother {
             let result = try await query("captureEdit", [try json([
@@ -50423,7 +50461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                             timerRunning: running, timer: PomodoroAlarmWake.timer(pomodoroPanel),
                                             confirmedTimer: pomodoroAlarmConfirmedTimer,
                                             lastWakeConfirmed: pomodoroAlarmWakeTicket == pomodoroAlarmConfirmedTicket) {
-            pomodoroAlarmWakeTicket &+= 1
+            wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 }
             return
         }
         guard !(running ? pomodoroAlarmRunningSkipLogged : pomodoroAlarmQuietSkipLogged), let observed = host else { return }
@@ -50481,10 +50519,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var holdsBusy = requestedAction != nil
         if holdsBusy { busy = true }
         pomodoroWorkHost = owner; pomodoroNeedsRead = false; pomodoroError = nil
-        var plainRead = false
+        var plainRead = false, commandSent = false
         defer {
             if host === owner, pomodoroWorkHost === owner {
-                if plainRead { wakePomodoroAlarmAfterQuietWork() } else { pomodoroAlarmWakeTicket &+= 1 }
+                if plainRead { wakePomodoroAlarmAfterQuietWork() }
+                else if commandSent { pomodoroAlarmWakeTicket &+= 1 }
+                else { wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 } }
                 if holdsBusy { finishOperation() }
                 pomodoroWorkHost = nil; armPomodoroDeadline()
                 admitPomodoroRuntime()
@@ -50513,7 +50553,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if action == "setDurations" { input["durations"] = values.object("durations") }
                     if action == "selectTask" { input["taskId"] = values["taskId"] ?? NSNull() }
                     let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
-                    pomodoroCommand = command
+                    pomodoroCommand = command; commandSent = true
                     try await settlePomodoroCommand(command)
                 } else { plainRead = true }
                 return

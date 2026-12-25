@@ -34,6 +34,26 @@ protocol NativeReminderPort: Sendable {
 }
 
 
+#if DEBUG
+actor NativeSimulatorReminderPort: NativeReminderPort {
+    private var refusals: Int
+    private var pendingValues: [NativeReminderObservation] = []
+    init(refusals: Int) { self.refusals = refusals }
+    func permission() async throws -> NativeNotificationPermission { .observed(status: .authorized, alertEnabled: true) }
+    func pending(namespace: String) async throws -> [NativeReminderObservation] { pendingValues }
+    func delivered(namespace: String) async throws -> [NativeReminderObservation] { [] }
+    func add(_ alarm: NativeReminderEffects.Alarm, namespace: String) async throws {
+        if refusals > 0 { refusals -= 1; throw NativeReminderEffects.unavailable }
+        guard let value = try NativeJSON.jsonObject(with: Data(alarm.json.utf8)) as? [String: Any] else { throw NativeReminderEffects.unavailable }
+        let request = try NativeReminderRequest.make(alarm: value, namespace: namespace)
+        pendingValues.removeAll { $0.identifier == request.identifier }
+        pendingValues.append(.read(request, namespace: namespace))
+    }
+    func removePending(_ identifiers: [String]) async throws { pendingValues.removeAll { identifiers.contains($0.identifier) } }
+    func removeDelivered(_ identifiers: [String]) async throws {}
+}
+#endif
+
 final class NativeSystemReminderPort: NativeReminderPort, @unchecked Sendable {
     private let center = UNUserNotificationCenter.current()
     func permission() async throws -> NativeNotificationPermission { await NativeNotificationPermission.read() }

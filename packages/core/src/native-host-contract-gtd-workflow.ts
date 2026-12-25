@@ -98,7 +98,7 @@ export type NativeGtdWorkflowDraft = { valid: true; value: string | PomodoroDura
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const TYPES: Exclude<GtdWorkflowDirectType, 'autoArchiveDays'>[] =
-    ['defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode'];
+    ['defaultScheduleTime', 'focusTaskLimit', 'focusIncludeStartDates', 'defaultProjectFlowMode', 'defaultProjectTaskStatus'];
 const POMODORO_TYPES: GtdWorkflowPomodoroType[] = ['pomodoro', 'pomodoroLinkTask', 'pomodoroAutoStartBreaks',
     'pomodoroAutoStartFocus', 'pomodoroCompletionAlert', 'pomodoroDurations'];
 const isPomodoro = (type: GtdWorkflowType): type is GtdWorkflowPomodoroType => POMODORO_TYPES.includes(type as GtdWorkflowPomodoroType);
@@ -161,6 +161,8 @@ const validEdit = (value: unknown): value is GtdWorkflowEdit => {
             return typeof value.value === 'boolean';
         case 'defaultProjectFlowMode':
             return value.value === 'parallel' || value.value === 'sequential';
+        case 'defaultProjectTaskStatus':
+            return value.value === 'next' || value.value === 'someday';
         case 'defaultArea':
             return bounded(value.value);
         case 'taskEditorSectionOpen':
@@ -886,7 +888,9 @@ export function createGtdWorkflowMethods(deps: { readiness: () => NativeHostResu
                         && !same(hub.focusIncludeStartDates.edit, request.edit)
                     || request.edit.type === 'matrix' && !same(hub.matrix?.edit, request.edit)
                     || request.edit.type === 'defaultProjectFlowMode'
-                        && !hub.defaultProjectFlowMode.options.some((option) => same(option.edit, request.edit)))
+                        && !hub.defaultProjectFlowMode.options.some((option) => same(option.edit, request.edit))
+                    || request.edit.type === 'defaultProjectTaskStatus'
+                        && !hub.defaultProjectTaskStatus.options.some((option) => same(option.edit, request.edit)))
                     return fail('INVALID_INPUT', 'GTD workflow choice is unavailable');
             }
             const update = buildGtdSettingsUpdate(settings, gtdWorkflowSettingsEdit(request.edit));

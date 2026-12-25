@@ -213,6 +213,11 @@ describe('date utils', () => {
         expect(normalizeClockTimeInput('9:05')).toBe('09:05');
         expect(normalizeClockTimeInput('905')).toBe('09:05');
         expect(normalizeClockTimeInput(' 1730 ')).toBe('17:30');
+        expect(normalizeClockTimeInput('9.05')).toBe('09:05');
+        expect(normalizeClockTimeInput(' 17.30 ')).toBe('17:30');
+        expect(normalizeClockTimeInput('24.00')).toBeNull();
+        expect(normalizeClockTimeInput('9.5')).toBeNull();
+        expect(normalizeClockTimeInput('9.30.15')).toBeNull();
         expect(normalizeClockTimeInput('')).toBe('');
         expect(normalizeClockTimeInput('24:00')).toBeNull();
         expect(normalizeClockTimeInput('9am')).toBeNull();

@@ -1644,7 +1644,7 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier("gtd-defaultScheduleTime")
                         .onSubmit { gtdTimeFocused = false; Task { await model.commitGtdScheduleDraft() } }
                 }.padding(14)
-                ForEach(["focusTaskLimit", "defaultProjectFlowMode"], id: \.self) { field in
+                ForEach(["focusTaskLimit", "defaultProjectFlowMode", "defaultProjectTaskStatus"], id: \.self) { field in
                     palette.border.frame(height: 0.5)
                     gtdWorkflowChoices(field)
                     if field == "focusTaskLimit" {

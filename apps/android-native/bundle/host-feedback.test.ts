@@ -221,6 +221,8 @@ describe('actual native note app handoff diagnostics', () => {
         ['legacy two arguments', ['opened', 'attachment'], 'upnote', 'info'],
         ['Obsidian accepted', ['opened', 'markdown', 'obsidian'], 'obsidian', 'info'],
         ['Obsidian failed', ['failed', 'markdown', 'obsidian'], 'obsidian', 'warn'],
+        ['Apple Mail accepted', ['opened', 'markdown', 'message'], 'message', 'info'],
+        ['DEVONthink failed', ['failed', 'markdown', 'x-devonthink-item'], 'x-devonthink-item', 'warn'],
     ])('records the bounded scheme for %s', async (_label, args, scheme, level) => {
         const f = fixture(); await f.boot();
         expect(await f.poll(f.state.MindwtrHost.logLinkHandoff(...args))).toEqual({ ok: true, value: {} });
@@ -233,7 +235,7 @@ describe('actual native note app handoff diagnostics', () => {
         expect(f.requests).toEqual([]); expect(f.writes).toEqual([]);
     });
     it.each([
-        ['opened', 'markdown', 'custom'], ['opened', 'markdown', 'obsidian://open?private=note'],
+        ['opened', 'markdown', 'custom'], ['opened', 'markdown', 'constructor'], ['opened', 'markdown', 'obsidian://open?private=note'],
         ['opened', 'markdown', null], ['opened', 'unknown', 'obsidian'], ['unknown', 'markdown', 'obsidian'],
     ])('ignores invalid bounded handoff fields %#', async (...args) => {
         const f = fixture(); await f.boot();

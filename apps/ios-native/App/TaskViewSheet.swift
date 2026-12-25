@@ -2322,10 +2322,12 @@ struct NativeMarkdownImage: View {
 }
 
 enum NativeMarkdownLinkURL {
+    static let appSchemes: Set<String> = ["upnote", "obsidian", "message", "x-devonthink-item"]
+    static let systemSchemes: Set<String> = ["http", "https", "mailto", "tel"]
     static func externalURL(_ href: String) -> URL? {
-        guard let url = URL(string: href),
-              ["http", "https", "mailto", "tel", "upnote", "obsidian"].contains(url.scheme?.lowercased() ?? "") else { return nil }
-        if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme) {
+        guard let url = URL(string: href), let scheme = url.scheme?.lowercased(),
+              systemSchemes.union(appSchemes).contains(scheme) else { return nil }
+        if appSchemes.contains(scheme) {
             guard href.lowercased().hasPrefix("\(scheme)://"), url.absoluteString == href else { return nil }
         }
         return url
@@ -2362,7 +2364,7 @@ enum NativeNoteAppLink {
         inFlight += 1
         defer { inFlight -= 1 }
         guard let url = NativeMarkdownLinkURL.externalURL(original),
-              let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme) else {
+              let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme) else {
             await completion(false); return
         }
         let opened = await withCheckedContinuation { continuation in
@@ -2434,7 +2436,7 @@ struct NativeMarkdownInline: View {
             onReference(index)
             return .handled
         }
-        if let scheme = url.scheme?.lowercased(), ["upnote", "obsidian"].contains(scheme),
+        if let scheme = url.scheme?.lowercased(), NativeMarkdownLinkURL.appSchemes.contains(scheme),
            let original = NativeMarkdownLinkURL.originalHref(url, runs: runs) {
             Task {
                 await NativeNoteAppLink.open(original, surface: "markdown", admission: linkAdmission) { opened in
@@ -2444,7 +2446,7 @@ struct NativeMarkdownInline: View {
             }
             return .handled
         }
-        return ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "") ? .system : .discarded
+        return NativeMarkdownLinkURL.systemSchemes.contains(url.scheme?.lowercased() ?? "") ? .system : .discarded
     }
 
     static func linkURL(_ run: CoreObject, index: Int, referenceLinks: Bool) -> URL? {

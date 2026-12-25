@@ -10,21 +10,23 @@ import org.junit.Test
 
 
 class PaneSettleTest {
-    private var draft: OpenDraft? = OpenDraft("first", unsaved = true, blocked = false)
+    private var draft: OpenDraft? = OpenDraft("first", "task", unsaved = true, blocked = false)
     private var busy = false
     private var saves = 0
     private val idle = ArrayDeque<() -> Unit>()
     private val events = mutableListOf<String>()
-    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, {},
+    private val kept = mutableListOf<UserStep?>()
+    private val settle: PaneSettle = PaneSettle({ draft }, { busy }, { saves += 1 }, { draft = null; events += "closed" }, { idle += it }, { it() },
+        { task, step, ran -> events += "$task $step"; ran() }, { kept += settle.chosen("first") },
         { goal, outcome -> events += "$goal $outcome" })
 
     private fun drain() { while (idle.isNotEmpty()) idle.removeFirst()() }
 
     private fun finishSave() {
         val kept = settle.keeps("first")
-        val next = settle.saved("first")
+        val steps = settle.saved("first")
         draft = draft?.copy(unsaved = false)?.takeIf { kept }
-        next?.invoke()
+        steps?.run()
         drain()
     }
 
@@ -125,9 +127,9 @@ class PaneSettleTest {
     @Test fun theRowWaitsUntilTheListActionHasEnded() {
         open("star", SettleGoal.Act)
         open("second")
-        val next = settle.saved("first")
+        val steps = settle.saved("first")
         draft = draft?.copy(unsaved = false)
-        next?.invoke()
+        steps?.run()
         idle.removeFirst()()
         assertEquals(listOf("Act saved", "open star"), events)
         drain()
@@ -174,6 +176,105 @@ class PaneSettleTest {
         assertNull(settle.saved("other"))
         settle.refused("other")
         assertTrue(settle.keeps("first"))
+    }
+
+    private val link = UserStep.Link("p1")
+    private val promote = UserStep.Menu(SavedAction("promote", "Trip"))
+
+    @Test fun theChosenStepRunsBetweenTheListActionsAndTheNextTask() {
+        settle.choose("first", promote)
+        open("second")
+        open("star", SettleGoal.Act)
+        open("delete", SettleGoal.Act)
+        finishSave()
+        assertEquals(listOf("Act saved", "open star", "open delete", "task $promote", "open second"), events)
+        assertNull(settle.chosen("first"))
+    }
+
+    @Test fun theChosenStepRunsOnceAndOnlyAfterItsSave() {
+        settle.choose("first", promote)
+        assertTrue(events.isEmpty())
+        finishSave()
+        finishSave()
+        assertEquals(listOf("task $promote"), events)
+    }
+
+    @Test fun aSecondChoiceReplacesTheFirst() {
+        for ((earlier, later) in listOf(link to promote, promote to link)) {
+            settle.choose("first", earlier)
+            settle.choose("first", later)
+            assertEquals(later, settle.chosen("first"))
+        }
+        assertEquals(listOf(link, promote, link), kept)
+    }
+
+    @Test fun ofALinkAndTheNextTaskTheLaterTapWins() {
+        settle.choose("first", link)
+        open("second")
+        assertNull(settle.chosen("first"))
+        settle.choose("first", link)
+        assertEquals(listOf("stay second"), events)
+        finishSave()
+        assertEquals(listOf("stay second", "task $link"), events)
+    }
+
+    @Test fun aRowTappedWhileTheSaveOfALinkRunsWinsOverTheLink() {
+        settle.choose("first", link)
+        busy = true
+        open("second")
+        assertNull(settle.chosen("first"))
+        busy = false
+        finishSave()
+        assertEquals(listOf("open second"), events)
+    }
+
+    @Test fun aLinkLeavesTheListActionsAlone() {
+        open("star", SettleGoal.Act)
+        open("inbox", SettleGoal.Close)
+        settle.choose("first", link)
+        assertTrue(settle.keeps("first"))
+        finishSave()
+        assertEquals(listOf("stay inbox", "Act saved", "open star", "task $link"), events)
+    }
+
+    @Test fun aTaskWithAChosenStepClosesAfterAPlainSave() {
+        settle.choose("first", promote)
+        assertFalse(settle.keeps("first", unasked = true))
+        settle.choose("first", null)
+        assertTrue(settle.keeps("first", unasked = true))
+    }
+
+    @Test fun aStepIsChosenForTheOpenTaskOnly() {
+        settle.choose("other", link)
+        assertNull(settle.chosen("other"))
+        settle.choose("first", link)
+        assertNull(settle.chosen("other"))
+        assertNull(settle.saved("other"))
+        settle.refused("other")
+        assertEquals(link, settle.chosen("first"))
+    }
+
+    @Test fun aSaveRefusedForGoodDropsTheChosenStep() {
+        settle.choose("first", promote)
+        settle.refused("first")
+        assertEquals(listOf(promote, null), kept)
+        assertNull(settle.saved("first"))
+    }
+
+    @Test fun tryAgainKeepsTheChosenStepAndRunsIt() {
+        settle.choose("first", promote)
+        open("star", SettleGoal.Act)
+        settle.refused("first", tryAgain = true)
+        assertEquals(promote, settle.chosen("first"))
+        finishSave()
+        assertEquals(listOf("Act refused", "stay star", "task $promote"), events)
+    }
+
+    @Test fun closingTheTaskDropsTheChosenStep() {
+        settle.choose("first", promote)
+        settle.closed()
+        assertNull(settle.chosen("first"))
+        assertNull(settle.saved("first"))
     }
 
     @Test fun listActionsAreMatchedToTheOpenTaskOrItsProject() {

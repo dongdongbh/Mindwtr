@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import * as core from '@mindwtr/core';
-import { buildEntityMap, useTaskStore, type Task } from '@mindwtr/core';
+import { buildEntityMap, useTaskStore, type Project, type Task } from '@mindwtr/core';
 import type { ComponentProps } from 'react';
 
 import { LanguageProvider } from '../contexts/language-context';
 import { QuickAddModal } from './QuickAddModal';
 import { QUICK_ADD_MAIN_WINDOW_LABEL, QUICK_ADD_SAVED_EVENT } from '../lib/quick-add-saved-event';
 import { MAX_AUDIO_RECORDING_SECONDS } from '../lib/audio-capture-buffer';
+import * as speechToText from '../lib/speech-to-text';
 import { useUiStore } from '../store/ui-store';
 import { holdSyncSave } from '../test/hold-sync-save';
 import { writeCloudConfig } from '../lib/sync-service-config';
@@ -753,6 +754,122 @@ describe('QuickAddModal', () => {
             expect(addTask).toHaveBeenCalled();
         });
         expect(useTaskStore.getState().highlightTaskId).toBe('task-created');
+    });
+
+    describe('a task added inside a project when new project tasks start as Someday', () => {
+        const launch: Project = { id: 'project-launch', title: 'Launch', status: 'active', color: '#123456', order: 0, tagIds: [], createdAt: '', updatedAt: '' };
+        const openInProject = async (detail: Record<string, unknown>) => {
+            renderQuickAddModal();
+            await act(async () => {
+                window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: {
+                    initialProps: { projectId: launch.id, status: 'someday' }, statusIsProjectDefault: true, ...detail,
+                } }));
+            });
+        };
+
+        it.each([
+            ['Paint fence', 'someday'],
+            ['Paint fence /next', 'next'],
+            ['Paint fence /due:2027-03-01', 'next'],
+            ['Paint fence /start:2027-03-01', 'next'],
+            ['Paint fence /someday /due:2027-03-01', 'someday'],
+        ])('saves "%s" as %s', async (initialValue, status) => {
+            const addTask = vi.fn(async () => ({ success: true, id: 'created' }));
+            act(() => useTaskStore.setState({ addTask, _allProjects: [launch] }));
+            await openInProject({ initialValue });
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(addTask).toHaveBeenCalledWith('Paint fence', expect.objectContaining({ projectId: launch.id, status })));
+        });
+
+        it('saves a starred task as Next', async () => {
+            const addTask = vi.fn(async () => ({ success: true, id: 'created' }));
+            act(() => useTaskStore.setState({ addTask, _allProjects: [launch] }));
+            await openInProject({ initialValue: 'Paint fence' });
+            fireEvent.click(screen.getByRole('button', { name: "Add to today's focus" }));
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(addTask).toHaveBeenCalledWith('Paint fence', expect.objectContaining({ isFocusedToday: true, status: 'next' })));
+        });
+
+        it('applies the rule to each line of a pasted list', async () => {
+            const addTasks = vi.fn(async () => ({ success: true, ids: ['one', 'two'] }));
+            act(() => useTaskStore.setState({ addTasks, _allProjects: [launch] }));
+            await openInProject({});
+            fireEvent.paste(screen.getByPlaceholderText('Add Task'), { clipboardData: { files: [], items: [],
+                getData: (type: string) => type === 'text/plain' ? 'Paint fence\nBuy brushes /due:2027-03-01' : '' } });
+            fireEvent.click(await screen.findByRole('button', { name: 'Create tasks' }));
+            await waitFor(() => expect(addTasks).toHaveBeenCalledWith([
+                { title: 'Paint fence', initialProps: expect.objectContaining({ status: 'someday' }) },
+                { title: 'Buy brushes', initialProps: expect.objectContaining({ status: 'next' }) },
+            ]));
+        });
+
+        it('forgets the rule when the window opens again outside a project', async () => {
+            const addTask = vi.fn(async () => ({ success: true, id: 'created' }));
+            act(() => useTaskStore.setState({ addTask, _allProjects: [launch] }));
+            await openInProject({ initialValue: 'Paint fence' });
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
+            await act(async () => {
+                window.dispatchEvent(new CustomEvent('mindwtr:quick-add', { detail: {
+                    initialProps: { status: 'someday' }, initialValue: 'Learn piano /due:2027-03-01',
+                } }));
+            });
+            fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+            await waitFor(() => expect(addTask).toHaveBeenLastCalledWith('Learn piano', expect.objectContaining({ status: 'someday' })));
+        });
+
+        it('saves a recording with a typed date as Next', async () => {
+            const addTask = vi.fn(async () => ({ success: true, id: 'created' }));
+            (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+            tauriMocks.invoke.mockImplementation(async (command?: string) => command === 'stop_audio_recording'
+                ? { path: '/data/fence.wav', sampleRate: 16000, channels: 1, size: 128 } : false);
+            act(() => useTaskStore.setState((state) => ({ addTask, _allProjects: [launch],
+                settings: { ...state.settings, ai: { ...state.settings.ai,
+                    speechToText: { enabled: true, provider: 'whisper', offlineModelPath: '/models/whisper.bin' } } } })));
+            await openInProject({ initialValue: 'Paint fence /due:2027-03-01', captureMode: 'audio' });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start recording' })); });
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled());
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop recording' })); });
+            await waitFor(() => expect(addTask).toHaveBeenCalledWith(expect.stringContaining('Audio Note'), expect.objectContaining({ projectId: launch.id, status: 'next' })));
+        });
+
+        it.each<{ name: string; typed: string; spoken: Partial<speechToText.SpeechToTextResult>; changedTo?: Task['status']; status: Task['status'] }>([
+            { name: 'a spoken due date makes it Next', typed: '', spoken: { dueDate: '2027-03-01' }, status: 'next' },
+            { name: 'a spoken start date makes it Next', typed: '', spoken: { startTime: '2027-03-01' }, status: 'next' },
+            { name: 'no spoken date keeps it Someday', typed: '', spoken: {}, status: 'someday' },
+            { name: 'a typed /someday stays', typed: 'Paint fence /someday', spoken: { dueDate: '2027-03-01' }, status: 'someday' },
+            { name: 'a status changed to Waiting meanwhile stays', typed: '', spoken: { dueDate: '2027-03-01' }, changedTo: 'waiting', status: 'waiting' },
+            { name: 'a task saved as Next and changed to Someday meanwhile stays', typed: 'Paint fence /start:2027-02-01', spoken: { dueDate: '2027-03-01' }, changedTo: 'someday', status: 'someday' },
+        ])('after a recording, $name', async ({ typed, spoken, changedTo, status }) => {
+            const transcription = createDeferred<speechToText.SpeechToTextResult>();
+            const transcribe = vi.spyOn(speechToText, 'processAudioCapture').mockReturnValue(transcription.promise);
+            const setTask = (task: Task) => useTaskStore.setState({ tasks: [task], _allTasks: [task], _tasksById: new Map([[task.id, task]]) });
+            const savedTask = () => useTaskStore.getState().tasks[0];
+            const addTask = vi.fn(async (title: string, props?: Partial<Task>) => {
+                setTask({ id: 'recorded', title, status: 'inbox', tags: [], contexts: [], createdAt: '', updatedAt: '', ...props });
+                return { success: true, id: 'recorded' };
+            });
+            const updateTask = vi.fn(async (_id: string, updates: Partial<Task>) => {
+                setTask({ ...savedTask(), ...updates });
+                return { success: true };
+            });
+            (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+            tauriMocks.invoke.mockImplementation(async (command?: string) => command === 'stop_audio_recording'
+                ? { path: '/data/fence.wav', sampleRate: 16000, channels: 1, size: 128 } : false);
+            act(() => useTaskStore.setState((state) => ({ addTask, updateTask, _allProjects: [launch],
+                settings: { ...state.settings, ai: { ...state.settings.ai,
+                    speechToText: { enabled: true, provider: 'whisper', offlineModelPath: '/models/whisper.bin' } } } })));
+            await openInProject({ initialValue: typed, captureMode: 'audio' });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start recording' })); });
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled());
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop recording' })); });
+            await waitFor(() => expect(transcribe).toHaveBeenCalledTimes(1));
+            if (changedTo) act(() => setTask({ ...savedTask(), status: changedTo }));
+            await act(async () => { transcription.resolve({ transcript: 'Paint the fence', title: 'Paint the fence', ...spoken }); });
+            await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+            transcribe.mockRestore();
+            expect(savedTask()).toMatchObject({ title: 'Paint the fence', projectId: launch.id, status });
+        });
     });
 
     it('does not flash on a global capture with no project preset (#916)', async () => {

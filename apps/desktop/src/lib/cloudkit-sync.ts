@@ -3,6 +3,7 @@
 
 import {
     CLOUDKIT_ATTACHMENT_RECORD_TYPE,
+    CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY,
     CLOUDKIT_WRITE_BASELINE_STORAGE_KEY,
     describeCloudKitWritePlan,
     fitCloudKitWriteBaseline,
@@ -18,6 +19,7 @@ import {
     serializeCloudKitWriteBaseline,
     trimCloudKitWriteBaseline,
     type AppData,
+    type CloudKitLibrarySizeStore,
     type CloudKitWriteBaseline,
     type CloudKitWriteBaselineFit,
 } from '@mindwtr/core';
@@ -201,6 +203,12 @@ const reportWriteBaselineTrimmed = (trimmed: number): void => {
 
 export const clearCloudKitWriteBaseline = (): void => {
     localStorage.removeItem(CLOUDKIT_WRITE_BASELINE_STORAGE_KEY);
+};
+
+export const cloudKitLibrarySizeStore: CloudKitLibrarySizeStore = {
+    load: async () => localStorage.getItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY),
+    save: async (size) => localStorage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size),
+    forgetReadPosition: async () => localStorage.removeItem(CLOUDKIT_CHANGE_TOKEN_KEY),
 };
 
 let uncommittedChangeToken: string | undefined;

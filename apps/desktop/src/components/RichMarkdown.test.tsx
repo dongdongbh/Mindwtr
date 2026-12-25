@@ -5,7 +5,7 @@ import { LanguageProvider } from '../contexts/language-context';
 import { RichMarkdown } from './RichMarkdown';
 
 describe('RichMarkdown', () => {
-    it.each(['upnote://x-callback-url/openNote?noteId=Note%2FCase%2520&new_window=true', 'obsidian://open?vault=Obsidian%20Vault&file=Folder%2FNote%2520&heading=Section%20One'])('keeps explicit app links clickable with the original URI: %s', (uri) => {
+    it.each(['upnote://x-callback-url/openNote?noteId=Note%2FCase%2520&new_window=true', 'obsidian://open?vault=Obsidian%20Vault&file=Folder%2FNote%2520&heading=Section%20One', 'message://%3C4tpDMR89@mail.example%3E', 'x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306'])('keeps explicit app links clickable with the original URI: %s', (uri) => {
         render(<LanguageProvider><RichMarkdown markdown={`[Note](${uri})`} /></LanguageProvider>);
         expect(screen.getByRole('link', { name: 'Note' })).toHaveAttribute('title', uri);
     });

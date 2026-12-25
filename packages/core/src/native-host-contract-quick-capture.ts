@@ -736,9 +736,9 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         return { ok: true, value: { text: input.text, options } };
     };
 
-    function prepareQuickCapture(input: NativeQuickCaptureInput): NativeHostResult<NativeQuickCapturePrepareResult>;
-    function prepareQuickCapture(input: NativeQuickCaptureInput, applied: NativeCaptureCopilotApplied): NativeHostResult<NativeQuickCaptureCopilotPrepareResult>;
-    function prepareQuickCapture(input: NativeQuickCaptureInput, applied?: NativeCaptureCopilotApplied): NativeHostResult<NativeQuickCapturePrepareResult | NativeQuickCaptureCopilotPrepareResult> {
+    function prepareQuickCapture(input: NativeQuickCaptureInput, applied: undefined, isGeneratedTitle: boolean): NativeHostResult<NativeQuickCapturePrepareResult>;
+    function prepareQuickCapture(input: NativeQuickCaptureInput, applied: NativeCaptureCopilotApplied, isGeneratedTitle: boolean): NativeHostResult<NativeQuickCaptureCopilotPrepareResult>;
+    function prepareQuickCapture(input: NativeQuickCaptureInput, applied: NativeCaptureCopilotApplied | undefined, isGeneratedTitle: boolean): NativeHostResult<NativeQuickCapturePrepareResult | NativeQuickCaptureCopilotPrepareResult> {
         const ready = deps.readiness();
         if (!ready.ok) return ready;
         const request = readCaptureRequest(input);
@@ -749,7 +749,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
         if (plan.kind === 'bulk') return applied ? fail('INVALID_INPUT', 'Copilot metadata is limited to a single capture')
             : { ok: true, value: { kind: 'confirmLines', confirm: getQuickCaptureBulkConfirm(plan.lines, deps.t()), lineCount: plan.lines.length } };
         const ctx = context();
-        const planned = planQuickCaptureTask({ text: plan.text, options }, ctx);
+        const planned = planQuickCaptureTask({ text: isGeneratedTitle ? '' : plan.text, fallbackTitle: plan.text, options }, ctx);
         if (!planned.success) return planned.reason === 'invalid-date-command'
             ? { ok: true, value: { kind: 'refused', notice: getQuickCaptureInvalidDateNotice(deps.t(), planned.invalidDateCommands) } }
             : fail('INVALID_INPUT', planned.reason === 'destination-unavailable' ? deps.t()('quickAdd.destinationUnavailable') : 'Type something to capture');
@@ -858,10 +858,10 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
             return result ? { ok: true as const, value: result } : fail('INVALID_INPUT', 'Only currently offered copilot parts can be applied');
         },
 
-        prepareQuickCaptureCopilot(input: NativeQuickCaptureCopilotInput): NativeHostResult<NativeQuickCaptureCopilotPrepareResult> {
+        prepareQuickCaptureCopilot(input: NativeQuickCaptureCopilotInput, isGeneratedTitle = false): NativeHostResult<NativeQuickCaptureCopilotPrepareResult> {
             const request = readCopilotCaptureRequest(input);
             if (!request) return fail('INVALID_INPUT', 'A single capture and bounded applied metadata are required');
-            return prepareQuickCapture(request.capture, request.applied);
+            return prepareQuickCapture(request.capture, request.applied, isGeneratedTitle);
         },
 
         validatePreparedQuickCapture,
@@ -952,7 +952,7 @@ export function createQuickCaptureMethods(deps: QuickCaptureDeps) {
             return { ok: true, value: prepared.result };
         },
 
-        prepareQuickCapture: (input: NativeQuickCaptureInput): NativeHostResult<NativeQuickCapturePrepareResult> => prepareQuickCapture(input),
+        prepareQuickCapture: (input: NativeQuickCaptureInput, isGeneratedTitle = false): NativeHostResult<NativeQuickCapturePrepareResult> => prepareQuickCapture(input, undefined, isGeneratedTitle),
 
         async commitPreparedQuickCapture(input: NativePreparedQuickCaptureCommand): Promise<NativeHostResult<Extract<NativeQuickCaptureSubmitResult, { kind: 'saved' }>>> {
             const ready = deps.readiness();

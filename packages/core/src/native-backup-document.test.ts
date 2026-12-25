@@ -250,6 +250,8 @@ describe('native frozen backup plan over actual SQLite', () => {
         expect(durable.tasks.find((item) => item.id === 'after-merge')?.deletedAt).toBeTruthy();
         expect(durable.tasks.find((item) => item.id === 'visible')?.title).toBe('visible');
         expect(durable.settings.language).toBe('en');
+        expect(durable.settings.pendingRemoteWriteAt).toBeTruthy();
+        expect(later.tasks.filter((before) => !((durable.tasks.find((item) => item.id === before.id)?.rev ?? 0) > (before.rev ?? 0)))).toEqual([]);
     });
     it.each(['extra', 'requestId', 'preparedAt', 'data', 'counts', 'snapshot'] as const)('rejects invalid frozen %s before adapter operations', async (fault) => {
         const env = await open(); const prepared = await prepareNativeBackupDocument(env.adapter, input()); const plan = JSON.parse(prepared.planJSON);

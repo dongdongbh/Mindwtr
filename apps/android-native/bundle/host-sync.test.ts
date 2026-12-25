@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { transform } from 'esbuild';
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
 import * as core from '@mindwtr/core';
 import {
     BACKGROUND_SYNC_FAILURE_STATE_KEY,
@@ -26,6 +26,7 @@ import {
 import { createDeadlineFetch, createIosDirectoryFileSync, createNativeSync } from './host-sync';
 import { serveWebdav, webdavDocument } from '../scripts/webdav-harness.mjs';
 import type { NativeAttachmentBindings } from './host-attachments';
+import { createNativeCloudKitRecords, type NativeCloudKitRequest } from '../../ios-native/bundle/host-cloudkit';
 import { createMemoryFileSystem, CACHE, DOCUMENTS, MANAGED } from '../../../packages/core/src/__fixtures__/mobile-attachment-fakes';
 import { defaultSyncCryptoPrimitives } from '../../../packages/core/src/sync-crypto';
 
@@ -34,6 +35,23 @@ const globals = globalThis as unknown as Record<string, unknown>;
 const realFetch = globalThis.fetch;
 const nativeGlobals = ['__mindwtrHostPlatform', '__mindwtrNative', '__mindwtrFileCall', '__mindwtrInstallerCall'];
 const originalGlobals = new Map(nativeGlobals.map((name) => [name, globals[name]]));
+
+const repository = join(import.meta.dir, '../../..');
+const swiftNames = (list: 'writable' | 'removableSecrets') => {
+    const source = readFileSync(join(repository, 'apps/ios-native/Sources/MindwtrNativeCore/NativeDeviceKV.swift'), 'utf8');
+    const body = new RegExp(`static let ${list}: Set<Data> = Set\\(\\[([^\\]]*)\\]`).exec(source)?.[1] ?? '';
+    return new Set([...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]!));
+};
+const iosWritable = swiftNames('writable');
+const iosRemovable = new Set([...iosWritable, ...swiftNames('removableSecrets')]);
+const refusedByIos: string[] = [];
+const admitLikeIos = (names: readonly string[], allowed: ReadonlySet<string>) => {
+    if (globals.__mindwtrHostPlatform !== 'ios') return;
+    const refused = names.filter((name) => !allowed.has(name));
+    refusedByIos.push(...refused);
+    if (refused.length > 0) throw new Error('Device settings input is invalid');
+};
+afterEach(() => { expect(refusedByIos.splice(0)).toEqual([]); });
 
 const host = (stored: Record<string, string> = {}, refuseSchedule = false, getData?: () => Promise<AppData>,
     retireLocalAttachment?: NativeAttachmentBindings['retireLocalAttachment']) => {
@@ -46,10 +64,10 @@ const host = (stored: Record<string, string> = {}, refuseSchedule = false, getDa
     const bindings: Parameters<typeof createNativeSync>[0] = {
         keyValue: {
             get: async (key) => { calls.push('get'); return kv.get(key) ?? null; },
-            set: async (key, value) => { calls.push('set'); kv.set(key, value); },
-            remove: async (key) => { calls.push('remove'); kv.delete(key); },
+            set: async (key, value) => { calls.push('set'); admitLikeIos([key], iosWritable); kv.set(key, value); },
+            remove: async (key) => { calls.push('remove'); admitLikeIos([key], iosRemovable); kv.delete(key); },
             multiGet: async (keys) => { calls.push('multiGet'); return keys.map((key) => [key, kv.get(key) ?? null] as [string, string | null]); },
-            multiSet: async (pairs) => { calls.push('multiSet'); for (const [key, value] of pairs) kv.set(key, value); },
+            multiSet: async (pairs) => { calls.push('multiSet'); admitLikeIos(pairs.map(([key]) => key), iosWritable); for (const [key, value] of pairs) kv.set(key, value); },
         },
         secrets: {
             getSecret: async () => { calls.push('getSecret'); return null; },
@@ -78,6 +96,30 @@ const host = (stored: Record<string, string> = {}, refuseSchedule = false, getDa
     const sync = createNativeSync(bindings);
     return { sync, kv, schedules, lines, entries, traces, calls, bindings };
 };
+
+it('writes and removes only storage names that the iPhone app admits', () => {
+    const androidOnly = new Set(['mindwtr-native-dropbox-seen']);
+    const coreSource = join(repository, 'packages/core/src');
+    const coreFiles = readdirSync(coreSource).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
+    const syncFiles = coreFiles.filter((name) => /^(sync-|mobile-sync|mobile-attachment|cloud|dropbox|webdav|external-calendar)/.test(name));
+    const read = (directory: string, names: readonly string[]) => names.map((name) => readFileSync(join(directory, name), 'utf8'));
+    const hostSources = read(import.meta.dir, ['host-sync.ts', 'host-attachments.ts']);
+    const sources = [...read(coreSource, syncFiles), ...hostSources];
+    const constants = new Map([...read(coreSource, coreFiles), ...hostSources].flatMap((source) => [...source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']+)'/g)].map((match) => [match[1]!, match[2]!] as const)));
+    const used = (calls: string) => new Set(sources.flatMap((source) => [...source.matchAll(new RegExp(calls, 'g'))].map((match) => match[1]!)));
+    const written = used(String.raw`(?:[sS]torage\.setItem|persistSyncConfigItem)\(\s*([A-Z][A-Z0-9_]*)`);
+    const removed = used(String.raw`[sS]torage\.removeItem\(\s*([A-Z][A-Z0-9_]*)`);
+    for (const name of used(String.raw`\[([A-Z][A-Z0-9_]*_KEY), `)) written.add(name);
+    for (const name of used(String.raw`keyValue\.set\(([A-Z][A-Z0-9_]*)`)) written.add(name);
+    const refused = (names: ReadonlySet<string>, allowed: ReadonlySet<string>) => [...names]
+        .filter((name) => { const value = constants.get(name); return !value || (!allowed.has(value) && !androidOnly.has(value)); });
+
+    expect(iosWritable.size).toBeGreaterThan(20);
+    expect(written.size).toBeGreaterThan(15);
+    expect(written).toContain('CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY');
+    expect(removed).toContain('CLOUDKIT_READ_POSITION_STORAGE_KEY');
+    expect({ written: refused(written, iosWritable), removed: refused(removed, iosRemovable) }).toEqual({ written: [], removed: [] });
+});
 
 it.each(['android', 'ios'] as const)('forwards the shared WebDAV setup failure receipt through the %s log binding', async (platform) => {
     resetForTests();
@@ -639,7 +681,7 @@ describe('event-owned iOS stored/resume pacing', () => {
             status: 200, headers: { ETag: '"fixture-data"' },
         })) as typeof fetch;
     };
-    afterEach(() => resetForTests());
+    afterEach(() => { setSystemTime(); resetForTests(); });
 
     it('runs iCloud startup and resume through the shared automatic controller like RN', async () => {
         resetForTests();
@@ -674,6 +716,146 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(calls).toEqual(['ensureReady']);
         expect(fixture.kv.get(SYNC_BACKEND_KEY)).toBe('cloudkit');
         expect(fixture.schedules).toEqual([]);
+    });
+
+    describe('iCloud after the local database was moved or replaced', () => {
+        afterEach(() => { setSystemTime(); });
+        const READS_ALL = 'Sync reads all iCloud records; this device holds fewer or older rows than after its last sync';
+        const stamp = (rev: number) => `2026-12-0${rev}T00:00:00.000Z`;
+        const row = (id: string, rev: number, extra: Partial<core.Task> = {}): core.Task => ({
+            id, title: `${id} at revision ${rev}`, status: 'next', contexts: [], tags: [], createdAt: stamp(1), updatedAt: stamp(rev), rev, revBy: 'phone', ...extra,
+        });
+        const library = (tasks: core.Task[], settings: AppData['settings'] = {
+            theme: 'dark', syncPreferences: { appearance: true }, syncPreferencesUpdatedAt: { appearance: stamp(5) },
+        }): AppData => ({ ...data(), people: [], tasks, settings });
+
+        const openPhone = async (tasks: core.Task[]) => {
+            resetForTests();
+            setSystemTime(new Date('2026-12-10T00:00:00.000Z'));
+            const pass = (ms: number) => { setSystemTime(new Date(Date.now() + ms)); };
+            iosFiles();
+            const cloud: Record<string, Record<string, unknown>[]> = {};
+            const changes: { recordType: string; id: string; deleted: boolean }[] = [];
+            const ops: string[] = [];
+            const change = (recordType: string, id: string, deleted: boolean) => changes.push({ recordType, id, deleted });
+            const call = async (request: NativeCloudKitRequest): Promise<string> => {
+                ops.push(request.op);
+                if (request.op === 'accountStatus') return '"available"';
+                if (request.op === 'fetchAllRecords') return JSON.stringify(cloud[request.recordType] ?? []);
+                if (request.op === 'fetchChangedIDs' || request.op === 'fetchChanges') {
+                    const records: Record<string, unknown[]> = {};
+                    const deletedIDs: Record<string, string[]> = {};
+                    const since = changes.slice(request.changeToken === null ? 0 : Number(atob(request.changeToken)));
+                    for (const { recordType, id, deleted } of new Map(since.map((entry) => [`${entry.recordType}/${entry.id}`, entry])).values()) {
+                        const saved = cloud[recordType]?.find((item) => item.id === id);
+                        if (deleted || !saved) (deletedIDs[recordType] ??= []).push(id);
+                        else (records[recordType] ??= []).push(request.op === 'fetchChanges' ? saved : { id });
+                    }
+                    return JSON.stringify({ tokenExpired: false, changeToken: btoa(String(changes.length)), records, deletedIDs });
+                }
+                if (request.op === 'saveRecords') {
+                    for (const saved of JSON.parse(request.recordsJSON) as Record<string, unknown>[]) {
+                        cloud[request.recordType] = [...(cloud[request.recordType] ?? []).filter((item) => item.id !== saved.id), saved];
+                        change(request.recordType, String(saved.id), false);
+                    }
+                    return '[]';
+                }
+                if (request.op === 'deleteRecords') {
+                    cloud[request.recordType] = (cloud[request.recordType] ?? []).filter((item) => !request.recordIDs.includes(String(item.id)));
+                    for (const id of request.recordIDs) change(request.recordType, id, true);
+                }
+                return 'null';
+            };
+            let local = library(tasks);
+            const fixture = host({ [SYNC_BACKEND_KEY]: 'cloudkit' }, false, undefined, async () => false);
+            const { keyValue } = fixture.bindings;
+            const records = createNativeCloudKitRecords(call, undefined, {
+                baselineStore: { load: () => keyValue.get(core.CLOUDKIT_WRITE_BASELINE_STORAGE_KEY), save: (value) => keyValue.set(core.CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, value) },
+                readPositionStore: {
+                    load: () => keyValue.get(core.CLOUDKIT_READ_POSITION_STORAGE_KEY),
+                    save: (value) => keyValue.set(core.CLOUDKIT_READ_POSITION_STORAGE_KEY, value),
+                    clear: () => keyValue.remove(core.CLOUDKIT_READ_POSITION_STORAGE_KEY),
+                },
+            });
+            const sync = createNativeSync({
+                ...fixture.bindings,
+                localData: () => ({
+                    ...fixture.bindings.localData(),
+                    getData: async () => structuredClone(local),
+                    saveData: async (saved: AppData) => { local = structuredClone(saved); },
+                }),
+                cloudKit: {
+                    ...records, isAvailable: () => true, getAccountStatus: () => records.accountStatus(),
+                    assets: { saveAttachmentAsset: async () => {}, fetchAttachmentAsset: async () => { throw new Error('no asset'); },
+                        deleteAttachmentAssets: async () => {}, isAttachmentNotFoundError: () => false },
+                },
+            });
+            const useLibrary = (next: AppData) => {
+                local = structuredClone(next);
+                core.useTaskStore.setState((state) => ({
+                    _allTasks: structuredClone(next.tasks), _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [],
+                    settings: structuredClone(next.settings), lastDataChangeAt: state.lastDataChangeAt + 1,
+                } as never));
+            };
+            const run = async () => {
+                ops.length = 0;
+                fixture.lines.length = 0;
+                pass(120_000);
+                expect(await sync.performStoredAutomaticSync('push')).toMatchObject({ success: true });
+                expect(ops).toContain('fetchChangedIDs');
+                return {
+                    ops: [...ops], fullReads: ops.filter((op) => op === 'fetchAllRecords').length / 6,
+                    readsBecauseSmaller: fixture.lines.filter((line) => line === READS_ALL).length,
+                };
+            };
+            useLibrary(local);
+            for (let count = 0; count < 3; count += 1) await run();
+            const revisions = (rows: readonly { id?: unknown; rev?: unknown }[] = []) => Object.fromEntries(rows.map((item) => [item.id, item.rev]));
+            return {
+                run, useLibrary, cloud, local: () => local,
+                localRevisions: () => revisions(local.tasks), cloudRevisions: () => revisions(cloud.MindwtrTask),
+                pass,
+            };
+        };
+
+        it.each([
+            ['is empty', []],
+            ['is an older copy', [row('a', 2), row('b', 2)]],
+        ])('brings all tasks and the settings back when the database %s, before anything goes up', async (_situation, tasks) => {
+            const phone = await openPhone([row('a', 5), row('b', 6)]);
+            phone.useLibrary(library(tasks, {}));
+
+            const { fullReads, readsBecauseSmaller, ops } = await phone.run();
+
+            expect([fullReads, readsBecauseSmaller]).toEqual([1, 1]);
+            const firstUpload = ops.findIndex((op) => op === 'saveRecords' || op === 'deleteRecords');
+            if (firstUpload >= 0) expect(firstUpload).toBeGreaterThan(ops.lastIndexOf('fetchAllRecords'));
+            expect(phone.localRevisions()).toEqual({ a: 5, b: 6 });
+            expect(phone.cloudRevisions()).toEqual({ a: 5, b: 6 });
+            expect(phone.local().settings.theme).toBe('dark');
+            expect(phone.cloud.MindwtrSettings![0]!.payload).toMatchObject({ theme: 'dark' });
+            expect((await phone.run()).fullReads).toBe(0);
+        });
+
+        it('reads nothing again for ten edits, and only once because of a purge', async () => {
+            const deletedAt = stamp(4);
+            const phone = await openPhone([row('a', 5), row('x', 4, { deletedAt, purgedAt: deletedAt })]);
+            for (let edit = 1; edit <= 10; edit += 1) {
+                phone.useLibrary(library([row('a', 5, { rev: 5 + edit, updatedAt: `2026-12-09T00:00:${10 + edit}.000Z` }), row('x', 4, { deletedAt, purgedAt: deletedAt })]));
+                expect((await phone.run()).fullReads).toBe(0);
+            }
+            expect(phone.cloudRevisions()).toMatchObject({ a: 15 });
+
+            phone.pass(95 * 24 * 60 * 60 * 1000);
+            phone.useLibrary({ ...phone.local(), tasks: phone.local().tasks.filter((task) => task.id !== 'x') });
+            const runs: Awaited<ReturnType<typeof phone.run>>[] = [];
+            for (let count = 0; count < 4; count += 1) runs.push(await phone.run());
+
+            expect(runs.map((sync) => sync.readsBecauseSmaller)).toEqual([1, 0, 0, 0]);
+            const readsAfterOwnDelete = runs.map((sync) => sync.fullReads - sync.readsBecauseSmaller);
+            expect(readsAfterOwnDelete).toEqual([0, 0, 1, 0]);
+            expect(phone.cloudRevisions()).toEqual({ a: 15 });
+        });
     });
 
     it('runs a CloudKit push sync at once like RN\'s cloudkit trigger, and skips it for any other provider', async () => {
@@ -764,11 +946,15 @@ describe('event-owned iOS stored/resume pacing', () => {
 
     it('keeps an edit made while an unchanged cycle records its status pending', async () => {
         resetForTests(); serve();
+        core.useTaskStore.setState({ _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {} } as never);
         let now = 100_000;
-        spyOn(Date, 'now').mockImplementation(() => now);
+        const advanceClock = () => { now += 10 * 60_000; setSystemTime(now); };
+        advanceClock();
         const fixture = configured();
         expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
-        now += 10 * 60_000;
+        advanceClock();
+        expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: false });
+        advanceClock();
         expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: true });
         expect(fixture.sync.syncChangeObservation()).toEqual({ pending: false });
         let lateEdits = 0;
@@ -778,14 +964,14 @@ describe('event-owned iOS stored/resume pacing', () => {
             core.useTaskStore.setState((current) => ({
                 lastDataChangeAt: core.getNextDataChangeAt(current.lastDataChangeAt, now) }) as never);
         });
-        now += 10 * 60_000;
+        advanceClock();
         try {
             expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: true });
         } finally {
             unsubscribe();
         }
         expect(lateEdits).toBe(1);
-        expect(fixture.sync.state().cycles).toBe(3);
+        expect(fixture.sync.state().cycles).toBe(4);
         expect(fixture.sync.syncChangeObservation()).toEqual({ pending: true });
     });
 
@@ -923,6 +1109,47 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.sync.state().cycles).toBe(3);
         expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
         expect(fixture.schedules).toEqual([]);
+    });
+
+    it('runs a stopped sync again soon, and does not count a request that arrives while a sync runs', async () => {
+        resetForTests(); serve();
+        const answerNow = globalThis.fetch;
+        const fixture = configured();
+        const planned = () => fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-stopped-sync-runs-again');
+        const holdNextRequest = () => {
+            let release = () => {}, reached = () => {};
+            const held = new Promise<void>((resolve) => { release = resolve; });
+            const started = new Promise<void>((resolve) => { reached = resolve; });
+            globalThis.fetch = (async (...request: Parameters<typeof fetch>) => { reached(); await held; return answerNow(...request); }) as typeof fetch;
+            return { started, release };
+        };
+
+        const first = holdNextRequest();
+        const running = fixture.sync.settingsHost.performSync(undefined, { manual: true });
+        await first.started;
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true, skipped: 'requeued' });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        first.release();
+        expect(await running).toMatchObject({ success: true });
+        expect(planned()).toEqual([]);
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+
+        const second = holdNextRequest();
+        const stopped = fixture.sync.settingsHost.performSync(undefined, { manual: true });
+        await second.started;
+        const uploaded = core.useTaskStore.getState().lastDataChangeAt;
+        core.useTaskStore.setState({ lastDataChangeAt: core.getNextDataChangeAt(uploaded, Date.now()) } as never);
+        second.release();
+        expect(await stopped).toMatchObject({ success: true, skipped: 'requeued' });
+        core.useTaskStore.setState({ lastDataChangeAt: uploaded } as never);
+        expect(planned()).toHaveLength(1);
+        expect(fixture.sync.syncChangeObservation()).toEqual({ pending: true });
+        expect(fixture.sync.syncChangeSchedule(true).delayMs).toBeGreaterThan(0);
+
+        globalThis.fetch = answerNow;
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        expect(planned()).toHaveLength(1);
     });
 
     it('schedules one sync for a deferred remote write once its retry time arrives, and none while sync is off', async () => {
@@ -1882,6 +2109,66 @@ it('runs picked activation through two fresh real shared File cycles, then one s
     expect((await contract.selectSyncBackend({ requestId: crypto.randomUUID(), option: 'off' })).ok).toBe(true);
     expect(turn).toBe(4); expect(fixture.kv.get(SYNC_BACKEND_KEY)).toBe('off');
     directory.close(); resetForTests();
+});
+
+describe('a damaged File Sync file on iPhone and iPad', () => {
+    const root = 'file:///app/selected/', path = root + 'data.json', bookmark = 'b3JpZ2luYWw=';
+    const row = { id: 't1', title: 'Here', status: 'inbox', tags: [], contexts: [], createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-01T00:00:00.000Z', rev: 1, revBy: 'here' } as unknown as core.Task;
+
+    const syncFolderWith = async (content: string, tasks: core.Task[], kind: 'automatic' | 'manual') => {
+        resetForTests(); iosFiles();
+        const library: AppData = { tasks, projects: [], sections: [], areas: [], people: [], settings: {} };
+        core.setStorageAdapter({ getData: async () => structuredClone(library), saveData: async () => undefined });
+        const fixture = host({ [SYNC_BACKEND_KEY]: 'file', '@mindwtr_sync_path': path, '@mindwtr_sync_path_bookmark': bookmark },
+            false, async () => structuredClone(library), async () => false);
+        core.useTaskStore.setState({ _allTasks: tasks, _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {}, lastDataChangeAt: 0 } as never);
+        const files = new Map([[path, new TextEncoder().encode(content)]]);
+        const ops: string[] = [];
+        const reply = (value: unknown) => ({ id: 'reply', value });
+        const call: import('./host-file-sync').NativeFileSyncCall = async (request) => {
+            ops.push(String(request.op));
+            const uri = String(request.uri), bytes = files.get(uri);
+            switch (request.op) {
+            case 'prepare': return reply({ rootURI: root, canonicalPath: path });
+            case 'open': case 'revalidate': case 'close': return reply(null);
+            case 'list': return reply([...files.keys()].map((name) => name.slice(root.length)));
+            case 'info': return reply(uri === root ? { exists: true, size: 0 } : bytes ? { exists: true, size: bytes.length } : { exists: false });
+            case 'read': return bytes ? { id: 'reply', value: 'bytes', body: true, base64: core.bytesToBase64(bytes) } : reply('absent');
+            case 'create': files.set(uri, new Uint8Array()); return reply('created');
+            case 'writeCreated': files.set(uri, core.base64ToBytes(String(request.base64))); return reply(null);
+            case 'renameObserved': {
+                const target = root + encodeURIComponent(String(request.name));
+                files.set(target, bytes!); files.delete(uri); return reply(target);
+            }
+            case 'deleteOwned': files.delete(uri); return reply(null);
+            default: throw new Error('Unexpected native operation');
+            }
+        };
+        const directory = createIosDirectoryFileSync(fixture.bindings, call, (text) => JSON.stringify(
+            JSON.parse(text).phase === 'begin' ? { turn: 'directory-1', bookmark, expectedPath: path } : { closed: true }));
+        const sync = createNativeSync({ ...fixture.bindings, ...directory });
+        const result = await (kind === 'manual' ? sync.performStoredManualSync() : sync.performStoredAutomaticSync('startup')).catch((error: unknown) => ({ success: false, error }));
+        directory.close(); resetForTests();
+        return { result, ops, text: () => new TextDecoder().decode(files.get(path)), lines: fixture.lines };
+    };
+
+    it.each(['automatic', 'manual'] as const)('stays as it is when this device holds no rows (%s sync)', async (kind) => {
+        const { result, ops, text, lines } = await syncFolderWith('{"tasks": [', [], kind);
+
+        expect(result.success).toBe(false);
+        expect(text()).toBe('{"tasks": [');
+        expect(ops).toContain('read');
+        expect(ops.filter((op) => ['create', 'writeCreated', 'renameObserved', 'deleteOwned'].includes(op))).toEqual([]);
+        expect(lines).toContain('Sync left an unreadable sync file unchanged; this device holds no rows');
+    });
+
+    it.each([['damaged file and one task here', '{"tasks": [', [row]], ['empty file and no rows here', '', []]] as [string, string, core.Task[]][])(
+        'is written as before with a %s', async (_situation, content, tasks) => {
+            const { result, text } = await syncFolderWith(content, tasks, 'manual');
+
+            expect(result.success).toBe(true);
+            expect((JSON.parse(text()) as AppData).tasks.map((task) => task.id)).toEqual(tasks.map((task) => task.id));
+        });
 });
 
 const missingFilesFolder = async (stored: Record<string, string>) => {
