@@ -612,6 +612,7 @@ struct CaptureSheet: View {
                     .datePickerStyle(.graphical).labelsHidden()
                     .accessibilityLabel(model.label("taskEdit.dueDateLabel"))
                     .accessibilityIdentifier("capture-due-date-picker")
+                    .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
             }
             Button(model.label("common.done")) {
                 var calendar = Calendar(identifier: .gregorian)

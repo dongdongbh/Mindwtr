@@ -116,6 +116,7 @@ struct ProcessInboxSheet: View {
                 DatePicker("", selection: $pickedDate, displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden()
                     .accessibilityIdentifier("process-inbox-date-picker")
+                    .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
             }
             Button(model.label("common.done")) {
                 guard let field = pickingField else { return }
