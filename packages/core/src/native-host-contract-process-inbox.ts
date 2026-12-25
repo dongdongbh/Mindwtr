@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import { DEFAULT_PROJECT_COLOR } from './color-constants';
 import { logInfo } from './logger';
 import { normalizeFocusTaskLimit } from './focus-utils';
@@ -662,7 +663,7 @@ export function readNativePreparedInboxWrite(input: unknown): NativePreparedInbo
             return { ...row, after };
         }) } : recomputed.effect;
         if (idIndex !== witness.ids.length
-            || seen.size !== witness.parser.length || !same(effect, prepared.effect)
+            || seen.size !== witness.parser.length || !matchesSavedJournal(effect, prepared.effect, same)
             || !same(recomputed.result, prepared.result) || prepared.kind !== prepared.result.kind
             || !same(recomputed.decisionRequest, witness.decisionRequest)
             || !same(recomputed.preparedDecision, witness.preparedDecision)) return null;

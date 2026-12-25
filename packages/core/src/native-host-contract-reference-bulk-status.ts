@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import type { NativeHostResult } from './native-host-contract';
 import type { AppData, Area, Project, Section, Task, TaskStatus } from './types';
 import type { PreparedAreaAuthority, PreparedNativeSaveBoundary } from './store-types';
@@ -407,7 +408,7 @@ export const readTasksMoveEnvelope = (input: unknown, family: MoveFamily): MoveE
             && new Date(Date.parse(prepared.updateAt) - prepared.preparedOffsetMinutes * 60_000).toISOString().slice(0, 10) === prepared.preparedLocalDay
             && new Date(Date.parse(`${prepared.preparedLocalDay}T23:59:59.999Z`) + prepared.boundaryOffsetMinutes * 60_000).toISOString() === prepared.futureBoundary
             && same(requiredDates(prepared.scope), prepared.dates.map((row) => row.value))
-            && expected && same(expected, prepared.effect)
+            && expected && matchesSavedJournal(expected, prepared.effect)
             && request.taskIds.every((id) => expected.tasks.some((pair) => pair.before.id === id))
             && [...prepared.effect.tasks, ...prepared.effect.projects, ...prepared.effect.sections].every((pair) => record(pair) && exact(pair, ['before', 'after']))
             ? envelope as MoveEnvelope : null;
@@ -422,7 +423,7 @@ export const referenceTasksMoveAuthorityMatches = (prepared: MovePrepared, data:
     const current = rawScope(referenceTasksMoveScope(prepared.request, data));
     return Boolean(current && same(current, prepared.scope) && selectedSourcesMatch(prepared.request, current, prepared.updateAt, moveTemporal(prepared))
         && !data.tasks.some((row) => prepared.allocatedIds.includes(row.id))
-        && same(referenceTasksMoveEffect({ ...prepared, scope: current }), prepared.effect));
+        && matchesSavedJournal(referenceTasksMoveEffect({ ...prepared, scope: current }), prepared.effect));
 };
 
 export type NativeShownSelection = (request: { source: string; params: Record<string, unknown>; taskIds: string[]; taskRevisions: Record<string, string> }) => boolean;
@@ -467,7 +468,7 @@ export function createTasksMoveMethods(deps: {
         if (!same(current, prepared.scope) || !selectedSourcesMatch(envelope.request, current, prepared.updateAt, moveTemporal(prepared))
             || authority.snapshot.tasks.some((row) => prepared.allocatedIds.includes(row.id)))
             return fail('STALE_REVISION', `${label} selection or its saved dependency context changed`);
-        try { return same(referenceTasksMoveEffect({ ...prepared, scope: current }), prepared.effect)
+        try { return matchesSavedJournal(referenceTasksMoveEffect({ ...prepared, scope: current }), prepared.effect)
             ? { ok: true, value: null } : fail('STALE_REVISION', `${label} Move rules changed since preparation`); }
         catch { return fail('STALE_REVISION', `${label} Move destination changed since preparation`); }
     };

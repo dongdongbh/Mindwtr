@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import { PROJECT_SQLITE_COLUMNS, projectFromSqliteRow } from './project-sync-schema';
 import { SECTION_SQLITE_COLUMNS, sectionFromSqliteRow } from './section-sync-schema';
 import { AREA_SQLITE_COLUMNS, areaFromSqliteRow } from './area-sync-schema';
@@ -1225,7 +1226,7 @@ const readChecklistPrepared = (
             if (!after || !isHistoryRowRequest(request) && !frozenRowSelection(selection)
                 && !validNativeTaskDraftScheduleEffect(witness.source, draftRequest(request), after, validateField, 'store')) return null;
         }
-        return same(planned.effect, prepared.effect) && same(planned.result, prepared.result)
+        return matchesSavedJournal(planned.effect, prepared.effect) && same(planned.result, prepared.result)
             && (!selection || validOwnedChecklistRawBefore(raw.rawBefore, planned.effect, witness.preparedAt,
                 frozenRowSelection(selection) ? witnessTemporal(witness) : undefined))
             ? raw as unknown as NativePreparedChecklistWrite | NativePreparedSelectedChecklistSave : null;
@@ -1692,7 +1693,7 @@ const readCompletionUndo = (value: unknown,
         || !same(restoreClears(witness.direct, witness.directClears), reference ? { status: 'reference' } : completionUndoDirect(completion, witness))
         || prepared.result.id !== witness.source.id) return null;
     try {
-        return same(rawCompletion ? planRawCompletionUndo(completion, witness) : planCompletionUndo(completion, witness), prepared.effect)
+        return matchesSavedJournal(rawCompletion ? planRawCompletionUndo(completion, witness) : planCompletionUndo(completion, witness), prepared.effect)
             && (!rawCompletion || prepared.version === 2 && validReferenceRawBefore(prepared.rawBefore, prepared.effect, witness.preparedAt))
             ? envelope as NativeTaskCompletionUndoEnvelope : null;
     } catch { return null; }
@@ -1752,7 +1753,7 @@ const readCancellationUndoProof = (value: unknown,
         || prepared.result.id !== witness.source.id) return null;
     try {
         const planned = plan('save', cancel.request, witness, false, true, owned ? ownedChecklistSelection : undefined);
-        return same(planned.effect, prepared.effect) && same(planned.result, prepared.result)
+        return matchesSavedJournal(planned.effect, prepared.effect) && same(planned.result, prepared.result)
             && (!owned || validOwnedChecklistRawBefore(raw.rawBefore, planned.effect, witness.preparedAt))
             ? envelope as NativeTaskCancellationUndoEnvelope | NativeOwnedCompleteCancellationUndoEnvelope : null;
     } catch { return null; }
@@ -1947,7 +1948,7 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
                 : prepared.kind === 'rowQuickStatus'
                     ? plan('save', rowQuickStatusSaveRequest(witness.source, prepared.request), currentWitness, false, false, rowQuickStatusSelection).effect
                     : plan('save', prepared.checklist.request, currentWitness, false, false, prepared.kind === 'rowBackdate' ? rowBackdateSelection : prepared.kind === 'rowDestination' ? rowDestinationSelection : prepared.kind === 'rowDates' ? rowDatesSelection : prepared.kind === 'rowFocus' ? rowFocusSelection : undefined, prepared.kind === 'boardComplete' || prepared.kind === 'rowComplete').effect;
-            return same(current, effect) ? { ok: true, value: null } : fail('STALE_REVISION', 'Reference guards changed since preparation');
+            return matchesSavedJournal(current, effect) ? { ok: true, value: null } : fail('STALE_REVISION', 'Reference guards changed since preparation');
         } catch { return fail('STALE_REVISION', 'Reference destination or recurring follow-up changed'); }
     };
     const checkHistoryRowAuthority = (envelope: NativeRawWriteEnvelope,
@@ -1990,7 +1991,7 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
                     || currentWitness.focusCount >= currentWitness.focusLimit))
                     return fail('STALE_REVISION', 'Reference Next Focus capacity changed since preparation');
             }
-            return same(plan('save', prepared.checklist.request, currentWitness).effect, prepared.checklist.effect)
+            return matchesSavedJournal(plan('save', prepared.checklist.request, currentWitness).effect, prepared.checklist.effect)
                 ? { ok: true, value: null } : fail('STALE_REVISION', `${reference ? 'Reference Next' : 'Done status'} guards changed since preparation`);
         } catch { return fail('STALE_REVISION', `${reference ? 'Reference Next' : 'Done status'} destination changed since preparation`); }
     };
@@ -2707,7 +2708,7 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
         if (ownedChecklistAfterMatches(data, proof.effect)) return ownedSaves.finish(identity, read.value.adapter, true, undefined);
         try {
             if (!ownedRawBeforeMatches(data, proof.rawBefore) || (data.settings.deviceId ?? null) !== proof.effect.deviceIdBefore
-                || !same(plan('save', request, currentOwnedWitness(proof.witness, data), false, undo, ownedChecklistSelection).effect, proof.effect))
+                || !matchesSavedJournal(plan('save', request, currentOwnedWitness(proof.witness, data), false, undo, ownedChecklistSelection).effect, proof.effect))
                 return fail('STALE_REVISION', 'Owned affected rows or guards changed');
         } catch { return fail('STALE_REVISION', 'Owned source or destination changed'); }
         const applied = await useTaskStore.getState().commitPreparedChecklistEffect(proof.effect,

@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import type { NativeHostResult } from './native-host-contract';
 import type { AppData, Area, Project, Section, Task, TaskStatus } from './types';
 import type { PreparedAreaAuthority, PreparedNativeSaveBoundary } from './store-types';
@@ -228,7 +229,7 @@ const readEnvelope = (input: unknown): NativeArchivedTasksRestoreEnvelope | null
         const selectedIds = new Set(request.taskIds);
         const selectedPairs = expected?.tasks.filter((pair) => selectedIds.has(pair.before.id)) ?? [];
         const restoredIds = isTagEdit(request) ? null : new Set(selectedPairs.filter((pair) => pair.after.status === targetStatus(request)).map((pair) => pair.before.id));
-        if (!expected || !same(expected, prepared.effect)
+        if (!expected || !matchesSavedJournal(expected, prepared.effect)
             || (isTagEdit(request)
                 ? prepared.result.count !== changedIds!.size || selectedPairs.length !== changedIds!.size
                     || selectedPairs.some((pair) => !changedIds!.has(pair.before.id) || pair.after.status !== 'done')
@@ -256,7 +257,7 @@ export function createArchivedTasksRestoreMethods(deps: {
             || (current.settings.deviceId ?? null) !== prepared.deviceIdBefore)
             return fail('STALE_REVISION', `${sourceName(envelope.request)} selection or its saved parent context changed`);
         try {
-            return same(archivedTasksRestoreEffect({ ...prepared, scope: current }), prepared.effect)
+            return matchesSavedJournal(archivedTasksRestoreEffect({ ...prepared, scope: current }), prepared.effect)
                 ? { ok: true, value: null } : fail('STALE_REVISION', `${actionName(envelope.request)} rules changed since preparation`);
         } catch { return fail('STALE_REVISION', `${actionName(envelope.request)} destination changed since preparation`); }
     };
