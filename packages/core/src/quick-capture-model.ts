@@ -573,10 +573,10 @@ export const isQuickCaptureSomedayProjectDefault = (
 ): boolean => isSomedayProjectDefault({ parsed: parseQuickAdd(text), statusIsProjectDefault: options.status === 'someday' }, savedStatus);
 
 export function planQuickCaptureTask(
-    input: { text: string; options: QuickCaptureOptions; projects?: readonly Project[] },
+    input: { text: string; fallbackTitle?: string; options: QuickCaptureOptions; projects?: readonly Project[] },
     context: Parameters<typeof buildQuickCaptureRequest>[1],
 ): ReturnType<typeof planCaptureTask> {
-    const request = buildQuickCaptureRequest({ text: input.text, fallbackTitle: input.text.trim(), options: input.options, projects: input.projects }, context);
+    const request = buildQuickCaptureRequest({ text: input.text, fallbackTitle: input.fallbackTitle ?? input.text.trim(), options: input.options, projects: input.projects }, context);
     return planCaptureTask(request.input, request.options);
 }
 
