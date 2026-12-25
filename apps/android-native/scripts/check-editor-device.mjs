@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, Stopped, tagged, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
+import { bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, statusChip, Stopped, tagged, taskRows, withDescription, inboxCount } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -70,8 +70,8 @@ const goHome = async () => {
 const header = inboxCount;
 const inbox = () => waitFor('the Inbox', (nodes) => !inEditor(nodes) && Number.isFinite(header(nodes)), 60_000);
 
-const editorShows = (nodes, title, values = {}) => inEditor(nodes) && field(nodes)?.text === title
-    && Object.entries(values).every(([label, value]) => described(nodes, label) === value);
+const editorShows = (nodes, title, due) => inEditor(nodes) && field(nodes)?.text === title
+    && (due === undefined || dueChip(nodes) === due);
 
 const hideKeyboard = async () => {
     if (!/mInputShown=true/.test(sh('dumpsys input_method'))) return;
@@ -104,9 +104,8 @@ const openEditor = async (title) => {
 };
 
 const chooseStatus = async (value) => {
-    await tapDescribed(`Status: ${value}`, (nodes) => chipOn(nodes, `Status: ${value}`)
-
-        || (value === 'Reference' && !nodes.some((node) => (node['content-desc'] ?? '').startsWith('Status: '))), `Status ${value} selected`);
+    await hideKeyboard();
+    await device.chooseStatus(value);
 };
 const month = () => sh('date +%Y-%m');
 
@@ -134,16 +133,37 @@ const pickDay = async (day) => {
 };
 
 
-const pickDueDay = async (day) => {
+const dueChip = (nodes) => tagged(nodes, 'task-chip-dueDate')?.['content-desc'];
 
-    let shown = await screen();
-    for (let step = 0; step < 6 && described(shown, 'Due Date') === undefined; step += 1) shown = await device.swipe(shown, 'down');
-    const before = described(shown, 'Due Date') ?? fail('no Due Date field in the editor');
+const openDueRow = async () => {
+    await hideKeyboard();
+    return device.openScheduleRow('dueDate', (current) => described(current, 'Due Date') !== undefined);
+};
+const closeSchedule = device.closeSchedule;
+
+const clearDue = async () => {
+    const clear = (current) => withDescription(current, 'Clear Due Date');
+    const nodes = await openDueRow();
+    await tapExpecting(clear(nodes) ?? fail('no Clear Due Date in the scheduling sheet'), (current) => !clear(current), 'Due Date cleared');
+    const after = await closeSchedule();
+    check(dueChip(after) === undefined, 'the cleared due date left no due chip on the task screen');
+};
+
+const pickDueDay = async (day) => {
+    const shown = await openDueRow();
+    const before = described(shown, 'Due Date');
     await tapDescribed(`Due Date: ${before}`, datePicker, 'the date picker');
     await pickDay(day);
     const value = `${month()}-${String(day).padStart(2, '0')}`;
     const nodes = await waitFor(`core's new due date label for day ${day}`, (current) => ![undefined, before, 'Not set'].includes(described(current, 'Due Date')));
     return { value, label: described(nodes, 'Due Date') };
+};
+
+const pickDueDayAndClose = async (day) => {
+    const { value, label } = await pickDueDay(day);
+    const nodes = await closeSchedule();
+    const chip = dueChip(nodes) ?? fail(`no due chip after picking day ${day} (sheet label ${label})`);
+    return { value, label, chip };
 };
 
 const typeInto = async (node, digits, expected, erase = 0) => {
@@ -251,8 +271,16 @@ try {
 
 
     const context = `78${run}`;
-    await openEditor(captured);
-    const { value: due } = await pickDueDay(15);
+    nodes = await openEditor(captured);
+    const titleBox = box(tagged(nodes, 'task-editor-title') ?? fail('no title field on the task screen'));
+    const circle = tagged(nodes, 'task-preview-mark-done') ?? fail('no completion circle before the title of an Inbox task');
+    const star = tagged(nodes, 'task-edit-focus-star') ?? fail('no focus star after the title');
+    const sameRow = (node) => box(node)[1] < titleBox[3] && box(node)[3] > titleBox[1];
+    check(sameRow(circle) && sameRow(star) && box(circle)[2] <= titleBox[0] + 4 && box(star)[0] >= titleBox[2] - 4 && circle['content-desc'] === 'Mark Done',
+        `(m) the title row is the "Mark Done" circle, the title and the focus star (circle ${circle.bounds}, title ${titleBox}, star ${star.bounds})`);
+    const status = statusChip(nodes) ?? fail('no Status chip under the title');
+    check(status['content-desc'] === 'Status: Inbox' && box(status)[1] >= titleBox[3] - 4, `(m) the Status chip "${status['content-desc']}" sits under the title`);
+    const { value: due } = await pickDueDayAndClose(15);
     const titleA = `${captured}7`;
     await appendTitle('7', titleA);
     await typeInto(await contextsField(), context, context);
@@ -266,21 +294,21 @@ try {
 
 
     await openEditor(titleA);
-    await tapDescribed('Clear Due Date', (current) => described(current, 'Due Date') === 'Not set', 'Due Date: Not set');
+    await clearDue();
     await save();
     await inbox();
     row = expectStored({ title: titleA, dueDate: null, contexts: [`@${context}`], rev: row.rev + 1 }, '(e) cleared due date stored as null');
 
 
     await openEditor(titleA);
-    const { value: dueB, label: dueBLabel } = await pickDueDay(16);
+    const { value: dueB, chip: dueBChip } = await pickDueDayAndClose(16);
     const titleB = `${titleA}8`;
     await appendTitle('8', titleB);
     await rotate(1);
     nodes = await waitFor('the draft after rotation', (current) => editorShows(current, titleB));
     check(pid() === processId, '(b) landscape: same process, draft title kept');
     await rotate(0);
-    nodes = await waitFor('the draft after rotating back', (current) => editorShows(current, titleB, { 'Due Date': dueBLabel }));
+    nodes = await waitFor('the draft after rotating back', (current) => editorShows(current, titleB, dueBChip));
     check(boots(processId) === 1, '(b) portrait: draft title and due date kept, one host boot');
     expectStored({ title: titleA, dueDate: null, rev: row.rev }, '(b) an unsaved draft wrote nothing');
 
@@ -290,7 +318,7 @@ try {
     sh(`run-as ${PKG} kill -9 ${processId}`);
     await waitFor('process death', () => pid() !== processId, 10_000);
     launch();
-    nodes = await waitFor('the restored editor', (current) => editorShows(current, titleB, { 'Due Date': dueBLabel }), 60_000);
+    nodes = await waitFor('the restored editor', (current) => editorShows(current, titleB, dueBChip), 60_000);
     processId = pid();
     check(boots(processId) === 1, '(c) editor draft restored after process death, one host boot');
     const booted = stored();
@@ -308,8 +336,8 @@ try {
     const hasError = (current) => current.some((node) => node.text?.includes('Injected commit failure'));
     const failedEditor = (current, label) => {
         check(field(current)?.text === titleD && field(current)?.enabled === 'false', `(d${label}) draft kept and locked`);
-        check(button(current, 'Save')?.enabled === 'true', `(d${label}) exact retry allowed`);
-        check(button(current, 'Close')?.enabled === 'false', `(d${label}) leaving the editor blocked`);
+        check(tagged(current, 'owed-retry')?.enabled === 'true', `(d${label}) exact retry allowed: the failure banner offers Try again`);
+        check(withDescription(current, 'Close')?.clickable === 'false', `(d${label}) leaving the editor blocked: Close does not respond`);
     };
     nodes = await waitFor('save failure', (current) => inEditor(current) && hasError(current));
     failedEditor(nodes, '');
@@ -336,7 +364,7 @@ try {
     check(pid() === processId && boots(processId) === 1, '(d) same process and host');
     expectStored({ title: titleB, rev: row.rev }, '(d) still nothing stored before the retry');
     setProp('fail_commit', '');
-    await save();
+    await tapExpecting(tagged(await screen(), 'owed-retry') ?? fail('no Try again in the failure banner'), saveTookEffect, 'the retry to start');
     nodes = await inbox();
     check(!hasError(nodes) && taskRows(nodes).some((node) => node.enabled === 'true'),
         '(d) retry cleared the failure: rows work again');
@@ -347,8 +375,7 @@ try {
     const titleI = `${titleD}6`;
     await appendTitle('6', titleI);
 
-    await hideKeyboard();
-    await tapDescribed('Clear Due Date', (current) => described(current, 'Due Date') === 'Not set', 'Due Date: Not set');
+    await clearDue();
     setProp('delay_after_ms', '20000');
     await save();
     await waitFor('the commit while its reply is held back', () => stored()?.title === titleI && stored()?.dueDate === null, 15_000);
@@ -387,6 +414,7 @@ try {
 
     await tapDescribed(`Change time Due Date`, (current) => button(current, 'OK') && !datePicker(current), 'the time picker');
     await tapExpecting(button(await screen(), 'OK'), (current) => ![undefined, dateOnlyLabel].includes(described(current, 'Due Date')), 'core\'s label with the time');
+    await closeSchedule();
     const dueH = phoneMidnight(16);
     await save();
     await inbox();
@@ -395,37 +423,42 @@ try {
 
 
     await openEditor(titleI);
-    await pickDueDay(17);
+    await pickDueDayAndClose(17);
     await save();
     await inbox();
     row = expectStored({ title: titleI, dueDate: phoneMidnight(17), rev: row.rev + 1 }, '(j) a day pick kept the due date\'s time');
 
 
     await openEditor(titleI);
-    nodes = await screen();
-    for (let step = 0; step < 4 && !tagged(nodes, 'contextual-help-scheduling')?.bounds?.match(/[1-9]/); step += 1) nodes = await device.swipe(nodes, 'down');
-    const helpButton = tagged(nodes, 'contextual-help-scheduling') ?? fail('no (?) on the Scheduling header');
-    const schedulingHeader = withDescription(nodes, 'Scheduling') ?? fail('no Scheduling header');
-    const [hl, ht, hr, hb] = box(helpButton);
-    const [sl, st, sr, sb] = box(schedulingHeader);
-    check((ht + hb) / 2 > st && (ht + hb) / 2 < sb && hl < (sl + sr) / 2,
-        `(l) the (?) sits in the Scheduling header after its title (help ${helpButton.bounds}, header ${schedulingHeader.bounds})`);
-    nodes = await tapExpecting(helpButton, (current) => Boolean(tagged(current, 'contextual-help-body-scheduling')), 'the Scheduling help text');
+    nodes = await openDueRow();
+    const helpInView = (current) => { const help = tagged(current, 'schedule-help'); return help && box(help)[3] <= 2200 && box(help)[1] > 0; };
+    for (let step = 0; step < 6 && !helpInView(nodes); step += 1) {
+        const next = await device.swipe(nodes, 'down');
+        if (device.signature(next) === device.signature(nodes)) break;
+        nodes = next;
+    }
+    const helpRow = tagged(nodes, 'schedule-help') ?? fail('no Scheduling help at the end of the scheduling sheet');
+    const helpLabel = helpRow.text || nodes.find((node) => node.text && (([l, t, r, b], [hl, ht, hr, hb]) => l >= hl && t >= ht && r <= hr && b <= hb)(box(node), box(helpRow)))?.text;
+    check(Boolean(helpLabel) && helpRow.clickable === 'true', `(l) the scheduling sheet ends with the Scheduling help "${helpLabel}" as a button`);
+    nodes = await tapExpecting(helpRow, (current) => Boolean(tagged(current, 'contextual-help-body-scheduling')), 'the Scheduling help text');
     const helpBody = tagged(nodes, 'contextual-help-body-scheduling');
-    const headerNow = withDescription(nodes, 'Scheduling');
-    check(helpButton['content-desc']?.startsWith('Help: ') && box(helpBody)[1] >= box(headerNow)[3] - 4 && box(helpBody)[1] <= box(headerNow)[3] + 40,
-        `(l) "${helpButton['content-desc']}" opened the help text right under the header (body ${helpBody.bounds}, header ${headerNow.bounds})`);
-    await tapExpecting(tagged(nodes, 'contextual-help-scheduling'), (current) => !tagged(current, 'contextual-help-body-scheduling'), 'the help text closed');
+    const helpNow = tagged(nodes, 'schedule-help');
+    check(box(helpBody)[1] >= box(helpNow)[3] - 4 && box(helpBody)[1] <= box(helpNow)[3] + 40,
+        `(l) the help opened right under its row (body ${helpBody.bounds}, row ${helpNow.bounds})`);
+    await tapExpecting(helpNow, (current) => !tagged(current, 'contextual-help-body-scheduling'), 'the help text closed');
     check(true, '(l) a second tap closed the help text');
 
 
+    nodes = await screen();
+    const doneInView = (current) => { const done = tagged(current, 'editor-sheet-done'); return Boolean(done) && box(done)[1] >= 120; };
+    for (let step = 0; step < 4 && !doneInView(nodes); step += 1) nodes = await device.swipe(nodes, 'up');
+    await closeSchedule();
     const onScreen = (current, label) => [withDescription(current, label)].find((node) => node && node.bounds !== '[0,0][0,0]'
         && (([, t, , b]) => b - t >= 80 && b <= 2150)(box(node)));
-    nodes = await screen();
-    for (let step = 0; step < 6 && !onScreen(nodes, 'Expand') && !onScreen(nodes, 'Details'); step += 1) nodes = await device.swipe(nodes, 'down');
-    if (!onScreen(nodes, 'Expand')) nodes = await tapExpecting(onScreen(nodes, 'Details') ?? fail('no Details section'), (current) => Boolean(withDescription(current, 'Expand')), 'the Details section open');
-    for (let step = 0; step < 4 && !onScreen(nodes, 'Expand'); step += 1) nodes = await device.swipe(nodes, 'down');
-    nodes = await tapExpecting(onScreen(nodes, 'Expand') ?? fail('no Expand on the Description field'),
+    nodes = await device.toTop();
+    nodes = await tapExpecting(tagged(nodes, 'task-description-preview') ?? fail('no description under the title'),
+        (current) => Boolean(onScreen(current, 'Expand')), 'the description open for writing with its Expand button');
+    nodes = await tapExpecting(onScreen(nodes, 'Expand'),
         (current) => Boolean(tagged(current, 'task-description-fullscreen')) && Boolean(tagged(current, 'markdown-toolbar')), 'the expanded editor with its toolbar');
     check(/mInputShown=true/.test(sh('dumpsys input_method')), '(k) the expanded editor opened with the keyboard up');
 
@@ -460,11 +493,12 @@ try {
 
     await openEditor(titleI);
     await chooseStatus('Reference');
-    nodes = await tapDescribed(`Destination: ${described(await screen(), 'Destination')}`, (current) => Boolean(button(current, 'Cancel')), 'the Destination picker');
+    const destinationChip = (current) => tagged(current, 'editor-row-destination');
+    nodes = await tapExpecting(destinationChip(await screen()) ?? fail('no Destination chip beside the Status chip'), (current) => Boolean(button(current, 'Cancel')), 'the Destination picker');
     const choice = nodes.find((node) => (node['resource-id'] ?? '').endsWith('destination-project'));
-    const projectTitle = choice ? nodes.find((node) => node.text && (() => { const [l, t, r, b] = node.bounds.match(/\d+/g).map(Number); const [cl, ct, cr, cb] = choice.bounds.match(/\d+/g).map(Number); return l >= cl && t >= ct && r <= cr && b <= cb; })())?.text : undefined;
+    const projectTitle = choice ? nodes.find((node) => node.text && (() => { const [l, t, r, b] = box(node); const [cl, ct, cr, cb] = box(choice); return l >= cl && t >= ct && r <= cr && b <= cb; })())?.text : undefined;
     if (choice) {
-        await tapExpecting(choice, (current) => described(current, 'Destination') === projectTitle, `Destination: ${projectTitle}`);
+        await tapExpecting(choice, (current) => destinationChip(current)?.['content-desc']?.endsWith(`, ${projectTitle}`), `Destination: ${projectTitle}`);
     } else {
         console.log('note - (f) the development data has no project to choose; the picker closes with Cancel');
         await tapExpecting(button(nodes, 'Cancel'), (current) => !button(current, 'Cancel'), 'the picker to close');

@@ -769,8 +769,8 @@ export function getTaskEditorDisplayValues(input: {
         dueDate: date('dueDate'),
         reviewAt: date('reviewAt'),
         recurrence: choice(recurrence),
-        priority: choice(draft.priority ? t(`priority.${draft.priority}`) : undefined),
-        energyLevel: choice(draft.energyLevel ? t(`energyLevel.${draft.energyLevel}`) : undefined),
+        priority: choice(draft.priority ? tFallback(t, `priority.${draft.priority}`, draft.priority) : undefined),
+        energyLevel: choice(draft.energyLevel ? tFallback(t, `energyLevel.${draft.energyLevel}`, draft.energyLevel) : undefined),
         timeEstimate: choice(draft.timeEstimate ? formatTimeEstimateLabel(draft.timeEstimate, { t }) : undefined),
         assignedTo: choice(draft.assignedTo.trim()),
     };
