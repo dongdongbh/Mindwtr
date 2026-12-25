@@ -1279,6 +1279,13 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    internal fun whenEdited(session: String, then: (TaskEditor) -> Unit) {
+        val current = editor?.takeIf { it.session == session } ?: return
+        if (failedAction != null) return
+        if (editsPending || current.waiting) main.postDelayed({ whenEdited(session, then) }, 100)
+        else if (current.checklistAdd.isBlank()) then(current)
+    }
+
     internal fun addAISteps(checklist: String, edit: JSONObject?) {
         val current = editor ?: return
         if (current.previewCompletionSeq != null) return
@@ -1471,10 +1478,21 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         runtime.taskView(JSONObject().put("id", taskId).put("offset", 0).put("limit", 1).toString()).getString("taskRevision")
 
     private fun renewSavedRevision(then: () -> Unit) {
-        val reading = tryPerform(finished = then) { runtime ->
-            runtime.savedRevision = runtime.savedRevision?.let { saved -> saved.copy(after = runCatching { taskRevision(runtime, saved.taskId) }.getOrDefault(saved.after)) }
+        val saved = host?.savedRevision
+        if (saved == null || failedAction != null) return then()
+        var read: Result<EditorModel>? = null
+        val reading = tryPerform(finished = {
+            editor?.takeIf { it.id == saved.taskId && !it.dirty && !editsPending }?.let { open -> read?.let { showReread(open, it) } }
+            then()
+        }) { runtime ->
+            read = runCatching { readEditor(runtime, saved.taskId) }.onSuccess { runtime.savedRevision = saved.copy(after = it.taskRevision) }
         }
         if (!reading) then()
+    }
+
+    private fun showReread(open: TaskEditor, read: Result<EditorModel>) {
+        read.onSuccess { if (it.taskRevision != open.model.taskRevision || it.readOnly != open.readOnly) renewEditor(open, it) }
+            .onFailure { if (taskIsGone(it)) closeEditor() }
     }
 
     private fun renewEditor(current: TaskEditor, fresh: EditorModel) {
@@ -1500,8 +1518,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         background(emptyList(), { runtime -> runCatching { readEditor(runtime, open.id) } }) { reply, mine ->
             val current = editor?.takeIf { it.session == open.session && !it.dirty && !editsPending } ?: return@background
             if (busy || mine <= commandAt || !editorClean) return@background rereadTaskBeside()
-            reply.onSuccess { if (it.taskRevision != current.model.taskRevision || it.readOnly != current.readOnly) renewEditor(current, it) }
-                .onFailure { if (it.message?.startsWith("TASK_NOT_FOUND") == true) closeEditor() }
+            showReread(current, reply)
         }
     }
 
@@ -3040,13 +3057,17 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
 
     internal fun tryPerform(action: FailedAction? = null, finished: (() -> Unit)? = null, work: (CoreHost) -> Unit): Boolean {
         val runtime = host
+        val waited = paneSettle.running
 
 
         if (failedAction == null) ProcessCoreHost.failure?.takeIf { it.action.kind == "journal" }?.let { owed ->
             failedAction = owed.action
             error = owed.error
         }
-        if (busy || runtime == null || (failedAction != null && failedAction != action)) return false
+        if (busy || runtime == null || (failedAction != null && failedAction != action)) {
+            if (waited) showToast(null, t("settings.feedback.actionFailed"))
+            return false
+        }
         val open = editor
         if (action != null && failedAction == null && open != null && (open.dirty || editsPending) && action.touches(open.id, open.text("projectId"))) {
             paneSettle.request(SettleGoal.Act, { finished?.invoke() }) { if (!tryPerform(action, finished, work)) finished?.invoke() }
@@ -3078,8 +3099,10 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (failed != null) {
                     ProcessCoreHost.recordFailure(ProcessCoreHost.PendingFailure(failed, message, menu.page, editor, paneSettle.chosen(editor?.session), screen, focus, projects, project, areaFilter))
                 }
+                val dropped = waited && failed == null
+                if (dropped) ui { showToast(null, if (taskIsGone(failure)) t("task.linkNotFound") else userMessage(failure)) }
                 if (stale) acknowledged(action!!)
-                else ui {
+                else if (!dropped) ui {
 
                     val owed = failedAction?.takeIf { action == null && it.kind != "storage" }
                     if (owed == null) {
