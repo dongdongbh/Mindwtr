@@ -675,6 +675,20 @@ describe('runSharedSyncCycle', () => {
             expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[1, 5], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
         });
 
+        it('brings the iCloud tasks back again when the database is replaced a second time before the next sync', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            for (const rev of [3, 2]) {
+                device.replaceDatabase(createData([stamped('a', rev), stamped('b', rev)]));
+
+                expect((await device.run()).success).toBe(true);
+
+                expect(device.cloud.fullReads).toBe(1);
+                expect(device.revisions(device.harness.remote)).toEqual({ a: 5, b: 6 });
+                expect(device.revisions(device.harness.persisted)).toEqual({ a: 5, b: 6 });
+            }
+        });
+
         const OLD_DELETE = '2026-06-20T00:00:00.000Z';
         const oldDeleted = (id: string) => stamped(id, 9, { updatedAt: OLD_DELETE, deletedAt: OLD_DELETE, purgedAt: OLD_DELETE });
 
