@@ -486,7 +486,7 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
             || getPersistenceStatus().generation !== reload.generation || useTaskStore.getState().editLockCount > 0
             || useTaskStore.getState().fetchData !== reload.fetch) return;
         const state = useTaskStore.getState();
-        if (!savedSettingsMatch(data.settings, state.settings)
+        if (!savedSettingsMatch(stripSensitiveSettings(data.settings), state.settings)
             || !taskEditValuesEqual([state._allTasks, state._allProjects, state._allSections, state._allAreas, state._allPeople],
                 [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? []])) return;
         const references = storeData();

@@ -211,7 +211,7 @@ import { normalizeTaskForLoad } from '../../../packages/core/src/task-status';
 import { normalizeProjectLifecycleFields } from '../../../packages/core/src/project-status';
 import { hasRawReadRow, rawReadRow } from '../../../packages/core/src/sqlite-raw-snapshot';
 import { taskEditValuesEqual } from '../../../packages/core/src/json-value-equality';
-import { ensureDeviceId, savedSettingsMatch } from '../../../packages/core/src/store-helpers';
+import { ensureDeviceId, savedSettingsMatch, stripSensitiveSettings } from '../../../packages/core/src/store-helpers';
 import { resolveDefaultNewTaskAreaId } from '../../../packages/core/src/area-utils';
 import { getTaskReminderDefault } from '../../../packages/core/src/task-reminder-policy';
 import { classifyAppleReminderForImport, normalizeAppleRemindersImportSettings } from '../../../packages/core/src/apple-reminders-import-model';
@@ -2625,7 +2625,7 @@ const preparePomodoroRequest = async (requestJSON: string, watchSourceJSON?: str
     assertCurrent();
     const rows = references.slice(0, -1);
     const canonical = [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? []];
-    if (!savedSettingsMatch(data.settings, state.settings) || !taskEditValuesEqual(rows, canonical)
+    if (!savedSettingsMatch(stripSensitiveSettings(data.settings), state.settings) || !taskEditValuesEqual(rows, canonical)
         && !taskEditValuesEqual(rows, [data.tasks.map((task) => normalizeTaskForLoad(task)),
             data.projects.map(normalizeProjectLifecycleFields), ...canonical.slice(2)])) throw stale();
     const session = await adapter.readPomodoroSession();
@@ -9188,7 +9188,7 @@ globalThis.MindwtrHost = {
                 current();
                 const saved = await adapter!.readRowBaseline();
                 current();
-                if (!saved || !savedSettingsMatch(saved.settings, settings))
+                if (!saved || !savedSettingsMatch(stripSensitiveSettings(saved.settings), settings))
                     throw new Error('STALE_REVISION: AI saved settings changed; reload before reading');
                 return saved.settings;
             };
@@ -9263,7 +9263,7 @@ globalThis.MindwtrHost = {
                 current();
                 const saved = await adapter!.readRowBaseline();
                 current();
-                if (!saved || !savedSettingsMatch(saved.settings, settings)) {
+                if (!saved || !savedSettingsMatch(stripSensitiveSettings(saved.settings), settings)) {
                     throw new Error('STALE_REVISION: AI saved settings changed; reload before reading');
                 }
                 return saved.settings;

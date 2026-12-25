@@ -871,6 +871,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         }
         func use(_ name: String) async {
             do { _ = try await host.readAISettingsProjection() } catch { XCTFail("AI settings \(name): \(error)") }
+            do { _ = try await host.readAIReadmittedSettingOptions(NativeAIReasoningEffortRequest.self) } catch { XCTFail("Reasoning effort \(name): \(error)") }
             let toggle = moment().merging(["action": "toggle", "autoStart": ["autoStartFocus": false, "autoStartBreaks": false]]) { $1 }
             do { _ = try await host.writePomodoroTransition(requestJSON: json(toggle)) } catch { XCTFail("Timer \(name): \(error)") }
         }
@@ -881,6 +882,13 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         await use("after a sync that uploaded")
         let second = try await command(host, "syncPull"); XCTAssertEqual(second["success"] as? Bool, true)
         await use("after a sync without changes")
+        let third = try await command(host, "syncStored"); XCTAssertEqual(third["success"] as? Bool, true)
+        let effort = try await host.readAIReadmittedSettingOptions(NativeAIReasoningEffortRequest.self)
+        XCTAssertNotEqual(effort.value.rawValue, "high")
+        _ = try await host.setAIReadmittedSetting(NativeAIReasoningEffortRequest(requestId: UUID().uuidString.lowercased(), value: .high, expected: effort.expected),
+            readmission: { true })
+        let saved = try await host.readAIReadmittedSettingOptions(NativeAIReasoningEffortRequest.self)
+        XCTAssertEqual(saved.value.rawValue, "high", "A setting chosen right after a sync is saved")
         await host.close()
     }
 

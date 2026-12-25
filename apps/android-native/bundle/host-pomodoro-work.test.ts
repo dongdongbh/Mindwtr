@@ -51,7 +51,7 @@ const fixture = (timer: NativePomodoroSessionRead = { raw: null, state: null }) 
         pomodoroAdapter: () => adapter, requireSaved: () => undefined, unwrap: (value: unknown) => value,
         contract: { getDataSettings: () => ({}) }, getPersistenceStatus: () => ({ generation: 0 }),
         pomodoroJSON: (json: string) => JSON.parse(json), isSandboxMode: () => false, isWorkspaceTransitionActive: () => false,
-        savedSettingsMatch, normalizeTaskForLoad: (value: unknown) => value,
+        savedSettingsMatch, stripSensitiveSettings: (value: unknown) => value, normalizeTaskForLoad: (value: unknown) => value,
         hasRawReadRow: () => true, rawReadRow: (_value: unknown, row: unknown) => ({ row }), taskToSqliteRow,
         TASK_SQLITE_COLUMNS, taskEditValuesEqual, drainNativePomodoroLegacyCredits, nativePomodoroOwedTaskIds,
         prepareNativePomodoroTransition: (input: Parameters<typeof prepareNativePomodoroTransition>[0]) =>
