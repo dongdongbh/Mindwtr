@@ -2693,6 +2693,7 @@ export const arOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "دمجت المزامنة التغييرات الخارجية.",
     "settings.externalSyncMergedConflicts": "دمجت المزامنة التغييرات الخارجية مع حل {{count}} تعارض.",
     "settings.externalSyncResolveFailed": "فشل حل تغيير المزامنة الخارجي.",
+    "settings.externalSyncKeepLocalRefused": "لم يتغير ملف المزامنة. لا يستطيع Mindwtr قراءة المهام على هذا الجهاز أو حفظها.",
     "settings.syncRetryQueued": "وصلت تغييرات محلية أثناء المزامنة. تمت جدولة إعادة المحاولة.",
     "settings.dropboxCleanupRetry": "تم حفظ إعداد Dropbox. ستُعاد محاولة تنظيف بيانات الاعتماد.",
     "settings.emailCaptureFailed": "التقاط البريد الإلكتروني",

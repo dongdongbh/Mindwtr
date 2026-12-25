@@ -2502,6 +2502,7 @@ export const zhHans: Record<string, string> = {
         'settings.externalSyncMerged': '已合并外部同步更改。',
         'settings.externalSyncMergedConflicts': '已合并外部同步更改，并解决了 {{count}} 处冲突。',
         'settings.externalSyncResolveFailed': '无法解决外部同步更改。',
+        'settings.externalSyncKeepLocalRefused': "同步文件未更改。Mindwtr 无法读取或保存这台设备上的任务。",
         'settings.syncRetryQueued': '同步期间收到本地更改，已排队重试。',
         'settings.dropboxCleanupRetry': 'Dropbox 设置已保存，凭据清理将稍后重试。',
         'settings.emailCaptureFailed': '邮件收集',

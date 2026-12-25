@@ -3338,6 +3338,7 @@ export const csOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Synchronizace sloučila externí změny.",
     "settings.externalSyncMergedConflicts": "Synchronizace sloučila externí změny a vyřešila konflikty ({{count}}).",
     "settings.externalSyncResolveFailed": "Externí změnu synchronizace se nepodařilo vyřešit.",
+    "settings.externalSyncKeepLocalRefused": "Soubor synchronizace se nezměnil. Mindwtr nemůže přečíst nebo uložit úkoly v tomto zařízení.",
     "settings.syncRetryQueued": "Během synchronizace přišly místní změny. Opakování je naplánováno.",
     "settings.dropboxCleanupRetry": "Nastavení Dropboxu bylo uloženo. Vymazání přihlašovacích údajů se zkusí znovu.",
     "settings.emailCaptureFailed": "Zachycení e-mailů",

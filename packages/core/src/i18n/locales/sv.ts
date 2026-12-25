@@ -1700,6 +1700,7 @@ export const svOverrides: Record<string, string> = {
         'settings.externalSyncMerged': 'Synkroniseringen slog samman externa ändringar.',
         'settings.externalSyncMergedConflicts': 'Synkroniseringen slog samman externa ändringar och löste {{count}} konflikt(er).',
         'settings.externalSyncResolveFailed': 'Det gick inte att lösa den externa synkändringen.',
+        'settings.externalSyncKeepLocalRefused': "Synkfilen ändrades inte. Mindwtr kan inte läsa eller spara uppgifterna på den här enheten.",
         'settings.syncRetryQueued': 'Lokala ändringar kom in under synkroniseringen. Nytt försök har köats.',
         'settings.dropboxCleanupRetry': 'Dropbox-inställningen sparades. Rensningen av inloggningsuppgifter försöker igen.',
         'settings.emailCaptureFailed': 'E-postinsamling',

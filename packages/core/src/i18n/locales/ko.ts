@@ -3430,6 +3430,7 @@ export const koOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "외부 변경 사항을 동기화하여 병합했습니다.",
     "settings.externalSyncMergedConflicts": "외부 변경 사항을 동기화하여 병합했으며, 충돌 {{count}}개를 해결했습니다.",
     "settings.externalSyncResolveFailed": "외부 동기화 변경을 처리하지 못했습니다.",
+    "settings.externalSyncKeepLocalRefused": "동기화 파일은 변경되지 않았습니다. Mindwtr가 이 기기의 할 일을 읽거나 저장할 수 없습니다.",
     "settings.syncRetryQueued": "동기화 중에 로컬 변경 사항이 생겼습니다. 다시 시도가 대기열에 추가되었습니다.",
     "settings.dropboxCleanupRetry": "Dropbox 설정이 저장되었습니다. 인증 정보 정리를 다시 시도합니다.",
     "settings.emailCaptureFailed": "이메일 수집",

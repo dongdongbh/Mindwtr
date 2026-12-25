@@ -2549,6 +2549,7 @@ export const deOverrides: Record<string, string> = {
         'settings.externalSyncMerged': 'Die Synchronisierung hat externe Änderungen zusammengeführt.',
         'settings.externalSyncMergedConflicts': 'Die Synchronisierung hat externe Änderungen mit {{count}} gelösten Konflikt(en) zusammengeführt.',
         'settings.externalSyncResolveFailed': 'Externe Sync-Änderung konnte nicht aufgelöst werden.',
+        'settings.externalSyncKeepLocalRefused': "Die Sync-Datei wurde nicht geändert. Mindwtr kann die Aufgaben auf diesem Gerät nicht lesen oder speichern.",
         'settings.externalSyncUsedExternal': 'Änderungen der externen Sync-Datei geladen.',
         'settings.featureTimeline': 'Zeitleisten-Ansicht',
         'settings.featureTimelineDesc': 'Zeigt eine schreibgeschützte Zeitleiste datierter Aufgaben in der Seitenleiste.',

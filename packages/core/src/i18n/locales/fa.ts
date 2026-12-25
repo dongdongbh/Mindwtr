@@ -1705,6 +1705,7 @@ export const faOverrides: Record<string, string> = {
         'settings.externalSyncMerged': 'تغییرات بیرونی همگام‌سازی ادغام شد.',
         'settings.externalSyncMergedConflicts': 'تغییرات بیرونی ادغام شد و {{count}} تعارض برطرف گردید.',
         'settings.externalSyncResolveFailed': 'برطرف‌کردن تغییر همگام‌سازی بیرونی ناموفق بود.',
+        'settings.externalSyncKeepLocalRefused': "فایل همگام‌سازی تغییر نکرد. Mindwtr نمی‌تواند کارهای این دستگاه را بخواند یا ذخیره کند.",
         'settings.syncRetryQueued': 'در حین همگام‌سازی تغییرات محلی رسید. تلاش دوباره در صف قرار گرفت.',
         'settings.dropboxCleanupRetry': 'تنظیمات Dropbox ذخیره شد. پاک‌سازی اعتبارنامه دوباره تلاش می‌شود.',
         'settings.emailCaptureFailed': 'دریافت ایمیل',

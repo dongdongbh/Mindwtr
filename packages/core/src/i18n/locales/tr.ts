@@ -2743,6 +2743,7 @@ export const trOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Eşitleme harici değişiklikleri birleştirdi.",
     "settings.externalSyncMergedConflicts": "Eşitleme harici değişiklikleri birleştirdi, {{count}} çakışma çözüldü.",
     "settings.externalSyncResolveFailed": "Harici eşitleme değişikliği çözümlenemedi.",
+    "settings.externalSyncKeepLocalRefused": "Eşitleme dosyası değiştirilmedi. Mindwtr bu cihazdaki görevleri okuyamıyor veya kaydedemiyor.",
     "settings.syncRetryQueued": "Eşitleme sırasında yerel değişiklikler geldi. Yeniden deneme sıraya alındı.",
     "settings.dropboxCleanupRetry": "Dropbox kurulumu kaydedildi. Kimlik bilgisi temizliği yeniden denenecek.",
     "settings.emailCaptureFailed": "E-posta yakalama",

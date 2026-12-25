@@ -2707,6 +2707,7 @@ export const hiOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "सिंक ने बाहरी बदलाव मर्ज किए।",
     "settings.externalSyncMergedConflicts": "सिंक ने बाहरी बदलाव मर्ज किए और {{count}} टकराव सुलझाए।",
     "settings.externalSyncResolveFailed": "बाहरी सिंक बदलाव हल नहीं हो सका।",
+    "settings.externalSyncKeepLocalRefused": "सिंक फ़ाइल नहीं बदली गई। Mindwtr इस डिवाइस के कार्य पढ़ या सहेज नहीं सकता।",
     "settings.syncRetryQueued": "सिंक के दौरान स्थानीय बदलाव आए। फिर से कोशिश कतार में रखी गई।",
     "settings.dropboxCleanupRetry": "Dropbox सेटअप सहेजा गया। क्रेडेंशियल की सफ़ाई फिर से आज़माई जाएगी।",
     "settings.emailCaptureFailed": "ईमेल कैप्चर",

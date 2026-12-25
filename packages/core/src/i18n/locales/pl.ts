@@ -2733,6 +2733,7 @@ export const plOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Synchronizacja scaliła zewnętrzne zmiany.",
     "settings.externalSyncMergedConflicts": "Synchronizacja scaliła zewnętrzne zmiany; rozwiązane konflikty: {{count}}.",
     "settings.externalSyncResolveFailed": "Nie udało się rozwiązać zewnętrznej zmiany synchronizacji.",
+    "settings.externalSyncKeepLocalRefused": "Plik synchronizacji nie został zmieniony. Mindwtr nie może odczytać lub zapisać zadań na tym urządzeniu.",
     "settings.syncRetryQueued": "Podczas synchronizacji pojawiły się lokalne zmiany. Zaplanowano ponowienie.",
     "settings.dropboxCleanupRetry": "Konfiguracja Dropbox została zapisana. Czyszczenie danych logowania zostanie ponowione.",
     "settings.emailCaptureFailed": "Przechwytywanie e-maili",

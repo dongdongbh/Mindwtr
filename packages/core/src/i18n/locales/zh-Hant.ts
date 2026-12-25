@@ -2502,6 +2502,7 @@ export const zhHant: Record<string, string> = {
         'settings.externalSyncMerged': '已合併外部同步變更。',
         'settings.externalSyncMergedConflicts': '已合併外部同步變更，並解決了 {{count}} 處衝突。',
         'settings.externalSyncResolveFailed': '無法解決外部同步變更。',
+        'settings.externalSyncKeepLocalRefused': "同步檔案未變更。Mindwtr 無法讀取或儲存這台裝置上的任務。",
         'settings.syncRetryQueued': '同步期間收到本機變更，已排隊重試。',
         'settings.dropboxCleanupRetry': 'Dropbox 設定已儲存，憑證清理將稍後重試。',
         'settings.emailCaptureFailed': '郵件收集',

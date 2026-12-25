@@ -1667,6 +1667,7 @@ export const esOverrides: Record<string, string> = {
 'settings.externalSyncMerged': "La sincronización combinó los cambios externos.",
 'settings.externalSyncMergedConflicts': "La sincronización combinó los cambios externos y resolvió {{count}} conflicto(s).",
 'settings.externalSyncResolveFailed': "No se pudo resolver el cambio de sincronización externo.",
+'settings.externalSyncKeepLocalRefused': "El archivo de sincronización no se modificó. Mindwtr no puede leer o guardar las tareas de este dispositivo.",
 'settings.syncRetryQueued': "Llegaron cambios locales durante la sincronización. Reintento en cola.",
 'settings.dropboxCleanupRetry': "La configuración de Dropbox se guardó. La limpieza de credenciales se reintentará.",
 'settings.emailCaptureFailed': "Captura por correo",

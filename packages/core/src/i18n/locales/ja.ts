@@ -1725,6 +1725,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.externalSyncMerged': '外部の変更を取り込みました。',
         'settings.externalSyncMergedConflicts': '外部の変更を取り込み、{{count}}件の競合を解決しました。',
         'settings.externalSyncResolveFailed': '外部の変更を解決できませんでした。',
+        'settings.externalSyncKeepLocalRefused': "同期ファイルは変更されていません。Mindwtr はこの端末のタスクを読み取りまたは保存できません。",
         'settings.syncRetryQueued': '同期中に新しい変更がありました。再試行を予約しました。',
         'settings.dropboxCleanupRetry': 'Dropbox の設定は保存されました。不要な認証情報の削除は再試行されます。',
         'settings.emailCaptureFailed': 'メールからの取り込み',

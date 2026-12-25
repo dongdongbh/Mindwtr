@@ -1726,6 +1726,7 @@ const labels = {
         'settings.externalSyncMerged': 'Sync merged external changes.',
         'settings.externalSyncMergedConflicts': 'Sync merged external changes with {{count}} conflict(s) resolved.',
         'settings.externalSyncResolveFailed': 'Failed to resolve external sync change.',
+        'settings.externalSyncKeepLocalRefused': "The sync file was not changed. Mindwtr cannot read or save the tasks on this device.",
         'settings.syncRetryQueued': 'Local changes arrived during sync. Retry queued.',
         'settings.dropboxCleanupRetry': 'Dropbox setup was saved. Credential cleanup will retry.',
         'settings.emailCaptureFailed': 'Email capture',

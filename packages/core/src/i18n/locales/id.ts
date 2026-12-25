@@ -1697,6 +1697,7 @@ export const idOverrides: Record<string, string> = {
     'settings.externalSyncMerged': 'Sinkronisasi menggabungkan perubahan eksternal.',
     'settings.externalSyncMergedConflicts': 'Sinkronisasi menggabungkan perubahan eksternal dengan {{count}} konflik diselesaikan.',
     'settings.externalSyncResolveFailed': 'Gagal menyelesaikan perubahan sinkronisasi eksternal.',
+    'settings.externalSyncKeepLocalRefused': "File sinkronisasi tidak diubah. Mindwtr tidak dapat membaca atau menyimpan tugas di perangkat ini.",
     'settings.syncRetryQueued': 'Perubahan lokal masuk selama sinkronisasi. Percobaan ulang dimasukkan ke antrean.',
     'settings.dropboxCleanupRetry': 'Penyiapan Dropbox disimpan. Pembersihan kredensial akan dicoba lagi.',
     'settings.emailCaptureFailed': 'Tangkapan email',

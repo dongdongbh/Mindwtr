@@ -2706,6 +2706,7 @@ export const ruOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Синхронизация объединила внешние изменения.",
     "settings.externalSyncMergedConflicts": "Синхронизация объединила внешние изменения; разрешено конфликтов: {{count}}.",
     "settings.externalSyncResolveFailed": "Не удалось разрешить внешнее изменение синхронизации.",
+    "settings.externalSyncKeepLocalRefused": "Файл синхронизации не изменён. Mindwtr не может прочитать или сохранить задачи на этом устройстве.",
     "settings.syncRetryQueued": "Во время синхронизации появились локальные изменения. Повтор поставлен в очередь.",
     "settings.dropboxCleanupRetry": "Настройка Dropbox сохранена. Очистка учётных данных будет повторена.",
     "settings.emailCaptureFailed": "Захват писем",

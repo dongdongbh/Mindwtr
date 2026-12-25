@@ -498,6 +498,7 @@ describe('sync-service test utils', () => {
                 events.push('resolution:read-local');
                 return currentData;
             }
+            if (command === 'is_database_damaged') return false;
             if (command === 'write_sync_file') {
                 expect(args?.leaseToken).toBe('lease-token');
                 events.push('resolution:write-sync-file');
@@ -3808,6 +3809,8 @@ describe('SyncService testability hooks', () => {
         const invoke = vi.fn(async (command: string, args?: Record<string, unknown>) => {
             if (command === 'get_sync_backend') return 'file';
             if (command === 'save_data') return undefined;
+            if (command === 'get_data') return { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+            if (command === 'is_database_damaged') return false;
             if (command === 'acquire_file_sync_lease') return 'lease-token';
             if (command === 'release_file_sync_lease') {
                 expect(args?.token).toBe('lease-token');
@@ -3851,6 +3854,61 @@ describe('SyncService testability hooks', () => {
         getMonotonicNowSpy.mockRestore();
     });
 
+
+    it.each([
+        { reason: 'save-failed', fails: 'flush' },
+        { reason: 'read-failed', fails: 'get_data' },
+        { reason: 'read-failed', fails: 'is_database_damaged' },
+        { reason: 'database-damaged', fails: 'none' },
+    ])('refuses Keep local and leaves the sync file alone when the saved tasks are not safe to use ($reason, $fails)', async ({ reason, fails }) => {
+        const commands: string[] = [];
+        const logInfo = vi.fn(async () => null);
+        const performSync = vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+        const answer = (command: string, reply: unknown) => {
+            if (command === fails) throw new Error('file is not a database');
+            return reply;
+        };
+        __syncServiceTestUtils.setDependenciesForTests({
+            flushPendingSave: vi.fn(async () => { answer('flush', undefined); }),
+            getExternalCalendars: vi.fn(async () => []),
+            getStoreState: () => ({
+                lastDataChangeAt: 1,
+                setError: vi.fn(),
+                settings: {},
+                _allTasks: [{ id: 'new-task', title: 'New', status: 'inbox', tags: [], contexts: [], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }],
+                _allProjects: [],
+                _allSections: [],
+                _allAreas: [],
+                _allPeople: [],
+            }) as any,
+            invoke: (async (command: string) => {
+                commands.push(command);
+                if (command === 'get_sync_backend') return 'file';
+                if (command === 'acquire_file_sync_lease') return 'lease-token';
+                if (command === 'get_data') return answer(command, { tasks: [], projects: [], sections: [], areas: [], settings: {} });
+                if (command === 'is_database_damaged') return answer(command, reason === 'database-damaged');
+                return undefined;
+            }) as unknown as <T>(command: string, args?: Record<string, unknown>) => Promise<T>,
+            isTauriRuntime: () => true,
+            logInfo,
+        });
+        setPendingExternalSyncChangeForTests();
+
+        const result = await SyncService.resolveExternalSyncChange('keep-local');
+
+        expect(commands).not.toContain('write_sync_file');
+        expect(performSync).not.toHaveBeenCalled();
+        expect(result).toEqual({
+            success: false,
+            error: 'The sync file was not changed. Mindwtr cannot read or save the tasks on this device.',
+        });
+        expect((SyncService as any).pendingExternalSyncChange).toMatchObject({ incomingHash: 'incoming-hash' });
+        expect(commands).toContain('release_file_sync_lease');
+        expect(logInfo).toHaveBeenCalledWith('Keep local refused', {
+            scope: 'sync',
+            extra: { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason },
+        });
+    });
 
     it('retries a transient Dropbox request failure before giving up', async () => {
         const operation = vi.fn()

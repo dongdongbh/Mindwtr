@@ -1738,6 +1738,7 @@ export const daOverrides: Record<string, string> = {
     'settings.externalSyncMergedConflicts':
         'Synkronisering flettede eksterne ændringer med {{count}} konflikt(er) løst.',
     'settings.externalSyncResolveFailed': 'Kunne ikke løse ekstern synkroniseringsændring.',
+    'settings.externalSyncKeepLocalRefused': "Synkroniseringsfilen blev ikke ændret. Mindwtr kan ikke læse eller gemme opgaverne på denne enhed.",
     'settings.syncRetryQueued': 'Lokale ændringer ankom under synkronisering. Prøv igen i kø.',
     'settings.dropboxCleanupRetry':
         'Dropbox opsætning blev gemt. Oprydning af legitimationsoplysninger vil prøve igen.',

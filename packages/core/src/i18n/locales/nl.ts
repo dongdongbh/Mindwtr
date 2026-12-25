@@ -2352,6 +2352,7 @@ export const nlOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Externe wijzigingen samengevoegd bij synchronisatie.",
     "settings.externalSyncMergedConflicts": "Externe wijzigingen samengevoegd bij synchronisatie; {{count}} conflict(en) opgelost.",
     "settings.externalSyncResolveFailed": "Externe synchronisatiewijziging oplossen mislukt.",
+    "settings.externalSyncKeepLocalRefused": "Het synchronisatiebestand is niet gewijzigd. Mindwtr kan de taken op dit apparaat niet lezen of opslaan.",
     "settings.syncRetryQueued": "Er kwamen lokale wijzigingen binnen tijdens de synchronisatie. Nieuwe poging ingepland.",
     "settings.dropboxCleanupRetry": "De Dropbox-instelling is opgeslagen. Het opruimen van inloggegevens wordt opnieuw geprobeerd.",
     "settings.emailCaptureFailed": "E-mailvastlegging",

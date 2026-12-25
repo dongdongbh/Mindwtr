@@ -559,7 +559,7 @@ const readSqliteDataVersionOrNull = async (): Promise<number | null> => {
     }
 };
 
-const readLocalDataForSync = async (): Promise<AppData> => {
+const readLocalDataForSync = async (options: { savedOnly?: boolean } = {}): Promise<AppData> => {
     const droppedReason = consumeDesktopIdleSnapshotDropReason();
     if (droppedReason) {
         logSyncInfo('Desktop sync idle snapshot checked', {
@@ -583,6 +583,7 @@ const readLocalDataForSync = async (): Promise<AppData> => {
             return mergeLocalSyncStatus(normalizeAppData(persisted));
         } catch (error) {
             recordDesktopIdleSnapshotRead(null, getDesktopIdleSnapshotEpoch());
+            if (options.savedOnly) throw error;
             logSyncWarning('Failed to read persisted local data for sync; using in-memory snapshot', error);
         }
     } else {
@@ -601,6 +602,24 @@ const readLocalDataForSync = async (): Promise<AppData> => {
         people: [...state._allPeople],
         settings: state.settings ?? {},
     });
+};
+
+const readSavedLocalDataForKeepLocal = async (): Promise<AppData> => {
+    let reason: 'save-failed' | 'read-failed' | 'database-damaged' = 'save-failed';
+    try {
+        await syncServiceDependencies.flushPendingSave();
+        reason = 'read-failed';
+        const saved = await readLocalDataForSync({ savedOnly: true });
+        if (!await invokeSyncNative<boolean>('is_database_damaged')) return saved;
+        reason = 'database-damaged';
+    } catch (error) {
+        logSyncWarning('Keep local could not save or read the local data', error);
+    }
+    logSyncInfo('Keep local refused', { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason });
+    throw new Error(resolveSyncText(
+        'settings.externalSyncKeepLocalRefused',
+        'The sync file was not changed. Mindwtr cannot read or save the tasks on this device.',
+    ));
 };
 
 
@@ -3090,8 +3109,7 @@ export class SyncService {
                 await runSyncDocumentExclusive(async () => {
                     const leaseToken = await acquireFileSyncLease();
                     try {
-                        await syncServiceDependencies.flushPendingSave();
-                        const localData = await injectExternalCalendars(await readLocalDataForSync());
+                        const localData = await injectExternalCalendars(await readSavedLocalDataForKeepLocal());
                         const sanitized = sanitizeAppDataForRemote(localData);
                         await SyncService.markSyncWrite(sanitized);
                         try {

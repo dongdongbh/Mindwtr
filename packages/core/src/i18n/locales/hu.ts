@@ -1675,6 +1675,7 @@ export const huOverrides: Record<string, string> = {
     'settings.externalSyncMerged': 'A szinkronizálás egyesítette a külső módosításokat.',
     'settings.externalSyncMergedConflicts': 'A szinkronizálás egyesítette a külső módosításokat, {{count}} ütközés feloldásával.',
     'settings.externalSyncResolveFailed': 'Nem sikerült feloldani a külső szinkronizálási módosítást.',
+    'settings.externalSyncKeepLocalRefused': "A szinkronizálási fájl nem változott. A Mindwtr nem tudja beolvasni vagy menteni az ezen az eszközön lévő feladatokat.",
     'settings.syncRetryQueued': 'Helyi módosítások érkeztek szinkronizálás közben. Az újrapróbálkozás sorba állítva.',
     'settings.dropboxCleanupRetry': 'A Dropbox beállítás mentve. A hitelesítő adatok tisztítása újra megpróbálásra kerül.',
     'settings.emailCaptureFailed': 'E-mail rögzítés',

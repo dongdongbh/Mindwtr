@@ -1690,6 +1690,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Синхронізувати об’єднані зовнішні зміни.",
     "settings.externalSyncMergedConflicts": "Синхронізувати об’єднані зовнішні зміни з вирішеними конфліктами ({{count}}).",
     "settings.externalSyncResolveFailed": "Не вдалося вирішити зміну зовнішньої синхронізації.",
+    "settings.externalSyncKeepLocalRefused": "Файл синхронізації не змінено. Mindwtr не може прочитати або зберегти завдання на цьому пристрої.",
     "settings.syncRetryQueued": "Локальні зміни надійшли під час синхронізації. Повторна спроба в черзі.",
     "settings.dropboxCleanupRetry": "Налаштування Dropbox збережено. Повторна спроба очищення облікових даних.",
     "settings.emailCaptureFailed": "Запис із електронної пошти",

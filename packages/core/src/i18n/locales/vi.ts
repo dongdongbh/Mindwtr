@@ -3403,6 +3403,7 @@ export const viOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "Đồng bộ đã hợp nhất các thay đổi bên ngoài.",
     "settings.externalSyncMergedConflicts": "Đồng bộ đã hợp nhất các thay đổi bên ngoài và giải quyết {{count}} xung đột.",
     "settings.externalSyncResolveFailed": "Không thể giải quyết thay đổi đồng bộ bên ngoài.",
+    "settings.externalSyncKeepLocalRefused": "Tệp đồng bộ không bị thay đổi. Mindwtr không thể đọc hoặc lưu các nhiệm vụ trên thiết bị này.",
     "settings.syncRetryQueued": "Các thay đổi cục bộ đã đến trong khi đồng bộ. Đã xếp hàng thử lại.",
     "settings.dropboxCleanupRetry": "Đã lưu thiết lập Dropbox. Việc dọn dẹp thông tin đăng nhập sẽ được thử lại.",
     "settings.emailCaptureFailed": "Ghi lại từ email",

@@ -2792,6 +2792,7 @@ export const ptOverrides: Record<string, string> = {
     "settings.externalSyncMerged": "A sincronização mesclou as alterações externas.",
     "settings.externalSyncMergedConflicts": "A sincronização mesclou as alterações externas e resolveu {{count}} conflito(s).",
     "settings.externalSyncResolveFailed": "Não foi possível resolver a alteração de sincronização externa.",
+    "settings.externalSyncKeepLocalRefused": "O arquivo de sincronização não foi alterado. O Mindwtr não consegue ler ou salvar as tarefas neste dispositivo.",
     "settings.syncRetryQueued": "Chegaram alterações locais durante a sincronização. Nova tentativa na fila.",
     "settings.dropboxCleanupRetry": "A configuração do Dropbox foi salva. A limpeza das credenciais será tentada novamente.",
     "settings.emailCaptureFailed": "Captura de e-mail",
