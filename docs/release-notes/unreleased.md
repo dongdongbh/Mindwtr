@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- Desktop and iOS: a time typed with a dot, such as `14.30`, is now accepted like `14:30`. Before, a time field on desktop went back to the old time without a message. (#1717)
 - Desktop, iOS and Android: links to an email in Apple Mail (`message://`) and to an item in DEVONthink (`x-devonthink-item://`) now open from task descriptions and project notes. Write them as `[name](link)`. If no app on the device can open the link, Mindwtr says so and offers to copy it. (#1716)
 - iOS: a reminder for a date without a time, a review time, or a default schedule time now follows the local time of your iPhone when the time zone changes, also while Mindwtr is closed. Before, it came at the old local time until you opened the app. An early reminder that came after such a change also stays in Notification Center when you open the app. A time you picked in the editor and a snoozed reminder still come at the same moment.
 - iOS: the Board opens much faster in a large library, also after an edit or a sync. Mindwtr now prepares the safe card order only for the column in which you move a card.

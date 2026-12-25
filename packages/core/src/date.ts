@@ -428,8 +428,8 @@ export function normalizeClockTimeInput(value?: string | null): string | null {
     let hours: number;
     let minutes: number;
 
-    if (/^\d{1,2}:\d{2}$/.test(compact)) {
-        const [h, m] = compact.split(':');
+    if (/^\d{1,2}[:.]\d{2}$/.test(compact)) {
+        const [h, m] = compact.split(/[:.]/);
         hours = Number(h);
         minutes = Number(m);
     } else if (/^\d{3,4}$/.test(compact)) {

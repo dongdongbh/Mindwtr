@@ -70,7 +70,7 @@ export function parseClockTimeDraft(
 
 
     if (!match) {
-        if (!/^\d{2}:\d{2}$/.test(trimmed)) return null;
+        if (!/^\d{2}[:.]\d{2}$/.test(trimmed)) return null;
         return normalizeClockTimeInput(trimmed);
     }
     const hour = Number(match[1]);
