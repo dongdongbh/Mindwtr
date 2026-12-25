@@ -1180,11 +1180,11 @@ struct SettingsScreen: View {
                 Text(status).rnFont(14).foregroundStyle(palette.secondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("sync-status")
             }
-            if model.settingsSyncNeedsReload {
+            if model.settingsSyncNeedsReload && !model.settingsSyncReopenOwed {
                 Text(model.label("settings.syncReloadHint")).rnFont(14)
                     .foregroundStyle(palette.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if model.settingsSyncDraftDirty || model.settingsSyncNeedsReload {
+            if model.settingsSyncDraftDirty || (model.settingsSyncNeedsReload && !model.settingsSyncReopenOwed) {
                 Button {
                     syncField = nil
                     if model.settingsSyncDraftDirty { syncBackendPending = nil; syncReloadConfirmPresented = true }
@@ -1195,7 +1195,7 @@ struct SettingsScreen: View {
                 }.disabled(!model.settingsSyncCanClose)
                     .accessibilityIdentifier("sync-reload")
             }
-            if model.busy || model.settingsSyncChecking {
+            if model.busy || model.settingsSyncChecking || model.settingsSyncReopenOwed {
                 ProgressView().frame(maxWidth: .infinity).padding(8)
                     .accessibilityIdentifier(model.settingsSyncEncryptionTypedHeld ? "sync-encryption-typed-held" : "sync-progress")
             }

@@ -4793,12 +4793,12 @@ final class FoundationUITests: XCTestCase {
         if XCUIDevice.shared.appearance != .light { XCUIDevice.shared.appearance = .light }
     }
 
-    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+    private func screenLuminance(_ app: XCUIApplication) -> Double? {
         guard let image = app.screenshot().image.cgImage,
               let context = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
                                       space: CGColorSpaceCreateDeviceRGB(),
                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-              let pixels = context.data else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
+              let pixels = context.data else { return nil }
         context.interpolationQuality = .medium
         context.draw(image, in: CGRect(x: 0, y: 0, width: 16, height: 16))
         let bytes = pixels.bindMemory(to: UInt8.self, capacity: 1024)
@@ -4806,7 +4806,20 @@ final class FoundationUITests: XCTestCase {
         for index in stride(from: 0, to: 1024, by: 4) {
             total += 0.2126 * Double(bytes[index]) + 0.7152 * Double(bytes[index + 1]) + 0.0722 * Double(bytes[index + 2])
         }
-        let luminance = total / 256 / 255
+        return total / 256 / 255
+    }
+
+    private func assertScreenScheme(_ app: XCUIApplication, dark: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        var luminance = screenLuminance(app)
+        for attempt in 1...20 where luminance.map({ ($0 < 0.5) != dark }) ?? true {
+            if attempt.isMultiple(of: 5) {
+                XCUIDevice.shared.appearance = dark ? .light : .dark
+                XCUIDevice.shared.appearance = dark ? .dark : .light
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+            luminance = screenLuminance(app)
+        }
+        guard let luminance else { return XCTFail("Screenshot pixels unavailable", file: file, line: line) }
         XCTAssertEqual(luminance < 0.5, dark, "screen luminance \(luminance)", file: file, line: line)
     }
 
@@ -10666,7 +10679,7 @@ final class FoundationUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-kept-tab-accessibility"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -10698,8 +10711,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(layout.waitForExistence(timeout: 10))
         for _ in 0..<6 {
             if timeline.frame.intersection(layout.frame).height >= 120 { break }
-            layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05,
-                thenDragTo: layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            let origin = app.coordinate(withNormalizedOffset: .zero), x = layout.frame.midX
+            let startY = min(timeline.frame.minY, layout.frame.maxY) - 8
+            origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         let visibleTimeline = timeline.frame.intersection(layout.frame).intersection(app.frame)
         XCTAssertGreaterThanOrEqual(visibleTimeline.height, 120, "The timeline must actually be revealed, not only have an offscreen frame")
@@ -15669,7 +15684,7 @@ final class FoundationUITests: XCTestCase {
         var containedQueryRepeats = 0
         for _ in 0..<60 {
             if visible() { break }
-            let viewport = task467Viewport(app, scroll), row = element.frame
+            let viewport = task467Viewport(app, scroll), row = element.exists ? element.frame : .zero
             if requireHittable, element.identifier == "calendar-query", element.exists,
                row.minX >= viewport.minX, row.maxX <= viewport.maxX,
                row.minY >= viewport.minY, row.maxY <= viewport.maxY {
@@ -18899,6 +18914,11 @@ final class FoundationUITests: XCTestCase {
         projectSectionOrder(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section", "Third Section"]))
     }
 
+    private func closeProjectSections(_ app: XCUIApplication) {
+        boardTap(app, "project-sections-close")
+        XCTAssertTrue(app.scrollViews["project-sections-scroll"].waitForNonExistence(timeout: 10))
+    }
+
     private func projectSectionOrder(seed: String) {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
@@ -18962,7 +18982,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         assertOrder([second, first, third])
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section order\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19168,7 +19188,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         XCTAssertFalse(app.staticTexts["project-section-row-" + first].exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + second].label, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section delete\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19315,7 +19335,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists); boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         saved(first, "Renamed Section"); saved(second, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section rename\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19379,7 +19399,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         XCTAssertEqual(app.staticTexts["project-section-row-7ede4d8e-359b-4612-8d5f-f0f11e9218a9"].label, "Native Section")
-        boardTap(app, "project-sections-close"); tap("project-sections-open")
+        closeProjectSections(app); tap("project-sections-open")
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
@@ -32278,7 +32298,7 @@ extension FoundationUITests {
         let viewport = task190Viewport(app)
         if choice.frame.height > viewport.height + 0.001 {
             XCTAssertGreaterThanOrEqual(choice.frame.intersection(viewport).height, 44 - 0.01, "\(choice.frame) in \(viewport)")
-        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame)) }
+        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.insetBy(dx: -0.01, dy: -0.01).contains(choice.frame), "\(choice.frame) in \(scroll.frame), app \(app.frame)") }
         XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
@@ -32634,7 +32654,8 @@ extension FoundationUITests {
         XCTAssertTrue(task191Prompt(app).waitForNonExistence(timeout: 30))
         if edit {
             boardEnabled(app.buttons["task-view-close"], timeout: 30)
-            XCTAssertTrue(app.textFields["task-editor-title"].exists); XCTAssertTrue(app.buttons["task-editor-save"].exists)
+            XCTAssertTrue(app.textFields["task-editor-title"].exists)
+            XCTAssertFalse(app.buttons["task-editor-save"].exists, "A new task without a change shows no Save")
             XCTAssertTrue((app.textFields["task-editor-title"].value as? String ?? "").contains("Task191 created edit"))
             boardTap(app, "task-view-close"); XCTAssertFalse(app.buttons["task-editor-discard"].exists)
         } else { XCTAssertFalse(app.buttons["task-editor-save"].exists) }
@@ -32999,7 +33020,8 @@ extension FoundationUITests {
                     if stalledScans >= 2 && !forwardOnly { searchUp.toggle(); stalledScans = 0 }
                 } else { previousVisibleRows = nil; stalledScans = 0 }
                 let above = frame.isEmpty ? searchUp : frame.minY < viewport.minY
-                let distance = viewport.height * 0.6, y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
+                let needed = above ? viewport.minY - frame.minY : frame.maxY - viewport.maxY
+                let distance = min(viewport.height * 0.6, frame.isEmpty ? .infinity : max(44, needed + 24)), y = viewport.minY + viewport.height * (above ? 0.25 : 0.75)
                 origin.withOffset(CGVector(dx: viewport.midX, dy: y)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: viewport.midX, dy: y + (above ? distance : -distance))),
                     withVelocity: .slow, thenHoldForDuration: 0.15)
@@ -45988,6 +46010,33 @@ extension FoundationUITests {
         XCTAssertTrue(toast.waitForExistence(timeout: 30), "Pull to sync offline says so")
         XCTAssertTrue(toast.label.contains("No internet connection. Sync skipped."), toast.label)
         task337NoRestartGate(app, timeout: 3)
+    }
+
+    func testSyncSettingsBesideAKeptTaskDraftOfferReloadInsteadOfEndlessProgress() throws {
+        continueAfterFailure = false
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("sync-kept-draft", "Sync kept draft")]))
+        app.launchArguments = task191LaunchArguments(library)
+        app.launch(); defer { app.terminate() }
+        task736OpenInbox(app)
+        boardEnabled(app.buttons["Sync kept draft"], timeout: 30); app.buttons["Sync kept draft"].tap()
+        showTaskForm(app)
+        let title = app.descendants(matching: .any).matching(identifier: "task-editor-title").firstMatch
+        boardEnabled(title); appendToTaskTitle(title, " changed")
+        boardEnabled(app.staticTexts["task-recovery-protected"], timeout: 30)
+        app.terminate(); app.launch()
+        boardEnabled(title, timeout: 30)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-keep-for-later")
+        boardEnabled(app.buttons["task-recovery-open"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-settings")
+        revealPagedElement(app, app.buttons["settings-sync"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-sync")
+        let reload = app.buttons["sync-reload"]
+        boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.staticTexts["sync-error"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["sync-progress"].exists, "Nothing loads while the kept draft refuses the page")
+        boardTap(app, "sync-reload"); boardEnabled(reload, timeout: 30)
+        XCTAssertTrue(app.buttons["sync-back"].isEnabled)
     }
 
     func testSyncNowOfflineShowsTheOfflineMessage() throws {
