@@ -2,7 +2,7 @@
 
 Changes collected since the latest stable release.
 
-- macOS: with iCloud sync, your tasks come back after the database on this Mac was moved, lost or replaced by an older copy. Mindwtr now reads all of iCloud again when this Mac holds fewer or older items than after its last sync.
+- macOS, iPhone and iPad: with iCloud sync, your tasks come back after the database on this device was moved, lost or replaced by an older copy. Mindwtr now reads all of iCloud again when this device holds fewer or older items than after its last sync.
 - All apps: an automatic sync no longer empties or undoes your tasks on WebDAV or Dropbox after the database on this device was moved, lost or replaced by an older copy. Mindwtr now reads the server first, keeps the newer tasks there and brings them back to this device.
 - iOS: a reminder for a date without a time, a review time, or a default schedule time now follows the local time of your iPhone when the time zone changes, also while Mindwtr is closed. Before, it came at the old local time until you opened the app. An early reminder that came after such a change also stays in Notification Center when you open the app. A time you picked in the editor and a snoozed reminder still come at the same moment.
 - iOS: the Board opens much faster in a large library, also after an edit or a sync. Mindwtr now prepares the safe card order only for the column in which you move a card.

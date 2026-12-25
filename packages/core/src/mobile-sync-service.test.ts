@@ -1538,6 +1538,30 @@ describe('mobile sync service behind fake ports', () => {
       expect(events.indexOf('commit')).toBeGreaterThan(events.indexOf('save'));
     });
 
+    it('forgets the iCloud read position before the read when the library here became smaller', async () => {
+      const { fake } = withCloudKit();
+      const position = '@mindwtr_cloudkit_read_position_v1';
+      const positionsAtRead: Array<string | undefined> = [];
+      fake.host.cloudKit!.read = async () => {
+        positionsAtRead.push(fake.values.get(position));
+        return null;
+      };
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      const known = (count: number) => JSON.stringify({ sizes: [[count, count], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
+      const syncWithKnown = async (count: number) => {
+        positionsAtRead.length = 0;
+        fake.values.set(position, 'position');
+        fake.values.set('@mindwtr_cloudkit_library_size_v1', known(count));
+        await expect(createMobileSyncService(fake.host).performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      };
+
+      await syncWithKnown(0);
+      expect(positionsAtRead[0]).toBe('position');
+      await syncWithKnown(50);
+      expect(positionsAtRead[0]).toBeUndefined();
+      expect(JSON.parse(fake.values.get('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBeLessThan(50);
+    });
+
     it('never commits a probe that fails after its read', async () => {
       const { fake, events } = withCloudKit(true);
       const service = createMobileSyncService(fake.host);

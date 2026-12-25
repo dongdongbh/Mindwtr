@@ -27,6 +27,8 @@ import { probeWebdavSyncCompatibility, webdavGetSyncDocument, webdavHeadFile, we
 import { deleteDropboxFileVersioned, downloadDropboxAppData, DropboxFileNotFoundError, getDropboxAppDataMetadata, getDropboxFileMetadata, isDropboxUnauthorizedError, uploadDropboxAppData } from './dropbox';
 import { hasPendingSyncSideEffects, injectExternalCalendars as injectExternalCalendarsForSync, normalizeCloudUrl, normalizeWebdavUrl, persistExternalCalendars as persistExternalCalendarsForSync } from './sync-helpers';
 import { forgetCheckedSyncLibrary } from './sync-checked-library';
+import { CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY } from './cloudkit-library-size';
+import { CLOUDKIT_READ_POSITION_STORAGE_KEY } from './cloudkit-write-baseline';
 import { buildFastSyncScope, parseFastSyncState, serializeFastSyncState, type FastSyncState } from './sync-fast-sync';
 import { CLOUD_PROVIDER_DROPBOX, CLOUD_PROVIDER_SELF_HOSTED, applySyncedDataToStore, captureInMemoryAppDataSnapshot, createAbortableFetch, getInMemoryAppDataSnapshot, loadLeavesStorePass, prepareSyncedDataPublishPass, normalizeCloudProvider as normalizeCoreCloudProvider, type CloudProvider } from './sync-client-helpers';
 import { buildSyncPayloadSurfaceTraceExtra, buildSyncPayloadTraceExtra, isSyncPayloadTraceEnabled, SYNC_TRACE_EVENT_MESSAGES } from './sync-payload-trace';
@@ -1451,6 +1453,17 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
         writeFastSyncState: (state) => writeFastSyncState(state),
         readUnreachableAttachments: () => host.storage.getItem(UNREACHABLE_ATTACHMENTS_KEY),
         writeUnreachableAttachments: (raw) => host.storage.setItem(UNREACHABLE_ATTACHMENTS_KEY, raw),
+        cloudKitLibrarySize: {
+          load: () => host.storage.getItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY).catch(() => null),
+          save: async (size) => {
+            try {
+              await host.storage.setItem(CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY, size);
+            } catch (error) {
+              logSyncWarning('Failed to save the iCloud library size', error);
+            }
+          },
+          forgetReadPosition: () => host.storage.removeItem(CLOUDKIT_READ_POSITION_STORAGE_KEY),
+        },
         injectExternalCalendars: (data) => injectExternalCalendars(data),
         persistExternalCalendars: (data) => persistExternalCalendars(data),
       };
