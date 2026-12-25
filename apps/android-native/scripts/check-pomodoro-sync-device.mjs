@@ -76,6 +76,14 @@ const syncCommand = async (tag, operation) => {
     const saved = () => linesAfter(logs().replace(/\\/g, ''), since).some((line) => line.includes(`"operation":"${operation}"`) && line.includes('"outcome":"saved"'));
     await tapTag(tag, saved, operation, 240_000);
 };
+const openSpeechCard = async () => {
+    await openSettings(en['settings.advanced'], (current) => Boolean(tagged(current, 'settings-advanced')), 'Settings › Advanced');
+    const nodes = await tapExpecting(await device.revealNode((current) => withPrefix(current, `${en['settings.ai']}. `), 'the AI row'),
+        (current) => Boolean(tagged(current, 'settings-ai')), 'Settings › AI', 30_000);
+    if (!tagged(nodes, 'ai-speech-enabled')) await tapTag('ai-speech-card', (current) => Boolean(tagged(current, 'ai-speech-enabled')), 'the Speech card');
+    await device.revealNode((current) => tagged(current, 'ai-speech-enabled'), 'the speech switch');
+    return screen();
+};
 const openSync = () => openSettings(en['settings.sync'], (current) => Boolean(tagged(current, 'settings-sync')), 'Settings › Sync');
 
 const primary = (nodes) => tagged(nodes, 'pomodoro-primary')?.['content-desc'];
@@ -140,6 +148,23 @@ try {
         await syncCommand('sync-now', 'syncNow');
         await pressEveryButton(round);
     }
+
+    await openSync();
+    await syncCommand('sync-now', 'syncNow');
+    const speech = await openSpeechCard();
+    const speechLabel = en['settings.speechEnable'];
+    check(!switchOn(speech, speechLabel), 'speech to text starts off');
+    const since = logStamp(logs());
+    await tap(tagged(speech, 'ai-speech-enabled'));
+    await sleep(1_000);
+    const agree = tagged(await screen(), 'ai-consent-agree');
+    if (agree) await tapExpecting(agree, (current) => !tagged(current, 'ai-consent-agree'), 'the consent question answered');
+    await waitFor('speech to text on', (current) => switchOn(current, speechLabel), 20_000);
+    await device.stopApp();
+    device.launch(ACTIVITY);
+    await waitFor('the tabs after a restart', (current) => Boolean(tab(current, en['tab.menu'])), 60_000);
+    check(switchOn(await openSpeechCard(), speechLabel) && !linesAfter(logs(), since).some((line) => line.includes('STALE_REVISION')),
+        'after a sync, speech to text turns on, and it is still on after a restart');
     console.log('Pomodoro after sync device check passed');
 } catch (error) {
     evidenced(error);

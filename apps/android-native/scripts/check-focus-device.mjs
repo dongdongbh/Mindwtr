@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { besideRow, bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, Stopped, tagged, tab, tabSelected, taskRow, taskRows, withDescription, chipOn, inboxCount } from './device.mjs';
+import { besideRow, bootFailure, box, button, check, connect, described, draftText, evidenced, fail, field, inEditor, inList, Stopped, tagged, tab, tabSelected, taskRow, taskRows, withDescription, inboxCount } from './device.mjs';
 
 const { en } = await import(resolve(import.meta.dirname, '../../../packages/core/src/i18n/locales/en.ts'));
 const NEXT_ACTIONS = en['focus.nextActions'];
@@ -137,11 +137,7 @@ const tapDescribed = async (description, expected, what = description) => {
     return tapExpecting(shown(nodes) ?? fail(`no control announced "${description}" on screen`), expected, what);
 };
 
-const chooseStatus = async (value) => {
-    await tapDescribed(`Status: ${value}`, (nodes) => chipOn(nodes, `Status: ${value}`)
-
-        || (value === 'Reference' && !nodes.some((node) => (node['content-desc'] ?? '').startsWith('Status: '))), `Status ${value} selected`);
-};
+const chooseStatus = (value) => device.chooseStatus(value);
 
 const saveTookEffect = (nodes) => !button(nodes, 'Save') || button(nodes, 'Save')?.enabled === 'false' || hasError(nodes);
 const tapSave = async () => tapExpecting(button(await screen(), 'Save') ?? fail('no Save on screen'), saveTookEffect, 'the save to start');
@@ -317,6 +313,7 @@ try {
     await openFromFocus(first);
     const today = sh('date +%Y-%m-%d');
     const day = Number(sh('date +%d'));
+    await device.openScheduleRow('dueDate', (current) => described(current, 'Due Date') !== undefined);
     await tapDescribed('Due Date: Not set', (current) => Boolean(button(current, 'OK')), 'the date picker');
     const label = (node) => `${node.text ?? ''} ${node['content-desc'] ?? ''}`;
 
@@ -326,6 +323,7 @@ try {
     await tapExpecting(todayCell(nodes), (current) => button(current, 'OK')?.enabled === 'true', 'OK enabled', 10_000);
 
     await tapExpecting(button(await screen(), 'OK'), (current) => ![undefined, 'Not set'].includes(described(current, 'Due Date')), 'core\'s due date label');
+    await device.closeSchedule();
     const beforeDue = stored(first);
     await tapSave();
     await focusList('Focus after Save');

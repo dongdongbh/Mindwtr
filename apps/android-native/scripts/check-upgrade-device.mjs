@@ -9,6 +9,7 @@ import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
 import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections, corePublication, count, firstDifference, isRnPayloadPrefsWrite, publicationContext, widgetPrefs } from './widget-payload.mjs';
+import { sameUpgradedSettings, undoPlannedLoadMigrations } from './upgrade-settings.mjs';
 
 const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
 const RN_SOURCES = ['1.3.2', '1.3.9'];
@@ -293,7 +294,7 @@ const sameCell = (table, name, before, after) => {
         const parse = (literal) => JSON.parse(literal.slice(1, -1).replaceAll("''", "'"));
         const [a, b] = [parse(before), parse(after)];
         for (const doc of [a, b]) if (Array.isArray(doc.savedFilters) && doc.savedFilters.length === 0) delete doc.savedFilters;
-        return isDeepStrictEqual(a, b);
+        return sameUpgradedSettings(a, b);
     } catch {
         return false;
     }
@@ -1631,7 +1632,8 @@ const scenarioRichLibrary = async () => {
                 (table, name, before, after) => before === after || sameJson(table, name, before, after));
             check(changes.length === 0, `(16 ${label}) all ${rowCount(pre.rows) - 1} pre-upgrade rows of every core table but settings keep every pre-upgrade value `
                 + `(a JSON cell may only change its key order)${shortList(changes)}`);
-            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(now)])].filter((key) => !isDeepStrictEqual(preSettings[key], now[key]));
+            const kept = undoPlannedLoadMigrations(preSettings, now);
+            const settingsChanged = [...new Set([...Object.keys(preSettings), ...Object.keys(kept)])].filter((key) => !isDeepStrictEqual(preSettings[key], kept[key]));
             check(settingsChanged.every((key) => SYNC_STATUS_KEY.test(key)), `(16 ${label}) the settings row keeps every setting; only sync status changed${shortList(settingsChanged)}`);
             check(isDeepStrictEqual(pendingWrite(now), pendingWrite(preSettings)) && now.diagnostics?.loggingEnabled === true && now.syncPreferences?.savedFilters === true,
                 `(16 ${label}) the pending sync write, the diagnostics switch and the saved-filter sync choice are kept`);
