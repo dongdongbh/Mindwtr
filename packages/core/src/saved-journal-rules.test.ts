@@ -15,6 +15,7 @@ type LayoutEdit = { type: 'taskEditorOrder' | 'taskEditorFieldSection'; field: T
 
 const journals = fixtures.journals as unknown as Journal[];
 const layoutJournals = journals.filter(({ steps }) => steps[0].validate === 'validatePreparedGtdWorkflow');
+const monthJournals = journals.filter(({ library }) => JSON.stringify(library).includes('BYMONTH='));
 const AFTER_THE_UPDATE = '2026-12-07T21:30:00.000Z';
 const TASK_COLUMNS = 'id, status, dueDate, isFocusedToday, focusOrder, viewSectionIds, recurrence, deletedAt';
 const copy = <T,>(entry: T): T => JSON.parse(JSON.stringify(entry)) as T;
@@ -54,6 +55,18 @@ describe('a save journal that v1.4.0 planned with a rule that has changed', () =
             await flushPendingSave();
             expect(await savedTasks(sqlite)).toEqual(journal.after.tasks);
             expect(acceptedLines(info.mock.calls)).toBeGreaterThan(0);
+        } finally { await sqlite.close(); }
+    });
+
+    it.each(monthJournals)('is still refused when its repeat plan differs in more than the months: $name', async (journal) => {
+        const sqlite = await openLibrary(journal);
+        try {
+            const [step] = journal.steps;
+            for (const otherRule of ['FREQ=YEARLY;', 'BYMONTH=5;FREQ=']) {
+                const changed = JSON.stringify(envelopeOf(step)).replaceAll('"rruleText":"FREQ=', `"rruleText":"${otherRule}`);
+                expect(changed).not.toBe(JSON.stringify(envelopeOf(step)));
+                expect(await call(sqlite, step.validate, JSON.parse(changed))).toMatchObject({ ok: false });
+            }
         } finally { await sqlite.close(); }
     });
 
