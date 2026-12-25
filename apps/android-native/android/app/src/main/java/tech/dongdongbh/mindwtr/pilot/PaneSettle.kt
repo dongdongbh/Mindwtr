@@ -14,12 +14,18 @@ sealed interface UserStep {
 
 internal typealias WaitingStep = (ran: () -> Unit) -> Unit
 
-internal class SettledSteps(private val whenIdle: (() -> Unit) -> Unit, private val steps: List<WaitingStep>) {
+internal class SettledSteps(private val whenIdle: (() -> Unit) -> Unit, private val running: (Boolean) -> Unit, private val steps: List<WaitingStep>) {
     fun run() = runFrom(0)
 
     private fun runFrom(index: Int) {
         val step = steps.getOrNull(index) ?: return
-        whenIdle { step { runFrom(index + 1) } }
+        whenIdle {
+            running(true)
+            step {
+                running(false)
+                runFrom(index + 1)
+            }
+        }
     }
 }
 
@@ -50,6 +56,7 @@ internal class PaneSettle(
     private var waiting: Waiting? = null
     private var chosen: Chosen? = null
     private var refusedSession: String? = null
+    var running = false; private set
 
     fun chosen(session: String?): UserStep? = chosen?.takeIf { it.session == session }?.step
 
@@ -99,17 +106,18 @@ internal class PaneSettle(
 
     fun saved(session: String?): SettledSteps? {
         refusedSession = null
-        val picked = chosen?.takeIf { it.session == session }?.also { chosen = null }?.let { pick -> { ran: () -> Unit -> runChosen(pick.taskId, pick.step, ran) } }
+        val picked = chosen?.takeIf { it.session == session }?.also { chosen = null }?.let<Chosen, WaitingStep> { pick -> { ran -> runChosen(pick.taskId, pick.step, ran) } }
         val done = waiting?.takeIf { it.session == session }
         if (done != null) {
             waiting = null
             log(done.goal, "saved")
         }
-        val acts = done?.acts.orEmpty().mapIndexed { index, act ->
-            { ran: () -> Unit -> if (index == 0) { act.then(); ran() } else renewRevision { act.then(); ran() } }
+        val acts = done?.acts.orEmpty().map<Step, WaitingStep> { act -> { ran -> act.then(); ran() } }
+        val onTheTask = (acts + listOfNotNull(picked)).mapIndexed<WaitingStep, WaitingStep> { index, step ->
+            if (index == 0) step else { ran -> renewRevision { step(ran) } }
         }
-        val next = done?.next?.let { next -> { ran: () -> Unit -> request(next.goal, next.refused, next.then); ran() } }
-        return (acts + listOfNotNull(picked, next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, it) }
+        val next = done?.next?.let<Step, WaitingStep> { next -> { ran -> request(next.goal, next.refused, next.then); ran() } }
+        return (onTheTask + listOfNotNull(next)).takeIf { it.isNotEmpty() }?.let { SettledSteps(whenIdle, { running = it }, it) }
     }
 
     fun refused(session: String?, tryAgain: Boolean = false) {

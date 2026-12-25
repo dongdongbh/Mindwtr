@@ -34,10 +34,13 @@ class WaitingStepsTest {
         private var revision = 1
         private var savedRevision = 1
         private var editor: TaskEditor? = TaskEditor.open(model, moreOpen = false).edit(mapOf("title" to "Edited"))
+        private var shown = 1
         val events = mutableListOf<String>()
+        val signs = mutableListOf<String>()
+        var menuStartedOnFreshPane: Boolean? = null
 
-        private val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, {}, ::close, ::whenIdle,
-            renewRevision = { then -> if (!perform(then) { savedRevision = revision }) then() },
+        val settle: PaneSettle = PaneSettle({ editor?.let { OpenDraft(it.session, it.id, it.dirty, blocked = false) } }, { busy }, {}, ::close, ::whenIdle,
+            renewRevision = { then -> if (!perform({ shown = savedRevision; then() }) { savedRevision = revision }) then() },
             runChosen = { _, step, ran -> if (step is UserStep.Menu) runMenu(step.action, ran) else { follow((step as UserStep.Link).target); ran() } }, keepChosen = {},
             log = { _, _ -> })
 
@@ -64,6 +67,7 @@ class WaitingStepsTest {
         }
 
         private fun runMenu(action: SavedAction, ran: () -> Unit) {
+            menuStartedOnFreshPane = editor == null || shown == revision
             var read = ""
             runSavedAction(::whenIdle,
                 readRevision = { use -> if (!perform({ use(read) }) { read = "$revision" }) use(null) },
@@ -71,6 +75,7 @@ class WaitingStepsTest {
         }
 
         private fun write(name: String, read: Int) {
+            if (settle.running) signs += name
             if (!perform { if (read == revision) { revision += 1; events += name } else events += "$name lost" }) events += "$name dropped"
         }
 
@@ -91,7 +96,7 @@ class WaitingStepsTest {
             val kept = settle.keeps(open.session)
             if (save == Save.Written) { busy = true; revision += 1 }
             val steps = settle.saved(open.session)
-            if (kept) { savedRevision = revision; editor = open.renewed(model) } else close()
+            if (kept) { savedRevision = revision; shown = revision; editor = open.renewed(model) } else close()
             steps?.run()
             if (save == Save.Written) post(0) { busy = false }
             drain()
@@ -155,6 +160,17 @@ class WaitingStepsTest {
     @Test fun aMenuActionAndAListActionBothRun() {
         check(listOf("star", "menu promote"), star, promote)
         check(listOf("star", "menu promote"), promote, star)
+    }
+
+    @Test fun thePaneShowsWhatTheListActionDidBeforeTheMenuActionStarts() {
+        val app = App().apply { star(); promote(); finishSave(Save.Written) }
+        assertEquals(true, app.menuStartedOnFreshPane)
+    }
+
+    @Test fun everyWaitingStepIsKnownAsOneWhenItStarts() {
+        val app = App().apply { star(); delete(); promote(); finishSave(Save.Written) }
+        assertEquals(listOf("star", "delete", "menu promote"), app.signs)
+        assertEquals(false, app.settle.running)
     }
 
     @Test fun aMenuActionRunsBeforeTheNextTaskOpens() {

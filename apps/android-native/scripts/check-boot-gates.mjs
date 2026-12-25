@@ -1116,11 +1116,11 @@ assert.match(model, /private val STALE_SHOWN = setOf\("saveDraft", "update", "ca
 assert.match(model, /internal fun askNextAction\(runtime: CoreHost, taskId: String\) \{\s+val prompt = runCatching \{ runtime\.menuRead\("projectNextActionPrompt", JSONObject\(\)\.put\("taskId", taskId\)\.toString\(\)\)\.optJSONObject\("prompt"\) \}/);
 assert.match(model, /if \(askNext\) askNextAction\(runtime, id\)/);
 assert.match(menuModel, /if \(action\.kind == "taskCompletedAt" && reply\.optBoolean\("completed"\)\) shell\.askNextAction\(runtime, JSONObject\(action\.title\)\.getString\("taskId"\)\)/);
-assert.match(model, /if \(stale\) acknowledged\(action!!\)\s+else ui \{/);
+assert.match(model, /if \(stale\) acknowledged\(action!!\)\s+else if \(!dropped\) ui \{/);
 assert.match(model, /\(action != null && !refused\) \|\| message\.startsWith\("SAVE_FAILED"\)/);
 
 
-assert.match(model, /if \(busy \|\| runtime == null \|\| \(failedAction != null && failedAction != action\)\) return false\s+val open = editor\s+if \(action != null && failedAction == null && open != null && \(open\.dirty \|\| editsPending\) && action\.touches\(open\.id, open\.text\("projectId"\)\)\) \{\s+paneSettle\.request\(SettleGoal\.Act, \{ finished\?\.invoke\(\) \}\) \{ if \(!tryPerform\(action, finished, work\)\) finished\?\.invoke\(\) \}\s+return true\s+\}\s+busy = true\s+if \(action != null\) commandAt = \+\+issued\s+if \(failedAction == null\) error = null/, 'a command that touches the open task saves its draft first, then takes the single busy slot');
+assert.match(model, /if \(busy \|\| runtime == null \|\| \(failedAction != null && failedAction != action\)\) \{\s+if \(waited\) showToast\(null, t\("settings\.feedback\.actionFailed"\)\)\s+return false\s+\}\s+val open = editor\s+if \(action != null && failedAction == null && open != null && \(open\.dirty \|\| editsPending\) && action\.touches\(open\.id, open\.text\("projectId"\)\)\) \{\s+paneSettle\.request\(SettleGoal\.Act, \{ finished\?\.invoke\(\) \}\) \{ if \(!tryPerform\(action, finished, work\)\) finished\?\.invoke\(\) \}\s+return true\s+\}\s+busy = true\s+if \(action != null\) commandAt = \+\+issued\s+if \(failedAction == null\) error = null/, 'a command that touches the open task saves its draft first, then takes the single busy slot');
 assert.match(source('PaneSettle.kt'), /if \(!tryAgain && session != null\) choose\(session, null\)/, 'a save refused for good forgets the action and the link that waited for it');
 assert.match(model, /keepChosen = \{ editor\?\.let\(::keepEditor\) \}/, 'a step chosen, replaced or dropped is written to the stored draft at once');
 assert.match(model, /val state = value\.state\(paneSettle\.chosen\(value\.session\)\)/, 'every stored draft carries the step that waits for its save');
@@ -3791,6 +3791,8 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(source('EditorMenu.kt'), /private fun sendWithDraft\(session: String, kind: String\) \{\s+shell\.submitChecklistAdd\(\)\s+shell\.whenEdited\(session\) \{ editor -> send\(/, 'Skip and Cancel take the checklist item still in the Add Item line along');
     for (const [name, kind] of [['Skip', 'skip'], ['Cancel', 'cancel']]) assert.match(source('EditorMenu.kt'), new RegExp(`EditorMenuAction\\.${name} -> sendWithDraft\\(editor\\.session, "${kind}"\\)`));
     assert.match(model, /if \(editsPending \|\| current\.waiting\) main\.postDelayed\(\{ whenEdited\(session, then\) \}, 100\)\s+else if \(current\.checklistAdd\.isBlank\(\)\) then\(current\)/, 'a refused checklist item stays in its line and stops Skip and Cancel');
+    assert.match(model, /val waited = paneSettle\.running/, 'a waiting step that cannot start shows a message');
+    assert.match(model, /val dropped = waited && failed == null\s+if \(dropped\) ui \{ showToast\(null, if \(taskIsGone\(failure\)\) t\("task\.linkNotFound"\) else userMessage\(failure\)\) \}/, 'a waiting step that is refused shows why');
     for (const [kind, act] of [['COMPLETE', 'shell\\.complete\\(taskId, taskRevision, askNext = true\\)'], ['DUPLICATE', 'shell\\.menu\\.board\\.duplicate\\(taskId\\)']]) {
         assert.match(source('EditorMenu.kt'), new RegExp(`${kind}_AFTER_SAVE -> \\{\\s*if \\(shell\\.editor\\?\\.id == taskId\\) shell\\.closeEditor\\(\\)\\s*${act}`), `${kind} closes only the task it ran on`);
     }
