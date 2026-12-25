@@ -72,11 +72,34 @@ describe('status of a task added inside a project', () => {
         expect(other.props.status).toBe('someday');
     });
 
-    it('keeps a start date on a Someday task without changing its status', () => {
-        const dated = plan('Buy brushes /start:2027-03-01').props;
-        expect(dated.status).toBe('someday');
-        expect(dated.startTime).toContain('2027-03-01');
-        expect(plan('Buy brushes /due:2027-03-01').props.status).toBe('someday');
+    it.each([
+        ['a typed start date', 'Buy brushes /start:2027-03-01', 'startTime'],
+        ['a typed due date', 'Buy brushes /due:2027-03-01', 'dueDate'],
+        ['a date in the title', 'Buy brushes tomorrow', 'dueDate'],
+    ] as const)('makes a task with %s a Next action', (_label, text, field) => {
+        const { props } = plan(text, { parsed: parseQuickAdd(text, [project], new Date(at), [], { naturalLanguageDates: true }) });
+        expect(props[field]).toEqual(expect.any(String));
+        expect(props.status).toBe('next');
+    });
+
+    it('makes a task with a picked date a Next action', () => {
+        for (const field of ['startTime', 'dueDate'] as const) {
+            const result = planCaptureTask({ parsed: parseQuickAdd('Buy brushes', [project], new Date(at), []), rawInput: 'Buy brushes', projects: [project],
+                initialProps: { projectId: 'p', status: 'someday' }, statusIsProjectDefault: true },
+            { transformProps: (props) => ({ ...props, [field]: '2027-03-01' }) });
+            expect(result).toMatchObject({ success: true, props: { status: 'next', [field]: '2027-03-01' } });
+        }
+    });
+
+    it('keeps Someday with only a review date', () => {
+        const { props } = plan('Buy brushes /review:2027-03-01');
+        expect(props.reviewAt).toContain('2027-03-01');
+        expect(props.status).toBe('someday');
+    });
+
+    it('keeps an explicit Someday that also has a date', () => {
+        expect(plan('Buy brushes /someday /start:2027-03-01 /due:2027-03-02').props.status).toBe('someday');
+        expect(plan('Buy brushes /due:2027-03-02', { extraProps: { status: 'someday' } }).props.status).toBe('someday');
     });
 
     it('never changes the answer to "What is the next action?"', () => {

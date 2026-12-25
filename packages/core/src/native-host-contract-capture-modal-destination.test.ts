@@ -67,6 +67,17 @@ describe('native capture screen destination', () => {
         await useTaskStore.getState().updateSettings({ gtd: { defaultProjectTaskStatus: 'someday' } });
         expect(await save('Buy paint')).toMatchObject({ projectId: 'p-home', sectionId: section.id, status: 'someday' });
         expect(await save('Buy tape /next')).toMatchObject({ status: 'next' });
+        expect(await save('Buy ladder /due:2027-03-01')).toMatchObject({ status: 'next', dueDate: '2027-03-01' });
+        expect(await save('Buy gloves /start:2027-03-01')).toMatchObject({ status: 'next' });
+        const shownStatus = (text: string) => {
+            const { params, draft } = value(host.openCaptureModal({ projectTask }));
+            return value(host.getCaptureModalView({ params: params!, draft: { ...draft, text } })).preview
+                .filter(entry => entry.kind === 'status').map(entry => entry.value);
+        };
+        expect(shownStatus('Buy ladder')).toEqual([]);
+        expect(shownStatus('Buy ladder /due:2027-03-01')).toEqual([]);
+        expect(shownStatus('Buy ladder /someday /due:2027-03-01')).toEqual(['Someday']);
+        expect(await save('Buy ladder two /someday /due:2027-03-01')).toMatchObject({ status: 'someday' });
         expect(await save('Buy rollers /*')).toMatchObject({ status: 'next', isFocusedToday: true });
         expect(await save('Buy bread', (draft, params) => value(host.editCaptureModal({ params, draft,
             edit: { type: 'selectDestination', destination: { kind: 'none' } } })).draft)).toMatchObject({ status: 'next', projectId: undefined });

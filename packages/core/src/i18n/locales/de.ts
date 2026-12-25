@@ -2502,7 +2502,7 @@ export const deOverrides: Record<string, string> = {
         'settings.defaultProjectFlowMode': 'Standard-Projektablauf',
         'settings.defaultProjectFlowModeDesc': 'Gilt nur beim Erstellen neuer Projekte. Vorhandene Projekte behalten ihren aktuellen Ablauf.',
         'settings.defaultProjectTaskStatus': 'Neue Projektaufgaben beginnen als',
-        'settings.defaultProjectTaskStatusDesc': 'Gilt, wenn du eine Aufgabe in einem Projekt hinzufügst. Vorhandene Aufgaben behalten ihren Status.',
+        'settings.defaultProjectTaskStatusDesc': 'Gilt, wenn du eine Aufgabe in einem Projekt hinzufügst. Vorhandene Aufgaben behalten ihren Status. Aufgaben mit Stern, Anfangsdatum oder Fälligkeitsdatum beginnen weiterhin als „Nächstes“.',
         'settings.defaultScheduleTime': 'Standard-Planungszeit',
         'settings.defaultScheduleTimeDesc': 'Optional. Füllt die manuellen Felder für Beginn, Fällig und Wiedervorlage vor, nachdem Du ein Datum gewählt hast. Leer lassen für reine Datumsangaben.',
         'settings.deviceCalendar': 'Gerätekalender',

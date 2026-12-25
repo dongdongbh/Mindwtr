@@ -1598,7 +1598,7 @@ export const frOverrides: Record<string, string> = {
         'settings.defaultProjectFlowMode': 'Mode de flux de projet par défaut',
         'settings.defaultProjectFlowModeDesc': 'Choisissez le mode de flux de projet par défaut. Uniquement disponible à la création de projets, les projets existants gardent leur flux.',
         'settings.defaultProjectTaskStatus': 'Statut des nouvelles tâches de projet',
-        'settings.defaultProjectTaskStatusDesc': 'S’applique lorsque vous ajoutez une tâche dans un projet. Les tâches existantes gardent leur statut.',
+        'settings.defaultProjectTaskStatusDesc': 'S’applique lorsque vous ajoutez une tâche dans un projet. Les tâches existantes gardent leur statut. Les tâches avec une étoile, une date de début ou une échéance commencent toujours avec le statut « Prochaine action ».',
         'settings.projectFlowParallel': 'Parallèle',
         'settings.projectFlowSequential': 'Séquentiel',
         'settings.timeEstimatePresets': 'Préréglages d’estimation de temps',

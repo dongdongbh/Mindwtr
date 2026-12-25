@@ -1964,7 +1964,7 @@ const labels = {
         'settings.defaultProjectFlowMode': 'Default project flow',
         'settings.defaultProjectFlowModeDesc': 'Applies only when creating new projects. Existing projects keep their current flow.',
         'settings.defaultProjectTaskStatus': 'New project tasks start as',
-        'settings.defaultProjectTaskStatusDesc': 'Applies when you add a task inside a project. Existing tasks keep their status.',
+        'settings.defaultProjectTaskStatusDesc': 'Applies when you add a task inside a project. Existing tasks keep their status. Tasks with a star, a start date or a due date still start as Next.',
         'settings.projectFlowParallel': 'Parallel',
         'settings.projectFlowSequential': 'Sequential',
         'settings.timeEstimatePresets': 'Time estimate presets',

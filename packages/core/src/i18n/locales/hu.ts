@@ -1913,7 +1913,7 @@ export const huOverrides: Record<string, string> = {
     'settings.defaultProjectFlowMode': 'Alapértelmezett projektfolyamat',
     'settings.defaultProjectFlowModeDesc': 'Csak új projektek létrehozásakor érvényes. A meglévő projektek megtartják a jelenlegi folyamatukat.',
     'settings.defaultProjectTaskStatus': 'Az új projektfeladatok kezdő állapota',
-    'settings.defaultProjectTaskStatusDesc': 'Akkor érvényes, ha egy projekten belül adsz hozzá feladatot. A meglévő feladatok megtartják az állapotukat.',
+    'settings.defaultProjectTaskStatusDesc': 'Akkor érvényes, ha egy projekten belül adsz hozzá feladatot. A meglévő feladatok megtartják az állapotukat. A csillagozott, valamint a kezdő dátummal vagy határidővel rendelkező feladatok állapota továbbra is „Következő” lesz.',
     'settings.projectFlowParallel': 'Párhuzamos',
     'settings.projectFlowSequential': 'Szekvenciális',
     'settings.timeEstimatePresets': 'Időbecslés-előbeállítások',

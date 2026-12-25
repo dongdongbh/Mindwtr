@@ -2784,7 +2784,7 @@ export const arOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "نمط سير المشروع الافتراضي",
     "settings.defaultProjectFlowModeDesc": "ينطبق فقط عند إنشاء مشاريع جديدة. تحتفظ المشاريع الموجودة بنمط سيرها الحالي.",
     "settings.defaultProjectTaskStatus": "حالة البدء لمهام المشروع الجديدة",
-    "settings.defaultProjectTaskStatusDesc": "ينطبق عند إضافة مهمة داخل مشروع. تحتفظ المهام الموجودة بحالتها.",
+    "settings.defaultProjectTaskStatusDesc": "ينطبق عند إضافة مهمة داخل مشروع. تحتفظ المهام الموجودة بحالتها. المهام التي لها نجمة أو تاريخ بدء أو تاريخ استحقاق تبدأ دائمًا بحالة «التالي».",
     "settings.projectFlowParallel": "موازي",
     "settings.projectFlowSequential": "تسلسلي",
     "settings.featurePomodoroDesc": "تفعيل لوحة بومودورو الاختيارية في عرض التركيز.",

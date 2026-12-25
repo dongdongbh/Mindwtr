@@ -1928,7 +1928,7 @@ export const ukOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "Потік проекту за замовчуванням",
     "settings.defaultProjectFlowModeDesc": "Застосовується тільки при створенні нових проектів. Існуючі проекти зберігають поточний потік.",
     "settings.defaultProjectTaskStatus": "Початковий статус нових завдань проекту",
-    "settings.defaultProjectTaskStatusDesc": "Застосовується, коли ви додаєте завдання всередині проекту. Існуючі завдання зберігають свій статус.",
+    "settings.defaultProjectTaskStatusDesc": "Застосовується, коли ви додаєте завдання всередині проекту. Існуючі завдання зберігають свій статус. Завдання із зірочкою, датою початку або терміном і надалі отримують статус «Далі».",
     "settings.projectFlowParallel": "Паралельний",
     "settings.projectFlowSequential": "Послідовний",
     "settings.timeEstimatePresets": "Попередні налаштування оцінки часу",

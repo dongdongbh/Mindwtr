@@ -2818,7 +2818,7 @@ export const plOverrides: Record<string, string> = {
     "settings.defaultProjectFlowMode": "Domyślny przebieg projektu",
     "settings.defaultProjectFlowModeDesc": "Dotyczy tylko tworzenia nowych projektów. Istniejące projekty zachowują swój obecny przebieg.",
     "settings.defaultProjectTaskStatus": "Nowe zadania w projekcie zaczynają jako",
-    "settings.defaultProjectTaskStatusDesc": "Dotyczy zadań dodawanych wewnątrz projektu. Istniejące zadania zachowują swój status.",
+    "settings.defaultProjectTaskStatusDesc": "Dotyczy zadań dodawanych wewnątrz projektu. Istniejące zadania zachowują swój status. Zadania z gwiazdką, datą rozpoczęcia lub terminem nadal zaczynają jako „Następne”.",
     "settings.projectFlowParallel": "Równoległy",
     "settings.projectFlowSequential": "Sekwencyjny",
     "settings.featureTimeline": "Widok osi czasu",
