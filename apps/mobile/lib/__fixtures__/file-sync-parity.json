@@ -4533,7 +4533,8 @@
     },
     "fingerprint": "sha256:f43dfa733a2b65aba2c0247c21f084670241f211d5b2a34b92a04fe9cc1e2fce:length=11",
     "source": "recovery",
-    "needsRepair": true
+    "needsRepair": true,
+    "unreadable": false
    }
   },
   "folder": {
