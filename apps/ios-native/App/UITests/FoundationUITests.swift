@@ -15669,7 +15669,7 @@ final class FoundationUITests: XCTestCase {
         var containedQueryRepeats = 0
         for _ in 0..<60 {
             if visible() { break }
-            let viewport = task467Viewport(app, scroll), row = element.frame
+            let viewport = task467Viewport(app, scroll), row = element.exists ? element.frame : .zero
             if requireHittable, element.identifier == "calendar-query", element.exists,
                row.minX >= viewport.minX, row.maxX <= viewport.maxX,
                row.minY >= viewport.minY, row.maxY <= viewport.maxY {
