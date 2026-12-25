@@ -29,11 +29,11 @@ export const daOverrides: Record<string, string> = {
     "taskEdit.advanceReminderNeedsDueTime": "Tilføj en forfaldsdato og et klokkeslæt for at indstille en forhåndspåmindelse.",
     "taskEdit.advanceReminderSkipped": "Aktivér påmindelser om start og forfald for denne opgave for at bruge en forhåndspåmindelse.",
     "settings.speechUseGemini": "Brug Gemini",
-    "settings.speechNativeUnsupported": "Denne taleudbyder understøttes ikke her endnu. Vælg Gemini, OpenAI eller Whisper for at bruge stemmeoptagelse.",
-    "settings.speechGeminiDisclosure": "Optagelser sendes direkte til Gemini for at blive transskriberet. Mindwtr indsamler dem ikke.",
-    "settings.speechGeminiCredentialShared": "Denne Gemini API-nøgle bruges også af Geminis tekstbaserede kunstige intelligens på denne enhed.",
-    "settings.speechOpenAIDisclosure": "Optagelser sendes direkte til OpenAI eller din valgte transskriptionsserver. I smart tilstand sendes teksten også til OpenAI, når en API-nøgle er tilgængelig. Mindwtr indsamler ikke disse data.",
-    "settings.speechOpenAICredentialShared": "Denne API-nøgle bruges også af OpenAI til tekstbaseret kunstig intelligens på denne enhed og sendes til den valgte transskriptionsserver.",
+    "settings.speechNativeUnsupported": "Denne taleudbyder virker ikke her endnu. Vælg Gemini, OpenAI eller Whisper til stemmeoptagelse.",
+    "settings.speechGeminiDisclosure": "Optagelser sendes direkte til Gemini til transskription. Mindwtr indsamler dem ikke.",
+    "settings.speechGeminiCredentialShared": "Gemini-tekst-AI på denne enhed bruger også denne API-nøgle.",
+    "settings.speechOpenAIDisclosure": "Optagelser sendes direkte til OpenAI eller din egen transskriptionsserver. I tilstanden Intelligent fortolkning sendes transskriptionen også dertil. Mindwtr indsamler ikke disse data.",
+    "settings.speechOpenAICredentialShared": "OpenAI-tekst-AI på denne enhed bruger også denne API-nøgle. Den sendes til den transskriptionsserver, du angiver.",
     "quickAdd.audioStopAndSave": "Stop og gem",
     "quickAdd.audioTooLarge": "Optagelsen er for stor. Prøv en kortere optagelse.",
     "quickAdd.audioNoSpeech": "Der blev ikke fundet tale i optagelsen.",
@@ -43,7 +43,7 @@ export const daOverrides: Record<string, string> = {
     "settings.aiRefreshModels": "Opdater modeller",
     "settings.aiCredentialPresent": "API-nøgle tilgængelig",
     "settings.aiCredentialMissing": "Ingen API-nøgle gemt",
-    "settings.aiConsentRecordFailed": "Dit samtykke blev accepteret, men kunne ikke gemmes på denne enhed. Du kan blive spurgt igen.",
+    "settings.aiConsentRecordFailed": "Du accepterede, men denne enhed kunne ikke gemme det. Mindwtr spørger dig måske igen.",
     "settings.aiConfigurationSaved": "AI-indstillinger gemt",
     "settings.aiCredentialSaved": "API-nøgle gemt",
     "settings.aiCredentialCleared": "API-nøgle fjernet",
@@ -248,7 +248,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiAdvanced': 'Avanceret',
     'settings.aiRequestTimeout': 'Timeout for anmodning',
     'settings.aiRequestTimeoutDesc':
-        'Hvor længe skal man vente på et AI-svar. Forøg dette for langsomme lokale modeller. Timeout eller annullerede anmodninger forsøges ikke automatisk igen.',
+        'Hæv denne ved langsomme lokale modeller. Anmodninger, der udløber, sendes ikke igen.',
     'settings.aiRequestTimeoutSeconds': '{{seconds}} sekunder',
     'settings.automationCapture': 'Automatiseret registrering',
     'settings.automationCaptureDesc':
@@ -1879,17 +1879,17 @@ export const daOverrides: Record<string, string> = {
     'settings.aiModel': 'Model',
     'settings.aiBaseUrl': 'Brugerdefineret OpenAI-kompatibel base URL',
     'settings.aiBaseUrlHint':
-        "Basis-URL til din OpenAI-kompatible server, f.eks. llama.cpp, Ollama, LM Studio, OpenRouter, GLM eller vLLM.",
+        "Adressen på din server, f.eks. llama.cpp, Ollama, LM Studio, OpenRouter, GLM eller vLLM.",
     'settings.aiBaseUrlPlaceholder': 'http://localhost:11434/v1',
     'settings.aiExtraBodyParams': 'Ekstra anmodningsparametre',
     'settings.aiExtraBodyParamsDesc': 'Valgfrit JSON-objekt flettet ind i OpenAI-kompatible anmodninger.',
     'settings.aiExtraBodyParamsHint':
-        'Kernefelter såsom model, beskeder og response_format er beskyttet. Eksempel: { "tænker": { "type": "disabled" } }',
+        'Kernefelter som model, messages og response_format kan ikke ændres. Eksempel: { "thinking": { "type": "disabled" } }',
     'settings.aiExtraBodyParamsInvalid': 'Indtast et gyldigt JSON objekt.',
     'settings.aiExtraBodyParamsSave': 'Gem parametre',
     'settings.aiApiKey': 'API nøgle',
     'settings.aiApiKeyHint':
-        'Gemmes lokalt på denne enhed og synkroniseres aldrig. Den officielle OpenAI-tjeneste kræver en nøgle. Brugerdefinerede OpenAI-kompatible slutpunkter kan også kræve en; lad kun feltet stå tomt, hvis slutpunktet tillader anmodninger uden godkendelse.',
+        'Gemmes kun på denne enhed og synkroniseres aldrig. OpenAI kræver en nøgle. Lad kun feltet stå tomt, hvis din egen server ikke kræver en.',
     'settings.aiApiKeyPlaceholder': 'Indsæt din API nøgle',
     'settings.speechTitle': 'Tale til tekst',
     'settings.speechDesc': 'Transskriber stemmeoptagelser og kortlæg dem i opgavefelter.',
@@ -1899,7 +1899,7 @@ export const daOverrides: Record<string, string> = {
     'settings.speechModel': 'Tale model',
     'settings.speechBaseUrl': 'Transskriptionsserver URL',
     'settings.speechBaseUrlHint':
-        'Lad feltet stå tomt for den officielle OpenAI-tjeneste. Angiv det for en selvhostet OpenAI-kompatibel transskriptionsserver. API-nøglen er valgfri.',
+        'Lad feltet stå tomt for OpenAI. Din egen OpenAI-kompatible server kræver måske ikke en API-nøgle.',
     'settings.speechOfflineModel': 'Offlinemodel',
     'settings.speechOfflineModelDesc': 'Download én gang for at transskribere helt offline.',
     'settings.speechOfflineReady': 'Model downloadet',
@@ -1908,7 +1908,7 @@ export const daOverrides: Record<string, string> = {
     'settings.speechOfflineDownloadSuccess': 'Download fuldført',
     'settings.speechOfflineDelete': 'Slet',
     'settings.speechOfflineDownloadError': 'Download af offlinemodel mislykkedes',
-    'settings.speechOfflineDownloadMismatch': 'Den downloadede model svarer ikke til den forventede fil. Prøv igen senere, eller opdater Mindwtr.',
+    'settings.speechOfflineDownloadMismatch': 'Den hentede model er ikke den forventede fil. Prøv igen senere, eller opdater Mindwtr.',
     'settings.speechOfflineDeleteError': 'Sletning af offlinemodel mislykkedes',
     'settings.speechOfflineDeleteErrorBody': 'Prøv venligst igen.',
     'settings.speechLanguage': 'Lydsprog',
@@ -1936,7 +1936,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiEffortMedium': 'Medium',
     'settings.aiEffortHigh': 'Høj',
     'settings.aiCopilotModel': 'Copilot-model',
-    'settings.aiCopilotHint': 'Foreslår kontekster, tags og et tidsestimat, mens du skriver en opgavetitel. Titlen sendes til din AI-udbyder, mens du skriver.',
+    'settings.aiCopilotHint': 'Foreslår kontekster, tags og et tidsestimat, mens du skriver. Titel, kontekster, tags og områder sendes til din AI-udbyder.',
     'settings.aiThinkingBudget': 'Tænke budget',
     'settings.aiThinkingHint': 'Kun Claude/Gemini. 0 deaktiverer udvidet tænkning.',
     'settings.aiThinkingEnable': 'Aktiver tænkning',
@@ -2449,7 +2449,7 @@ export const daOverrides: Record<string, string> = {
     'settings.showTrayDesc': 'Vis app-ikonet i din proceslinje for hurtig adgang.',
     'settings.aiConsentTitle': 'Aktiver AI-funktioner?',
     'settings.aiConsentDescription':
-        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge denne funktion vil dine opgavedata blive sendt til {provider} til behandling. Disse data er underlagt deres privatlivspolitik. Mindwtr indsamler ikke disse data. Ønsker du at fortsætte?',
+        'Mindwtr sender dine opgavedata samt navne og id\'er på områder til {provider}. Udbyderens privatlivspolitik gælder. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
     'settings.aiConsentCancel': 'Annuller',
     'settings.aiConsentAgree': 'Enig',
     'settings.on': 'På',
@@ -2702,7 +2702,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aboutMobile.youAreUsingTheLatestAppStoreVersion': 'Du bruger den seneste version af App Store!',
     'settings.aboutMobile.youAreUsingTheLatestGooglePlayVersion': 'Du bruger den seneste version af Google Play!',
     'settings.aiMobile.downloadFailedPleaseRetryOnWiFiLargeModelsCannot':
-        'Download mislykkedes. Prøv venligst igen på Wi-Fi. Store modeller kan ikke bufres i hukommelsen.',
+        'Download mislykkedes. Prøv igen på Wi-Fi.',
     'settings.aiMobile.enableAiFeatures': 'Vil du aktivere AI-funktioner?',
     'settings.aiMobile.localCustomOpenaiCompatible': 'Lokal / brugerdefineret (OpenAI-kompatibel)',
     'settings.aiMobile.localWhisper': 'Lokal Whisper',
@@ -2710,13 +2710,13 @@ export const daOverrides: Record<string, string> = {
     'settings.aiMobile.offlineModelPathIsUnsafe': 'Offline modelsti er ikke sikker at ændre ({{path}}).',
     'settings.aiMobile.suggestions': 'Forslag',
     'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes':
-        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge AI-assistenten sendes din opgavetekst og eventuelle noter direkte til det konfigurerede OpenAI-kompatible slutpunkt (f.eks. en lokal eller selvhostet LLM-server) ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
+        'Mindwtr sender din opgavetekst, noter og datoer, navne på tilknyttede projekter, kontekster og tags samt navne og id\'er på områder direkte til din OpenAI-kompatible server med din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
     'settings.aiMobile.aiAssistantPrivacyPromptForProvider':
-        'Områdeforslag sender også navne og id\'er for de områder, der kan foreslås. For at bruge AI-assistenten sendes din opgavetekst og eventuelle noter direkte til {{provider}} ved hjælp af din API-nøgle. Mindwtr indsamler ikke disse data. Udbyderens privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
+        'Mindwtr sender din opgavetekst, noter og datoer, navne på tilknyttede projekter, kontekster og tags samt navne og id\'er på områder direkte til {{provider}} med din API-nøgle. Mindwtr indsamler ikke disse data. Privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
     'settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted':
-        'Brug nøglen API til din lokale eller selv-hostede OpenAI-kompatible server, hvis den kræver en.',
+        'Indtast kun en API-nøgle, hvis din egen OpenAI-kompatible server kræver en.',
     'settings.aiMobile.taskTextSentToProvider':
-        'Når det er aktiveret, sendes opgaveteksten direkte til {{provider}} ved hjælp af din API-nøgle.',
+        'Når dette er slået til, sendes din opgavetekst direkte til {{provider}} med din API-nøgle.',
     'settings.aiMobile.whisperDownloadsRequireADevBuildOrProductionBuildNot':
         'Whisper-downloads kræver en dev-build eller produktionsbuild (ikke Expo Go).',
     'settings.aiMobile.whisperTranscriptionRequiresADevBuildOrProductionBuildNot':
@@ -3288,18 +3288,18 @@ export const daOverrides: Record<string, string> = {
     'settings.pomodoroAlertPermissionAction': 'Åbn indstillinger for Android',
     'settings.aiUsageTitle': 'Hvor og hvordan man bruger AI',
     'settings.aiUsageClarify':
-        'Afklar: Åbn en opgave, klik på AI-knappen i editoren, og vælg Afklar for at omforme en vag opgave til en tydelig næste handling.',
+        'Afklar: Åbn en opgave, klik på AI-knappen, og vælg Afklar for at gøre den til en tydelig næste handling.',
     'settings.aiUsageBreakdown':
-        'Opdel: i den samme AI-menu skal du vælge Opdel for at opdele en opgave eller et projekt i konkrete trin.',
+        'Opdel: Vælg Opdel i den samme menu for at dele en opgave eller et projekt op i trin.',
     'settings.aiUsageSuggestions':
-        'Forslag: Mens du skriver en opgavetitel eller noter, vises et AI-forslag til kontekst, tidsestimat og tags nedenfor - klik på det for at anvende.',
+        'Forslag: Mens du skriver en opgavetitel eller noter, foreslår AI kontekst, tidsestimat og tags. Klik for at anvende.',
     'settings.aiUsageReview':
-        'Ugentlig gennemgang: åbn Ugentlig gennemgang, gå til AI-trinnet, og klik på Kør for at få foreslåede handlinger til forældede opgaver.',
+        'Ugentlig gennemgang: Klik på Kør i AI-trinnet for at få forslag til forældede opgaver.',
     'settings.aiBaseUrlModelHint':
-        'Denne model ser ikke-OpenAI ud. Hvis du bruger GLM eller en anden OpenAI-kompatibel udbyder, skal du indstille en brugerdefineret base URL.',
+        'Dette ligner ikke en OpenAI-model. Angiv en brugerdefineret basis-URL til GLM eller en anden kompatibel udbyder.',
     'settings.speechProviderParakeet': 'Parakeet v3 eksperimentel',
     'settings.speechParakeetModelDesc':
-        'Hent Parakeet ASR-modellen én gang for at installere lokal transskription. Modelvægtene følger ikke med Mindwtr.',
+        'Hent Parakeet-modellen én gang for at lave tale om til tekst på denne enhed.',
     'settings.speechParakeetModelPath': 'Installer mappe',
     'settings.speechParakeetModelPathPlaceholder': 'App-datamappe',
     'settings.speechOfflineEstimatedSize': 'Anslået downloadstørrelse',

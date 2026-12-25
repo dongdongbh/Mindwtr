@@ -39124,7 +39124,7 @@ extension FoundationUITests {
         aiTextConfigurationTap(app, "ai-text-copilot-model-save"); aiTextConfigurationReady(app)
         let copilotHint = app.staticTexts["ai-text-copilot-model-hint"]
         revealPagedElement(app, copilotHint, in: app.scrollViews["ai-text-scroll"], outerEdge: true)
-        XCTAssertTrue(copilotHint.label.contains("sent to your AI provider as you type"), copilotHint.label)
+        XCTAssertTrue(copilotHint.label.contains("go to your AI provider"), copilotHint.label)
         aiTextConfigurationTap(app, "ai-text-endpoint-edit")
         aiTextConfigurationReplace(app, "ai-text-endpoint-input", with: "")
         aiTextConfigurationTap(app, "ai-text-endpoint-save"); aiTextConfigurationReady(app)
