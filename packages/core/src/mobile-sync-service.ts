@@ -18,7 +18,7 @@ import { SyncRemoteWriteConflict, type SyncEncryptionPosture, type SyncFollowUpR
 import { createSyncBackendIO, type FileSyncReadResult, type SyncBackendContext, type SyncTransport } from './sync-backend-io';
 import type { SyncBackendIO } from './sync-run-ports';
 import { createSyncOrchestrator } from './sync-orchestrator';
-import { syncResultCycleStartChangeAt, syncResultUploadedChangeAt } from './mobile-sync-triggers';
+import { syncResultCycleStartChangeAt, syncResultsStoppedByDatabaseChange, syncResultUploadedChangeAt } from './mobile-sync-triggers';
 import { NativeAttachmentCleanupUnconfirmedError } from './native-attachment-cleanup';
 import { runSerializedSyncDocumentOperation } from './data-transfer-transaction';
 import { isRetryableError, isRetryableWebdavReadError, isWebdavInvalidJsonError, withRetry } from './retry-utils';
@@ -945,6 +945,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
 
     private lastPreparedPublish: { data: AppData; storeData: readonly unknown[] } | null = null;
     uploadedChangeAt: number | null = null;
+    stoppedByDatabaseChange = false;
     private cloudKitReadPositionPending = false;
     private readonly syncDiagnosticStartedAt = Date.now();
     private syncDiagnosticPhaseStartedAt = this.syncDiagnosticStartedAt;
@@ -1526,6 +1527,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
       const backend = this.backend;
       if (event.event === 'follow-up-requested' && event.followUpReason) {
         const extra: Record<string, string> = {};
+        if (event.followUpReason === 'stale-db') this.stoppedByDatabaseChange = true;
         if (event.followUpReason === 'server-contribution') {
           this.requestedServerContribution = true;
           if (allowQueuedFollowUp && previousCycleRequestedContribution && !contributionComparisonCaptured && event.data) {
@@ -2619,7 +2621,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
         if (!result.skipped || result.skipped === 'unchanged') {
           syncResultCycleStartChangeAt.set(result, changeAtStart);
           if (syncRun.uploadedChangeAt !== null) syncResultUploadedChangeAt.set(result, syncRun.uploadedChangeAt);
-        }
+        } else if (result.skipped === 'requeued' && syncRun.stoppedByDatabaseChange) syncResultsStoppedByDatabaseChange.add(result);
         return result;
       } finally {
 
