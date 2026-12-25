@@ -10,6 +10,7 @@ import {
     filterCaptureProjects,
     hasExactCaptureAreaMatch,
     hasExactCaptureProjectMatch,
+    isSomedayProjectDefault,
     planCaptureTask,
     prepareCaptureTask,
     type CaptureAssemblyInput,
@@ -28,7 +29,7 @@ import { resolveFeatureFlags } from './resolve-feature-flags';
 import type { StoreActionResult } from './store-types';
 import { getQuickDateLabel } from './task-editor-schedule';
 import { getRetainedTaskContexts, getTaskContextMatches } from './task-token-usage';
-import type { AppSettings, Area, DefaultProjectTaskStatus, Project, Section, Task, TaskPriority } from './types';
+import type { AppSettings, Area, DefaultProjectTaskStatus, Project, Section, Task, TaskPriority, TaskStatus } from './types';
 
 
 export type QuickCaptureOptions = {
@@ -564,6 +565,12 @@ export function buildQuickCaptureRequest(
     };
 }
 
+
+export const isQuickCaptureSomedayProjectDefault = (
+    text: string,
+    options: Pick<QuickCaptureOptions, 'status'>,
+    savedStatus: TaskStatus | undefined,
+): boolean => isSomedayProjectDefault({ parsed: parseQuickAdd(text), statusIsProjectDefault: options.status === 'someday' }, savedStatus);
 
 export function planQuickCaptureTask(
     input: { text: string; options: QuickCaptureOptions; projects?: readonly Project[] },
