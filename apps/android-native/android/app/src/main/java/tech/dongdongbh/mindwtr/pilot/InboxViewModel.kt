@@ -1279,6 +1279,12 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
     }
 
 
+    internal fun whenEdited(session: String, then: (TaskEditor) -> Unit) {
+        val current = editor?.takeIf { it.session == session } ?: return
+        if (editsPending || current.waiting) main.postDelayed({ whenEdited(session, then) }, 100)
+        else if (current.checklistAdd.isBlank()) then(current)
+    }
+
     internal fun addAISteps(checklist: String, edit: JSONObject?) {
         val current = editor ?: return
         if (current.previewCompletionSeq != null) return

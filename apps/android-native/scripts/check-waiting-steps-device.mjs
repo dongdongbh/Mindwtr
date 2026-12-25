@@ -43,7 +43,7 @@ const tasks = (title) => {
         if (present.includes(name)) device.pull(`files/${name}`, resolve(work, name));
     }
     const rows = execFileSync('sqlite3', ['-json', resolve(work, 'mindwtr-native-dev.db'),
-        `SELECT id, title, status, projectId FROM tasks WHERE title = '${title}' AND deletedAt IS NULL`], { encoding: 'utf8' });
+        `SELECT id, title, status, projectId, checklist FROM tasks WHERE title = '${title}' AND deletedAt IS NULL`], { encoding: 'utf8' });
     return rows.trim() ? JSON.parse(rows) : [];
 };
 const stored = async (what, title, holds, count = 1) => {
@@ -196,6 +196,18 @@ const steps = async (wide, digit) => {
         await stored(label('another row saved the title first'), changed, () => true);
         check(logged('v1.4.1/android-pane-settle', '"goal":"keep"', `"outcome":"${refused ? 'refused' : 'saved'}"`), label('the log shows the settle of the open task'));
     }
+
+    const cancelled = await newTask(`${digit}12`);
+    await openRow(cancelled);
+    const add = await device.revealNode((nodes) => tagged(nodes, 'view-checklist-add'), 'the Add Item line');
+    await device.focusAtEnd(add);
+    requireAppFront();
+    sh('input text half');
+    await waitFor('the typed item', (nodes) => tagged(nodes, 'view-checklist-add')?.text === 'half', 15_000);
+    await hideKeyboard();
+    await pickMenu(en['task.cancel'], (nodes) => !shows(cancelled)(nodes), `${where}: Cancel task`);
+    await stored(`${where}: Cancel task kept the checklist item that was still in the Add Item line`, cancelled,
+        (row) => row.status === 'archived' && JSON.parse(row.checklist ?? '[]').some((item) => item.title === 'half'));
 
     const title = await newTask(`${digit}11`);
     await openRow(title);

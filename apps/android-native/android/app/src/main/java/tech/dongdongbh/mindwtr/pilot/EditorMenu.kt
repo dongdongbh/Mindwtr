@@ -114,8 +114,8 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.ConvertToAction -> shell.editFields(mapOf("status" to "next"))
             EditorMenuAction.ConvertToSection -> afterSaving(editor, "convertToSection", null)
 
-            EditorMenuAction.Skip -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "skip").put("save", save(editor)))
-            EditorMenuAction.Cancel -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "cancel").put("save", save(editor)))
+            EditorMenuAction.Skip -> sendWithDraft(editor.session, "skip")
+            EditorMenuAction.Cancel -> sendWithDraft(editor.session, "cancel")
 
             EditorMenuAction.Delete -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "delete"))
         }
@@ -195,7 +195,10 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             dispatch(id, revision, action.kind, action.title)
         }, ran)
 
-    private fun save(editor: TaskEditor) = editorActionSave(editor)
+    private fun sendWithDraft(session: String, kind: String) {
+        shell.submitChecklistAdd()
+        shell.whenEdited(session) { editor -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", kind).put("save", editorActionSave(editor))) }
+    }
 
     fun deleteRow(taskId: String, taskRevision: String): Unit =
         shell.settleOpenTask(taskId, SettleGoal.Act) { send(taskId, taskRevision, JSONObject().put("kind", "delete")) }

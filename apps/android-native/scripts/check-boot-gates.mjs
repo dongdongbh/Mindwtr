@@ -3788,6 +3788,9 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(model, /fun saveAndLeave\(\) = if \(taskBeside\) leaveTask \{\} else saveEditor\(\)/, 'Save in the leave prompt saves, then closes the task in both layouts');
     assert.match(model, /is UserStep\.Link -> \{\s+this@InboxViewModel\.logLine\("Native Android action ran after save releaseCheck=v1\.4\.1\/android-after-save-action", "action" to "link"\)\s+followTaskTarget\(JSONObject\(step\.target\)\)\s+ran\(\)/, 'the link chosen before a save opens once the save has finished');
     assert.match(source('EditorMenu.kt'), /EditorMenuAction\.Duplicate -> afterSaving\(editor, DUPLICATE_AFTER_SAVE, null\)/, 'Duplicate saves the open draft first, so the copy has the typed text');
+    assert.match(source('EditorMenu.kt'), /private fun sendWithDraft\(session: String, kind: String\) \{\s+shell\.submitChecklistAdd\(\)\s+shell\.whenEdited\(session\) \{ editor -> send\(/, 'Skip and Cancel take the checklist item still in the Add Item line along');
+    for (const [name, kind] of [['Skip', 'skip'], ['Cancel', 'cancel']]) assert.match(source('EditorMenu.kt'), new RegExp(`EditorMenuAction\\.${name} -> sendWithDraft\\(editor\\.session, "${kind}"\\)`));
+    assert.match(model, /if \(editsPending \|\| current\.waiting\) main\.postDelayed\(\{ whenEdited\(session, then\) \}, 100\)\s+else if \(current\.checklistAdd\.isBlank\(\)\) then\(current\)/, 'a refused checklist item stays in its line and stops Skip and Cancel');
     for (const [kind, act] of [['COMPLETE', 'shell\\.complete\\(taskId, taskRevision, askNext = true\\)'], ['DUPLICATE', 'shell\\.menu\\.board\\.duplicate\\(taskId\\)']]) {
         assert.match(source('EditorMenu.kt'), new RegExp(`${kind}_AFTER_SAVE -> \\{\\s*if \\(shell\\.editor\\?\\.id == taskId\\) shell\\.closeEditor\\(\\)\\s*${act}`), `${kind} closes only the task it ran on`);
     }
