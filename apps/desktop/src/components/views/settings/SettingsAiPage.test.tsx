@@ -28,7 +28,7 @@ const t = {
     aiExtraBodyParamsInvalid: 'Enter a valid JSON object.',
     aiExtraBodyParamsSave: 'Save parameters',
     aiCopilotModel: 'Copilot model',
-    aiCopilotHint: 'Suggests contexts, tags and a time estimate as you type. The title, contexts, tags and areas go to your AI provider.',
+    aiCopilotHint: 'Suggests contexts, tags and a time estimate as you type. The title, notes, contexts, tags and areas go to your AI provider.',
     aiAdvanced: 'Advanced',
     aiRequestTimeout: 'Request timeout',
     aiRequestTimeoutDesc: 'How long to wait for an AI response.',
@@ -187,7 +187,7 @@ describe('SettingsAiPage', () => {
 
         fireEvent.click(getByRole('button', { name: /Enable AI assistant/i }));
 
-        expect(getByText(/as you type\. The title, contexts, tags and areas go to your AI provider\./)).toBeInTheDocument();
+        expect(getByText(/as you type\. The title, notes, contexts, tags and areas go to your AI provider\./)).toBeInTheDocument();
     });
 
     it('offers OpenAI, Gemini, Claude and OpenAI-compatible in that order', () => {

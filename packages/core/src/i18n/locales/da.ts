@@ -1937,7 +1937,7 @@ export const daOverrides: Record<string, string> = {
     'settings.aiEffortMedium': 'Medium',
     'settings.aiEffortHigh': 'Høj',
     'settings.aiCopilotModel': 'Copilot-model',
-    'settings.aiCopilotHint': 'Foreslår kontekster, tags og et tidsestimat, mens du skriver. Titel, kontekster, tags og områder sendes til din AI-udbyder.',
+    'settings.aiCopilotHint': 'Foreslår kontekster, tags og et tidsestimat, mens du skriver. Titel, noter, kontekster, tags og områder sendes til din AI-udbyder.',
     'settings.aiThinkingBudget': 'Tænke budget',
     'settings.aiThinkingHint': 'Kun Claude/Gemini. 0 deaktiverer udvidet tænkning.',
     'settings.aiThinkingEnable': 'Aktiver tænkning',
@@ -2451,7 +2451,7 @@ export const daOverrides: Record<string, string> = {
     'settings.showTrayDesc': 'Vis app-ikonet i din proceslinje for hurtig adgang.',
     'settings.aiConsentTitle': 'Aktiver AI-funktioner?',
     'settings.aiConsentDescription':
-        'Mindwtr sender dine opgavedata samt navne og id\'er på områder til {provider}. Udbyderens privatlivspolitik gælder. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
+        'Mindwtr sender titel, noter og datoer for din opgave, titler, datoer, status og id\'er for andre opgaver og projekter, navne på alle dine kontekster og tags samt navne og id\'er på områder til {provider}. Udbyderens privatlivspolitik gælder. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
     'settings.aiConsentCancel': 'Annuller',
     'settings.aiConsentAgree': 'Enig',
     'settings.on': 'På',
@@ -2712,9 +2712,9 @@ export const daOverrides: Record<string, string> = {
     'settings.aiMobile.offlineModelPathIsUnsafe': 'Offline modelsti er ikke sikker at ændre ({{path}}).',
     'settings.aiMobile.suggestions': 'Forslag',
     'settings.aiMobile.toUseAiAssistantYourTaskTextAndOptionalNotes':
-        'Mindwtr sender din opgavetekst, noter og datoer, navne på tilknyttede projekter, kontekster og tags samt navne og id\'er på områder direkte til din OpenAI-kompatible server med din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
+        'Mindwtr sender titel, noter og datoer for din opgave, titler, datoer, status og id\'er for andre opgaver og projekter, navne på alle dine kontekster og tags samt navne og id\'er på områder direkte til din OpenAI-kompatible server med din API-nøgle. Mindwtr indsamler ikke disse data. Vil du fortsætte?',
     'settings.aiMobile.aiAssistantPrivacyPromptForProvider':
-        'Mindwtr sender din opgavetekst, noter og datoer, navne på tilknyttede projekter, kontekster og tags samt navne og id\'er på områder direkte til {{provider}} med din API-nøgle. Mindwtr indsamler ikke disse data. Privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
+        'Mindwtr sender titel, noter og datoer for din opgave, titler, datoer, status og id\'er for andre opgaver og projekter, navne på alle dine kontekster og tags samt navne og id\'er på områder direkte til {{provider}} med din API-nøgle. Mindwtr indsamler ikke disse data. Privatlivspolitik: {{privacyUrl}}. Vil du fortsætte?',
     'settings.aiMobile.useTheApiKeyForYourLocalOrSelfHosted':
         'Indtast kun en API-nøgle, hvis din egen OpenAI-kompatible server kræver en.',
     'settings.aiMobile.taskTextSentToProvider':
