@@ -2068,7 +2068,7 @@ export const esOverrides: Record<string, string> = {
 'errorBoundary.retry': "Volver a intentar",
 'persistence.failureMessage': "No se pudieron guardar los últimos cambios. Mantén Mindwtr abierta y vuelve a intentarlo.",
 'persistence.databaseDamaged': "El archivo de la base de datos de este equipo está dañado, por lo que Mindwtr no puede guardar tus cambios. Ves la última copia que se pudo leer. Exporta una copia de seguridad antes de cerrar Mindwtr.",
-'persistence.databaseUnreadable': "Mindwtr no pudo leer tus tareas. El archivo de la base de datos de este equipo está dañado y Mindwtr no encontró en data.json ninguna copia legible de tus tareas. No añadas tareas ahora. Sal de Mindwtr y mueve data.json y todos los archivos que empiezan por mindwtr.db de la carpeta de datos a tu escritorio y guárdalos. Vuelve a abrir Mindwtr y restaura una instantánea o una copia de seguridad en Ajustes.",
+'persistence.databaseUnreadable': "Mindwtr no pudo leer tus tareas: la base de datos está dañada y data.json no tiene ninguna copia legible. No añadas tareas ahora. Sal de Mindwtr y mueve data.json y todos los archivos que empiezan por mindwtr.db a tu escritorio. Después abre Mindwtr y restaura una instantánea (Ajustes › Sincronizar) o una copia de seguridad (Ajustes › Datos).",
 'persistence.retrying': "Guardando…",
 'persistence.saved': 'Cambios guardados',
 'audio.loading': "Cargando audio...",

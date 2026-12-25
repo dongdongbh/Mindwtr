@@ -2887,7 +2887,7 @@ export const plOverrides: Record<string, string> = {
     "common.change": "Zmień",
     "persistence.failureMessage": "Nie udało się zapisać Twoich ostatnich zmian. Nie zamykaj Mindwtr i spróbuj ponownie.",
     "persistence.databaseDamaged": "Plik bazy danych na tym komputerze jest uszkodzony, więc Mindwtr nie może zapisać zmian. Widzisz ostatnią kopię, którą udało się odczytać. Wyeksportuj kopię zapasową, zanim zamkniesz Mindwtr.",
-    "persistence.databaseUnreadable": "Mindwtr nie mógł odczytać Twoich zadań. Plik bazy danych na tym komputerze jest uszkodzony, a Mindwtr nie znalazł w data.json czytelnej kopii Twoich zadań. Nie dodawaj teraz zadań. Zakończ Mindwtr, a potem przenieś data.json i wszystkie pliki, których nazwa zaczyna się od mindwtr.db, z folderu danych na pulpit i zachowaj je. Uruchom Mindwtr ponownie i przywróć migawkę lub kopię zapasową w Ustawieniach.",
+    "persistence.databaseUnreadable": "Mindwtr nie mógł odczytać Twoich zadań: baza danych jest uszkodzona, a data.json nie zawiera czytelnej kopii. Nie dodawaj teraz zadań. Zakończ Mindwtr i przenieś data.json oraz wszystkie pliki, których nazwa zaczyna się od mindwtr.db, na pulpit. Potem uruchom Mindwtr i przywróć migawkę (Ustawienia › Synchronizacja) lub kopię zapasową (Ustawienia › Dane).",
     "persistence.retrying": "Zapisywanie…",
     "persistence.saved": "Zmiany zapisane",
     "attachments.retryTranscription": "Przepisz ponownie",

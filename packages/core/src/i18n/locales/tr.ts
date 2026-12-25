@@ -2894,7 +2894,7 @@ export const trOverrides: Record<string, string> = {
     "common.change": "Değiştir",
     "persistence.failureMessage": "Son değişiklikleriniz kaydedilemedi. Mindwtr'ı açık tutun ve tekrar deneyin.",
     "persistence.databaseDamaged": "Bu bilgisayardaki veritabanı dosyası hasarlı, bu yüzden Mindwtr değişikliklerinizi kaydedemiyor. Okunabilen son kopyayı görüyorsunuz. Mindwtr'yi kapatmadan önce bir yedek dışa aktarın.",
-    "persistence.databaseUnreadable": "Mindwtr görevlerinizi okuyamadı. Bu bilgisayardaki veritabanı dosyası hasarlı ve Mindwtr, data.json içinde görevlerinizin okunabilir bir kopyasını bulamadı. Şimdi görev eklemeyin. Mindwtr'den çıkın, ardından data.json dosyasını ve adı mindwtr.db ile başlayan tüm dosyaları veri klasöründen masaüstünüze taşıyıp saklayın. Mindwtr'yi yeniden başlatın ve Ayarlar'da bir anlık görüntüyü veya yedeği geri yükleyin.",
+    "persistence.databaseUnreadable": "Mindwtr görevlerinizi okuyamadı: veritabanı hasarlı ve data.json içinde okunabilir bir kopya yok. Şimdi görev eklemeyin. Mindwtr'den çıkın ve data.json dosyasını ve adı mindwtr.db ile başlayan tüm dosyaları masaüstünüze taşıyın. Sonra Mindwtr'yi başlatın ve bir anlık görüntüyü (Ayarlar › Eşitleme) veya yedeği (Ayarlar › Veri) geri yükleyin.",
     "persistence.retrying": "Kaydediliyor…",
     "persistence.saved": "Değişiklikler kaydedildi",
     "attachments.retryTranscription": "Yeniden metne dönüştür",

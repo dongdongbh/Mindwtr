@@ -2019,7 +2019,7 @@ export const zhHans: Record<string, string> = {
         'errorBoundary.retry': '重试',
         'persistence.failureMessage': '无法保存最新更改。请保持 Mindwtr 打开并重试。',
         'persistence.databaseDamaged': "这台电脑上的数据库文件已损坏，Mindwtr 无法保存您的更改。您看到的是最后一份可读取的副本。关闭 Mindwtr 之前，请先导出备份。",
-        'persistence.databaseUnreadable': "Mindwtr 无法读取您的任务。这台电脑上的数据库文件已损坏，Mindwtr 在 data.json 中也没有找到可读取的任务副本。现在请不要添加任务。请退出 Mindwtr，然后把 data.json 和所有名称以 mindwtr.db 开头的文件从数据文件夹移到桌面并保留好。再次启动 Mindwtr，在设置中恢复快照或备份。",
+        'persistence.databaseUnreadable': "Mindwtr 无法读取您的任务：数据库已损坏，data.json 中也没有可读取的副本。现在请不要添加任务。请退出 Mindwtr，把 data.json 和所有名称以 mindwtr.db 开头的文件移到桌面。然后启动 Mindwtr，恢复快照（设置 › 同步）或备份（设置 › 数据）。",
         'persistence.retrying': '正在保存…',
         'persistence.saved': '更改已保存',
         'audio.loading': '正在加载音频...',

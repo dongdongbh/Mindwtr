@@ -107,7 +107,7 @@ describe('PersistenceFailureBanner with a damaged database', () => {
         showTasks([]);
         const { findByRole, getByRole, queryByRole } = renderBanner(true);
 
-        expect(await findByRole('alert')).toHaveTextContent(/could not read your tasks.*Quit Mindwtr.*restore a snapshot or a backup/i);
+        expect(await findByRole('alert')).toHaveTextContent(/could not read your tasks.*Quit Mindwtr.*restore a snapshot \(Settings › Sync\) or a backup \(Settings › Data\)/i);
         act(() => {
             showTasks([task]);
             failWith('Failed to save data: file is not a database');

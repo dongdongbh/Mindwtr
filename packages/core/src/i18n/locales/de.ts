@@ -2174,7 +2174,7 @@ export const deOverrides: Record<string, string> = {
         'people.unassigned': 'Nicht zugewiesen',
         'persistence.failureMessage': 'Deine letzten Änderungen konnten nicht gespeichert werden. Lass Mindwtr geöffnet und versuche es erneut.',
         'persistence.databaseDamaged': "Die Datenbankdatei auf diesem Computer ist beschädigt, deshalb kann Mindwtr deine Änderungen nicht speichern. Du siehst die letzte Kopie, die noch lesbar war. Exportiere ein Backup, bevor du Mindwtr schließt.",
-        'persistence.databaseUnreadable': "Mindwtr konnte deine Aufgaben nicht lesen. Die Datenbankdatei auf diesem Computer ist beschädigt, und Mindwtr hat in data.json keine lesbare Kopie deiner Aufgaben gefunden. Füge jetzt keine Aufgaben hinzu. Beende Mindwtr, verschiebe dann data.json und alle Dateien, die mit mindwtr.db beginnen, aus dem Datenordner auf deinen Schreibtisch und bewahre sie auf. Starte Mindwtr neu und stelle in den Einstellungen einen Schnappschuss oder eine Sicherung wieder her.",
+        'persistence.databaseUnreadable': "Mindwtr konnte deine Aufgaben nicht lesen: Die Datenbank ist beschädigt, und data.json enthält keine lesbare Kopie. Füge jetzt keine Aufgaben hinzu. Beende Mindwtr und verschiebe data.json und alle Dateien, die mit mindwtr.db beginnen, auf deinen Schreibtisch. Starte dann Mindwtr und stelle einen Schnappschuss (Einstellungen › Synchronisieren) oder eine Sicherung (Einstellungen › Daten) wieder her.",
         'persistence.retrying': 'Speichere…',
         'pomodoro.breakComplete': 'Pause beendet. Bereit für die nächste Fokus-Sitzung.',
         'pomodoro.collapse': 'Timer einklappen',

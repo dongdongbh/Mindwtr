@@ -2019,7 +2019,7 @@ export const zhHant: Record<string, string> = {
         'errorBoundary.retry': '重試',
         'persistence.failureMessage': '無法儲存最新變更。請保持 Mindwtr 開啟並重試。',
         'persistence.databaseDamaged': "這台電腦上的資料庫檔案已損毀，Mindwtr 無法儲存您的變更。您看到的是最後一份可讀取的副本。關閉 Mindwtr 之前，請先匯出備份。",
-        'persistence.databaseUnreadable': "Mindwtr 無法讀取您的任務。這台電腦上的資料庫檔案已損毀，Mindwtr 在 data.json 中也沒有找到可讀取的任務副本。現在請不要新增任務。請結束 Mindwtr，然後把 data.json 和所有名稱以 mindwtr.db 開頭的檔案從 Mindwtr 的資料目錄移到桌面並妥善保留。再次啟動 Mindwtr，在設定中恢復快照或備份。",
+        'persistence.databaseUnreadable': "Mindwtr 無法讀取您的任務：資料庫已損毀，data.json 中也沒有可讀取的副本。現在請不要新增任務。請結束 Mindwtr，把 data.json 和所有名稱以 mindwtr.db 開頭的檔案移到桌面。然後啟動 Mindwtr，恢復快照（設定 › 同步）或備份（設定 › 資料）。",
         'persistence.retrying': '正在儲存…',
         'persistence.saved': '變更已儲存',
         'audio.loading': '正在載入音頻...',
