@@ -5606,7 +5606,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture, timeout: 30)
         XCTAssertTrue(app.buttons["capture-destination"].label.contains("Task1600 Project"))
         capture.tap(); capture.typeText("Task1600 project capture")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Task1600 project capture")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Task1600 project capture")
     }
 
     func testProjectAddTaskButtonOpensEmptyAfterAnUnsavedDraftIsClosed() {
@@ -5633,7 +5633,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
         waitForExpectations(timeout: 30)
         capture.tap(); capture.typeText("Fresh project task 1600")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Fresh project task 1600")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Fresh project task 1600")
         XCTAssertFalse(app.buttons["Stale draft 1600"].exists)
     }
 
@@ -5696,7 +5696,32 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
+    func testNewProjectTasksStartAsSomedayFromTheSetting() {
+        let app = uiApp()
+        let section: [String: Any] = ["id": "task1600-section", "projectId": "task1600-project", "title": "Task1600 Section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
+                                                 ["projectId": "task1600-project"])],
+                                projects: [seedProject("task1600-project", "Task1600 Project")], sections: [section],
+                                settings: ["gtd": ["defaultProjectTaskStatus": "someday"]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        boardTap(app, "project-open-task1600-project")
+        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+        for (button, task, status) in [("project-add-task-button", "Task1600 from the project", "Someday"),
+                                       ("project-section-add-task-task1600-section", "Task1600 from the section", "Someday"),
+                                       ("project-add-task-button", "Task1600 typed /next", "Next")] {
+            boardTap(app, button)
+            let capture = app.textViews["capture-input"]
+            boardEnabled(capture, timeout: 30)
+            capture.tap(); capture.typeText(task)
+            saveProjectCaptureAndCheckStatus(app, capture: capture, task: task.replacingOccurrences(of: " /next", with: ""), status: status)
+        }
+    }
+
+    private func saveProjectCaptureAndCheckStatus(_ app: XCUIApplication, capture: XCUIElement, task: String, status: String = "Next") {
         let title = app.staticTexts["project-detail-title"]
         boardTap(app, "capture-save")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
@@ -5706,7 +5731,7 @@ final class FoundationUITests: XCTestCase {
         let row = app.scrollViews["project-detail-scroll"].buttons[task]
         boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
-        editorRowValue(app, "status", equals: "Next")
+        editorRowValue(app, "status", equals: status)
         boardTap(app, "task-view-close")
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -26262,7 +26287,7 @@ final class FoundationUITests: XCTestCase {
         task103Time(app, "930", expected: "09:30")
         task103Time(app, "", expected: "")
         task103Time(app, "09:30", expected: "09:30")
-        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential")] {
+        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential"), ("defaultProjectTaskStatus", "someday")] {
             let option = task103Option(app, field, value); option.tap()
             expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
             waitForExpectations(timeout: 20)
@@ -26273,6 +26298,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.textFields["gtd-defaultScheduleTime"].value as? String, "09:30")
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "3").isSelected)
         XCTAssertTrue(task103Option(app, "defaultProjectFlowMode", "sequential").isSelected)
+        XCTAssertTrue(task103Option(app, "defaultProjectTaskStatus", "someday").isSelected)
         boardTap(app, "gtd-back"); boardEnabled(app.buttons["settings-back"])
         app.terminate()
     }

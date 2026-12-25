@@ -331,6 +331,44 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(saved["status"] as? String, "next")
     }
 
+    func testProjectCaptureTakesItsStatusFromTheSettingAndKeepsItThroughAnEdit() async throws {
+        _ = try await seedDestinationTask()
+        let core = host()
+        _ = try await core.start()
+        func open() async throws -> [String: Any] {
+            let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json([
+                "projectTask": ["projectId": "destination-project-a"]])])))
+            return try XCTUnwrap(opened["options"] as? [String: Any])
+        }
+        func save(_ text: String, _ options: [String: Any]) async throws -> String {
+            let id = UUID().uuidString.lowercased()
+            _ = try await core.call("captureSubmit", argumentsJSON: json([json([
+                "text": text, "options": options, "captureId": id, "openAfterSave": false])]))
+            return id
+        }
+        let first = try await open()
+        XCTAssertEqual(first["status"] as? String, "next")
+        let next = try await save("Starts as Next", first)
+
+        let hub = try object(await core.call("gtdWorkflowOptions", argumentsJSON: json(["{}"])))
+        let expected = try XCTUnwrap((hub["expected"] as? [String: Any])?["defaultProjectTaskStatus"] as? [String: Any])
+        _ = try await core.call("gtdWorkflow", argumentsJSON: json([json(["requestId": UUID().uuidString.lowercased(),
+            "edit": ["type": "defaultProjectTaskStatus", "value": "someday"], "expected": expected])]))
+
+        let edited = try object(await core.call("captureEdit", argumentsJSON: json([json(["text": "", "options": open(),
+            "edit": ["type": "setAddAnother", "value": true]])])))
+        let options = try XCTUnwrap((edited["view"] as? [String: Any])?["options"] as? [String: Any])
+        XCTAssertEqual(options["status"] as? String, "someday")
+        let someday = try await save("Starts as Someday", options)
+        let typed = try await save("Typed status /waiting", options)
+        await core.close()
+        for (id, status) in [(next, "next"), (someday, "someday"), (typed, "waiting")] {
+            let saved = try storedTask(id)
+            XCTAssertEqual(saved["projectId"] as? String, "destination-project-a")
+            XCTAssertEqual(saved["status"] as? String, status)
+        }
+    }
+
     func testCapturedBareLinkOffersItsPageTitleLookupThroughTheRealBundle() async throws {
         let core = host()
         _ = try await core.start()
@@ -16675,6 +16713,7 @@ final class CoreHostTests: XCTestCase {
     func testGtdWorkflowFocusStartDatesOffRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "focusIncludeStartDates", value: false, workflow: true) }
     func testGtdWorkflowFocusStartDatesOnRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "focusIncludeStartDates", value: true, workflow: true) }
     func testGtdWorkflowProjectFlowRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "defaultProjectFlowMode", value: "sequential", workflow: true) }
+    func testGtdWorkflowProjectTaskStatusRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "defaultProjectTaskStatus", value: "someday", workflow: true) }
     func testGtdAutoArchiveNeverRecovery() async throws { try await exerciseGeneralPreferenceRecovery(type: "autoArchiveDays", value: 0, workflow: true) }
 
     func testGtdAutoArchiveOptionsAndNumericBoundary() async throws {
