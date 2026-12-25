@@ -9,6 +9,7 @@ import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
 import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections, corePublication, count, firstDifference, isRnPayloadPrefsWrite, publicationContext, widgetPrefs } from './widget-payload.mjs';
+import { isPlannedPreferences } from './upgrade-preferences.mjs';
 import { sameUpgradedSettings, undoPlannedLoadMigrations } from './upgrade-settings.mjs';
 
 const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
@@ -217,7 +218,8 @@ const checkOwedUploads = (label, after) => {
 const differences = (before, after, { changedOk = () => false, newOk = () => false } = {}) => [
     ...[...before].filter(([path, hash]) => !isPlatformState(path) && !isLog(path) && !changedOk(path) && after.get(path) !== hash)
         .map(([path]) => `${after.has(path) ? 'changed' : 'removed'} ${path}`),
-    ...[...after.keys()].filter((path) => !before.has(path) && !isPlatformState(path) && !isLog(path) && !newOk(path) && path !== LEDGER && path !== OWED_UPLOADS).map((path) => `new ${path}`),
+    ...[...after.keys()].filter((path) => !before.has(path) && !isPlatformState(path) && !isLog(path) && !newOk(path) && path !== LEDGER && path !== OWED_UPLOADS
+        && !isPlannedPreferences(path, (file) => runAs(`cat ${file}`))).map((path) => `new ${path}`),
 ];
 const isDatabase = (path) => /^files\/SQLite\/mindwtr\.db(-wal|-shm)?$/.test(path);
 
@@ -396,6 +398,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
     import { readFileSync } from 'node:fs';
     import { SqliteAdapter } from '${coreSrc}/sqlite-adapter.ts';
     import { legacyImportMismatch, planLegacyJsonImport } from '${coreSrc}/legacy-json-import.ts';
+    import { undoPlannedLoadMigrations } from '${import.meta.dirname}/upgrade-settings.mjs';
     const db = new Database(process.env.CHECK_DB);
     const client = {
         run: async (sql, params = []) => { db.query(sql).run(...params); },
@@ -415,6 +418,7 @@ const importMismatch = (db, state, backupFile) => execFileSync('bun', ['-e', `
         ? Boolean(stored) && typeof stored === 'object' && Object.keys(planned).every((key) => kept(planned[key], stored[key]))
         : JSON.stringify(planned) === JSON.stringify(stored));
     if (plan.merged) {
+        saved.settings = undoPlannedLoadMigrations(plan.merged.settings, saved.settings);
         delete saved.settings.migrations;
         delete plan.merged.settings.migrations;
         if (kept(plan.merged.settings, saved.settings)) saved.settings = plan.merged.settings;
@@ -2030,9 +2034,9 @@ const scenarioInstallJournal = async () => {
     const at = new Date().toISOString();
     const attachments = [
         { id: ids.replaced, kind: 'file', title: 'kept.txt', uri: `file:///data/user/0/${PKG}/files/attachments/${ids.replaced}.txt`, mimeType: 'text/plain',
-            size: original.length, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original), createdAt: at, updatedAt: at },
+            size: original.length, createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.replaced}.txt`, fileHash: sha(original) },
         { id: ids.downloading, kind: 'file', title: 'pending.txt', uri: '', mimeType: 'text/plain', size: download.length,
-            cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download), createdAt: at, updatedAt: at },
+            createdAt: at, updatedAt: at, cloudKey: `attachments/${ids.downloading}.txt`, fileHash: sha(download) },
     ];
     const db = pullDatabase('20-attach');
     execFileSync('bun', ['-e', `
