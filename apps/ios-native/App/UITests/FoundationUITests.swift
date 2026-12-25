@@ -12115,6 +12115,43 @@ final class FoundationUITests: XCTestCase {
                             projects: [seedProject(project, "Linked preview Project")])
     }
 
+    func testAppLinksInADescriptionOpenExactlyOrOfferToCopyAndUnsafeLinksStayText() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("A device can have Apple Mail and DEVONthink")
+        #else
+        let mail = "message://%3Cid%40mail.example%3E", item = "x-devonthink-item://7AECE09A-FCC7-4193-BE9E-2D7461715306"
+        let app = uiApp(), library = seedLibrary(app, seedDocument(tasks: [seedTask("app-links", "App links", status: "next",
+            ["isFocusedToday": true, "description": "[mail](\(mail)) and [item](\(item))\n\n[script](javascript:alert(1)) and [file](file:///etc/hosts)"])]))
+        app.launchArguments = ["--native-ui-test-library", library]
+        app.launch(); boardEnabled(app.buttons["tab-focus"], timeout: 30); boardTap(app, "tab-focus")
+        boardEnabled(app.buttons["task-title-app-links"]); app.buttons["task-title-app-links"].tap()
+        boardEnabled(app.buttons["task-view-close"])
+        XCTAssertTrue(app.links["mail"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.links.allElementsBoundByIndex.map(\.label), ["mail", "item"])
+        for word in ["script", "file"] {
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", word)).firstMatch.exists, word)
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "app-links"; shot.lifetime = .keepAlways; add(shot)
+        let title = app.textFields["task-editor-title"]
+        for (label, href) in [("mail", mail), ("item", item)] {
+            app.links[label].tap()
+            let copy = app.alerts.buttons["Copy link"]
+            XCTAssertTrue(copy.waitForExistence(timeout: 10), "A link that no app opens says so")
+            XCTAssertTrue(app.alerts.staticTexts["Could not open this link. Make sure the app that handles it is installed. You can copy the link and open it there."].exists)
+            copy.tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5))
+            title.tap(); title.doubleTap()
+            let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+            XCTAssertTrue(paste.waitForExistence(timeout: 5)); paste.tap()
+            expectation(for: NSPredicate(format: "value CONTAINS %@", href), evaluatedWith: title)
+            waitForExpectations(timeout: 10)
+        }
+        let handoffs = try XCTUnwrap(staleSyncAppLog(library)).filter { $0.contains("handoff failed") }
+        XCTAssertEqual(handoffs.count, 2)
+        app.terminate()
+        #endif
+    }
+
     func testFocusDescriptionReferencesOpenLinkedTargets() {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, linkedPreviewSeed([
