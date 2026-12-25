@@ -1379,7 +1379,7 @@ export const plOverrides: Record<string, string> = {
         'errorBoundary.retry': 'Spróbuj ponownie',
         'audio.loading': 'Ładowanie dźwięku...',
         'bulk.select': 'Wybierz',
-        'bulk.exitSelect': 'Zrobione',
+        'bulk.exitSelect': 'Gotowe',
         'bulk.selected': 'zaznaczonych',
         'bulk.moveTo': 'Przenieś do',
         'bulk.addTag': 'Dodaj tag',
