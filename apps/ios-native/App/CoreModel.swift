@@ -13101,6 +13101,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func pullToRefresh() async {
         if let running = syncChangeTask { await running.value }
+        for _ in 0..<50 where busy || foregroundSyncOwner != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
         guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else {
             await refresh(refetchCalendarFeeds: true); return
