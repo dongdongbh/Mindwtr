@@ -1032,6 +1032,7 @@ internal fun Modifier.taskColumn(): Modifier =
 
 @Composable
 fun DayPickerDialog(start: String?, dismiss: () -> Unit, pick: (String) -> Unit) {
+    AppClock.jalali?.let { names -> return JalaliDayPicker(names, start, PICKER_DAYS, dismiss, pick) }
     val place = LocalDialogPlace.current
     val context = LocalContext.current
     val dark = LocalTheme.current.isDark

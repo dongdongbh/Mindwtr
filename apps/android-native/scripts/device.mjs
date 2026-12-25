@@ -154,6 +154,8 @@ export const inList = (nodes, text) => {
     return nodes.find((node) => node.text === text && node.class !== 'android.widget.EditText' && box(node)[1] >= top && box(node)[3] <= bottom);
 };
 
+export const statusChip = (nodes) => tagged(nodes, 'editor-row-status');
+export const inSchedule = (nodes) => Boolean(tagged(nodes, 'editor-sheet-schedule'));
 export const inEditor = (nodes) => nodes.some((node) => /(^|\/)task-editor$/.test(node['resource-id'] ?? ''));
 
 
@@ -624,5 +626,30 @@ export function connect({ serial, pkg, uiFile, adb = process.env.ADB ?? DEFAULT_
         return execFileSync('magick', [file, '-format', points.map(([x, y]) => `%[hex:p{${x},${y}}]`).join(' '), 'info:'], { encoding: 'utf8' })
             .trim().split(' ').map((hex) => hex.slice(0, 6).toUpperCase());
     };
-    return { adbRaw, sh, home, front, requireAppFront, launch, pid, stopApp, tapExpecting, focusAtEnd, logs, screen, waitFor, tap, openCapture, capture, type, swipe, signature, toTop, settle, reveal, revealNode, projectsTab, pull, colors, revealAction, swipeDone, completeUntil };
+    const chooseStatus = async (value, statusLabel = 'Status') => {
+        const item = (nodes) => nodes.find((node) => node.text === value && !statusChip([node]));
+        const menu = await tapExpecting(statusChip(await toTop()) ?? fail('no Status chip under the title'), (nodes) => Boolean(item(nodes)), 'the status menu');
+        return tapExpecting(item(menu), (nodes) => statusChip(nodes)?.['content-desc'] === `${statusLabel}: ${value}`, `Status ${value} selected`);
+    };
+
+    const openScheduleRow = async (fieldId, isOpen) => {
+        let nodes = await screen();
+        if (!inSchedule(nodes)) {
+            nodes = await toTop();
+            const opener = tagged(nodes, `task-chip-${fieldId}`) ?? tagged(nodes, 'task-chip-add-schedule') ?? fail('no scheduling chip on the task screen');
+            nodes = await tapExpecting(opener, inSchedule, 'the scheduling sheet');
+        }
+        if (isOpen(nodes)) return nodes;
+        return tapExpecting(tagged(nodes, `schedule-row-${fieldId}`) ?? fail(`no ${fieldId} row in the scheduling sheet`), isOpen, `the ${fieldId} row open`);
+    };
+
+    const closeSchedule = async () => {
+        const nodes = await screen();
+        if (!inSchedule(nodes)) return nodes;
+        return tapExpecting(tagged(nodes, 'editor-sheet-done') ?? fail('no Done in the scheduling sheet'),
+            (current) => !inSchedule(current) && inEditor(current), 'the scheduling sheet to close');
+    };
+
+    return { adbRaw, sh, home, front, requireAppFront, launch, pid, stopApp, tapExpecting, focusAtEnd, logs, screen, waitFor, tap, openCapture, capture, type, swipe, signature, toTop, settle, reveal, revealNode, projectsTab, pull, colors, revealAction, swipeDone, completeUntil,
+        chooseStatus, openScheduleRow, closeSchedule };
 }

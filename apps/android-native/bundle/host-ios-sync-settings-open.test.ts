@@ -96,3 +96,12 @@ test('opening, reading and closing Settings › Sync write no settle line, so th
     for (let step = 0; step < 20; step++) await new Promise((done) => setTimeout(done, 0));
     expect(log()).not.toContain('Native iOS foreground Sync command settled');
 });
+
+test('Settings › Sync opens again on iOS when a running sync refused the message that the page had closed', async () => {
+    const { host, settle } = await openIosHost(new Map());
+    const first = await settle(host.iosForegroundSync('openSyncSettings', '{}', () => '{}'));
+    const second = await settle(host.iosForegroundSync('openSyncSettings', '{}', () => '{}'));
+    expect(second).toMatchObject({ ok: true, value: { ok: true } });
+    expect(second.value).toEqual(first.value);
+    expect(await settle(host.iosForegroundSync('syncSettings', '{}', () => '{}'))).toMatchObject({ ok: true });
+});

@@ -233,7 +233,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -285,7 +285,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -337,7 +337,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -389,7 +389,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -441,7 +441,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -495,7 +495,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -547,7 +547,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -1159,7 +1159,7 @@
      "Close",
      "Health & self",
      "3 of 5",
-     "• Appointments to book — doctor, dentist, haircut",
+     "• Appointments to book: doctor, dentist, haircut",
      "• Prescriptions or refills running low",
      "• A habit you want to start, or one you want to stop",
      "• Anything about sleep, food, or exercise nagging you",
@@ -1373,7 +1373,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -1425,7 +1425,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -1842,7 +1842,7 @@
      "Mind Sweep",
      "Close",
      "Sweep complete",
-     "Nothing surfaced this time — your head may already be clear.",
+     "Nothing captured this time.",
      "Finish"
     ],
     "buttons": [
@@ -1870,7 +1870,7 @@
      "Mind Sweep",
      "Close",
      "Sweep complete",
-     "Nothing surfaced this time — your head may already be clear.",
+     "Nothing captured this time.",
      "Finish"
     ],
     "buttons": [
@@ -1899,7 +1899,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -2057,7 +2057,7 @@
      "Close",
      "Health & self",
      "3 of 9",
-     "• Appointments to book — doctor, dentist, haircut",
+     "• Appointments to book: doctor, dentist, haircut",
      "• Prescriptions or refills running low",
      "• A habit you want to start, or one you want to stop",
      "• Anything about sleep, food, or exercise nagging you",
@@ -2420,7 +2420,7 @@
      "Mind Sweep",
      "Close",
      "Sweep complete",
-     "Nothing surfaced this time — your head may already be clear.",
+     "Nothing captured this time.",
      "Finish"
     ],
     "buttons": [
@@ -2449,7 +2449,7 @@
     "texts": [
      "Mind Sweep",
      "Close",
-     "Walk through a few cue lists and write down whatever surfaces. Don't filter or organize — every item lands in your Inbox to sort out later.",
+     "Go through the lists and write down anything that comes to mind. Every item goes to your Inbox, where you can sort it later.",
      "What do you want to sweep?",
      "Everything",
      "Personal",
@@ -3172,7 +3172,7 @@
      "Close",
      "Health & self",
      "3 of 9",
-     "• Appointments to book — doctor, dentist, haircut",
+     "• Appointments to book: doctor, dentist, haircut",
      "• Prescriptions or refills running low",
      "• A habit you want to start, or one you want to stop",
      "• Anything about sleep, food, or exercise nagging you",

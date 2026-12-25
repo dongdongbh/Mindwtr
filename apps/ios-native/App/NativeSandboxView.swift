@@ -257,7 +257,7 @@ private struct NativeSandboxContent: View {
                                 }.accessibilityIdentifier("sandbox-task-" + row.text("id"))
                                 if row.text("status") != "done" {
                                     Button { model.complete(row) } label: { Image(systemName: "checkmark.circle").frame(width: 44, height: 44) }
-                                        .accessibilityLabel(model.label("common.done"))
+                                        .accessibilityLabel(model.label("status.done"))
                                 }
                             }.disabled(!model.canEdit).padding(12).background(palette.row, in: RoundedRectangle(cornerRadius: 12))
                         }

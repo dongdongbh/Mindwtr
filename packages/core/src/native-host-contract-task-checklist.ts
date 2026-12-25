@@ -2221,6 +2221,9 @@ function createTaskChecklistSaveFactory(deps: NativeTaskChecklistSaveDependencie
             || isReferenceMenuRequest(request) && referenceContainerReadOnly(task, { projects: state._allProjects, sections: state._allSections })))
             return fail('INVALID_INPUT', 'Reference task is read-only');
         if (isSave(request)) {
+            if (own(request.base, 'completedAt') && !deps.validateField('completedAt', request.base.completedAt)
+                && request.base.completedAt !== task.completedAt)
+                return fail('INVALID_INPUT', 'Completion baseline does not match the saved task');
             if (isHistoryRowRequest(request) && !validHistoryRowSource(task, request))
                 return fail('INVALID_INPUT', 'Only a saved Done row can change status');
             if (request.intent === 'cancel' && !canCancelNativeTask(task, state._allProjects, deps.isReadOnly(task)))

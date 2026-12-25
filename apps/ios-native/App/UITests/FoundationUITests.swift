@@ -8927,7 +8927,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH %@", "mind-sweep-captured-")).count, 0)
         for _ in 0..<4 { sweepTap("mind-sweep-next") }
         XCTAssertEqual(app.staticTexts["mind-sweep-summary-count"].label,
-            "Nothing surfaced this time — your head may already be clear.")
+            "Nothing captured this time.")
         boardTap(app, "mind-sweep-close")
         app.terminate(); app.launch()
         boardEnabled(app.buttons["search-open"], timeout: 30)
@@ -47341,6 +47341,68 @@ extension FoundationUITests {
         XCTAssertTrue(shown.waitForExistence(timeout: 30), "The note shows the pasted image")
         XCTAssertEqual(app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).count, 2, "Both pasted pictures show")
         let viewShot = XCTAttachment(screenshot: app.screenshot()); viewShot.name = "Notes show the pasted image"; viewShot.lifetime = .keepAlways; add(viewShot)
+    }
+
+    private func pasteImageIntoTaskNote(_ hooks: [String]) throws -> (app: XCUIApplication, note: XCUIElement) {
+        UIPasteboard.general.images = [UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        }]
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        let app = uiApp()
+        let seed = seedDocument(tasks: [seedTask("paste-later", "Paste later")], settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + hooks
+        app.launch()
+        boardEnabled(app.buttons["Paste later"], timeout: 30); app.buttons["Paste later"].tap()
+        showTaskForm(app)
+        let note = taskNoteInput(app)
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.typeText("See the screenshot")
+        note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5), "The note offers Paste for an image")
+        paste.tap()
+        assertNoPastePrompt(app)
+        return (app, note)
+    }
+
+    private func expectNote(_ note: XCUIElement, matches pattern: String) {
+        expectation(for: NSPredicate(format: "value MATCHES %@", "(?s)" + pattern), evaluatedWith: note)
+        waitForExpectations(timeout: 30)
+    }
+
+    func testTextTypedWhileAPastedImageLoadsStaysInTheNote() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-hold-once"])
+        defer { app.terminate() }
+        note.typeText(" typed later")
+        XCTAssertEqual(note.value as? String, "See the screenshot typed later", "The picture still loads while the text is typed")
+        expectNote(note, matches: "See the screenshot typed later\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+    }
+
+    func testAPastedImageReachesTheNoteAfterItsFieldIsGone() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-hold-once", "--native-note-paste-removes-field"])
+        defer { app.terminate() }
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5), "The note field is gone while the picture loads")
+        let shown = app.images.matching(NSPredicate(format: "identifier BEGINSWITH %@", "markdown-image-")).firstMatch
+        XCTAssertFalse(shown.exists)
+        XCTAssertTrue(shown.waitForExistence(timeout: 40), "The note shows the picture although its field was gone")
+        expectNote(taskNoteInput(app), matches: "See the screenshot\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+    }
+
+    func testAPastedImageThatCannotReachTheNoteStaysAnAttachmentAndSaysSo() throws {
+        continueAfterFailure = false
+        defer { UIPasteboard.general.items = [] }
+        let (app, note) = try pasteImageIntoTaskNote(["--native-note-paste-refused"])
+        defer { app.terminate() }
+        let message = app.staticTexts["task-attachment-error"]
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "The person hears that the picture is not in the note")
+        XCTAssertEqual(message.label, "Couldn't complete this action. Try again.")
+        XCTAssertEqual(note.value as? String, "See the screenshot")
+        let file = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "task-attachment-open-")).firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10), "The picture stays as an attachment")
     }
 
     func testPastingRichTextIntoTaskNotesKeepsItsLinksAsMarkdown() throws {

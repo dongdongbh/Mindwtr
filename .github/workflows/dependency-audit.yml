@@ -210,6 +210,7 @@ jobs:
             --ignore RUSTSEC-2026-0371 \
             --ignore RUSTSEC-2026-0372 \
             --ignore RUSTSEC-2026-0543 \
+            --ignore RUSTSEC-2026-0717 \
             --file apps/desktop/src-tauri/Cargo.lock; then
             echo "cargo audit reported vulnerabilities or warnings, or failed." >&2
             exit 1

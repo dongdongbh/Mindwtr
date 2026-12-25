@@ -999,6 +999,16 @@ describe('native host contract: AI keys stay out of views, errors and logs', () 
         expect(view.speech.apiKey?.mask).toBe('•'.repeat(14));
     });
 
+    it('asks AI about a task whose stored estimate is unknown, and still refuses another unknown one', async () => {
+        const tasks = [{ id: 't1', title: 'Plan the trip', status: 'next', timeEstimate: '45min', contexts: [], tags: [], createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z' }] as unknown as Task[];
+        await seed({ tasks, settings: { ai: { enabled: true, provider: 'openai-compatible', baseUrl: 'http://10.0.0.5:11434/v1' } } });
+        const contract = await openHost(createDevice({ queues: { clarifyTask: [{ value: { question: 'Which trip?', options: [] } }] } }).host);
+        const draft = createTaskDraft(useTaskStore.getState()._tasksById.get('t1')!);
+        expect(value(await contract.requestTaskEditorClarify({ id: 't1', draft }))).toMatchObject({ kind: 'dialog', title: 'Which trip?' });
+        expect(await contract.requestTaskEditorClarify({ id: 't1', draft: { ...draft, timeEstimate: '50min' as never } }))
+            .toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    });
+
     it('drops the key and the endpoint password from an error and its log line', async () => {
         const settings: AppSettings = { ai: { enabled: true, provider: 'openai-compatible', baseUrl: 'http://ann:pw-9x7@10.0.0.5:11434/v1' } };
         const tasks = [{ id: 't1', title: 'Plan the trip', status: 'next', contexts: [], tags: [], createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z' }] as Task[];

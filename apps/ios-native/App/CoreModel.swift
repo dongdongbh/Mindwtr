@@ -3415,6 +3415,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var resumeSyncTestThrowOnce = false
     private var pullSyncTestDelayOnce = false
     private var pullSyncTestRefusedOnce = false
+    private var noteImagePasteTestHoldOnce = false
+    private var noteImagePasteTestRefuses = false
+    private(set) var noteImagePasteTestRemovesField = false
     private var archiveRetentionTestThrowOnce = false
     private var changeSyncTestDelayOnce = false
     private var changeSyncTestHeldUntil: Date?
@@ -5976,6 +5979,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func importPastedTaskNoteImages(_ providers: [NSItemProvider]) async -> [String] {
         let session = taskRecoverySession
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if noteImagePasteTestHoldOnce {
+            noteImagePasteTestHoldOnce = false
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+        }
+        #endif
         var added: [String] = []
         for provider in providers {
             await settlePastedImageImport(session) { self.canAddTaskFile }
@@ -5998,8 +6007,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
         await settlePastedImageImport(session) { !self.taskRecoverySaving }
         guard taskRecoverySession == session else { return [] }
-        if added.count < providers.count, taskAttachmentError == nil { taskAttachmentError = label("settings.feedback.actionFailed") }
-        return added
+        let referencesAccepted = noteTakesPastedImages
+        if added.count < providers.count || !referencesAccepted, taskAttachmentError == nil {
+            taskAttachmentError = label("settings.feedback.actionFailed")
+        }
+        return referencesAccepted ? added : []
+    }
+
+    private var noteTakesPastedImages: Bool {
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if noteImagePasteTestRefuses { return false }
+        #endif
+        return !taskRecoverySaving && taskAttachmentCheckpointFailed == nil
     }
 
     private func settlePastedImageImport(_ session: String, until ready: () -> Bool) async {
@@ -8862,6 +8881,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     resumeSyncTestThrowOnce = arguments.contains("--native-resume-sync-command-throw-once")
                     pullSyncTestDelayOnce = arguments.contains("--native-sync-pull-delay-once")
                     pullSyncTestRefusedOnce = arguments.contains("--native-sync-pull-refused-once")
+                    noteImagePasteTestHoldOnce = arguments.contains("--native-note-paste-hold-once")
+                    noteImagePasteTestRefuses = arguments.contains("--native-note-paste-refused")
+                    noteImagePasteTestRemovesField = arguments.contains("--native-note-paste-removes-field")
                     archiveRetentionTestThrowOnce = arguments.contains("--native-archive-retention-throw-once")
                     changeSyncTestDelayOnce = arguments.contains("--native-sync-change-delay-once")
                     projectAttachmentDownloadTestThrowOnce = arguments.contains("--native-project-download-command-throw-once")

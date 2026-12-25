@@ -318,7 +318,7 @@ describe('a Reference list ticks like a checklist (#1416)', () => {
         const readOnly = viewRow(true);
         expect(readOnly).toMatchObject({ tappable: false, add: null });
         expect(readOnly?.type === 'checklist' && readOnly.items.map((item) => item.accessibilityLabel))
-            .toEqual(['Alien. common.done', 'Brazil. status.active']);
+            .toEqual(['Alien. status.done', 'Brazil. status.active']);
     });
 
     it('keeps pasted - [x] entries checked', () => {

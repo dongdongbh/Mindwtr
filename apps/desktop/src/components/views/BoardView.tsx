@@ -650,7 +650,7 @@ export function BoardView() {
             case 'inbox':
                 return {
                     title: tFallback(t, 'list.inbox', 'Inbox'),
-                    body: resolveText('inbox.emptyAddHint', 'Inbox is clear. Capture something new.'),
+                    body: resolveText('inbox.emptyAddHint', 'New tasks go here until you sort them.'),
                     action: tFallback(t, 'common.add', 'Add'),
                 };
             case 'next':
@@ -662,13 +662,13 @@ export function BoardView() {
             case 'waiting':
                 return {
                     title: resolveText('waiting.empty', tFallback(t, 'list.waiting', 'Waiting')),
-                    body: resolveText('waiting.emptyHint', 'Track delegated or pending items.'),
+                    body: resolveText('waiting.emptyHint', 'For tasks that someone else has to do first.'),
                     action: tFallback(t, 'common.add', 'Add'),
                 };
             case 'someday':
                 return {
                     title: resolveText('someday.empty', tFallback(t, 'list.someday', 'Someday')),
-                    body: resolveText('someday.emptyHint', 'Store ideas for later.'),
+                    body: resolveText('someday.emptyHint', 'For ideas and goals you may start later.'),
                     action: tFallback(t, 'common.add', 'Add'),
                 };
             case 'done':

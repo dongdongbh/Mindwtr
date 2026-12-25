@@ -3530,7 +3530,7 @@ struct TaskCard: View {
                     enabled = checklistTicksSaving ? checklistAcceptsNextTick : enabled && checklistWritable
                 }
                 .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(model.label(completed ? "common.done" : "status.active"))
+                .accessibilityValue(model.label(completed ? "status.done" : "status.active"))
                 .accessibilityAddTraits(completed ? .isSelected : [])
                 .accessibilityIdentifier("task-inline-checklist-toggle-" + row.text("id") + "-" + entry.text("id"))
             }
