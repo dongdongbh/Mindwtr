@@ -2105,7 +2105,7 @@ export const svOverrides: Record<string, string> = {
         'errorBoundary.retry': 'Försök igen',
         'persistence.failureMessage': 'Dina senaste ändringar kunde inte sparas. Håll Mindwtr öppet och försök igen.',
         'persistence.databaseDamaged': "Databasfilen på den här datorn är skadad, så Mindwtr kan inte spara dina ändringar. Du ser den senaste kopian som gick att läsa. Exportera en säkerhetskopia innan du stänger Mindwtr.",
-        'persistence.databaseUnreadable': "Mindwtr kunde inte läsa dina uppgifter: databasen är skadad, och data.json har ingen läsbar kopia. Lägg inte till uppgifter nu. Avsluta Mindwtr och flytta data.json och alla filer som börjar med mindwtr.db till skrivbordet. Starta sedan Mindwtr och återställ en ögonblicksbild (Inställningar › Synk) eller en säkerhetskopia (Inställningar › Data).",
+        'persistence.databaseUnreadable': "Mindwtr kunde inte läsa dina uppgifter: databasen är skadad. Lägg inte till uppgifter nu. Avsluta Mindwtr och flytta data.json och alla filer som börjar med mindwtr.db till skrivbordet. Starta sedan Mindwtr och återställ en ögonblicksbild (Inställningar › Synk) eller en säkerhetskopia (Inställningar › Data).",
         'persistence.retrying': 'Sparar…',
         'persistence.saved': 'Ändringarna har sparats',
         'audio.loading': 'Läser in ljud...',

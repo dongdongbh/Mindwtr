@@ -2204,7 +2204,7 @@ export const itOverrides: Record<string, string> = {
         'errorBoundary.retry': 'Riprova',
     "persistence.failureMessage": "Non è stato possibile salvare le ultime modifiche. Tieni aperto Mindwtr e riprova.",
     "persistence.databaseDamaged": "Il file del database su questo computer è danneggiato, quindi Mindwtr non può salvare le modifiche. Vedi l'ultima copia che è stato possibile leggere. Esporta un backup prima di chiudere Mindwtr.",
-    "persistence.databaseUnreadable": "Mindwtr non è riuscito a leggere le tue attività: il database è danneggiato e data.json non contiene una copia leggibile. Non aggiungere attività ora. Esci da Mindwtr e sposta data.json e tutti i file che iniziano con mindwtr.db sulla scrivania. Poi avvia Mindwtr e ripristina uno snapshot (Impostazioni › Sincronizzazione) o un backup (Impostazioni › Dati).",
+    "persistence.databaseUnreadable": "Mindwtr non è riuscito a leggere le tue attività: il database è danneggiato. Non aggiungere attività ora. Esci da Mindwtr e sposta data.json e tutti i file che iniziano con mindwtr.db sulla scrivania. Poi avvia Mindwtr e ripristina uno snapshot (Impostazioni › Sincronizzazione) o un backup (Impostazioni › Dati).",
     "persistence.retrying": "Salvataggio…",
     "persistence.saved": "Modifiche salvate",
         'audio.loading': 'Caricamento audio...',

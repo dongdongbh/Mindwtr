@@ -2131,7 +2131,7 @@ export const jaOverrides: Record<string, string> = {
         'errorBoundary.retry': 'もう一度試す',
         'persistence.failureMessage': '直前の変更を保存できませんでした。Mindwtr を開いたまま、もう一度お試しください。',
         'persistence.databaseDamaged': "このコンピューターのデータベースファイルが破損しているため、Mindwtr は変更を保存できません。表示されているのは、読み取れた最後のコピーです。Mindwtr を閉じる前にバックアップを書き出してください。",
-        'persistence.databaseUnreadable': "Mindwtr はタスクを読み取れませんでした。データベースが破損しており、data.json にも読み取れるコピーがありません。今はタスクを追加しないでください。Mindwtr を終了し、data.json と、名前が mindwtr.db で始まるすべてのファイルをデスクトップに移動してください。その後 Mindwtr を起動し、スナップショット（設定 › 同期）またはバックアップ（設定 › データ）を復元してください。",
+        'persistence.databaseUnreadable': "Mindwtr はタスクを読み取れませんでした。データベースが破損しています。今はタスクを追加しないでください。Mindwtr を終了し、data.json と、名前が mindwtr.db で始まるすべてのファイルをデスクトップに移動してください。その後 Mindwtr を起動し、スナップショット（設定 › 同期）またはバックアップ（設定 › データ）を復元してください。",
         'persistence.retrying': '保存しています…',
         'persistence.saved': '変更を保存しました',
         'audio.loading': '音声を読み込んでいます…',

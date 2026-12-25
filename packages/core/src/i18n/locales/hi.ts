@@ -2863,7 +2863,7 @@ export const hiOverrides: Record<string, string> = {
     "common.change": "बदलें",
     "persistence.failureMessage": "आपके हाल के बदलाव सहेजे नहीं जा सके। Mindwtr खुला रखें और फिर से कोशिश करें।",
     "persistence.databaseDamaged": "इस कंप्यूटर की डेटाबेस फ़ाइल खराब है, इसलिए Mindwtr आपके बदलाव सहेज नहीं सकता। आप वह आखिरी प्रति देख रहे हैं जिसे पढ़ा जा सका। Mindwtr बंद करने से पहले बैकअप निर्यात करें।",
-    "persistence.databaseUnreadable": "Mindwtr आपके कार्य पढ़ नहीं सका: डेटाबेस खराब है, और data.json में पढ़ने योग्य प्रति नहीं है। अभी कोई कार्य न जोड़ें। Mindwtr से बाहर निकलें और data.json और mindwtr.db से शुरू होने वाली हर फ़ाइल को डेस्कटॉप पर ले जाएँ। फिर Mindwtr खोलें और स्नैपशॉट (सेटिंग्स › सिंक) या बैकअप (सेटिंग्स › डेटा) पुनर्स्थापित करें।",
+    "persistence.databaseUnreadable": "Mindwtr आपके कार्य पढ़ नहीं सका: डेटाबेस खराब है। अभी कोई कार्य न जोड़ें। Mindwtr से बाहर निकलें और data.json और mindwtr.db से शुरू होने वाली हर फ़ाइल को डेस्कटॉप पर ले जाएँ। फिर Mindwtr खोलें और स्नैपशॉट (सेटिंग्स › सिंक) या बैकअप (सेटिंग्स › डेटा) पुनर्स्थापित करें।",
     "persistence.retrying": "सहेजा जा रहा है…",
     "persistence.saved": "बदलाव सहेजे गए",
     "attachments.retryTranscription": "फिर से लिप्यंतरण करें",

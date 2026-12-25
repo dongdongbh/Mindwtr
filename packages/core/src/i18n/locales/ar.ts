@@ -2856,7 +2856,7 @@ export const arOverrides: Record<string, string> = {
     "common.change": "تغيير",
     "persistence.failureMessage": "تعذّر حفظ أحدث تغييراتك. أبقِ Mindwtr مفتوحًا وحاول مجددًا.",
     "persistence.databaseDamaged": "ملف قاعدة البيانات على هذا الكمبيوتر تالف، لذلك لا يستطيع Mindwtr حفظ تغييراتك. ما تراه هو آخر نسخة أمكنت قراءتها. صدّر نسخة احتياطية قبل إغلاق Mindwtr.",
-    "persistence.databaseUnreadable": "لم يتمكن Mindwtr من قراءة مهامك: قاعدة البيانات تالفة، ولا توجد في data.json نسخة قابلة للقراءة. لا تُضف مهام الآن. أنهِ Mindwtr وانقل data.json وكل ملف يبدأ اسمه بـ mindwtr.db إلى سطح المكتب. ثم شغّل Mindwtr واستعد لقطة (إعدادات › مزامنة) أو نسخة احتياطية (إعدادات › البيانات).",
+    "persistence.databaseUnreadable": "لم يتمكن Mindwtr من قراءة مهامك: قاعدة البيانات تالفة. لا تُضف مهام الآن. أنهِ Mindwtr وانقل data.json وكل ملف يبدأ اسمه بـ mindwtr.db إلى سطح المكتب. ثم شغّل Mindwtr واستعد لقطة (إعدادات › مزامنة) أو نسخة احتياطية (إعدادات › البيانات).",
     "persistence.retrying": "جارٍ الحفظ…",
     "persistence.saved": "تم حفظ التغييرات",
     "attachments.retryTranscription": "إعادة النسخ الصوتي",

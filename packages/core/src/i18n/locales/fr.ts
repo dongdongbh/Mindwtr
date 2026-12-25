@@ -3304,7 +3304,7 @@ export const frOverrides: Record<string, string> = {
     "common.change": "Modifier",
     "persistence.failureMessage": "Vos dernières modifications n’ont pas pu être enregistrées. Gardez Mindwtr ouvert et réessayez.",
     "persistence.databaseDamaged": "Le fichier de base de données de cet ordinateur est endommagé. Mindwtr ne peut donc pas enregistrer vos modifications. Vous voyez la dernière copie lisible. Exportez une sauvegarde avant de fermer Mindwtr.",
-    "persistence.databaseUnreadable": "Mindwtr n'a pas pu lire vos tâches : la base de données est endommagée et data.json ne contient aucune copie lisible. N'ajoutez pas de tâches maintenant. Quittez Mindwtr et déplacez data.json et tous les fichiers dont le nom commence par mindwtr.db vers votre bureau. Relancez ensuite Mindwtr et restaurez un snapshot (Paramètres › Synchronisation) ou une sauvegarde (Paramètres › Données).",
+    "persistence.databaseUnreadable": "Mindwtr n'a pas pu lire vos tâches : la base de données est endommagée. N'ajoutez pas de tâches maintenant. Quittez Mindwtr et déplacez data.json et tous les fichiers dont le nom commence par mindwtr.db vers votre bureau. Relancez ensuite Mindwtr et restaurez un snapshot (Paramètres › Synchronisation) ou une sauvegarde (Paramètres › Données).",
     "persistence.retrying": "Enregistrement…",
     "persistence.saved": "Modifications enregistrées",
     "bulk.organize": "Organiser en lot",

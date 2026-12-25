@@ -3389,7 +3389,7 @@ export const csOverrides: Record<string, string> = {
     "common.reviewLater": "Zkontrolovat později",
     "persistence.failureMessage": "Vaše poslední změny se nepodařilo uložit. Nechte Mindwtr otevřený a zkuste to znovu.",
     "persistence.databaseDamaged": "Soubor databáze v tomto počítači je poškozený, takže Mindwtr nemůže uložit vaše změny. Vidíte poslední kopii, kterou se podařilo přečíst. Než Mindwtr zavřete, exportujte zálohu.",
-    "persistence.databaseUnreadable": "Mindwtr nemohl přečíst vaše úkoly: databáze je poškozená a data.json neobsahuje čitelnou kopii. Teď nepřidávejte úkoly. Ukončete Mindwtr a přesuňte data.json a každý soubor začínající na mindwtr.db na plochu. Potom spusťte Mindwtr a obnovte snímek (Nastavení › Synchronizace) nebo zálohu (Nastavení › Údaje).",
+    "persistence.databaseUnreadable": "Mindwtr nemohl přečíst vaše úkoly: databáze je poškozená. Teď nepřidávejte úkoly. Ukončete Mindwtr a přesuňte data.json a každý soubor začínající na mindwtr.db na plochu. Potom spusťte Mindwtr a obnovte snímek (Nastavení › Synchronizace) nebo zálohu (Nastavení › Údaje).",
     "persistence.retrying": "Ukládání…",
     "persistence.saved": "Změny uloženy",
     "bulk.keepSection": "Ponechat sekci",
