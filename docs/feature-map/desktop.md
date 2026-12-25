@@ -414,9 +414,9 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 
 ## Onboarding
 
-- Reach: First launch shows Welcome to Mindwtr with Start using Mindwtr, Import tasks, Set up sync, and Skip onboarding.
+- Reach: First launch shows Welcome to Mindwtr with Start using Mindwtr, Import tasks, Set up sync, and Skip onboarding. It does not open when the tasks could not be loaded or the database file is damaged.
 - Code: `apps/desktop/src/components/DesktopOnboardingFlow.tsx`, `apps/desktop/src/components/GettingStartedActions.tsx`, `apps/desktop/src/lib/desktop-onboarding-events.ts`
-- Checks: `e2e/onboarding.spec.ts`, `apps/desktop/src/components/DesktopOnboardingFlow.test.tsx`, `apps/desktop/src/components/GettingStartedActions.test.tsx`
+- Checks: `e2e/onboarding.spec.ts`, `apps/desktop/src/components/DesktopOnboardingFlow.test.tsx`, `apps/desktop/src/components/GettingStartedActions.test.tsx`, `apps/desktop/src/App.test.tsx`
 - Notes: Start using Mindwtr adds a Getting Started project and two sample Inbox items. Import and sync choices open Settings with a hint and a way back.
 
 ## Startup prompts

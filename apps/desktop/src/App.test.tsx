@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { configureDateFormatting, getDateFormattingConfig, useTaskStore } from '@mindwtr/core';
 import App from './App';
 import { resetAppLockStoreForTests } from './lib/app-lock';
@@ -272,6 +272,49 @@ describe('App', () => {
         expect(useUiStore.getState().projectView.selectedProjectId).toBe(
             useTaskStore.getState().projects.find((project) => project.title === 'Getting Started')?.id
         );
+    });
+
+    describe('at the start of the desktop app', () => {
+        const { fetchData } = useTaskStore.getState();
+        const startWith = (load: () => Promise<void>, databaseDamaged: boolean) => {
+            vi.stubEnv('MODE', 'production');
+            vi.stubEnv('VITEST', '');
+            vi.stubEnv('NODE_ENV', 'production');
+            vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
+            const invoke = vi.spyOn(tauriInvoke, 'invokeNative').mockImplementation(async (command: string) => {
+                if (command === 'get_sync_backend') return 'off' as never;
+                return (command === 'is_database_damaged' ? databaseDamaged : undefined) as never;
+            });
+            useTaskStore.setState({ fetchData: load });
+            return { ...renderWithProviders(<App />), invoke };
+        };
+
+        afterEach(() => {
+            vi.unstubAllEnvs();
+            vi.restoreAllMocks();
+            useTaskStore.setState({ fetchData });
+        });
+
+        it('welcomes a new user', async () => {
+            const { findByRole } = startWith(async () => undefined, false);
+            expect(await findByRole('dialog', { name: /welcome to mindwtr/i })).toBeInTheDocument();
+        });
+
+        it('shows the damaged database message without the Welcome window over it', async () => {
+            const { findByText, queryByRole } = startWith(async () => undefined, true);
+            expect(await findByText(/could not read your tasks/i)).toBeInTheDocument();
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+            expect(queryByRole('dialog', { name: /welcome to mindwtr/i })).toBeNull();
+        });
+
+        it('does not welcome the user when the tasks could not be loaded', async () => {
+            const { invoke, queryByRole } = startWith(async () => {
+                useTaskStore.setState({ error: 'Failed to load data: database is locked' });
+            }, false);
+            await waitFor(() => expect(invoke).toHaveBeenCalledWith('is_database_damaged'));
+            await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+            expect(queryByRole('dialog', { name: /welcome to mindwtr/i })).toBeNull();
+        });
     });
 
     it('does not mark onboarding dismissed when routing to sync setup', async () => {
