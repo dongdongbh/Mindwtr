@@ -1621,12 +1621,12 @@ export const daOverrides: Record<string, string> = {
     'settings.syncOffDesc': 'Slå synkronisering til igen når som helst fra denne skærm.',
     'settings.syncEncryption': 'Kryptering',
     'settings.syncEncryptionDesc':
-        'Krypter de synkroniserede filer med en adgangssætning. Enheder uden adgangssætningen kan ikke læse dem.',
+        'Krypterer de synkroniserede filer med en adgangssætning. Enheder uden den kan ikke læse dem.',
     'settings.syncEncryptionEnable': 'Aktiver kryptering',
     "settings.syncEncryptionUpgrade": "Opgrader synkroniseringskryptering",
-    "settings.syncEncryptionUpgradeWarning": "Opdater først Mindwtr på alle enheder. Ældre versioner kan ikke læse opgraderede synkroniseringsfiler. Opgraderingen bruger en verificeret lokal kopi og stopper, hvis den synkroniserede kopi afviger. Eksisterende krypterede kopier bevares. Gem denne adgangssætning for at gendanne de bevarede kopier, selv hvis du ændrer den senere.",
+    "settings.syncEncryptionUpgradeWarning": "Opdater først Mindwtr på alle enheder. Ældre versioner kan ikke læse opgraderede synkroniseringsfiler. Opgraderingen stopper, hvis den synkroniserede kopi afviger fra denne enhed. De gamle krypterede kopier bevares. Du skal bruge denne adgangssætning for at åbne dem, også efter du har ændret den.",
     "settings.syncEncryptionUpgradeUseLocal": "Opgrader med dette lokale bibliotek",
-    "settings.syncEncryptionUpgradeUseLocalWarning": "Dette erstatter den ældre krypterede eksterne fil med denne enheds lokale bibliotek. Tidligere krypterede eksterne filer forbliver arkiveret til gendannelse. Efter opgraderingen skal du synkronisere dine andre enheder for at flette deres ændringer.",
+    "settings.syncEncryptionUpgradeUseLocalWarning": "Dette erstatter den ældre krypterede fil på synkroniseringsplaceringen med biblioteket på denne enhed. De gamle filer gemmes til gendannelse. Synkroniser derefter dine andre enheder for at flette deres ændringer.",
     "settings.syncEncryptionReconciliationSummary": "Fundne forskelle: {details}",
     "settings.syncEncryptionReconciliationTasks": "{count} opgaver",
     "settings.syncEncryptionReconciliationProjects": "{count} projekter",
@@ -1636,8 +1636,8 @@ export const daOverrides: Record<string, string> = {
     "settings.syncEncryptionReconciliationSettings": "indstillinger",
     "settings.syncEncryptionReconciliationAttachments": "{count} vedhæftninger",
     "settings.syncEncryptionErrorLegacy": "Denne synkroniseringsplacering bruger ældre kryptering. Opdater alle enheder, og vælg derefter Opgrader synkroniseringskryptering.",
-    "settings.syncEncryptionErrorReconciliation": "Det kunne ikke bekræftes, at den lokale og synkroniserede kopi stemmer overens. Sammenlign dine betroede kopier, og løs forskellene, før du prøver igen. Synkronisering forbliver sat på pause.",
-    "settings.syncEncryptionErrorTrustedLocal": "Åbn et komplet, gemt lokalt bibliotek på denne enhed før opgraderingen. Synkronisering forbliver sat på pause.",
+    "settings.syncEncryptionErrorReconciliation": "Mindwtr kunne ikke bekræfte, at denne enhed og den synkroniserede kopi stemmer overens. Synkronisering forbliver på pause. Løs forskellene, og prøv så igen.",
+    "settings.syncEncryptionErrorTrustedLocal": "Åbn et komplet, gemt bibliotek på denne enhed, før du opgraderer. Synkronisering forbliver på pause.",
     'settings.syncEncryptionPassphrase': 'Adgangssætning',
     'settings.syncEncryptionPassphraseConfirm': 'Bekræft adgangssætning',
     'settings.syncEncryptionCurrentPassphrase': 'Aktuel adgangssætning',
@@ -1647,64 +1647,64 @@ export const daOverrides: Record<string, string> = {
     'settings.syncEncryptionGeneratedHint':
         'Skriv denne adgangssætning ned, eller gem den i en adgangskodehåndtering, før du fortsætter.',
     'settings.syncEncryptionWarningLost':
-        'Adgangssætningen kan ikke gendannes. Hvis du mister den, kan de synkroniserede kopier aldrig læses igen. Dataene på denne enhed forbliver læsbare.',
+        'Mister du denne adgangssætning, kan de synkroniserede kopier aldrig læses igen. Ingen kan gendanne den. Data på denne enhed forbliver læsbare.',
     'settings.syncEncryptionWarningDevices':
-        'Opdater hver enhed, du synkroniserer med, til en version, der understøtter kryptering, før du slår dette til. Enheder, der stadig er på en ældre version, stopper med at synkronisere, indtil de er opdateret.',
+        'Opdater Mindwtr på alle enheder, du synkroniserer, før du slår dette til. Enheder med en ældre version stopper med at synkronisere, indtil du opdaterer dem.',
     'settings.syncEncryptionErrorMismatch': 'De to adgangssætninger stemmer ikke overens.',
     'settings.syncEncryptionErrorWrongPassphrase':
         'Denne adgangssætning åbner ikke denne synkroniseringsplacering. Tjek det og prøv igen.',
     'settings.syncEncryptionErrorGeneric':
-        'Ændringen kunne ikke gennemføres. Intet gik tabt - hver original, der blev fjernet, havde allerede en bekræftet krypteret kopi på sin plads, så det er sikkert at prøve igen.',
+        'Ændringen blev ikke fuldført, men intet gik tabt. Du kan trygt prøve igen.',
     'settings.syncEncryptionErrorRotationFirst':
-        'En afbrudt ændring af adgangssætningen efterlod synkroniseringsplaceringen delvist opdateret. Kør Skift adgangssætning igen for at fuldføre ændringen, og slå derefter kryptering fra.',
+        'En ændring af adgangssætningen blev afbrudt undervejs. Kør Skift adgangssætning igen for at gøre den færdig, og slå derefter kryptering fra.',
     'settings.syncEncryptionErrorBackendRequired':
-        'Dette kræver en fungerende synkroniseringsforbindelse - den opdaterer filerne på synkroniseringsstedet, og ingen er konfigureret endnu. Kør en synkronisering først, eller slå kryptering fra og til igen med den nye adgangssætning.',
+        'Dette kræver en fungerende synkroniseringsforbindelse, og der er ikke sat en op endnu. Synkroniser én gang først, eller slå kryptering fra og til igen med den nye adgangssætning.',
     'settings.syncEncryptionErrorBackendIncompatible':
-        'Denne WebDAV-server tilbyder eller håndhæver ikke sikker versionskontrol (stærke ETags og betingede skrivninger), så Mindwtr kan ikke synkronisere eller ændre kryptering sikkert. Brug en kompatibel WebDAV-udbyder, Filsynkronisering eller Dropbox.',
+        'Denne WebDAV-server mangler den versionskontrol (stærke ETags), som sikker synkronisering kræver. Brug en anden WebDAV-udbyder, Filsynkronisering eller Dropbox.',
     'settings.syncEncryptionErrorTransitionIncomplete':
-        'Mindwtr kunne ikke bekræfte, at krypteringsændringen er fuldført. Synkronisering forbliver sat på pause. Prøv den samme krypteringsændring igen, før du ændrer eller frakobler denne synkroniseringsplacering.',
+        'Mindwtr kunne ikke bekræfte ændringen af krypteringen, så synkronisering forbliver på pause. Prøv den samme ændring igen, før du ændrer eller frakobler denne synkroniseringsplacering.',
     'settings.syncEncryptionAbandon': 'Opgiv opsætning',
-    'settings.syncEncryptionAbandonWarning': 'Opgiv den ufærdige ændring af krypteringen kun på denne enhed. Krypteringen slås fra her, og synkroniseringsplaceringen kontaktes ikke, så den kan forblive delvist krypteret, og denne enhed holder synkroniseringen sat på pause der. Gør ændringen færdig eller fortryd den fra en enhed, der kan nå den.',
+    'settings.syncEncryptionAbandonWarning': 'Dette opgiver den ufærdige ændring kun på denne enhed og slår kryptering fra her. Synkroniseringsplaceringen kan forblive delvist krypteret, så synkronisering forbliver på pause. Gør ændringen færdig, eller fortryd den fra en enhed, der kan nå den.',
     'settings.syncEncryptionPassphraseTooLong': 'En adgangssætning må højst bestå af 1.000 tegn.',
-    'settings.syncEncryptionPartlyEncrypted': 'Denne synkroniseringsplacering er delvist krypteret: en ændring af krypteringen blev afbrudt der. Synkroniseringen er sat på pause her, så ukrypterede filer aldrig lander ved siden af krypterede. Gør ændringen færdig eller fortryd den fra en enhed, der kan nå placeringen, og tjek så igen.',
+    'settings.syncEncryptionPartlyEncrypted': 'En ændring af krypteringen blev afbrudt, så denne synkroniseringsplacering er delvist krypteret. Synkronisering er på pause. Gør ændringen færdig, eller fortryd den fra en enhed, der kan nå den, og tjek så igen.',
     'settings.syncEncryptionRecheck': 'Tjek denne placering igen',
     'settings.syncEncryptionEnableBeforeFirstSyncHint':
-        'Synkronisering er ikke konfigureret endnu - adgangssætningen er gemt på denne enhed nu, og den første synkronisering uploader alt, der allerede er krypteret.',
+        'Synkronisering er ikke sat op endnu. Adgangssætningen gemmes på denne enhed, og den første synkronisering uploader kun krypterede data.',
     'settings.syncEncryptionProgressAttachments': 'Opdatering af vedhæftede filer',
     'settings.syncEncryptionProgressDocuments': 'Opdatering af synkroniseringsfiler',
     'settings.syncEncryptionStatusOn': 'Synkroniseringskryptering er aktiveret',
     'settings.syncEncryptionChange': 'Skift adgangssætning',
     'settings.syncEncryptionDisable': 'Slå kryptering fra',
     'settings.syncEncryptionDisableWarning':
-        'De synkroniserede filer går tilbage til almindelig tekst på synkroniseringsstedet. Data på dine enheder påvirkes ikke.',
+        'De synkroniserede filer bliver til klartekst på synkroniseringsplaceringen. Data på dine enheder ændres ikke.',
     'settings.syncEncryptionDisableWarningNoBackend':
-        'Synkronisering er ikke konfigureret, så ingen synkroniserede filer ændres - dette fjerner kun adgangssætningen og nøglen fra denne enhed. En synkroniseringsplacering, der blev krypteret tidligere, forbliver krypteret og har stadig brug for adgangssætningen.',
+        'Synkronisering er ikke sat op, så ingen synkroniserede filer ændres. Dette fjerner kun adgangssætningen og nøglen fra denne enhed. En synkroniseringsplacering, du tidligere har krypteret, forbliver krypteret og kræver stadig adgangssætningen.',
     'settings.syncEncryptionLockedTitle': 'Denne synkroniseringsplacering er krypteret',
     'settings.syncEncryptionLockedDesc':
         'Indtast dens adgangssætning for at læse de synkroniserede filer på denne enhed.',
     'settings.syncEncryptionUnlock': 'Indtast adgangssætning',
     'settings.syncEncryptionDecline': 'Ikke nu',
     'settings.syncEncryptionPausedDesc':
-        'Automatisk synkronisering forbliver sat på pause på denne enhed, indtil du indtaster adgangssætningen.',
+        'Automatisk synkronisering forbliver på pause her, indtil du indtaster adgangssætningen.',
     'settings.syncEncryptionLockedRecheckHint':
-        'Hvis denne synkroniseringsplacering ikke længere indeholder krypterede filer, skal du trykke på Synkroniser nu. Denne enhed gentjekker placeringen og fortsætter.',
+        'Hvis de krypterede filer er væk, så tryk på Synkroniser nu. Mindwtr tjekker derefter igen og fortsætter.',
     'settings.syncEncryptionNoEncryptedRemote':
-        'Der er ingen krypterede filer på denne synkroniseringsplacering længere, så kryptering er nu slået fra på denne enhed. Tænd den igen for at kryptere denne placering.',
+        'Denne synkroniseringsplacering har ikke længere krypterede filer, så kryptering er nu slået fra på denne enhed. Slå den til for at kryptere placeringen igen.',
     'settings.syncEncryptionRemoteEncrypted':
-        'Denne synkroniseringsplacering er krypteret. Indtast dens synkroniseringsadgangssætning for at fortsætte synkroniseringen.',
+        'Denne synkroniseringsplacering er krypteret. Indtast dens adgangssætning for at blive ved med at synkronisere.',
     'settings.syncEncryptionRemotePlaintext':
-        'Synkronisering stoppet: Denne synkroniseringsplacering er ikke længere krypteret. Slå synkroniseringskryptering fra på denne enhed, eller slå den til igen på synkroniseringsstedet.',
+        'Synkronisering stoppet: Denne synkroniseringsplacering er ikke længere krypteret. Slå kryptering fra på denne enhed, eller krypter placeringen igen.',
     'settings.syncEncryptionRemotePlaintextDesc':
-        'Dataene på denne synkroniseringsplacering er ikke krypteret, men denne enhed krypterer sine synkroniseringsdata. Mindwtr har ikke ændret noget der. Krypter synkroniseringsplaceringen med din adgangssætning, eller slå kryptering fra på denne enhed for at synkronisere ukrypteret.',
+        'Denne synkroniseringsplacering er ikke krypteret, men denne enhed krypterer sine data. Intet blev ændret der. Krypter placeringen, eller slå kryptering fra her for at synkronisere ukrypteret.',
     'settings.syncEncryptionEncryptLocation': 'Krypter denne synkroniseringsplacering',
     'settings.syncEncryptionChooseOnCard': 'Denne synkroniseringsplacering er ikke krypteret. Vælg en mulighed på kortet Kryptering.',
     'settings.syncBusyTryAgain': 'Mindwtr er ved at gøre noget andet færdigt. Prøv igen om lidt.',
     'settings.syncWaitingForSync': 'Venter på synkronisering…',
-    'settings.syncEncryptionFinishSetupFirst': 'Gør opsætningen af denne synkroniseringsmetode færdig for at ændre krypteringen. Ændringer af kryptering gælder kun en gemt synkroniseringsmetode.',
+    'settings.syncEncryptionFinishSetupFirst': 'Gør først opsætningen af denne synkroniseringsmetode færdig. Derefter kan du ændre krypteringen.',
     'settings.syncEncryptionPassphraseNeeded':
-        'Synkroniseringen stoppede: Adgangssætningen til denne placering virkede ikke. Indtast den igen for at fortsætte.',
+        'Synkronisering stoppet: Adgangssætningen til denne placering virkede ikke. Indtast den igen.',
     'settings.syncEncryptionStateUnavailable':
-        'Synkronisering er sat på pause, fordi denne enhed ikke kunne læse dens lokale krypteringstilstand. Genstart Mindwtr, og prøv igen. Hvis problemet fortsætter, skal du holde synkronisering på pause og kontakte support, før du ændrer denne synkroniseringsopsætning.',
+        'Synkronisering er på pause, fordi denne enhed ikke kunne læse sine krypteringsindstillinger. Genstart Mindwtr. Hvis det ikke hjælper, så kontakt support, før du ændrer synkroniseringen.',
     'settings.syncEncryptionRetry': 'Prøv igen',
     'settings.syncPreferences': 'Indstillinger for synkronisering',
     'settings.syncPreferencesDesc': 'Vælg, hvilke præferencer der forbliver synkroniserede på tværs af enheder.',
@@ -1730,7 +1730,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncStatusOld': 'Gamle',
     'settings.syncStatusNever': 'Ikke synkroniseret',
     'settings.syncConflictNotice':
-        'Synkroniseringskonflikt løst med last-write-wins. Åbn Indstillinger → Synkroniser for at se detaljerne.',
+        'Synkroniseringskonflikt løst: Seneste ændring beholdt. Se detaljer i Indstillinger → Synkronisering.',
     'settings.queuedSyncFailed': 'Synkronisering i kø mislykkedes.',
     'settings.externalSyncKeptLocal': 'Beholdt lokale ændringer og opdateret synkroniseringsfil.',
     'settings.externalSyncUsedExternal': 'Indlæste ændringer af ekstern synkroniseringsfil.',
@@ -1743,7 +1743,7 @@ export const daOverrides: Record<string, string> = {
         'Dropbox opsætning blev gemt. Oprydning af legitimationsoplysninger vil prøve igen.',
     'settings.emailCaptureFailed': 'Registrering via e-mail mislykkedes',
     'settings.attachmentSyncRetryWarning':
-        'Synkronisering af vedhæftede filer mislykkes stadig. Filer vil prøve igen i baggrunden.',
+        'Vedhæftede filer synkroniseres stadig ikke. Mindwtr prøver igen af sig selv.',
     'settings.syncBadgeSyncing': 'Synkronisering er i gang',
     'settings.syncBadgeHealthy': 'Synkroniser sundt',
     'settings.syncBadgeWarning': 'Synkronisering kræver opmærksomhed',
@@ -1752,41 +1752,41 @@ export const daOverrides: Record<string, string> = {
     'settings.syncIssueAccessibility':
         'Synkronisering kræver opmærksomhed. Tryk for at åbne indstillinger for synkroniseringsdetaljer.',
     'settings.syncFailureOffline': 'Tjek din internetforbindelse, og prøv igen.',
-    'settings.cloudRefusalUnknownToken': 'Serveren kender ikke dette adgangstoken og accepterer ikke nye. Kontrollér tokenet i Indstillinger → Synkronisering, eller spørg den, der driver serveren.',
-    'settings.cloudRefusalAccountLimit': 'Serveren har nået sin grænse for antal konti. Kontrollér tokenet i Indstillinger → Synkronisering, eller bed den, der driver serveren, om at hæve grænsen.',
+    'settings.cloudRefusalUnknownToken': 'Serveren kender ikke dette adgangstoken og accepterer ikke nye. Tjek tokenet i Indstillinger → Synkronisering, eller spørg den, der driver serveren.',
+    'settings.cloudRefusalAccountLimit': 'Serveren accepterer ikke flere konti. Tjek tokenet i Indstillinger → Synkronisering, eller bed den, der driver serveren, om at hæve grænsen.',
     'settings.cloudRefusalCaptureToken': 'Dette adgangstoken kan kun tilføje opgaver. Angiv et token med fuld adgang i Indstillinger → Synkronisering.',
-    'settings.cloudRefusalInvalidData': 'Serveren afviste dette bibliotek, fordi et element i det ikke er gyldigt. Opdater Mindwtr på dine enheder og på serveren, og synkroniser igen.',
-    'settings.cloudRefusalStoredData': 'Serveren kan ikke læse sin gemte kopi af dit bibliotek. Dine data på denne enhed er i sikkerhed. Kontrollér serverens log.',
-    'settings.cloudRefusalStorage': 'Serveren kan ikke bruge sit lager lige nu. Dine data på denne enhed er i sikkerhed. Kontrollér disken og datamappen på serveren.',
-    'settings.cloudRefusalTooLarge': 'Dit bibliotek er større, end serveren tillader. Hæv MINDWTR_CLOUD_MAX_DATA_BODY_BYTES på serveren og en eventuel størrelsesgrænse i en proxy foran den.',
-    'settings.syncNoDataFound': 'Der blev ikke fundet Mindwtr-data på denne synkroniseringsplacering. Hvis du forventede dine opgaver her, så kontrollér, at adressen, mappen eller kontoen er den samme som på din anden enhed.',
+    'settings.cloudRefusalInvalidData': 'Serveren afviste dette bibliotek på grund af et ugyldigt element. Opdater Mindwtr på dine enheder og på serveren, og synkroniser igen.',
+    'settings.cloudRefusalStoredData': 'Serveren kan ikke læse sin kopi af dit bibliotek. Dine data på denne enhed er i sikkerhed. Tjek serverloggen.',
+    'settings.cloudRefusalStorage': 'Serveren kan ikke bruge sit lager. Dine data på denne enhed er i sikkerhed. Tjek disken og datamappen på serveren.',
+    'settings.cloudRefusalTooLarge': 'Dit bibliotek er større, end serveren tillader. Hæv MINDWTR_CLOUD_MAX_DATA_BODY_BYTES og eventuelle størrelsesgrænser for proxy på serveren.',
+    'settings.syncNoDataFound': 'Der blev ikke fundet Mindwtr-data her. Hvis du forventede dine opgaver, så tjek, at adressen, mappen eller kontoen svarer til din anden enhed.',
     'settings.syncFailureAuth':
-        'Gengodkend eller gennemse dine synkroniseringslegitimationsoplysninger i Indstillinger → Synkroniser.',
+        'Log ind igen, eller tjek dit login i Indstillinger → Synkronisering.',
     'settings.syncFailurePermission':
-        'Genvælg synkroniseringsfilen eller -mappen, eller giv adgang igen i Indstillinger → Synkroniser.',
+        'Vælg synkroniseringsfil eller -mappe igen, eller giv adgang i Indstillinger → Synkronisering.',
     'settings.syncFailureRateLimited':
-        'Synkroniserings-backend er hastighedsbegrænsende anmodninger. Vent et øjeblik og prøv igen.',
+        'Synkroniseringsserveren får for mange anmodninger. Vent lidt, og prøv igen.',
     'settings.syncFailureMisconfigured':
-        'Afslut konfigurationen af den valgte synkroniseringsbackend i Indstillinger → Synkroniser.',
+        'Gør synkroniseringsopsætningen færdig i Indstillinger → Synkronisering.',
     'settings.syncFailureConflict':
-        'En anden enhed eller backend rapporterede en synkroniseringskonflikt. Prøv igen, når begge sider er færdige med at synkronisere.',
+        'En anden enhed ændrede dataene samtidig. Prøv igen, når den er færdig med at synkronisere.',
     'settings.syncFailureGeneric': 'Gennemgå indstillinger → Synkroniser, og prøv igen.',
     'settings.syncFailureEncryption':
-        'Denne synkroniseringsplacering er krypteret. Indtast adgangssætningen under Indstillinger → Synkronisering for at fortsætte.',
+        'Denne synkroniseringsplacering er krypteret. Indtast dens adgangssætning i Indstillinger → Synkronisering.',
     'settings.syncSkippedOffline': 'Ingen internetforbindelse. Synkronisering sprunget over.',
     'settings.syncServerUnreachable':
-        'Synkroniseringsserveren kunne ikke nås. Tjek, at Mindwtr har tilladelse til at bruge netværket (mobildata, VPN eller firewall).',
-    'settings.syncQueuedBody': 'Lokale ændringer ankom under synkronisering. Et genforsøg blev automatisk sat i kø.',
+        'Kunne ikke nå synkroniseringsserveren. Tjek, at Mindwtr må bruge netværket (mobildata, VPN eller firewall).',
+    'settings.syncQueuedBody': 'Du lavede ændringer under synkronisering. Mindwtr synkroniserer igen af sig selv.',
     'settings.syncActivationRequeuedBody':
-        'Mindwtr fandt nye ændringer under test af denne synkroniseringsopsætning. Kør Synkroniser nu igen.',
+        'Dine data ændrede sig, mens Mindwtr testede denne opsætning. Kør Synkroniser nu igen.',
     'settings.syncMissingFilesTitle': 'Nogle vedhæftede filer mangler',
-    'settings.syncMissingFilesBody': 'Disse vedhæftede filer findes ikke på denne enhed og ikke på den nye synkroniseringsplacering:\n\n{files}\n\nDu kan fortsætte uden dem. De vedhæftede filer bliver i dine opgaver og projekter og vises som manglende. Filerne bliver, hvor de var, og slettes ikke.',
+    'settings.syncMissingFilesBody': 'Disse vedhæftede filer findes hverken på denne enhed eller på den nye synkroniseringsplacering:\n\n{files}\n\nDu kan fortsætte uden dem. De vedhæftede filer bliver i dine opgaver og projekter og vises som manglende. Ingen filer slettes.',
     'settings.syncMissingFilesMore': 'og {count} mere',
     'settings.syncMissingFilesContinue': 'Fortsæt uden disse filer',
     'settings.syncCompleted': 'Synkronisering fuldført!',
-    'settings.syncCompletedWithConflicts': 'Synkronisering fuldført med {count}-konflikter (løst automatisk).',
+    'settings.syncCompletedWithConflicts': 'Synkronisering fuldført. {count} konflikter blev løst automatisk.',
     'settings.syncClockSkewWarning':
-        'Stor enhedsurskævhed registreret ({skew}). Kontroller tidsindstillingerne på hver enhed.',
+        'Urene på dine enheder afviger med {skew}. Tjek klokkeslættet på hver enhed.',
     'settings.syncAdjustedTimestamps': 'Justerede {count} fremtidsdaterede tidsstempler under synkronisering.',
     'settings.webdavUrl': 'WebDAV URL',
     'settings.webdavUrlPlaceholder': 'https://example.com/remote.php/dav/files/<username>/mindwtr',
@@ -1796,11 +1796,11 @@ export const daOverrides: Record<string, string> = {
     'settings.webdavSave': 'Gem WebDAV',
     'settings.webdavHint': 'Peg på en mappe. Mindwtr gemmer data.json inde i den.',
     'settings.allowInsecureHttp': 'Tillad usikre forbindelser (HTTP)',
-    'settings.allowInsecureHttpHint': 'Brug kun dette på betroede netværk. Data vil blive sendt ukrypteret.',
+    'settings.allowInsecureHttpHint': 'Dine data sendes ukrypteret. Brug kun på et netværk, du stoler på.',
     'settings.cleartextSyncWarningWebdav':
-        'WebDAV-synkronisering bruger HTTP. Dataene er ukrypterede; brug kun dette på et netværk, du har tillid til.',
+        'WebDAV-synkronisering bruger HTTP uden kryptering. Brug kun på et netværk, du stoler på.',
     'settings.cleartextSyncWarningCloud':
-        'Selvhostet synkronisering bruger HTTP. Data er ukrypteret; brug det kun på et betroet netværk.',
+        'Selvhostet synkronisering bruger HTTP uden kryptering. Brug kun på et netværk, du stoler på.',
     'settings.cleartextSyncDismiss': 'Skjul for denne synkroniseringsdestination',
     'settings.webdavBrowserStorageWarning':
         'WebDAV-adgangskoder gemmes i browserlageret. Brug kun på pålidelige enheder.',
@@ -1808,9 +1808,9 @@ export const daOverrides: Record<string, string> = {
     'settings.cloudUrlPlaceholder': 'https://example.com',
     'settings.cloudToken': 'Adgangstoken',
     'settings.cloudTokenHint':
-        'Mindwtr bruger ikke brugerkonti. Dine enheder opretter forbindelse til din server med dette adgangstoken.',
+        'Dine enheder forbinder til din server med dette token. Mindwtr har ingen brugerkonti.',
     'settings.cloudTokenInvalid':
-        'Synkroniseringstoken skal være på 20-512 tegn med bogstaver, tal eller . _ ~ + / = -',
+        'Tokenet skal være på 20-512 tegn: bogstaver, tal eller . _ ~ + / = -',
     'settings.cloudSave': 'Gem Self-Hosted',
     'settings.cloudHint': "Brug URL'en til dit selvhostede slutpunkt.",
     'settings.cloudBaseUrlHint': 'Brug basen URL. Mindwtr tilføjer /v1/data automatisk.',
@@ -2526,11 +2526,11 @@ export const daOverrides: Record<string, string> = {
     'settings.syncStatusFailedSuffix': '(mislykkedes)',
     'settings.syncStatusConflictsSuffix': '(konflikter)',
     'settings.fileSyncHowToIos':
-        '1. Tryk først på "Eksportér sikkerhedskopi", og gem filen i din synkroniseringsmappe (iCloud Drive fungerer bedst)\n2. Tryk på "Vælg mappe", og vælg mappen\n3. Tryk derefter på "Synkroniser" for at flette dataene\n\nBemærk: Nogle udbydere (Google Drive, OneDrive, ownCloud …) deaktiverer mappevalg på iOS. Annuller mappeskærmen; Mindwtr tilbyder i stedet at vælge den eksporterede sikkerhedskopifil i den pågældende app, hvorefter synkroniseringen kører gennem filen. Til servere som Nextcloud og ownCloud er WebDAV-synkronisering den mest pålidelige løsning.',
+        '1. Tryk på "Eksporter sikkerhedskopi", og gem i din synkroniseringsmappe (iCloud Drive fungerer bedst)\n2. Tryk på "Vælg Mappe", og vælg mappen\n3. Tryk på "Synkroniser nu"\n\nHvis mapper i Google Drive, OneDrive, ownCloud eller Nextcloud er nedtonede, så brug iCloud Drive eller WebDAV.',
     'settings.fileSyncHowToAndroid':
-        '1. Vælg eller opret en synkroniseringsmappe på enheden. Spejl den om nødvendigt med en separat app til mappesynkronisering\n2. Tryk på "Eksportér sikkerhedskopi" for at gemme filen der. Tryk derefter på "Vælg mappe", og vælg den samme lokale mappe\n3. Tryk på "Synkroniser" for at flette dataene\n\nBemærk: Vælg ikke placeringen i Google Drive direkte. Brug i stedet den spejlede lokale mappe; Dropbox og WebDAV er alternative løsninger.',
+        '1. Vælg eller opret en synkroniseringsmappe på denne enhed\n2. Tryk på "Eksporter sikkerhedskopi" for at gemme der, tryk så på "Vælg Mappe", og vælg den samme mappe\n3. Tryk på "Synkroniser nu"\n\nVælg ikke Google Drive direkte. Kopiér din Google Drive-mappe til en mappe på denne enhed med en app til mappesynkronisering, eller brug Dropbox eller WebDAV.',
     'settings.fileSyncTip':
-        'Tip: WebDAV anbefales ved hyppige ændringer på flere enheder. Hvis du bruger Syncthing, skal du aktivere Send & Receive + Watch for Changes og trykke på Synkroniser, før du skifter enhed.',
+        'Tip: WebDAV passer godt til hyppige ændringer. Med Syncthing: Send & Receive + Watch for Changes; synkroniser, før du skifter enhed.',
     'settings.syncReadMergeFolder': 'Læs og flet synkroniseringsmappe',
     'settings.syncReadMergeWebdav': 'Læs og flet WebDAV data',
     'settings.syncReadMergeSelfHosted': 'Læs og flet selv-hostede data',
@@ -2640,12 +2640,12 @@ export const daOverrides: Record<string, string> = {
     'settings.calendar.writableTargetUnavailable': 'Kunne ikke oprette eller finde et skrivbart systemkalendermål.',
     'settings.sync.validHttpUrl': 'Indtast en gyldig HTTP(S)-URL.',
     'settings.sync.invalidToken':
-        'Synkroniseringstoken skal være på 20-512 tegn med bogstaver, tal eller . _ ~ + / = -',
+        'Tokenet skal være på 20-512 tegn: bogstaver, tal eller . _ ~ + / = -',
     'settings.sync.folderRequired': 'Vælg en synkroniseringsmappe, ikke en JSON-sikkerhedskopi.',
     'settings.sync.folderPermissionDenied':
         'Mindwtr kan ikke få adgang til denne mappe. Vælg en mappe, du ejer, og prøv derefter igen.',
     'settings.sync.dropboxCredentialCleanupFailed':
-        'Afventende Dropbox-godkendelse kunne ikke ryddes sikkert. Prøv igen.',
+        'Det gamle Dropbox-login kunne ikke ryddes sikkert. Prøv igen.',
     'settings.sync.dropboxDisconnected': 'Afbrudt fra Dropbox.',
     'settings.sync.calendarFeedGenerated': 'URL til kalenderfeed er oprettet.',
     'settings.sync.calendarFeedRevoked': 'Kalenderfeed er tilbagekaldt.',
@@ -2653,13 +2653,13 @@ export const daOverrides: Record<string, string> = {
     'settings.sync.calendarFeedCopyFailed': "Abonnements-URL'en kunne ikke kopieres.",
     'settings.sync.readyToVerify': 'Indstillinger klar. Synkroniser nu for at bekræfte og gemme dem.',
     'settings.sync.verificationFailed':
-        'Synkroniseringsopsætning kunne ikke bekræftes. Dine tidligere synkroniseringsindstillinger er stadig aktive.',
+        'Kunne ikke tjekke ny synkroniseringsopsætning. Dine gamle synkroniseringsindstillinger er stadig aktive.',
     'settings.sync.incomplete':
-        'Synkronisering blev ikke fuldført. Dine tidligere synkroniseringsindstillinger er stadig aktive.',
+        'Synkroniseringen blev ikke færdig. Dine gamle synkroniseringsindstillinger er stadig aktive.',
     'settings.sync.incompleteAfterSwitch':
-        'De nye synkroniseringsindstillinger er aktive, men denne synkronisering blev ikke afsluttet. Mindwtr vil prøve igen af sig selv.',
+        'De nye synkroniseringsindstillinger er aktive, men denne synkronisering blev ikke færdig. Mindwtr prøver igen af sig selv.',
     'settings.sync.remoteWriteDeferred':
-        'Dine ændringer gemmes på denne enhed. En anden enhed skriver til synkroniseringsstedet lige nu; Mindwtr uploader dem på egen hånd snart.',
+        'Dine ændringer er gemt på denne enhed. En anden enhed synkroniserer lige nu, så Mindwtr uploader dem om lidt.',
     'settings.selectSyncFolderTitle': 'Vælg synkroniseringsmappe',
     'calendar.mobile.1Day': '1 dag',
     'calendar.mobile.day': 'dag',
@@ -2933,7 +2933,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.backgroundSyncIntervalOff': 'Fra',
     'settings.syncMobile.clearPendingAttachmentDeletes': 'Vil du rydde afventende sletninger af vedhæftede filer?',
     'settings.syncMobile.cloudkitIsRestrictedOnThisDeviceCheckScreenTimeMdm':
-        'CloudKit er begrænset på denne enhed. Tjek begrænsningerne for skærmtid, MDM eller iCloud, og prøv derefter igen.',
+        'iCloud er begrænset på denne enhed. Tjek Skærmtid eller enhedsstyring (MDM), og prøv så igen.',
     'settings.syncMobile.connectedToDropbox': 'Forbundet til Dropbox.',
     'settings.syncMobile.connectionFailed': 'Forbindelsen mislykkedes',
     'settings.syncMobile.connectionOk': 'Tilslutning OK',
@@ -2947,9 +2947,9 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.dropboxConnectionRemoved': 'Dropbox forbindelse fjernet.',
     'settings.syncMobile.dropboxIsDisabledInFossBuilds': 'Dropbox er deaktiveret i FOSS-versioner.',
     'settings.syncMobile.dropboxOauthRequiresADevelopmentReleaseBuildExpoGoUses':
-        "Dropbox OAuth kræver en udviklings- eller udgivelsesversion. Expo Go bruger midlertidige omdirigerings-URI'er, som Dropbox afviser.",
+        "Dropbox kræver en udviklings- eller udgivelsesversion. Det virker ikke i Expo Go.",
     'settings.syncMobile.dropboxTokenIsInvalidOrRevokedPleaseTapConnectDropbox':
-        'Dropbox token er ugyldig eller tilbagekaldt. Tryk på Tilslut Dropbox for at genautorisere.',
+        'Dropbox-adgangen er ikke længere gyldig. Tryk på Tilslut Dropbox for at logge ind igen.',
     'settings.syncMobile.dropboxUnavailable': 'Dropbox ikke tilgængelig',
     'settings.syncMobile.dropboxUnavailableInExpoGo': 'Dropbox er ikke tilgængelig i Expo Go',
     'settings.syncMobile.error': 'Fejl',
@@ -2961,7 +2961,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.howToSync': 'Sådan synkroniseres',
     'settings.syncMobile.httpsRequired': 'HTTPS påkrævet',
     'settings.syncMobile.icloudIsTemporarilyUnavailableWaitAMomentThenTapSync':
-        'iCloud er midlertidigt utilgængelig. Vent et øjeblik, og tryk derefter på "Synkroniser nu" igen.',
+        'iCloud er ikke tilgængelig lige nu. Tryk på "Synkroniser nu" igen om et øjeblik.',
     'settings.syncMobile.icloudRestricted': 'iCloud begrænset',
     'settings.syncMobile.icloudSignInRequired': 'iCloud-logon påkrævet',
     'settings.syncMobile.icloudStatusUnavailable': 'iCloud status ikke tilgængelig',
@@ -2989,11 +2989,11 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.mindwtrAsksTheSystemToSyncAboutEvery15Minutes':
         'Mindwtr beder systemet om at synkronisere cirka hvert 15. minut, når netværks- og batteriforholdene tillader det. iOS kan vente længere; Android batterioptimering kan forsinke baggrundsarbejde.',
     'settings.syncMobile.oauthWithDropboxAppFolderAccessMindwtrSyncsAppsMindwtr':
-        'OAuth med Dropbox app-mappeadgang. Mindwtr synkroniserer /Apps/Mindwtr/data.json og /Apps/Mindwtr/attachments/* i din Dropbox.',
+        'Mindwtr kan kun åbne sin egen Dropbox-mappe: /Apps/Mindwtr/data.json og /Apps/Mindwtr/attachments/*.',
     'settings.syncMobile.onlyClearTheseIfYouNoLongerWantMindwtrTo':
         'Ryd kun disse, hvis du ikke længere ønsker, at Mindwtr skal slette disse filer fra den gamle synkroniseringsbackend. Dette sletter ingen filer.',
     'settings.syncMobile.onlyUseThisOnTrustedNetworksSyncDataWillBe':
-        'Brug kun dette på betroede netværk. Synkroniseringsdata vil blive sendt ukrypteret.',
+        'Dine data sendes ukrypteret. Brug kun på et netværk, du stoler på.',
     'settings.syncMobile.openDropboxOauthSignInInBrowser': 'Åbn Dropbox OAuth-logon i browseren.',
     'settings.syncMobile.pendingRemoteDeletes': 'Afventer fjernsletninger',
     'settings.syncMobile.pleaseChooseAMindwtrBackupJsonFileInTheTarget':
@@ -3007,7 +3007,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.pleaseSetAWebdavUrlFirst': 'Indstil venligst en WebDAV URL først',
     'settings.syncMobile.pleaseSetUpSyncFirst': 'Indstil synkronisering først',
     'settings.syncMobile.publicHttpSyncUrlsAreBlockedUseHttpsOrEnable':
-        "Offentlige HTTP-URL'er til synkronisering er blokeret. Brug HTTPS, eller tillad kun usikker HTTP på et privat netværk, du har tillid til.",
+        "Offentlige HTTP-synkroniseringsadresser er blokeret. Brug HTTPS. Tillad kun HTTP på et privat netværk, du stoler på.",
     'settings.syncMobile.readAndMergeDropboxData': 'Læs og flet Dropbox data.',
     'settings.syncMobile.readAndMergeTheLatestCloudkitDataNow': 'Læs og flet de seneste CloudKit data nu.',
     'settings.syncMobile.replaceLocalDataFromABackupJsonFile': 'Erstat lokale data med en JSON-sikkerhedskopi.',
@@ -3026,19 +3026,19 @@ export const daOverrides: Record<string, string> = {
     'settings.syncMobile.syncFolderIsReadOnly': 'Synkroniseringsmappen er skrivebeskyttet',
     'settings.syncMobile.syncFolderSetSuccessfully': 'Synkroniseringsmappe er indstillet',
     'settings.syncMobile.syncsYourTasksProjectsAndAreasAcrossAppleDevicesUsing':
-        'Synkroniserer dine opgaver, projekter og områder på tværs af Apple-enheder ved hjælp af CloudKit. Ingen Mindwtr-kontoopsætning er påkrævet. Tryk på "Synkroniser nu" for at tvinge en øjeblikkelig sammenfletning.',
+        'Synkroniserer dine Apple-enheder via iCloud. Du behøver ingen Mindwtr-konto. Tryk på "Synkroniser nu" for at synkronisere med det samme.',
     'settings.syncMobile.syncsYourTasksProjectsAndAreasAcrossAppleDevicesUsing2':
-        'Synkroniserer dine opgaver, projekter og områder på tværs af Apple-enheder ved hjælp af CloudKit. Hvis synkronisering ikke starter, skal du kontrollere, at iCloud er aktiveret for denne enhed og app, og derefter trykke på "Synkroniser nu".',
+        'Synkroniserer dine Apple-enheder via iCloud. Hvis synkroniseringen ikke starter, skal du slå iCloud til for Mindwtr og derefter trykke på "Synkroniser nu".',
     'settings.syncMobile.theSelectedFileCameFromATemporaryIosFilesCopy':
-        'Den valgte fil kom fra en midlertidig kopi i Filer på iOS. Udbydere som Google Drive og OneDrive er endnu ikke pålidelige til filsynkronisering her. Vælg i stedet iCloud Drive, eller skift til WebDAV.',
+        'iOS gav kun Mindwtr en midlertidig kopi af denne fil. Google Drive og OneDrive fungerer ikke pålideligt her. Vælg iCloud Drive eller WebDAV.',
     'settings.syncMobile.theSelectedFileCameFromATemporaryIosFilesCopy2':
-        'Den valgte fil kom fra en midlertidig kopi i Filer på iOS. Udbydere som Google Drive og OneDrive er endnu ikke pålidelige til filsynkronisering her. Gå til Indstillinger → Synkronisering, vælg iCloud Drive, eller skift til WebDAV.',
+        'iOS gav kun Mindwtr en midlertidig kopi af denne fil. Google Drive og OneDrive fungerer ikke pålideligt her. Vælg iCloud Drive eller WebDAV under Indstillinger → Synkronisering.',
     'settings.syncMobile.theSelectedFolderIsReadOnlyChooseAWritableLocation':
-        'Den valgte mappe er skrivebeskyttet. Vælg en skrivbar placering, eller gør skymappen tilgængelig offline i Filer, før du vælger den.',
+        'Denne mappe er skrivebeskyttet. Vælg en anden, eller gør først skymappen tilgængelig offline i Filer.',
     'settings.syncMobile.theSelectedFolderIsReadOnlyPleaseChooseAWritable':
-        'Den valgte mappe er skrivebeskyttet. Vælg venligst en skrivbar mappe (f.eks. Mine filer), eller gør den tilgængelig offline.',
+        'Denne mappe er skrivebeskyttet. Vælg en anden (f.eks. Mine filer), eller gør den tilgængelig offline.',
     'settings.syncMobile.thisDeviceIsNotSignedIntoIcloudOpenIosSettings':
-        'Denne enhed er ikke logget ind på iCloud. Åbn iOS Indstillinger, log ind på din Apple-konto, aktiver iCloud for Mindwtr, kom så tilbage og tryk på "Synkroniser nu".',
+        'Denne enhed er ikke logget ind på iCloud. Log ind i iOS-indstillinger, slå iCloud til for Mindwtr, og tryk derefter på "Synkroniser nu".',
     'settings.syncMobile.unsupportedCloudProviderOnIos': 'Ikke-understøttet cloud-udbyder på iOS',
     'settings.syncMobile.iosFolderFallbackTitle': 'Mappe kan ikke vælges?',
     'settings.syncMobile.iosFolderFallbackMessage':
@@ -3357,7 +3357,7 @@ export const daOverrides: Record<string, string> = {
     'settings.syncPreferenceSavedFilters': 'Gemte filtre',
     'settings.backgroundSync': 'Baggrundssynkronisering',
     'settings.backgroundSyncDesc':
-        'Synkronisering på computeren kører ved opstart, når appen får fokus igen, hvert 15. minut, mens Mindwtr kører, og kort efter ændringer af opgaver eller projekter. Luk til systembakken holder den aktiv; Start ved login kan starte den efter login. Når appen afsluttes, stopper baggrundssynkroniseringen.',
+        'Synkroniserer ved opstart, efter ændringer og hvert 15. minut, mens Mindwtr kører.',
     'settings.attachmentsCleanupPendingDeletes': 'Afventer fjernsletninger',
     'settings.attachmentsCleanupPendingDeletesClear': 'Ryd afventende sletninger',
     'settings.attachmentsCleanupPendingDeletesConfirm':
@@ -3381,10 +3381,10 @@ export const daOverrides: Record<string, string> = {
     'settings.calendarPushDeviceCopiesHint': 'Hver enhed tilføjer sin egen kopi af hver begivenhed. Hvis dine kalendere synkroniseres mellem enheder, skal du kun slå dette til på én enhed.',
     'settings.cloudRememberToken': 'Husk tokenet i denne browser',
     'settings.cloudRememberTokenHint':
-        'Gemmer tokenet i localStorage, så PWA-synkronisering fungerer efter genåbning. Må ikke bruges på delte enheder.',
+        'Gemmer tokenet i localStorage, så synkronisering virker efter genåbning. Brug ikke på delte enheder.',
     'settings.cloudProviderCloudkit': 'iCloud',
     'settings.cloudkitDesc':
-        'Synkroniserer dine opgaver, projekter og områder på tværs af Apple-enheder ved hjælp af iCloud. Ingen opsætning påkrævet.',
+        'Synkroniserer dine Apple-enheder via iCloud. Kræver ingen opsætning.',
     'settings.obsidianVault': 'Import fra Obsidian-vault',
     'settings.obsidianVaultDesc':
         'Importér opgaver fra en lokal Obsidian-vault. Obsidian forbliver stedet for dine noter og registreringer; Mindwtr håndterer de egentlige forpligtelser.',
@@ -3517,27 +3517,27 @@ export const daOverrides: Record<string, string> = {
     'settings.importDiagnostics.unsupportedRecurrence':
         '{{count}} ikke-understøttede gentagelsesregler blev holdt som noter.',
     'settings.syncRemoteBusy':
-        'En anden Mindwtr-enhed holder denne synkroniseringsplacering et øjeblik. Synkronisering vil prøve igen af sig selv.',
+        'En anden enhed synkroniserer lige nu. Mindwtr prøver igen af sig selv.',
     'settings.syncRemoteCleanupDeferred':
-        'Synkroniseringen er fuldført. Mindwtr kunne ikke fjerne den midlertidige synkroniseringslås, men den udløber automatisk. Det er ikke nødvendigt at prøve igen.',
+        'Synkronisering fuldført. En midlertidig lås bliver på synkroniseringsplaceringen og udløber af sig selv. Du behøver ikke gøre noget.',
     'settings.syncAttachmentWriteDeferred':
-        'Nogle ændringer af vedhæftede filer kunne ikke afsluttes. Gendan eventuelle manglende lokale filer, eller fjern de berørte vedhæftede filer, og synkroniser derefter igen.',
+        'Nogle vedhæftede filer kunne ikke synkroniseres. Gendan de manglende filer, eller fjern de vedhæftede filer, og synkroniser igen.',
     'settings.syncFileAttachmentTooLarge':
-        'Mindwtr beholdt den lokale vedhæftede fil. Filsynkronisering kan kun synkronisere vedhæftede filer under 100 MB. Erstat den med en mindre fil, eller fjern den vedhæftede fil, og synkroniser derefter igen.',
+        'Denne vedhæftede fil er for stor til Filsynkronisering (grænse: 100 MB). Den bliver på denne enhed. Brug en mindre fil, eller fjern den, og synkroniser igen.',
     'settings.syncFileGenerationCorrupt':
-        'Mindwtr beholdt den lokale vedhæftning, men kopien i den valgte synkroniseringsmappe er beskadiget. Fjern den beskadigede version fra mappen, eller vælg en anden synkroniseringsmappe, og kør derefter Synkroniser nu.',
+        'Kopien af en vedhæftet fil i din synkroniseringsmappe er beskadiget. Filen på denne enhed er i sikkerhed. Slet den beskadigede kopi fra mappen, eller vælg en anden mappe, og kør derefter Synkroniser nu.',
     'settings.syncFileLockBusy':
-        'En anden Mindwtr-operation bruger Filsynkronisering. Vent til det er færdigt; Mindwtr forsøger automatisk igen.',
+        'En anden Mindwtr-handling bruger stadig Filsynkronisering. Mindwtr prøver igen af sig selv.',
     'settings.syncFileLockActivationBusy':
-        'En anden Mindwtr-operation bruger Filsynkronisering. Vent til det er færdigt, og prøv derefter Synkroniser nu igen.',
+        'En anden Mindwtr-handling bruger stadig Filsynkronisering. Vent på den, og kør så Synkroniser nu igen.',
     'settings.syncFileLockCleanupDeferred':
-        'Synkronisering fuldført, men Mindwtr kunne ikke frigive filsynkroniseringslåsen. Genstart Mindwtr før synkronisering igen. Det er ikke nødvendigt at prøve igen.',
+        'Synkronisering fuldført, men synkroniseringsmappen er stadig låst. Genstart Mindwtr, før du synkroniserer igen.',
     'settings.syncFileLockUnavailable':
-        'Mindwtr kan ikke sikkert låse denne filsynkroniseringsplacering. Genvælg mappen, genstart eller opdater Mindwtr, eller brug WebDAV.',
+        'Mindwtr kan ikke låse denne synkroniseringsmappe sikkert. Vælg den igen, genstart eller opdater Mindwtr, eller brug WebDAV.',
     'settings.syncEncryptionCleanupDeferred':
-        'Kryptering blev opdateret. Mindwtr kunne ikke fjerne den midlertidige synkroniseringslås, men den udløber automatisk. Det er ikke nødvendigt at prøve igen.',
+        'Krypteringsændringen er færdig. En midlertidig lås bliver på synkroniseringsplaceringen og udløber af sig selv. Du behøver ikke prøve igen.',
     'settings.syncEncryptionFileCleanupDeferred':
-        'Kryptering blev opdateret, men Mindwtr kunne ikke frigive filsynkroniseringslåsen. Genstart Mindwtr før synkronisering igen. Gentag ikke krypteringsændringen.',
+        'Krypteringsændringen er færdig, men synkroniseringsmappen er stadig låst. Genstart Mindwtr, før du synkroniserer igen. Gentag ikke ændringen.',
     'shareCard.title': 'Min ugentlige refleksion',
     'shareCard.action': 'Del min refleksion',
     'shareCard.reflectionLabel': 'Hvad skal du til næste uge?',
@@ -3795,7 +3795,7 @@ export const daOverrides: Record<string, string> = {
     "appLock.recoveryPending": "Den ventende ændring af app-låsen kunne ikke bekræftes. Annuller den for at fortsætte med den gemte indstilling.",
     "appLock.cancelPendingChange": "Annuller ventende ændring",
     "settings.startupRecoveryNeeded": "Det eksisterende bibliotek skal gendannes. Prøv igen.",
-    "settings.syncRestartRequired": "Handlingen kunne ikke bekræftes. Luk og genåbn Mindwtr, før du prøver igen.",
+    "settings.syncRestartRequired": "Mindwtr kunne ikke bekræfte dette. Luk og genåbn appen, før du prøver igen.",
     "taskEdit.saveOrDiscardFirst": "Gem eller kassér denne kladde først.",
     "taskEdit.personChangedReview": "Personen blev ændret efter oprettelsen. Gennemse tildelingen, før du gemmer.",
     "taskEdit.saveNotSubmitted": "Gemningen blev ikke sendt. Gennemse kladden, og gem igen.",

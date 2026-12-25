@@ -63,7 +63,7 @@ const reportedZhHantLabels = {
     importOmniFocus: '從 OmniFocus 匯入',
     importOmniFocusDesc: '來自 OmniFocus CSV、JSON 或 ZIP 匯出檔的專案與收集箱任務。',
     backgroundSync: '後台同步',
-    backgroundSyncDesc: '桌面端會在啟動時、應用重新獲得焦點時、Mindwtr 執行時每 15 分鐘一次，以及任務/專案變更後短暫延遲同步。關閉到托盤可保持執行；開機自動啟動可在登入後啟動。退出應用會停止桌面後台同步。',
+    backgroundSyncDesc: '在啟動時、變更後，以及 Mindwtr 執行期間每 15 分鐘同步一次。',
     attachmentsCleanupPendingDeletes: '待處理遠程刪除',
     attachmentsCleanupPendingDeletesClear: '清除待處理刪除',
     calendarChooseLocalFile: '選擇本地 .ics 文件',

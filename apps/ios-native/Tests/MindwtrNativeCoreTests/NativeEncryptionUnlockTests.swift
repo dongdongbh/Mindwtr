@@ -709,7 +709,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
         let form = try await encryptionRows(host), fields = form.filter { $0["kind"] as? String == "field" }
         XCTAssertEqual(Set(fields.compactMap { $0["field"] as? String }), Set(["next", "confirm"]))
         XCTAssertTrue(fields.allSatisfy { $0["secure"] as? Bool == true && $0["value"] == nil })
-        XCTAssertTrue(form.contains { $0["text"] as? String == "Sync is not set up yet — the passphrase is saved on this device now, and the first sync uploads everything already encrypted." })
+        XCTAssertTrue(form.contains { $0["text"] as? String == "Sync is not set up yet. The passphrase is saved on this device, and the first sync uploads only encrypted data." })
         XCTAssertFalse(form.contains { let action = $0["action"] as? [String: Any]; return ["reveal", "generate", "decline", "recheck"].contains(action?["type"] as? String ?? "") || ["change", "unlock", "abandon"].contains(action?["flow"] as? String ?? "") })
         _ = try await action(host, ["type": "submit", "flow": "enable"], requestID: UUID().uuidString.lowercased())
         let material = try XCTUnwrap(cachedKey()), enabledState = try storedState(), enabledConfiguration = try stored()
@@ -733,7 +733,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
         _ = try await action(cold, ["type": "open", "flow": "disable"])
         let confirmation = try await encryptionRows(cold)
         XCTAssertFalse(confirmation.contains { $0["kind"] as? String == "field" })
-        XCTAssertTrue(confirmation.contains { $0["tone"] as? String == "warning" && $0["text"] as? String == "Sync is not set up, so no synced files change — this only removes the passphrase and key from this device. A sync location that was encrypted earlier stays encrypted and still needs the passphrase." })
+        XCTAssertTrue(confirmation.contains { $0["tone"] as? String == "warning" && $0["text"] as? String == "Sync is not set up, so no synced files change. This only removes the passphrase and key from this device. A location you encrypted before stays encrypted and still needs the passphrase." })
         _ = try await action(cold, ["type": "submit", "flow": "disable"], requestID: UUID().uuidString.lowercased())
         XCTAssertNil(try cachedKey()); XCTAssertNil(try stored()["@mindwtr_sync_encryption_state_v1"])
         let disabledConfiguration = try stored()
@@ -1166,7 +1166,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
             XCTAssertEqual(state["state"] as? String, "off"); XCTAssertNil(state["incompleteTransition"]); XCTAssertNil(state["partlyEncryptedScope"])
         }
         let card = try await encryptionRows(host), fields = card.filter { $0["kind"] as? String == "field" }
-        XCTAssertTrue(card.contains { $0["tone"] as? String == "danger" && $0["text"] as? String == "This WebDAV server does not provide or enforce safe version checks (strong ETags and conditional writes), so Mindwtr cannot safely sync or change encryption. Use a compatible WebDAV provider, File Sync, or Dropbox." })
+        XCTAssertTrue(card.contains { $0["tone"] as? String == "danger" && $0["text"] as? String == "This WebDAV server lacks the version checks (strong ETags) that safe sync needs. Use another WebDAV provider, File Sync or Dropbox." })
         XCTAssertEqual(Set(fields.compactMap { $0["field"] as? String }), Set(["next", "confirm"]))
         XCTAssertTrue(fields.allSatisfy { $0["secure"] as? Bool == true && $0["value"] == nil })
         let submit = try XCTUnwrap(card.first { ($0["action"] as? [String: Any])?["type"] as? String == "submit" })
@@ -1200,7 +1200,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
         _ = try await action(host, ["type": "submit", "flow": "enable"], requestID: UUID().uuidString.lowercased())
         try assertEnableCompleted(original); XCTAssertEqual(try rows(), before)
         let card = try await encryptionRows(host)
-        XCTAssertTrue(card.contains { $0["tone"] as? String == "warning" && $0["text"] as? String == "Encryption was updated. Mindwtr could not remove the temporary sync lock, but it expires automatically. No retry is needed." })
+        XCTAssertTrue(card.contains { $0["tone"] as? String == "warning" && $0["text"] as? String == "The encryption change is done. A temporary lock stays at the sync location and expires by itself. No need to try again." })
         XCTAssertTrue(remote.recorded.contains { $0.method == "DELETE" && $0.path == "/sync/.mindwtr-sync-fence-v1.json" && $0.status == 503 })
         XCTAssertNotNil(remote.bytes("/sync/.mindwtr-sync-fence-v1.json")); XCTAssertEqual(try markers("v1.3.5/ios-encryption-selected"), 0)
         assertDrained(); await host.close()
@@ -1661,7 +1661,7 @@ final class NativeEncryptionUnlockTests: XCTestCase {
         XCTAssertEqual(try cachedKey(), key()); XCTAssertEqual(try storedState()["state"] as? String, "enabled")
         let warningRows = try await encryptionRows(host)
         XCTAssertTrue(warningRows.contains {
-            $0["tone"] as? String == "warning" && $0["text"] as? String == "Encryption was updated. Mindwtr could not remove the temporary sync lock, but it expires automatically. No retry is needed."
+            $0["tone"] as? String == "warning" && $0["text"] as? String == "The encryption change is done. A temporary lock stays at the sync location and expires by itself. No need to try again."
         }, "The exact cleanup-deferred message must be visible")
         XCTAssertFalse(warningRows.contains { $0["tone"] as? String == "danger" })
         XCTAssertTrue(remote.recorded.contains { $0.method == "DELETE" && $0.path == "/sync/.mindwtr-sync-fence-v1.json" && $0.status == 503 }, "The actual fence release was refused")

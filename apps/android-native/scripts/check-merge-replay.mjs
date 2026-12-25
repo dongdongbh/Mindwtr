@@ -251,7 +251,7 @@ const runCase = (point, fault) => withLibrary(caseId(point, fault), async (ctx) 
         let took = false;
         while (Date.now() - since < 180_000) {
             const result = JSON.stringify(await ctx.a.syncNow('webdav', settings));
-            if (!result.includes('holding this sync location')) { took = true; break; }
+            if (!result.includes('Another device is syncing right now')) { took = true; break; }
             await sleep(5_000);
         }
         check(took, `${label}: the restarted A took over the dead process's sync fence (${Math.round((Date.now() - since) / 1000)} s)`);

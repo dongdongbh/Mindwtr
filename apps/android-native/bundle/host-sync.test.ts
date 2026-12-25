@@ -2248,7 +2248,7 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         await act({ type: 'open', flow: 'abandon' });
         expect(await act({ type: 'submit', flow: 'abandon' }, crypto.randomUUID())).toMatchObject({ ok: true });
         const texts = (view().encryption?.rows ?? []).filter((row) => row.kind === 'text').map((row) => (row as { text: string }).text);
-        expect(texts.some((text) => text.startsWith('This sync location is partly encrypted'))).toBe(true);
+        expect(texts.some((text) => text.startsWith('An encryption change was cut off'))).toBe(true);
         expect(new TextDecoder().decode(folder.files.get(peer))).toBe('mid rewrite attachment 1203');
         expect(folder.text('data.json')).toContain('Mid rewrite task');
         expect(folder.text('data.json.enc')).toBeNull();
@@ -2256,7 +2256,7 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
 
         expect(await act({ type: 'recheck' }, crypto.randomUUID())).toMatchObject({ ok: true });
         const rechecked = (view().encryption?.rows ?? []).filter((row) => row.kind === 'text').map((row) => (row as { text: string }).text);
-        expect(rechecked.some((text) => text.startsWith('This sync location is partly encrypted'))).toBe(false);
+        expect(rechecked.some((text) => text.startsWith('An encryption change was cut off'))).toBe(false);
         expect(flows()).toContain('enable');
         expect(await enable()).toMatchObject({ ok: true });
         expect(view().encryption?.rows.some((row) => row.kind === 'text' && (row as { text: string }).text.includes('passphrase does not open'))).toBe(false);
@@ -2413,7 +2413,7 @@ it('picks an encrypted File folder on a second device with RN\'s encrypted-locat
     const view = () => { const read = contract.getSyncSettings(); if (!read.ok) throw new Error('No Settings view'); return read.value; };
     const picked = await contract.pickSyncFolder({ requestId: crypto.randomUUID(), revision: view().configRevision });
     expect(picked).toEqual({ ok: true, value: { toasts: [expect.objectContaining({ tone: 'warning',
-        message: 'This sync location is encrypted. Enter its sync passphrase to continue syncing.' })] } });
+        message: 'This sync location is encrypted. Enter its passphrase to keep syncing.' })] } });
     expect(reader.fixture.kv.get(SYNC_BACKEND_KEY)).toBe('file');
     expect(view().encryption?.rows.filter((row) => row.kind === 'action').map((row) => row.action)).toContainEqual({ type: 'open', flow: 'unlock' });
     await act(contract, { type: 'open', flow: 'unlock' });

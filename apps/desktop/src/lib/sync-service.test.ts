@@ -699,7 +699,7 @@ describe('SyncService testability hooks', () => {
 
             (SyncService as any).finalizeAttachmentWarningState({ hadAttachmentWarning: true }, { success: true });
             expect(showToast).toHaveBeenCalledWith(
-                'Attachment sync is still failing. Files will retry in the background.',
+                'Attachments still do not sync. Mindwtr will try again by itself.',
                 'error',
                 6000,
             );

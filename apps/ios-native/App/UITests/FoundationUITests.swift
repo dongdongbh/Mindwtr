@@ -2589,7 +2589,7 @@ final class FoundationUITests: XCTestCase {
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "abandon")
         for name in encryptionFields("change") { XCTAssertFalse(app.secureTextFields["sync-encryption-" + name].exists) }
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Abandon the unfinished encryption change on this device only. Encryption turns off here and the sync location is not contacted, so it may stay partly encrypted, and this device keeps sync paused there. Finish or undo the change from a device that can reach it.")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "This gives up the unfinished change on this device only and turns encryption off here. The sync location may stay partly encrypted, so sync stays paused. Finish or undo the change from a device that can reach it.")).firstMatch.exists)
         revealPagedElement(app, app.buttons["sync-encryption-cancel"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-cancel")
         let abandon = app.buttons["sync-encryption-open-abandon"]
@@ -2600,7 +2600,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "sync-encryption-abandon")
         let recheck = app.buttons["sync-encryption-recheck"]
         boardEnabled(recheck, timeout: 60)
-        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "This sync location is partly encrypted: an encryption change was cut off there. Sync stays paused here so plain files never land beside encrypted ones. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
+        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "An encryption change was cut off, so this sync location is partly encrypted. Sync is paused. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
         XCTAssertTrue(partly.exists)
         for id in ["open-enable", "open", "open-change", "open-disable", "open-abandon"] {
             XCTAssertFalse(app.buttons["sync-encryption-" + id].exists)
@@ -2629,7 +2629,7 @@ final class FoundationUITests: XCTestCase {
         task371OpenSync(app, openFlow: false)
         let recheck = app.buttons["sync-encryption-recheck"]
         boardEnabled(recheck, timeout: 30)
-        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "This sync location is partly encrypted: an encryption change was cut off there. Sync stays paused here so plain files never land beside encrypted ones. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
+        let partly = app.staticTexts.matching(NSPredicate(format: "label == %@", "An encryption change was cut off, so this sync location is partly encrypted. Sync is paused. Finish or undo the change from a device that can reach it, then check again.")).firstMatch
         XCTAssertTrue(partly.exists)
         revealPagedElement(app, recheck, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-recheck")
@@ -2651,7 +2651,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "enable", backend: "off")
-        let hint = "Sync is not set up yet — the passphrase is saved on this device now, and the first sync uploads everything already encrypted."
+        let hint = "Sync is not set up yet. The passphrase is saved on this device, and the first sync uploads only encrypted data."
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", hint)).firstMatch.exists)
         for name in encryptionFields("enable") {
             task322Type(app, "sync-encryption-" + name, "synthetic-native-local-388", secure: true)
@@ -2676,7 +2676,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments = ["--native-ui-test-library", library, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); defer { app.terminate() }
         task371OpenSync(app, flow: "disable", backend: "off")
-        let warning = "Sync is not set up, so no synced files change — this only removes the passphrase and key from this device. A sync location that was encrypted earlier stays encrypted and still needs the passphrase."
+        let warning = "Sync is not set up, so no synced files change. This only removes the passphrase and key from this device. A location you encrypted before stays encrypted and still needs the passphrase."
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", warning)).firstMatch.exists)
         for name in encryptionFields("change") { XCTAssertFalse(app.secureTextFields["sync-encryption-" + name].exists) }
         revealPagedElement(app, app.buttons["sync-encryption-cancel"], in: app.scrollViews["sync-screen"])
@@ -2722,7 +2722,7 @@ final class FoundationUITests: XCTestCase {
         }
         revealPagedElement(app, app.buttons["sync-encryption-enable"], in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-encryption-enable")
-        let refusal = app.staticTexts.matching(NSPredicate(format: "label == %@", "This WebDAV server does not provide or enforce safe version checks (strong ETags and conditional writes), so Mindwtr cannot safely sync or change encryption. Use a compatible WebDAV provider, File Sync, or Dropbox.")).firstMatch
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label == %@", "This WebDAV server lacks the version checks (strong ETags) that safe sync needs. Use another WebDAV provider, File Sync or Dropbox.")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 60))
         boardEnabled(app.buttons["sync-back"], timeout: 60)
         for name in encryptionFields("enable") {
@@ -2909,7 +2909,7 @@ final class FoundationUITests: XCTestCase {
     private func task322RestartGate(_ app: XCUIApplication) {
         let gate = app.descendants(matching: .any).matching(identifier: "sync-restart-gate").firstMatch
         XCTAssertTrue(gate.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["The operation could not be confirmed. Close and reopen Mindwtr before trying again."].exists)
+        XCTAssertTrue(app.staticTexts["Mindwtr could not confirm this. Close and reopen it before you try again."].exists)
         for id in ["tab-menu", "tab-inbox", "capture-open", "settings-back", "sync-back", "sync-save", "sync-now", "sync-test",
                    "sync-reload", "persistence-retry", "task-attachment-retry", "task-recovery-retry-checkpoint"] {
             XCTAssertFalse(app.buttons[id].exists, "Unknown Sync completion cannot expose editing or same-host retry")
@@ -45911,7 +45911,7 @@ extension FoundationUITests {
         XCTAssertTrue(app.buttons["sync-option-file"].isSelected)
         let error = app.staticTexts["sync-error"]
         XCTAssertFalse(error.waitForExistence(timeout: 3), error.exists ? error.label : "")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "finish setting up this sync method")).firstMatch.exists,
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Finish setting up this sync method")).firstMatch.exists,
             "The picked folder is saved, so the Encryption card can act on it")
     }
 
@@ -46226,7 +46226,7 @@ extension FoundationUITests {
         boardEnabled(option, timeout: 30); revealPagedElement(app, option, in: app.scrollViews["sync-screen"])
         boardTap(app, "sync-option-dropbox")
         XCTAssertTrue(app.buttons["sync-dropbox-connect"].waitForExistence(timeout: 30))
-        let note = app.staticTexts["To change encryption, finish setting up this sync method first. Encryption changes apply only to a saved sync method."]
+        let note = app.staticTexts["Finish setting up this sync method first. Then you can change encryption."]
         revealPagedElement(app, note, in: app.scrollViews["sync-screen"], requireHittable: false)
         XCTAssertTrue(note.exists)
         XCTAssertFalse(app.buttons["sync-encryption-open-disable"].exists)

@@ -407,7 +407,7 @@ try {
 
     for (const deadline = Date.now() + 180_000; ;) {
         const answer = JSON.stringify(await second.syncNow('webdav', { ...webdavFields, password: null }));
-        if (!answer.includes('holding this sync location')) break;
+        if (!answer.includes('Another device is syncing right now')) break;
         if (Date.now() > deadline) fail('the second device stayed fenced out of the folder for 3 minutes');
         await sleep(5_000);
     }

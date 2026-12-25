@@ -16,7 +16,7 @@ describe('showSyncErrorToast', () => {
         localStorage.setItem('mindwtr-language', 'de');
         await loadTranslations('de');
         showSyncErrorToast('Cloud PUT failed (403): Forbidden — Token namespace creation is disabled (log: /private/sync.log)');
-        expect(shown()).toEqual(['Der Server kennt dieses Zugriffstoken nicht und nimmt keine neuen an. Prüfe das Token unter Einstellungen → Synchronisierung oder frage die Person, die den Server betreibt.']);
+        expect(shown()).toEqual(['Der Server kennt dieses Zugriffstoken nicht und nimmt keine neuen an. Prüfe das Token unter Einstellungen → Synchronisieren oder frage die Person, die ihn betreibt.']);
     });
 
     it('keeps every other sync error as it is', () => {
