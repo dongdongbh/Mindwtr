@@ -911,6 +911,7 @@ private struct HistoryTaskCompletedAtDialog: View {
                                 .datePickerStyle(.wheel).labelsHidden().tint(palette.tint)
                                 .accessibilityLabel(options.text("title"))
                                 .accessibilityIdentifier(prefix + "-completed-at-picker").disabled(frozen)
+                                .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
                         }
                     }
                     .frame(maxHeight: max(120, min(dynamicTypeSize.isAccessibilitySize ? .infinity : 360, geometry.size.height - 132)))

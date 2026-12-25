@@ -16670,6 +16670,99 @@ final class FoundationUITests: XCTestCase {
     func testGeneralCalendarSystemNormal() { task99Normal() }
     func testGeneralCalendarSystemLargest() { task99Normal() }
 
+    private func openJalaliDueDate(_ app: XCUIApplication, calendar: String) {
+        task97Open(app); task97Picker(app, "calendarSystem"); task97Choose(app, calendar)
+        boardTap(app, "general-back"); boardTap(app, "settings-back"); boardTap(app, "tab-inbox")
+        let row = app.descendants(matching: .any)["inbox-scroll"].firstMatch.buttons["task-title-jalali-due"]
+        boardEnabled(row, timeout: 20); row.tap()
+        showTaskForm(app)
+        editorOpenSheet(app, "dueDate")
+    }
+
+    private func openDueDatePicker(_ app: XCUIApplication, month: String, year: String) -> XCUIElement {
+        boardTap(app, "task-editor-dueDate")
+        let picker = app.datePickers["task-date-dueDate-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Due date picker " + year; shot.lifetime = .keepAlways; add(shot)
+        let title = picker.buttons["DatePicker.Show"].value as? String ?? ""
+        XCTAssertTrue(title.contains(month) && title.contains(year), title)
+        return picker
+    }
+
+    private func datePickerFollowsThePersianCalendar(language: String, month: String, gregorianMonth: String) {
+        let app = uiApp()
+        app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("jalali-due", "Jalali due", ["dueDate": "2026-03-22T17:30"])],
+            settings: ["language": language, "theme": "dark", "dateFormat": "ymd", "timeFormat": "24h", "weekStart": "monday"])), locale: "en_US")
+        app.launch(); defer { app.terminate() }
+        openJalaliDueDate(app, calendar: "jalali")
+        let picker = openDueDatePicker(app, month: month, year: "1405")
+        let days = picker.collectionViews.firstMatch.buttons
+        let firstMonday = days.containing(NSPredicate(format: "label == '3'")).firstMatch
+        XCTAssertTrue(firstMonday.waitForExistence(timeout: 5))
+        XCTAssertEqual(firstMonday.frame.midX, days.allElementsBoundByIndex.map(\.frame.midX).max() ?? 0, accuracy: 1,
+                       "The week starts on Monday, at the right side on a Persian iPhone")
+        let day = days.containing(NSPredicate(format: "label == '1'")).firstMatch
+        boardEnabled(day); day.tap()
+        boardTap(app, "task-date-dueDate-done")
+        editorSheetDone(app)
+        boardTap(app, "task-editor-save")
+        XCTAssertTrue(app.buttons["task-editor-save"].waitForNonExistence(timeout: 20))
+        openJalaliDueDate(app, calendar: "gregorian")
+        let saved = app.buttons["task-editor-dueDate"].value as? String ?? ""
+        XCTAssertTrue(saved.contains("2026-03-21") && saved.contains("17:30"), saved)
+        _ = openDueDatePicker(app, month: gregorianMonth, year: "2026")
+    }
+
+    func testDatePickerFollowsThePersianCalendarSetting() {
+        datePickerFollowsThePersianCalendar(language: "fa", month: "فروردین", gregorianMonth: "مارس")
+    }
+
+    func testDatePickerFollowsThePersianCalendarSettingInEnglish() {
+        datePickerFollowsThePersianCalendar(language: "en", month: "Farvardin", gregorianMonth: "March")
+    }
+
+    func testCompactAndWheelDatePickersFollowThePersianCalendar() {
+        let app = uiApp()
+        app.launchArguments = task99Arguments(seedLibrary(app, seedDocument(
+            tasks: [seedTask("jalali-done", "Jalali done")],
+            projects: [seedProject("jalali-project", "Jalali project", ["reviewAt": "2026-03-21T21:00:00.000Z"])],
+            settings: ["language": "en", "calendarSystem": "jalali", "features": ["projects": true]])), locale: "en_US")
+        app.launchEnvironment["TZ"] = "Asia/Tehran"
+        app.launch(); defer { app.terminate() }
+        let status = app.buttons["task-status-jalali-done"].firstMatch
+        boardEnabled(status, timeout: 40); status.tap()
+        boardTap(app, "task-status-completion-time")
+        XCTAssertTrue(app.datePickers["row-backdate-picker"].waitForExistence(timeout: 20))
+        let wheel = app.pickerWheels.element(boundBy: 0)
+        wheel.swipeDown(velocity: .slow)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Completion time wheel"; shot.lifetime = .keepAlways; add(shot)
+        let shown = wheel.value as? String ?? ""
+        let calendar = Calendar(identifier: .persian)
+        XCTAssertTrue((calendar.monthSymbols + calendar.shortMonthSymbols).contains { shown.contains($0) }, shown)
+        boardTap(app, "row-backdate-cancel")
+        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+        let project = app.buttons["project-open-jalali-project"]
+        boardEnabled(project)
+        project.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
+        boardTap(app, "project-details-toggle")
+        let open = app.buttons["project-review-date-open"]
+        revealPagedElement(app, open, in: pageScroll(app))
+        boardEnabled(open); open.tap()
+        let picker = app.datePickers["project-date-picker"]
+        boardEnabled(picker)
+        revealPagedElement(app, picker, in: pageScroll(app))
+        picker.tap()
+        XCTAssertTrue(app.buttons["DatePicker.Show"].waitForExistence(timeout: 10))
+        let popover = XCTAttachment(screenshot: app.screenshot()); popover.name = "Project review date"; popover.lifetime = .keepAlways; add(popover)
+        XCTAssertTrue((app.buttons["DatePicker.Show"].value as? String ?? "").contains("Farvardin 1405"))
+        let days = app.collectionViews.containing(NSPredicate(format: "label == '31'")).firstMatch.buttons
+        XCTAssertTrue(days.containing(NSPredicate(format: "label == '2'")).firstMatch.isSelected, "The review day is the day in Tehran")
+        days.containing(NSPredicate(format: "label == '1'")).firstMatch.tap()
+        expectation(for: NSPredicate(format: "label CONTAINS '1405/01/01'"), evaluatedWith: open)
+        waitForExpectations(timeout: 15)
+    }
+
     func testGeneralCalendarSystemPersianPreferredLanguage() {
         let app = uiApp(); app.launchArguments = task99Arguments(seedLibrary(app, seedDocument()), language: "fa", locale: "en_US")
         app.launch(); task97Open(app); task97Picker(app, "calendarSystem")

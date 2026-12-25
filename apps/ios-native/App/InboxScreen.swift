@@ -4545,6 +4545,7 @@ private struct InboxBulkOrganizeDialog: View {
                 }), displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().disabled(locked)
                     .accessibilityIdentifier(prefix + "-" + field + "-picker")
+                    .persianCalendar(firstWeekday: model.persianCalendarFirstWeekday)
                 Button { dateField = nil } label: { Text(part.text("doneText")).frame(minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(.plain).disabled(locked).accessibilityLabel(part.text("doneLabel"))
                     .accessibilityIdentifier(prefix + "-" + field + "-done")
