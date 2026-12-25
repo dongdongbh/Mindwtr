@@ -18899,6 +18899,11 @@ final class FoundationUITests: XCTestCase {
         projectSectionOrder(seed: projectFamilySeed(sections: ["Renamed Section", "Renamed Section", "Third Section"]))
     }
 
+    private func closeProjectSections(_ app: XCUIApplication) {
+        boardTap(app, "project-sections-close")
+        XCTAssertTrue(app.scrollViews["project-sections-scroll"].waitForNonExistence(timeout: 10))
+    }
+
     private func projectSectionOrder(seed: String) {
         let app = uiApp()
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
@@ -18962,7 +18967,7 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         assertOrder([second, first, third])
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section order\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19168,7 +19173,7 @@ final class FoundationUITests: XCTestCase {
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         XCTAssertFalse(app.staticTexts["project-section-row-" + first].exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + second].label, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section delete\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19315,7 +19320,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists); boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate(); app.launch(); projects(); open(); tap("project-sections-open")
         saved(first, "Renamed Section"); saved(second, "Renamed Section")
-        boardTap(app, "project-sections-close"); tap("project-notes-toggle")
+        closeProjectSections(app); tap("project-notes-toggle")
         XCTAssertEqual(notes.value as? String, "Notes before Section rename\n")
         boardTap(app, "project-back"); app.terminate()
     }
@@ -19379,7 +19384,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(title.exists)
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         XCTAssertEqual(app.staticTexts["project-section-row-7ede4d8e-359b-4612-8d5f-f0f11e9218a9"].label, "Native Section")
-        boardTap(app, "project-sections-close"); tap("project-sections-open")
+        closeProjectSections(app); tap("project-sections-open")
         XCTAssertEqual(app.staticTexts["project-section-row-" + first].label, "Retry Section rename")
         boardTap(app, "project-sections-close"); boardTap(app, "project-back")
         app.terminate()
