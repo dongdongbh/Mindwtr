@@ -1,5 +1,5 @@
 import type { AppData, AppSettings, Attachment, Project, Task } from './types';
-import type { QuickCaptureOptions } from './quick-capture-model';
+import { isQuickCaptureSomedayProjectDefault, type QuickCaptureOptions } from './quick-capture-model';
 import type { NativePreparedQuickCapture, NativePreparedQuickCaptureV2 } from './native-host-contract-quick-capture';
 import { readNativeQuickCaptureInput, validatePreparedQuickCapture } from './native-host-contract-quick-capture';
 import { readNativeCaptureCopilotApplied, type NativeCaptureCopilotApplied } from './native-capture-copilot';
@@ -99,7 +99,8 @@ export function planNativeVoiceSpeechResult(request: NativeVoiceResultRequest, i
     if (initial.taskId !== request.capture.requestId || taskBefore.id !== initial.taskId || taskBefore.deletedAt || taskBefore.purgedAt
         || taskBefore.status === 'reference' || isStatusListTaskReadOnly(taskBefore, basis.projects)) return { outcome: 'skipped' };
     const plan = buildTaskUpdatesFromSpeechResult(taskBefore, request.result, basis.settings,
-        { projects: basis.projects, keepDestination: Boolean(request.capture.options.audioDestination) });
+        { projects: basis.projects, keepDestination: Boolean(request.capture.options.audioDestination),
+            somedayIsProjectDefault: isQuickCaptureSomedayProjectDefault(request.capture.text, request.capture.options, initial.taskAtSave.status) });
     if (taskBefore.title !== initial.titleAtSave) delete plan.updates.title;
     if (!Object.keys(plan.updates).length) {
         if (!initial.generated || !safeGenerated(request.capture) || !sameTaskSqliteRow(taskBefore, initial.taskAtSave)) return { outcome: 'empty' };
