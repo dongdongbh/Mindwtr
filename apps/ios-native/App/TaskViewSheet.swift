@@ -830,6 +830,9 @@ struct TaskViewSheet: View {
     }
 
     private func endNoteWritingIfIdle() {
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if notePasting && model.noteImagePasteTestRemovesField { noteWriting = false; return }
+        #endif
         if !noteFocused && !busy && !notePasting { noteWriting = false }
     }
 
