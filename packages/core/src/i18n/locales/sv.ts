@@ -1400,6 +1400,8 @@ export const svOverrides: Record<string, string> = {
         'process.keptTextChanged': "Du skrev den här texten innan objektet ändrades.",
         'process.keptTextUse': "Använd den här texten",
         'process.keptTextCopy': "Kopiera text",
+        'process.interrupted': 'Bearbetningen av inkorgen avbröts. Kontrollera om din senaste ändring sparades.',
+        'process.stepChanged': 'Det här objektet eller dess steg har ändrats under tiden. Kontrollera det och svara igen.',
         'process.textTooLong': 'Den här texten är för lång. Korta den för att spara.',
         'process.twoMin': 'Tar det mindre än 2 minuter?',
         'process.twoMinDesc': 'Om ja, gör det nu!',

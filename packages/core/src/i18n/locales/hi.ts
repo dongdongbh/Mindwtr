@@ -2607,6 +2607,8 @@ export const hiOverrides: Record<string, string> = {
     "process.keptTextChanged": "आपने यह टेक्स्ट आइटम बदलने से पहले लिखा था।",
     "process.keptTextUse": "यह टेक्स्ट इस्तेमाल करें",
     "process.keptTextCopy": "टेक्स्ट कॉपी करें",
+    "process.interrupted": "इनबॉक्स की प्रोसेसिंग बीच में रुक गई। जांचें कि आपका पिछला बदलाव सहेजा गया या नहीं।",
+    "process.stepChanged": "इस बीच यह आइटम या इसका चरण बदल गया है। इसे जांचें और फिर से जवाब दें।",
     "process.textTooLong": "यह टेक्स्ट बहुत लंबा है। सहेजने के लिए इसे छोटा करें।",
     "process.followUpLabel": "फ़ॉलो-अप",
     "process.delegateSendError": "सौंपने का संदेश नहीं भेजा जा सका।",

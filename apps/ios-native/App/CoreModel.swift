@@ -2266,6 +2266,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func operationBusy(shown: Bool) -> Bool { shown ? busyShown && !taskSettling : busy }
 
     func userMessage(_ failure: Error) -> String {
+        if let userText = failure.coreUserText { return userText }
         let raw = failure.localizedDescription
         if raw.hasPrefix("NOT_READY: Sync is busy") { return label("settings.syncBusyTryAgain") }
         let prefix = String(raw.prefix { $0 != ":" })
@@ -13336,7 +13337,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                   value["toast"] == nil || Self.validPullToast(value["toast"]) else { throw CocoaError(.coderReadCorrupt) }
         } else {
             guard Set(result.keys) == Set(["ok", "error"]), let error = result["error"] as? CoreObject,
-                  Set(error.keys) == Set(["code", "message"]), error.text("code") == "ACTION_FAILED",
+                  CoreErrorReply.hasExpectedKeys(error), error.text("code") == "ACTION_FAILED",
                   error.text("message") == "This sync provider is not available in native iOS yet; the stored configuration is unchanged" else {
                 throw CocoaError(.coderReadCorrupt)
             }
@@ -15843,7 +15844,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let ok = settingsSyncWireBool(reply["ok"]) else { throw CocoaError(.coderReadCorrupt) }
         if !ok {
             let error = reply.object("error")
-            guard Set(reply.keys) == Set(["ok", "error"]), Set(error.keys) == Set(["code", "message"]),
+            guard Set(reply.keys) == Set(["ok", "error"]), CoreErrorReply.hasExpectedKeys(error),
                   error["code"] is String, error["message"] is String else { throw CocoaError(.coderReadCorrupt) }
         } else {
             guard Set(reply.keys) == Set(["ok", "value"]), let value = reply["value"] as? CoreObject else { throw CocoaError(.coderReadCorrupt) }
@@ -40219,7 +40220,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return .resolution(status: status, message: message)
         }
         guard Set(result.keys) == Set(["ok", "error"]), let error = result["error"] as? CoreObject,
-              Set(error.keys) == Set(["code", "message"]), let code = error["code"] as? String,
+              CoreErrorReply.hasExpectedKeys(error), let code = error["code"] as? String,
               ["NOT_READY", "INVALID_INPUT", "STALE_REVISION", "TASK_NOT_FOUND", "ACTION_FAILED", "SAVE_FAILED"].contains(code),
               let message = error["message"] as? String else { throw CocoaError(.coderReadCorrupt) }
         return .refused(code: code, message: message)

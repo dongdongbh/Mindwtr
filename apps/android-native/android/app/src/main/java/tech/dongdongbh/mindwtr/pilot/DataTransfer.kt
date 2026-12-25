@@ -514,7 +514,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
         val runtime = shell.coreHost() ?: run { shell.ui { whenHosted(work) }; return }
         Thread({ runCatching { work(runtime) }.onFailure { failure ->
             Log.w(CoreHost.TAG, "Data transfer failed ${failureForLog(failure)}")
-            shell.ui { finish(); shell.showToast(words()?.optString("restoreFailed"), shell.userMessage(failure.message.orEmpty()), "error", durationMs = 5_200) }
+            shell.ui { finish(); shell.showToast(words()?.optString("restoreFailed"), shell.userMessage(failure), "error", durationMs = 5_200) }
         } }, "mindwtr-data-transfer").start()
     }
 

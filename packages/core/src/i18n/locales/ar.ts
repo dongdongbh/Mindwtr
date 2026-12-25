@@ -2576,6 +2576,8 @@ export const arOverrides: Record<string, string> = {
     "process.keptTextChanged": "كتبت هذا النص قبل أن يتغير العنصر.",
     "process.keptTextUse": "استخدام هذا النص",
     "process.keptTextCopy": "نسخ النص",
+    "process.interrupted": "توقفت معالجة البريد الوارد. تحقق مما إذا كان آخر تغيير قد حُفظ.",
+    "process.stepChanged": "تغير هذا العنصر أو خطوته في هذه الأثناء. تحقق منه وأجب مرة أخرى.",
     "process.textTooLong": "هذا النص طويل جدًا. اختصره لحفظه.",
     "process.followUpLabel": "المتابعة",
     "process.delegateSendError": "تعذّر إرسال رسالة التفويض.",

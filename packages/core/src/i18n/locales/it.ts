@@ -3310,6 +3310,8 @@ export const itOverrides: Record<string, string> = {
     "process.keptTextChanged": "Hai scritto questo testo prima che l'elemento cambiasse.",
     "process.keptTextUse": "Usa questo testo",
     "process.keptTextCopy": "Copia testo",
+    "process.interrupted": "L’elaborazione della Inbox è stata interrotta. Controlla se l’ultima modifica è stata salvata.",
+    "process.stepChanged": "Questo elemento o il suo passaggio è cambiato nel frattempo. Controllalo e rispondi di nuovo.",
     "process.textTooLong": "Questo testo è troppo lungo. Accorcialo per salvarlo.",
         "taskEdit.reminders": "Promemoria di inizio e scadenza",
         "taskEdit.reminderPolicyInherit": "Usa predefinito ({value})",

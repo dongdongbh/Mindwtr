@@ -74,14 +74,16 @@ describe('long title and note in Process Inbox', () => {
         });
     }
 
-    it('refuses a text over the limit and keeps the text it had', () => {
+    it('refuses a text over the limit and keeps the text it had', async () => {
+        ok(await host.setLanguage({ storedLanguage: 'de', systemLocale: 'en-US' }));
         const view = typed('Call the new plumber', 'Ask for the price');
         for (const [field, limit] of [['title', TITLE_LIMIT], ['description', NOTE_LIMIT], ['projectSearch', 10_000], ['nextAction', 10_000]] as const) {
             expect(editWith(view, field, text(limit, 'word ')).ok).toBe(true);
-            expect(editWith(view, field, text(limit + 1, 'word '))).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'This text is too long. Shorten it to save it.' } });
+            expect(editWith(view, field, text(limit + 1, 'word '))).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: 'This text is too long. Shorten it to save it.', userText: 'Dieser Text ist zu lang. Kürze ihn, um ihn zu speichern.' } });
         }
         const kept = ok(host.getInboxProcessingStep({ sessionId: view.sessionId, taskId: view.taskId, step: view.step }));
         expect([kept.draft.title.length, kept.draft.description.length]).toEqual([TITLE_LIMIT, NOTE_LIMIT]);
+        ok(await host.setLanguage({ storedLanguage: 'en', systemLocale: 'en-US' }));
     });
 
     it('opens a stored session whose waiting text the old limit refused', () => {

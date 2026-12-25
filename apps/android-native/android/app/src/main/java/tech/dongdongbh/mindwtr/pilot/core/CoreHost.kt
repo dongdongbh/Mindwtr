@@ -1389,7 +1389,7 @@ class CoreHost(
     private fun resumeActivation() {
 
         val result = answer("resumeActivation", emptyArray(), sized(OPERATION_DEADLINE_MS, libraryFileBytes()))
-        if (!result.getBoolean("ok")) throw IllegalStateException(result.getString("error"))
+        if (!result.getBoolean("ok")) throw coreRefusal(result)
         activationOwed = false
         Log.i(TAG, "Native Android recovery boot activation resumed")
     }

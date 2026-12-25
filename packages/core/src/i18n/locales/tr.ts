@@ -2643,6 +2643,8 @@ export const trOverrides: Record<string, string> = {
     "process.keptTextChanged": "Bu metni öğe değişmeden önce yazdınız.",
     "process.keptTextUse": "Bu metni kullan",
     "process.keptTextCopy": "Metni kopyala",
+    "process.interrupted": "Gelen kutusunu işleme yarıda kesildi. Son değişikliğinizin kaydedilip kaydedilmediğini kontrol edin.",
+    "process.stepChanged": "Bu öğe veya adımı bu arada değişti. Kontrol edip yeniden yanıtlayın.",
     "process.textTooLong": "Bu metin çok uzun. Kaydetmek için kısaltın.",
     "process.followUpLabel": "Takip",
     "process.delegateSendError": "Devretme mesajı gönderilemedi.",

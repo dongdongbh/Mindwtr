@@ -3268,6 +3268,8 @@ export const csOverrides: Record<string, string> = {
     "process.keptTextChanged": "Tento text jste napsali předtím, než se položka změnila.",
     "process.keptTextUse": "Použít tento text",
     "process.keptTextCopy": "Kopírovat text",
+    "process.interrupted": "Zpracování schránky bylo přerušeno. Zkontrolujte, zda se poslední změna uložila.",
+    "process.stepChanged": "Tato položka nebo její krok se mezitím změnily. Zkontrolujte ji a odpovězte znovu.",
     "process.textTooLong": "Tento text je příliš dlouhý. Zkraťte ho, aby se dal uložit.",
     "process.delegateRequestCopied": "Žádost zkopírována — vložte ji do e-mailu nebo chatu.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",

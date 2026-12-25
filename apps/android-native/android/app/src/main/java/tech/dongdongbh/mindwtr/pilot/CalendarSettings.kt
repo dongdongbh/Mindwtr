@@ -194,13 +194,13 @@ class CalendarSettingsModel(private val menu: MenuModel) {
 
 
     fun refused(failure: Exception) {
-        if (failure.message?.startsWith("STALE_REVISION") != true) shell.showToast(null, shell.userMessage(failure.message.orEmpty()), "error")
+        if (failure.message?.startsWith("STALE_REVISION") != true) shell.showToast(null, shell.userMessage(failure), "error")
         menu.whenIdle { settings.refresh() }
     }
 
     private fun failed(name: String, error: Throwable) {
         Log.w(CoreHost.TAG, "Calendar screen command failed command=$name code=${error.message?.substringBefore(':')}")
-        shell.showToast(null, shell.userMessage(error.message.orEmpty()), "error")
+        shell.showToast(null, shell.userMessage(error), "error")
     }
 
 
