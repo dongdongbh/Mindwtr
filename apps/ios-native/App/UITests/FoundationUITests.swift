@@ -26215,6 +26215,49 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
+    func testPullWhileTheLeaveSyncStallsSaysTheAppIsBusy() throws {
+        guard let cloud = try localCloud("native-selfhosted-1682-", variable: "MINDWTR_LOCAL_CLOUD_STALL") else {
+            throw XCTSkip("Needs a stalling self-hosted fixture in MINDWTR_LOCAL_CLOUD_STALL")
+        }
+        try localCloudControl(cloud.url, "release")
+        continueAfterFailure = false
+        let library = UUID().uuidString.lowercased(), title = "Stalled pull row"
+        try localCloudData(cloud.url, token: cloud.token, tasks: [seedTask("stalled-pull", title)])
+        connectLocalCloud(library, url: cloud.url, token: cloud.token)
+        defer { try? localCloudControl(cloud.url, "release") }
+        let app = encryptionApp(library)
+        app.launch(); defer { app.terminate() }
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 8)
+        try localCloudControl(cloud.url, "stall")
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture, timeout: 3); capture.tap(); capture.typeText("Stalled pull capture")
+        boardTap(app, "capture-save")
+        XCTAssertTrue(app.buttons["Stalled pull capture"].waitForExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        var held = 0
+        for _ in 0..<20 where held == 0 {
+            held = try localCloudHeld(cloud.url)
+            if held == 0 { Thread.sleep(forTimeInterval: 0.5) }
+        }
+        XCTAssertGreaterThan(held, 0, "Leaving the app with an unsynced change starts a sync that waits on the server")
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        boardEnabled(app.buttons["tab-focus"], timeout: 10)
+        let inbox = app.descendants(matching: .any)["inbox-scroll"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10))
+        let toast = app.descendants(matching: .any)["sync-error-toast"]
+        withoutIdleWait(app, reason: "The refresh spinner turns while the pull waits, and the message shows for only 4.2 seconds after that.") {
+            inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                .press(forDuration: 0.1, thenDragTo: inbox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        }
+        XCTAssertTrue(toast.waitForExistence(timeout: 12), "A pull that cannot start says so")
+        XCTAssertEqual(toast.label, "Mindwtr is finishing other work. Try again in a moment.")
+        XCTAssertGreaterThan(try localCloudHeld(cloud.url), 0, "The leave sync was still waiting on the server when the message showed")
+    }
+
     func testAppLockMalformedSavedFlagConcealsContent() throws {
         guard ProcessInfo.processInfo.environment["MINDWTR_UI_MALFORMED_APP_LOCK_LIBRARY"] == "18f1c2d3-516c-4b42-b132-ee7b021c3d5f" else {
             throw XCTSkip("Needs the staged library 18f1c2d3 with a malformed saved app lock flag; backup import drops settings.security, so the seed hook cannot write it")

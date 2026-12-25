@@ -13116,6 +13116,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     func pullToRefresh() async {
         if let running = syncChangeTask { await running.value }
         for _ in 0..<50 where busy || foregroundSyncOwner != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        guard !busy, foregroundSyncOwner == nil else { showPullRefusedWhileBusy(); return }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
         guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else {
             await refresh(refetchCalendarFeeds: true); return
@@ -13124,12 +13125,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               startupSyncCompletedHost === currentHost, ready, !busy, !retryNeeded,
               !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive,
               foregroundSyncOwner == nil, reminderCaptureHandoverOwner == nil,
-              UIApplication.shared.applicationState == .active else { return }
+              UIApplication.shared.applicationState == .active else { showPullRefusedWhileBusy(); return }
         foregroundSyncSceneActive = true
         foregroundSyncIntent = ForegroundSyncIntent(id: UUID(), host: currentHost,
             startupToken: token, reason: .pull, foregroundRequested: true)
         admitForegroundSync()
         await foregroundSyncTask?.value
+    }
+
+    private func showPullRefusedWhileBusy() {
+        guard busy || foregroundSyncOwner != nil, !Task.isCancelled, applicationActive, ready, !retryNeeded,
+              !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive else { return }
+        settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: label("settings.syncBusyTryAgain"), durationMs: 4200)
     }
 
     private func foregroundSyncContextClean(_ reason: ForegroundSyncReason) -> Bool {
