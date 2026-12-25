@@ -14,7 +14,7 @@ import { nativeVoiceBasis, nativeVoiceCaptureResult, readNativeVoiceCaptureResul
     readNativeVoicePrepared, readNativeVoiceResultRequest, NATIVE_VOICE_JOURNAL_BYTES,
     type NativeVoicePrepared, type NativeVoiceRequest, type NativePreparedVoiceCapture, type NativePreparedVoiceSettings,
     type NativePreparedVoiceResult, type NativeVoiceCaptureRequest, type NativeVoiceCaptureResult, type NativeVoiceResultRequest,
-    type NativeVoiceResult } from './native-voice-prepared';
+    type NativeVoiceResult, type NativeVoiceRules } from './native-voice-prepared';
 import type { PreparedAreaAuthority } from './store-types';
 import type { AppData } from './types';
 import { logInfo } from './logger';
@@ -106,7 +106,7 @@ export function createNativeVoiceMethods(deps: QuickCaptureDeps) {
     });
     const bind = <R extends NativeVoiceRequest, P extends NativeVoicePrepared & { request: R }, V>(config: {
         kind: P['kind']; command: string; request: (input: unknown) => R | null;
-        plan: (request: R, data: AppData) => NativeHostResult<Preparation<P, V>>;
+        plan: (request: R, data: AppData, rules?: NativeVoiceRules) => NativeHostResult<Preparation<P, V>>;
         result: (prepared: P) => V; validResult: (value: unknown, request: R) => boolean;
     }) => {
         const payload = (request: R) => toStableSyncJson([config.command, request]);
@@ -154,11 +154,13 @@ export function createNativeVoiceMethods(deps: QuickCaptureDeps) {
                 const data = await read(current); if (!data.ok) return data;
                 current();
                 if (prepared.kind !== 'capture') {
-                    let planned;
-                    try { planned = config.plan(request, data.value.authority.snapshot); }
-                    catch { return fail('INVALID_INPUT', 'Voice recovery preparation is unavailable'); }
-                    if (!planned.ok || planned.value.kind !== 'prepared' || !taskEditValuesEqual(planned.value.prepared, prepared))
-                        return fail('STALE_REVISION', 'Voice recovery data changed');
+                    const matchesPlan = (rules: NativeVoiceRules): boolean => {
+                        const planned = config.plan(request, data.value.authority.snapshot, rules);
+                        return planned.ok && planned.value.kind === 'prepared' && taskEditValuesEqual(planned.value.prepared, prepared);
+                    };
+                    try {
+                        if (!matchesPlan('today') && !matchesPlan('v1.4.0')) return fail('STALE_REVISION', 'Voice recovery data changed');
+                    } catch { return fail('INVALID_INPUT', 'Voice recovery preparation is unavailable'); }
                 } else if (data.value.authority.snapshot.tasks.some(row => row.id === request.requestId))
                     return fail('STALE_REVISION', 'Voice capture has no proved receipt');
                 authorize(request, prepared, data.value);
@@ -228,12 +230,12 @@ export function createNativeVoiceMethods(deps: QuickCaptureDeps) {
         result: prepared => ({ taskId: prepared.taskAfter.id, outcome: prepared.outcome }),
         validResult: (value, request) => record(value) && exact(value, ['taskId', 'outcome']) && value.taskId === request.capture.requestId
             && (value.outcome === 'applied' || value.outcome === 'discarded'),
-        plan: (request, data) => {
+        plan: (request, data, rules) => {
             const initial = captureMethods.outcome(request.capture); if (!initial.ok) return initial;
             const rows = data.tasks.filter(task => task.id === request.capture.requestId), before = rows.length === 1 ? nativeVoiceRawTask(rows[0]) : null;
             const basis = nativeVoiceBasis(data);
             if (!before || !basis) return { ok: true, value: { kind: 'noop', result: { taskId: request.capture.requestId, outcome: 'skipped' } } };
-            const plan = planNativeVoiceSpeechResult(request, initial.value, before, basis);
+            const plan = planNativeVoiceSpeechResult(request, initial.value, before, basis, rules);
             if (!('taskAfter' in plan)) return { ok: true, value: { kind: 'noop', result: { taskId: before.id, outcome: plan.outcome } } };
             return { ok: true, value: { kind: 'prepared', prepared: { version: 1, kind: 'result', request,
                 initial: initial.value, basis, taskBefore: before, ...plan } } };
