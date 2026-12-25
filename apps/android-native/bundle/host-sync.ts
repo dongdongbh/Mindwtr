@@ -774,7 +774,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 if (hasPendingLocalChange()) try {
                     if (finished) await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.3.9/sync-uploaded-mark', outcome: 'kept-pending' } });
-                    else await logLine('info', 'Native iOS cancelled sync left an edit waiting for upload', { scope: 'native-ios', force: true,
+                    else if (iosBackend !== 'off') await logLine('info', 'Native iOS cancelled sync left an edit waiting for upload', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.4.1/ios-cancelled-sync-keeps-edit', outcome: 'kept-pending' } });
                 } catch { }
             }

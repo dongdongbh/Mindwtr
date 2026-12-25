@@ -1350,6 +1350,14 @@ describe('event-owned iOS stored/resume pacing', () => {
             });
         }
 
+        it('keeps an edit waiting while sync is off, and does not report a cancelled sync', async () => {
+            const phone = await openPhoneWithWaitingEdit();
+            phone.kv.set(SYNC_BACKEND_KEY, 'off');
+            expect(await phone.sync.performStoredManualSync()).toMatchObject({ success: true, skipped: false });
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
+            expect(phone.keptEdits()).toBe(0);
+        });
+
         it('keeps the planned sync when iOS cancels it', async () => {
             const phone = openPhone();
             phone.stopNextSync();
