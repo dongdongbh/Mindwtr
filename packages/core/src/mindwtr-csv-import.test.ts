@@ -51,7 +51,7 @@ describe('mindwtr csv import', () => {
         ]);
         const formatted = diagnostics.map((diagnostic) => formatImportDiagnostic(diagnostic, translate));
         expect(formatted[0]).toBe('7 unknown column(s) were ignored. Locations (CSV records; header = row 1): row 1, column 3; row 1, column 4; row 1, column 5; row 1, column 6; row 1, column 7. 2 more location(s) not shown.');
-        expect(formatted[1]).toBe('7 date value(s) could not be mapped and were omitted. Locations (CSV records; header = row 1): row 2, column 2; row 3, column 2; row 4, column 2; row 5, column 2; row 6, column 2. 2 more location(s) not shown.');
+        expect(formatted[1]).toBe('7 date(s) could not be read and were left out. Locations (CSV records; header = row 1): row 2, column 2; row 3, column 2; row 4, column 2; row 5, column 2; row 6, column 2. 2 more location(s) not shown.');
         expect(JSON.stringify([result.warnings, diagnostics, formatted])).not.toContain('private-');
     });
 
@@ -73,7 +73,7 @@ describe('mindwtr csv import', () => {
         expect(diagnostics.find((item) => item.code === 'unknown-columns')?.params).toEqual({ count: 2, locations: '1:1:3,2:1:3', omittedLocations: 0 });
         const dateDiagnostic = diagnostics.find((item) => item.code === 'unmapped-date')!;
         expect(dateDiagnostic.params).toEqual({ count: 2, locations: '1:2:2,2:2:2', omittedLocations: 0 });
-        expect(formatImportDiagnostic(dateDiagnostic, translate)).toBe('2 date value(s) could not be mapped and were omitted. Locations (CSV records; header = row 1): CSV entry 1, row 2, column 2; CSV entry 2, row 2, column 2.');
+        expect(formatImportDiagnostic(dateDiagnostic, translate)).toBe('2 date(s) could not be read and were left out. Locations (CSV records; header = row 1): CSV entry 1, row 2, column 2; CSV entry 2, row 2, column 2.');
         expect(JSON.stringify([result.warnings, diagnostics])).not.toContain('private-');
     });
 

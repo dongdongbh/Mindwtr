@@ -112,7 +112,7 @@ describe('native immutable backup inspection and models', () => {
             undoLabel: t('settings.undoImport'), doneLabel: t('common.done'), durationMs: 5600 });
         const confirmation = buildNativeBackupSnapshotRestoreConfirmation(NAME, t);
         expect(confirmation.title).toBe(t('settings.undoImportConfirmTitle'));
-        expect(confirmation.message).toContain('Anything you changed since is rolled back too');
+        expect(confirmation.message).toContain('You also lose everything you changed since then');
         expect(buildNativeBackupDocumentResult({ ...reply, operation: 'restore', added: 0, updated: 0 }, t).message)
             .toBe(t('settings.backupMobile.recoverySnapshotRestored'));
     });
@@ -614,7 +614,7 @@ describe('native immutable Mindwtr CSV and ZIP import', () => {
         expect(model.message).toContain('1 unknown column(s) were ignored.');
         expect(model.message).toContain('row 1, column 3');
         expect(model.message).toContain('row 2, column 2');
-        expect(model.message).not.toContain('needed an adjustment');
+        expect(model.message).not.toContain('were adjusted');
         expect(JSON.stringify([plan.reply, reply, replay, model])).not.toContain('private-');
     });
 
@@ -900,7 +900,7 @@ describe('native selected JSON backup replacement', () => {
         expect(undo.recoveryJSON).toBeNull(); const restored = await commitNativeBackupDocument(env.adapter, { ...reference, id: undoId, sha256: 'b'.repeat(64) }, undo.planJSON, NAME);
         expect((await env.adapter.getData()).tasks.find((item) => item.id === 'visible')?.title).toBe('visible');
         expect((await env.adapter.getData()).tasks.find((item) => item.id === 'after-replace')?.deletedAt).toBeTruthy();
-        expect(buildNativeBackupDocumentResult(restored, t).undoLabel).toBe(''); expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message).toContain('Anything you changed since is rolled back too');
+        expect(buildNativeBackupDocumentResult(restored, t).undoLabel).toBe(''); expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message).toContain('You also lose everything you changed since then');
     });
     it.each(['added', 'updated'] as const)('rejects nonzero replace %s before receipt operations', async (field) => {
         const env = await open(); const prepared = await prepareNativeBackupDocument(env.adapter, input(undefined, 'replace')); const plan = JSON.parse(prepared.planJSON); plan.reply[field] = 1;

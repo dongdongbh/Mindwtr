@@ -57,8 +57,8 @@ beforeEach(() => {
 describe('RN Gmail settings', () => {
     it('discloses whole-mailbox access and requires an explicit save after suggesting an existing label', async () => {
         const tree = await mount();
-        expect(JSON.stringify(tree.toJSON())).toContain('Google grants read-only access to your whole mailbox');
-        expect(JSON.stringify(tree.toJSON())).toContain('sync, backups, exports, or optional AI');
+        expect(JSON.stringify(tree.toJSON())).toContain('Google gives read access to your whole mailbox');
+        expect(JSON.stringify(tree.toJSON())).toContain('sync, backups, exports and AI features');
         await press(tree, 'gmail-connect');
         expect(tree.root.findByProps({ testID: 'gmail-label-picker' }).props.description).toBe('Mindwtr');
         expect(gmail.configure).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe('RN Gmail settings', () => {
         const alert = tree.root.findByProps({ testID: 'gmail-error' });
         expect(alert.props.accessibilityRole).toBe('alert');
         expect(alert.props.children).toBe(getEnglishI18nValue('settings.gmailCaptureReceiptsReset'));
-        expect(alert.props.children).toContain('start capture again');
+        expect(alert.props.children).toContain('start again');
         expect(gmail.clearReceiptsReset).not.toHaveBeenCalled();
 
         gmail.configure.mockResolvedValue({ ...connected(), labelId: 'one', enabled: true });

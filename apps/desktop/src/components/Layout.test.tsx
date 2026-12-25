@@ -585,7 +585,7 @@ describe('Layout sync conflict surface', () => {
 
         await waitFor(() => expect(performSyncSpy).toHaveBeenCalledWith({ manual: true }));
         expect(showToast).toHaveBeenCalledWith(
-            'Some attachment changes could not finish. Restore any missing local files or remove the affected attachments, then sync again.',
+            'Some attachments could not sync. Restore the missing files or remove those attachments, then sync again.',
             'info',
             6000,
         );
@@ -623,7 +623,7 @@ describe('Layout sync conflict surface', () => {
         await waitFor(() => expect(performSyncSpy).toHaveBeenCalledWith({ manual: true }));
         expect(showToast).toHaveBeenCalledWith(result.error, 'error');
         expect(showToast).not.toHaveBeenCalledWith(
-            'Some attachment changes could not finish. Restore any missing local files or remove the affected attachments, then sync again.',
+            'Some attachments could not sync. Restore the missing files or remove those attachments, then sync again.',
             'info',
             6000,
         );
@@ -646,7 +646,7 @@ describe('Layout sync conflict surface', () => {
 
         await waitFor(() => expect(performSyncSpy).toHaveBeenCalledWith({ manual: true }));
         expect(showToast).toHaveBeenCalledWith(
-            'Mindwtr kept the local attachment. File Sync can only sync attachments under 100 MB. Replace it with a smaller file or remove the attachment, then sync again.',
+            'This attachment is too large for File Sync (limit: 100 MB). It stays on this device. Use a smaller file or remove it, then sync again.',
             'info',
             6000,
         );
@@ -684,7 +684,7 @@ describe('Layout sync conflict surface', () => {
         await waitFor(() => expect(performSyncSpy).toHaveBeenCalledWith({ manual: true }));
         expect(showToast).toHaveBeenCalledWith(result.error, 'error');
         expect(showToast).not.toHaveBeenCalledWith(
-            'Mindwtr kept the local attachment. File Sync can only sync attachments under 100 MB. Replace it with a smaller file or remove the attachment, then sync again.',
+            'This attachment is too large for File Sync (limit: 100 MB). It stays on this device. Use a smaller file or remove it, then sync again.',
             'info',
             6000,
         );
@@ -695,11 +695,11 @@ describe('Layout sync conflict surface', () => {
     it.each([
         {
             deferred: 'busy' as const,
-            message: 'Another Mindwtr device is holding this sync location for a moment. Sync will retry on its own.',
+            message: 'Another device is syncing right now. Mindwtr will try again by itself.',
         },
         {
             deferred: 'cleanup' as const,
-            message: 'The sync operation completed. Mindwtr could not remove the temporary sync lock, but it expires automatically. No retry is needed.',
+            message: 'Sync finished. A temporary lock stays at the sync location and expires by itself. You do not need to do anything.',
         },
     ])('explains a $deferred remote fence without reporting false success or failure', async ({ deferred, message }) => {
         const showToast = vi.fn();
@@ -724,11 +724,11 @@ describe('Layout sync conflict surface', () => {
     it.each([
         {
             deferred: 'busy' as const,
-            message: 'Another Mindwtr operation is using File Sync. Wait for it to finish; Mindwtr will retry automatically.',
+            message: 'Another Mindwtr operation is still using File Sync. Mindwtr will try again by itself.',
         },
         {
             deferred: 'cleanup' as const,
-            message: 'Sync completed, but Mindwtr could not release the File Sync lock. Restart Mindwtr before syncing again. No retry is needed.',
+            message: 'Sync finished, but the sync folder is still locked. Restart Mindwtr before you sync again.',
         },
     ])('explains a $deferred File Sync lock without reporting false success or failure', async ({ deferred, message }) => {
         const showToast = vi.fn();
@@ -764,7 +764,7 @@ describe('Layout sync conflict surface', () => {
         fireEvent.click(getByRole('button', { name: /Sync now/i }));
 
         await waitFor(() => expect(showToast).toHaveBeenCalledWith(
-            'Mindwtr cannot safely lock this File Sync location. Re-select the folder, restart or update Mindwtr, or use WebDAV.',
+            'Mindwtr cannot lock this sync folder safely. Select it again, restart or update Mindwtr, or use WebDAV.',
             'error',
             6000,
         ));
@@ -836,7 +836,7 @@ describe('Layout sync conflict surface', () => {
         emitSyncStatus({ inFlight: false, lastResult: 'success', lastResultAt: '2026-04-22T12:00:00.000Z' });
 
         expect(showToast).toHaveBeenCalledWith(
-            'Sync conflict resolved with last-write-wins. Open Settings → Sync to review the details.',
+            'Sync conflict solved: the last change was kept. See Settings → Sync for details.',
             'info',
             6000,
         );
@@ -1038,20 +1038,20 @@ describe('Layout sync security warning', () => {
         const setCloud = vi.spyOn(SyncService, 'setCloudConfig');
         const settings = useTaskStore.getState().settings;
         const first = renderLayout();
-        expect(await first.findByText(/WebDAV sync is using HTTP/)).toBeInTheDocument();
+        expect(await first.findByText(/WebDAV sync uses HTTP/)).toBeInTheDocument();
         fireEvent.click(first.getByRole('button', { name: 'Dismiss for this sync destination' }));
-        expect(first.queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+        expect(first.queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
         first.unmount();
 
 
         webdav.mockResolvedValue({ url: 'http://192.168.1.50:80/dav/data.json', username: '', hasPassword: false, allowInsecureHttp: true });
         const next = renderLayout();
         await waitFor(() => expect(webdav).toHaveBeenCalledTimes(2));
-        expect(next.queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+        expect(next.queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
 
         webdav.mockResolvedValue({ url: 'http://192.168.1.50/other', username: '', hasPassword: false, allowInsecureHttp: true });
         fireEvent.focus(window);
-        expect(await next.findByText(/WebDAV sync is using HTTP/)).toBeInTheDocument();
+        expect(await next.findByText(/WebDAV sync uses HTTP/)).toBeInTheDocument();
         fireEvent.click(next.getByRole('button', { name: 'Dismiss for this sync destination' }));
 
 
@@ -1059,7 +1059,7 @@ describe('Layout sync security warning', () => {
         vi.spyOn(SyncService, 'getCloudProvider').mockResolvedValue('selfhosted');
         vi.spyOn(SyncService, 'getCloudConfig').mockResolvedValue({ url: 'http://192.168.1.50/other', token: '', allowInsecureHttp: true });
         fireEvent.focus(window);
-        expect(await next.findByText(/Self-hosted sync is using HTTP/)).toBeInTheDocument();
+        expect(await next.findByText(/Self-hosted sync uses HTTP/)).toBeInTheDocument();
         expect(setWebdav).not.toHaveBeenCalled();
         expect(setCloud).not.toHaveBeenCalled();
         expect(useTaskStore.getState().settings).toBe(settings);
@@ -1072,11 +1072,11 @@ describe('Layout sync security warning', () => {
             url: 'http://192.168.1.50/dav', username: '', hasPassword: false, allowInsecureHttp: true,
         });
         const layout = renderLayout();
-        expect(await layout.findByText(/WebDAV sync is using HTTP/)).toBeInTheDocument();
+        expect(await layout.findByText(/WebDAV sync uses HTTP/)).toBeInTheDocument();
         vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => { throw new Error('unavailable'); });
         fireEvent.click(layout.getByRole('button', { name: 'Dismiss for this sync destination' }));
         await act(async () => { fireEvent.focus(window); });
-        expect(layout.queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+        expect(layout.queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
     });
 
     it('clears the HTTP warning when sync is switched Off without a focus event', async () => {
@@ -1091,7 +1091,7 @@ describe('Layout sync security warning', () => {
         await SyncService.getPersistedSyncConfigurationSnapshot();
 
         const { findByText, queryByText } = renderLayout();
-        expect(await findByText(/WebDAV sync is using HTTP/)).toBeInTheDocument();
+        expect(await findByText(/WebDAV sync uses HTTP/)).toBeInTheDocument();
 
         await act(async () => {
             await SyncService.setSyncBackend('off');
@@ -1099,7 +1099,7 @@ describe('Layout sync security warning', () => {
 
         expect(window.localStorage.getItem('mindwtr-sync-backend')).toBe('off');
         expect(SyncService.getSyncStatus().backend).toBe('off');
-        expect(queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+        expect(queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
     });
 
     it('shows a cleartext HTTP banner for WebDAV sync', async () => {
@@ -1114,7 +1114,7 @@ describe('Layout sync security warning', () => {
         try {
             const { findByText } = renderLayout();
 
-            expect(await findByText(/WebDAV sync is using HTTP/)).toBeInTheDocument();
+            expect(await findByText(/WebDAV sync uses HTTP/)).toBeInTheDocument();
         } finally {
             backendSpy.mockRestore();
             webdavSpy.mockRestore();
@@ -1139,8 +1139,8 @@ describe('Layout sync security warning', () => {
         try {
             const { findByText, queryByText } = renderLayout();
 
-            expect(await findByText(/Self-hosted sync is using HTTP/)).toBeInTheDocument();
-            expect(queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+            expect(await findByText(/Self-hosted sync uses HTTP/)).toBeInTheDocument();
+            expect(queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
         } finally {
             backendSpy.mockRestore();
             webdavSpy.mockRestore();
@@ -1180,7 +1180,7 @@ describe('Layout sync security warning', () => {
             const { queryByText } = renderLayout();
 
             await waitFor(() => expect(configurationSpy).toHaveBeenCalledTimes(1));
-            expect(queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
+            expect(queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
         } finally {
             configurationSpy.mockRestore();
         }
@@ -1216,8 +1216,8 @@ describe('Layout sync security warning', () => {
             const { queryByText } = renderLayout();
 
             await waitFor(() => expect(configurationSpy).toHaveBeenCalledTimes(1));
-            expect(queryByText(/WebDAV sync is using HTTP/)).not.toBeInTheDocument();
-            expect(queryByText(/Self-hosted sync is using HTTP/)).not.toBeInTheDocument();
+            expect(queryByText(/WebDAV sync uses HTTP/)).not.toBeInTheDocument();
+            expect(queryByText(/Self-hosted sync uses HTTP/)).not.toBeInTheDocument();
         } finally {
             configurationSpy.mockRestore();
         }

@@ -760,7 +760,7 @@ describe('native host contract: AI commands replayed after a restart', () => {
             const switched = await set({ type: 'speechProvider', value: 'gemini' });
             expect(switched.changed).toBe(false);
             expect(switched.consent).toEqual({ title: 'Enable speech to text',
-                message: 'Recordings are sent directly to Gemini for transcription. Mindwtr does not collect them.', cancel: 'Cancel', agree: 'Agree' });
+                message: 'Recordings go directly to Gemini for transcription. Mindwtr does not collect them.', cancel: 'Cancel', agree: 'Agree' });
             expect(speech()?.provider).toBe('whisper');
             expect((await set({ type: 'speechProvider', value: 'gemini' }, true)).changed).toBe(true);
             expect(speech()).toMatchObject({ enabled: true, provider: 'gemini' });
@@ -773,7 +773,7 @@ describe('native host contract: AI commands replayed after a restart', () => {
             expect(speech()).toMatchObject({ enabled: false, provider: 'openai' });
 
             const enabling = await set({ type: 'speechEnabled', value: true });
-            expect(enabling.consent?.message).toContain('OpenAI or your configured transcription server');
+            expect(enabling.consent?.message).toContain('OpenAI or your own transcription server');
             expect(speech()?.enabled).toBe(false);
             expect((await set({ type: 'speechEnabled', value: true }, true)).changed).toBe(true);
             expect(speech()?.enabled).toBe(true);
