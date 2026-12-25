@@ -373,7 +373,7 @@ const defaultWeeklyReviewLabels = {
     somedayGuide: 'Anything you want to start now? Anything no longer interesting? Activate it or delete it.',
     listEmpty: 'List is empty',
     reviewComplete: 'Review Complete!',
-    completeDesc: 'Weekly review finished. This does not mark individual reminders as reviewed.',
+    completeDesc: 'Finishing the review does not mark individual reminders as reviewed.',
     summaryInboxEmpty: 'Inbox is empty',
     summaryInboxCount: '{{count}} item(s) still in Inbox',
     summaryProjectsOk: 'Every active project has a next action',

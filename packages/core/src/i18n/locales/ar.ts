@@ -990,7 +990,7 @@ export const arOverrides: Record<string, string> = {
         'review.allDone': 'تم كل شيء!',
         'review.allDoneDesc': 'اكتملت المراجعة الأسبوعية.',
         'review.complete': 'اكتملت المراجعة!',
-        'review.completeDesc': 'اكتملت المراجعة الأسبوعية. هذا لا يضع علامة المراجعة على التذكيرات الفردية.',
+        'review.completeDesc': 'إنهاء المراجعة لا يضع علامة المراجعة على التذكيرات الفردية.',
         'review.summaryInboxEmpty': 'صندوق الوارد فارغ',
         'review.summaryInboxCount': 'المتبقي في البريد الوارد: {{count}}',
         'review.summaryProjectsOk': 'كل مشروع نشط لديه إجراء تالٍ',

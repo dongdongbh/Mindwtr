@@ -1325,7 +1325,7 @@ export const svOverrides: Record<string, string> = {
         'review.allDone': 'Allt klart!',
         'review.allDoneDesc': 'Veckogenomgången är klar.',
         'review.complete': 'Genomgången är klar!',
-        'review.completeDesc': 'Veckogenomgången är klar. Det här markerar inte enskilda påminnelser som granskade.',
+        'review.completeDesc': 'Att slutföra genomgången markerar inte enskilda påminnelser som granskade.',
         'review.summaryInboxEmpty': 'Inkorgen är tom',
         'review.summaryInboxCount': '{{count}} kvar i Inkorgen',
         'review.summaryProjectsOk': 'Alla aktiva projekt har ett nästa steg',

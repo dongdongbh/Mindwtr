@@ -1309,7 +1309,7 @@ export const zhHant: Record<string, string> = {
         'review.allDone': '全部完成！',
         'review.allDoneDesc': '每週回顧已完成。',
         'review.complete': '回顧完成！',
-        'review.completeDesc': '每週回顧已完成。這不會將個別提醒標記為已回顧。',
+        'review.completeDesc': '完成回顧不會將個別提醒標記為已回顧。',
         'review.summaryInboxEmpty': '收件匣為空',
         'review.summaryInboxCount': '收集箱中還有 {{count}} 項',
         'review.summaryProjectsOk': '每個進行中的專案都有下一步行動',

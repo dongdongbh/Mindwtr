@@ -1141,7 +1141,7 @@ export const viOverrides: Record<string, string> = {
         'review.allDone': 'Tất cả xong!',
         'review.allDoneDesc': 'Đã hoàn tất xem lại hàng tuần.',
         'review.complete': 'Xem lại hoàn tất!',
-        'review.completeDesc': 'Đã hoàn tất xem lại hàng tuần. Việc này không đánh dấu từng lời nhắc là đã xem lại.',
+        'review.completeDesc': 'Hoàn tất xem lại không đánh dấu từng lời nhắc là đã xem lại.',
         'review.summaryInboxEmpty': 'Hộp thư đến trống',
         'review.summaryInboxCount': 'Còn {{count}} trong Hộp thư đến',
         'review.summaryProjectsOk': 'Mọi dự án đang hoạt động đều có hành động tiếp theo',

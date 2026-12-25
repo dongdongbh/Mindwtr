@@ -1347,7 +1347,7 @@ export const jaOverrides: Record<string, string> = {
         'review.allDone': 'すべて完了！',
         'review.allDoneDesc': '週次レビューが完了しました。',
         'review.complete': 'レビュー完了！',
-        'review.completeDesc': '週次レビューが完了しました。レビューを終えても、個別のリマインダーはレビュー済みになりません。',
+        'review.completeDesc': 'レビューを終えても、個別のリマインダーはレビュー済みになりません。',
         'review.summaryInboxEmpty': 'インボックスは空です',
         'review.summaryInboxCount': 'インボックスに{{count}}件残っています',
         'review.summaryProjectsOk': 'すべての進行中プロジェクトに次のアクションがあります',

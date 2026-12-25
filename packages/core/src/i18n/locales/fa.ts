@@ -1330,7 +1330,7 @@ export const faOverrides: Record<string, string> = {
         'review.allDone': 'همه انجام شد!',
         'review.allDoneDesc': 'مرور هفتگی به پایان رسید.',
         'review.complete': 'مرور کامل شد!',
-        'review.completeDesc': 'مرور هفتگی به پایان رسید. این کار یادآورهای جداگانه را به‌عنوان مرورشده علامت نمی‌زند.',
+        'review.completeDesc': 'پایان مرور، یادآورهای جداگانه را به‌عنوان مرورشده علامت نمی‌زند.',
         'review.summaryInboxEmpty': 'صندوق ورودی خالی است',
         'review.summaryInboxCount': '{{count}} مورد در صندوق ورودی باقی مانده',
         'review.summaryProjectsOk': 'هر پروژه فعال یک اقدام بعدی دارد',

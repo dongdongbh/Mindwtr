@@ -1114,7 +1114,7 @@ export const csOverrides: Record<string, string> = {
         'review.allDone': 'Vše hotovo!',
         'review.allDoneDesc': 'Týdenní revize je dokončena.',
         'review.complete': 'Revize dokončena!',
-        'review.completeDesc': 'Týdenní revize je dokončena. Tím se jednotlivé připomínky neoznačí jako zkontrolované.',
+        'review.completeDesc': 'Dokončení revize neoznačí jednotlivé připomínky jako zkontrolované.',
         'review.summaryInboxEmpty': 'Schránka je prázdná',
         'review.summaryInboxCount': 'Ve schránce zbývá: {{count}}',
         'review.summaryProjectsOk': 'Každý aktivní projekt má další akci',

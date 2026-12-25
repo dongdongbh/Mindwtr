@@ -1333,7 +1333,7 @@ export const daOverrides: Record<string, string> = {
     'review.allDoneDesc': 'Den ugentlige gennemgang er fuldført.',
     'review.complete': 'Gennemgangen er fuldført!',
     'review.completeDesc':
-        'Den ugentlige gennemgang er fuldført. Det markerer ikke de enkelte påmindelser som gennemgået.',
+        'Når du afslutter gennemgangen, markeres de enkelte påmindelser ikke som gennemgået.',
     'review.summaryInboxEmpty': 'Indbakken er tom',
     'review.summaryInboxCount': '{{count}} tilbage i indbakken',
     'review.summaryProjectsOk': 'Hvert aktivt projekt har en næste handling',

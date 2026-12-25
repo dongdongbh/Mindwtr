@@ -1249,7 +1249,7 @@ export const koOverrides: Record<string, string> = {
         'review.allDone': '모두 완료되었습니다!',
         'review.allDoneDesc': '주간 검토가 완료되었습니다.',
         'review.complete': '검토 완료!',
-        'review.completeDesc': '주간 검토가 완료되었습니다. 검토를 마쳐도 개별 알림이 검토됨으로 표시되지는 않습니다.',
+        'review.completeDesc': '검토를 마쳐도 개별 알림이 검토됨으로 표시되지는 않습니다.',
         'review.summaryInboxEmpty': '수집함이 비어 있습니다',
         'review.summaryInboxCount': '수집함에 {{count}}개 남음',
         'review.summaryProjectsOk': '모든 활성 프로젝트에 다음 행동이 있습니다',

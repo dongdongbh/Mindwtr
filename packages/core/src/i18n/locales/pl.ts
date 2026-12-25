@@ -905,7 +905,7 @@ export const plOverrides: Record<string, string> = {
         'review.allDone': 'Wszystko gotowe!',
         'review.allDoneDesc': 'Przegląd tygodniowy ukończony.',
         'review.complete': 'Przegląd ukończony!',
-        'review.completeDesc': 'Przegląd tygodniowy ukończony. Poszczególne przypomnienia nie zostają przez to oznaczone jako przejrzane.',
+        'review.completeDesc': 'Po ukończeniu przeglądu poszczególne przypomnienia nie są oznaczane jako przejrzane.',
         'review.summaryInboxEmpty': 'Skrzynka odbiorcza jest pusta',
         'review.summaryInboxCount': 'Pozostało w skrzynce odbiorczej: {{count}}',
         'review.summaryProjectsOk': 'Każdy aktywny projekt ma następne działanie',

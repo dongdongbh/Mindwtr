@@ -1317,7 +1317,7 @@ export const ukOverrides: Record<string, string> = {
     "review.allDone": "Готово!",
     "review.allDoneDesc": "Щотижневий огляд завершено.",
     "review.complete": "Огляд завершено!",
-    "review.completeDesc": "Щотижневий огляд завершено. Окремі нагадування при цьому не позначаються як переглянуті.",
+    "review.completeDesc": "Після завершення огляду окремі нагадування не позначаються як переглянуті.",
     "review.summaryInboxEmpty": "Вхідні порожні",
     "review.summaryInboxCount": "У папці \"Вхідні\" залишилося {{count}}",
     "review.summaryProjectsOk": "Кожен активний проект має наступну дію",

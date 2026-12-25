@@ -905,7 +905,7 @@ export const ruOverrides: Record<string, string> = {
         'review.allDone': 'Все готово!',
         'review.allDoneDesc': 'Еженедельный обзор завершён.',
         'review.complete': 'Обзор завершен!',
-        'review.completeDesc': 'Еженедельный обзор завершён. Отдельные напоминания при этом не отмечаются как просмотренные.',
+        'review.completeDesc': 'При завершении обзора отдельные напоминания не отмечаются как просмотренные.',
         'review.summaryInboxEmpty': 'Входящие пусты',
         'review.summaryInboxCount': 'Во «Входящих» осталось: {{count}}',
         'review.summaryProjectsOk': 'У каждого активного проекта есть следующее действие',

@@ -2097,7 +2097,7 @@ export const nlOverrides: Record<string, string> = {
     "review.allDone": "Alles klaar!",
     "review.allDoneDesc": "Wekelijkse review voltooid.",
     "review.complete": "Review voltooid!",
-    "review.completeDesc": "Wekelijkse review voltooid. Hiermee worden afzonderlijke herinneringen niet als bekeken gemarkeerd.",
+    "review.completeDesc": "Het afronden van de review markeert afzonderlijke herinneringen niet als bekeken.",
     "review.weekHeading": "Deze week",
     "review.weekCompletedCount": "{{count}} actie(s) voltooid deze week",
     "review.weekProjectsMovedCount": "{{count}} project(en) verder gebracht",

@@ -1309,7 +1309,7 @@ export const zhHans: Record<string, string> = {
         'review.allDone': '全部完成！',
         'review.allDoneDesc': '每周回顾已完成。',
         'review.complete': '回顾完成！',
-        'review.completeDesc': '每周回顾已完成。这不会将单个提醒标记为已回顾。',
+        'review.completeDesc': '完成回顾不会将单个提醒标记为已回顾。',
         'review.summaryInboxEmpty': '收件箱为空',
         'review.summaryInboxCount': '收集箱中还有 {{count}} 项',
         'review.summaryProjectsOk': '每个活动项目都有下一步行动',

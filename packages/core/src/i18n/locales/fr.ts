@@ -1096,7 +1096,7 @@ export const frOverrides: Record<string, string> = {
         'review.allDone': 'Tout est terminé !',
         'review.allDoneDesc': 'Revue hebdomadaire terminée.',
         'review.complete': 'Revue terminée !',
-        'review.completeDesc': 'Revue hebdomadaire terminée. Cela ne marque pas les rappels individuels comme revus.',
+        'review.completeDesc': 'Terminer la revue ne marque pas les rappels individuels comme revus.',
         'review.summaryInboxEmpty': 'La boîte de réception est vide',
         'review.summaryInboxCount': '{{count}} restant(s) dans la boîte de réception',
         'review.summaryProjectsOk': 'Chaque projet actif a une action suivante',

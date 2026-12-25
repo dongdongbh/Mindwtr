@@ -1294,7 +1294,7 @@ export const esOverrides: Record<string, string> = {
 'review.allDone': "¡Todo hecho!",
 'review.allDoneDesc': "Revisión semanal finalizada.",
 'review.complete': "¡Revisión completa!",
-'review.completeDesc': "Revisión semanal finalizada. Esto no marca los recordatorios individuales como revisados.",
+'review.completeDesc': "Terminar la revisión no marca los recordatorios individuales como revisados.",
 'review.summaryInboxEmpty': "La bandeja de entrada está vacía",
 'review.summaryInboxCount': "Quedan {{count}} en la bandeja de entrada",
 'review.summaryProjectsOk': "Cada proyecto activo tiene una siguiente acción",

@@ -990,7 +990,7 @@ export const deOverrides: Record<string, string> = {
         'review.allDone': 'Alles erledigt!',
         'review.allDoneDesc': 'Wochendurchsicht abgeschlossen.',
         'review.complete': 'Durchsicht abgeschlossen!',
-        'review.completeDesc': 'Wochendurchsicht abgeschlossen. Dadurch werden einzelne Erinnerungen nicht als geprüft markiert.',
+        'review.completeDesc': 'Das Abschließen der Durchsicht markiert einzelne Erinnerungen nicht als geprüft.',
         'review.summaryInboxEmpty': 'Eingang ist leer',
         'review.summaryInboxCount': 'Noch {{count}} im Eingang',
         'review.summaryProjectsOk': 'Jedes aktive Projekt hat eine nächste Aktion',

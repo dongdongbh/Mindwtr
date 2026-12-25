@@ -1302,7 +1302,7 @@ export const huOverrides: Record<string, string> = {
     'review.allDone': 'Minden kész!',
     'review.allDoneDesc': 'Heti áttekintés befejezve.',
     'review.complete': 'Áttekintés befejezve!',
-    'review.completeDesc': 'Heti áttekintés befejezve. Ez nem jelöli áttekintettnek az egyes emlékeztetőket.',
+    'review.completeDesc': 'Az áttekintés befejezése nem jelöli áttekintettnek az egyes emlékeztetőket.',
     'review.summaryInboxEmpty': 'A Beérkezett elemek üresek',
     'review.summaryInboxCount': '{{count}} maradt a Beérkezett elemek között',
     'review.summaryProjectsOk': 'Minden aktív projekthez tartozik következő teendő',

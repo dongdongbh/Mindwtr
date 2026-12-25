@@ -911,7 +911,7 @@ export const hiOverrides: Record<string, string> = {
         'review.allDone': 'सब कुछ कर दिया!',
         'review.allDoneDesc': 'साप्ताहिक समीक्षा पूरी हुई।',
         'review.complete': 'समीक्षा पूरी!',
-        'review.completeDesc': 'साप्ताहिक समीक्षा पूरी हुई। इससे अलग-अलग अनुस्मारक समीक्षा किए गए के रूप में चिह्नित नहीं होते।',
+        'review.completeDesc': 'समीक्षा पूरी करने से अलग-अलग अनुस्मारक समीक्षा किए गए के रूप में चिह्नित नहीं होते।',
         'review.summaryInboxEmpty': 'इनबॉक्स खाली है',
         'review.summaryInboxCount': 'इनबॉक्स में {{count}} बाकी',
         'review.summaryProjectsOk': 'हर सक्रिय परियोजना में एक अगली कार्रवाई है',

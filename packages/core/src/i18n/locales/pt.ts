@@ -944,7 +944,7 @@ export const ptOverrides: Record<string, string> = {
         'review.allDone': 'Tudo pronto!',
         'review.allDoneDesc': 'Revisão semanal concluída.',
         'review.complete': 'Revisão concluída!',
-        'review.completeDesc': 'Revisão semanal concluída. Isso não marca lembretes individuais como revisados.',
+        'review.completeDesc': 'Concluir a revisão não marca lembretes individuais como revisados.',
         'review.summaryInboxEmpty': 'A caixa de entrada está vazia',
         'review.summaryInboxCount': '{{count}} restante(s) na caixa de entrada',
         'review.summaryProjectsOk': 'Cada projeto ativo tem uma próxima ação',

@@ -1347,7 +1347,7 @@ const labels = {
         'review.allDone': 'All Done!',
         'review.allDoneDesc': 'Weekly review finished.',
         'review.complete': 'Review Complete!',
-        'review.completeDesc': 'Weekly review finished. This does not mark individual reminders as reviewed.',
+        'review.completeDesc': 'Finishing the review does not mark individual reminders as reviewed.',
         'review.summaryInboxEmpty': 'Inbox is empty',
         'review.summaryInboxCount': '{{count}} remaining in Inbox',
         'review.summaryProjectsOk': 'Every active project has a next action',

@@ -1327,7 +1327,7 @@ export const itOverrides: Record<string, string> = {
         'review.allDone': 'Tutto fatto!',
         'review.allDoneDesc': 'Revisione settimanale completata.',
         'review.complete': 'Revisione completata!',
-        "review.completeDesc": "Revisione settimanale completata. Questo non segna i singoli promemoria come rivisti.",
+        "review.completeDesc": "Completare la revisione non segna i singoli promemoria come rivisti.",
         "review.summaryInboxEmpty": "La Inbox è vuota",
         "review.summaryInboxCount": "{{count}} elemento/i ancora nella Inbox",
         "review.summaryProjectsOk": "Ogni progetto attivo ha un prossimo passo",

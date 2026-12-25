@@ -917,7 +917,7 @@ export const trOverrides: Record<string, string> = {
         'review.allDone': 'Hepsi Bitti!',
         'review.allDoneDesc': 'Haftalık gözden geçirme tamamlandı.',
         'review.complete': 'Gözden Geçirme Tamamlandı!',
-        'review.completeDesc': 'Haftalık gözden geçirme tamamlandı. Bu işlem, tek tek hatırlatıcıları gözden geçirilmiş olarak işaretlemez.',
+        'review.completeDesc': 'Gözden geçirmeyi bitirmek, tek tek hatırlatıcıları gözden geçirilmiş olarak işaretlemez.',
         'review.summaryInboxEmpty': 'Gelen kutusu boş',
         'review.summaryInboxCount': 'Gelen kutusunda {{count}} öğe kaldı',
         'review.summaryProjectsOk': 'Her etkin projenin bir sonraki eylemi var',

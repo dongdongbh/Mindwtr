@@ -1320,7 +1320,7 @@ export const idOverrides: Record<string, string> = {
     'review.allDone': 'Semua Selesai!',
     'review.allDoneDesc': 'Tinjauan mingguan selesai.',
     'review.complete': 'Tinjauan Selesai!',
-    'review.completeDesc': 'Tinjauan mingguan selesai. Hal ini tidak menandai pengingat satu per satu sebagai telah ditinjau.',
+    'review.completeDesc': 'Menyelesaikan tinjauan tidak menandai pengingat satu per satu sebagai telah ditinjau.',
     'review.summaryInboxEmpty': 'Kotak Masuk kosong',
     'review.summaryInboxCount': '{{count}} tersisa di Kotak Masuk',
     'review.summaryProjectsOk': 'Setiap proyek aktif memiliki tindakan berikutnya',
