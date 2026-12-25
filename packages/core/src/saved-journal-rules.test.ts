@@ -25,7 +25,7 @@ const acceptedLines = (calls: unknown[][]) => calls.filter(([, meta]) => (
     (meta as { context?: Json } | undefined)?.context?.releaseCheck === 'v1.4.1/ios-save-journal-older-version'
 )).length;
 
-const OTHER_RESULTS: Json[] = [{ description: 'Not in the request' }, { focusOrder: 9 }];
+const OTHER_RESULTS: Json[] = [{ description: 'Not in the request' }, { focusOrder: 9 }, { viewSectionIds: { focus: 'desk' } }];
 
 beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
