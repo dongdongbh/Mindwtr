@@ -309,7 +309,7 @@ Changes collected since the latest stable release.
 - iOS: an app update no longer leaves a task draft with an added file stuck. Before, if you updated Mindwtr while such a draft was open, the app could not save or discard it, and sync, new tasks and Settings stopped working. Drafts that are already stuck work again after this update. If the update came while a task with files was still being saved, the app could also fail to start. It now starts and finishes the save.
 - iOS: a calendar file (.ics) that you added from the phone keeps loading after an app update. Before, its events disappeared after every update.
 - iOS: files work again on iPhone and iPad. You can add a file to a task or a project, save a voice recording, and download a file that came with sync. In 1.4.0 these steps stopped with an error, for example "File editing was interrupted".
-- iOS: adding, removing or saving a file in a task no longer stops with an error now and then when iOS updates the file record of the draft at the same moment.
+- iOS: adding, removing or saving a file in a task stops less often with an error for no visible reason. The app sometimes refused to read its own saved draft.
 - iOS: Mindwtr starts again when a project file download was interrupted, for example because the app was closed in the middle. Before, the app could not start after that.
 - iOS: Mindwtr also starts again when an update came while a project file, a voice recording or the removal of an old file was not finished. It finishes the step at the next start, or asks you to finish it for a project file.
 - iOS: marking a task Done no longer flashes an empty dialog for a moment. The question about the next action of a project shows only when there is something to ask.
