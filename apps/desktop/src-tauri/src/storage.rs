@@ -11501,6 +11501,47 @@ mod tests {
         DATABASE_DAMAGED_AT_LAST_LOAD.store(false, Ordering::SeqCst);
     }
 
+    #[test]
+    fn a_snapshot_is_restored_only_after_the_damaged_database_is_moved_away() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db_path = temp.path().join("mindwtr.db");
+        let snapshot_dir = temp.path().join("snapshots");
+        let library = serde_json::json!({
+            "tasks": [{
+                "id": "old",
+                "title": "Old",
+                "status": "inbox",
+                "createdAt": "2026-08-09T12:00:00.000Z",
+                "updatedAt": "2026-08-09T12:00:00.000Z",
+            }],
+            "projects": [],
+            "settings": {},
+        });
+        let snapshot_name = {
+            let mut conn = open_sqlite_path(&db_path).expect("create database");
+            merge_json_to_sqlite(&mut conn, &library, None).expect("save library");
+            create_data_snapshot_from_connection(&conn, &snapshot_dir, OffsetDateTime::now_utc())
+                .expect("snapshot")
+        };
+        let restore = || {
+            let mut conn = open_sqlite_path(&db_path)?;
+            let current = read_sqlite_snapshot(&conn)?;
+            let snapshot = read_json_with_retries(&snapshot_dir.join(&snapshot_name), 1)?;
+            replace_json_in_sqlite_if_unchanged(&mut conn, &snapshot, Some(&current))
+        };
+        for suffix in ["-wal", "-shm"] {
+            let _ = fs::remove_file(temp.path().join(format!("mindwtr.db{suffix}")));
+        }
+        fs::write(&db_path, vec![0xde; 8192]).expect("damage database");
+
+        let refused = restore().expect_err("restore into a damaged database");
+        assert!(is_damaged_database_error(&refused), "{refused}");
+
+        fs::rename(&db_path, temp.path().join("kept.db")).expect("move database away");
+        let restored = restore().expect("restore into a new database");
+        assert_eq!(restored["tasks"][0]["id"], "old");
+    }
+
     fn set_snapshot_time(path: &Path, modified: SystemTime) {
         File::options()
             .write(true)

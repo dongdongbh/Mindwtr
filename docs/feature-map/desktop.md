@@ -471,7 +471,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ## Save failure banner
 
 - Reach: Appears at the top when a save fails: "Your latest changes could not be saved." with Try again.
-- Notes: when the database file itself is damaged (SQLite NOTADB or CORRUPT), at the start or when a save fails, the banner says so and offers Export Backup instead of Try again. The damaged file is not moved or repaired.
+- Notes: when the database file itself is damaged (SQLite NOTADB or CORRUPT), at the start or when a save fails, the banner says so and offers Export Backup instead of Try again. When `data.json` gives no tasks or projects either and the app is empty, the banner has no button: it tells the user to move the damaged files to the desktop and restore a snapshot or a backup, because a restore fails while the damaged database is in place. The text names the desktop on purpose: on macOS and Windows the next start moves the files back from the `mindwtr` folder above `data`. The damaged file is not moved or repaired.
 - Code: `apps/desktop/src/components/PersistenceFailureBanner.tsx`
 - Checks: `apps/desktop/src/components/PersistenceFailureBanner.test.tsx`
 

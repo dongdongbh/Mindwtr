@@ -2129,6 +2129,7 @@ const labels = {
         'errorBoundary.retry': 'Try again',
         'persistence.failureMessage': 'Your latest changes could not be saved. Keep Mindwtr open and try again.',
         'persistence.databaseDamaged': "The database file on this computer is damaged, so Mindwtr cannot save your changes. You see the last copy that it could read. Export a backup before you close Mindwtr.",
+        'persistence.databaseUnreadable': "Mindwtr could not read your tasks. The database file on this computer is damaged, and Mindwtr found no readable copy of your tasks in data.json. Do not add tasks now. Quit Mindwtr, then move data.json and all files that start with mindwtr.db from the data folder to your desktop and keep them. Start Mindwtr again and restore a snapshot or a backup in Settings.",
         'persistence.retrying': 'Saving…',
         'persistence.saved': 'Changes saved',
         'audio.loading': 'Loading audio...',
