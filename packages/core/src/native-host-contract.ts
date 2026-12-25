@@ -961,6 +961,7 @@ const readTaskDraft = (value: unknown, source?: Task): TaskDraft | null => {
     return TASK_DRAFT_FIELD_KEYS.every((field) => (
         (Object.prototype.hasOwnProperty.call(value, field) || UNSET_DRAFT_FIELDS.has(field) || field === 'reminderPolicy' || field === 'preserveChecklistOnRepeat')
         && ((field === 'status' && draft.status === 'archived') || DRAFT_VALUE_CHECKS[field](draft[field])
+            || Boolean(source && !EDITOR_DATE_FIELDS.includes(field) && isSameDraftValue(draft[field], createTaskDraft(source)[field]))
             || Boolean(source && ['startTime', 'dueDate', 'reviewAt'].includes(field)
                 && draft.dateInputBaseline?.taskId === source.id
                 && draft.dateInputBaseline[field as 'startTime' | 'dueDate' | 'reviewAt'].raw === (source[field as 'startTime' | 'dueDate' | 'reviewAt'] ?? null)
