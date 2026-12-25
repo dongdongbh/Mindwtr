@@ -196,6 +196,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         }, ran)
 
     private fun sendWithDraft(session: String, kind: String) {
+        if (shell.failedAction != null) return
         shell.submitChecklistAdd()
         shell.whenEdited(session) { editor -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", kind).put("save", editorActionSave(editor))) }
     }
