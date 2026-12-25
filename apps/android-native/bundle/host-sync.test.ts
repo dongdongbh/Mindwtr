@@ -1110,6 +1110,47 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.schedules).toEqual([]);
     });
 
+    it('runs a stopped sync again soon, and does not count a request that arrives while a sync runs', async () => {
+        resetForTests(); serve();
+        const answerNow = globalThis.fetch;
+        const fixture = configured();
+        const planned = () => fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-stopped-sync-runs-again');
+        const holdNextRequest = () => {
+            let release = () => {}, reached = () => {};
+            const held = new Promise<void>((resolve) => { release = resolve; });
+            const started = new Promise<void>((resolve) => { reached = resolve; });
+            globalThis.fetch = (async (...request: Parameters<typeof fetch>) => { reached(); await held; return answerNow(...request); }) as typeof fetch;
+            return { started, release };
+        };
+
+        const first = holdNextRequest();
+        const running = fixture.sync.settingsHost.performSync(undefined, { manual: true });
+        await first.started;
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true, skipped: 'requeued' });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        first.release();
+        expect(await running).toMatchObject({ success: true });
+        expect(planned()).toEqual([]);
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+
+        const second = holdNextRequest();
+        const stopped = fixture.sync.settingsHost.performSync(undefined, { manual: true });
+        await second.started;
+        const uploaded = core.useTaskStore.getState().lastDataChangeAt;
+        core.useTaskStore.setState({ lastDataChangeAt: core.getNextDataChangeAt(uploaded, Date.now()) } as never);
+        second.release();
+        expect(await stopped).toMatchObject({ success: true, skipped: 'requeued' });
+        core.useTaskStore.setState({ lastDataChangeAt: uploaded } as never);
+        expect(planned()).toHaveLength(1);
+        expect(fixture.sync.syncChangeObservation()).toEqual({ pending: true });
+        expect(fixture.sync.syncChangeSchedule(true).delayMs).toBeGreaterThan(0);
+
+        globalThis.fetch = answerNow;
+        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
+        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
+        expect(planned()).toHaveLength(1);
+    });
+
     it('schedules one sync for a deferred remote write once its retry time arrives, and none while sync is off', async () => {
         resetForTests(); serve();
         let now = 100_000;

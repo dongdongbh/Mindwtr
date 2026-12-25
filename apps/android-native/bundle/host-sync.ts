@@ -655,10 +655,15 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     let iosAutomaticBackend: 'webdav' | 'cloud' | 'cloudkit' | 'file' = 'webdav';
     type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null };
     let iosAutomaticFrame: AutomaticFrame | null = null;
-    let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
+    let iosUploadedChangeAt: number | null = useTaskStore.getState().lastDataChangeAt;
     const hasPendingLocalChange = () => useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
-    let iosChangeSeenAt = iosUploadedChangeAt;
+    let iosChangeSeenAt: number | null = iosUploadedChangeAt;
     let iosChangeDueAt: number | null = null;
+    let runningSyncs = 0;
+    const scheduleIosSyncAfterStoppedCycle = () => {
+        iosUploadedChangeAt = null;
+        iosChangeSeenAt = null;
+    };
     let iosRetriedRemoteWriteAt: string | undefined;
     const iosRemoteWriteRetryDueAt = (): number | null => {
         const retryAt = useTaskStore.getState().settings.pendingRemoteWriteRetryAt;
@@ -717,6 +722,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
                 iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
                 if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
             }
+            if (answer.skipped === 'requeued' && !options.activationProbe) scheduleIosSyncAfterStoppedCycle();
             return answer;
         }
         const iosBackend = platform === 'ios' ? await readIosForegroundBackend(options.configOverride) : null;
@@ -725,6 +731,8 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         const contentBefore = storeReferences();
         let succeeded = false;
         let requeued = false;
+        const anotherSyncRuns = runningSyncs > 0;
+        runningSyncs += 1;
         try {
             const before = platform === 'ios' && options.manual && !options.activationProbe
                 ? useTaskStore.getState().settings : null;
@@ -742,6 +750,13 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             }
             succeeded = answer.success;
             requeued = answer.skipped === 'requeued';
+            if (platform === 'ios' && requeued && !options.activationProbe && !anotherSyncRuns) {
+                scheduleIosSyncAfterStoppedCycle();
+                try {
+                    await logLine('info', 'Native iOS sync runs again soon because the library changed during the cycle', { scope: 'native-ios', force: true,
+                        extra: { releaseCheck: 'v1.4.1/ios-stopped-sync-runs-again', outcome: 'scheduled' } });
+                } catch { }
+            }
             if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged')
                 && !options.activationProbe) {
                 iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
@@ -764,6 +779,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             if (error instanceof NativeAttachmentCleanupUnconfirmedError) fatalCleanupError = error;
             throw error;
         } finally {
+            runningSyncs -= 1;
             if (platform === 'android' && dropbox && options.configOverride?.dropbox && !succeeded) logDropbox('first-sync-failed', true);
             const ended = !requeued && fileCycle !== earlier ? takeFileCycle() : null;
             if (ended) {
