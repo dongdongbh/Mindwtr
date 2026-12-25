@@ -132,7 +132,7 @@ export type AIDeps = {
     requestIdPattern: RegExp;
     host: () => NativeAIHost | null;
 
-    readDraft: (value: unknown) => TaskDraft | null;
+    readDraft: (value: unknown, source?: Task) => TaskDraft | null;
 
     isReadOnly: (task: Task) => boolean;
 
@@ -798,7 +798,7 @@ export function createAIMethods(deps: AIDeps) {
 
     const editorTask = (input: { id: unknown; draft: unknown }): NativeHostResult<{ task: Task; draft: TaskDraft }> => {
         if (!isObjectRecord(input) || typeof input.id !== 'string' || !input.id.trim()) return fail('INVALID_INPUT', 'Task ID is required');
-        const draft = deps.readDraft(input.draft);
+        const draft = deps.readDraft(input.draft, useTaskStore.getState()._tasksById.get(input.id));
         if (!draft) return fail('INVALID_INPUT', 'draft must hold every task draft field with a valid value');
         const task = useTaskStore.getState()._tasksById.get(input.id);
         if (!task || task.deletedAt) return fail('TASK_NOT_FOUND', 'Task not found');

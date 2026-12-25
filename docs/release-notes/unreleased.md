@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- iOS and Android: a task now opens also when it holds a time estimate, priority, energy level, repeat rule, date or completion time that Mindwtr does not know. Such a value can come from an older version or from a script that uses the self-hosted server. Before, the task did not open. The value stays as it is until you choose another one.
 - Android: the date picker uses the Persian (Jalali) calendar when you chose it in Settings.
 - iOS and Android: with File Sync, when the sync file in your folder is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one. When this device holds your items, sync still repairs the file with them, and an empty file still works for a new start.
 - Mindwtr starts in Italian on an Italian system, unless you already chose a language. The Italian translation is complete again. (#1719)
