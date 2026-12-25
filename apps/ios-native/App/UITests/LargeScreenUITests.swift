@@ -1116,6 +1116,68 @@ extension FoundationUITests {
         app.terminate()
     }
 
+    func testLargeAChecklistTickOnARowGoesBackAfterARefusedSaveOfTheOpenTask() throws {
+        for (open, name) in [("large-2", "Large task 2"), ("large-3", "Large task 1")] {
+            let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task in the Inbox"), seedTask("large-3", "Large task 1", status: "waiting"),
+                seedTask("large-2", "Large task 2", status: "waiting", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false]]])]),
+                extra: ["--native-save-refused"])
+            let title = app.textFields["task-editor-title"], step = app.buttons["task-inline-checklist-toggle-large-2-check-1"]
+            largeMenu(app, "waiting")
+            largeWait(app.buttons["task-inline-checklist-large-2"], 30)
+            app.buttons["task-title-" + open].tap()
+            largeSettled(title, name)
+            app.buttons["task-inline-checklist-large-2"].tap()
+            largeWait(step, 30)
+            largeType(app, " kept")
+            step.tap()
+            largeWait(app.staticTexts["task-view-error"], 30)
+            expectation(for: NSPredicate(format: "selected == false"), evaluatedWith: step); waitForExpectations(timeout: 10)
+            largeShot("row-tick-refused-" + open)
+            Thread.sleep(forTimeInterval: 3)
+            XCTAssertFalse(step.isSelected, "The refused tick stays off")
+            XCTAssertEqual(title.value as? String, name + " kept")
+            XCTAssertTrue(app.staticTexts["task-view-error"].exists)
+            let settles = (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("ios-open-task-settle") }
+            XCTAssertEqual(settles.count, 1, "The open task is saved only once for the tick")
+            app.terminate()
+        }
+    }
+
+    func testLargeAChecklistTickOnARowSavesTheEditsOfTheOpenTaskFirst() throws {
+        let app = try largeApp(seedDocument(tasks: [seedTask("large-1", "Large task in the Inbox"), seedTask("large-3", "Large task 1", status: "waiting"),
+            seedTask("large-2", "Large task 2", status: "waiting", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false],
+                                                                               ["id": "check-2", "title": "Second step", "isCompleted": false]]])]))
+        let title = app.textFields["task-editor-title"]
+        func step(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-large-2-check-\(number)"] }
+        func ticked(_ element: XCUIElement) {
+            expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: element); waitForExpectations(timeout: 30)
+        }
+        largeMenu(app, "waiting")
+        largeWait(app.buttons["task-inline-checklist-large-2"], 30)
+        for (open, name, suffix, number) in [("large-3", "Large task 1", " kept", 1), ("large-2", "Large task 2", " also", 2)] {
+            app.buttons["task-title-" + open].tap()
+            largeSettled(title, name)
+            if !step(number).exists { app.buttons["task-inline-checklist-large-2"].tap() }
+            largeWait(step(number), 30)
+            largeType(app, suffix)
+            step(number).tap()
+            ticked(step(number))
+            largeWait(app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "task-title-" + open, name + suffix)).firstMatch, 30)
+            XCTAssertTrue(step(number).isSelected, "Step \(number) keeps its tick")
+            XCTAssertFalse(app.staticTexts["task-view-error"].exists)
+        }
+        XCTAssertTrue(step(1).isSelected)
+        app.terminate(); app.launch()
+        largeMenu(app, "waiting")
+        largeWait(app.buttons["task-inline-checklist-large-2"], 30)
+        app.buttons["task-inline-checklist-large-2"].tap()
+        for number in 1...2 { largeWait(step(number), 30); XCTAssertTrue(step(number).isSelected, "Step \(number) after a restart") }
+        for name in ["Large task 1 kept", "Large task 2 also"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists)
+        }
+        app.terminate()
+    }
+
     func testLargeARowTappedDuringARefusedSaveIsDropped() throws {
         let app = try largeApp(largeSeed, fail: 3, extra: ["--native-save-busy-hold"]), title = app.textFields["task-editor-title"]
         app.buttons["task-title-large-1"].tap()

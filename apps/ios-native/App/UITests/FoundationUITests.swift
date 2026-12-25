@@ -40802,6 +40802,73 @@ extension FoundationUITests {
 }
 
 extension FoundationUITests {
+    private func tickRowChecklistItemsQuickly(status: String, open: (XCUIApplication) -> XCUIElement) {
+        continueAfterFailure = false
+        let taskID = "row-ticks", ticked = [13, 14, 15]
+        let items = (1...15).map { ["id": "check-\($0)", "title": "Step \($0)", "isCompleted": false] as [String: Any] }
+        let app = uiApp()
+        app.launchArguments = task191LaunchArguments(seedLibrary(app, seedDocument(
+            tasks: (1...12).map { seedTask("row-ticks-before-\($0)", "Before \($0)", status: status) }
+                + [seedTask(taskID, "Row ticks", status: status, ["checklist": items])]
+                + (1...20).map { seedTask("row-ticks-after-\($0)", "Later \($0)", status: status) })))
+        let chip = app.buttons["task-inline-checklist-" + taskID]
+        func item(_ number: Int) -> XCUIElement { app.buttons["task-inline-checklist-toggle-" + taskID + "-check-\(number)"] }
+        func openChecklist() {
+            boardEnabled(app.buttons["tab-menu"], timeout: 40)
+            let scroll = open(app)
+            revealPagedElement(app, chip, in: scroll)
+            boardEnabled(chip); chip.tap()
+            boardEnabled(item(1), timeout: 30)
+            let input = editorTextInput(app, "task-inline-checklist-input-" + taskID)
+            revealPagedElement(app, input, in: scroll)
+            settleEditorScroll(input)
+        }
+        let arguments = app.launchArguments
+        app.launchArguments = arguments + ["--native-save-busy-hold"]
+        app.launch(); defer { app.terminate() }
+        openChecklist()
+        let openValue = chip.value as? String, places = ticked.map { item($0).frame }
+        func assertStill(_ moment: String) {
+            XCTAssertTrue(item(15).exists, "The checklist stays on the row \(moment)")
+            XCTAssertEqual(chip.value as? String, openValue, "The checklist stays open \(moment)")
+            for (number, place) in zip(ticked, places) {
+                XCTAssertEqual(item(number).frame.minY, place.minY, accuracy: 1, "Step \(number) keeps its place \(moment)")
+            }
+        }
+        for number in ticked {
+            item(number).tap()
+            assertStill("after a tap on step \(number)")
+            XCTAssertTrue(item(number).isSelected, "Step \(number) shows its tick at once")
+        }
+        let end = Date().addingTimeInterval(9)
+        while Date() < end { assertStill("while the ticks are saved") }
+        XCTAssertFalse(app.buttons["persistence-retry"].exists)
+        app.terminate()
+        app.launchArguments = arguments
+        app.launch()
+        openChecklist()
+        for number in 1...15 {
+            XCTAssertEqual(item(number).isSelected, ticked.contains(number), "Step \(number) after a restart")
+        }
+    }
+
+    func testQuickTicksInAWaitingRowChecklistKeepTheListStillAndAreAllSaved() throws {
+        tickRowChecklistItemsQuickly(status: "waiting") { app in
+            boardTap(app, "tab-menu"); boardTap(app, "menu-waiting")
+            XCTAssertTrue(app.staticTexts["waiting-title"].waitForExistence(timeout: 30))
+            return app.scrollViews["waiting-scroll"]
+        }
+    }
+
+    func testQuickTicksInAFocusRowChecklistKeepTheListStillAndAreAllSaved() throws {
+        tickRowChecklistItemsQuickly(status: "next") { app in
+            boardTap(app, "tab-focus"); boardEnabled(app.buttons["focus-view-options"], timeout: 30)
+            return app.scrollViews["focus-scroll"]
+        }
+    }
+}
+
+extension FoundationUITests {
     func testRowQuickStatusWaitingSomedayAndColdRead() throws {
         continueAfterFailure = false
         let app = uiApp(bundleIdentifier: "tech.dongdongbh.mindwtr.native.dev")
