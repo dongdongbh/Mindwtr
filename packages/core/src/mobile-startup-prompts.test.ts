@@ -68,7 +68,7 @@ describe('mobile startup prompt rules', () => {
         })).toEqual({
             id: 'update-reminder-1.3.8',
             title: 'Update available',
-            body: 'Mindwtr 1.3.8 is available. You are using 1.3.7. Update when you have a minute to keep fixes and improvements current.',
+            body: 'Mindwtr 1.3.8 is available. You are using 1.3.7.',
             action: { type: 'url', label: 'View release', url: 'https://example.test/r' },
         });
     });

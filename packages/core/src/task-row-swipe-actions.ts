@@ -37,7 +37,7 @@ export function buildTaskRowSwipeActions(input: TaskRowSwipeActionsInput): TaskR
     const action = (id: TaskRowSwipeActionId, label: string, extra: Partial<TaskRowSwipeAction> = {}): TaskRowSwipeAction => (
         { id, label, enabled, ...extra }
     );
-    const done = action('done', tFallback(t, 'common.done', 'Done'), { status: 'done' });
+    const done = action('done', tFallback(t, 'status.done', 'Done'), { status: 'done' });
     const remove = action('delete', tFallback(t, 'common.delete', 'Delete'));
     const organize = action('organize', tFallback(t, 'nav.sectionOrganize', 'Organize'));
     switch (task.status) {

@@ -464,7 +464,7 @@ export function ObsidianView() {
                                 <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
                                     {resolveText(
                                         'obsidian.description',
-                                        'Import tasks from your Obsidian vault, keep the source note visible, and bring real commitments into Mindwtr when needed.'
+                                        'Import tasks from your Obsidian vault. The source note stays visible.'
                                     )}
                                 </p>
                             </div>
