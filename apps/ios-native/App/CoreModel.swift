@@ -50519,10 +50519,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var holdsBusy = requestedAction != nil
         if holdsBusy { busy = true }
         pomodoroWorkHost = owner; pomodoroNeedsRead = false; pomodoroError = nil
-        var plainRead = false
+        var plainRead = false, commandSent = false
         defer {
             if host === owner, pomodoroWorkHost === owner {
-                if plainRead { wakePomodoroAlarmAfterQuietWork() } else { pomodoroAlarmWakeTicket &+= 1 }
+                if plainRead { wakePomodoroAlarmAfterQuietWork() }
+                else if commandSent { pomodoroAlarmWakeTicket &+= 1 }
+                else { wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 } }
                 if holdsBusy { finishOperation() }
                 pomodoroWorkHost = nil; armPomodoroDeadline()
                 admitPomodoroRuntime()
@@ -50551,7 +50553,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if action == "setDurations" { input["durations"] = values.object("durations") }
                     if action == "selectTask" { input["taskId"] = values["taskId"] ?? NSNull() }
                     let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
-                    pomodoroCommand = command
+                    pomodoroCommand = command; commandSent = true
                     try await settlePomodoroCommand(command)
                 } else { plainRead = true }
                 return
