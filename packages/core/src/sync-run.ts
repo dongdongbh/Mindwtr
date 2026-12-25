@@ -1333,6 +1333,13 @@ class SharedSyncRunMachine {
             return data;
         } catch (error) {
             if (this.backend === 'webdav' && isWebdavInvalidJsonError(error)) {
+                if (isSyncLocationEmpty(this.state.localDataCache?.data)) {
+                    this.notifier.logInfo('Sync left an unreadable WebDAV file unchanged; this device holds no rows', {
+                        releaseCheck: 'v1.4.1/webdav-unreadable-file-kept',
+                        backend: this.backend,
+                    });
+                    throw error;
+                }
                 this.state.webdavRemoteCorrupted = true;
                 this.state.remoteDataForCompare = null;
                 this.state.remoteLegacyAttachmentsChanged = false;

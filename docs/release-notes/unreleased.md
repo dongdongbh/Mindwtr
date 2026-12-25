@@ -2,6 +2,7 @@
 
 Changes collected since the latest stable release.
 
+- All apps: when the sync file on your WebDAV server is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one, and nothing in it could be recovered. When this device holds your items, sync still repairs the file with them.
 - macOS, iPhone and iPad: with iCloud sync, your tasks come back after the database on this device was moved, lost or replaced by an older copy. Mindwtr now reads all of iCloud again when this device holds fewer or older items than after its last sync.
 - All apps: an automatic sync no longer empties or undoes your tasks on WebDAV or Dropbox after the database on this device was moved, lost or replaced by an older copy. Mindwtr now reads the server first, keeps the newer tasks there and brings them back to this device.
 - iOS: a reminder for a date without a time, a review time, or a default schedule time now follows the local time of your iPhone when the time zone changes, also while Mindwtr is closed. Before, it came at the old local time until you opened the app. An early reminder that came after such a change also stays in Notification Center when you open the app. A time you picked in the editor and a snoozed reminder still come at the same moment.

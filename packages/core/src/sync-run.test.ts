@@ -4662,6 +4662,39 @@ describe('runSharedSyncCycle', () => {
         expect(harness.infos.some((info) => info.message.includes('Repairing corrupted WebDAV'))).toBe(true);
     });
 
+    describe('a WebDAV file that cannot be read', () => {
+        const syncWithUnreadableFile = async (local: AppData, overrides: HarnessConfig = {}) => {
+            const opened = createHarness({
+                backend: 'webdav', local,
+                io: { readRemote: vi.fn(async () => { throw new Error('WebDAV GET failed: invalid JSON (Unexpected end of input)'); }) },
+                ...overrides,
+            });
+            return { ...opened, result: await opened.run() };
+        };
+
+        it.each([
+            ['a normal sync', {}],
+            ['a sync that compares both sides first', { policy: { enableReadCheckSkip: true } }],
+            ['Sync now', { manual: true }],
+        ] as [string, HarnessConfig][])('stays as it is when this device holds no rows (%s)', async (_kind, overrides) => {
+            const { result, io, harness } = await syncWithUnreadableFile({ ...createData([]), settings: { theme: 'dark' } }, overrides);
+
+            expect(result.success).toBe(false);
+            expect(result.error).toContain('invalid JSON');
+            expect(io.writeRemote).not.toHaveBeenCalled();
+            expect(harness.infos.some((info) => info.extra?.releaseCheck === 'v1.4.1/webdav-unreadable-file-kept')).toBe(true);
+        });
+
+        it('is still repaired from a library that holds only deleted rows', async () => {
+            const { result, io } = await syncWithUnreadableFile(createData([
+                { ...createTask('gone', 'Gone'), deletedAt: '2026-06-01T00:00:00.000Z' },
+            ]));
+
+            expect(result.success).toBe(true);
+            expect(io.writeRemote).toHaveBeenCalledTimes(1);
+        });
+    });
+
     it('still reports the unchanged skip when persisting the status fails', async () => {
         const failing = createHarness({
             fastSyncScope: 'scope-1',
