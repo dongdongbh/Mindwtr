@@ -70,7 +70,7 @@ const shows = (title) => (nodes) => inEditor(nodes) && !menuOpen(nodes) && title
 const toInbox = async () => {
     for (let step = 0; step < 6; step += 1) {
         const nodes = await screen();
-        if (onList(nodes) && nodes.some((node) => (node['resource-id'] ?? '').endsWith('task-row')) && tab(nodes, 'Inbox')?.selected === 'true') return nodes;
+        if (onList(nodes) && tab(nodes, 'Inbox')?.selected === 'true' && !tagged(nodes, 'project-actions-menu-button')) return nodes;
         requireAppFront();
         if (tab(nodes, 'Inbox') && !inEditor(nodes)) await tap(tab(nodes, 'Inbox'));
         else sh('input keyevent KEYCODE_BACK');
