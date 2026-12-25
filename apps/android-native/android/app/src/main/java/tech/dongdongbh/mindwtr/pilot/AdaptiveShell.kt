@@ -56,8 +56,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -89,7 +91,7 @@ private fun Pane(window: AdaptiveWindow, frame: WindowFrame, dialogs: WindowFram
     val open = remember { mutableIntStateOf(0) }
     CompositionLocalProvider(LocalPaneFrame provides frame.takeIf { window.framed }, LocalAcrossFold provides window.acrossFold(frame), LocalDialogPlace provides window.dialogPlace(dialogs), LocalOpenScrims provides open,
         LocalCrossedWindow provides window.takeIf { it.crossedFold != null }, LocalPaneToasts provides toasts) {
-        Box(Modifier.zIndex(if (open.intValue > 0) 1f else 0f).then(if (window.framed) Modifier.within(frame, window) else Modifier.fillMaxSize()), content = content)
+        Box(Modifier.zIndex(if (open.intValue > 0) 1f else 0f).then(if (window.framed) Modifier.within(frame, window).semantics { isTraversalGroup = true } else Modifier.fillMaxSize()), content = content)
     }
 }
 
@@ -188,7 +190,7 @@ private fun BoxScope.NavigationPane(model: InboxViewModel, window: AdaptiveWindo
     val inset = if (window.railOnRight) window.insets.right else window.insets.left
     Box(Modifier.align(side).fillMaxHeight().width((window.navigationWidth + inset).dp).background(c.cardBg).navigationEdge(c.border))
     Box(Modifier.align(side).absolutePadding(left = if (window.railOnRight) 0.dp else inset.dp, right = if (window.railOnRight) inset.dp else 0.dp, top = frame.y.dp)
-        .width(window.navigationWidth.dp).height(frame.height.dp).semantics { testTagsAsResourceId = true }) {
+        .width(window.navigationWidth.dp).height(frame.height.dp).semantics { testTagsAsResourceId = true; isTraversalGroup = true; traversalIndex = 1f }) {
         if (window.navigation == NavigationKind.Sidebar) Sidebar(model) else TabRail(model, window)
     }
 }
