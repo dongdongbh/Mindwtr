@@ -1091,7 +1091,7 @@ extension FoundationUITests {
             seedTask("large-2", "Large task 2", status: "waiting", ["checklist": [["id": "check-1", "title": "First step", "isCompleted": false]]])]),
             extra: ["--native-save-refused"])
         let title = app.textFields["task-editor-title"]
-        app.buttons["menu-waiting"].tap()
+        largeMenu(app, "waiting")
         largeWait(app.buttons["task-inline-checklist-large-2"], 30)
         app.buttons["task-title-large-3"].tap()
         largeSettled(title, "Large task 1")

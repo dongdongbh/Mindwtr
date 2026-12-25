@@ -3156,6 +3156,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var reminderLifecycleTask: Task<Void, Never>?
     private var reminderDebounceTask: Task<Void, Never>?
     private var reminderTopUpTask: Task<Void, Never>?
+    @ObservationIgnored private var alarmRetryTask: Task<Void, Never>?
+    @ObservationIgnored private var alarmRetry = AlarmRetry()
     private var reminderGeneration = 0
     private var reminderSceneActive = false
     private var reminderRevision: UInt64 = 0
@@ -8137,7 +8139,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             settingsSyncReadTask, settingsSyncEncryptionTask, settingsSyncDirectoryTask, settingsDropboxTask, appleRemindersAutoTask, appleRemindersTask,
             gtdPomodoroNoticeTask, notificationSettingWrite.task, calendarSettingTask, calendarSettingsCloseTask, projectFilterReadTask,
             referenceBulkTagReadTask, referenceBulkRemoveTask, doneBulkTagReadTask, doneBulkRemoveTask, taskFileImportTask,
-            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderLeaveTask, reminderDebounceTask, reminderTopUpTask,
+            taskAttachmentDownloadTask, foregroundSyncTask, archiveRetentionWake, reminderLifecycleTask, reminderLeaveTask, reminderDebounceTask, reminderTopUpTask, alarmRetryTask,
             calendarPushLifecycleTask, calendarPushStopTask, searchLifecycleTask, searchDeadlineTask, notificationResponseTask,
             entityLinkTask, navigationReplayTask, shareCaptureTask, settingsSearchTask, boardReadTask, calendarReadTask, calendarFeedTask,
             previewTask, reviewAITask, reviewAIApplyTask, taskAIRequestTask, taskAIApplyTask, taskAIOptionsTask, captureCopilotTask, captureVoiceTask, captureVoiceEventsTask, voiceSpeechTask, voiceNoticeTask,
@@ -8869,6 +8871,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         dropboxServerLatency: arguments.contains("--native-dropbox-fixture-latency") ? 1.5 : 0,
                         dropboxServerRefusesEncryptedUploads: arguments.contains("--native-dropbox-fixture-refuse-encrypted-uploads"),
                         dropboxServerOffline: arguments.contains("--native-dropbox-fixture-offline"),
+                        refusedReminderAdds: arguments.contains("--native-reminder-refuse-first-add") ? 1 : 0,
                         dropboxAuthorization: dropboxFixture?.binding)
                     if let dropboxFixture { nativeDropboxAuthorization = dropboxFixture; nativeDropboxAuthorizationHost = host }
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
@@ -8898,6 +8901,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         alarmLeaveTestLateChange = arguments.contains("--native-alarm-change-after-leave-check")
                         try await host!.configureIsolatedPomodoroAlarmFixture(
                             holdFirstAdd: arguments.contains("--native-pomodoro-alarm-hold-first-add"),
+                            refusedAdds: arguments.contains("--native-pomodoro-alarm-refuse-every-add") ? .max
+                                : arguments.contains("--native-pomodoro-alarm-refuse-first-add") ? 1 : 0,
                             denied: arguments.contains("--native-pomodoro-alarm-denied"),
                             seedOwned: arguments.contains("--native-pomodoro-alarm-seed-owned"))
                         pomodoroAlarmTestHost = host
@@ -11124,6 +11129,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         reminderSceneActive = false; reminderGeneration += 1
         reminderDebounceTask?.cancel(); reminderDebounceTask = nil
         reminderTopUpTask?.cancel(); reminderTopUpTask = nil
+        alarmRetryTask?.cancel(); alarmRetryTask = nil
         reminderLifecycleTask?.cancel()
     }
 
@@ -11262,7 +11268,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             debounceReminderLifecycle()
         case .admissionReady(let revision):
             reminderRevision = max(reminderRevision, revision)
-            reminderWakeTicket &+= 1
+            wakeKeepingAlarmTries { reminderWakeTicket &+= 1 }
             wakePomodoroAlarmAfterQuietWork()
             admitPomodoroRuntime()
             admitReminderLifecycle()
@@ -11322,6 +11328,36 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private func wakeKeepingAlarmTries(_ wake: () -> Void) {
+        let before = alarmWakeTickets
+        wake()
+        alarmRetry.carry(from: before, to: alarmWakeTickets)
+    }
+
+    private func settleAlarmRetry(_ owner: ReminderLifecycleOwner) {
+        let wake = alarmWakeTickets, owed = alarmLeaveCheck
+        guard reminderLifecycleCurrent(owner), wake == [reminderAttemptedTicket, pomodoroAlarmAttemptedTicket] else { return }
+        if !owed.owed || !alarmRetry.belongs(to: wake) { alarmRetryTask?.cancel(); alarmRetryTask = nil }
+        let step = alarmRetry.settle(wake: wake, owed: owed, waiting: alarmRetryTask != nil)
+        if let confirmed = step.confirmed {
+            Task {
+                _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS refused alarms confirmed by a later try",
+                    try json(["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": String(step.attempt), "alarms": confirmed])]))
+            }
+        }
+        guard let delayMs = step.delayMs else { return }
+        alarmRetryTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: delayMs * 1_000_000) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.alarmRetryTask = nil
+            guard self.alarmRetry.belongs(to: self.alarmWakeTickets), self.reminderLifecycleCurrent(owner) else { return }
+            let owed = self.alarmLeaveCheck
+            if owed.reminders { self.reminderAttemptedTicket = self.reminderConfirmedTicket }
+            if owed.pomodoro { self.pomodoroAlarmAttemptedTicket = self.pomodoroAlarmConfirmedTicket }
+            self.admitReminderLifecycle()
+        }
+    }
+
     private func admitReminderLifecycle() {
         guard workspaceAdmissionsOpen else { return }
         if reminderAway { checkAlarmsAfterLeaving(); return }
@@ -11348,6 +11384,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             defer {
                 if self.reminderLifecycleOwner?.id == owner.id {
                     self.reminderLifecycleTask = nil; self.reminderLifecycleOwner = nil
+                    self.settleAlarmRetry(owner)
                     self.admitReminderLifecycle()
                     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
                     Task { await self.refreshPomodoroAlarmTestState() }
@@ -50424,7 +50461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                             timerRunning: running, timer: PomodoroAlarmWake.timer(pomodoroPanel),
                                             confirmedTimer: pomodoroAlarmConfirmedTimer,
                                             lastWakeConfirmed: pomodoroAlarmWakeTicket == pomodoroAlarmConfirmedTicket) {
-            pomodoroAlarmWakeTicket &+= 1
+            wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 }
             return
         }
         guard !(running ? pomodoroAlarmRunningSkipLogged : pomodoroAlarmQuietSkipLogged), let observed = host else { return }
@@ -50482,10 +50519,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         var holdsBusy = requestedAction != nil
         if holdsBusy { busy = true }
         pomodoroWorkHost = owner; pomodoroNeedsRead = false; pomodoroError = nil
-        var plainRead = false
+        var plainRead = false, commandSent = false
         defer {
             if host === owner, pomodoroWorkHost === owner {
-                if plainRead { wakePomodoroAlarmAfterQuietWork() } else { pomodoroAlarmWakeTicket &+= 1 }
+                if plainRead { wakePomodoroAlarmAfterQuietWork() }
+                else if commandSent { pomodoroAlarmWakeTicket &+= 1 }
+                else { wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 } }
                 if holdsBusy { finishOperation() }
                 pomodoroWorkHost = nil; armPomodoroDeadline()
                 admitPomodoroRuntime()
@@ -50514,7 +50553,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     if action == "setDurations" { input["durations"] = values.object("durations") }
                     if action == "selectTask" { input["taskId"] = values["taskId"] ?? NSNull() }
                     let command = PomodoroCommand(host: owner, request: try json(input), action: action, before: before)
-                    pomodoroCommand = command
+                    pomodoroCommand = command; commandSent = true
                     try await settlePomodoroCommand(command)
                 } else { plainRead = true }
                 return

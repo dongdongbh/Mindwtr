@@ -301,6 +301,15 @@ final class ReminderEffectsHostTests: XCTestCase {
         let pending = try await port.pending(namespace: namespace); XCTAssertEqual(Set(pending.map(\.identifier)), Set(original))
         XCTAssertEqual(pending.count, 2); try unchangedDomain(baseline, other: other); XCTAssertEqual(try markers().count, 1)
     }
+    func testARefusedAddIsAddedOnceByTheNextCheckOnTheSameHost() async throws {
+        let value = try await seed(count: 1)
+        await port.configure(failAdd: 1); await unavailable { try await value.reconcileReminders() }
+        let added = try object(try await value.reconcileReminders()); XCTAssertEqual(added["scheduled"] as? Int, 1)
+        let again = try object(try await value.reconcileReminders()); XCTAssertEqual(again["scheduled"] as? Int, 0)
+        let adds = await port.mutations.filter { $0.operation == "add" }
+        XCTAssertEqual(adds.count, 2); XCTAssertEqual(adds.first?.identifiers, adds.last?.identifiers)
+        let pending = try await port.pending(namespace: namespace); XCTAssertEqual(pending.count, 1)
+    }
     func testUncertainFinalMapRetainsExactOwnerUntilSettlementThenFreshCycle() async throws {
         let first = try await seed(); await first.close()
         let fault = ReminderMapWriteFault(), value = host { store in store.faults.beforePromotion = { try fault.before() } }

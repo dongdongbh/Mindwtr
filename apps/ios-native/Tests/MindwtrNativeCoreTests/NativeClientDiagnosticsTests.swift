@@ -82,6 +82,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS calendar push waited for sync", ["releaseCheck": "v1.4.1/ios-calendar-push-after-sync"]),
             ("Native iOS settings waited for sync", ["releaseCheck": "v1.4.1/ios-settings-wait-for-sync"]),
             ("Native iOS alarms checked after leaving", ["releaseCheck": "v1.4.1/ios-reminder-check-on-leave", "outcome": "confirmed", "alarms": "both"]),
+            ("Native iOS refused alarms confirmed by a later try", ["releaseCheck": "v1.4.1/ios-reminder-retry", "attempt": "2", "alarms": "reminders"]),
             ("Native iOS typed text kept on leave", ["releaseCheck": "v1.4.1/ios-typed-text-on-leave", "kind": "notes", "outcome": "saved"]),
             ("Native iOS tap during sync", ["releaseCheck": "v1.4.1/ios-tap-during-sync", "outcome": "shown"]),
             ("Native iOS sync released the app on return", ["releaseCheck": "v1.4.1/ios-return-releases-sync-busy", "operation": "syncLeave"]),
