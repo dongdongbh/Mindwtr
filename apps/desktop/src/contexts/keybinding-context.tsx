@@ -873,10 +873,6 @@ export function KeybindingProvider({
                     e.preventDefault();
                     if (!projectListOwnsFocus) scope?.toggleSelectSelected?.();
                     break;
-                case 'S':
-                    e.preventDefault();
-                    if (!projectListOwnsFocus) scope?.toggleFocusSelected?.();
-                    break;
                 case 'F2':
                     e.preventDefault();
                     if (!projectListOwnsFocus) scope?.renameSelected?.();
@@ -1193,7 +1189,7 @@ export function KeybindingProvider({
             if (!e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(e.target)) {
                 const appShortcutKey = getAppScopedShortcutKey(e);
                 const now = Date.now();
-                if ((pendingRef.current.key === 'A' || pendingRef.current.key === 's') && now - pendingRef.current.timestamp > 700) {
+                if (pendingRef.current.key && now - pendingRef.current.timestamp > 700) {
                     pendingRef.current.key = null;
                 }
                 if (pendingRef.current.key && CHORD_MODIFIER_KEYS.has(e.key)) return;
@@ -1236,6 +1232,11 @@ export function KeybindingProvider({
                     if (!(projectScopeRef.current?.ownsFocus() ?? false)) {
                         pendingRef.current = { key: 's', timestamp: now };
                     }
+                    return;
+                }
+                if (!pendingRef.current.key && appShortcutKey === 'S') {
+                    e.preventDefault();
+                    if (!(projectScopeRef.current?.ownsFocus() ?? false)) scopeRef.current?.toggleFocusSelected?.();
                     return;
                 }
 

@@ -99,10 +99,15 @@ describe('KeybindingHelpModal', () => {
         else expect(queryByText('V')).not.toBeInTheDocument();
     });
 
-    it('shows Standard focus and rename shortcuts', () => {
-        const { getByText } = renderModal('standard');
+    it.each(['vim', 'standard', 'emacs'] as const)('shows the Today\'s Focus shortcut in %s help', (style) => {
+        const { getByText } = renderModal(style);
 
         expect(getByText('S').parentElement).toHaveTextContent("Add to today's focus");
+    });
+
+    it('shows the Standard rename shortcut', () => {
+        const { getByText } = renderModal('standard');
+
         expect(getByText('F2').parentElement).toHaveTextContent('Rename task');
     });
 
