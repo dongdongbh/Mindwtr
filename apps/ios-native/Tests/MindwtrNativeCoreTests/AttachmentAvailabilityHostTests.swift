@@ -31,8 +31,7 @@ class AttachmentAvailabilityHostTests: XCTestCase {
         let base = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
             .appendingPathComponent("NativeAvailabilityHostTests", isDirectory: true)
         #else
-        let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let base = checkout.appendingPathComponent(".build/task358-fixtures", isDirectory: true)
+        let base = AppFolderLayout.fixtures.appendingPathComponent("task358-fixtures", isDirectory: true)
         #endif
         let fixture = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
@@ -651,6 +650,6 @@ class AttachmentAvailabilityHostTests: XCTestCase {
 
 }
 
-final class AttachmentAvailabilityHostProductionLayoutTests: AttachmentAvailabilityHostTests {
+final class AttachmentAvailabilityHostTestsOnProductionLayout: AttachmentAvailabilityHostTests {
     override var layout: AppFolderLayout { .production }
 }

@@ -60,8 +60,7 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         guard let path = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"]
             ?? Bundle.main.url(forResource: "core-host", withExtension: "js")?.path else { throw XCTSkip("Set actual iOS MINDWTR_CORE_BUNDLE") }
         bundle = URL(fileURLWithPath: path)
-        let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let candidate = base.appendingPathComponent("ProjectFileDownloadHostTests/" + UUID().uuidString, isDirectory: true)
+        let candidate = AppFolderLayout.fixtures.appendingPathComponent("ProjectFileDownloadHostTests/" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: true)
         guard let physical = Darwin.realpath(candidate.path, nil) else { throw HostFailure("Fixture unavailable") }
         defer { free(physical) }; root = URL(fileURLWithPath: String(cString: physical), isDirectory: true)

@@ -6,6 +6,8 @@ import Security
 enum AppFolderLayout {
     case library, production
 
+    static let fixtures = URL(fileURLWithPath: "/private/var/tmp/mindwtr-native-tests", isDirectory: true)
+
     func database(_ root: URL) -> URL { root.appendingPathComponent(self == .library ? "core.sqlite" : "Documents/SQLite/mindwtr.db") }
     func managed(_ root: URL) -> URL {
         root.appendingPathComponent(self == .library ? "attachment-files/documents/attachments" : "Documents/attachments", isDirectory: true)

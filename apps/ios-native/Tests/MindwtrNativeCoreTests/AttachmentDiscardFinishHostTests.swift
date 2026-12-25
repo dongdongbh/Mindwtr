@@ -22,8 +22,7 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
     override func setUpWithError() throws {
         guard let path = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] else { throw XCTSkip("Set MINDWTR_CORE_BUNDLE to actual core-host.js") }
         bundle = URL(fileURLWithPath: path); originalBundle = bundle
-        let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let directory = checkout.appendingPathComponent(".build/task243-fixtures/\(UUID().uuidString)", isDirectory: true)
+        let directory = AppFolderLayout.fixtures.appendingPathComponent("task243-fixtures/\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         guard let physical = Darwin.realpath(directory.path, nil) else { throw NativeAttachmentFilesError.unavailable }
         defer { free(physical) }
@@ -1529,6 +1528,6 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
     }
 }
 
-final class AttachmentDiscardFinishHostProductionLayoutTests: AttachmentDiscardFinishHostTests {
+final class AttachmentDiscardFinishHostTestsOnProductionLayout: AttachmentDiscardFinishHostTests {
     override var layout: AppFolderLayout { .production }
 }

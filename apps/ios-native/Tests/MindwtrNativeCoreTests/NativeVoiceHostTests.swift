@@ -99,7 +99,7 @@ final class NativeVoiceHostTests: XCTestCase {
     private let openAISentinel = "SYNTHETIC-VOICE-OPENAI-PRIVATE"
     override func setUpWithError() throws {
         guard let source = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"] else { throw XCTSkip("Actual iOS bundle required") }
-        let candidate = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".mindwtr-native-tests/voice-" + UUID().uuidString)
+        let candidate = AppFolderLayout.fixtures.appendingPathComponent("voice-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: candidate, withIntermediateDirectories: true)
         guard let physical = Darwin.realpath(candidate.path, nil) else { throw HostFailure("Voice fixture unavailable") }
         defer { free(physical) }; root = URL(fileURLWithPath: String(cString: physical), isDirectory: true)
