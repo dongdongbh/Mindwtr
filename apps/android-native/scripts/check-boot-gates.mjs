@@ -969,7 +969,7 @@ for (const [file, opener] of [['TaskRowView.kt', /private fun DatesSheet[\s\S]{0
     const fullWindowHosts = new Set(['AboutSettings.kt:FeedbackModal', 'NewAreaSheet.kt:NewAreaSheet', 'Attachments.kt:LinkSheetDialog', 'Attachments.kt:ImagePreview',
         'Attachments.kt:AudioPlayer', 'CompletedAtFlow.kt:TimeSpentCard', 'MoreSheet.kt:MoreSheet', 'NextActionPrompt.kt:NextActionPrompt', 'ProjectDetails.kt:Overlay',
         'SearchScreen.kt:FilterSheet', 'SearchScreen.kt:SaveSearchDialog', 'StartupPrompts.kt:PromptWindow', 'StartupPrompts.kt:WelcomeSheet',
-        'TaskEditor.kt:WaitingPrompt', 'TaskEditor.kt:MonthlyCustomDialog', 'ThemedAlert.kt:ThemedAlert']);
+        'TaskEditor.kt:WaitingPrompt', 'TaskEditor.kt:MonthlyCustomDialog', 'ThemedAlert.kt:ThemedAlert', 'JalaliDayPicker.kt:JalaliDayPicker']);
     const plainScrims = new Set();
     for (const file of readdirSync(pilot).filter((name) => name.endsWith('.kt'))) {
         const text = readFileSync(resolve(pilot, file), 'utf8');
@@ -2168,6 +2168,10 @@ assert.match(editorUi, /appTimePickerDialog\(context, dark, hour, minute, is24Ho
     assert.match(pickerLocale, /^import android\.app\.DatePickerDialog$/m);
     assert.match(pickerLocale, /DatePickerDialog\(dialogContext\)\.apply \{ datePicker\.dispatchConfigurationChanged\(dialogContext\.resources\.configuration\) \}/);
     assert.match(pickerLocale, /TimePickerDialog\(systemDialogContext\(context, dark\), \{ _, h, m -> picked\(h, m\) \}, hour, minute,\s+is24Hour \?: AppClock\.is24Hour \?: DateFormat\.is24HourFormat\(context\)\)/);
+    assert.match(pickerLocale, /\.onSuccess \{ \(reply, names\) ->\s+is24Hour = reply\.opt\("is24Hour"\) as\? Boolean\s+jalali = names\s+\}/);
+    assert.match(editorUi, /fun DayPickerDialog\([^)]*\) -> Unit, pick: \(String\) -> Unit\) \{\s+AppClock\.jalali\?\.let \{ names -> return JalaliDayPicker\(names, start, PICKER_DAYS, dismiss, pick\) \}/, 'every task date opens the Jalali calendar when it is chosen');
+    assert.match(source('FocusRowMenu.kt'), /is FocusRowMenu\.Custom -> \{[\s\S]*?AppClock\.jalali\?\.let \{ names ->\s+return JalaliDayPicker\(names, null, pickerDays\(custom\.getString\("min"\), custom\.menuText\("max"\)\), \{ close\(null\) \}\) \{ day -> model\.pickFocusDefer\(open, day\) \}\s+\}[\s\S]*?appDatePickerDialog\(context, dark\)/, 'the Focus menu keeps its first and last day in the Jalali calendar');
+    assert.match(source('JalaliDayPicker.kt'), /\{ pick\(isoDay\(chosen\)\); dismiss\(\) \}/, 'OK saves the day before it closes, like the system dialog');
     assert.match(pickerLocale, /themed\.applyOverrideConfiguration\(Configuration\(\)\.apply \{ setLocale\(appLocale\(Labels\.language\)\) \}\)/);
 }
 {
@@ -4957,6 +4961,8 @@ import { logInfo as realLogInfo, setLogger as setRealLogger } from ${JSON.string
 export { createDiagnosticsLog, diagnosticsEntryFromLogPayload, isDiagnosticsLoggingEnabled, buildDiagnosticsLogEntry } from ${JSON.stringify(resolve(app, '../../packages/core/src/diagnostics-log.ts'))};
 export { createFeedbackDiagnosticsBuffer, buildFeedbackDiagnostics, buildFeedbackDiagnosticsSnapshot, FEEDBACK_DIAGNOSTICS_SOURCE_CHARS, feedbackDiagnosticEntry, sanitizeSavedFeedbackLog } from ${JSON.stringify(resolve(app, '../../packages/core/src/feedback-diagnostics.ts'))};
 export { buildFeedbackSubmissionPayload, submitFeedbackSubmission, FEEDBACK_CATEGORIES } from ${JSON.stringify(resolve(app, '../../packages/core/src/feedback.ts'))};
+export { addCalendarMonths, createDateFormatter, getDateFormattingConfig, getWeekStartsOnIndex, resolveCalendarSystemSetting, startOfCalendarMonth } from ${JSON.stringify(resolve(app, '../../packages/core/src/date.ts'))};
+export { createCalendarPatternDates } from ${JSON.stringify(resolve(app, '../../packages/core/src/calendar-view-model.ts'))};
 export { sanitizeForLog, sanitizeLogContext } from ${JSON.stringify(resolve(app, '../../packages/core/src/log-sanitize.ts'))};
 export { getBreadcrumbs } from ${JSON.stringify(resolve(app, '../../packages/core/src/log-breadcrumbs.ts'))};
 export { validateNativeAttachmentDraftBeginV3, validateNativeAttachmentDraftLineageV3,
