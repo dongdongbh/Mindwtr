@@ -3900,13 +3900,15 @@ describe('SyncService testability hooks', () => {
         expect(performSync).not.toHaveBeenCalled();
         expect(result).toEqual({
             success: false,
-            error: 'The sync file was not changed. Mindwtr cannot read or save the tasks on this device.',
+            error: 'Keep local refused',
+            localDataUnsafe: true,
         });
         expect((SyncService as any).pendingExternalSyncChange).toMatchObject({ incomingHash: 'incoming-hash' });
         expect(commands).toContain('release_file_sync_lease');
         expect(logInfo).toHaveBeenCalledWith('Keep local refused', {
             scope: 'sync',
             extra: { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason },
+            force: true,
         });
     });
 

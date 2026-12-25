@@ -544,7 +544,12 @@ function App() {
                 setExternalSyncChange(null);
                 return;
             }
-            showToast(result.error || t('settings.externalSyncResolveFailed'), 'error');
+            showToast(
+                result.localDataUnsafe
+                    ? t('settings.externalSyncKeepLocalRefused')
+                    : result.error || t('settings.externalSyncResolveFailed'),
+                'error',
+            );
         } finally {
             setResolvingExternalSync(false);
         }

@@ -6,6 +6,7 @@ import { resetAppLockStoreForTests } from './lib/app-lock';
 import { registerTaskEditExitRequest } from './components/Task/task-edit-session';
 import { LanguageProvider } from './contexts/language-context';
 import { dispatchDesktopOnboardingEvent } from './lib/desktop-onboarding-events';
+import { SyncService, __syncServiceTestUtils } from './lib/sync-service';
 import { loadWindowsRegionalDate } from './lib/system-locale';
 import * as tauriInvoke from './lib/tauri-invoke';
 import { useUiStore } from './store/ui-store';
@@ -276,20 +277,25 @@ describe('App', () => {
 
     describe('at the start of the desktop app', () => {
         const { fetchData } = useTaskStore.getState();
-        const startWith = (load: () => Promise<void>, databaseDamaged: boolean) => {
+        const startWith = (load: () => Promise<void>, databaseDamaged: boolean, syncBackend = 'off') => {
             vi.stubEnv('MODE', 'production');
             vi.stubEnv('VITEST', '');
             vi.stubEnv('NODE_ENV', 'production');
             vi.spyOn(runtime, 'isTauriRuntime').mockReturnValue(true);
             const invoke = vi.spyOn(tauriInvoke, 'invokeNative').mockImplementation(async (command: string) => {
-                if (command === 'get_sync_backend') return 'off' as never;
+                if (command === 'get_sync_backend') return syncBackend as never;
+                if (command === 'acquire_file_sync_lease') return 'lease-token' as never;
+                if (command === 'get_data') return { tasks: [], projects: [], sections: [], areas: [], settings: {} } as never;
                 return (command === 'is_database_damaged' ? databaseDamaged : undefined) as never;
             });
+            __syncServiceTestUtils.setDependenciesForTests({ invoke: tauriInvoke.invokeNative, isTauriRuntime: () => true });
             useTaskStore.setState({ fetchData: load });
             return { ...renderWithProviders(<App />), invoke };
         };
 
-        afterEach(() => {
+        afterEach(async () => {
+            __syncServiceTestUtils.resetDependenciesForTests();
+            await SyncService.resetForTests();
             vi.unstubAllEnvs();
             vi.restoreAllMocks();
             useTaskStore.setState({ fetchData });
@@ -306,6 +312,22 @@ describe('App', () => {
             await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
             expect(queryByRole('dialog', { name: /welcome to mindwtr/i })).toBeNull();
         });
+
+        it('says in the language of the app that Keep local did not change the sync file', async () => {
+            window.localStorage.setItem('mindwtr-language', 'de');
+            vi.spyOn(SyncService, 'performSync').mockResolvedValue({ success: true });
+            const { findByRole, findByText, invoke } = startWith(async () => undefined, true, 'file');
+            await findByText(/konnte deine Aufgaben nicht lesen/, {}, { timeout: 10_000 });
+            act(() => {
+                (SyncService as any).setPendingExternalSyncChange({ path: '/tmp/data.json', localHash: 'local', incomingHash: 'incoming' });
+            });
+
+            fireEvent.click(await findByRole('button', { name: 'Lokale behalten' }));
+
+            expect(await findByText(/Die Sync-Datei wurde nicht geändert/)).toBeInTheDocument();
+            expect(invoke).not.toHaveBeenCalledWith('write_sync_file', expect.anything());
+            expect(await findByRole('button', { name: 'Lokale behalten' })).toBeEnabled();
+        }, 20_000);
 
         it('does not welcome the user when the tasks could not be loaded', async () => {
             const { invoke, queryByRole } = startWith(async () => {

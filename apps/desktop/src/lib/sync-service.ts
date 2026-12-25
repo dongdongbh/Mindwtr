@@ -604,6 +604,8 @@ const readLocalDataForSync = async (options: { savedOnly?: boolean } = {}): Prom
     });
 };
 
+class LocalDataUnsafeError extends Error {}
+
 const readSavedLocalDataForKeepLocal = async (): Promise<AppData> => {
     let reason: 'save-failed' | 'read-failed' | 'database-damaged' = 'save-failed';
     try {
@@ -615,11 +617,12 @@ const readSavedLocalDataForKeepLocal = async (): Promise<AppData> => {
     } catch (error) {
         logSyncWarning('Keep local could not save or read the local data', error);
     }
-    logSyncInfo('Keep local refused', { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason });
-    throw new Error(resolveSyncText(
-        'settings.externalSyncKeepLocalRefused',
-        'The sync file was not changed. Mindwtr cannot read or save the tasks on this device.',
-    ));
+    void syncServiceDependencies.logInfo('Keep local refused', {
+        scope: 'sync',
+        extra: { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason },
+        force: true,
+    });
+    throw new LocalDataUnsafeError('Keep local refused');
 };
 
 
@@ -3092,7 +3095,7 @@ export class SyncService {
 
     static async resolveExternalSyncChange(
         resolution: ExternalSyncChangeResolution
-    ): Promise<{ success: boolean; stats?: MergeStats; error?: string }> {
+    ): Promise<{ success: boolean; stats?: MergeStats; error?: string; localDataUnsafe?: true }> {
         if (!isTauriRuntimeEnv()) return { success: false, error: 'Desktop runtime is required.' };
         const backend = await SyncService.getSyncBackend();
         if (backend !== 'file') return { success: false, error: 'External file conflict handling is only available for file sync.' };
@@ -3165,6 +3168,7 @@ export class SyncService {
         } catch (error) {
             SyncService.setPendingExternalSyncChange(pendingChange);
             const message = error instanceof Error ? error.message : String(error);
+            if (error instanceof LocalDataUnsafeError) return { success: false, error: message, localDataUnsafe: true };
             return { success: false, error: message };
         }
     }
