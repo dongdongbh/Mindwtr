@@ -96,7 +96,7 @@ describe('SettingsCalendarPage', () => {
         );
         fireEvent.click(getByRole('button', { name: /^System calendar/ }));
 
-        expect(getByText('Each device adds its own copy of each event. If your calendars sync between devices, turn this on for one device only.')).toBeVisible();
+        expect(getByText('If your calendars sync between devices, turn this on for one device only. Otherwise events appear more than once.')).toBeVisible();
     });
 
     it('shows calendar errors while the external calendar card is collapsed', () => {

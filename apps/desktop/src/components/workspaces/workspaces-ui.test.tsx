@@ -126,7 +126,7 @@ describe('SettingsWorkspacesSection', () => {
         fireEvent.click(deleteButtons[0]);
         expect(await screen.findByText('Delete Work?')).toBeTruthy();
         expect(screen.getByText(
-            "This removes the workspace's local tasks, attachments and settings from this computer. Nothing changes on its sync server.",
+            "Deletes the tasks, attachments and settings of this workspace from this computer. Its sync server does not change.",
         )).toBeTruthy();
         fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }));
         await waitFor(() => expect(deleteMock).toHaveBeenCalledWith(WORK));

@@ -68,7 +68,7 @@ const reportedZhHantLabels = {
     attachmentsCleanupPendingDeletesClear: '清除待處理刪除',
     calendarChooseLocalFile: '選擇本地 .ics 文件',
     obsidianVault: 'Obsidian 資料庫匯入',
-    obsidianVaultDesc: '從本地 Obsidian 資料庫匯入任務。Obsidian 保留筆記與捕獲來源，Mindwtr 管理原生承諾事項。',
+    obsidianVaultDesc: '從此電腦上的 Obsidian 資料庫匯入任務。筆記保留在 Obsidian 中。',
 } as const;
 
 describe('settings label registry', () => {

@@ -1,6 +1,35 @@
 {
  "provenance": {
-  "head": "fb4721dbcf01e0b45055d814abb77c9ed2b6bb5f"
+  "head": "fb4721dbcf01e0b45055d814abb77c9ed2b6bb5f",
+  "recaptured": [
+   {
+    "base": "367d9ed9f",
+    "command": "Edited by script: the old texts were replaced by the new ones, and the React Native and core replays pass, with shorter texts in Settings (all languages); only the texts changed, and every other observation matched the frozen one",
+    "observations": [
+     "play: screen opens, silent check finds a Play update",
+     "play: silent check within a day reads the stored dot",
+     "play: manual check, Play update, Open",
+     "play: manual check, Play up to date",
+     "play: Play API fails, GitHub newer, Later",
+     "play: Play API fails, GitHub same",
+     "play: Play API fails, GitHub fails",
+     "sideload: GitHub newer with changelog, Download",
+     "sideload: GitHub newer without changelog",
+     "sideload: GitHub same version",
+     "sideload: GitHub fails",
+     "referrer fails: Play path",
+     "foss build: no check row, rate row or silent check",
+     "zh: play screen",
+     "zh: sideload GitHub newer",
+     "links: rate, website, tutorials, privacy, terms, sponsor",
+     "feedback: not configured",
+     "feedback: location chip toggles off",
+     "feedback: feature drops diagnostics, opens GitHub",
+     "feedback: other opens discussions",
+     "feedback: endpoint refuses"
+    ]
+   }
+  ]
  },
  "now": "2026-10-07T10:00:00.000Z",
  "scenarios": [
@@ -751,7 +780,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -831,7 +860,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -897,7 +926,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -944,7 +973,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -991,7 +1020,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -1118,7 +1147,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1165,7 +1194,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -1280,7 +1309,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1327,7 +1356,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1374,7 +1403,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -1445,7 +1474,7 @@
       "alert",
       {
        "title": "Update Available",
-       "message": "v1.3.4 → v1.3.5\n\nGoogle Play check was unavailable, but a newer GitHub release is available. Play rollout may lag. Open app listing now?",
+       "message": "v1.3.4 → v1.3.5\n\nGoogle Play could not be checked, but GitHub has a newer release. Play may get it later. Open the app listing?",
        "buttons": [
         {
          "text": "Later",
@@ -1524,7 +1553,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1571,7 +1600,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -1641,7 +1670,7 @@
       "toast",
       {
        "title": "Up to Date",
-       "message": "Google Play check was unavailable, but your version matches the latest GitHub release.",
+       "message": "Google Play could not be checked, but you have the latest GitHub release.",
        "tone": "success"
       }
      ],
@@ -1710,7 +1739,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1757,7 +1786,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -1872,7 +1901,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1919,7 +1948,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -1966,7 +1995,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2116,7 +2145,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -2163,7 +2192,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2309,7 +2338,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -2356,7 +2385,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2491,7 +2520,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -2538,7 +2567,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2651,7 +2680,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -2698,7 +2727,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2805,7 +2834,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -2859,7 +2888,7 @@
       "包含最近诊断信息",
       "附加最近的操作与错误。请在此设备上重现问题后再发送。",
       "此版本未配置反馈通道。",
-      "你仍可通过 GitHub issue 模板提交错误报告或功能请求。",
+      "你仍可在 GitHub 上报告问题和提出功能需求。",
       "取消",
       "发送反馈"
      ]
@@ -2924,7 +2953,7 @@
       "包含最近诊断信息",
       "附加最近的操作与错误。请在此设备上重现问题后再发送。",
       "此版本未配置反馈通道。",
-      "你仍可通过 GitHub issue 模板提交错误报告或功能请求。",
+      "你仍可在 GitHub 上报告问题和提出功能需求。",
       "取消",
       "发送反馈"
      ],
@@ -2971,7 +3000,7 @@
       "包含最近诊断信息",
       "附加最近的操作与错误。请在此设备上重现问题后再发送。",
       "此版本未配置反馈通道。",
-      "你仍可通过 GitHub issue 模板提交错误报告或功能请求。",
+      "你仍可在 GitHub 上报告问题和提出功能需求。",
       "取消",
       "发送反馈"
      ]
@@ -3117,7 +3146,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3164,7 +3193,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3211,7 +3240,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3258,7 +3287,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3305,7 +3334,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3352,7 +3381,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3399,7 +3428,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -3518,7 +3547,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3565,7 +3594,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3612,7 +3641,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ],
@@ -3659,7 +3688,7 @@
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
       "Feedback is not configured in this build.",
-      "You can still report bugs and feature requests with the GitHub issue templates.",
+      "You can still report bugs and ask for features on GitHub.",
       "Cancel",
       "Send feedback"
      ]
@@ -4408,7 +4437,7 @@
       "alert",
       {
        "title": "Send without follow-up?",
-       "message": "Mindwtr is local-first and has no account email to contact you. Without a reply email, we cannot reply or follow up on your feedback. Would you like to add an email address or send without follow-up?",
+       "message": "Mindwtr has no accounts, so we cannot answer you without a reply email. Add an email address, or send without one?",
        "buttons": [
         {
          "text": "Add email",
@@ -4782,7 +4811,7 @@
       "alert",
       {
        "title": "Send without follow-up?",
-       "message": "Mindwtr is local-first and has no account email to contact you. Without a reply email, we cannot reply or follow up on your feedback. Would you like to add an email address or send without follow-up?",
+       "message": "Mindwtr has no accounts, so we cannot answer you without a reply email. Add an email address, or send without one?",
        "buttons": [
         {
          "text": "Add email",
@@ -5075,7 +5104,7 @@
       "alert",
       {
        "title": "Send without follow-up?",
-       "message": "Mindwtr is local-first and has no account email to contact you. Without a reply email, we cannot reply or follow up on your feedback. Would you like to add an email address or send without follow-up?",
+       "message": "Mindwtr has no accounts, so we cannot answer you without a reply email. Add an email address, or send without one?",
        "buttons": [
         {
          "text": "Add email",
@@ -5593,7 +5622,7 @@
       "Reply email (optional, recommended)",
       "Include recent diagnostics",
       "Recent activity and errors. Reproduce the issue on this device before sending.",
-      "Could not send feedback. Your message is still here; please try again.",
+      "Could not send feedback. Your message is still here. Try again.",
       "Cancel",
       "Send feedback"
      ]
@@ -5621,7 +5650,7 @@
       "alert",
       {
        "title": "Send without follow-up?",
-       "message": "Mindwtr is local-first and has no account email to contact you. Without a reply email, we cannot reply or follow up on your feedback. Would you like to add an email address or send without follow-up?",
+       "message": "Mindwtr has no accounts, so we cannot answer you without a reply email. Add an email address, or send without one?",
        "buttons": [
         {
          "text": "Add email",

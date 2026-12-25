@@ -86,7 +86,7 @@ describe('Gmail capture settings', () => {
         const view = mount();
         const connect = view.getByRole('button', { name: 'Connect Gmail' });
         await waitFor(() => expect(connect).toBeEnabled());
-        expect(view.getByText(/Google grants read-only access to your whole mailbox/)).toHaveTextContent(/sync, backups, exports, or optional AI/);
+        expect(view.getByText(/Google gives read access to your whole mailbox/)).toHaveTextContent(/sync, backups, exports and AI features/);
         expect(gmail.connect).not.toHaveBeenCalled();
         gmail.connect.mockResolvedValue(connected());
         fireEvent.click(connect);
@@ -127,7 +127,7 @@ describe('Gmail capture settings', () => {
         const select = await view.findByRole('combobox', { name: 'Gmail label' });
         expect(select).toHaveValue('');
         expect(view.getByRole('button', { name: 'Start capture / save label' })).toBeDisabled();
-        expect(view.getByText(/Create a label in Gmail first/)).toBeInTheDocument();
+        expect(view.getByText(/create a label in Gmail first/)).toBeInTheDocument();
         expect(gmail.configure).not.toHaveBeenCalled();
     });
 
@@ -160,7 +160,7 @@ describe('Gmail capture settings', () => {
         await act(async () => { save.resolve({ ...connected(), enabled: true, labelId: 'Label_1' }); });
         expect(view.queryByText('designated@example.test')).toBeNull();
         expect(view.queryByRole('combobox')).toBeNull();
-        expect(view.getByRole('status')).toHaveTextContent(/Local credentials were removed/);
+        expect(view.getByRole('status')).toHaveTextContent(/Gmail access was removed from this device/);
         expect(view.getByRole('status')).toHaveTextContent(/Google Account permissions/);
         expect(view.showSaved).toHaveBeenCalledOnce();
     });

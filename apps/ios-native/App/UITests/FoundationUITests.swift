@@ -1505,7 +1505,7 @@ final class FoundationUITests: XCTestCase {
         let app = try task496App("HINT"); defer { app.terminate() }
         let toggle = app.switches["calendar-push-enabled"], hint = app.staticTexts["calendar-push-device-copies-hint"]
         task442Reveal(app, hint, in: app.scrollViews["calendar-settings-scroll"])
-        XCTAssertEqual(hint.label, "Each device adds its own copy of each event. If your calendars sync between devices, turn this on for one device only.")
+        XCTAssertEqual(hint.label, "If your calendars sync between devices, turn this on for one device only. Otherwise events appear more than once.")
         XCTAssertGreaterThanOrEqual(hint.frame.minY, toggle.frame.maxY - 0.5)
     }
 
@@ -34681,7 +34681,7 @@ extension FoundationUITests {
         app.launch(); task423Settings(app)
         for (id, title, failure) in [
             ("check-updates", "Check for Updates", "Failed to check for updates"),
-            ("rate", "Rate our app", "Could not open the app store rating page. Please try again later.")
+            ("rate", "Rate our app", "Could not open the app store rating page. Try again later.")
         ] {
             revealPagedElement(app, app.buttons["settings-about"], in: app.scrollViews["settings-scroll"])
             boardTap(app, "settings-about"); boardEnabled(app.buttons["about-back"])
