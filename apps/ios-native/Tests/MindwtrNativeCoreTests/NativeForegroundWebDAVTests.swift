@@ -1265,8 +1265,8 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertEqual(try object(statusAfter)["lastSyncStatus"] as? String, "success")
         let kept = try await sync.reminders.pending(namespace: namespace)
         XCTAssertEqual(kept.count, 2, "Both reminders stay armed")
-        XCTAssertEqual(try markers("v1.4.1/ios-stopped-sync-runs-again").map { $0["context"] as? [String: String] },
-            [["releaseCheck": "v1.4.1/ios-stopped-sync-runs-again", "outcome": "scheduled"]])
+        XCTAssertEqual(try markers("v1.4.1/ios-followup-after-stopped-sync").map { $0["context"] as? [String: String] },
+            [["releaseCheck": "v1.4.1/ios-followup-after-stopped-sync", "outcome": "scheduled"]])
         await sync.host.close()
     }
 

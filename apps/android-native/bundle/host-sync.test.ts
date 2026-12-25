@@ -1111,45 +1111,219 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(fixture.schedules).toEqual([]);
     });
 
-    it('runs a stopped sync again soon, and does not count a request that arrives while a sync runs', async () => {
-        resetForTests(); serve();
-        const answerNow = globalThis.fetch;
-        const fixture = configured();
-        const planned = () => fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-stopped-sync-runs-again');
-        const holdNextRequest = () => {
+    describe('after a sync that stopped because the database changed', () => {
+        const FOLLOW_UP = 'v1.4.1/ios-followup-after-stopped-sync';
+        const openPhone = (stored?: Record<string, string>, cloudKit?: Parameters<typeof createNativeSync>[0]['cloudKit']) => {
+            resetForTests(); serve();
+            let now = 10_000_000;
+            spyOn(Date, 'now').mockImplementation(() => now);
+            const fixture = configured();
+            for (const [name, value] of Object.entries(stored ?? {})) fixture.kv.set(name, value);
+            const originalLocalData = fixture.bindings.localData;
+            let databaseChanges = 0;
+            fixture.bindings.localData = () => ({
+                ...originalLocalData(),
+                getData: async (options) => {
+                    if (databaseChanges > 0 && options?.onStale) { databaseChanges -= 1; throw options.onStale(); }
+                    return data();
+                },
+            });
+            if (cloudKit) fixture.bindings.cloudKit = cloudKit;
+            let sync = createNativeSync(fixture.bindings);
+            const edit = () => core.useTaskStore.setState((state) => ({ lastDataChangeAt: core.getNextDataChangeAt(state.lastDataChangeAt, now) }) as never);
+            return {
+                get sync() { return sync; },
+                restartApp: () => { sync = createNativeSync(fixture.bindings); },
+                edit, kv: fixture.kv,
+                disconnect: () => { fixture.bindings.networkState = () => ({ isConnected: false, isInternetReachable: false }); },
+                plans: () => fixture.entries.filter((entry) => entry.context?.releaseCheck === FOLLOW_UP).length,
+                stopNextSync: () => { databaseChanges += 1; },
+                pass: (ms: number) => { now += ms; },
+                syncsThatTheAppStarts: async () => {
+                    const answers: { success: boolean; skipped: boolean }[] = [];
+                    for (let turn = 0; turn < 10; turn += 1) {
+                        const { delayMs } = sync.syncChangeSchedule(true);
+                        if (delayMs === null) break;
+                        now += delayMs;
+                        const { success, skipped } = await sync.performStoredAutomaticSync('change');
+                        answers.push({ success, skipped });
+                    }
+                    return answers;
+                },
+            };
+        };
+        const STOPPED = { success: true, skipped: true };
+
+        for (const reason of ['startup', 'resume', 'pull'] as const) {
+            it(`runs one more sync with the delay of an edit when no sync finished since the start (${reason})`, async () => {
+                const phone = openPhone();
+                phone.stopNextSync();
+                expect(await (reason === 'pull' ? phone.sync.performStoredManualSync() : phone.sync.performStoredAutomaticSync(reason))).toMatchObject(STOPPED);
+                expect(phone.plans()).toBe(1);
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
+                const { delayMs } = phone.sync.syncChangeSchedule(true);
+                expect(delayMs).toBeGreaterThanOrEqual(2_000);
+                expect(delayMs).toBeLessThanOrEqual(5_000);
+                expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: true, skipped: false }]);
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+                expect(phone.plans()).toBe(1);
+            });
+        }
+
+        it('runs one more sync when an edit waits, and none when a finished sync left nothing to upload', async () => {
+            const phone = openPhone();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+            phone.pass(60_000);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(0);
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+
+            phone.edit();
+            globalThis.fetch = failingFetch;
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: false, skipped: false }]);
+            phone.pass(120_000);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(1);
+            serve();
+            expect(await phone.syncsThatTheAppStarts()).toHaveLength(1);
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+        });
+
+        it('plans nothing when the first sync after the start found that nothing changed', async () => {
+            const phone = openPhone();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+            phone.restartApp();
+            phone.pass(60_000);
+            expect(await phone.sync.settingsHost.performSync(undefined, { manual: false })).toMatchObject({ success: true, skipped: 'unchanged' });
+            phone.pass(60_000);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(0);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+        });
+
+        it('runs one more sync for each stop, with at least 5 seconds between them', async () => {
+            const phone = openPhone();
+            phone.stopNextSync(); phone.stopNextSync(); phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            const startedAt = Date.now();
+            expect(await phone.syncsThatTheAppStarts()).toEqual([STOPPED, STOPPED, { success: true, skipped: false }]);
+            expect(phone.plans()).toBe(3);
+            expect(Date.now() - startedAt).toBeGreaterThanOrEqual(15_000);
+        });
+
+        it('waits until a user who keeps editing pauses, then runs one sync', async () => {
+            const phone = openPhone();
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            for (let turn = 0; turn < 8; turn += 1) {
+                expect(phone.sync.syncChangeSchedule(true).delayMs).toBeGreaterThan(1_000);
+                phone.pass(1_000);
+                phone.edit();
+            }
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: true, skipped: false }]);
+            expect(phone.sync.state().cycles).toBe(2);
+            expect(phone.plans()).toBe(1);
+        });
+
+        it('tries a server that is off once, and never while sync is turned off', async () => {
+            const phone = openPhone();
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            globalThis.fetch = failingFetch;
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: false, skipped: false }]);
+            phone.pass(3_600_000);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.sync.syncChangeSchedule(false)).toEqual({ delayMs: null });
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+        });
+
+        it('tries once without a network', async () => {
+            const phone = openPhone();
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            phone.disconnect();
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: true, skipped: true }]);
+        });
+
+        it('tries once while sync waits for a passphrase', async () => {
+            const phone = openPhone();
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            phone.kv.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({ state: 'remote-encrypted-no-key',
+                discoveredScope: JSON.stringify(['webdav', 'https://fixture.invalid/data.json', '']),
+                discoveredSalt: '01'.repeat(16), discoveredParams: SYNC_CRYPTO_DEFAULT_KDF_PARAMS }));
+            const material = { key: new Uint8Array(32).fill(7), salt: new Uint8Array(16).fill(1), params: SYNC_CRYPTO_DEFAULT_KDF_PARAMS };
+            const sealed = await core.encryptSyncArtifact(new TextEncoder().encode(JSON.stringify(data())), material, defaultSyncCryptoPrimitives, { kind: 'document' });
+            globalThis.fetch = (async () => new Response(sealed as BodyInit, { status: 200, headers: { ETag: '"encrypted"' } })) as typeof fetch;
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: false, skipped: false }]);
+            expect(core.useTaskStore.getState().settings.lastSyncError).toContain('Enter the sync passphrase');
+            phone.pass(3_600_000);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+        });
+
+        it('tries iCloud once when iCloud asks to wait', async () => {
+            let reads = 0;
+            const phone = openPhone({ [SYNC_BACKEND_KEY]: 'cloudkit' }, {
+                isAvailable: () => true, getAccountStatus: async () => 'available', ensureReady: async () => {},
+                read: async () => { reads += 1; throw new Error('Request rate limited [retryAfter=120]'); },
+                write: async () => {},
+                assets: { saveAttachmentAsset: async () => {}, fetchAttachmentAsset: async () => { throw new Error('no asset'); },
+                    deleteAttachmentAssets: async () => {}, isAttachmentNotFoundError: () => false },
+            } as never);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(1);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: false, skipped: false }]);
+            expect(reads).toBe(1);
+            phone.pass(3_600_000);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+            expect(reads).toBe(1);
+        });
+
+        it('does not count a sync that ended because the app left as finished', async () => {
+            const phone = openPhone();
+            let reached = () => {};
+            const started = new Promise<void>((resolve) => { reached = resolve; });
+            globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => new Promise((_, reject) => {
+                init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+                reached();
+            })) as typeof fetch;
+            const running = phone.sync.performStoredAutomaticSync('startup');
+            await started;
+            expect(phone.sync.abortForTurnCancel()).toBe(true);
+            await running;
+            serve();
+            phone.pass(60_000);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(1);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: true, skipped: false }]);
+        });
+
+        it('plans nothing for a request that arrives while a sync runs', async () => {
+            const phone = openPhone();
+            const answerNow = globalThis.fetch;
             let release = () => {}, reached = () => {};
             const held = new Promise<void>((resolve) => { release = resolve; });
             const started = new Promise<void>((resolve) => { reached = resolve; });
             globalThis.fetch = (async (...request: Parameters<typeof fetch>) => { reached(); await held; return answerNow(...request); }) as typeof fetch;
-            return { started, release };
-        };
-
-        const first = holdNextRequest();
-        const running = fixture.sync.settingsHost.performSync(undefined, { manual: true });
-        await first.started;
-        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true, skipped: 'requeued' });
-        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-        first.release();
-        expect(await running).toMatchObject({ success: true });
-        expect(planned()).toEqual([]);
-        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-
-        const second = holdNextRequest();
-        const stopped = fixture.sync.settingsHost.performSync(undefined, { manual: true });
-        await second.started;
-        const uploaded = core.useTaskStore.getState().lastDataChangeAt;
-        core.useTaskStore.setState({ lastDataChangeAt: core.getNextDataChangeAt(uploaded, Date.now()) } as never);
-        second.release();
-        expect(await stopped).toMatchObject({ success: true, skipped: 'requeued' });
-        core.useTaskStore.setState({ lastDataChangeAt: uploaded } as never);
-        expect(planned()).toHaveLength(1);
-        expect(fixture.sync.syncChangeObservation()).toEqual({ pending: true });
-        expect(fixture.sync.syncChangeSchedule(true).delayMs).toBeGreaterThan(0);
-
-        globalThis.fetch = answerNow;
-        expect(await fixture.sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true });
-        expect(fixture.sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
-        expect(planned()).toHaveLength(1);
+            const running = phone.sync.settingsHost.performSync(undefined, { manual: true });
+            await started;
+            const second = await phone.sync.settingsHost.performSync(undefined, { manual: true });
+            const planned = phone.sync.syncChangeSchedule(true);
+            release();
+            await running;
+            expect(second).toMatchObject({ success: true, skipped: 'requeued' });
+            expect(planned).toEqual({ delayMs: null });
+            expect(phone.plans()).toBe(0);
+        });
     });
 
     it('schedules one sync for a deferred remote write once its retry time arrives, and none while sync is off', async () => {
@@ -1552,6 +1726,31 @@ describe('invocation-owned iOS service settlement', () => {
                     expect(fixture.calls.slice(at)).toEqual([]);
                     expect(fixture.lines).not.toContain('Sync follow-up scheduled');
                 } else expect(fixture.lines).toContain('Sync follow-up scheduled');
+            } finally { resetForTests(); }
+        });
+
+        it(`${platform} ${platform === 'ios' ? 'leaves the next sync to the app' : 'syncs again by itself'} when the database changed during a sync`, async () => {
+            resetForTests();
+            if (platform === 'ios') iosFiles();
+            else globals.__mindwtrHostPlatform = 'android';
+            globalThis.fetch = (async () => new Response(JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], settings: {} }),
+                { status: 200, headers: { ETag: '"fixture-data"' } })) as typeof fetch;
+            const fixture = host({ [SYNC_BACKEND_KEY]: 'webdav', [WEBDAV_URL_KEY]: 'https://fixture.invalid/data.json' }, false,
+                undefined, platform === 'ios' ? async () => false : undefined);
+            const localData = fixture.bindings.localData;
+            let reads = 0;
+            fixture.bindings.localData = () => ({ ...localData(), getData: async (options) => {
+                reads += 1;
+                if (reads === 1 && options?.onStale) throw options.onStale();
+                return { tasks: [], projects: [], sections: [], areas: [], settings: {} };
+            } });
+            const sync = createNativeSync(fixture.bindings);
+            try {
+                expect(await sync.settingsHost.performSync(undefined, { manual: true })).toMatchObject({ success: true, skipped: 'requeued' });
+                expect(fixture.lines).not.toContain('Sync diagnostic complete');
+                await new Promise((resolve) => setTimeout(resolve, 3_000));
+                expect(reads).toBe(platform === 'ios' ? 1 : 2);
+                expect(fixture.lines.includes('Sync diagnostic complete')).toBe(platform === 'android');
             } finally { resetForTests(); }
         });
 
@@ -2427,6 +2626,29 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         expect(delayMs).toBeLessThanOrEqual(30_000);
         expect(fixture.entries.some((entry) => entry.context?.releaseCheck === 'v1.4.0/ios-file-auto-sync'
             && entry.context.operation === 'startup' && entry.context.outcome === 'synced')).toBe(true);
+        directory.close();
+    });
+
+    it('syncs the folder once more after a sync that stopped because the database changed, and logs that once', async () => {
+        const { fixture, sync, directory, text } = await storedIosFolder();
+        await core.useTaskStore.getState().addTask('Task that waits');
+        await core.flushPendingSave();
+        const localData = fixture.bindings.localData;
+        let databaseChanged = true;
+        fixture.bindings.localData = () => ({ ...localData(), getData: async (options) => {
+            if (databaseChanged && options?.onStale) { databaseChanged = false; throw options.onStale(); }
+            return localData().getData(options);
+        } });
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: true });
+        expect(fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-followup-after-stopped-sync')).toHaveLength(1);
+        const { delayMs } = sync.syncChangeSchedule(true, 'file');
+        expect(delayMs).toBeGreaterThanOrEqual(7_000);
+        const later = Date.now() + (delayMs ?? 0) + 1;
+        setSystemTime(new Date(later));
+        expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toContain('Task that waits');
+        expect(sync.syncChangeSchedule(true, 'file')).toEqual({ delayMs: null });
+        setSystemTime();
         directory.close();
     });
 

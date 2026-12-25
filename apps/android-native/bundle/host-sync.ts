@@ -50,6 +50,7 @@ import {
     sanitizeLogMessage,
     setSha256HexProvider,
     shouldScheduleMobileBackgroundSync,
+    syncResultsStoppedByDatabaseChange,
     syncResultUploadedChangeAt,
     themeDescriptor,
     useTaskStore,
@@ -612,7 +613,7 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             pendingRemoteWriteAt: settings.pendingRemoteWriteAt,
             lastSyncStatus: settings.lastSyncStatus,
             lastSyncAt: settings.lastSyncAt,
-            localChangePending: localChangePending || (platform === 'ios' && hasPendingLocalChange()),
+            localChangePending: localChangePending || (platform === 'ios' && localChangeMayWait()),
         });
     };
     const badgeView = () => {
@@ -655,14 +656,26 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     let iosAutomaticBackend: 'webdav' | 'cloud' | 'cloudkit' | 'file' = 'webdav';
     type AutomaticFrame = { result: Awaited<ReturnType<NativeSyncSettingsHost['performSync']>> | null };
     let iosAutomaticFrame: AutomaticFrame | null = null;
-    let iosUploadedChangeAt: number | null = useTaskStore.getState().lastDataChangeAt;
+    let iosUploadedChangeAt = useTaskStore.getState().lastDataChangeAt;
     const hasPendingLocalChange = () => useTaskStore.getState().lastDataChangeAt !== iosUploadedChangeAt;
     let iosChangeSeenAt: number | null = iosUploadedChangeAt;
     let iosChangeDueAt: number | null = null;
-    let runningSyncs = 0;
-    const scheduleIosSyncAfterStoppedCycle = () => {
-        iosUploadedChangeAt = null;
+    let iosUploadConfirmed = false;
+    let iosStoppedSyncOwed = false;
+    const localChangeMayWait = () => iosStoppedSyncOwed || hasPendingLocalChange();
+    const confirmIosUpload = (answer: object) => {
+        iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+        iosUploadConfirmed ||= syncResultUploadedChangeAt.has(answer);
+        iosStoppedSyncOwed = false;
+    };
+    const planIosSyncAfterStop = async (answer: object) => {
+        if (!syncResultsStoppedByDatabaseChange.has(answer) || (iosUploadConfirmed && !hasPendingLocalChange())) return;
+        iosStoppedSyncOwed = true;
         iosChangeSeenAt = null;
+        try {
+            await logLine('info', 'Native iOS sync runs again soon because the library changed during the cycle', { scope: 'native-ios', force: true,
+                extra: { releaseCheck: 'v1.4.1/ios-followup-after-stopped-sync', outcome: 'scheduled' } });
+        } catch { }
     };
     let iosRetriedRemoteWriteAt: string | undefined;
     const iosRemoteWriteRetryDueAt = (): number | null => {
@@ -719,10 +732,10 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             && (options.configOverride?.backend ?? await keyValue.get(SYNC_BACKEND_KEY)) === 'file') {
             const answer = await bindings.performFileSync(syncPathOverride, options);
             if (answer.success && (!answer.skipped || answer.skipped === 'unchanged') && !options.activationProbe) {
-                iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                confirmIosUpload(answer);
                 if (options.manual) iosAutomaticController?.notifyExternalSyncSuccess();
             }
-            if (answer.skipped === 'requeued' && !options.activationProbe) scheduleIosSyncAfterStoppedCycle();
+            if (!options.activationProbe) await planIosSyncAfterStop(answer);
             return answer;
         }
         const iosBackend = platform === 'ios' ? await readIosForegroundBackend(options.configOverride) : null;
@@ -731,8 +744,6 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
         const contentBefore = storeReferences();
         let succeeded = false;
         let requeued = false;
-        const anotherSyncRuns = runningSyncs > 0;
-        runningSyncs += 1;
         try {
             const before = platform === 'ios' && options.manual && !options.activationProbe
                 ? useTaskStore.getState().settings : null;
@@ -750,16 +761,10 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             }
             succeeded = answer.success;
             requeued = answer.skipped === 'requeued';
-            if (platform === 'ios' && requeued && !options.activationProbe && !anotherSyncRuns) {
-                scheduleIosSyncAfterStoppedCycle();
-                try {
-                    await logLine('info', 'Native iOS sync runs again soon because the library changed during the cycle', { scope: 'native-ios', force: true,
-                        extra: { releaseCheck: 'v1.4.1/ios-stopped-sync-runs-again', outcome: 'scheduled' } });
-                } catch { }
-            }
+            if (platform === 'ios' && !options.activationProbe && !bindings.fileSync) await planIosSyncAfterStop(answer);
             if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged')
                 && !options.activationProbe) {
-                iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
+                confirmIosUpload(answer);
                 if (hasPendingLocalChange()) try {
                     await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.3.9/sync-uploaded-mark', outcome: 'kept-pending' } });
@@ -779,7 +784,6 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             if (error instanceof NativeAttachmentCleanupUnconfirmedError) fatalCleanupError = error;
             throw error;
         } finally {
-            runningSyncs -= 1;
             if (platform === 'android' && dropbox && options.configOverride?.dropbox && !succeeded) logDropbox('first-sync-failed', true);
             const ended = !requeued && fileCycle !== earlier ? takeFileCycle() : null;
             if (ended) {
@@ -916,13 +920,13 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     };
 
 
-    const syncChangeObservation = () => ({ pending: hasPendingLocalChange() });
+    const syncChangeObservation = () => ({ pending: localChangeMayWait() });
 
     const syncChangeSchedule = (eligible: boolean, backend?: 'file'): { delayMs: number | null } => {
         const changeAt = useTaskStore.getState().lastDataChangeAt;
         const nowMs = Date.now();
         const blocked = fatalCleanupError !== null || !eligible;
-        if (blocked || !hasPendingLocalChange()) {
+        if (blocked || !localChangeMayWait()) {
             iosChangeSeenAt = changeAt;
             iosChangeDueAt = null;
         } else if (changeAt !== iosChangeSeenAt) {
