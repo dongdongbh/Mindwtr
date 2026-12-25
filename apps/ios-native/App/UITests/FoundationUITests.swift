@@ -14164,7 +14164,7 @@ final class FoundationUITests: XCTestCase {
         task89Area(app, index: index, title: title).tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        XCTAssertTrue(alert.staticTexts["Delete this area? Projects and tasks in this area will be kept and moved to unassigned."].exists)
+        XCTAssertTrue(alert.staticTexts["Delete this area? Its projects and tasks stay, but without an area."].exists)
         boardEnabled(task84AlertButton(alert, id: "manage-area-delete-cancel", label: "Cancel"))
         boardEnabled(task84AlertButton(alert, id: "manage-area-delete-confirm", label: "Delete"))
         return alert
