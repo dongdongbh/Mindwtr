@@ -410,6 +410,10 @@ try {
         await tapExpecting(withDescription(nodes, restoreMode), (current) => chipOn(current, restoreMode), 'the saved view mode again');
     }
     restoreMode = null;
+    if (tagged(await device.settle(await screen()), 'calendar-details-close')) {
+        await back((current) => onCalendar(current) && !tagged(current, 'calendar-details-close'), 'Back to close the day panel');
+        check(true, '(d) the first Back closes the day panel and keeps the Calendar');
+    }
     if (seen.quickAccess === 'calendar') await tapExpecting(tab(await screen(), en['tab.inbox']), onInbox, 'the Inbox');
     else await back(onInbox);
 
