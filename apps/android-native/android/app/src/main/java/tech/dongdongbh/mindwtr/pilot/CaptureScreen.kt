@@ -140,6 +140,9 @@ data class CaptureDraft(
 
     fun reading(): CaptureDraft = if (requests.lastOrNull() === READ) this else copy(requests = requests + READ)
 
+    fun readingIfChangedSince(asked: CaptureDraft): CaptureDraft =
+        if (text != asked.text || picker?.toString() != asked.picker?.toString()) reading() else this
+
     fun note(): String = requests.lastOrNull { it.typedNote() != null }?.typedNote() ?: options.optString("note")
 
     fun refused(): CaptureDraft {

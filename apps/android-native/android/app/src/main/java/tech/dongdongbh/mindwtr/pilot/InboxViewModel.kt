@@ -2218,7 +2218,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
                 if (edit != null) result.optJSONObject("notice")?.let { showToast(it) }
                 val answered = now.copy(options = view.getJSONObject("options"), view = view, requests = now.requests.drop(1))
 
-                keepCapture(if (now.text != current.text) answered.reading() else answered)
+                keepCapture(answered.readingIfChangedSince(current))
             }.onFailure { failure ->
                 if (keptForRestart(failure)) return@background
 
