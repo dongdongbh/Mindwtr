@@ -138,9 +138,6 @@ private fun InboxViewModel.tokenOpen(editorId: String, token: String, selected: 
     return label to { follow(JSONObject().put("kind", "token").put("value", token)) }
 }
 
-internal fun linkAfterSave(owner: TaskEditor?, open: TaskEditor?, previewCompletion: Boolean): JSONObject? =
-    owner?.followAfterSave?.takeIf { !previewCompletion || open?.session == owner.session }?.let(::JSONObject)
-
 private fun draftValue(literal: String?): Any = JSONTokener(literal ?: "null").nextValue()
 
 
@@ -466,7 +463,7 @@ internal fun byRowId(edit: String, checklist: String): String {
 }
 
 
-data class RestoredEditor(val editor: TaskEditor, val changesDropped: Boolean, val owedSave: JSONObject? = null)
+data class RestoredEditor(val editor: TaskEditor, val changesDropped: Boolean, val owedSave: JSONObject? = null, val chosen: UserStep? = null)
 
 internal fun checklistEditOf(edit: String): JSONObject? = edit.takeIf { it.isNotEmpty() }?.let { JSONObject(it).optJSONObject("checklist") }
 
@@ -494,8 +491,6 @@ data class TaskEditor(
 
     val checklistAdd: String = "",
     val previewCompletionSeq: Long? = null,
-    val followAfterSave: String? = null,
-    val afterSave: SavedAction? = null,
 ) {
     val id get() = model.id
     val readOnly get() = model.readOnly
@@ -565,18 +560,6 @@ data class TaskEditor(
     }
 
     fun typed(field: String, text: String) = copy(inputs = inputs + (field to text))
-
-    fun savingThenOpening(link: JSONObject) = copy(followAfterSave = link.toString(), afterSave = null)
-
-    fun savingThen(action: SavedAction) = copy(followAfterSave = null, afterSave = action)
-
-    val stepAfterSave get() = followAfterSave != null || afterSave != null
-
-    fun withoutStepAfterSave() = if (stepAfterSave) copy(followAfterSave = null, afterSave = null) else this
-
-    fun startingSave(owed: FailedAction?, next: FailedAction) =
-        if (owed == null || owed.requestId == next.requestId) this else withoutStepAfterSave()
-
 
     val checklistStructurePending get() = pending.any { queued ->
         checklistEditOf(queued.edit)?.let { checklist ->
@@ -671,7 +654,7 @@ data class TaskEditor(
     }
 
 
-    fun state(): JSONObject = JSONObject().put("id", id).put("edited", JSONObject(edited)).put("bases", JSONObject(edited.keys.associateWith { base(it) }))
+    fun state(chosen: UserStep? = null): JSONObject = JSONObject().put("id", id).put("edited", JSONObject(edited)).put("bases", JSONObject(edited.keys.associateWith { base(it) }))
         .put("inputs", JSONObject(inputs)).put("resolved", JSONObject(resolved)).put("waitingFor", waitingFor ?: JSONObject.NULL)
         .put("edits", JSONArray().apply { pending.forEach { put(JSONObject().put("seq", it.seq).put("edit", it.edit).put("field", it.field ?: JSONObject.NULL)) } })
         .put("nextSeq", nextSeq).put("checklist", checklist ?: JSONObject.NULL)
@@ -680,8 +663,8 @@ data class TaskEditor(
         .put("checklistFrom", checklistFrom ?: JSONObject.NULL)
         .put("checklistAdd", checklistAdd)
         .put("previewCompletionSeq", previewCompletionSeq ?: JSONObject.NULL)
-        .put("followAfterSave", followAfterSave ?: JSONObject.NULL)
-        .put("afterSave", afterSave?.let { JSONObject().put("kind", it.kind).put("title", it.title ?: JSONObject.NULL) } ?: JSONObject.NULL)
+        .put("followAfterSave", (chosen as? UserStep.Link)?.target ?: JSONObject.NULL)
+        .put("afterSave", (chosen as? UserStep.Menu)?.action?.let { JSONObject().put("kind", it.kind).put("title", it.title ?: JSONObject.NULL) } ?: JSONObject.NULL)
 
     companion object {
         fun open(model: EditorModel, moreOpen: Boolean) = TaskEditor(model, emptyMap(), moreOpen = moreOpen)
@@ -692,8 +675,12 @@ data class TaskEditor(
             val restored = read(if (seen == null) fresh else fresh.asSeen(seen), saved)
             val known = if (seen == null) restored.typedOntoUnknownValues() else RestoredEditor(restored, false)
             val present = rowIds(fresh.checklistBase).toSet()
-            return known.editor.withoutGoneRows(present, known.changesDropped).copy(owedSave = saved.optJSONObject("pending")?.let { owedWithNewRows(it, present) })
+            return known.editor.withoutGoneRows(present, known.changesDropped).copy(owedSave = saved.optJSONObject("pending")?.let { owedWithNewRows(it, present) }, chosen = chosen(saved))
         }
+
+        private fun chosen(saved: JSONObject): UserStep? =
+            saved.optJSONObject("afterSave")?.let { UserStep.Menu(SavedAction(it.getString("kind"), if (it.isNull("title")) null else it.getString("title"))) }
+                ?: saved.optString("followAfterSave").takeIf { saved.has("followAfterSave") && !saved.isNull("followAfterSave") }?.let(UserStep::Link)
 
         private fun owedWithNewRows(owed: JSONObject, present: Set<String>): JSONObject {
             val change = owed.optString("checklist").takeIf { it.isNotEmpty() }?.let(::JSONObject) ?: return owed
@@ -723,9 +710,7 @@ data class TaskEditor(
 
                 checklistFrom = saved.optString("checklistFrom").takeIf { saved.has("checklistFrom") && !saved.isNull("checklistFrom") },
                 checklistAdd = saved.optString("checklistAdd"),
-                previewCompletionSeq = saved.optLong("previewCompletionSeq").takeIf { saved.has("previewCompletionSeq") && !saved.isNull("previewCompletionSeq") },
-                followAfterSave = saved.optString("followAfterSave").takeIf { saved.has("followAfterSave") && !saved.isNull("followAfterSave") },
-                afterSave = saved.optJSONObject("afterSave")?.let { SavedAction(it.getString("kind"), if (it.isNull("title")) null else it.getString("title")) })
+                previewCompletionSeq = saved.optLong("previewCompletionSeq").takeIf { saved.has("previewCompletionSeq") && !saved.isNull("previewCompletionSeq") })
         }
     }
 }
