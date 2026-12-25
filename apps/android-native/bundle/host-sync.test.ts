@@ -1136,8 +1136,23 @@ describe('event-owned iOS stored/resume pacing', () => {
                 restartApp: () => { sync = createNativeSync(fixture.bindings); },
                 edit, kv: fixture.kv,
                 disconnect: () => { fixture.bindings.networkState = () => ({ isConnected: false, isInternetReachable: false }); },
+                answerFileSyncWith: (answer: { success: boolean }) => { fixture.bindings.performFileSync = async () => answer; },
+                keptEdits: () => fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-cancelled-sync-keeps-edit').length,
                 plans: () => fixture.entries.filter((entry) => entry.context?.releaseCheck === FOLLOW_UP).length,
                 stopNextSync: () => { databaseChanges += 1; },
+                cancelDuring: async (start: () => Promise<unknown>) => {
+                    let reached = () => {};
+                    const started = new Promise<void>((resolve) => { reached = resolve; });
+                    globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => new Promise((_, reject) => {
+                        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+                        reached();
+                    })) as typeof fetch;
+                    const running = start();
+                    await started;
+                    expect(sync.abortForTurnCancel()).toBe(true);
+                    await running;
+                    serve();
+                },
                 pass: (ms: number) => { now += ms; },
                 syncsThatTheAppStarts: async () => {
                     const answers: { success: boolean; skipped: boolean }[] = [];
@@ -1289,22 +1304,69 @@ describe('event-owned iOS stored/resume pacing', () => {
 
         it('does not count a sync that ended because the app left as finished', async () => {
             const phone = openPhone();
-            let reached = () => {};
-            const started = new Promise<void>((resolve) => { reached = resolve; });
-            globalThis.fetch = ((_input: RequestInfo | URL, init?: RequestInit) => new Promise((_, reject) => {
-                init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
-                reached();
-            })) as typeof fetch;
-            const running = phone.sync.performStoredAutomaticSync('startup');
-            await started;
-            expect(phone.sync.abortForTurnCancel()).toBe(true);
-            await running;
-            serve();
+            await phone.cancelDuring(() => phone.sync.performStoredAutomaticSync('startup'));
             phone.pass(60_000);
             phone.stopNextSync();
             expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
             expect(phone.plans()).toBe(1);
             expect(await phone.syncsThatTheAppStarts()).toEqual([{ success: true, skipped: false }]);
+        });
+
+        const openPhoneWithWaitingEdit = async () => {
+            const phone = openPhone();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+            phone.pass(60_000);
+            phone.edit();
+            expect(phone.sync.syncChangeSchedule(true).delayMs).toBeGreaterThan(0);
+            return phone;
+        };
+
+        for (const cancelled of ['change', 'resume', 'pull'] as const) {
+            it(`keeps an edit waiting when iOS cancels the sync (${cancelled}), and sends it after the return without a new edit`, async () => {
+                const phone = await openPhoneWithWaitingEdit();
+                phone.pass(10_000);
+                await phone.cancelDuring(() => (cancelled === 'pull' ? phone.sync.performStoredManualSync() : phone.sync.performStoredAutomaticSync(cancelled)));
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
+                expect(phone.keptEdits()).toBe(1);
+
+                phone.pass(5_000);
+                await phone.sync.performStoredAutomaticSync('resume');
+                expect((await phone.syncsThatTheAppStarts()).length).toBeLessThanOrEqual(1);
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+                expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+            });
+        }
+
+        for (const next of ['resume', 'leave'] as const) {
+            it(`sends the edit of a cancelled sync with the next ${next} sync`, async () => {
+                const phone = await openPhoneWithWaitingEdit();
+                phone.pass(10_000);
+                await phone.cancelDuring(() => phone.sync.performStoredAutomaticSync('change'));
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
+                phone.pass(60_000);
+                expect(await phone.sync.performStoredAutomaticSync(next)).toMatchObject({ success: true });
+                expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+                expect(await phone.syncsThatTheAppStarts()).toEqual([]);
+            });
+        }
+
+        it('keeps the planned sync when iOS cancels it', async () => {
+            const phone = openPhone();
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual(STOPPED);
+            phone.pass(60_000);
+            await phone.cancelDuring(() => phone.sync.performStoredAutomaticSync('change'));
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
+            expect(await phone.syncsThatTheAppStarts()).toHaveLength(1);
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+        });
+
+        it('keeps an edit waiting when a File Sync answers success without having finished', async () => {
+            const phone = await openPhoneWithWaitingEdit();
+            phone.kv.set(SYNC_BACKEND_KEY, 'file');
+            phone.answerFileSyncWith({ success: true });
+            expect(await phone.sync.settingsHost.performSync(undefined, { manual: true })).toEqual({ success: true });
+            expect(phone.sync.syncChangeObservation()).toEqual({ pending: true });
         });
 
         it('plans nothing for a request that arrives while a sync runs', async () => {
