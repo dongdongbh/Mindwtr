@@ -10352,6 +10352,13 @@ final class FoundationUITests: XCTestCase {
                        step + ": a real touch on " + id + " takes effect")
     }
 
+    private func openProjectRowDetails(_ app: XCUIApplication, _ id: String) {
+        let row = app.buttons["project-open-" + id], details = app.buttons["project-details-toggle"]
+        revealPagedElement(app, row, in: app.scrollViews["projects-scroll"], requireHittable: false)
+        provenTap(app, row, "Open the project", appears: details)
+        boardTap(app, "project-details-toggle")
+    }
+
     private func probeAttach(_ app: XCUIApplication, _ step: String, _ ids: [String] = []) {
         let probe = app.staticTexts["kept-tab-accessibility-probe"]
         var lines = ["kept-tab probe: " + (probe.exists ? probe.label : "missing")]
@@ -18795,15 +18802,13 @@ final class FoundationUITests: XCTestCase {
         failCommit(app, "projectDateCommit", count: 3)
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
             projects: [seedProject(target, "Metadata parallel Project", ["startDate": "2027-03-08T12:00:00.000Z"])],
-            settings: ["language": "en", "theme": "light", "features": ["projects": true]]))]
+            settings: ["language": "en", "theme": "light", "features": ["projects": true]])), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["tab-menu"], timeout: 30)
         boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         let picker = app.datePickers["project-date-picker"]
         func openStartDate() -> XCUIElementQuery {
-            let row = app.buttons["project-open-" + target]
-            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-            row.tap(); boardTap(app, "project-details-toggle")
+            openProjectRowDetails(app, target)
             let open = app.buttons["project-start-date-open"]
             revealPagedElement(app, open, in: pageScroll(app))
             boardEnabled(open); open.tap()
@@ -20064,7 +20069,7 @@ final class FoundationUITests: XCTestCase {
 
     private func projectReviewDates(seed: String) {
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed), "--native-ui-test-kept-tab-accessibility"]
         app.launchEnvironment["TZ"] = "America/New_York"
         app.launch()
         let picker = app.datePickers["project-date-picker"]
@@ -20081,11 +20086,7 @@ final class FoundationUITests: XCTestCase {
             boardEnabled(app.buttons["tab-menu"], timeout: 30)
             boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
         }
-        func open(_ id: String) {
-            let row = app.buttons["project-open-" + id]
-            revealPagedElement(app, row, in: app.scrollViews["projects-scroll"])
-            row.tap(); boardTap(app, "project-details-toggle")
-        }
+        func open(_ id: String) { openProjectRowDetails(app, id) }
         func day(_ expected: String, change: String? = nil) {
             XCTAssertTrue(picker.waitForExistence(timeout: 10))
             let days = openProjectDateCalendar(app)
