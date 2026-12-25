@@ -5696,28 +5696,43 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    func testNewProjectTasksStartAsSomedayFromTheSetting() {
+    func testNewProjectTasksStartWithTheStatusChosenInSettings() {
         let app = uiApp()
         let section: [String: Any] = ["id": "task1600-section", "projectId": "task1600-project", "title": "Task1600 Section", "order": 0,
                                       "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
         let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
                                                  ["projectId": "task1600-project"])],
-                                projects: [seedProject("task1600-project", "Task1600 Project")], sections: [section],
-                                settings: ["gtd": ["defaultProjectTaskStatus": "someday"]])
+                                projects: [seedProject("task1600-project", "Task1600 Project")], sections: [section])
         app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
-        app.launch(); defer { app.terminate() }
-        boardEnabled(app.buttons["tab-menu"], timeout: 30)
-        boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
-        boardTap(app, "project-open-task1600-project")
-        XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
-        for (button, task, status) in [("project-add-task-button", "Task1600 from the project", "Someday"),
-                                       ("project-section-add-task-task1600-section", "Task1600 from the section", "Someday"),
-                                       ("project-add-task-button", "Task1600 typed /next", "Next")] {
-            boardTap(app, button)
-            let capture = app.textViews["capture-input"]
-            boardEnabled(capture, timeout: 30)
-            capture.tap(); capture.typeText(task)
-            saveProjectCaptureAndCheckStatus(app, capture: capture, task: task.replacingOccurrences(of: " /next", with: ""), status: status)
+        defer { app.terminate() }
+        let project = "project-add-task-button", projectSection = "project-section-add-task-task1600-section"
+        for (choice, additions) in [("someday", [(project, "Task1600 from the project", "Someday"),
+                                                 (projectSection, "Task1600 from the section", "Someday"),
+                                                 (project, "Task1600 typed /next", "Next")]),
+                                    ("next", [(project, "Task1600 project again", "Next"),
+                                              (projectSection, "Task1600 section again", "Next")])] {
+            app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            task103Open(app)
+            let option = task103Option(app, "defaultProjectTaskStatus", choice)
+            XCTAssertFalse(option.isSelected)
+            option.tap()
+            expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
+            waitForExpectations(timeout: 20)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "New project tasks start as " + choice; shot.lifetime = .keepAlways; add(shot)
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            boardTap(app, "project-open-task1600-project")
+            XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+            for (button, task, status) in additions {
+                boardTap(app, button)
+                let capture = app.textViews["capture-input"]
+                boardEnabled(capture, timeout: 30)
+                capture.tap(); capture.typeText(task)
+                saveProjectCaptureAndCheckStatus(app, capture: capture, task: task.replacingOccurrences(of: " /next", with: ""), status: status)
+            }
+            app.terminate()
         }
     }
 
