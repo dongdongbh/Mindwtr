@@ -860,6 +860,30 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         try assertDiagnostics()
     }
 
+    func testTheTimerAndTheAISettingsWorkAfterEverySync() async throws {
+        continueAfterFailure = true
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core(); _ = try await host.start()
+        func moment() -> [String: Any] {
+            ["requestId": UUID().uuidString.lowercased(), "observedAtMs": Int64(Date().timeIntervalSince1970 * 1000), "localDayKey": "2026-12-25"]
+        }
+        func use(_ name: String) async {
+            do { _ = try await host.readAISettingsProjection() } catch { XCTFail("AI settings \(name): \(error)") }
+            let toggle = moment().merging(["action": "toggle", "autoStart": ["autoStartFocus": false, "autoStartBreaks": false]]) { $1 }
+            do { _ = try await host.writePomodoroTransition(requestJSON: json(toggle)) } catch { XCTFail("Timer \(name): \(error)") }
+        }
+        let start = moment().merging(["action": "initialize", "durations": ["focusMinutes": 25, "breakMinutes": 5]]) { $1 }
+        _ = try await host.writePomodoroTransition(requestJSON: json(start))
+        await use("before any sync")
+        let first = try await command(host, "syncStored"); XCTAssertEqual(first["success"] as? Bool, true)
+        await use("after a sync that uploaded")
+        let second = try await command(host, "syncPull"); XCTAssertEqual(second["success"] as? Bool, true)
+        await use("after a sync without changes")
+        await host.close()
+    }
+
     func testAnEditStaysWaitingWhenItsSyncIsCancelledAndTheNextSyncSendsIt() async throws {
         try await seed()
         let setup = core()

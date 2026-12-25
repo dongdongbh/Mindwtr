@@ -8,6 +8,7 @@ import { decodeNativePomodoroSession, drainNativePomodoroLegacyCredits, nativePo
 import { isTaskActionable, isTaskCancelled } from '../../../packages/core/src/task-status';
 import { taskRevisionOf } from '../../../packages/core/src/native-request-receipts';
 import { TASK_SQLITE_COLUMNS, taskToSqliteRow } from '../../../packages/core/src/task-sync-schema';
+import { savedSettingsMatch } from '../../../packages/core/src/store-helpers';
 import type { Task } from '../../../packages/core/src/types';
 
 const entry = readFileSync(new URL('./host-entry.ts', import.meta.url), 'utf8');
@@ -50,7 +51,7 @@ const fixture = (timer: NativePomodoroSessionRead = { raw: null, state: null }) 
         pomodoroAdapter: () => adapter, requireSaved: () => undefined, unwrap: (value: unknown) => value,
         contract: { getDataSettings: () => ({}) }, getPersistenceStatus: () => ({ generation: 0 }),
         pomodoroJSON: (json: string) => JSON.parse(json), isSandboxMode: () => false, isWorkspaceTransitionActive: () => false,
-        stripSensitiveSettings: (value: unknown) => value, normalizeTaskForLoad: (value: unknown) => value,
+        savedSettingsMatch, normalizeTaskForLoad: (value: unknown) => value,
         hasRawReadRow: () => true, rawReadRow: (_value: unknown, row: unknown) => ({ row }), taskToSqliteRow,
         TASK_SQLITE_COLUMNS, taskEditValuesEqual, drainNativePomodoroLegacyCredits, nativePomodoroOwedTaskIds,
         prepareNativePomodoroTransition: (input: Parameters<typeof prepareNativePomodoroTransition>[0]) =>
