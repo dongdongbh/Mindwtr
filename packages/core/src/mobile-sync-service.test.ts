@@ -1538,6 +1538,51 @@ describe('mobile sync service behind fake ports', () => {
       expect(events.indexOf('commit')).toBeGreaterThan(events.indexOf('save'));
     });
 
+    it('forgets the iCloud read position before the read when the library here became smaller', async () => {
+      const { fake } = withCloudKit();
+      const position = '@mindwtr_cloudkit_read_position_v1';
+      const positionsAtRead: Array<string | undefined> = [];
+      fake.host.cloudKit!.read = async () => {
+        positionsAtRead.push(fake.values.get(position));
+        return null;
+      };
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      const known = (count: number) => JSON.stringify({ sizes: [[count, count], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: 0, stillSmallerAfterFullRead: false });
+      const syncWithKnown = async (count: number) => {
+        positionsAtRead.length = 0;
+        fake.values.set(position, 'position');
+        fake.values.set('@mindwtr_cloudkit_library_size_v1', known(count));
+        await expect(createMobileSyncService(fake.host).performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      };
+
+      await syncWithKnown(0);
+      expect(positionsAtRead[0]).toBe('position');
+      await syncWithKnown(50);
+      expect(positionsAtRead[0]).toBeUndefined();
+      expect(JSON.parse(fake.values.get('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBeLessThan(50);
+    });
+
+    it('keeps the old read position when the iCloud library size cannot be saved, and moves both in the next sync', async () => {
+      const { fake, events } = withCloudKit();
+      fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
+      const size = '@mindwtr_cloudkit_library_size_v1';
+      const setItem = fake.host.storage.setItem;
+      fake.host.storage.setItem = async (name, value) => {
+        if (name === size) throw new Error('No space left on device');
+        await setItem(name, value);
+      };
+      const service = createMobileSyncService(fake.host);
+
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(events).toContain('read');
+      expect(events).not.toContain('commit');
+
+      fake.host.storage.setItem = setItem;
+      await expect(service.performMobileSync(undefined, { manual: true })).resolves.toMatchObject({ success: true });
+      expect(events.filter((event) => event === 'commit')).toHaveLength(1);
+      expect(fake.values.get(size)).toBeDefined();
+    });
+
     it('never commits a probe that fails after its read', async () => {
       const { fake, events } = withCloudKit(true);
       const service = createMobileSyncService(fake.host);

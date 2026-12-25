@@ -417,7 +417,7 @@ impl QuitRequests {
     }
 }
 
-pub(crate) fn request_quit(app: &tauri::AppHandle) {
+pub(crate) fn request_quit<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     let id = app.state::<QuitRequests>().begin();
     if let Err(error) = app.emit_to("main", "quit-requested", id) {
         log::warn!("Could not ask the page before quitting: {error}");
@@ -430,10 +430,9 @@ pub(crate) fn request_quit(app: &tauri::AppHandle) {
         if handle.state::<QuitRequests>().is_answered(id) {
             return;
         }
-        crate::logging::append_native_log_line(
-            &handle,
+        log::info!(
             "Quit request not answered by the page, exiting \
-             extra.releaseCheck=v1.4.1/desktop-quit-asks-page",
+             extra.releaseCheck=v1.4.1/desktop-quit-asks-page"
         );
         handle.exit(0);
     });
@@ -1246,6 +1245,28 @@ mod tests {
 
         requests.answer(second);
         assert!(requests.is_answered(first) && requests.is_answered(second));
+    }
+
+    #[test]
+    fn a_quit_request_asks_the_page_and_does_not_exit_first() {
+        use tauri::Listener;
+
+        let app = tauri::test::mock_builder()
+            .manage(QuitRequests::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("mock app");
+        let (asked, received) = std::sync::mpsc::channel();
+        let page = app.handle().clone();
+        app.listen_any("quit-requested", move |event| {
+            let id: u64 = serde_json::from_str(event.payload()).expect("request id");
+            page.state::<QuitRequests>().answer(id);
+            asked.send(id).expect("record request");
+        });
+
+        request_quit(app.handle());
+
+        assert_eq!(received.try_recv(), Ok(1));
+        assert!(app.state::<QuitRequests>().is_answered(1));
     }
 
     #[test]

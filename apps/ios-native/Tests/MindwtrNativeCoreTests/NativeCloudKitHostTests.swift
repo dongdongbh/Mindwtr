@@ -310,6 +310,44 @@ final class NativeCloudKitHostTests: XCTestCase {
         }
     }
 
+    func testALostLocalDatabaseGetsItsTasksBackFromCloudKitThroughTheRealDeviceStorage() async throws {
+        let sizeName = "@mindwtr_cloudkit_library_size_v1", positionName = "@mindwtr_cloudkit_read_position_v1"
+        let sdk = CloudKitHostSDK(tasks: try remoteTask(), tracksChanges: true), (first, database, directory) = try makeHost(sdk)
+        func stored() throws -> [String: Any] {
+            try object(String(contentsOf: directory.appendingPathComponent(
+                "container/Library/Application Support/\(namespace)/RCTAsyncLocalStorage_V1/manifest.json"), encoding: .utf8))
+        }
+        func syncTwice(_ host: CoreHost) async throws {
+            _ = try await host.start()
+            _ = try value(await host.foregroundSync(command: "openSyncSettings", requestJSON: "{}"))
+            for _ in 0..<2 { assertNoErrorToasts(try value(await sync(host))) }
+        }
+        func fullTaskReads() async -> Int { await sdk.calls.filter { $0 == "fetch:MindwtrTask" }.count }
+
+        try await syncTwice(first)
+        let readsBeforeLoss = await fullTaskReads(), before = try stored()
+        XCTAssertEqual(readsBeforeLoss, 1, "The second sync reads only changes")
+        XCTAssertNotNil(before[positionName] as? String)
+        let size = try object(XCTUnwrap(before[sizeName] as? String))
+        XCTAssertEqual((size["sizes"] as? [[Int]])?.first, [1, 1])
+        await first.close()
+        for suffix in ["", "-wal", "-shm"] {
+            let file = URL(fileURLWithPath: database.path + suffix)
+            if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+        }
+
+        let (second, _, _) = try makeHost(sdk, directory: directory)
+        try await syncTwice(second)
+        XCTAssertEqual(try taskRows(database).map { $0["id"] as? String }, ["cloudkit-remote-inbox"])
+        let readsAfterLoss = await fullTaskReads(), after = try stored()
+        XCTAssertEqual(readsAfterLoss, 2, "Only the first sync after the loss reads everything again")
+        XCTAssertNotNil(after[positionName] as? String)
+        XCTAssertEqual((try object(XCTUnwrap(after[sizeName] as? String))["sizes"] as? [[Int]])?.first, [1, 1])
+        XCTAssertEqual(after["unknown"] as? String, "preserve synthetic")
+        let calls = await sdk.calls
+        XCTAssertFalse(calls.contains { $0.hasPrefix("delete:") })
+    }
+
     func testFailedOrPartialReadNeverPublishesRemoteOrChangesLocalTasks() async throws {
         for fault in [CloudKitHostSDK.ReadFault.failed, .malformed] {
             let sdk = CloudKitHostSDK(tasks: try remoteTask(), fault: fault)
