@@ -2825,6 +2825,8 @@ export const trOverrides: Record<string, string> = {
     "settings.focusIncludeStartDatesDesc": "Başlangıç tarihleri yine de uygunluğu belirler. Kapalıyken uygun görevler, son tarihi gelmedikçe, gecikmedikçe veya elle odağa alınmadıkça Sonraki Eylemler'de görünür.",
     "settings.defaultProjectFlowMode": "Varsayılan proje akışı",
     "settings.defaultProjectFlowModeDesc": "Yalnızca yeni projeler oluşturulurken uygulanır. Mevcut projeler mevcut akışlarını korur.",
+    "settings.defaultProjectTaskStatus": "Yeni proje görevlerinin başlangıç durumu",
+    "settings.defaultProjectTaskStatusDesc": "Bir projenin içinde görev eklediğinizde uygulanır. Mevcut görevler durumlarını korur. Yıldızlı, başlangıç tarihi veya son tarihi olan görevler yine “Sonraki” olarak başlar.",
     "settings.projectFlowParallel": "Paralel",
     "settings.projectFlowSequential": "Sıralı",
     "settings.featureTimeline": "Zaman çizelgesi görünümü",

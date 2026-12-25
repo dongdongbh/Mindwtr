@@ -1627,6 +1627,8 @@ export const viOverrides: Record<string, string> = {
         'settings.focusTaskLimitDesc': 'Số nhiệm vụ tối đa bạn có thể đánh dấu sao cho tập trung hôm nay.',
         'settings.defaultProjectFlowMode': 'Luồng dự án mặc định',
         'settings.defaultProjectFlowModeDesc': 'Chỉ áp dụng khi tạo dự án mới. Các dự án hiện có giữ luồng hiện tại.',
+        'settings.defaultProjectTaskStatus': 'Trạng thái ban đầu của nhiệm vụ mới trong dự án',
+        'settings.defaultProjectTaskStatusDesc': 'Áp dụng khi bạn thêm nhiệm vụ bên trong một dự án. Các nhiệm vụ hiện có giữ nguyên trạng thái. Nhiệm vụ có gắn sao, ngày bắt đầu hoặc ngày đến hạn vẫn bắt đầu ở trạng thái “Tiếp theo”.',
         'settings.projectFlowParallel': 'Song song',
         'settings.projectFlowSequential': 'Tuần tự',
         'settings.timeEstimatePresets': 'Cài đặt sẵn ước tính thời gian',

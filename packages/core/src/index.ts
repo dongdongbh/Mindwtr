@@ -327,6 +327,7 @@ export * from './capture';
 export * from './capture-session';
 export * from './quick-capture-audio';
 export * from './quick-capture-model';
+export * from './project-task-status';
 export * from './apple-reminders-import-model';
 export * from './capture-deeplink';
 export * from './dropbox-auth-callback';

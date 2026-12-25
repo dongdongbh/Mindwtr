@@ -5606,7 +5606,7 @@ final class FoundationUITests: XCTestCase {
         boardEnabled(capture, timeout: 30)
         XCTAssertTrue(app.buttons["capture-destination"].label.contains("Task1600 Project"))
         capture.tap(); capture.typeText("Task1600 project capture")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Task1600 project capture")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Task1600 project capture")
     }
 
     func testProjectAddTaskButtonOpensEmptyAfterAnUnsavedDraftIsClosed() {
@@ -5633,7 +5633,7 @@ final class FoundationUITests: XCTestCase {
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Task1600 Project"), evaluatedWith: app.buttons["capture-destination"])
         waitForExpectations(timeout: 30)
         capture.tap(); capture.typeText("Fresh project task 1600")
-        saveProjectCaptureAndCheckNextAction(app, capture: capture, task: "Fresh project task 1600")
+        saveProjectCaptureAndCheckStatus(app, capture: capture, task: "Fresh project task 1600")
         XCTAssertFalse(app.buttons["Stale draft 1600"].exists)
     }
 
@@ -5696,7 +5696,49 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
     }
 
-    private func saveProjectCaptureAndCheckNextAction(_ app: XCUIApplication, capture: XCUIElement, task: String) {
+    func testNewProjectTasksStartWithTheStatusChosenInSettings() {
+        let app = uiApp()
+        let section: [String: Any] = ["id": "task1600-section", "projectId": "task1600-project", "title": "Task1600 Section", "order": 0,
+                                      "createdAt": Self.seedTimestamp, "updatedAt": Self.seedTimestamp]
+        let seed = seedDocument(tasks: [seedTask("task1600-existing", "Task1600 existing task", status: "next",
+                                                 ["projectId": "task1600-project"])],
+                                projects: [seedProject("task1600-project", "Task1600 Project")], sections: [section])
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seed)]
+        defer { app.terminate() }
+        let project = "project-add-task-button", projectSection = "project-section-add-task-task1600-section"
+        for (choice, additions) in [("someday", [(project, "Task1600 from the project", "Someday"),
+                                                 (projectSection, "Task1600 from the section", "Someday"),
+                                                 (project, "Task1600 typed /next", "Next")]),
+                                    ("next", [(project, "Task1600 project again", "Next"),
+                                              (projectSection, "Task1600 section again", "Next")])] {
+            app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            task103Open(app)
+            let option = task103Option(app, "defaultProjectTaskStatus", choice)
+            XCTAssertFalse(option.isSelected)
+            option.tap()
+            expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
+            waitForExpectations(timeout: 20)
+            let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "New project tasks start as " + choice; shot.lifetime = .keepAlways; add(shot)
+            app.terminate(); app.launch()
+            boardEnabled(app.buttons["tab-menu"], timeout: 30)
+            boardTap(app, "tab-menu"); boardTap(app, "menu-projects")
+            let projectRow = app.buttons["project-open-task1600-project"]
+            XCTAssertTrue(projectRow.waitForExistence(timeout: 30))
+            projectRow.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+            XCTAssertTrue(app.staticTexts["project-detail-title"].waitForExistence(timeout: 30))
+            for (button, task, status) in additions {
+                boardTap(app, button)
+                let capture = app.textViews["capture-input"]
+                boardEnabled(capture, timeout: 30)
+                capture.tap(); capture.typeText(task)
+                saveProjectCaptureAndCheckStatus(app, capture: capture, task: task.replacingOccurrences(of: " /next", with: ""), status: status)
+            }
+            app.terminate()
+        }
+    }
+
+    private func saveProjectCaptureAndCheckStatus(_ app: XCUIApplication, capture: XCUIElement, task: String, status: String = "Next") {
         let title = app.staticTexts["project-detail-title"]
         boardTap(app, "capture-save")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: capture)
@@ -5706,7 +5748,7 @@ final class FoundationUITests: XCTestCase {
         let row = app.scrollViews["project-detail-scroll"].buttons[task]
         boardEnabled(row, timeout: 30); row.tap(); showTaskForm(app)
         boardEnabled(app.textFields["task-editor-title"], timeout: 30)
-        editorRowValue(app, "status", equals: "Next")
+        editorRowValue(app, "status", equals: status)
         boardTap(app, "task-view-close")
         XCTAssertTrue(title.waitForExistence(timeout: 30))
         XCTAssertFalse(app.buttons["persistence-retry"].exists)
@@ -26262,7 +26304,7 @@ final class FoundationUITests: XCTestCase {
         task103Time(app, "930", expected: "09:30")
         task103Time(app, "", expected: "")
         task103Time(app, "09:30", expected: "09:30")
-        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential")] {
+        for (field, value) in [("focusTaskLimit", "3"), ("defaultProjectFlowMode", "sequential"), ("defaultProjectTaskStatus", "someday")] {
             let option = task103Option(app, field, value); option.tap()
             expectation(for: NSPredicate(format: "selected == true AND enabled == true"), evaluatedWith: option)
             waitForExpectations(timeout: 20)
@@ -26273,6 +26315,7 @@ final class FoundationUITests: XCTestCase {
         XCTAssertEqual(app.textFields["gtd-defaultScheduleTime"].value as? String, "09:30")
         XCTAssertTrue(task103Option(app, "focusTaskLimit", "3").isSelected)
         XCTAssertTrue(task103Option(app, "defaultProjectFlowMode", "sequential").isSelected)
+        XCTAssertTrue(task103Option(app, "defaultProjectTaskStatus", "someday").isSelected)
         boardTap(app, "gtd-back"); boardEnabled(app.buttons["settings-back"])
         app.terminate()
     }
@@ -36415,6 +36458,60 @@ extension FoundationUITests {
         RunLoop.current.run(until: Date().addingTimeInterval(5))
         let checks = (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("Native iOS alarms checked after leaving") }
         XCTAssertEqual(checks.count, 2, "The late change is checked before the app returns, and only once")
+    }
+
+    private func alarmRetryLines(_ app: XCUIApplication) -> [String] {
+        (staleSyncAppLog(app.launchArguments[1]) ?? []).filter { $0.contains("v1.4.1/ios-reminder-retry") }
+    }
+
+    func testARefusedReminderAlarmIsAddedByALaterTryWithoutAnyChange() throws {
+        continueAfterFailure = false
+        let app = uiApp(), due = ISO8601DateFormatter().string(from: Date().addingTimeInterval(3_600))
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("alarm-refused", "Alarm refused task", status: "next", ["dueDate": due])],
+                                                    settings: ["notificationsEnabled": true]))
+        app.launchArguments = ["--native-ui-test-library", library, "--native-reminder-refuse-first-add"]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-focus"], timeout: 40)
+        func added() -> [String] {
+            (staleSyncAppLog(library) ?? []).filter { $0.contains("Native iOS reminders reconciled") && $0.contains("\"scheduled\":\"1\"") }
+        }
+        for _ in 0..<40 where added().isEmpty || alarmRetryLines(app).isEmpty { RunLoop.current.run(until: Date().addingTimeInterval(1)) }
+        XCTAssertEqual(added().count, 1, "A later try adds the refused alarm once")
+        let retry = try XCTUnwrap(alarmRetryLines(app).first, "The later try is logged")
+        XCTAssertEqual(alarmRetryLines(app).count, 1)
+        XCTAssertTrue(retry.contains("reminders"), retry)
+        XCTAssertFalse(retry.contains("Alarm refused task"))
+    }
+
+    func testTask586ARefusedPomodoroAlarmIsAddedByALaterTry() throws {
+        let app = try task586App("REFUSED", flags: ["--native-pomodoro-alarm-refuse-first-add"]); defer { app.terminate() }
+        let settled = task586Wait(app) { $0["addAttempts"] as? Int == 2 && $0["alarmDirty"] as? Bool == false }
+        XCTAssertEqual(settled["outcome"] as? String, "scheduled")
+        XCTAssertTrue(alarmRetryLines(app).contains { $0.contains("pomodoro") })
+    }
+
+    func testTask586ThreeRefusedTriesAreNotStartedAgainByWorkThatChangesNoAlarm() throws {
+        let app = try task586App("REFUSED", flags: ["--native-pomodoro-alarm-refuse-every-add"]); defer { app.terminate() }
+        func adds() -> Int { task586Wait(app) { $0["ownerGeneration"] is NSNull }["addAttempts"] as? Int ?? 0 }
+        for _ in 0..<60 where adds() < 4 { RunLoop.current.run(until: Date().addingTimeInterval(1)) }
+        XCTAssertEqual(adds(), 4, "One check and three later tries")
+        boardTap(app, "tab-review"); boardTap(app, "tab-inbox")
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        let afterWork = adds()
+        XCTAssertGreaterThan(afterWork, 4, "Ordinary work still checks an alarm that is owed")
+        RunLoop.current.run(until: Date().addingTimeInterval(14))
+        XCTAssertEqual(adds(), afterWork, "Ordinary work starts no new later tries")
+        XCTAssertTrue(alarmRetryLines(app).isEmpty)
+    }
+
+    func testTask586DeniedNotificationsNeedNoLaterTry() throws {
+        let app = try task586App("DENIED", flags: ["--native-pomodoro-alarm-denied"]); defer { app.terminate() }
+        let first = task586Wait(app) { $0["alarmDirty"] as? Bool == false && $0["ownerGeneration"] is NSNull }
+        RunLoop.current.run(until: Date().addingTimeInterval(14))
+        let later = task586Wait(app) { $0["ownerGeneration"] is NSNull }
+        XCTAssertEqual(later["permissionReads"] as? Int, first["permissionReads"] as? Int)
+        XCTAssertEqual(later["addAttempts"] as? Int, 0)
+        XCTAssertTrue(alarmRetryLines(app).isEmpty)
     }
 
     func testTask586HostRetirementRejectsLateHeldCallbackAndDrainsItsSlot() throws {

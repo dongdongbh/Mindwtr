@@ -5,10 +5,12 @@ import { executeCaptureTransaction, type CaptureTaskPlan } from './capture';
 import {
     buildCaptureModalRequest,
     buildCaptureModalView,
+    buildNewProjectTaskParams,
     checkCaptureModalLines,
     createCaptureModalDraft,
     getCaptureModalBulkConfirm,
     getProjectQuickCaptureReturnToProjectId,
+    isCaptureModalStatusProjectDefault,
     planCaptureModalRequest,
     readCaptureModalInitialProps,
     readCaptureModalInitialDestination,
@@ -28,12 +30,13 @@ import type { DateFormatter } from './date';
 import type { TranslateFn } from './i18n';
 import { NATIVE_HOST_CONTRACT_VERSION, type NativeHostResult } from './native-host-contract';
 import { fail, isObjectRecord, isText, isTimeEstimate } from './native-host-contract-menu-views';
-import { captureProjectId, captureProjects, isTaskOfPlan } from './native-host-contract-quick-capture';
+import { captureProjectId, captureProjects, isTaskOfPlan, readNewProjectTask, type NativeNewProjectTask } from './native-host-contract-quick-capture';
 import { createNativeRequestReceipts, withRequestProject } from './native-request-receipts';
 import { buildQuickAddParseOptions, parseQuickAdd, splitQuickAddBulkLines, type QuickAddParseOptions } from './quick-add';
 import { buildQuickCaptureDestinationPicker, buildQuickCaptureView, createQuickCaptureOptions,
     getQuickCaptureInvalidDateNotice, resolveQuickCaptureDefaultAreaId, type QuickCaptureContext, type QuickCaptureNotice } from './quick-capture-model';
 import { captureDestinationProps, readCaptureDestination, resolveCaptureDestination, type CaptureDestination } from './capture-destination';
+import { resolveNewProjectTaskStatus } from './project-task-status';
 import { resolveFeatureFlags } from './resolve-feature-flags';
 import { useTaskStore } from './store';
 import type { Project, Task } from './types';
@@ -208,6 +211,7 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
             text,
             projects,
             initialProps: { ...presetOf(params), ...(draft.initialDestination ? captureDestinationProps(draft.initialDestination) : {}) },
+            statusIsProjectDefault: isCaptureModalStatusProjectDefault(params.initialProps),
             projectParam: readCaptureModalProjectParam(params),
 
             defaultAreaId: draft.initialDestination ? undefined : resolveQuickCaptureDefaultAreaId(state.settings, state.areas) ?? undefined,
@@ -305,10 +309,14 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
 
     return {
 
-        openCaptureModal(input: { params: CaptureModalParams }): NativeHostResult<{ draft: NativeCaptureModalDraft; view: NativeCaptureModalView }> {
+        openCaptureModal(input: { params: CaptureModalParams } | { projectTask: NativeNewProjectTask }):
+            NativeHostResult<{ draft: NativeCaptureModalDraft; view: NativeCaptureModalView; params?: CaptureModalParams }> {
             const ready = deps.readiness();
             if (!ready.ok) return ready;
-            const params = isObjectRecord(input) ? readParams(input.params) : null;
+            const projectTask = isObjectRecord(input) && 'projectTask' in input ? readNewProjectTask(input) : undefined;
+            if (projectTask === null) return fail('INVALID_INPUT', 'projectTask must hold a projectId and an optional sectionId');
+            const params = projectTask ? buildNewProjectTaskParams(projectTask, resolveNewProjectTaskStatus(useTaskStore.getState().settings))
+                : isObjectRecord(input) && 'params' in input ? readParams(input.params) : null;
             if (!params) return fail('INVALID_INPUT', 'params must hold the screen\'s route params as text');
             const contextual = readCaptureModalInitialDestination(params.initialProps);
             if (contextual === null) return fail('INVALID_INPUT', 'Initial destination must contain bounded IDs');
@@ -317,7 +325,7 @@ export function createCaptureModalMethods(deps: CaptureModalDeps) {
             const initialDestination = contextual ?? resolveCaptureDestination({ ...request.input,
                 parsed: { props: {} }, areas: useTaskStore.getState().areas, sections: useTaskStore.getState().sections }).destination;
             const draft: NativeCaptureModalDraft = { ...initial, initialDestination };
-            return { ok: true, value: { draft, view: view(params, draft) } };
+            return { ok: true, value: { draft, view: view(params, draft), ...(projectTask ? { params } : {}) } };
         },
 
 

@@ -476,6 +476,34 @@ final class NativeVoiceHostTests: XCTestCase {
         XCTAssertEqual(state.count, 2); try assertPrivateBytesAbsent()
     }
 
+    func testASpokenDateMakesARecordedProjectTaskNextUnlessSomedayWasTyped() async throws {
+        try await seed(provider: "openai", retain: false)
+        var settings = try object(XCTUnwrap(rows("SELECT data FROM settings WHERE id=1").first?["data"] as? String))
+        var gtd = settings["gtd"] as? [String: Any] ?? [:]; gtd["defaultProjectTaskStatus"] = "someday"; settings["gtd"] = gtd
+        try rows("UPDATE settings SET data=? WHERE id=1", [json(settings)])
+        try rows("INSERT INTO projects(id,title,status,color,orderNum,tagIds,isSequential,isFocused,createdAt,updatedAt,rev,revBy) VALUES ('voice-project','Voice project','active','#123456',1,'[]',0,0,'2026-11-01T00:00:00.000Z','2026-11-01T00:00:00.000Z',1,'fixture')")
+        let core = host(); _ = try await core.start()
+        for (text, dueDate, saved, final) in [("", "2026-11-04", "someday", "next"), ("", nil, "someday", "someday"),
+                                              ("Paint /someday", "2026-11-04", "someday", "someday")] as [(String, String?, String, String)] {
+            let opened = try object(await core.call("captureOpenContext", argumentsJSON: json([json(["projectTask": ["projectId": "voice-project"]])])))
+            let admitted = try object(await core.call("captureAudioAdmit", argumentsJSON: json([json(["text": text, "options": XCTUnwrap(opened["options"])])])))
+            let handle = try await core.beginVoiceCapture(presentationID: UUID(), captureID: UUID(), backend: VoiceFixtureBackend())
+            try await core.startVoiceRecording(handle)
+            let raw = try json(["text": text, "options": XCTUnwrap(admitted["options"]), "openAfterSave": false, "applied": NSNull()])
+            let id = try job(await core.stopVoiceCapture(handle, requestJSON: raw, readmission: { true })), taskID = handle.captureID.uuidString.lowercased()
+            XCTAssertEqual(try rows("SELECT status FROM tasks WHERE id=?", [taskID]).first?["status"] as? String, saved, "saved: " + text)
+            var parsed: [String: Any] = ["transcript": "Buy brushes", "title": "Buy brushes", "description": "Two sizes"]
+            if let dueDate { parsed["dueDate"] = dueDate }
+            openAIReplies([try openAITranscript("Buy brushes"), try openAIParse(parsed)])
+            let outcome = try await core.completeVoiceSpeech(jobID: id, readmission: { _ in true })
+            XCTAssertEqual(outcome, .applied)
+            let task = try XCTUnwrap(rows("SELECT status,dueDate,projectId FROM tasks WHERE id=?", [taskID]).first)
+            XCTAssertEqual(task["status"] as? String, final, text); XCTAssertEqual(task["dueDate"] as? String, dueDate, text)
+            XCTAssertEqual(task["projectId"] as? String, "voice-project")
+        }
+        await core.close()
+    }
+
     func testKeylessCustomOpenAIRecorderAvailabilityAndSmartParse() async throws {
         try Data(json(["mindwtr-ai-key:gemini": sentinel]).utf8).write(to: manifest)
         try await seed(provider: "openai", retain: false, baseURL: "http://speech.local:8123/v1", language: "en-US", model: "whisper-1")

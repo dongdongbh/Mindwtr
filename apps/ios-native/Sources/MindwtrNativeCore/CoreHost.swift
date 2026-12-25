@@ -1112,10 +1112,11 @@ public final class CoreHost: @unchecked Sendable {
                             deviceStorage: (containerURL: URL, bundleIdentifier: String), isolatedTestID: UUID,
                             workspaceMode: NativeWorkspaceMode = .personal, cloudKitAccountFixture: String? = nil,
                             dropboxServerFixture: Bool = false, dropboxServerSeed: [String: Data] = [:], dropboxServerLatency: TimeInterval = 0,
-                            dropboxServerRefusesEncryptedUploads: Bool = false, dropboxServerOffline: Bool = false,
+                            dropboxServerRefusesEncryptedUploads: Bool = false, dropboxServerOffline: Bool = false, refusedReminderAdds: Int = 0,
                             dropboxAuthorization: NativeDropboxAuthorizationBinding? = nil) {
         let faults = HostIOFaults()
         faults.secretService = "mindwtr.native-keychain.fixture." + isolatedTestID.uuidString.lowercased()
+        if refusedReminderAdds > 0 { faults.reminderPort = NativeSimulatorReminderPort(refusals: refusedReminderAdds) }
         #if targetEnvironment(simulator)
         if let account = cloudKitAccountFixture, ["available", "noAccount"].contains(account) {
             let fixture = NativeCloudKitFixture(account: account)
@@ -3588,10 +3589,10 @@ public final class CoreHost: @unchecked Sendable {
     #endif
 
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, denied: Bool = false, seedOwned: Bool = false) async throws {
+    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, refusedAdds: Int = 0, denied: Bool = false, seedOwned: Bool = false) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, denied: denied, seedOwned: seedOwned) }
+        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned) }
     }
     public func readIsolatedPomodoroAlarmFixture() async throws -> String {
         try beginOuterAdmission()
@@ -7072,7 +7073,7 @@ private final class Engine: @unchecked Sendable {
               Self.ownedEqual(try calendarPushLibraryID(), turn.libraryID) else { throw NativePomodoroAlarmEffects.unavailable }
     }
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, denied: Bool, seedOwned: Bool) throws {
+    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, refusedAdds: Int, denied: Bool, seedOwned: Bool) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, let faults, faults.pomodoroAlarmPort == nil,
               databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
@@ -7082,7 +7083,7 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
             throw HostFailure("Isolated Pomodoro alarm fixture is unavailable")
         }
-        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, denied: denied, seedOwned: seedOwned)
+        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned)
     }
     func isolatedPomodoroAlarmFixture() throws -> NativeSimulatorPomodoroAlarmPort {
         guard let fixture = faults?.pomodoroAlarmPort as? NativeSimulatorPomodoroAlarmPort else {
@@ -15615,7 +15616,7 @@ private final class Engine: @unchecked Sendable {
             if ["gtdWorkflowOptions", "gtdReviewOptions", "gtdInboxOptions"].contains(method) {
                 let reviewing = method == "gtdReviewOptions", inboxing = method == "gtdInboxOptions"
                 let contentKey = inboxing ? "inbox" : reviewing ? "review" : "hub"
-                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "pomodoro", "matrix"]
+                let fields = inboxing ? ["inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule"] : reviewing ? ["dailyReviewFocusStep", "weeklyReviewContextStep"] : ["defaultScheduleTime", "focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus", "pomodoro", "matrix"]
                 guard value.utf8.count <= 65_536,
                       let options = try NativeJSON.jsonObject(with: Data(value.utf8)) as? [String: Any],
                       Set(options.keys) == Set([contentKey, "expected"]),
@@ -20310,6 +20311,7 @@ private final class Engine: @unchecked Sendable {
         case "pomodoroDurations": return validGtdPomodoroDurations(edit["value"], canonical: true)
         case "autoArchiveDays": return [0, 1, 3, 7, 14, 30, 60].contains { isInteger(edit["value"], equalTo: $0) }
         case "defaultProjectFlowMode": return ["parallel", "sequential"].contains(edit["value"] as? String ?? "")
+        case "defaultProjectTaskStatus": return ["next", "someday"].contains(edit["value"] as? String ?? "")
         case "dailyReviewFocusStep", "weeklyReviewContextStep", "inboxTwoMinute", "inboxProjectFirst", "inboxContextStep", "inboxSchedule", "quickAddAutoClean", "naturalLanguageDates", "saveAudioAttachments": return isBoolean(edit["value"])
         default: return false
         }
@@ -27474,6 +27476,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-calendar-push-after-sync")
         case "Native iOS alarms checked after leaving":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-check-on-leave", fixed: ["outcome": "confirmed"], tokens: ["alarms"])
+        case "Native iOS refused alarms confirmed by a later try":
+            valid = Self.clientDiagnostic(context, "v1.4.1/ios-reminder-retry", tokens: ["attempt", "alarms"])
         case "Native iOS typed text kept on leave":
             valid = Self.clientDiagnostic(context, "v1.4.1/ios-typed-text-on-leave", tokens: ["kind", "outcome"])
         case "Native iOS settings waited for sync":

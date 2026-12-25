@@ -8,6 +8,7 @@ import {
     GTD_SYNCED_FIELD_KEYS,
     GTD_SYNCED_INBOX_PROCESSING_FIELD_KEYS,
     SETTINGS_DEFAULT_PROJECT_FLOW_MODE_VALUE_SET,
+    SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUE_SET,
     SETTINGS_DEFAULT_TASK_AREA_MODE_VALUE_SET,
     SETTINGS_DENSITY_VALUE_SET,
     SETTINGS_FOCUS_GROUP_BY_VALUE_SET,
@@ -1035,6 +1036,19 @@ export const sanitizeMergedSettingsForSync = (
             };
             if (next.gtd.defaultProjectFlowMode === undefined) {
                 delete next.gtd.defaultProjectFlowMode;
+            }
+        }
+
+        if (
+            next.gtd.defaultProjectTaskStatus !== undefined
+            && !setContainsValue(SETTINGS_DEFAULT_PROJECT_TASK_STATUS_VALUE_SET, next.gtd.defaultProjectTaskStatus)
+        ) {
+            next.gtd = {
+                ...next.gtd,
+                defaultProjectTaskStatus: localSettings.gtd?.defaultProjectTaskStatus,
+            };
+            if (next.gtd.defaultProjectTaskStatus === undefined) {
+                delete next.gtd.defaultProjectTaskStatus;
             }
         }
     }

@@ -515,6 +515,21 @@ describe('native host contract: Settings › GTD', () => {
         expect(writes).toHaveLength(1);
     });
 
+    it('offers Next and Someday for new project tasks and stores each choice as a value', async () => {
+        await seed({});
+        const host = await openHost();
+        const row = () => value(host.getGtdSettings({})).hub.defaultProjectTaskStatus;
+        const chosen = () => row().options.filter((option) => option.selected).map((option) => option.value);
+        expect(row().label).toBe('New project tasks start as');
+        expect(row().options.map((option) => [option.value, option.label])).toEqual([['next', 'Next'], ['someday', 'Someday']]);
+        expect(chosen()).toEqual(['next']);
+        for (const choice of ['someday', 'next'] as const) {
+            value(await host.setGtdSetting({ requestId: generateUUID(), edit: row().options.find((option) => option.value === choice)!.edit }));
+            expect(useTaskStore.getState().settings.gtd?.defaultProjectTaskStatus).toBe(choice);
+            expect(chosen()).toEqual([choice]);
+        }
+    });
+
     it('writes nothing again for a value already stored, even after a restart', async () => {
         freezeClock();
         await seed('customEditor');
@@ -641,6 +656,8 @@ describe('native host contract: Settings › GTD', () => {
             { type: 'defaultScheduleTime', value: 'noon' },
             { type: 'focusTaskLimit', value: 4 },
             { type: 'defaultProjectFlowMode', value: 'serial' },
+            { type: 'defaultProjectTaskStatus', value: 'waiting' },
+            { type: 'defaultProjectTaskStatus', value: 'someday', extra: 1 },
             { type: 'autoArchiveDays', value: 10 },
             { type: 'captureMethod', value: 'video' },
             { type: 'defaultArea', value: 'a-gone' },
