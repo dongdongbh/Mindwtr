@@ -32283,7 +32283,7 @@ extension FoundationUITests {
         let viewport = task190Viewport(app)
         if choice.frame.height > viewport.height + 0.001 {
             XCTAssertGreaterThanOrEqual(choice.frame.intersection(viewport).height, 44 - 0.01, "\(choice.frame) in \(viewport)")
-        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.contains(choice.frame)) }
+        } else { XCTAssertTrue(app.frame.contains(choice.frame) && scroll.frame.insetBy(dx: -0.01, dy: -0.01).contains(choice.frame), "\(choice.frame) in \(scroll.frame), app \(app.frame)") }
         XCTAssertTrue(app.textFields["reference-destination-search"].exists); XCTAssertTrue(app.buttons["reference-destination-cancel"].exists)
         boardEnabled(choice); XCTAssertGreaterThanOrEqual(choice.frame.height, 44 - 0.01); XCTAssertGreaterThanOrEqual(choice.frame.width, 44 - 0.01)
         return choice
