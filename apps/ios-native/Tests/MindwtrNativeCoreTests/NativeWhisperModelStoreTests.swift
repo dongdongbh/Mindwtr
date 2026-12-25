@@ -278,6 +278,17 @@ final class NativeWhisperModelStoreTests: XCTestCase {
         XCTAssertEqual(state.sent.count, 1); try assertNoPrivateStages(modelRoot)
     }
 
+    func testModelIsInstalledUsedAndRemovedWhileTheSystemTouchesTheFileRecords() async throws {
+        let store = try store(), bytes = self.bytes, model = spec()
+        let stop = AppFolderLayout.touchFileRecords(under: modelRoot); defer { stop() }
+        WhisperModelHTTPFixture.install { $0.reply(bytes) }
+        for _ in 0..<20 {
+            try await store.install(model)
+            let lease = try await store.acquire(model); try await lease.validate(); await lease.release()
+            try await store.remove(model)
+        }
+    }
+
     func testSystemVarRootInstallPublishesAndReopensVerifiedModel() async throws {
         let roots = try systemVarFixture(), model = spec(), bytes = self.bytes
         let root = roots.aliased.appendingPathComponent("models", isDirectory: true)

@@ -199,7 +199,7 @@ public final class WhisperEngine: @unchecked Sendable {
 }
 
 #if canImport(rnwhisper)
-private final class WhisperModelReader {
+final class WhisperModelReader {
     let descriptor: Int32
     let cancellation: WhisperCancellation
     let original: stat
@@ -220,7 +220,6 @@ private final class WhisperModelReader {
             && current.st_dev == original.st_dev && current.st_ino == original.st_ino
             && current.st_mode == original.st_mode && current.st_size == original.st_size
             && current.st_mtimespec.tv_sec == original.st_mtimespec.tv_sec && current.st_mtimespec.tv_nsec == original.st_mtimespec.tv_nsec
-            && current.st_ctimespec.tv_sec == original.st_ctimespec.tv_sec && current.st_ctimespec.tv_nsec == original.st_ctimespec.tv_nsec
     }
     func read(_ output: UnsafeMutableRawPointer, count: Int) -> Int {
         if offset == original.st_size { return 0 }
