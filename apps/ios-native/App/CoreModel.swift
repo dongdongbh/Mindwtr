@@ -882,7 +882,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var settingsSyncStatus: String?
     private(set) var settingsSyncChecking = false
     private(set) var settingsSyncNeedsReload = false
-    private var settingsSyncReopenOwed = false
+    private(set) var settingsSyncReopenOwed = false
+    private var settingsSyncRefusedByRunningSync = false
     private var settingsSyncDraftLost = false
     private(set) var settingsSyncRestartRequired = false
     private var nativeDropboxAuthorization: NativeDropboxAuthorization?
@@ -3403,7 +3404,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var entityLinkCleanupDelivery: UInt64?
     #if DEBUG && targetEnvironment(simulator)
     private var entityLinkDeferredTestDelivered = false
-    private var entityLinkTestReadFailures = 0
+    private var entityLinkTestReadFails = false
     private(set) var entityLinkTestReadEnabled = false
     private(set) var entityLinkTestReadState = ""
     private var entityLinkTestHeldOnce = false
@@ -5973,10 +5974,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     }
 
     func importPastedTaskNoteImages(_ providers: [NSItemProvider]) async -> [String] {
+        let session = taskRecoverySession
         var added: [String] = []
         for provider in providers {
+            await settlePastedImageImport(session) { self.canAddTaskFile }
             let known = Set(taskAttachments.map { $0.text("id") })
             guard let pickerID = await prepareTaskAttachmentImport(kind: .photo, presentPicker: false) else { break }
+            await settlePastedImageImport(session) { !self.busy }
             await completeTaskAttachmentImport(.success(.photo(provider)), pickerID: pickerID)
             let fresh = taskAttachments.filter { $0.text("kind") == "file" && !known.contains($0.text("id")) }
             guard fresh.count == 1 else { break }
@@ -5991,7 +5995,16 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 ]))
             }
         }
+        await settlePastedImageImport(session) { !self.taskRecoverySaving }
+        guard taskRecoverySession == session else { return [] }
+        if added.count < providers.count, taskAttachmentError == nil { taskAttachmentError = label("settings.feedback.actionFailed") }
         return added
+    }
+
+    private func settlePastedImageImport(_ session: String, until ready: () -> Bool) async {
+        for _ in 0..<50 where taskPresented && taskRecoverySession == session && !ready() {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
     }
 
     func setTaskFileImporterPresented(_ value: Bool, pickerID: UUID?) {
@@ -8745,7 +8758,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         for (key, value) in values { isolatedDefaults.set(value, forKey: devicePreferencePrefix + key) }
                     }
                     notificationContextTestReadFailures = arguments.contains("--native-response-context-read-failure") ? 2 : 0
-                    entityLinkTestReadFailures = arguments.contains("--native-entity-read-failure") ? 2 : 0
+                    entityLinkTestReadFails = arguments.contains("--native-entity-read-failure")
                     entityLinkTestReadEnabled = ["read-latest", "read-background"].contains(
                         ProcessInfo.processInfo.environment["MINDWTR_ENTITY_TEST_DELIVERY"] ?? "")
                     taskOwnedCheckpointTestFailure = arguments.contains("--native-owned-checkpoint-failure")
@@ -10730,8 +10743,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             do {
                 #if DEBUG && targetEnvironment(simulator)
-                if self.entityLinkTestReadFailures > 0 {
-                    self.entityLinkTestReadFailures -= 1
+                if self.entityLinkTestReadFails {
                     throw CocoaError(.coderReadCorrupt)
                 }
                 #endif
@@ -12538,6 +12550,9 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if foregroundSyncSceneActive { pomodoroNeedsRead = true; admitPomodoroRuntime() }
         else { pomodoroWake?.cancel(); pomodoroWake = nil }
         guard foregroundSyncSceneActive else {
+            #if DEBUG && targetEnvironment(simulator)
+            entityLinkTestReadFails = false
+            #endif
             clearInboxTaskSelection(); clearProjectTaskSelection()
             if !nativeDropboxBrowserInactive { cancelForegroundSync() }
             return
@@ -13100,6 +13115,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func pullToRefresh() async {
         if let running = syncChangeTask { await running.value }
+        for _ in 0..<50 where busy || foregroundSyncOwner != nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        guard !busy, foregroundSyncOwner == nil else { showPullRefusedWhileBusy(); return }
         if selectedSurface == .project { guard await flushProjectNotesEdit() else { return } }
         guard workspaceAdmissionsOpen, settingsSyncAvailable, operationContextClean, surfaceRefreshAllowed else {
             await refresh(refetchCalendarFeeds: true); return
@@ -13108,12 +13125,18 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
               startupSyncCompletedHost === currentHost, ready, !busy, !retryNeeded,
               !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive,
               foregroundSyncOwner == nil, reminderCaptureHandoverOwner == nil,
-              UIApplication.shared.applicationState == .active else { return }
+              UIApplication.shared.applicationState == .active else { showPullRefusedWhileBusy(); return }
         foregroundSyncSceneActive = true
         foregroundSyncIntent = ForegroundSyncIntent(id: UUID(), host: currentHost,
             startupToken: token, reason: .pull, foregroundRequested: true)
         admitForegroundSync()
         await foregroundSyncTask?.value
+    }
+
+    private func showPullRefusedWhileBusy() {
+        guard busy || foregroundSyncOwner != nil, !Task.isCancelled, applicationActive, ready, !retryNeeded,
+              !settingsSyncRestartRequired, !appLockRecoveryPending, !appLock.concealed, !appLockActive else { return }
+        settingsSyncErrorToast = SettingsSyncErrorToast(title: "", message: label("settings.syncBusyTryAgain"), durationMs: 4200)
     }
 
     private func foregroundSyncContextClean(_ reason: ForegroundSyncReason) -> Bool {
@@ -15221,9 +15244,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             return result
         } catch let refusal as CoreHostRejection {
             settingsSyncError = label("settings.syncBusyTryAgain")
+            settingsSyncRefusedByRunningSync = refusal.message.hasSuffix("(invoking)")
             await logSyncEndedWithoutRestart(command, refused: refusal)
             return nil
         } catch {
+            settingsSyncRefusedByRunningSync = false
             requireSettingsSyncRestart(capturedHost)
             return nil
         }
@@ -15645,8 +15670,11 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let session = settingsSyncSession
         busy = true
         defer { finishOperation() }
-        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
+        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -15679,11 +15707,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         let session = settingsSyncSession
         busy = true
         defer { finishOperation() }
-        guard let closed = await callSettingsSync("closeSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session) else { return }
+        guard let closed = await callSettingsSync("closeSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session) else { return }
         guard closed.flag("ok") else { _ = settingsSyncValue(closed, action: false); return }
-        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost),
-              settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
+        guard let result = await callSettingsSync("openSyncSettings", input: [:], host: capturedHost) else {
+            oweSyncSettingsReload(capturedHost, session)
+            return
+        }
+        guard settingsSyncCurrent(capturedHost, session), let view = settingsSyncValue(result, action: false) else { return }
         if adoptSettingsSync(view, resetDraft: true, host: capturedHost) { _ = adoptSettingsSyncToasts(view) }
     }
 
@@ -15722,6 +15756,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         settingsSyncErrorToast = nil
         if settingsSyncPresented { settingsSyncNeedsReload = true }
         settingsSyncReopenOwed = reopen
+    }
+
+    private func oweSyncSettingsReload(_ capturedHost: CoreHost, _ session: UUID) {
+        guard settingsSyncCurrent(capturedHost, session) else { return }
+        settingsSyncNeedsReload = true
+        guard settingsSyncRefusedByRunningSync else { return }
+        settingsSyncError = nil
+        settingsSyncReopenOwed = true
+        Task {
+            while self.settingsSyncReopenOwed, self.settingsSyncCurrent(capturedHost, session) {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if !self.syncRunning, !(await capturedHost.syncTurnOpen()) { self.reopenSyncSettingsIfOwed() }
+            }
+        }
     }
 
     private func reopenSyncSettingsIfOwed() {
