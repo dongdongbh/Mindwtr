@@ -882,6 +882,15 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(await sync.performStoredAutomaticSync('push')).toEqual({ success: true, skipped: false });
         expect(calls).toContain('read');
         expect(sync.state().cycles).toBe(2);
+        await core.useTaskStore.getState().addTask('Synthetic iCloud edit');
+        await core.flushPendingSave();
+        expect(sync.syncChangeObservation()).toEqual({ pending: true });
+        now += 60_000;
+        calls.length = 0;
+        expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+        expect(calls).toContain('write');
+        expect(sync.syncChangeObservation()).toEqual({ pending: false });
+        expect(sync.syncChangeSchedule(true)).toEqual({ delayMs: null });
 
         resetForTests(); serve();
         const webdav = configured();
