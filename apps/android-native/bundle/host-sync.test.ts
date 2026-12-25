@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { transform } from 'esbuild';
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
 import * as core from '@mindwtr/core';
 import {
     BACKGROUND_SYNC_FAILURE_STATE_KEY,
@@ -639,7 +639,7 @@ describe('event-owned iOS stored/resume pacing', () => {
             status: 200, headers: { ETag: '"fixture-data"' },
         })) as typeof fetch;
     };
-    afterEach(() => resetForTests());
+    afterEach(() => { setSystemTime(); resetForTests(); });
 
     it('runs iCloud startup and resume through the shared automatic controller like RN', async () => {
         resetForTests();
@@ -764,11 +764,15 @@ describe('event-owned iOS stored/resume pacing', () => {
 
     it('keeps an edit made while an unchanged cycle records its status pending', async () => {
         resetForTests(); serve();
+        core.useTaskStore.setState({ _allTasks: [], _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [], settings: {} } as never);
         let now = 100_000;
-        spyOn(Date, 'now').mockImplementation(() => now);
+        const advanceClock = () => { now += 10 * 60_000; setSystemTime(now); };
+        advanceClock();
         const fixture = configured();
         expect(await fixture.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
-        now += 10 * 60_000;
+        advanceClock();
+        expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: false });
+        advanceClock();
         expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: true });
         expect(fixture.sync.syncChangeObservation()).toEqual({ pending: false });
         let lateEdits = 0;
@@ -778,14 +782,14 @@ describe('event-owned iOS stored/resume pacing', () => {
             core.useTaskStore.setState((current) => ({
                 lastDataChangeAt: core.getNextDataChangeAt(current.lastDataChangeAt, now) }) as never);
         });
-        now += 10 * 60_000;
+        advanceClock();
         try {
             expect(await fixture.sync.performStoredAutomaticSync('resume')).toEqual({ success: true, skipped: true });
         } finally {
             unsubscribe();
         }
         expect(lateEdits).toBe(1);
-        expect(fixture.sync.state().cycles).toBe(3);
+        expect(fixture.sync.state().cycles).toBe(4);
         expect(fixture.sync.syncChangeObservation()).toEqual({ pending: true });
     });
 
