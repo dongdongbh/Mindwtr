@@ -240,7 +240,11 @@ try {
             if (!listed.includes(node.text)) listed.push(node.text);
         }
         if (listed.length === wanted.length) break;
-        const next = await device.swipe(nodes, 'down');
+        const [left, top, right, bottom] = box(nodes.filter((node) => wanted.includes(node.text)).sort((first, last) => box(first)[1] - box(last)[1]).at(-1) ?? fail('no project left in the Destination list'));
+        const [x, y] = [(left + right) >> 1, (top + bottom) >> 1];
+        sh(`input swipe ${x} ${y} ${x} ${y - 300} 600`);
+        await sleep(600);
+        const next = await screen();
         if (device.signature(next) === device.signature(nodes)) break;
         nodes = next;
     }
