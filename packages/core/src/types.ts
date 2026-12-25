@@ -81,6 +81,7 @@ export type TaskEditorPresentation = 'inline' | 'modal';
 export type InboxProcessingMode = 'guided' | 'quick';
 
 export type DefaultProjectFlowMode = 'parallel' | 'sequential';
+export type DefaultProjectTaskStatus = 'next' | 'someday';
 
 export type ProjectSequentialScope = 'project' | 'section';
 
@@ -403,6 +404,7 @@ export interface GtdSettings {
     focusSortBy?: SortField;
     focusGroupByDefaultsVersion?: number;
     defaultProjectFlowMode?: DefaultProjectFlowMode;
+    defaultProjectTaskStatus?: DefaultProjectTaskStatus;
     viewSections?: Partial<Record<ViewSectionScope, ViewSectionDefinition[]>>;
     defaultScheduleTime?: string;
     saveAudioAttachments?: boolean;

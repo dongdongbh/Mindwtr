@@ -1020,7 +1020,7 @@ private fun GtdHub(model: InboxViewModel, hub: JSONObject) = with(model.menu.set
                 JSONObject().put("type", "defaultScheduleTime").put("value", typed)
             }
         }
-        for (name in listOf("focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode")) {
+        for (name in listOf("focusTaskLimit", "focusIncludeStartDates", "defaultProjectFlowMode", "defaultProjectTaskStatus")) {
             val control = hub.getJSONObject(name)
 
             if (name == "focusIncludeStartDates") { ToggleRow(model, control, true, write = { gtd(it) }); continue }

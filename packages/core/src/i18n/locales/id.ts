@@ -1934,6 +1934,8 @@ export const idOverrides: Record<string, string> = {
     'settings.focusIncludeStartDatesDesc': 'Tanggal mulai tetap mengatur ketersediaan. Saat nonaktif, tugas yang tersedia muncul di Tindakan Berikutnya kecuali jatuh tempo hari ini, terlambat, atau difokuskan secara manual.',
     'settings.defaultProjectFlowMode': 'Alur proyek bawaan',
     'settings.defaultProjectFlowModeDesc': 'Hanya berlaku saat membuat proyek baru. Proyek yang sudah ada tetap memakai alurnya saat ini.',
+    'settings.defaultProjectTaskStatus': 'Tugas proyek baru dimulai sebagai',
+    'settings.defaultProjectTaskStatusDesc': 'Berlaku saat Anda menambahkan tugas di dalam proyek. Tugas yang sudah ada tetap memakai statusnya. Tugas dengan bintang, tanggal mulai, atau tenggat tetap dimulai sebagai “Berikutnya”.',
     'settings.projectFlowParallel': 'Paralel',
     'settings.projectFlowSequential': 'Berurutan',
     'settings.timeEstimatePresets': 'Prasetel perkiraan waktu',

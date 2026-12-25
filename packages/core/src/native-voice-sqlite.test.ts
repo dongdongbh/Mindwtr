@@ -58,7 +58,7 @@ async function open(path: string, seed = false, data = seedData()) {
     expect(await createNativeHostContract().activate({ writeSafetyReady: true })).toMatchObject({ ok: true });
     await flushPendingSave();
     if (seed) db.prepare('UPDATE tasks SET contexts = ?, tags = ?, focusOrder = ? WHERE id = ?').run('[ "@raw" ]', '[ "keep" ]', 9, 'raw');
-    const create = () => createNativeVoiceMethods({ revision: () => "voice-fixture", formatDate: () => () => "fixture date", requestIdPattern: /^[0-9a-f-]{36}$/, readiness: () => ({ ok: true, value: null }),
+    const create = () => createNativeVoiceMethods({ revision: () => "voice-fixture", formatDate: () => () => "10/29/2026, 9:49 PM", requestIdPattern: /^[0-9a-f-]{36}$/, readiness: () => ({ ok: true, value: null }),
         t: () => getTranslator('en'), save: async () => {
             try { await flushPendingSave(); if (useTaskStore.getState().persistenceFailure) throw new Error(); return { ok: true, value: null }; }
             catch { return { ok: false, error: { code: 'SAVE_FAILED', message: 'AI text configuration save failed' } }; }
@@ -112,7 +112,8 @@ describe('native voice real SQLite metadata ownership', () => {
         const saved = command(await env.methods.commitCapture(audio));
         expect(saved).toMatchObject({ kind: 'saved', taskId: ID, generated: true });
         expect(saved.taskAtSave.attachments).toEqual([audio.request.attachment]);
-        expect(saved.titleAtSave).toContain('fixture date');
+        expect(saved.titleAtSave).toBe('Audio Note 10/29/2026, 9:49 PM');
+        expect(saved.taskAtSave.dueDate).toBeUndefined();
         expect(rows(env.db).find(row => (row as { id: string }).id === 'raw')).toEqual(beforeRaw[0]);
         const speech = await preparedResult(env, audio.request, { transcript: 'Buy milk tomorrow', title: 'Buy milk', tags: ['errand'], contexts: ['shop'], projectTitle: 'Errands', dueDate: '2026-10-30' });
         expect(command(await env.methods.commitResult(speech))).toEqual({ taskId: ID, outcome: 'applied' });
@@ -122,6 +123,32 @@ describe('native voice real SQLite metadata ownership', () => {
         expect(receipts(env.db)).toHaveLength(2); expect(JSON.stringify(receipts(env.db))).not.toContain(sentinel);
         expect(JSON.stringify(settings(env.db))).toContain(sentinel); expect(settings(env.db)).not.toEqual(beforeSettings);
         expect(rows(env.db).find(row => (row as { id: string }).id === 'raw')).toEqual(beforeRaw[0]);
+    });
+
+    it.each([
+        ['a spoken due date', '', 'someday', { dueDate: '2026-10-30' }, 'next'],
+        ['a spoken start date', '', 'someday', { startTime: '2026-10-30' }, 'next'],
+        ['no spoken date', '', 'someday', {}, 'someday'],
+        ['a typed Someday', 'Paint /someday', 'someday', { dueDate: '2026-10-30' }, 'someday'],
+        ['a later Someday on a task added as Next', '', 'next', { dueDate: '2026-10-30' }, 'someday'],
+    ] as const)('decides the status of a recorded project task with %s, also after a restart', async (_label, text, status, spoken, expected) => {
+        const data = seedData();
+        data.projects = [{ id: 'paint', title: 'Paint', status: 'active', color: '#123456', order: 0, tagIds: [], createdAt: AT, updatedAt: AT }];
+        const path = newPath(), env = await open(path, true, data);
+        const request = captureRequest({ text });
+        request.options = { ...request.options, projectId: 'paint', status };
+        const saved = command(await env.methods.commitCapture(await preparedCapture(env, request)));
+        expect(saved.taskAtSave).toMatchObject({ projectId: 'paint', status });
+        if (status === 'next') {
+            await useTaskStore.getState().updateTask(ID, { status: 'someday' });
+            await flushPendingSave();
+        }
+        const speech = await preparedResult(env, request, { transcript: 'Buy brushes', title: 'Buy brushes', tags: ['shop'], ...spoken });
+        close(env.db);
+        const cold = await open(path);
+        expect(command(await cold.methods.recoverResult(speech))).toEqual({ kind: 'authorized' });
+        expect(command(await cold.methods.commitResult(speech))).toEqual({ taskId: ID, outcome: 'applied' });
+        expect((await cold.adapter.getData({ rawTasks: true })).tasks.find(task => task.id === ID)).toMatchObject({ status: expected, ...spoken });
     });
 
     it('preserves applied copilot metadata through frozen cold capture recovery and never discards it as generated', async () => {
@@ -246,7 +273,7 @@ describe('native voice real SQLite metadata ownership', () => {
         command(await env.methods.commitCapture(audio)); expect(receipts(env.db)).toHaveLength(1);
         await useTaskStore.getState().updateTask(ID, { title: 'Later' }); await flushPendingSave(); close(env.db);
         const cold = await open(path), saved = rows(cold.db);
-        expect(command(cold.methods.captureOutcome(audio.request))).toMatchObject({ titleAtSave: expect.stringContaining('fixture date') });
+        expect(command(cold.methods.captureOutcome(audio.request))).toMatchObject({ titleAtSave: 'Audio Note 10/29/2026, 9:49 PM' });
         const reordered = JSON.parse(JSON.stringify(audio, (_name, value) => value && typeof value === 'object' && !Array.isArray(value)
             ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))) : value));
         command(await cold.methods.commitCapture(reordered)); expect(rows(cold.db)).toEqual(saved);

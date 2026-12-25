@@ -1904,6 +1904,8 @@ export const esOverrides: Record<string, string> = {
 'settings.focusIncludeStartDatesDesc': "La fecha de inicio sigue controlando cuándo está disponible una tarea. Si lo desactivas, las tareas disponibles aparecen en Próximas acciones, salvo que venzan hoy, estén vencidas o enfocadas manualmente.",
 'settings.defaultProjectFlowMode': "Flujo de proyecto predeterminado",
 'settings.defaultProjectFlowModeDesc': "Solo se aplica al crear proyectos nuevos. Los proyectos existentes conservan su flujo actual.",
+'settings.defaultProjectTaskStatus': "Las tareas nuevas de un proyecto empiezan como",
+'settings.defaultProjectTaskStatusDesc': "Se aplica al añadir una tarea dentro de un proyecto. Las tareas existentes conservan su estado. Las tareas con estrella, fecha de inicio o fecha de vencimiento siguen empezando como «Siguiente».",
 'settings.projectFlowParallel': "Paralelo",
 'settings.projectFlowSequential': "Secuencial",
 'settings.timeEstimatePresets': "Preajustes de estimaciones",

@@ -2008,6 +2008,8 @@ export const daOverrides: Record<string, string> = {
     'settings.defaultProjectFlowMode': 'Standard projektflow',
     'settings.defaultProjectFlowModeDesc':
         'Gælder kun ved oprettelse af nye projekter. Eksisterende projekter bevarer deres nuværende flow.',
+    'settings.defaultProjectTaskStatus': 'Nye projektopgaver starter som',
+    'settings.defaultProjectTaskStatusDesc': 'Gælder, når du tilføjer en opgave i et projekt. Eksisterende opgaver beholder deres status. Opgaver med en stjerne, startdato eller forfaldsdato starter stadig som ”Næste”.',
     'settings.projectFlowParallel': 'Parallel',
     'settings.projectFlowSequential': 'Sekventiel',
     'settings.timeEstimatePresets': 'Tidsestimat forudindstillinger',
