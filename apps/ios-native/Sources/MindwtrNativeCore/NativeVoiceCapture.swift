@@ -88,6 +88,24 @@ final class NativeVoiceFiles: @unchecked Sendable {
             _ = try files.verifyPublishedAttachment(targetURI: state.targetURI, stageProof: stage, sha256: state.source.sha256, size: state.source.size, includingChangeTime: false)
         }
     }
+    func recordingIsGone(_ state: NativeVoiceFileSettlement) -> Bool {
+        queue.sync {
+            do { _ = try files.snapshotCacheSource(state.source.sourceURI); return false }
+            catch NativeAttachmentFilesError.missing { }
+            catch { return false }
+            guard let target = try? storedSize(state.targetURI), target == 0 else { return false }
+            guard let stage = state.stage else { return true }
+            guard let copied = try? storedSize(stage.stageURI) else { return false }
+            return copied < state.source.size
+        }
+    }
+    private func storedSize(_ uri: String) throws -> Int64 {
+        guard let info = try files.call(NativeVoiceJSON.encode(["op": "getInfo", "uri": uri])).value as? [String: Any],
+              let exists = info["exists"] as? Bool else { throw NativeVoiceJSON.invalid }
+        guard exists else { return 0 }
+        guard let size = info["size"] as? Int64 else { throw NativeVoiceJSON.invalid }
+        return size
+    }
     func retireStage(_ state: NativeVoiceFileSettlement) {
         queue.sync {
             guard (try? files.verifyCandidateRoots()) != nil else { return }

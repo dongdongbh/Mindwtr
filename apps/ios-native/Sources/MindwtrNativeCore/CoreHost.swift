@@ -9691,13 +9691,34 @@ private final class Engine: @unchecked Sendable {
                 file.stage = try port.reserve(file.located(in: folder))
                 command.voiceFiles = file; pending = command; try persist(command)
             }
-            try port.publish(file.located(in: folder))
+            do { try port.publish(file.located(in: folder)) }
+            catch NativeAttachmentFilesError.missing where recoveryActivationPending && port.recordingIsGone(file.located(in: folder)) {
+                port.retireStage(file.located(in: folder))
+                let textOnly = try voiceCommandWithoutRecording(command)
+                pending = textOnly; try persist(textOnly)
+                let value = try executeVoice(textOnly, binding: binding, cancellation: cancellation)
+                _ = try? invoke("logLine", arguments: ["Native iOS voice recording missing at start",
+                                                       #"{"releaseCheck":"v1.4.1/ios-voice-recording-missing","outcome":"saved-without-audio"}"#])
+                return value
+            }
             try requireVoiceBinding(binding, cancellation: cancellation)
             try port.verify(file.located(in: folder))
         }
         try persist(command)
         let value = try invokeVoice(action.commit, [envelope], binding: binding, cancellation: cancellation)
         return try finishVoice(command, value: value, binding: binding)
+    }
+    private func voiceCommandWithoutRecording(_ command: PendingCommand) throws -> PendingCommand {
+        let envelope = try NativeVoiceJSON.object(voiceJournalEnvelope(command), maximum: 4 * 1024 * 1024)
+        guard var request = envelope["request"] as? [String: Any], var prepared = envelope["prepared"] as? [String: Any],
+              let capture = prepared["capture"] as? [String: Any], let task = capture["task"] as? [String: Any] else { throw NativeVoiceJSON.invalid }
+        request["attachment"] = NSNull()
+        prepared["request"] = request
+        prepared["task"] = task
+        let textOnly = PendingCommand(version: command.version, method: command.method,
+            argumentsJSON: try Self.ownedJSON([NativeVoiceJSON.encode(["request": request, "prepared": prepared])]))
+        _ = try voiceJournalEnvelope(textOnly)
+        return textOnly
     }
     private func finishVoice(_ command: PendingCommand, value: String, binding: VoiceBinding) throws -> String {
         guard let action = VoiceAction(commit: command.method) else { throw NativeVoiceJSON.invalid }
