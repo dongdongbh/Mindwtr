@@ -1129,10 +1129,12 @@ describe('event-owned iOS stored/resume pacing', () => {
                 },
             });
             if (cloudKit) fixture.bindings.cloudKit = cloudKit;
-            const sync = createNativeSync(fixture.bindings);
+            let sync = createNativeSync(fixture.bindings);
             const edit = () => core.useTaskStore.setState((state) => ({ lastDataChangeAt: core.getNextDataChangeAt(state.lastDataChangeAt, now) }) as never);
             return {
-                sync, edit, kv: fixture.kv,
+                get sync() { return sync; },
+                restartApp: () => { sync = createNativeSync(fixture.bindings); },
+                edit, kv: fixture.kv,
                 disconnect: () => { fixture.bindings.networkState = () => ({ isConnected: false, isInternetReachable: false }); },
                 plans: () => fixture.entries.filter((entry) => entry.context?.releaseCheck === FOLLOW_UP).length,
                 stopNextSync: () => { databaseChanges += 1; },
@@ -1188,6 +1190,19 @@ describe('event-owned iOS stored/resume pacing', () => {
             serve();
             expect(await phone.syncsThatTheAppStarts()).toHaveLength(1);
             expect(phone.sync.syncChangeObservation()).toEqual({ pending: false });
+        });
+
+        it('plans nothing when the first sync after the start found that nothing changed', async () => {
+            const phone = openPhone();
+            expect(await phone.sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: false });
+            phone.restartApp();
+            phone.pass(60_000);
+            expect(await phone.sync.settingsHost.performSync(undefined, { manual: false })).toMatchObject({ success: true, skipped: 'unchanged' });
+            phone.pass(60_000);
+            phone.stopNextSync();
+            expect(await phone.sync.performStoredAutomaticSync('resume')).toEqual(STOPPED);
+            expect(phone.plans()).toBe(0);
+            expect(await phone.syncsThatTheAppStarts()).toEqual([]);
         });
 
         it('runs one more sync for each stop, with at least 5 seconds between them', async () => {
@@ -2611,6 +2626,29 @@ describe('native iOS stored File Sync matches RN 1.3.9', () => {
         expect(delayMs).toBeLessThanOrEqual(30_000);
         expect(fixture.entries.some((entry) => entry.context?.releaseCheck === 'v1.4.0/ios-file-auto-sync'
             && entry.context.operation === 'startup' && entry.context.outcome === 'synced')).toBe(true);
+        directory.close();
+    });
+
+    it('syncs the folder once more after a sync that stopped because the database changed, and logs that once', async () => {
+        const { fixture, sync, directory, text } = await storedIosFolder();
+        await core.useTaskStore.getState().addTask('Task that waits');
+        await core.flushPendingSave();
+        const localData = fixture.bindings.localData;
+        let databaseChanged = true;
+        fixture.bindings.localData = () => ({ ...localData(), getData: async (options) => {
+            if (databaseChanged && options?.onStale) { databaseChanged = false; throw options.onStale(); }
+            return localData().getData(options);
+        } });
+        expect(await sync.performStoredAutomaticSync('startup')).toEqual({ success: true, skipped: true });
+        expect(fixture.entries.filter((entry) => entry.context?.releaseCheck === 'v1.4.1/ios-followup-after-stopped-sync')).toHaveLength(1);
+        const { delayMs } = sync.syncChangeSchedule(true, 'file');
+        expect(delayMs).toBeGreaterThanOrEqual(7_000);
+        const later = Date.now() + (delayMs ?? 0) + 1;
+        setSystemTime(new Date(later));
+        expect(await sync.performStoredAutomaticSync('change')).toEqual({ success: true, skipped: false });
+        expect(text('data.json')).toContain('Task that waits');
+        expect(sync.syncChangeSchedule(true, 'file')).toEqual({ delayMs: null });
+        setSystemTime();
         directory.close();
     });
 
