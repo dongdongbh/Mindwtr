@@ -95,6 +95,7 @@ export * from './unreachable-attachments';
 export * from './sync-payload-trace';
 export * from './sync-backend-io';
 export * from './sync-fast-sync';
+export { forgetCheckedSyncLibrary } from './sync-checked-library';
 export * from './sync-crypto';
 export * from './sync-encryption';
 export * from './sync-encryption-diagnostics';

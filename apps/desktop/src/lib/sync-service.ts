@@ -37,6 +37,7 @@ import {
     performSyncCycle,
     normalizeAppData,
     normalizeWebdavUrl,
+    forgetCheckedSyncLibrary,
     isSyncLocationEmpty,
     probeWebdavSyncCompatibility,
     normalizeCloudUrl,
@@ -1427,6 +1428,7 @@ export class SyncService {
         SyncService.pendingDropboxFinalizeHandles.clear();
         SyncService.pendingDropboxCredentialHandleListeners.clear();
         clearFastSyncState();
+        forgetCheckedSyncLibrary();
         clearLocalSyncStatus();
         clearAttachmentSyncState();
     }

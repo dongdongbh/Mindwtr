@@ -7,6 +7,7 @@ import {
     SyncFileLockBusyError,
     SyncFileLockUnavailableError,
 } from './sync-service-utils';
+import { findUncheckedLibraryReasonPass, rememberCheckedLibraryPass } from './sync-checked-library';
 import type { FastSyncState } from './sync-fast-sync';
 import { keepRemoteAIProviderForm } from './ai-openai-compatible';
 import { toOlderPeerRemoteForm, type OlderPeerRemoteForm } from './sync-older-peer-fields';
@@ -1557,7 +1558,7 @@ class SharedSyncRunMachine {
             localFingerprint,
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, localData);
         await this.persistUnchangedSyncStatus();
         this.publishIdleCycleSnapshot(localData, localFingerprint);
         this.notifier.logInfo('Sync fast check found no changes', { backend: this.backend });
@@ -1605,6 +1606,15 @@ class SharedSyncRunMachine {
             return false;
         }
         if (!remoteFingerprint || remoteFingerprint !== cached.remoteFingerprint) return false;
+        const uncheckedReason = await runSliced('sync:checkLibrary', findUncheckedLibraryReasonPass(cached, localData), this.slicer);
+        if (uncheckedReason) {
+            this.notifier.logInfo('Sync reads the server before it uploads', {
+                releaseCheck: 'v1.4.1/sync-shortcut-needs-check',
+                backend: this.backend,
+                reason: uncheckedReason,
+            });
+            return false;
+        }
         if (!io.adoptRemoteFingerprintForWrite(remoteFingerprint)) return false;
 
 
@@ -1717,7 +1727,7 @@ class SharedSyncRunMachine {
             localFingerprint: await this.localDocumentFingerprint(data),
             remoteFingerprint,
             checkedAt: this.nowIso(),
-        });
+        }, data);
         if (isSelfHostedVersionBeforeRead) {
             this.notifier.logInfo('Sync saved the server version from before its read', {
                 releaseCheck: 'v1.4.1/self-hosted-version-before-read',
@@ -1749,7 +1759,8 @@ class SharedSyncRunMachine {
         return value;
     }
 
-    private async writeFastSyncState(state: FastSyncState): Promise<void> {
+    private async writeFastSyncState(state: FastSyncState, data: AppData): Promise<void> {
+        await runSliced('sync:rememberLibrary', rememberCheckedLibraryPass(state, data), this.slicer);
         this.state.fastSyncStateCache = { scope: state.scope, value: state };
         await this.storage.writeFastSyncState(state);
     }

@@ -26,6 +26,7 @@ import { cloudGetJson, cloudHeadJson, cloudPutJson } from './cloud';
 import { probeWebdavSyncCompatibility, webdavGetSyncDocument, webdavHeadFile, webdavPutSyncDocument } from './webdav';
 import { deleteDropboxFileVersioned, downloadDropboxAppData, DropboxFileNotFoundError, getDropboxAppDataMetadata, getDropboxFileMetadata, isDropboxUnauthorizedError, uploadDropboxAppData } from './dropbox';
 import { hasPendingSyncSideEffects, injectExternalCalendars as injectExternalCalendarsForSync, normalizeCloudUrl, normalizeWebdavUrl, persistExternalCalendars as persistExternalCalendarsForSync } from './sync-helpers';
+import { forgetCheckedSyncLibrary } from './sync-checked-library';
 import { buildFastSyncScope, parseFastSyncState, serializeFastSyncState, type FastSyncState } from './sync-fast-sync';
 import { CLOUD_PROVIDER_DROPBOX, CLOUD_PROVIDER_SELF_HOSTED, applySyncedDataToStore, captureInMemoryAppDataSnapshot, createAbortableFetch, getInMemoryAppDataSnapshot, loadLeavesStorePass, prepareSyncedDataPublishPass, normalizeCloudProvider as normalizeCoreCloudProvider, type CloudProvider } from './sync-client-helpers';
 import { buildSyncPayloadSurfaceTraceExtra, buildSyncPayloadTraceExtra, isSyncPayloadTraceEnabled, SYNC_TRACE_EVENT_MESSAGES } from './sync-payload-trace';
@@ -2705,6 +2706,7 @@ export const createMobileSyncService = <Lease>(host: MobileSyncServiceHost<Lease
 
 
       clearIdleSyncCycleSnapshot();
+      forgetCheckedSyncLibrary();
       clearMobileSyncConfigCache();
       mobileSyncActivityListeners.clear();
       mobileSyncDrainListeners.clear();

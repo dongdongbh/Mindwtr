@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { noteSyncBackendActivated } from './sync-activation-history';
 
 import type { AppData, Attachment, Project, SortField, Task } from './types';
@@ -17,6 +17,7 @@ import type {
 } from './sync-run-ports';
 import { SyncRemoteWriteConflict } from './sync-run-ports';
 import { runStoreCommand } from './store-write-gate';
+import { forgetCheckedSyncLibrary } from './sync-checked-library';
 import { clearIdleSyncCycleSnapshot, normalizeRemoteWriteResult, runSharedSyncCycle, syncUrlPathForLog } from './sync-run';
 import { buildDiagnosticsErrorEntry } from './diagnostics-log';
 import { normalizeAppData } from './sync-normalization';
@@ -64,6 +65,7 @@ import { SqliteAdapter } from './sqlite-adapter';
 
 beforeEach(() => {
     clearIdleSyncCycleSnapshot();
+    forgetCheckedSyncLibrary();
 });
 
 const NOW = new Date('2026-07-13T10:00:00.000Z');
@@ -5201,6 +5203,127 @@ describe('local-only upload fast path', () => {
         ))).toBe(true);
     });
 
+    const SHORTCUT_LINE = 'Sync uploading a local-only change without a remote read';
+    const REFUSED_LINE = 'Sync reads the server before it uploads';
+    const syncedKinds = ['tasks', 'projects', 'sections', 'areas', 'people'] as const;
+    type Row = { id: string; rev?: number; updatedAt?: string; deletedAt?: string };
+    const row = (id: string, fields: Partial<Row> = {}) => ({
+        id, title: id, name: id, color: '#000000', order: 0, status: 'inbox', createdAt: STAMP, updatedAt: STAMP, rev: 3, ...fields,
+    });
+    const libraryOf = (kind: typeof syncedKinds[number], rows: Row[]): AppData => mergeAppData(
+        {
+            ...createData([editedTask('t-local', 'Local task')]),
+            projects: kind === 'sections' ? [row('p')] : [],
+            [kind]: [
+                ...(kind === 'tasks' ? [editedTask('t-local', 'Local task')] : []),
+                ...rows.map((item) => (kind === 'sections' ? { ...item, projectId: 'p' } : item)),
+            ],
+        } as AppData,
+        EMPTY_REMOTE,
+    );
+    const openSettled = async (local: AppData, scope: string) => {
+        const bundle = createHarness({
+            local, fastSyncScope: scope, policy: { preSyncAttachmentsBeforeFastCheck: true }, io: conditionalIo,
+        });
+        await bundle.run();
+        await bundle.run();
+        return bundle;
+    };
+    const saveLocally = (bundle: ReturnType<typeof createHarness>, change: (data: AppData) => AppData) => {
+        bundle.harness.persisted = cloneAppData(change(cloneAppData(bundle.harness.persisted)));
+        bundle.harness.inMemory = cloneAppData(bundle.harness.persisted);
+        bundle.harness.lastDataChangeAt += 1;
+        bundle.harness.infos.length = 0;
+        vi.mocked(bundle.io.readRemote).mockClear();
+    };
+    const editTask = (title: string, rev: number) => (data: AppData): AppData => ({
+        ...data, tasks: data.tasks.map((task) => (task.id === 't-local' ? { ...task, title, rev, updatedAt: '2026-07-13T09:30:00.000Z' } : task)),
+    });
+    const usedShortcut = (bundle: ReturnType<typeof createHarness>) => bundle.harness.infos.some((info) => info.message === SHORTCUT_LINE);
+    const refusals = (bundle: ReturnType<typeof createHarness>) => bundle.harness.infos.filter((info) => info.message === REFUSED_LINE).map((info) => info.extra);
+
+    it.each(syncedKinds.flatMap((kind) => [
+        [kind, 'missing', undefined, 'row-missing'],
+        [kind, 'deleted here before, now missing', undefined, 'row-missing'],
+        [kind, 'at a lower revision', { rev: 2 }, 'row-older'],
+        [kind, 'without a revision', { rev: undefined }, 'row-older'],
+        [kind, 'at the same revision but older', { updatedAt: '2026-06-30T00:00:00.000Z' }, 'row-older'],
+    ] as const))('reads the server first when one of the %s is %s', async (kind, situation, replacement, reason) => {
+        const known = row('x', situation.startsWith('deleted') ? { deletedAt: new Date().toISOString() } : {});
+        const bundle = await openSettled(libraryOf(kind, [known]), `scope-${kind}-${situation}`);
+        saveLocally(bundle, (data) => editTask('Edited here', 5)({
+            ...data,
+            [kind]: (data[kind] as Row[]).flatMap((item) => (item.id !== 'x' ? [item] : replacement ? [{ ...item, ...replacement }] : [])),
+        } as AppData));
+
+        await bundle.run();
+
+        expect(bundle.io.readRemote).toHaveBeenCalled();
+        expect(refusals(bundle)).toEqual([{ releaseCheck: 'v1.4.1/sync-shortcut-needs-check', backend: 'cloud', reason }]);
+        expect((bundle.harness.remote![kind] as Row[]).find((item) => item.id === 'x')).toMatchObject({ rev: 3, updatedAt: STAMP });
+        expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe('Edited here');
+    });
+
+    it('reads the server first when only the settings are older', async () => {
+        const settingsAt = (appearance: string) => ({ theme: 'dark', syncPreferences: { appearance: true }, syncPreferencesUpdatedAt: { appearance } }) as AppData['settings'];
+        const bundle = await openSettled({ ...messyLocal('Local task'), settings: settingsAt('2026-07-10T00:00:00.000Z') }, 'scope-older-settings');
+        saveLocally(bundle, (data) => editTask('Edited here', 5)({ ...data, settings: settingsAt('2026-07-02T00:00:00.000Z') }));
+
+        await bundle.run();
+
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-older' }]);
+    });
+
+    it('reads the server once after a purge, then uploads each edit without a read again', async () => {
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-07-13T10:00:00.000Z') });
+        onTestFinished(() => { vi.useRealTimers(); });
+        const deletedAt = '2026-07-02T00:00:00.000Z';
+        const bundle = await openSettled(libraryOf('tasks', [row('x', { deletedAt, updatedAt: deletedAt })]), 'scope-purge');
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('x');
+        vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'));
+        saveLocally(bundle, (data) => editTask('First edit', 5)({ ...data, tasks: data.tasks.filter((task) => task.id !== 'x') }));
+        await bundle.run();
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-missing' }]);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).not.toContain('x');
+
+        for (const [title, rev] of [['Second edit', 6], ['Third edit', 7]] as const) {
+            saveLocally(bundle, editTask(title, rev));
+            await bundle.run();
+            expect(bundle.io.readRemote).not.toHaveBeenCalled();
+            expect(usedShortcut(bundle)).toBe(true);
+            expect(bundle.harness.remote!.tasks.find((task) => task.id === 't-local')?.title).toBe(title);
+        }
+    });
+
+    it('checks later edits against its own last upload', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-own-upload');
+        saveLocally(bundle, (data) => ({ ...editTask('First edit', 5)(data), tasks: [...editTask('First edit', 5)(data).tasks, createTask('t-new', 'Added here')] }));
+        await bundle.run();
+        expect(usedShortcut(bundle)).toBe(true);
+
+        saveLocally(bundle, (data) => editTask('Second edit', 6)({ ...data, tasks: data.tasks.filter((task) => task.id !== 't-new') }));
+        await bundle.run();
+
+        expect(refusals(bundle)).toMatchObject([{ reason: 'row-missing' }]);
+        expect(bundle.harness.remote!.tasks.map((task) => task.id)).toContain('t-new');
+    });
+
+    it('reads the server first after an app start with an edit, and not after a start without one', async () => {
+        const bundle = await openSettled(messyLocal('Local task'), 'scope-app-start');
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, editTask('Edited before the start', 5));
+        await bundle.run();
+        expect(refusals(bundle)).toMatchObject([{ reason: 'not-checked-since-start' }]);
+
+        forgetCheckedSyncLibrary();
+        saveLocally(bundle, (data) => data);
+        expect(await bundle.run()).toMatchObject({ skipped: 'unchanged' });
+        saveLocally(bundle, editTask('Edited after the start', 6));
+        await bundle.run();
+        expect(usedShortcut(bundle)).toBe(true);
+        expect(bundle.io.readRemote).not.toHaveBeenCalled();
+    });
+
     it('writes the same remote bytes a full cycle would have written', async () => {
         const fast = createHarness({
             local: messyLocal('Local task'),
@@ -5217,11 +5340,10 @@ describe('local-only upload fast path', () => {
             fastSyncScope: 'scope-full-bytes',
         });
         await settleThenEditLocally(fast, 'Edited only here');
-        await settleThenEditLocally(full, 'Edited only here');
         vi.mocked(fast.io.readRemote).mockClear();
-        vi.mocked(full.io.readRemote).mockClear();
-
         await fast.run();
+        await settleThenEditLocally(full, 'Edited only here');
+        vi.mocked(full.io.readRemote).mockClear();
         await full.run();
 
         expect(fast.io.readRemote).not.toHaveBeenCalled();
