@@ -7,6 +7,7 @@ import {
     SyncFileLockBusyError,
     SyncFileLockUnavailableError,
 } from './sync-service-utils';
+import { isSmallerThanCloudKitLibrary, measureCloudKitLibrary, parseCloudKitLibrarySize } from './cloudkit-library-size';
 import { findUncheckedLibraryReasonPass, rememberCheckedLibraryPass } from './sync-checked-library';
 import type { FastSyncState } from './sync-fast-sync';
 import { keepRemoteAIProviderForm } from './ai-openai-compatible';
@@ -1238,6 +1239,36 @@ class SharedSyncRunMachine {
         });
     }
 
+    private async readAllCloudKitRecordsWhenLibraryIsSmaller(): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        const localData = this.state.localDataCache?.data;
+        if (this.backend !== 'cloudkit' || this.options.activationProbe || !store || !localData) return;
+        const known = parseCloudKitLibrarySize(await store.load());
+        if (!known) return;
+        const isSmaller = isSmallerThanCloudKitLibrary(localData, known);
+        const readsAll = isSmaller && !known.stillSmallerAfterFullRead;
+        if (readsAll) await store.forgetReadPosition();
+        if (isSmaller !== known.stillSmallerAfterFullRead) {
+            await store.save(JSON.stringify({ ...known, stillSmallerAfterFullRead: isSmaller }));
+        }
+        if (!readsAll) return;
+        this.notifier.logInfo('Sync reads all iCloud records; this device holds fewer or older rows than after its last sync', {
+            releaseCheck: 'v1.4.1/cloudkit-smaller-library-reads-all',
+            backend: this.backend,
+        });
+    }
+
+    private async rememberCloudKitLibrarySize(data: AppData): Promise<void> {
+        const store = this.storage.cloudKitLibrarySize;
+        if (this.backend !== 'cloudkit' || !store) return;
+        const saved = await store.load();
+        const size = JSON.stringify({
+            sizes: measureCloudKitLibrary(data),
+            stillSmallerAfterFullRead: parseCloudKitLibrarySize(saved)?.stillSmallerAfterFullRead ?? false,
+        });
+        if (size !== saved) await store.save(size);
+    }
+
     private async readRemoteForCycle(requireMutationFence = false): Promise<AppData | null> {
         if (requireMutationFence) {
             await this.ensureRemoteMutationFence();
@@ -1282,6 +1313,7 @@ class SharedSyncRunMachine {
                 });
                 raw = conditional.data;
             } else {
+                await this.readAllCloudKitRecordsWhenLibraryIsSmaller();
                 raw = await this.requireIo().readRemote();
             }
 
@@ -2430,6 +2462,7 @@ class SharedSyncRunMachine {
         this.ensureLocalSnapshotFresh(mergedData);
         await this.assertRemoteMutationFenceHeld();
         const localWriteSkipped = syncResult.localWriteSkipped && !this.state.wroteLocal ? true : undefined;
+        await this.rememberCloudKitLibrarySize(mergedData);
         await this.hooks.finalizeSuccess(mergedData, {
             status: syncResult.status,
             wroteLocal: this.state.wroteLocal,

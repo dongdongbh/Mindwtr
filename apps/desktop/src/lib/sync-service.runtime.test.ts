@@ -1492,6 +1492,20 @@ describe('desktop sync-service runtime', () => {
         expect(commitCloudKitChangeTokenMock).toHaveBeenCalledTimes(1);
     });
 
+    it.each([[1, 'token'], [50, null]])('reads from the start of iCloud only when the library here became smaller than %s tasks', async (count, tokenAtRead) => {
+        localStorage.setItem('@mindwtr_cloudkit_change_token', 'token');
+        localStorage.setItem('@mindwtr_cloudkit_library_size_v1', JSON.stringify({
+            sizes: [[count, 0], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false,
+        }));
+        const tokens: (string | null)[] = [];
+        commitCloudKitChangeTokenMock.mockImplementationOnce(() => { tokens.push(localStorage.getItem('@mindwtr_cloudkit_change_token')); });
+
+        expect((await runCloudKitCycle({ backendOverride: 'cloudkit' }, false, null)).success).toBe(true);
+
+        expect(tokens).toEqual([tokenAtRead]);
+        expect(JSON.parse(localStorage.getItem('@mindwtr_cloudkit_library_size_v1')!).sizes[0][0]).toBe(localData.tasks.length);
+    });
+
     it('never commits the CloudKit change token for an activation probe', async () => {
         const result = await runCloudKitCycle({ activationProbe: true, manual: true, configOverride: { backend: 'cloudkit' } });
 

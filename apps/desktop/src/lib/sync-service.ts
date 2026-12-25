@@ -141,6 +141,7 @@ import {
 } from './sync-attachment-backends';
 import {
     clearCloudKitWriteBaseline,
+    cloudKitLibrarySizeStore,
     ensureCloudKitReady,
     readRemoteCloudKit,
     writeRemoteCloudKit,
@@ -3577,6 +3578,7 @@ export class SyncService {
                     writeFastSyncState: async (state) => writeFastSyncState(state, logSyncWarning),
                     readUnreachableAttachments: async () => localStorage.getItem(UNREACHABLE_ATTACHMENTS_KEY),
                     writeUnreachableAttachments: async (raw) => localStorage.setItem(UNREACHABLE_ATTACHMENTS_KEY, raw),
+                    cloudKitLibrarySize: cloudKitLibrarySizeStore,
                     injectExternalCalendars: (data) => injectExternalCalendars(data),
                     persistExternalCalendars: (data) => persistExternalCalendars(data),
                 },

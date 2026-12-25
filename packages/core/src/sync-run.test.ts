@@ -556,6 +556,162 @@ describe('runSharedSyncCycle', () => {
         expect(io.writeRemote).toHaveBeenCalledTimes(1);
     });
 
+    describe('iCloud after the local database was moved or replaced', () => {
+        const READS_ALL_LINE = 'Sync reads all iCloud records; this device holds fewer or older rows than after its last sync';
+        const stamped = (id: string, rev: number, fields: Partial<Task> = {}): Task => ({
+            ...createTask(id, `${id} at revision ${rev}`), rev, revBy: 'device-a', updatedAt: `2026-07-0${rev}T00:00:00.000Z`, ...fields,
+        });
+        const openICloud = (tasks: Task[], config: HarnessConfig = {}) => {
+            const cloud = { size: null as string | null, position: null as string | null, serial: 0, fullReads: 0, checks: 0 };
+            let pending: string | null = null;
+            const commit = async () => {
+                cloud.position = pending;
+            };
+            const bundle: ReturnType<typeof createHarness> = createHarness({
+                local: createData(tasks),
+                backend: 'cloudkit',
+                ...config,
+                io: {
+                    readRemoteFingerprint: undefined,
+                    readRemote: vi.fn(async () => {
+                        pending = String(cloud.serial);
+                        if (cloud.position === pending) {
+                            cloud.checks += 1;
+                            return null;
+                        }
+                        cloud.fullReads += 1;
+                        return bundle.harness.remote ? cloneAppData(bundle.harness.remote) : null;
+                    }),
+                    writeRemote: vi.fn(async (data: AppData) => {
+                        const rows = new Map((bundle.harness.remote?.tasks ?? []).map((task) => [task.id, task]));
+                        for (const task of data.tasks) rows.set(task.id, task);
+                        bundle.harness.remote = cloneAppData({ ...data, tasks: [...rows.values()] });
+                        cloud.serial += 1;
+                        pending = String(cloud.serial);
+                    }),
+                },
+                storage: {
+                    cloudKitLibrarySize: {
+                        load: async () => cloud.size,
+                        save: async (size) => { cloud.size = size; },
+                        forgetReadPosition: async () => { cloud.position = null; },
+                    },
+                    ...config.storage,
+                },
+                hooks: { finalizeSuccess: vi.fn(commit), onUnchangedSkip: vi.fn(commit) },
+            });
+            const replaceDatabase = (data: AppData) => {
+                bundle.harness.persisted = cloneAppData(data);
+                bundle.harness.inMemory = cloneAppData(data);
+                bundle.harness.lastDataChangeAt += 1;
+                bundle.harness.infos.length = 0;
+                cloud.fullReads = 0;
+                cloud.checks = 0;
+            };
+            const settle = async () => {
+                await bundle.run();
+                await bundle.run();
+                await bundle.run();
+                cloud.fullReads = 0;
+                cloud.checks = 0;
+            };
+            const revisions = (data: AppData | null) => Object.fromEntries((data?.tasks ?? []).map((task) => [task.id, task.rev]));
+            const logged = () => bundle.harness.infos.filter((info) => info.message === READS_ALL_LINE);
+            return { ...bundle, cloud, replaceDatabase, settle, revisions, logged };
+        };
+
+        it.each([
+            ['is empty', []],
+            ['is empty and already holds one new task', [stamped('new', 1)]],
+            ['is an older copy with as many tasks', [stamped('a', 2), stamped('b', 2)]],
+            ['is an older copy plus one new task', [stamped('a', 2), stamped('b', 2), stamped('new', 1)]],
+        ])('brings the iCloud tasks back when the database %s', async (_situation, tasks) => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            device.replaceDatabase(createData(tasks));
+
+            expect((await device.run()).success).toBe(true);
+
+            const expected = { a: 5, b: 6, ...(tasks.some((task) => task.id === 'new') ? { new: 1 } : {}) };
+            expect(device.revisions(device.harness.persisted)).toEqual(expected);
+            expect(device.revisions(device.harness.remote)).toEqual(expected);
+            expect(device.logged()).toEqual([
+                { message: READS_ALL_LINE, extra: { releaseCheck: 'v1.4.1/cloudkit-smaller-library-reads-all', backend: 'cloudkit' } },
+            ]);
+
+            await device.settle();
+            for (let sync = 0; sync < 3; sync += 1) expect((await device.run()).success).toBe(true);
+            expect(device.cloud).toMatchObject({ fullReads: 0, checks: 3 });
+        });
+
+        it('never reads everything again for edits, new tasks and deletes on this device', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            const deletedAt = '2026-07-07T00:00:00.000Z';
+            for (const tasks of [
+                [stamped('a', 6), stamped('b', 6)],
+                [stamped('a', 6), stamped('b', 6), stamped('c', 1)],
+                [stamped('a', 6), stamped('b', 7, { deletedAt }), stamped('c', 1)],
+                [stamped('a', 6), stamped('b', 8, { deletedAt, purgedAt: deletedAt }), stamped('c', 1)],
+            ]) {
+                device.replaceDatabase(createData(tasks));
+                await device.run();
+                expect(device.cloud.fullReads).toBe(0);
+                expect(device.logged()).toEqual([]);
+            }
+        });
+
+        it.each([false, true])('reads everything at most once after old deleted tasks were removed here (read check %s)', async (enableReadCheckSkip) => {
+            const deletedAt = '2026-07-07T00:00:00.000Z';
+            const device = openICloud([stamped('a', 5), stamped('b', 7, { deletedAt, purgedAt: deletedAt })], { policy: { enableReadCheckSkip } });
+            await device.settle();
+            device.replaceDatabase({ ...device.harness.persisted, tasks: device.harness.persisted.tasks.filter((task) => task.id === 'a') });
+            device.harness.remote!.tasks = device.harness.remote!.tasks.filter((task) => task.id === 'a');
+
+            for (let sync = 0; sync < 4; sync += 1) expect((await device.run()).success).toBe(true);
+
+            expect(device.harness.infos.some((info) => info.message === 'Sync read check found no changes')).toBe(enableReadCheckSkip);
+            expect(device.cloud.fullReads).toBe(1);
+            expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[1, 5], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
+        });
+
+        it('does not repeat the full read when the device cannot keep a row that iCloud has', async () => {
+            const persistLocal = vi.fn(async (data: AppData): Promise<void> => {
+                const kept = { ...data, tasks: data.tasks.filter((task) => task.id !== 'rejected') };
+                device.harness.persisted = cloneAppData(kept);
+                device.harness.inMemory = cloneAppData(kept);
+            });
+            const device = openICloud([stamped('a', 5)], { storage: { persistLocal } });
+            await device.settle();
+            device.harness.remote!.tasks.push(stamped('rejected', 9));
+            device.cloud.serial += 1;
+            for (let sync = 0; sync < 3; sync += 1) await device.run();
+            const fullReads = device.cloud.fullReads;
+            expect(fullReads).toBeLessThanOrEqual(2);
+
+            for (let rev = 6; rev < 9; rev += 1) {
+                device.harness.persisted.tasks[0].rev = rev;
+                device.harness.inMemory = cloneAppData(device.harness.persisted);
+                device.harness.lastDataChangeAt += 1;
+                expect((await device.run()).success).toBe(true);
+            }
+
+            expect(device.cloud.fullReads).toBe(fullReads);
+        });
+
+        it('keeps the read position and the remembered size during an activation check', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            const { position, size } = device.cloud;
+            device.replaceDatabase(createData());
+
+            await device.run({ activationProbe: true, manual: true });
+
+            expect(device.cloud).toMatchObject({ position, size });
+            expect(device.logged()).toEqual([]);
+        });
+    });
+
     it('keeps a Board order read from CloudKit on a device whose copy of the same revision lacks it', async () => {
         const stamped = { ...createTask('t-board-down', 'Board down'), rev: 3, revBy: 'device-a' } as Task;
         const { harness, run } = createHarness({
