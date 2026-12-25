@@ -169,7 +169,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Reach: Focus › Pomodoro card at the top of the list, when core shows it.
 - Selectors: `pomodoro-card`, `pomodoro-clock`, `pomodoro-primary`, `pomodoro-picker`, `pomodoro-task`, `pomodoro-done`, `pomodoro-fold`, `pomodoro-event`, `pomodoro-link`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Pomodoro.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/PomodoroAlarms.kt`
-- Checks: `apps/android-native/scripts/check-notifications-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroClockTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroAlarmBookTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroPlanGateTest.kt`
+- Checks: `apps/android-native/scripts/check-notifications-device.mjs`, `apps/android-native/scripts/check-pomodoro-sync-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroClockTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroAlarmBookTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/PomodoroPlanGateTest.kt`
 - Notes: The end alarm is armed even if the app is closed. A tap on the alert opens the app and removes the alert.
 
 ## Task editor

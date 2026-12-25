@@ -78,6 +78,55 @@ describe('production native Pomodoro storage bridge', () => {
             observedAtMs: AT, localDayKey: '2026-11-16', durations: { focusMinutes: 25, breakMinutes: 5 } })));
         expect(prepared).toMatchObject({ ok: true, value: { kind: 'prepared' } });
     });
+    const syncStatusOnlyInMemory = async () => {
+        await useTaskStore.getState().fetchData({ throwOnError: true }); await flushPendingSave();
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, lastSyncAt: new Date(AT).toISOString(), lastSyncStatus: 'success',
+            lastSyncHistory: [{ at: new Date(AT).toISOString(), status: 'success', conflicts: 0, conflictIds: [], maxClockSkewMs: 0, timestampAdjustments: 0 }] } }));
+    };
+
+    it('starts a timer and books its time on the task after a sync recorded its status outside the library', async () => {
+        setSystemTime(new Date(AT)); const env = await fixture(); await syncStatusOnlyInMemory();
+        const auto = { autoStartFocus: false, autoStartBreaks: false };
+        const run = async (at: number, action: object, requestId: string) => {
+            setSystemTime(new Date(at));
+            const prepared = await env.poll(env.host.pomodoroTransitionPrepare(JSON.stringify({ requestId, observedAtMs: at, localDayKey: '2026-11-16', ...action })));
+            expect(prepared).toMatchObject({ ok: true, value: { kind: 'prepared' } });
+            expect(await env.poll(env.host.pomodoroTransitionCommit(prepared.value.planJSON, false)))
+                .toMatchObject({ ok: true, value: { projectionReloaded: true } });
+        };
+        await run(AT, { action: 'initialize', durations: { focusMinutes: 25, breakMinutes: 5 } }, NEXT);
+        await run(AT, { action: 'selectTask', taskId: 'a', autoStart: auto }, '44444444-4444-4444-8444-444444444444');
+        await run(AT, { action: 'toggle', autoStart: auto }, '55555555-5555-4555-8555-555555555555');
+        await run(AT + 25 * 60_000, { action: 'reconcile', autoStart: auto }, '66666666-6666-4666-8666-666666666666');
+        expect(useTaskStore.getState()._tasksById.get('a')?.timeSpentMinutes).toBe(29);
+        expect(useTaskStore.getState().settings.lastSyncStatus).toBe('success');
+    });
+
+    it('reads the AI settings after a sync, and refuses them when another saved setting differs', async () => {
+        setSystemTime(new Date(AT)); const env = await fixture(); await syncStatusOnlyInMemory();
+        expect(await env.poll(env.host.iosAISettingsProjection('{}', () => ''))).toMatchObject({ ok: true });
+        expect(await env.poll(env.host.iosAIProviderDeviceState('{}', () => '', () => '{}')))
+            .not.toMatchObject({ error: expect.stringContaining('AI saved settings changed') });
+        useTaskStore.setState((state) => ({ settings: { ...state.settings, theme: 'dark' } }));
+        for (const ticket of [env.host.iosAISettingsProjection('{}', () => ''), env.host.iosAIProviderDeviceState('{}', () => '', () => '{}')])
+            expect(await env.poll(ticket)).toMatchObject({ ok: false, error: expect.stringContaining('AI saved settings changed') });
+    });
+
+    for (const [name, provider] of [['iosAIReasoningEffortOptions', 'openai'], ['iosAIRequestTimeoutOptions', 'openai'],
+        ['iosAIGeminiThinkingBudgetOptions', 'gemini'], ['iosAITextConfigurationOptions', 'openai'], ['iosVoiceSettingsOptions', 'openai']] as const) {
+        for (const [when, change, code] of [['before a sync', null, null], ['after a sync', { lastSyncStatus: 'success', lastSyncAt: new Date(AT).toISOString() }, null],
+            ['after an unsaved setting', { theme: 'dark' }, 'STALE_REVISION']] as const) {
+            it(`${name} ${code ? 'refuses' : 'answers'} ${when}`, async () => {
+                setSystemTime(new Date(AT)); const env = await fixture();
+                await env.adapter.saveData({ ...await env.adapter.getData(), settings: { deviceId: 'device', ai: { provider } } });
+                await useTaskStore.getState().fetchData({ recoveryLoad: true, throwOnError: true }); await flushPendingSave();
+                if (change) useTaskStore.setState((state) => ({ settings: { ...state.settings, ...change } }));
+                expect(await env.poll(env.host[name]('{}', () => '')))
+                    .toMatchObject(code ? { ok: false, error: expect.stringContaining(code) } : { ok: true });
+            });
+        }
+    }
+
     it('retries UUID migration and preserves work through generic and prepared completion Undo', async () => {
         setSystemTime(new Date(AT)); const env = await fixture();
         expect(typeof env.adapter.saveDataIfUnchanged).toBe('function');

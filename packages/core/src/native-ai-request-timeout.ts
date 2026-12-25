@@ -2,6 +2,7 @@ import type { NativeHostResult } from './native-host-contract';
 import { detach, exact, record } from './native-host-contract-project-shared';
 import { isNativeJsonWithinBytes } from './native-host-contract-task-view';
 import { taskEditValuesEqual } from './json-value-equality';
+import { savedSettingsMatch } from './store-helpers';
 import { createNativeRequestReceipts, NativeReceiptSqliteAdapter } from './native-request-receipts';
 import { getPersistenceStatus, getStorageAdapter, useTaskStore } from './store';
 import { resolveAIRequestTimeoutSeconds } from './ai-config';
@@ -53,7 +54,7 @@ export function createNativeAIRequestTimeoutMethods(deps: { readiness: () => Nat
             const baseline = await adapter.readRowBaseline(); ready();
             if (!baseline) throw new Error('STALE_REVISION');
             if (!nativeAIRequestTimeoutWitness(baseline.settings)) return fail('INVALID_INPUT', 'Saved AI timeout controls are malformed');
-            if (!taskEditValuesEqual(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
+            if (!savedSettingsMatch(baseline.settings, state.settings)) throw new Error('STALE_REVISION');
             frozen = JSON.parse(JSON.stringify(references));
             fullReadStarted = true;
             const snapshot = await adapter.getData({ rawTasks: true }); ready();

@@ -4028,12 +4028,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private var focusEdits: [CoreObject] = []
     @ObservationIgnored private var focusEditSequence = 0
     private var focusRefusedLocationID: Int?
+    @ObservationIgnored private var capturePreviewDelay: UInt64 = 120_000_000
     #if DEBUG && targetEnvironment(simulator)
 
     private var notificationContextTestReadFailures = 0
     private var taskRecoveryResolverTestFailure = false
     private var textInputTestBusyHoldOnce = false
-    @ObservationIgnored private var capturePreviewTestHold = false
     private var startupInventoryReadTestFailureOnce = false
     private var calendarEventTaskPredispatchTestHoldOnce = false
     private(set) var calendarEventTaskDispatchTestState = ""
@@ -8817,7 +8817,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                     backupExportTestHoldOnce = arguments.contains("--native-backup-export-hold-once")
                     taskRecoveryResolverTestFailure = arguments.contains("--native-task116-resolver-failure-once")
                     textInputTestBusyHoldOnce = arguments.contains("--native-text-input-busy-hold-once")
-                    capturePreviewTestHold = arguments.contains("--native-capture-preview-hold")
+                    if arguments.contains("--native-capture-preview-hold") { capturePreviewDelay = 5_000_000_000 }
                     heldTapTestSession = arguments.contains("--native-held-tap-busy-hold-once")
                     heldTapTestBusyHoldOnce = heldTapTestSession || arguments.contains("--native-held-tap-visible-busy-once")
                     refreshTestBusyHold = arguments.contains("--native-refresh-busy-hold")
@@ -47277,7 +47277,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard !busy, !retryNeeded, capturePresented, !captureLinesConfirmationPresented else { return }
         previewTask = Task {
             do {
-                try await Task.sleep(nanoseconds: capturePreviewTestHold ? 5_000_000_000 : 120_000_000)
+                try await Task.sleep(nanoseconds: capturePreviewDelay)
                 await drainCaptureCopilot()
                 guard !Task.isCancelled, generation == previewGeneration else { return }
                 let value = try await readCapture(text: text, note: note, options: options, picker: picker)

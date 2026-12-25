@@ -36,7 +36,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 ## Focus
 
 - Reach: Sidebar › Focus. On ordinary launch the app restores a recent visible view or defaults to Focus. If the startup choice is hidden, it opens Inbox. Sections: Today's Focus, Today (schedule), Review Due, Next Actions, Upcoming, then Projects to review. Select › choose tasks › Bulk organize opens the shared organizer.
-- Shortcuts: `gf` (Vim, Standard), `Alt+A` (Emacs). Standard style: `S` adds the selected task to Today's Focus.
+- Shortcuts: `gf` (Vim, Standard), `Alt+A` (Emacs). `S` adds the selected task to Today's Focus or takes it out, in every keybinding style.
 - Selectors: `todays-focus-section`, `focus-hidden-by-area`
 - Code: `apps/desktop/src/components/views/AgendaView.tsx`, `apps/desktop/src/components/views/agenda/AgendaHeader.tsx`, `apps/desktop/src/components/views/agenda/AgendaSections.tsx`, `apps/desktop/src/components/views/agenda/AgendaFiltersPanel.tsx`, `apps/desktop/src/components/views/list/SortableStoreTaskRow.tsx`, `apps/desktop/src/components/FocusStarIcon.tsx`
 - Checks: `e2e/app.spec.ts`, `e2e/compact-filters.spec.ts`, `e2e/focus-area-selection.spec.ts`, `e2e/focus-section-order.spec.ts`, `e2e/focus-bulk-selection.spec.ts`, `e2e/saved-focus-filter-toggle.spec.ts`, `e2e/desktop-direct-controls.spec.ts`, `apps/desktop/src/components/views/AgendaView.test.tsx`, `apps/desktop/src/components/views/AgendaView.selection.test.tsx`, `apps/desktop/src/components/views/agenda/AgendaHeader.test.tsx`, `apps/desktop/src/components/FocusStarIcon.test.tsx`

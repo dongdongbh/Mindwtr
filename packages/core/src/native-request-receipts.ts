@@ -11,7 +11,7 @@ import { taskEditValuesEqual } from './json-value-equality';
 import { strToU8 } from 'fflate';
 import { logInfo } from './logger';
 import { TASK_SQLITE_COLUMNS } from './task-sync-schema';
-import { stripSensitiveSettings } from './store-helpers';
+import { savedSettingsMatch, stripSensitiveSettings } from './store-helpers';
 import { runStoreCommand } from './store-write-gate';
 import { decodeNativePomodoroSession, nativePomodoroOwedCreditCount, nativePomodoroPendingCredits, nativePomodoroReceiptPayload, NATIVE_POMODORO_SCHEMA4_TASK_COLUMNS, parseNativeWatchPomodoroSource, validatePreparedNativePomodoroTransition,
     type NativePomodoroSessionRead, type NativePomodoroResult, type PreparedNativePomodoroTransition } from './native-pomodoro-session';
@@ -486,8 +486,9 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
             || getPersistenceStatus().generation !== reload.generation || useTaskStore.getState().editLockCount > 0
             || useTaskStore.getState().fetchData !== reload.fetch) return;
         const state = useTaskStore.getState();
-        if (!taskEditValuesEqual([state._allTasks, state._allProjects, state._allSections, state._allAreas, state._allPeople, state.settings],
-            [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? [], stripSensitiveSettings(data.settings)])) return;
+        if (!savedSettingsMatch(stripSensitiveSettings(data.settings), state.settings)
+            || !taskEditValuesEqual([state._allTasks, state._allProjects, state._allSections, state._allAreas, state._allPeople],
+                [data.tasks, data.projects, data.sections ?? [], data.areas ?? [], data.people ?? []])) return;
         const references = storeData();
         reload.acknowledged = { references, frozen: JSON.parse(JSON.stringify(references)) as unknown, changedAt: state.lastDataChangeAt };
     }
