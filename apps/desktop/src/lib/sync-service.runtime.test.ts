@@ -3,7 +3,7 @@ import {
     clearAttachmentPresenceStamp,
     markAttachmentPresenceReconciled,
 } from './attachment-presence-scope';
-import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, performSyncCycle, setLogger, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
+import { computeStableValueFingerprint, computeSyncPayloadFingerprint, consoleLogger, getInMemoryAppDataSnapshot, performSyncCycle, setLogger, useTaskStore, type AppData, type Attachment, type LogPayload } from '@mindwtr/core';
 import { setNativeInvokeTransport } from './tauri-invoke';
 import { rememberWebdavCapabilityProof } from './webdav-capability-proof';
 
@@ -2292,6 +2292,170 @@ describe('desktop sync-service runtime', () => {
             globalThis.fetch = originalFetch;
             vi.restoreAllMocks();
         }
+    });
+
+    describe('a sync file that another device changes while an edit here waits', () => {
+        const row = (id: string) => ({ ...structuredClone(localData.tasks[0]), id, title: id, attachments: undefined });
+        const library = (ids: string[]): AppData => ({ tasks: ids.map(row), projects: [], sections: [], areas: [], people: [], settings: {} });
+        const ids = (data: AppData) => data.tasks.map((task) => task.id).sort();
+
+        const openFolder = async (here: string[]) => {
+            const { SyncService, __syncServiceTestUtils } = await syncServiceModulePromise;
+            performSyncCycleMock.mockImplementation(performSyncCycle as never);
+            const state = { local: library(here), file: library(['a', 'b']), version: 1, folderMissing: false, path: '/sync/data.json', reads: 0 };
+            const showLocal = async () => useTaskStore.setState((current) => ({
+                _allTasks: structuredClone(state.local.tasks),
+                settings: { ...current.settings, ...structuredClone(state.local.settings) },
+            }));
+            useTaskStore.setState({ _allTasks: structuredClone(state.local.tasks), lastDataChangeAt: 0, settings: {}, fetchData: showLocal });
+            __syncServiceTestUtils.setDependenciesForTests({
+                getStoreState: () => useTaskStore.getState(),
+                getInMemoryAppDataSnapshot,
+                applySyncedDataToStore: () => { void showLocal(); },
+            });
+            invokeMock.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
+                if (command === 'get_sync_backend') return 'file';
+                if (command === 'get_sync_path') return state.path;
+                if (command === 'set_sync_path') {
+                    state.path = args!.syncPath as string;
+                    return { success: true, path: state.path };
+                }
+                if (command === 'recover_dropbox_credentials_before_sync_configuration') return true;
+                if (command === 'set_sync_backend' || command === 'create_data_snapshot') return undefined;
+                if (command === 'is_database_damaged') return false;
+                if (command === 'get_data') return structuredClone(state.local);
+                if (command === 'save_data') {
+                    state.local = structuredClone(args!.data as AppData);
+                    return undefined;
+                }
+                if (command === 'read_sync_file') return structuredClone(state.file);
+                if (command === 'read_sync_file_versioned') {
+                    state.reads += 1;
+                    if (state.folderMissing) throw new Error('Sync folder is not available');
+                    return { data: structuredClone(state.file), fingerprint: `v${state.version}`, source: 'primary', needsRepair: false };
+                }
+                if (command === 'write_sync_file') {
+                    state.file = structuredClone(args!.data as AppData);
+                    state.version += 1;
+                    return true;
+                }
+                throw new Error(`Unexpected command: ${command}`);
+            });
+            const internals = SyncService as unknown as {
+                handleFileChange: (paths: string[]) => Promise<void>;
+                ignoreFileEventsUntil: number;
+                pendingExternalSyncChange: unknown;
+            };
+            return {
+                SyncService,
+                state,
+                asksUser: () => internals.pendingExternalSyncChange !== null,
+                addHere: (id: string) => {
+                    state.local.tasks.push(row(id));
+                    void showLocal();
+                    useTaskStore.setState({ lastDataChangeAt: useTaskStore.getState().lastDataChangeAt + 1 });
+                },
+                addElsewhere: async (id: string) => {
+                    state.file.tasks.push(row(id));
+                    state.version += 1;
+                    internals.ignoreFileEventsUntil = 0;
+                    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+                    await internals.handleFileChange(['/sync/data.json']);
+                    vi.advanceTimersByTime(750);
+                    vi.useRealTimers();
+                },
+            };
+        };
+
+        const initialStore = useTaskStore.getState();
+        afterEach(() => {
+            vi.useRealTimers();
+            useTaskStore.setState(initialStore, true);
+        });
+
+        it.each([
+            ['a fresh database', []],
+            ['a healthy database', ['a', 'b']],
+        ])('merges without a question on %s when the first sync failed', async (_label, here) => {
+            const { SyncService, state, asksUser, addHere, addElsewhere } = await openFolder(here);
+            state.folderMissing = true;
+            expect((await SyncService.performSync()).success).toBe(false);
+            expect(useTaskStore.getState().settings.lastSyncAt).toBeTruthy();
+            state.folderMissing = false;
+            addHere('new');
+
+            await addElsewhere('peer');
+
+            expect(asksUser()).toBe(false);
+            await vi.waitFor(() => expect(ids(state.file)).toEqual(['a', 'b', 'new', 'peer']));
+            expect(ids(state.local)).toEqual(['a', 'b', 'new', 'peer']);
+        });
+
+        it.each([false, true])('asks the user after a sync that worked (a later sync failed: %s)', async (laterSyncFails) => {
+            const { SyncService, state, asksUser, addHere, addElsewhere } = await openFolder(['a', 'b']);
+            expect((await SyncService.performSync()).success).toBe(true);
+            addHere('new');
+            if (laterSyncFails) {
+                state.folderMissing = true;
+                expect((await SyncService.performSync()).success).toBe(false);
+            }
+
+            await addElsewhere('peer');
+
+            expect(asksUser()).toBe(true);
+            expect(ids(state.file)).toEqual(['a', 'b', 'peer']);
+            expect(ids(state.local)).toEqual(['a', 'b', 'new']);
+        });
+
+        it('asks the user again after Use external worked', async () => {
+            const { SyncService, state, asksUser, addHere, addElsewhere } = await openFolder(['a', 'b']);
+            expect((await SyncService.resolveExternalSyncChange('use-external')).success).toBe(true);
+            expect(ids(state.local)).toEqual(['a', 'b']);
+            addHere('new');
+
+            await addElsewhere('peer');
+
+            expect(asksUser()).toBe(true);
+        });
+
+        it('keeps the edit and tries once per change while every sync fails', async () => {
+            const { SyncService, state, asksUser, addHere, addElsewhere } = await openFolder([]);
+            state.folderMissing = true;
+            await SyncService.performSync();
+            addHere('new');
+            state.reads = 0;
+
+            for (const [index, id] of ['peer-1', 'peer-2', 'peer-3'].entries()) {
+                await addElsewhere(id);
+                await vi.waitFor(() => expect(state.reads).toBe(index + 1));
+            }
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            expect(state.reads).toBe(3);
+            expect(asksUser()).toBe(false);
+            expect(ids(state.local)).toEqual(['new']);
+            expect(ids(state.file)).toEqual(['a', 'b', 'peer-1', 'peer-2', 'peer-3']);
+            expect(SyncService.hasPendingLocalChangesForAutoSync()).toBe(true);
+        });
+
+        it.each([
+            ['folder', (service: typeof import('./sync-service').SyncService) => service.setSyncPath('/other/data.json')],
+            ['sync method', (service: typeof import('./sync-service').SyncService) => service.setSyncBackend('file')],
+        ] as const)('does not ask after a new %s is chosen, until a sync there worked', async (_label, change) => {
+            const { SyncService, asksUser, addHere, addElsewhere, state } = await openFolder(['a', 'b']);
+            expect((await SyncService.performSync()).success).toBe(true);
+            await change(SyncService);
+            addHere('new');
+
+            await addElsewhere('peer');
+
+            expect(asksUser()).toBe(false);
+            await vi.waitFor(() => expect(ids(state.file)).toEqual(['a', 'b', 'new', 'peer']));
+            await vi.waitFor(() => expect(SyncService.getSyncStatus().inFlight).toBe(false));
+            addHere('second');
+            await addElsewhere('peer-2');
+            expect(asksUser()).toBe(true);
+        });
     });
 
     describe('Clean up attachments now, before this device has read the other devices', () => {

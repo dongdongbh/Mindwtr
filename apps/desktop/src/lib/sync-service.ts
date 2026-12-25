@@ -909,9 +909,10 @@ const getSyncConfigDeps = () => ({
 });
 
 
-const writeSyncBackendDirect = (backend: SyncBackend): Promise<void> => (
-    writeSyncBackend(backend, getSyncConfigDeps())
-);
+const writeSyncBackendDirect = (backend: SyncBackend): Promise<void> => {
+    SyncService.noteSyncLocationChange();
+    return writeSyncBackend(backend, getSyncConfigDeps());
+};
 const readCloudProviderDirect = (): Promise<CloudProvider> => (
     readCloudProvider(getSyncConfigDeps())
 );
@@ -1167,6 +1168,7 @@ export class SyncService {
     private static lastWrittenHash: string | null = null;
     private static lastObservedHash: string | null = null;
     private static lastSuccessfulSyncLocalChangeAt = 0;
+    private static hasSyncedSinceStart = false;
     private static ignoreFileEventsUntil = 0;
     private static fileWriteIgnoreActive = false;
     private static externalSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1280,6 +1282,10 @@ export class SyncService {
         }
     }
 
+
+    static noteSyncLocationChange(): void {
+        SyncService.hasSyncedSinceStart = false;
+    }
 
     static async noteSyncBackendPersisted(backend: SyncBackend): Promise<void> {
         if (SyncService.lastConfigurationSnapshot) {
@@ -1438,6 +1444,7 @@ export class SyncService {
         SyncService.lastWrittenHash = null;
         SyncService.lastObservedHash = null;
         SyncService.lastSuccessfulSyncLocalChangeAt = 0;
+        SyncService.hasSyncedSinceStart = false;
         SyncService.ignoreFileEventsUntil = 0;
         SyncService.fileWriteIgnoreActive = false;
         SyncService.externalSyncTimer = null;
@@ -2145,7 +2152,10 @@ export class SyncService {
                     readConfiguration: (requirements) => SyncService.readPersistedSyncConfiguration(requirements),
                     writeBackend: writeSyncBackendDirect,
                     writeSyncPath: (path) => SyncService.setSyncPath(path),
-                    clearSyncPath: () => clearSyncPath(getSyncConfigDeps()),
+                    clearSyncPath: () => {
+                        SyncService.noteSyncLocationChange();
+                        return clearSyncPath(getSyncConfigDeps());
+                    },
                     writeWebDav: (webdav) => SyncService.setWebDavConfig({
                         ...webdav,
                         replacePassword: true,
@@ -2420,6 +2430,7 @@ export class SyncService {
 
 
     static async setSyncPath(path: string): Promise<{ success: boolean; path: string; error?: string }> {
+        SyncService.noteSyncLocationChange();
         return writeSyncPath(path, getSyncConfigDeps());
     }
 
@@ -2460,6 +2471,7 @@ export class SyncService {
                 ...(lastSyncHistory ? { lastSyncHistory } : {}),
             });
             SyncService.lastSuccessfulSyncLocalChangeAt = syncedChangeAt;
+            SyncService.hasSyncedSinceStart = true;
             if (getStoreState().lastDataChangeAt !== syncedChangeAt) {
                 void syncServiceDependencies.logInfo('Sync kept an edit made while the sync status was saved pending', {
                     scope: 'sync',
@@ -3081,6 +3093,7 @@ export class SyncService {
     }
 
     private static hasPendingLocalChangesForExternalSync(): boolean {
+        if (!SyncService.hasSyncedSinceStart) return false;
         const state = getStoreState();
         if (!state.settings?.lastSyncAt) return false;
         if (state.lastDataChangeAt <= 0) return false;
@@ -3739,6 +3752,7 @@ export class SyncService {
                             syncServiceDependencies.applySyncedDataToStore(mergedData);
                         }
                         SyncService.lastSuccessfulSyncLocalChangeAt = info.getLocalSnapshotChangeAt();
+                        if (!context.usesConfigOverride) SyncService.hasSyncedSinceStart = true;
                         SyncService.setPendingExternalSyncChange(null);
                         getStoreState().setError(null);
                         SyncService.clearCoveredQueuedSyncRun(info.getLocalSnapshotChangeAt(), options);
@@ -3746,6 +3760,7 @@ export class SyncService {
                     onUnchangedSkip: (localSnapshotChangeAt) => {
                         commitCloudKitReadPosition();
                         SyncService.lastSuccessfulSyncLocalChangeAt = localSnapshotChangeAt;
+                        if (!context.usesConfigOverride) SyncService.hasSyncedSinceStart = true;
                         if (getStoreState().lastDataChangeAt !== localSnapshotChangeAt) {
                             void syncServiceDependencies.logInfo('Sync kept an edit made during an unchanged sync pending', {
                                 scope: 'sync',
