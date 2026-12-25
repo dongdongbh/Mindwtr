@@ -8901,7 +8901,8 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                         alarmLeaveTestLateChange = arguments.contains("--native-alarm-change-after-leave-check")
                         try await host!.configureIsolatedPomodoroAlarmFixture(
                             holdFirstAdd: arguments.contains("--native-pomodoro-alarm-hold-first-add"),
-                            refuseFirstAdd: arguments.contains("--native-pomodoro-alarm-refuse-first-add"),
+                            refusedAdds: arguments.contains("--native-pomodoro-alarm-refuse-every-add") ? .max
+                                : arguments.contains("--native-pomodoro-alarm-refuse-first-add") ? 1 : 0,
                             denied: arguments.contains("--native-pomodoro-alarm-denied"),
                             seedOwned: arguments.contains("--native-pomodoro-alarm-seed-owned"))
                         pomodoroAlarmTestHost = host
@@ -11267,7 +11268,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             debounceReminderLifecycle()
         case .admissionReady(let revision):
             reminderRevision = max(reminderRevision, revision)
-            reminderWakeTicket &+= 1
+            wakeKeepingAlarmTries { reminderWakeTicket &+= 1 }
             wakePomodoroAlarmAfterQuietWork()
             admitPomodoroRuntime()
             admitReminderLifecycle()
@@ -11327,11 +11328,17 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         }
     }
 
+    private func wakeKeepingAlarmTries(_ wake: () -> Void) {
+        let before = alarmWakeTickets
+        wake()
+        alarmRetry.carry(from: before, to: alarmWakeTickets)
+    }
+
     private func settleAlarmRetry(_ owner: ReminderLifecycleOwner) {
-        alarmRetryTask?.cancel(); alarmRetryTask = nil
         let wake = alarmWakeTickets, owed = alarmLeaveCheck
         guard reminderLifecycleCurrent(owner), wake == [reminderAttemptedTicket, pomodoroAlarmAttemptedTicket] else { return }
-        let step = alarmRetry.settle(wake: wake, owed: owed)
+        if !owed.owed || !alarmRetry.belongs(to: wake) { alarmRetryTask?.cancel(); alarmRetryTask = nil }
+        let step = alarmRetry.settle(wake: wake, owed: owed, waiting: alarmRetryTask != nil)
         if let confirmed = step.confirmed {
             Task {
                 _ = try? await owner.host.call("logLine", argumentsJSON: json(["Native iOS refused alarms confirmed by a later try",
@@ -11341,10 +11348,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         guard let delayMs = step.delayMs else { return }
         alarmRetryTask = Task { [weak self] in
             do { try await Task.sleep(nanoseconds: delayMs * 1_000_000) } catch { return }
-            guard let self, self.alarmWakeTickets == wake, self.reminderLifecycleCurrent(owner) else { return }
+            guard let self, !Task.isCancelled else { return }
             self.alarmRetryTask = nil
-            if owed.reminders { self.reminderAttemptedTicket &-= 1 }
-            if owed.pomodoro { self.pomodoroAlarmAttemptedTicket &-= 1 }
+            guard self.alarmRetry.belongs(to: self.alarmWakeTickets), self.reminderLifecycleCurrent(owner) else { return }
+            let owed = self.alarmLeaveCheck
+            if owed.reminders { self.reminderAttemptedTicket = self.reminderConfirmedTicket }
+            if owed.pomodoro { self.pomodoroAlarmAttemptedTicket = self.pomodoroAlarmConfirmedTicket }
             self.admitReminderLifecycle()
         }
     }
@@ -50452,7 +50461,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                             timerRunning: running, timer: PomodoroAlarmWake.timer(pomodoroPanel),
                                             confirmedTimer: pomodoroAlarmConfirmedTimer,
                                             lastWakeConfirmed: pomodoroAlarmWakeTicket == pomodoroAlarmConfirmedTicket) {
-            pomodoroAlarmWakeTicket &+= 1
+            wakeKeepingAlarmTries { pomodoroAlarmWakeTicket &+= 1 }
             return
         }
         guard !(running ? pomodoroAlarmRunningSkipLogged : pomodoroAlarmQuietSkipLogged), let observed = host else { return }

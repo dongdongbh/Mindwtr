@@ -226,12 +226,16 @@ private actor ForegroundReminderPort: NativeReminderPort {
     private var pendingValues: [NativeReminderObservation] = []
     private var entered: XCTestExpectation?
     private var held: CheckedContinuation<Void, Never>?
+    private var refusesAdds = false
+    private(set) var refusals = 0
+    func refuseAdds() { refusesAdds = true }
     func holdAdd(_ expectation: XCTestExpectation) { entered = expectation }
     func releaseAdd() { held?.resume(); held = nil }
     func permission() async throws -> NativeNotificationPermission { .observed(status: .authorized, alertEnabled: true) }
     func pending(namespace: String) async throws -> [NativeReminderObservation] { pendingValues }
     func delivered(namespace: String) async throws -> [NativeReminderObservation] { [] }
     func add(_ alarm: NativeReminderEffects.Alarm, namespace: String) async throws {
+        if refusesAdds { refusals += 1; throw NativeReminderEffects.unavailable }
         guard let value = try NativeJSON.jsonObject(with: Data(alarm.json.utf8)) as? [String: Any] else { throw NativeReminderEffects.unavailable }
         let request = try NativeReminderRequest.make(alarm: value, namespace: namespace)
         pendingValues.removeAll { $0.identifier == request.identifier }
@@ -1437,6 +1441,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         do { XCTFail("The sync must end as try later, not with \(try await sync.operation.value)") }
         catch let refusal as CoreHostRejection { XCTAssertEqual(refusal.message, "NOT_READY: Sync is busy (\(reason))") }
         XCTAssertEqual(try manifestObject()["@mindwtr_local_sync_status_v1"] as? String, sync.statusBefore)
+        do { _ = try await command(sync.host, "syncPull"); XCTFail("No sync runs while the alarm save waits, so a later try has none to stop") } catch {}
         do { _ = try await check(sync.host); XCTFail("The first retry only settles the save") } catch {}
         _ = try await check(sync.host)
         var badge = "hidden"
@@ -1447,6 +1452,19 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         XCTAssertTrue(["healthy", "syncing"].contains(badge), "The badge must not ask for attention, but says \(badge)")
         let pulled = try await command(sync.host, "syncPull")
         XCTAssertEqual(pulled["success"] as? Bool, true)
+        await sync.host.close()
+    }
+
+    func testARefusedReminderAlarmAndItsThreeLaterTriesDoNotStopARunningSync() async throws {
+        let sync = try await alarmsDuringASync()
+        await sync.reminders.refuseAdds()
+        for _ in 0..<4 { do { _ = try await sync.host.reconcileReminders(); XCTFail("The alarm is refused") } catch {} }
+        let refusals = await sync.reminders.refusals
+        XCTAssertEqual(refusals, 4)
+        XCTAssertFalse(sync.finished.isSet)
+        sync.gate.release.signal()
+        let reply = try object(await sync.operation.value)
+        XCTAssertEqual((reply["value"] as? [String: Any])?["success"] as? Bool, true)
         await sync.host.close()
     }
 

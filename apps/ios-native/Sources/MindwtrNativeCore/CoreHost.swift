@@ -3589,10 +3589,10 @@ public final class CoreHost: @unchecked Sendable {
     #endif
 
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, refuseFirstAdd: Bool = false, denied: Bool = false, seedOwned: Bool = false) async throws {
+    public func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool = false, refusedAdds: Int = 0, denied: Bool = false, seedOwned: Bool = false) async throws {
         try beginOuterAdmission()
         defer { finishOuterAdmission() }
-        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, refuseFirstAdd: refuseFirstAdd, denied: denied, seedOwned: seedOwned) }
+        return try await perform { try $0.configureIsolatedPomodoroAlarmFixture(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned) }
     }
     public func readIsolatedPomodoroAlarmFixture() async throws -> String {
         try beginOuterAdmission()
@@ -7073,7 +7073,7 @@ private final class Engine: @unchecked Sendable {
               Self.ownedEqual(try calendarPushLibraryID(), turn.libraryID) else { throw NativePomodoroAlarmEffects.unavailable }
     }
     #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
-    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, refuseFirstAdd: Bool, denied: Bool, seedOwned: Bool) throws {
+    func configureIsolatedPomodoroAlarmFixture(holdFirstAdd: Bool, refusedAdds: Int, denied: Bool, seedOwned: Bool) throws {
         let directory = databaseURL.deletingLastPathComponent(), identifier = directory.lastPathComponent
         guard !started, !closed, !invoking, pending == nil, let faults, faults.pomodoroAlarmPort == nil,
               databaseURL.lastPathComponent == "mindwtr.sqlite", directory.deletingLastPathComponent().lastPathComponent == "NativeUITests",
@@ -7083,7 +7083,7 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else {
             throw HostFailure("Isolated Pomodoro alarm fixture is unavailable")
         }
-        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, refuseFirstAdd: refuseFirstAdd, denied: denied, seedOwned: seedOwned)
+        faults.pomodoroAlarmPort = NativeSimulatorPomodoroAlarmPort(holdFirstAdd: holdFirstAdd, refusedAdds: refusedAdds, denied: denied, seedOwned: seedOwned)
     }
     func isolatedPomodoroAlarmFixture() throws -> NativeSimulatorPomodoroAlarmPort {
         guard let fixture = faults?.pomodoroAlarmPort as? NativeSimulatorPomodoroAlarmPort else {
