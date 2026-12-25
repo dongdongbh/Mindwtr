@@ -198,9 +198,10 @@ const holdAndDrag = async (x, y, toY) => {
     await sleep(1200);
 };
 
+const visibleArea = (nodes) => mainList(nodes) ?? tagged(nodes, 'board');
 const inside = (nodes, tag, title) => {
     const node = labelled(nodes, tag, title);
-    const list = mainList(nodes);
+    const list = visibleArea(nodes);
     if (!node || !list) return undefined;
     const [, top, , bottom] = box(list);
     return box(node)[1] >= top && box(node)[3] <= bottom ? node : undefined;
@@ -217,8 +218,8 @@ const revealCard = async (title) => {
     }
     const tapped = new Set();
     for (let step = 0; step < 80 && !inside(nodes, 'board-card', title); step += 1) {
-        const more = nodes.find((node) => node.text === en['common.more'] && !tapped.has(node.bounds) && mainList(nodes)
-            && box(node)[1] >= box(mainList(nodes))[1] && box(node)[3] <= box(mainList(nodes))[3]);
+        const more = nodes.find((node) => node.text === en['common.more'] && !tapped.has(node.bounds) && visibleArea(nodes)
+            && box(node)[1] >= box(visibleArea(nodes))[1] && box(node)[3] <= box(visibleArea(nodes))[3]);
         if (more) {
             tapped.add(more.bounds);
             await tap(more);
@@ -256,7 +257,7 @@ const placeForDrop = async (title, header) => {
     let stuck = false;
 
     for (let attempt = 0; attempt < 9; attempt += 1) {
-        const list = mainList(nodes);
+        const list = visibleArea(nodes);
         const card = labelled(nodes, 'board-card', title);
         const below = nodes.find((node) => tagSuffix(node, 'board-column') && (node['content-desc'] ?? '').startsWith(`${header} · `));
         if (!list || !card) break;
