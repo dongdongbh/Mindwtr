@@ -137,4 +137,6 @@ The script takes about 13 minutes. It does this:
 
 When a journal is refused, accept the old result in the check (`packages/core/src/saved-journal-match.ts`) and add the journal to the fixed set, which runs in the normal tests: `saved-journals-v1.4.0.fixtures.json` and `saved-journals-v1.4.0-rules.fixtures.json`.
 
+A Pomodoro save compares the whole row of the linked task, and only at the save. When a release adds a task column, let `columnsOfSavedTaskRow` in `packages/core/src/native-request-receipts.ts` accept the shorter row of the last release.
+
 The script does not replay the save itself, or a value that no test of the release uses. When a rule for a saved value changes, add a journal with that value to the fixed set.

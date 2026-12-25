@@ -16,6 +16,7 @@ import { runStoreCommand } from './store-write-gate';
 import { decodeNativePomodoroSession, nativePomodoroOwedCreditCount, nativePomodoroPendingCredits, nativePomodoroReceiptPayload, NATIVE_POMODORO_SCHEMA4_TASK_COLUMNS, parseNativeWatchPomodoroSource, validatePreparedNativePomodoroTransition,
     type NativePomodoroSessionRead, type NativePomodoroResult, type PreparedNativePomodoroTransition } from './native-pomodoro-session';
 import { readPomodoroCreditReceipts } from './pomodoro-credit-receipts';
+import { acceptOlderSavedJournal } from './saved-journal-match';
 
 
 export type NativeRequestReceipts = {
@@ -416,6 +417,11 @@ export const resetNativeRequestReceipts = () => {
 type PomodoroProjectionAcknowledgment = { references: ReturnType<typeof storeData>; frozen: unknown; changedAt: number };
 
 
+const V140_TASK_COLUMN_COUNT = 49;
+const columnsOfSavedTaskRow = (row: readonly unknown[] | null) => (
+    row?.length === V140_TASK_COLUMN_COUNT ? TASK_SQLITE_COLUMNS.slice(0, V140_TASK_COLUMN_COUNT) : TASK_SQLITE_COLUMNS
+);
+
 export class NativeReceiptSqliteAdapter extends SqliteAdapter {
     private readonly receiptClient: SqliteClient;
     private readonly carried = new WeakMap<AppData, { ids: string[]; savedAt: string }>();
@@ -639,10 +645,12 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
                             const session = await this.readPomodoroCell();
                             if (session.raw !== plan.sessionBefore) stale('Stale Pomodoro session baseline');
                             for (const { target } of tasks) {
+                                const columns = columnsOfSavedTaskRow(target.row);
                                 const rows = await this.receiptClient.all<Record<string, string | number | null>>(
-                                    `SELECT ${TASK_SQLITE_COLUMNS.join(', ')} FROM tasks WHERE id = ?`, [target.id]);
-                                const raw = rows.length === 0 ? null : TASK_SQLITE_COLUMNS.map((name) => rows[0][name]);
+                                    `SELECT ${columns.join(', ')} FROM tasks WHERE id = ?`, [target.id]);
+                                const raw = rows.length === 0 ? null : columns.map((name) => rows[0][name]);
                                 if (rows.length > 1 || !taskEditValuesEqual(raw, target.row)) stale('Stale Pomodoro task baseline');
+                                if (columns.length < TASK_SQLITE_COLUMNS.length) acceptOlderSavedJournal();
                             }
                             const pendingCredits = nativePomodoroPendingCredits(plan.request);
                             if (pendingCredits.length > 0) {
@@ -673,11 +681,12 @@ export class NativeReceiptSqliteAdapter extends SqliteAdapter {
                             if ((await this.readPomodoroCell()).raw !== plan.sessionAfter) throw new Error('Pomodoro session readback changed');
                             for (const { target, taskPatch } of tasks) {
                                 if (!taskPatch) continue;
+                                const columns = columnsOfSavedTaskRow(target.row);
                                 const rows = await this.receiptClient.all<Record<string, string | number | null>>(
-                                    `SELECT ${TASK_SQLITE_COLUMNS.join(', ')} FROM tasks WHERE id = ?`, [target.id]);
+                                    `SELECT ${columns.join(', ')} FROM tasks WHERE id = ?`, [target.id]);
                                 const expected = [...target.row!];
                                 for (const [name, value] of Object.entries(taskPatch)) expected[TASK_SQLITE_COLUMNS.indexOf(name)] = value;
-                                if (rows.length !== 1 || !taskEditValuesEqual(TASK_SQLITE_COLUMNS.map((name) => rows[0][name]), expected))
+                                if (rows.length !== 1 || !taskEditValuesEqual(columns.map((name) => rows[0][name]), expected))
                                     throw new Error('Pomodoro task readback changed');
                             }
                             await this.receiptClient.run('INSERT INTO native_request_receipts (request_id, method, reply, saved_at) VALUES (?, ?, ?, ?)',
