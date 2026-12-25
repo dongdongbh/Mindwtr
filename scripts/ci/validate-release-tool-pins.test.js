@@ -160,8 +160,8 @@ test("Apple release workflows execute the locked Fastlane bundle", () => {
   const gemfile = read("Gemfile");
   const lockfile = read("Gemfile.lock");
 
-  expect(gemfile).toContain('gem "fastlane", "2.237.0"');
-  expect(lockfile).toContain("fastlane (= 2.237.0)");
+  expect(gemfile).toContain('gem "fastlane", "2.241.2"');
+  expect(lockfile).toContain("fastlane (= 2.241.2)");
   expect(lockfile).toContain("BUNDLED WITH\n  4.0.3");
 
   for (const path of [
