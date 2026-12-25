@@ -3783,6 +3783,10 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(editorUi, /if \(link != null\) saveEditorThenOpening\(link\) else saveAndLeave\(\)/, 'Save in the link prompt saves, then opens the link (#1562)');
     assert.match(model, /fun saveAndLeave\(\) = if \(taskBeside\) leaveTask \{\} else saveEditor\(\)/, 'Save in the leave prompt saves, then closes the task in both layouts');
     assert.match(model, /is UserStep\.Link -> \{\s+this@InboxViewModel\.logLine\("Native Android action ran after save releaseCheck=v1\.4\.1\/android-after-save-action", "action" to "link"\)\s+followTaskTarget\(JSONObject\(step\.target\)\)\s+ran\(\)/, 'the link chosen before a save opens once the save has finished');
+    assert.match(source('EditorMenu.kt'), /EditorMenuAction\.Duplicate -> afterSaving\(editor, DUPLICATE_AFTER_SAVE, null\)/, 'Duplicate saves the open draft first, so the copy has the typed text');
+    for (const [kind, act] of [['COMPLETE', 'shell\\.complete\\(taskId, taskRevision, askNext = true\\)'], ['DUPLICATE', 'shell\\.menu\\.board\\.duplicate\\(taskId\\)']]) {
+        assert.match(source('EditorMenu.kt'), new RegExp(`${kind}_AFTER_SAVE -> \\{\\s*if \\(shell\\.editor\\?\\.id == taskId\\) shell\\.closeEditor\\(\\)\\s*${act}`), `${kind} closes only the task it ran on`);
+    }
     assert.match(source('EditorMenu.kt'), /whenIdle \{ readRevision \{ revision -> whenIdle \{ revision\?\.let\(send\); ran\(\) \} \} \}/, 'the editor action chosen before a save runs once the save has finished');
     assert.match(editorUi, /\.put\("checklist", checklist \?: JSONObject\.NULL\)\s+\.put\("main", main\?\.let \{ JSONArray\(it\.toList\(\)\) \} \?: JSONObject\.NULL\)\.put\("moreOpen", moreOpen\)/, 'the frozen field split and the checklist ride the draft file');
 
@@ -10873,7 +10877,6 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(source('TaskRowView.kt'), /copyTaskReference\(context, task\.id, link = true\)[\s\S]{0,200}copyTaskReference\(context, task\.id, link = false\)/);
     assert.match(menuKt, /runtime\.menuRead\("taskShare", /);
     assert.match(menuKt, /Intent\(Intent\.ACTION_SEND\)/);
-    assert.match(menuKt, /shell\.menu\.board\.duplicate\(editor\.id\)/);
     assert.match(menuKt, /runtime\.menuCommand\("taskEditorAction", input\.toString\(\)\)/);
     for (const kind of ['promote', 'convertToSection', 'delete', 'deleteUndo', 'cancel', 'cancelUndo', 'skip']) assert.match(menuKt, new RegExp(`"${kind}"`));
     assert.match(menuKt, /logLine\("Native task converted to a section releaseCheck=v1\.3\.8\/native-convert-to-section"/);

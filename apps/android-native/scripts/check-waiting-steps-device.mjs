@@ -46,10 +46,10 @@ const tasks = (title) => {
         `SELECT id, title, status, projectId FROM tasks WHERE title = '${title}' AND deletedAt IS NULL`], { encoding: 'utf8' });
     return rows.trim() ? JSON.parse(rows) : [];
 };
-const stored = async (what, title, holds) => {
+const stored = async (what, title, holds, count = 1) => {
     for (let wait = 0; wait < 30; wait += 1) {
         const rows = tasks(title);
-        if (rows.length === 1 && holds(rows[0])) return check(true, what);
+        if (rows.length === count && rows.every(holds)) return check(true, what);
         await sleep(700);
     }
     return fail(`${what}: stored ${JSON.stringify(tasks(title))}`);
@@ -149,6 +149,13 @@ const steps = async (wide, digit) => {
             return retry(done, label('Try again'));
         };
         const base = refused ? 6 : 1;
+
+        const original = await newTask(`${digit}${base + 4}`);
+        await openRow(original);
+        const copied = await typeOne(original, 'g');
+        await step(copied, (done, what) => pickMenu(en['taskEdit.duplicateTask'], done, what), (nodes) => shows(copied)(nodes) && !hasError(nodes));
+        await stored(label('Duplicate saved the title first, so the task and its copy both have it'), copied, () => true, 2);
+        check(logged(AFTER_SAVE, 'action=duplicate'), label('the log shows action=duplicate'));
 
         const project = await newTask(`${digit}${base}`);
         await openRow(project);

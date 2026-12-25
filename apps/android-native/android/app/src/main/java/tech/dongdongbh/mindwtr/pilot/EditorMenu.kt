@@ -56,6 +56,7 @@ internal val RECURRENCE_FIELDS = setOf("recurrence", "preserveChecklistOnRepeat"
 val EDITOR_MENU_KINDS = setOf("taskEditorAction")
 
 internal const val COMPLETE_AFTER_SAVE = "complete"
+internal const val DUPLICATE_AFTER_SAVE = "duplicate"
 
 
 internal enum class EditorMenuAction(val danger: Boolean = false) {
@@ -105,7 +106,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.CopyId -> shell.copyTaskReference(context, editor.id, link = false)
             EditorMenuAction.Share -> share(context, editor)
 
-            EditorMenuAction.Duplicate -> { shell.closeEditor(); shell.menu.board.duplicate(editor.id) }
+            EditorMenuAction.Duplicate -> afterSaving(editor, DUPLICATE_AFTER_SAVE, null)
 
             EditorMenuAction.Promote ->
                 if (JSONArray(editor.checklistNow).length() > 0) openPromote(editor) else promote(editor.text("title"))
@@ -171,10 +172,16 @@ class EditorMenuModel(private val shell: InboxViewModel) {
         shell.saveEditorThen(SavedAction(kind, title))
     }
 
-    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) {
-        if (kind != COMPLETE_AFTER_SAVE) return send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
-        if (shell.editor?.id == taskId) shell.closeEditor()
-        shell.complete(taskId, taskRevision, askNext = true)
+    private fun dispatch(taskId: String, taskRevision: String, kind: String, title: String?) = when (kind) {
+        COMPLETE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.complete(taskId, taskRevision, askNext = true)
+        }
+        DUPLICATE_AFTER_SAVE -> {
+            if (shell.editor?.id == taskId) shell.closeEditor()
+            shell.menu.board.duplicate(taskId)
+        }
+        else -> send(taskId, taskRevision, JSONObject().put("kind", kind).apply { title?.let { put("title", it) } })
     }
 
 
