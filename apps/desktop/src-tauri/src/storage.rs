@@ -11488,6 +11488,19 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_load_error_marks_the_database_as_damaged_only_when_the_file_is_damaged() {
+        for (error, damaged) in [
+            ("database is locked", false),
+            ("file is not a database", true),
+        ] {
+            DATABASE_DAMAGED_AT_LAST_LOAD.store(false, Ordering::SeqCst);
+            assert_eq!(record_load_error(error.to_string()), error);
+            assert_eq!(is_database_damaged(), damaged, "{error}");
+        }
+        DATABASE_DAMAGED_AT_LAST_LOAD.store(false, Ordering::SeqCst);
+    }
+
     fn set_snapshot_time(path: &Path, modified: SystemTime) {
         File::options()
             .write(true)
