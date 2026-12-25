@@ -350,11 +350,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         } },
         busy = { busy },
         save = ::saveEditor,
-        close = {
-            val owed = error.takeIf { failedAction != null }
-            closeEditor()
-            if (owed != null) error = owed
-        },
+        close = { closeEditor() },
         whenIdle = { then -> menu.whenIdle(then) },
         renewRevision = ::renewSavedRevision,
         runChosen = ::runChosen,
@@ -1345,7 +1341,7 @@ class InboxViewModel(app: Application, private val saved: SavedStateHandle) : An
         keepEditor(null)
         suggestions = emptyMap()
         saveQueued = false
-        error = null
+        if (failedAction == null) error = null
         conflict = false
         paneSettle.closed()
 

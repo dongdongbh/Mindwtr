@@ -1129,6 +1129,7 @@ assert.match(model, /val restored = draft\.editor\s+val pending = draft\.owedSav
 assert.equal(code(model).match(/PendingFailure\(failed, message, menu\.page, editor, paneSettle\.chosen\(editor\?\.session\), /g).length, 2, 'a recorded failure carries the waiting step');
 assert.equal(code(model).match(/\berror = null\b/g).length, 4, 'perform and a read\'s success (no retry owed), closeEditor, and an accepted edit clearing only a refused edit\'s message');
 assert.match(model, /if \(error != null && error == editRefusal\) error = null/);
+assert.match(model, /saveQueued = false\s+if \(failedAction == null\) error = null\s+conflict = false\s+paneSettle\.closed\(\)/, 'closing a task keeps the message and Try again of a write that is still owed');
 assert.match(model, /if \(failedAction == null\) error = null\s+\}/, 'a read\'s success never clears an owed retry\'s failure');
 assert.match(model, /val owed = failedAction\?\.takeIf \{ action == null && it\.kind != "storage" \}\s+if \(owed == null\) \{\s+error = message[\s\S]{0,120}?if \(failed != null\) failedAction = failed/);
 assert.match(owner, /if \(pending\.action\.kind == "storage" && failure\?\.action\?\.kind\.let \{ it != null && it != "storage" \}\) return/);
