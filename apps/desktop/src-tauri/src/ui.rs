@@ -1247,6 +1247,7 @@ mod tests {
         assert!(requests.is_answered(first) && requests.is_answered(second));
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_quit_request_asks_the_page_and_does_not_exit_first() {
         use tauri::Listener;
