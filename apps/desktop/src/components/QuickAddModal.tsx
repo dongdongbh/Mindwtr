@@ -4,6 +4,7 @@ import {
     executeCaptureTransaction,
     CaptureSessionCoordinator,
     prepareCaptureTask,
+    isSomedayProjectDefault,
     canStarNewCapture,
     shallow,
     useTaskStore,
@@ -460,7 +461,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
     }, [forcedCaptureMode, isOpen, settings?.gtd?.defaultCaptureMethod]);
 
 
-    const applySpeechResult = useCallback(async (taskId: string, result: SpeechToTextResult): Promise<boolean> => {
+    const applySpeechResult = useCallback(async (taskId: string, result: SpeechToTextResult, somedayIsProjectDefault: boolean): Promise<boolean> => {
         const {
             tasks: currentTasks,
             projects: currentProjects,
@@ -471,7 +472,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
         if (!existing) return false;
 
         const { updates } = buildTaskUpdatesFromSpeechResult(existing, result, currentSettings,
-            { projects: currentProjects, keepDestination: true });
+            { projects: currentProjects, keepDestination: true, somedayIsProjectDefault });
         if (!Object.keys(updates).length) return false;
         const applied = await updateTaskNow(taskId, updates);
         return applied?.success !== false;
@@ -825,18 +826,20 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
             }
             if (!isSubmissionCurrent()) return;
             const current = useTaskStore.getState();
-            const prepared = await prepareCaptureTask({
+            const captureInput = {
                 parsed: { ...parsedInput, title: displayTitle }, rawInput: value, projects: current.projects,
                 areas: current.areas, sections: current.sections, initialProps: initialProps ?? undefined,
                 statusIsProjectDefault, extraProps: { attachments }, selectedAreaId,
                 destination: resolvedDestination.projectToCreate && isCaptureDestinationAvailable(admittedDestination, current)
                     ? undefined : admittedDestination,
-            }, { addProject });
+            };
+            const prepared = await prepareCaptureTask(captureInput, { addProject });
             if (!prepared.success) {
                 retainAudio();
                 showToast(tFallback(t, 'task.addFailed', 'Failed to add task'), 'error');
                 return;
             }
+            const somedayIsProjectDefault = isSomedayProjectDefault(captureInput, prepared.props.status);
             recoveryDestination = prepared.props.projectId
                 ? { kind: 'project', id: prepared.props.projectId, ...(prepared.props.sectionId ? { sectionId: prepared.props.sectionId } : {}) }
                 : prepared.props.areaId ? { kind: 'area', id: prepared.props.areaId } : { kind: 'none' };
@@ -906,7 +909,7 @@ export function QuickAddModal({ standaloneWindow = false }: QuickAddModalProps) 
                     }
                 )
                     .then(async (result) => {
-                        if (await applySpeechResult(taskId, result)) {
+                        if (await applySpeechResult(taskId, result, somedayIsProjectDefault)) {
                             discardCapture();
                             return;
                         }

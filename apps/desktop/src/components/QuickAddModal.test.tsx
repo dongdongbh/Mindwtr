@@ -9,6 +9,7 @@ import { LanguageProvider } from '../contexts/language-context';
 import { QuickAddModal } from './QuickAddModal';
 import { QUICK_ADD_MAIN_WINDOW_LABEL, QUICK_ADD_SAVED_EVENT } from '../lib/quick-add-saved-event';
 import { MAX_AUDIO_RECORDING_SECONDS } from '../lib/audio-capture-buffer';
+import * as speechToText from '../lib/speech-to-text';
 import { useUiStore } from '../store/ui-store';
 import { holdSyncSave } from '../test/hold-sync-save';
 import { writeCloudConfig } from '../lib/sync-service-config';
@@ -830,6 +831,44 @@ describe('QuickAddModal', () => {
             await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled());
             await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop recording' })); });
             await waitFor(() => expect(addTask).toHaveBeenCalledWith(expect.stringContaining('Audio Note'), expect.objectContaining({ projectId: launch.id, status: 'next' })));
+        });
+
+        it.each<{ name: string; typed: string; spoken: Partial<speechToText.SpeechToTextResult>; changedTo?: Task['status']; status: Task['status'] }>([
+            { name: 'a spoken due date makes it Next', typed: '', spoken: { dueDate: '2027-03-01' }, status: 'next' },
+            { name: 'a spoken start date makes it Next', typed: '', spoken: { startTime: '2027-03-01' }, status: 'next' },
+            { name: 'no spoken date keeps it Someday', typed: '', spoken: {}, status: 'someday' },
+            { name: 'a typed /someday stays', typed: 'Paint fence /someday', spoken: { dueDate: '2027-03-01' }, status: 'someday' },
+            { name: 'a status changed to Waiting meanwhile stays', typed: '', spoken: { dueDate: '2027-03-01' }, changedTo: 'waiting', status: 'waiting' },
+            { name: 'a task saved as Next and changed to Someday meanwhile stays', typed: 'Paint fence /start:2027-02-01', spoken: { dueDate: '2027-03-01' }, changedTo: 'someday', status: 'someday' },
+        ])('after a recording, $name', async ({ typed, spoken, changedTo, status }) => {
+            const transcription = createDeferred<speechToText.SpeechToTextResult>();
+            const transcribe = vi.spyOn(speechToText, 'processAudioCapture').mockReturnValue(transcription.promise);
+            const setTask = (task: Task) => useTaskStore.setState({ tasks: [task], _allTasks: [task], _tasksById: new Map([[task.id, task]]) });
+            const savedTask = () => useTaskStore.getState().tasks[0];
+            const addTask = vi.fn(async (title: string, props?: Partial<Task>) => {
+                setTask({ id: 'recorded', title, status: 'inbox', tags: [], contexts: [], createdAt: '', updatedAt: '', ...props });
+                return { success: true, id: 'recorded' };
+            });
+            const updateTask = vi.fn(async (_id: string, updates: Partial<Task>) => {
+                setTask({ ...savedTask(), ...updates });
+                return { success: true };
+            });
+            (window as typeof window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ = {};
+            tauriMocks.invoke.mockImplementation(async (command?: string) => command === 'stop_audio_recording'
+                ? { path: '/data/fence.wav', sampleRate: 16000, channels: 1, size: 128 } : false);
+            act(() => useTaskStore.setState((state) => ({ addTask, updateTask, _allProjects: [launch],
+                settings: { ...state.settings, ai: { ...state.settings.ai,
+                    speechToText: { enabled: true, provider: 'whisper', offlineModelPath: '/models/whisper.bin' } } } })));
+            await openInProject({ initialValue: typed, captureMode: 'audio' });
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start recording' })); });
+            await waitFor(() => expect(screen.getByRole('button', { name: 'Stop recording' })).toBeEnabled());
+            await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Stop recording' })); });
+            await waitFor(() => expect(transcribe).toHaveBeenCalledTimes(1));
+            if (changedTo) act(() => setTask({ ...savedTask(), status: changedTo }));
+            await act(async () => { transcription.resolve({ transcript: 'Paint the fence', title: 'Paint the fence', ...spoken }); });
+            await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(1));
+            transcribe.mockRestore();
+            expect(savedTask()).toMatchObject({ title: 'Paint the fence', projectId: launch.id, status });
         });
     });
 
