@@ -10679,7 +10679,7 @@ final class FoundationUITests: XCTestCase {
         defer { XCUIDevice.shared.orientation = originalOrientation }
         XCUIDevice.shared.orientation = .portrait
         let app = uiApp()
-        app.launchArguments = ["--native-ui-test-kept-tab-accessibility"]
+        app.launchArguments = ["--native-ui-test-library", UUID().uuidString.lowercased(), "--native-ui-test-kept-tab-accessibility"]
         app.launch()
         boardEnabled(app.buttons["capture-open"], timeout: 30)
         boardSelectAllAreas(app)
@@ -10711,8 +10711,10 @@ final class FoundationUITests: XCTestCase {
         XCTAssertTrue(layout.waitForExistence(timeout: 10))
         for _ in 0..<6 {
             if timeline.frame.intersection(layout.frame).height >= 120 { break }
-            layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.05,
-                thenDragTo: layout.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+            let origin = app.coordinate(withNormalizedOffset: .zero), x = layout.frame.midX
+            let startY = min(timeline.frame.minY, layout.frame.maxY) - 8
+            origin.withOffset(CGVector(dx: x, dy: startY)).press(forDuration: 0.05,
+                thenDragTo: origin.withOffset(CGVector(dx: x, dy: startY - 120)), withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         let visibleTimeline = timeline.frame.intersection(layout.frame).intersection(app.frame)
         XCTAssertGreaterThanOrEqual(visibleTimeline.height, 120, "The timeline must actually be revealed, not only have an offscreen frame")
