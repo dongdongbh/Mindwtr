@@ -361,8 +361,17 @@ final class CoreHostTests: XCTestCase {
         XCTAssertEqual(options["status"] as? String, "someday")
         let someday = try await save("Starts as Someday", options)
         let typed = try await save("Typed status /waiting", options)
+        for (text, shown) in [("Plain", []), ("Dated /due:2027-03-01", []), ("Dated /someday /due:2027-03-01", ["Someday"])] {
+            let view = try object(await core.call("captureView", argumentsJSON: json([json(["text": text, "options": options])])))
+            let preview = try XCTUnwrap(view["preview"] as? [[String: Any]])
+            XCTAssertEqual(preview.filter { $0["kind"] as? String == "status" }.compactMap { $0["value"] as? String }, shown)
+        }
+        let dated = try await save("Dated /due:2027-03-01", options)
+        var picked = options; picked["startTime"] = "2027-03-01"
+        let started = try await save("Picked start date", picked)
+        let explicit = try await save("Dated and chosen /someday /due:2027-03-01", options)
         await core.close()
-        for (id, status) in [(next, "next"), (someday, "someday"), (typed, "waiting")] {
+        for (id, status) in [(next, "next"), (someday, "someday"), (typed, "waiting"), (dated, "next"), (started, "next"), (explicit, "someday")] {
             let saved = try storedTask(id)
             XCTAssertEqual(saved["projectId"] as? String, "destination-project-a")
             XCTAssertEqual(saved["status"] as? String, status)
