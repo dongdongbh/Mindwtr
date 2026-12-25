@@ -933,6 +933,9 @@ const iosCalendar = globalThis.__mindwtrHostPlatform === 'ios' && calendarCall ?
             try { checked(native().calendarPushDue!(JSON.stringify(ids))); }
             catch {                                                                  }
         },
+        run: () => iosCalendarPushOwner,
+        earlierRunOperationReleased: () => logInfo('Native iOS calendar push released an operation of an earlier run', { scope: 'native-ios', force: true,
+            context: { releaseCheck: 'v1.4.1/ios-calendar-push-stale-operation', outcome: 'released' } }),
     } } : {}),
     log: {
         info: (message, context) => logInfo(message, { scope: context?.scope, context: context?.extra }),
