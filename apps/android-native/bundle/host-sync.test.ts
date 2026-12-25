@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { transform } from 'esbuild';
@@ -35,6 +35,23 @@ const realFetch = globalThis.fetch;
 const nativeGlobals = ['__mindwtrHostPlatform', '__mindwtrNative', '__mindwtrFileCall', '__mindwtrInstallerCall'];
 const originalGlobals = new Map(nativeGlobals.map((name) => [name, globals[name]]));
 
+const repository = join(import.meta.dir, '../../..');
+const swiftNames = (list: 'writable' | 'removableSecrets') => {
+    const source = readFileSync(join(repository, 'apps/ios-native/Sources/MindwtrNativeCore/NativeDeviceKV.swift'), 'utf8');
+    const body = new RegExp(`static let ${list}: Set<Data> = Set\\(\\[([^\\]]*)\\]`).exec(source)?.[1] ?? '';
+    return new Set([...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]!));
+};
+const iosWritable = swiftNames('writable');
+const iosRemovable = new Set([...iosWritable, ...swiftNames('removableSecrets')]);
+const refusedByIos: string[] = [];
+const admitLikeIos = (names: readonly string[], allowed: ReadonlySet<string>) => {
+    if (globals.__mindwtrHostPlatform !== 'ios') return;
+    const refused = names.filter((name) => !allowed.has(name));
+    refusedByIos.push(...refused);
+    if (refused.length > 0) throw new Error('Device settings input is invalid');
+};
+afterEach(() => { expect(refusedByIos.splice(0)).toEqual([]); });
+
 const host = (stored: Record<string, string> = {}, refuseSchedule = false, getData?: () => Promise<AppData>,
     retireLocalAttachment?: NativeAttachmentBindings['retireLocalAttachment']) => {
     const kv = new Map(Object.entries(stored));
@@ -46,10 +63,10 @@ const host = (stored: Record<string, string> = {}, refuseSchedule = false, getDa
     const bindings: Parameters<typeof createNativeSync>[0] = {
         keyValue: {
             get: async (key) => { calls.push('get'); return kv.get(key) ?? null; },
-            set: async (key, value) => { calls.push('set'); kv.set(key, value); },
-            remove: async (key) => { calls.push('remove'); kv.delete(key); },
+            set: async (key, value) => { calls.push('set'); admitLikeIos([key], iosWritable); kv.set(key, value); },
+            remove: async (key) => { calls.push('remove'); admitLikeIos([key], iosRemovable); kv.delete(key); },
             multiGet: async (keys) => { calls.push('multiGet'); return keys.map((key) => [key, kv.get(key) ?? null] as [string, string | null]); },
-            multiSet: async (pairs) => { calls.push('multiSet'); for (const [key, value] of pairs) kv.set(key, value); },
+            multiSet: async (pairs) => { calls.push('multiSet'); admitLikeIos(pairs.map(([key]) => key), iosWritable); for (const [key, value] of pairs) kv.set(key, value); },
         },
         secrets: {
             getSecret: async () => { calls.push('getSecret'); return null; },
@@ -78,6 +95,30 @@ const host = (stored: Record<string, string> = {}, refuseSchedule = false, getDa
     const sync = createNativeSync(bindings);
     return { sync, kv, schedules, lines, entries, traces, calls, bindings };
 };
+
+it('writes and removes only storage names that the iPhone app admits', () => {
+    const androidOnly = new Set(['mindwtr-native-dropbox-seen']);
+    const coreSource = join(repository, 'packages/core/src');
+    const coreFiles = readdirSync(coreSource).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
+    const syncFiles = coreFiles.filter((name) => /^(sync-|mobile-sync|mobile-attachment|cloud|dropbox|webdav|external-calendar)/.test(name));
+    const read = (directory: string, names: readonly string[]) => names.map((name) => readFileSync(join(directory, name), 'utf8'));
+    const hostSources = read(import.meta.dir, ['host-sync.ts', 'host-attachments.ts']);
+    const sources = [...read(coreSource, syncFiles), ...hostSources];
+    const constants = new Map([...read(coreSource, coreFiles), ...hostSources].flatMap((source) => [...source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']+)'/g)].map((match) => [match[1]!, match[2]!] as const)));
+    const used = (calls: string) => new Set(sources.flatMap((source) => [...source.matchAll(new RegExp(calls, 'g'))].map((match) => match[1]!)));
+    const written = used(String.raw`(?:[sS]torage\.setItem|persistSyncConfigItem)\(\s*([A-Z][A-Z0-9_]*)`);
+    const removed = used(String.raw`[sS]torage\.removeItem\(\s*([A-Z][A-Z0-9_]*)`);
+    for (const name of used(String.raw`\[([A-Z][A-Z0-9_]*_KEY), `)) written.add(name);
+    for (const name of used(String.raw`keyValue\.set\(([A-Z][A-Z0-9_]*)`)) written.add(name);
+    const refused = (names: ReadonlySet<string>, allowed: ReadonlySet<string>) => [...names]
+        .filter((name) => { const value = constants.get(name); return !value || (!allowed.has(value) && !androidOnly.has(value)); });
+
+    expect(iosWritable.size).toBeGreaterThan(20);
+    expect(written.size).toBeGreaterThan(15);
+    expect(written).toContain('CLOUDKIT_LIBRARY_SIZE_STORAGE_KEY');
+    expect(removed).toContain('CLOUDKIT_READ_POSITION_STORAGE_KEY');
+    expect({ written: refused(written, iosWritable), removed: refused(removed, iosRemovable) }).toEqual({ written: [], removed: [] });
+});
 
 it.each(['android', 'ios'] as const)('forwards the shared WebDAV setup failure receipt through the %s log binding', async (platform) => {
     resetForTests();
