@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { transform } from 'esbuild';
-import { afterEach, describe, expect, it, mock, spyOn } from 'bun:test';
+import { afterEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test';
 import * as core from '@mindwtr/core';
 import {
     BACKGROUND_SYNC_FAILURE_STATE_KEY,
@@ -26,6 +26,7 @@ import {
 import { createDeadlineFetch, createIosDirectoryFileSync, createNativeSync } from './host-sync';
 import { serveWebdav, webdavDocument } from '../scripts/webdav-harness.mjs';
 import type { NativeAttachmentBindings } from './host-attachments';
+import { createNativeCloudKitRecords, type NativeCloudKitRequest } from '../../ios-native/bundle/host-cloudkit';
 import { createMemoryFileSystem, CACHE, DOCUMENTS, MANAGED } from '../../../packages/core/src/__fixtures__/mobile-attachment-fakes';
 import { defaultSyncCryptoPrimitives } from '../../../packages/core/src/sync-crypto';
 
@@ -715,6 +716,145 @@ describe('event-owned iOS stored/resume pacing', () => {
         expect(calls).toEqual(['ensureReady']);
         expect(fixture.kv.get(SYNC_BACKEND_KEY)).toBe('cloudkit');
         expect(fixture.schedules).toEqual([]);
+    });
+
+    describe('iCloud after the local database was moved or replaced', () => {
+        afterEach(() => { setSystemTime(); });
+        const READS_ALL = 'Sync reads all iCloud records; this device holds fewer or older rows than after its last sync';
+        const stamp = (rev: number) => `2026-12-0${rev}T00:00:00.000Z`;
+        const row = (id: string, rev: number, extra: Partial<core.Task> = {}): core.Task => ({
+            id, title: `${id} at revision ${rev}`, status: 'next', contexts: [], tags: [], createdAt: stamp(1), updatedAt: stamp(rev), rev, revBy: 'phone', ...extra,
+        });
+        const library = (tasks: core.Task[], settings: AppData['settings'] = {
+            theme: 'dark', syncPreferences: { appearance: true }, syncPreferencesUpdatedAt: { appearance: stamp(5) },
+        }): AppData => ({ ...data(), people: [], tasks, settings });
+
+        const openPhone = async (tasks: core.Task[]) => {
+            resetForTests();
+            setSystemTime(new Date('2026-12-10T00:00:00.000Z'));
+            const pass = (ms: number) => { setSystemTime(new Date(Date.now() + ms)); };
+            iosFiles();
+            const cloud: Record<string, Record<string, unknown>[]> = {};
+            const changes: { recordType: string; id: string; deleted: boolean }[] = [];
+            const ops: string[] = [];
+            const change = (recordType: string, id: string, deleted: boolean) => changes.push({ recordType, id, deleted });
+            const call = async (request: NativeCloudKitRequest): Promise<string> => {
+                ops.push(request.op);
+                if (request.op === 'accountStatus') return '"available"';
+                if (request.op === 'fetchAllRecords') return JSON.stringify(cloud[request.recordType] ?? []);
+                if (request.op === 'fetchChangedIDs' || request.op === 'fetchChanges') {
+                    const records: Record<string, unknown[]> = {};
+                    const deletedIDs: Record<string, string[]> = {};
+                    const since = changes.slice(request.changeToken === null ? 0 : Number(atob(request.changeToken)));
+                    for (const { recordType, id, deleted } of new Map(since.map((entry) => [`${entry.recordType}/${entry.id}`, entry])).values()) {
+                        const saved = cloud[recordType]?.find((item) => item.id === id);
+                        if (deleted || !saved) (deletedIDs[recordType] ??= []).push(id);
+                        else (records[recordType] ??= []).push(request.op === 'fetchChanges' ? saved : { id });
+                    }
+                    return JSON.stringify({ tokenExpired: false, changeToken: btoa(String(changes.length)), records, deletedIDs });
+                }
+                if (request.op === 'saveRecords') {
+                    for (const saved of JSON.parse(request.recordsJSON) as Record<string, unknown>[]) {
+                        cloud[request.recordType] = [...(cloud[request.recordType] ?? []).filter((item) => item.id !== saved.id), saved];
+                        change(request.recordType, String(saved.id), false);
+                    }
+                    return '[]';
+                }
+                if (request.op === 'deleteRecords') {
+                    cloud[request.recordType] = (cloud[request.recordType] ?? []).filter((item) => !request.recordIDs.includes(String(item.id)));
+                    for (const id of request.recordIDs) change(request.recordType, id, true);
+                }
+                return 'null';
+            };
+            let local = library(tasks);
+            const fixture = host({ [SYNC_BACKEND_KEY]: 'cloudkit' }, false, undefined, async () => false);
+            const { keyValue } = fixture.bindings;
+            const records = createNativeCloudKitRecords(call, undefined, {
+                baselineStore: { load: () => keyValue.get(core.CLOUDKIT_WRITE_BASELINE_STORAGE_KEY), save: (value) => keyValue.set(core.CLOUDKIT_WRITE_BASELINE_STORAGE_KEY, value) },
+                readPositionStore: {
+                    load: () => keyValue.get(core.CLOUDKIT_READ_POSITION_STORAGE_KEY),
+                    save: (value) => keyValue.set(core.CLOUDKIT_READ_POSITION_STORAGE_KEY, value),
+                    clear: () => keyValue.remove(core.CLOUDKIT_READ_POSITION_STORAGE_KEY),
+                },
+            });
+            const sync = createNativeSync({
+                ...fixture.bindings,
+                localData: () => ({
+                    ...fixture.bindings.localData(),
+                    getData: async () => structuredClone(local),
+                    saveData: async (saved: AppData) => { local = structuredClone(saved); },
+                }),
+                cloudKit: {
+                    ...records, isAvailable: () => true, getAccountStatus: () => records.accountStatus(),
+                    assets: { saveAttachmentAsset: async () => {}, fetchAttachmentAsset: async () => { throw new Error('no asset'); },
+                        deleteAttachmentAssets: async () => {}, isAttachmentNotFoundError: () => false },
+                },
+            });
+            const useLibrary = (next: AppData) => {
+                local = structuredClone(next);
+                core.useTaskStore.setState((state) => ({
+                    _allTasks: structuredClone(next.tasks), _allProjects: [], _allSections: [], _allAreas: [], _allPeople: [],
+                    settings: structuredClone(next.settings), lastDataChangeAt: state.lastDataChangeAt + 1,
+                } as never));
+            };
+            const run = async () => {
+                ops.length = 0;
+                fixture.lines.length = 0;
+                pass(120_000);
+                expect(await sync.performStoredAutomaticSync('push')).toMatchObject({ success: true });
+                expect(ops).toContain('fetchChangedIDs');
+                return {
+                    ops: [...ops], fullReads: ops.filter((op) => op === 'fetchAllRecords').length / 6,
+                    readsBecauseSmaller: fixture.lines.filter((line) => line === READS_ALL).length,
+                };
+            };
+            useLibrary(local);
+            for (let count = 0; count < 3; count += 1) await run();
+            const revisions = (rows: readonly { id?: unknown; rev?: unknown }[] = []) => Object.fromEntries(rows.map((item) => [item.id, item.rev]));
+            return {
+                run, useLibrary, cloud, local: () => local,
+                localRevisions: () => revisions(local.tasks), cloudRevisions: () => revisions(cloud.MindwtrTask),
+                pass,
+            };
+        };
+
+        it.each([
+            ['is empty', []],
+            ['is an older copy', [row('a', 2), row('b', 2)]],
+        ])('brings all tasks and the settings back when the database %s, before anything goes up', async (_situation, tasks) => {
+            const phone = await openPhone([row('a', 5), row('b', 6)]);
+            phone.useLibrary(library(tasks, {}));
+
+            const { fullReads, readsBecauseSmaller, ops } = await phone.run();
+
+            expect([fullReads, readsBecauseSmaller]).toEqual([1, 1]);
+            const firstUpload = ops.findIndex((op) => op === 'saveRecords' || op === 'deleteRecords');
+            if (firstUpload >= 0) expect(firstUpload).toBeGreaterThan(ops.lastIndexOf('fetchAllRecords'));
+            expect(phone.localRevisions()).toEqual({ a: 5, b: 6 });
+            expect(phone.cloudRevisions()).toEqual({ a: 5, b: 6 });
+            expect(phone.local().settings.theme).toBe('dark');
+            expect(phone.cloud.MindwtrSettings![0]!.payload).toMatchObject({ theme: 'dark' });
+            expect((await phone.run()).fullReads).toBe(0);
+        });
+
+        it('reads nothing again for ten edits, and only once because of a purge', async () => {
+            const deletedAt = stamp(4);
+            const phone = await openPhone([row('a', 5), row('x', 4, { deletedAt, purgedAt: deletedAt })]);
+            for (let edit = 1; edit <= 10; edit += 1) {
+                phone.useLibrary(library([row('a', 5, { rev: 5 + edit, updatedAt: `2026-12-09T00:00:${10 + edit}.000Z` }), row('x', 4, { deletedAt, purgedAt: deletedAt })]));
+                expect((await phone.run()).fullReads).toBe(0);
+            }
+            expect(phone.cloudRevisions()).toMatchObject({ a: 15 });
+
+            phone.pass(95 * 24 * 60 * 60 * 1000);
+            phone.useLibrary({ ...phone.local(), tasks: phone.local().tasks.filter((task) => task.id !== 'x') });
+            const runs: Awaited<ReturnType<typeof phone.run>>[] = [];
+            for (let count = 0; count < 4; count += 1) runs.push(await phone.run());
+
+            expect(runs.map((sync) => sync.readsBecauseSmaller)).toEqual([1, 0, 0, 0]);
+            expect(runs[3]!.fullReads).toBe(0);
+            expect(phone.cloudRevisions()).toEqual({ a: 15 });
+        });
     });
 
     it('runs a CloudKit push sync at once like RN\'s cloudkit trigger, and skips it for any other provider', async () => {
