@@ -113,6 +113,7 @@ import {
     buildCalendarSubscriptionSettingsModel,
     diagnosticsEntryFromLogPayload,
     getGeneralSettingsDeviceWrites,
+    getDateFormattingConfig,
     getPersistenceStatus,
     runSerializedSyncDocumentWriteOperation,
     setStorageTimeoutMs,
@@ -184,6 +185,7 @@ import { readShareCard } from './host-share-card';
 import { createNativeAppSearch, type AppSearchCall } from './host-app-search';
 import { readMarkdownReferences } from './host-markdown-references';
 import { readHtmlPaste } from './host-html-paste';
+import { jalaliPickerNames } from './host-jalali-names';
 import { createIOSSiriReminders } from './host-ios-siri-reminders';
 import { enrichAndroidCaptureTitle, enrichAndroidEditorLinkTitles } from './host-link-title';
 import { createNativeAI, runNativeAIProviderSplit } from './host-ai';
@@ -3743,8 +3745,12 @@ globalThis.MindwtrHost = {
     },
     clockFormat(): string {
         return submit(async () => {
-            const timeFormat = useTaskStore.getState().settings?.timeFormat;
-            return { is24Hour: timeFormat === '24h' ? true : timeFormat === '12h' ? false : null };
+            const settings = useTaskStore.getState().settings;
+            const timeFormat = settings?.timeFormat;
+            return {
+                is24Hour: timeFormat === '24h' ? true : timeFormat === '12h' ? false : null,
+                jalali: jalaliPickerNames(getDateFormattingConfig(), settings?.weekStart),
+            };
         });
     },
     theme(stored: string): string {

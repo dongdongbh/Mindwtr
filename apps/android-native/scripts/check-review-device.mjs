@@ -322,7 +322,7 @@ try {
     check(stepTitle(nodes) === seen.first.title && stepIndicator(nodes)?.startsWith('1/'), `(c) Back leads to core's first step ("${seen.first.title}")`);
     check(seen.inboxListed, `(c) core lists ${titles.inbox} in the Inbox step`);
     {
-        const action = await drag(titles.inbox, 450, en['task.aria.action'].replace('{{action}}', en['common.done']));
+        const action = await drag(titles.inbox, 450, en['task.aria.action'].replace('{{action}}', en['status.done']));
         await tapExpecting(action, (current) => !taskRow(current, titles.inbox), `${titles.inbox} to leave the Inbox step`);
     }
     await waitFor('the done write', () => core().stored[titles.inbox][0]?.status === 'done', 15_000);

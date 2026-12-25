@@ -830,6 +830,9 @@ struct TaskViewSheet: View {
     }
 
     private func endNoteWritingIfIdle() {
+        #if DEBUG && (targetEnvironment(simulator) || NATIVE_DEVICE_TEST)
+        if notePasting && model.noteImagePasteTestRemovesField { noteWriting = false; return }
+        #endif
         if !noteFocused && !busy && !notePasting { noteWriting = false }
     }
 
@@ -1414,7 +1417,7 @@ struct TaskViewSheet: View {
                 }
                 .disabled(frozen)
                 .accessibilityLabel(item.text("checkboxLabel"))
-                .accessibilityValue(strings.text(item.flag("completed") ? "common.done" : "status.active"))
+                .accessibilityValue(strings.text(item.flag("completed") ? "status.done" : "status.active"))
                 .accessibilityIdentifier("task-checklist-toggle-\(index)")
             }
             TextField(placeholder, text: ReturnKeySubmit.binding(
@@ -2033,7 +2036,7 @@ struct TaskViewSheet: View {
             .onTapGesture { if !frozen { toggle() } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(entry.text("title"))
-            .accessibilityValue(strings.text(entry.flag("completed") ? "common.done" : "status.active"))
+            .accessibilityValue(strings.text(entry.flag("completed") ? "status.done" : "status.active"))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { if !frozen { toggle() } }
             .disabled(frozen)
@@ -2287,7 +2290,7 @@ struct NativeMarkdownContent: View {
                         }
                         NativeMarkdownInline(runs: item.objects("inline"), labels: labels, palette: palette,
                                              onReference: referenceHandler(blockIndex, itemIndex: index))
-                            .accessibilityValue(block.text("type") == "taskList" ? strings.text(item.flag("checked") ? "common.done" : "status.active") : "")
+                            .accessibilityValue(block.text("type") == "taskList" ? strings.text(item.flag("checked") ? "status.done" : "status.active") : "")
                     }
 
                     .padding(.leading, CGFloat(min(max(0, item.number("depth")), 8)) * 14)

@@ -942,7 +942,7 @@ export function ProjectDetailModal({
     const projectActionsHelpText = tFallback(
         t,
         'projects.archiveHelp',
-        'Completing a project files it in Archived — reactivate it anytime.'
+        'Completing a project also completes its open tasks and moves it to Completed. You can reactivate it later.'
     );
     const projectDisplayStatus = isArchivedProject ? 'archived' : selectedProject?.status;
     const projectDetails = selectedProject ? getProjectDetailsPresentation(selectedProject, {

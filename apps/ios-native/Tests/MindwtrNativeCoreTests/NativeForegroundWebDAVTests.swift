@@ -998,6 +998,15 @@ final class NativeForegroundWebDAVTests: XCTestCase {
             XCTAssertEqual((error as? CoreHostRejection)?.message, "NOT_READY: Sync is busy (invoking)")
         }
         XCTAssertFalse(syncFinished.isSet, "A refused calendar push startup must not cancel the stalled sync's HTTP request")
+        let export = try await host.prepareDataBackup()
+        await host.discardDataBackup(export.id)
+        do {
+            _ = try await host.listBackupSnapshots()
+            XCTFail("Reading the recovery points must wait for the stalled sync")
+        } catch {
+            XCTAssertEqual((error as? CoreHostRejection)?.message, "NOT_READY: Sync is busy (invoking)")
+        }
+        XCTAssertFalse(syncFinished.isSet, "An export and a refused recovery point read leave the stalled sync running")
         let missingProject = try json(["projectId": UUID().uuidString.lowercased(), "offset": 0, "limit": 50, "showCompleted": false, "completedCollapsed": true])
         _ = try? await host.call("menuRead", argumentsJSON: json(["projectDetailView", missingProject]))
         let afterFailure = Date()

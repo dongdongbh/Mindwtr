@@ -3525,7 +3525,7 @@ struct TaskCard: View {
                 }
                 .buttonStyle(.plain).disabled(!checklistWritable)
                 .accessibilityLabel(entry.text("title"))
-                .accessibilityValue(model.label(entry.flag("completed") ? "common.done" : "status.active"))
+                .accessibilityValue(model.label(entry.flag("completed") ? "status.done" : "status.active"))
                 .accessibilityAddTraits(entry.flag("completed") ? .isSelected : [])
                 .accessibilityIdentifier("task-inline-checklist-toggle-" + row.text("id") + "-" + entry.text("id"))
             }

@@ -2,6 +2,9 @@
 
 Changes collected since the latest stable release.
 
+- Desktop, iOS and Android: AI Clarify now turns a suggested time such as "45 minutes" into a normal time estimate, and leaves out a time that it cannot read. Before, desktop saved the words of the AI as the estimate, and on iOS and Android you could not apply the suggestion.
+- iOS and Android: a task now opens also when it holds a time estimate, priority, energy level, repeat rule, date or completion time that Mindwtr does not know. Such a value can come from an older version or from a script that uses the self-hosted server. Before, the task did not open. The value stays as it is until you choose another one.
+- Android: the date picker uses the Persian (Jalali) calendar when you chose it in Settings.
 - iOS and Android: with File Sync, when the sync file in your folder is damaged and this device holds no items yet, sync now stops with an error and leaves the file as it is. Before, Mindwtr replaced the damaged file with an empty one. When this device holds your items, sync still repairs the file with them, and an empty file still works for a new start.
 - Mindwtr starts in Italian on an Italian system, unless you already chose a language. The Italian translation is complete again. (#1719)
 - Desktop and iOS: a time typed with a dot, such as `14.30`, is now accepted like `14:30`. Before, a time field on desktop went back to the old time without a message. (#1717)
@@ -317,3 +320,5 @@ Changes collected since the latest stable release.
 - All apps: the date of a projected repeat in the Calendar now uses the date order of your language and the Persian calendar when it is on. Before, it was always month first, such as "Dez. 24" in German. On iOS and Android with the Persian calendar, the Calendar's titles now show the day before the month.
 - Desktop, iOS and Android: the texts in Settings are shorter and easier to understand in every language. The hint for dates in quick add only shows words that work in your language.
 - All apps: the notice before you turn on the AI assistant now lists everything that Mindwtr sends to the AI service, including other tasks and projects.
+- All apps: shorter, plainer helper texts on empty pages and in the reviews.
+- All apps, in German: the button that closes a date picker or ends a selection now says "Fertig". Before, it said "Erledigt", which looked like it marks the task as done. In Polish, the button that ends a selection now says "Gotowe" instead of "Zrobione" for the same reason.

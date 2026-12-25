@@ -13,7 +13,7 @@ val LABEL_KEYS = listOf(
     "tab.inbox", "tab.next", "nav.projects",
     "savedFilters.saveTitle", "savedFilters.namePlaceholder", "savedFilters.moveEarlier", "savedFilters.moveLater",
     "nav.addTask", "quickAdd.inputLabel", "quickAdd.bulkImportTextFile", "quickAdd.bulkImportTextFileLabel", "common.more", "common.retry", "common.restart", "common.appStopped", "common.done", "common.edit", "common.back", "taskEdit.moreFields",
-    "agenda.laterToday", "calendar.chooseTask", "keybindings.toggleSidebar",
+    "agenda.laterToday", "calendar.chooseTask", "calendar.prevMonth", "calendar.nextMonth", "calendar.today", "calendar.year", "keybindings.toggleSidebar",
 
     "settings.reminderSoundVibration", "settings.pomodoroAlertPermissionAction", "settings.feedback.actionFailed",
     "settings.lastSyncError", "settings.feedbackFailed",

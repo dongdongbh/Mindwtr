@@ -170,7 +170,7 @@ try {
     let nodes = await device.reveal(T.focus);
     await device.revealAction(nodes, T.focus, 'done');
     nodes = await screen();
-    check(trayButtons(nodes).join(',') === 'done,focus' && hasText(nodes, en['common.done']) && hasText(nodes, en['digest.focus']),
+    check(trayButtons(nodes).join(',') === 'done,focus' && hasText(nodes, en['status.done']) && hasText(nodes, en['digest.focus']),
         `(a) a swipe right shows Done, Focus (got ${trayButtons(nodes).join(',')})`);
     await shoot('swipe-tray-right-light');
     await shut(T.focus, 'right');

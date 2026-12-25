@@ -115,7 +115,7 @@ export const buildUpdateReminderAnnouncement = (
         id: `update-reminder-${info.latestVersion}`,
         title: resolveText('updateReminder.title', 'Update available'),
         body: formatI18nTemplate(
-            resolveText('updateReminder.body', 'Mindwtr {{latestVersion}} is available. You are using {{currentVersion}}. Update when you have a minute to keep fixes and improvements current.'),
+            resolveText('updateReminder.body', 'Mindwtr {{latestVersion}} is available. You are using {{currentVersion}}.'),
             { latestVersion: info.latestVersion, currentVersion: info.currentVersion },
         ),
         action: {
