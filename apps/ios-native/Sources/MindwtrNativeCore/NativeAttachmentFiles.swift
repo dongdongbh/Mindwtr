@@ -1432,7 +1432,7 @@ final class NativeAttachmentFiles {
            ["private/var", "/private/var"].contains(target) { return "/private" + path }
         return path
     }
-    private static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
+    static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
     static func outsideEveryAppContainer(_ uri: String) -> Bool {
         guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { return false }
         guard let path = try? filePath(uri) else { return true }

@@ -7865,6 +7865,16 @@ export function createNativeSync() {
         state.ownerProjects.push({ attachments: [{ kind: 'file', uri: f.plan[0].attachment.uri.replace(prefix, otherPrefix) }] });
         assert.deepEqual(invoke(state, input(f)), { value: { outcome: 'removed' }, seen: ['retire'] }, 'only the complete fixed /var/ prefix has a sibling');
     });
+    for (const deleted of [false, true]) await checkAlias276(async () => {
+        const folder = (id) => `file:///var/mobile/Containers/Data/Application/${id}/Documents/`;
+        const old = folder('27600000-1111-4111-8111-111111111111'), next = folder('27600000-2222-4222-8222-222222222222');
+        const f = await fixture(1, 'noop', old + aliasSuffix276), state = await make(f);
+        const uri = f.plan[0].attachment.uri.replace(old, next.replace('/var/', '/private/var/')).replace('.pdf', '%2Epdf');
+        assert(uri.includes('%2Epdf'));
+        state.ownerProjects.push({ attachments: [{ kind: 'file', uri, ...(deleted ? { deletedAt: 'now' } : {}) }] });
+        assert.deepEqual(invoke(state, input(f)), deleted ? { value: { outcome: 'removed' }, seen: ['retire'] }
+            : { value: { outcome: 'referenced' }, seen: ['referenced'] }, 'a live row keeps the file under any install folder');
+    });
     console.log(`Task276: ${aliasCases276} v1 Save alias-reference checks (real254 pure envelopes; no physical normalization)`);
     await check(async () => {
         const state = await make(), seen = [];
@@ -9186,6 +9196,7 @@ export function createNativeSync() {
     for (const [operation, releaseCheck, accepted = 'confirmed'] of [
         ['preexisting-journal-replay', 'v1.3.5/ios-preexisting-attachment-journal-replay'],
         ['container-relocation', 'v1.3.5/ios-attachment-container-recovery'],
+        ...['saved', 'discarded'].map(outcome => ['draft-folder-moved', 'v1.4.1/ios-draft-folder-moved', outcome]),
         ['photo-add', 'v1.3.5/ios-task-photo-add'],
         ['audio-playback', 'v1.3.5/ios-task-audio-playback', 'started'],
         ['file-open', 'v1.3.5/ios-local-file-open', 'prepared'],

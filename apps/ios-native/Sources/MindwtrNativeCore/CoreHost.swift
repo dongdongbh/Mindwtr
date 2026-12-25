@@ -11973,6 +11973,16 @@ private final class Engine: @unchecked Sendable {
     }
 
 
+    private func draftManagedURI(_ record: NativeAttachmentDraftStore.VersionedRecord) throws -> String {
+        let current = try mixedSaveManagedURI()
+        guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record) else { return current }
+        return try Self.mixedSaveRelocation(original: recorded, current: current).originalManagedURI
+    }
+    private func logMovedDraft(_ record: NativeAttachmentDraftStore.VersionedRecord, outcome: String) {
+        guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record),
+              let current = try? mixedSaveManagedURI(), !Self.ownedEqual(recorded, current) else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", outcome])
+    }
     private static func mixedSaveCanonicalPath(_ uri: String, directory: Bool) throws -> String {
         guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { throw ownedSaveFailure }
         let path = try NativeAttachmentFiles.filePath(uri)
@@ -12021,6 +12031,7 @@ private final class Engine: @unchecked Sendable {
                                      candidate: NativeAttachmentDraftCoordinator.MixedSaveCandidate) throws -> String? {
         guard let relocation = captured.relocation else { return nil }
         try requireMixedSaveRelocation(relocation)
+        guard let record = captured.binding?.record, NativeAttachmentDraftCoordinator.recordedManagedURI(record) == nil else { return nil }
         guard case .baseline(let observation) = candidate.authority else { throw Self.ownedSaveFailure }
 
         guard observation.proof != nil else { return nil }
@@ -12115,18 +12126,15 @@ private final class Engine: @unchecked Sendable {
             if let binding {
                 let managedURI = try mixedSaveManagedURI()
                 if !Self.ownedEqual(frozenManagedURI, managedURI) {
-                    guard selection.isComplete, settlement != nil, !history.isEmpty, stages.isEmpty,
-                          history.allSatisfy({ $0["kind"] as? String == "remove" }), authorities.allSatisfy({ authority in
-                              if case .baseline = authority { return true }; return false
-                          }) else { throw Self.ownedSaveFailure }
                     relocation = try Self.mixedSaveRelocation(original: frozenManagedURI, current: managedURI)
                 }
                 switch binding.record {
                 case .availability(let record):
-                    guard selection == .completeAvailability, relocation == nil,
+                    guard selection == .completeAvailability,
                           Self.ownedEqual(try NativeAttachmentDraftStore.availabilityFingerprint(record), fingerprint),
                           Self.ownedEqual(record.session.checkpoint, snapshot),
-                          Self.equalJSON(try NativeJSON.jsonObject(with: Data(NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record, managedDirectoryURI: managedURI).utf8)), owned),
+                          Self.equalJSON(try NativeJSON.jsonObject(with: Data(NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record,
+                            managedDirectoryURI: relocation?.originalManagedURI ?? managedURI).utf8)), owned),
                           record.operations.compactMap({ op in if case .owned = op.resource { return op.requestId }; return nil }) == stages else { throw Self.ownedSaveFailure }
                 case .mixed(let record):
                     guard selection != .completeAvailability,
@@ -12715,7 +12723,10 @@ private final class Engine: @unchecked Sendable {
             }
 
             _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
-            if let relocation = captured.relocation, relocation.containerComponentIndex != nil {
+            if let record = turn.record?.record, NativeAttachmentDraftCoordinator.recordedManagedURI(record) != nil {
+                logMovedDraft(record, outcome: "saved")
+                _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
+            } else if let relocation = captured.relocation, relocation.containerComponentIndex != nil {
                 try requireMixedSaveRelocation(relocation)
                 _ = try? invoke("attachmentDraftAcknowledged", arguments: ["container-relocation", "confirmed"])
                 _ = try requireMixedSaveAuthority(command, turn: turn, cancellation: cancellation, editorAbsent: true)
@@ -13936,6 +13947,7 @@ private final class Engine: @unchecked Sendable {
               try mixedSaveFileBinding(journalURL, maximumBytes: Self.ownedSaveMaximumBytes) == nil else { throw Self.ownedDiscardFailure }
         pending = nil
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [captured.version == 7 ? "availability-discard" : "discard-mixed", captured.version == 7 ? "settled" : "confirmed"])
+        if let record = turn.mixedBinding?.record { logMovedDraft(record, outcome: "discarded") }
         return terminal
     }
 
@@ -13976,6 +13988,7 @@ private final class Engine: @unchecked Sendable {
               try ownedDiscardJournal(command).record == nil, try ownedJournalIsAbsent() else { throw Self.ownedDiscardFailure }
         pending = nil
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [captured.version == 3 ? "discard-unstarted" : "discard-finish", "confirmed"])
+        if let record = captured.record { logMovedDraft(.legacy(record), outcome: "discarded") }
         return terminal
     }
 
@@ -14044,7 +14057,8 @@ private final class Engine: @unchecked Sendable {
                       current.attempt.map({ Self.ownedEqual($0, attempt) }) == true else { throw Self.ownedSaveFailure }
             }
             try requireExactOwner()
-            let lineage = try NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record, managedDirectoryURI: mixedSaveManagedURI())
+            let lineage = try NativeAttachmentDraftCoordinator.availabilitySaveLineageJSON(record,
+                managedDirectoryURI: draftManagedURI(binding.record))
             _ = try invoke("attachmentDraftValidateLineageV5", arguments: [lineage]); try requireExactOwner()
             try editorDrafts.preflightOwnedSave(expected: snapshot, attempt: attempt)
             try editorDrafts.thawOwnedSaveMatching(expected: snapshot, attempt: attempt)
@@ -14068,7 +14082,7 @@ private final class Engine: @unchecked Sendable {
             if (try? Self.completeOriginalRequest(attempt)) != nil { selection = record.version == 4 ? .completeHash : .complete }
             else { _ = try Self.ownedOriginalRequest(attempt); selection = .legacy }
             let lineage = try NativeAttachmentDraftCoordinator.mixedSaveLineageJSON(record,
-                managedDirectoryURI: mixedSaveManagedURI(), selection: selection)
+                managedDirectoryURI: draftManagedURI(binding.record), selection: selection)
             _ = try invoke(record.version == 4 ? "attachmentDraftValidateLineageV4" : "attachmentDraftValidateLineageV3", arguments: [lineage])
             try editorDrafts.preflightOwnedSave(expected: snapshot, attempt: attempt)
             try requireExactOwner()
@@ -33877,7 +33891,8 @@ private final class Engine: @unchecked Sendable {
         var path = (lower.hasPrefix("file://") ? String(uri.dropFirst("file://".count)) : uri).replacingOccurrences(of: "\\", with: "/")
         path = path.removingPercentEncoding ?? path
         if path.hasPrefix("/private/var/") { path.removeFirst("/private".count) }
-        return path
+        return path.replacingOccurrences(of: "/Application/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/", with: "/Application/",
+                                         options: [.regularExpression, .caseInsensitive])
     }
     private func durableAttachmentReferenceRetirement(targetURI: String, cancellation: NativeAttachmentCancellation,
                                                       retainDurableReference: Bool = false,

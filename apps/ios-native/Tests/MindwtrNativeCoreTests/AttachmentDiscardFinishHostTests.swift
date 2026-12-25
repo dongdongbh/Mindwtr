@@ -122,6 +122,34 @@ final class AttachmentDiscardFinishHostTests: XCTestCase {
     private func finish(_ host: CoreHost, _ record: NativeAttachmentDraftStore.Record) async throws -> String {
         try await host.finishAttachmentDraftDiscard(expectedSession: record.session.sessionID, requestId: XCTUnwrap(record.discard?.requestId))
     }
+    private func installInApplicationFolder() throws {
+        root = try XCTUnwrap(root).appendingPathComponent("Application/" + UUID().uuidString + "/Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        let library = try XCTUnwrap(root), suffix = library.pathComponents.suffix(3).joined(separator: "/")
+        let old = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let next = foreign ? old.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
+            : old.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: old, to: next)
+        root = next.appendingPathComponent(suffix, isDirectory: true)
+    }
+    private func movedLog() -> String {
+        (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
+    }
+    func testMovedDraftOfTheFirstTwoFormatsIsDiscarded() async throws {
+        let fixture = try XCTUnwrap(root); defer { root = fixture }
+        for version in [1, 2] {
+            root = fixture.appendingPathComponent(UUID().uuidString, isDirectory: true); try installInApplicationFolder()
+            let host = try await seed(version: version), retained = try await detach(host)
+            await host.close(); try moveApplicationFolder()
+            let cold = core(); _ = try await cold.start(); _ = try await finish(cold, retained)
+            XCTAssertNil(try store.read()); XCTAssertNil(try editor.read())
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0 != ".mindwtr-attachment-installer.lock" }, ["baseline.txt"]); await cold.close()
+            XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-folder-moved"))
+        }
+    }
     private func stagePrepared(version: Int = 2, prefix: Int = 0, content: String = "empty") async throws -> CoreHost {
         let host = try await seed(version: version, adds: prefix)
         if version == 2 {

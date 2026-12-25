@@ -252,6 +252,45 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
         XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: baseline), baselineBytes); XCTAssertEqual(try inode(baseline), baselineIdentity)
     }
+    private func installInApplicationFolder() throws {
+        root = try XCTUnwrap(root).appendingPathComponent("Application/" + UUID().uuidString + "/Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        let library = try XCTUnwrap(root), suffix = library.pathComponents.suffix(3).joined(separator: "/")
+        let old = library.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let next = foreign ? old.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Foreign/Application/" + UUID().uuidString, isDirectory: true)
+            : old.deletingLastPathComponent().appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: old, to: next)
+        root = next.appendingPathComponent(suffix, isDirectory: true)
+    }
+    private func movedLog() -> String {
+        (try? String(contentsOf: root.appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
+    }
+    func testMovedDownloadedFileDraftIsSavedOrDiscarded() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for kind in ["owned", "borrowed", "none"] { for saves in [true, false] {
+            root = parent.appendingPathComponent(kind + String(saves), isDirectory: true); try installInApplicationFolder()
+            let seeded = try await seed(kind: kind); try moveApplicationFolder()
+            let live = host(); _ = try await live.start()
+            if saves { _ = try await save(live) } else {
+                let id = UUID().uuidString.lowercased(); _ = try await discard(live, requestId: id)
+                _ = try await finishDiscard(live, session: seeded.session.sessionID, requestId: id)
+            }
+            XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+            XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kind == "borrowed" || kind == "owned" && saves, kind); await live.close()
+        } }
+    }
+    func testMovedHalfFinishedDownloadRecovers() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for phase in [Store.Phase.intent, .stagePrepared, .stageFilled, .published, .resultDurable] {
+            root = parent.appendingPathComponent(phase.rawValue, isDirectory: true); try installInApplicationFolder()
+            let seeded = try await seed(phase: phase); try moveApplicationFolder()
+            let live = host(); _ = try await live.start(); _ = try await live.recoverAttachmentDraftV3(expectedSession: seeded.session.sessionID)
+            XCTAssertEqual(try record().operations[0].phase, .checkpointed); XCTAssertEqual(try Data(contentsOf: target), bytes); await live.close()
+        }
+    }
     func testBorrowedNoneAndSameBaselineDiscardNeverClaimPhysicalBytes() async throws {
         let parent = try XCTUnwrap(root)
         for (kind, sameURI) in [("borrowed", false), ("none", false), ("borrowed", true), ("owned", true)] {
