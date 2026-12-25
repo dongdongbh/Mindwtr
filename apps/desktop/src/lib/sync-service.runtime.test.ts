@@ -1495,7 +1495,7 @@ describe('desktop sync-service runtime', () => {
     it.each([[1, 'token'], [50, null]])('reads from the start of iCloud only when the library here became smaller than %s tasks', async (count, tokenAtRead) => {
         localStorage.setItem('@mindwtr_cloudkit_change_token', 'token');
         localStorage.setItem('@mindwtr_cloudkit_library_size_v1', JSON.stringify({
-            sizes: [[count, 0], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false,
+            sizes: [[count, 0], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: 0, stillSmallerAfterFullRead: false,
         }));
         const tokens: (string | null)[] = [];
         commitCloudKitChangeTokenMock.mockImplementationOnce(() => { tokens.push(localStorage.getItem('@mindwtr_cloudkit_change_token')); });

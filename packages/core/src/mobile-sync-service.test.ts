@@ -1547,7 +1547,7 @@ describe('mobile sync service behind fake ports', () => {
         return null;
       };
       fake.values.set(SYNC_BACKEND_KEY, 'cloudkit');
-      const known = (count: number) => JSON.stringify({ sizes: [[count, count], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
+      const known = (count: number) => JSON.stringify({ sizes: [[count, count], [0, 0], [0, 0], [0, 0], [0, 0]], newestUpdate: 0, stillSmallerAfterFullRead: false });
       const syncWithKnown = async (count: number) => {
         positionsAtRead.length = 0;
         fake.values.set(position, 'position');

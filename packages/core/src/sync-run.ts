@@ -1263,7 +1263,7 @@ class SharedSyncRunMachine {
         if (this.backend !== 'cloudkit' || !store) return;
         const saved = await store.load();
         const size = JSON.stringify({
-            sizes: measureCloudKitLibrary(data),
+            ...measureCloudKitLibrary(data),
             stillSmallerAfterFullRead: parseCloudKitLibrarySize(saved)?.stillSmallerAfterFullRead ?? false,
         });
         if (size !== saved) await store.save(size);

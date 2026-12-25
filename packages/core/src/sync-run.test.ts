@@ -675,6 +675,35 @@ describe('runSharedSyncCycle', () => {
             expect(JSON.parse(device.cloud.size!)).toMatchObject({ sizes: [[1, 5], [0, 0], [0, 0], [0, 0], [0, 0]], stillSmallerAfterFullRead: false });
         });
 
+        const OLD_DELETE = '2026-06-20T00:00:00.000Z';
+        const oldDeleted = (id: string) => stamped(id, 9, { updatedAt: OLD_DELETE, deletedAt: OLD_DELETE, purgedAt: OLD_DELETE });
+
+        it('brings newer iCloud rows back when the older copy still holds deleted rows that have since been removed', async () => {
+            const device = openICloud([stamped('a', 5), stamped('b', 6)]);
+            await device.settle();
+            device.replaceDatabase(createData([stamped('a', 2), stamped('b', 2), oldDeleted('x'), oldDeleted('y')]));
+
+            await device.run();
+
+            expect(device.cloud.fullReads).toBe(1);
+            expect(device.revisions(device.harness.remote)).toMatchObject({ a: 5, b: 6 });
+            expect(device.revisions(device.harness.persisted)).toMatchObject({ a: 5, b: 6 });
+        });
+
+        it.each([
+            ['a row dated in the future gets a normal date', [stamped('a', 5), stamped('b', 6, { updatedAt: '2027-01-01T00:00:00.000Z' })], [stamped('a', 5), stamped('b', 7)]],
+            ['the newest row was a deleted one and is removed here', [stamped('a', 5), stamped('b', 8, { deletedAt: OLD_DELETE, purgedAt: OLD_DELETE })], [stamped('a', 5)]],
+        ])('reads everything at most once when %s', async (_situation, before, after) => {
+            const device = openICloud(before);
+            await device.settle();
+            device.replaceDatabase(createData(after));
+            if (after.length < before.length) device.harness.remote!.tasks = device.harness.remote!.tasks.filter((task) => task.id === 'a');
+
+            for (let sync = 0; sync < 4; sync += 1) expect((await device.run()).success).toBe(true);
+
+            expect(device.cloud.fullReads).toBe(1);
+        });
+
         it('does not repeat the full read when the device cannot keep a row that iCloud has', async () => {
             const persistLocal = vi.fn(async (data: AppData): Promise<void> => {
                 const kept = { ...data, tasks: data.tasks.filter((task) => task.id !== 'rejected') };
