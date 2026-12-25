@@ -269,6 +269,21 @@ class AttachmentAvailabilityHostTests: XCTestCase {
             XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kind == "borrowed" || kind == "owned" && saves, kind); await live.close()
         } }
     }
+    func testMovedSaveOfADownloadedFileStoppedAtEveryStepFinishes() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for (index, point) in [AttachmentDraftBoundary.afterSaveFreeze, .afterSaveJournal, .afterSaveCommit, .afterSaveTerminal, .beforeSaveTarget(0),
+                               .afterSaveTarget(0), .beforeSaveStage(0), .afterSaveSettled, .afterSaveRelease].enumerated() {
+            root = parent.appendingPathComponent("step-\(index)", isDirectory: true); try installInApplicationFolder()
+            _ = try await seed(); let live = host(); _ = try await live.start()
+            await boundary(point, host: live); await refused { _ = try await self.save(live) }
+            await live.close(); try moveApplicationFolder()
+            let cold = host(); _ = try await cold.start(); _ = try await cold.readEditorDraft(); if try editor.read() != nil { _ = try await save(cold) }
+            XCTAssertNil(try store.readAvailability(), "\(point)"); XCTAssertNil(try editor.read(), "\(point)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), "\(point)")
+            XCTAssertEqual(try Data(contentsOf: target), bytes, "\(point)"); XCTAssertTrue(try rows().contains("Dirty title"), "\(point)")
+            await cold.close()
+        }
+    }
     func testMovedHalfFinishedDownloadRecovers() async throws {
         let parent = try XCTUnwrap(root); defer { root = parent }
         for phase in [Store.Phase.intent, .stagePrepared, .stageFilled, .published, .resultDurable] {
