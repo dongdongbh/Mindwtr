@@ -544,7 +544,12 @@ function App() {
                 setExternalSyncChange(null);
                 return;
             }
-            showToast(result.error || t('settings.externalSyncResolveFailed'), 'error');
+            showToast(
+                result.localDataUnsafe
+                    ? t('settings.externalSyncKeepLocalRefused')
+                    : result.error || t('settings.externalSyncResolveFailed'),
+                'error',
+            );
         } finally {
             setResolvingExternalSync(false);
         }
@@ -1468,17 +1473,20 @@ function App() {
             setDesktopOnboardingGateSettled(true);
             return;
         }
-        if (desktopOnboardingDismissed || visibleDataCount > 0) {
+        if (!startupDataReady || desktopOnboardingDismissed || visibleDataCount > 0) {
             setDesktopOnboardingGateSettled(true);
             return;
         }
 
         let cancelled = false;
         setDesktopOnboardingGateSettled(false);
-        SyncService.getSyncBackend()
-            .then((backend) => {
+        Promise.all([
+            SyncService.getSyncBackend(),
+            isTauriRuntime() ? invokeNative<boolean>('is_database_damaged').catch(() => false) : false,
+        ])
+            .then(([backend, databaseDamaged]) => {
                 if (cancelled) return;
-                if (shouldOpenDesktopFirstRunOnboarding({
+                if (databaseDamaged !== true && shouldOpenDesktopFirstRunOnboarding({
                     hasHydratedSettings,
                     isLoading,
                     dismissed: desktopOnboardingDismissed,
@@ -1507,7 +1515,7 @@ function App() {
         return () => {
             cancelled = true;
         };
-    }, [desktopOnboardingDismissed, hasHydratedSettings, isLoading, sandboxMode, visibleDataCount]);
+    }, [desktopOnboardingDismissed, hasHydratedSettings, isLoading, sandboxMode, startupDataReady, visibleDataCount]);
 
     const dismissDesktopOnboarding = useCallback(() => {
         writeDesktopOnboardingDismissed();
@@ -1816,7 +1824,7 @@ function App() {
                     onViewChange={handleViewChange}
                     onOpenSyncSettings={openSyncSettings}
                 >
-                    <PersistenceFailureBanner dataLoaded={startupDataReady} />
+                    <PersistenceFailureBanner loadFinished={hasHydratedSettings} />
                     <Suspense
                         fallback={(
                             <LoadingFallback view={activeView} />

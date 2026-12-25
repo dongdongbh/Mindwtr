@@ -11,14 +11,14 @@ import { useUiStore } from '../store/ui-store';
 
 const DAMAGED_DATABASE_ERROR = /file is not a database|database disk image is malformed|malformed database schema/i;
 
+type DamageSource = 'load' | 'load-empty' | 'save';
+
 type PersistenceBannerProps = {
-    actionLabel: string;
-    busy: boolean;
+    action?: { label: string; busy: boolean; run: () => void };
     message: string;
-    onAction: () => void;
 };
 
-function PersistenceBanner({ actionLabel, busy, message, onAction }: PersistenceBannerProps) {
+function PersistenceBanner({ action, message }: PersistenceBannerProps) {
     return (
         <div
             role="alert"
@@ -27,15 +27,17 @@ function PersistenceBanner({ actionLabel, busy, message, onAction }: Persistence
         >
             <AlertTriangle className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
             <p className="min-w-0 flex-1 text-sm">{message}</p>
-            <button
-                type="button"
-                onClick={onAction}
-                disabled={busy}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-                {actionLabel}
-            </button>
+            {action ? (
+                <button
+                    type="button"
+                    onClick={action.run}
+                    disabled={action.busy}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    {action.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+                    {action.label}
+                </button>
+            ) : null}
         </div>
     );
 }
@@ -51,15 +53,17 @@ export function PersistenceFailureBannerView({ failure, onRetry }: PersistenceFa
 
     return (
         <PersistenceBanner
-            actionLabel={failure.retrying ? t('persistence.retrying') : t('errorBoundary.retry')}
-            busy={failure.retrying}
+            action={{
+                label: failure.retrying ? t('persistence.retrying') : t('errorBoundary.retry'),
+                busy: failure.retrying,
+                run: onRetry,
+            }}
             message={t('persistence.failureMessage')}
-            onAction={onRetry}
         />
     );
 }
 
-function DamagedDatabaseBanner({ source }: { source: 'load' | 'save' }) {
+function DamagedDatabaseBanner({ source }: { source: DamageSource }) {
     const { t } = useLanguage();
     const showToast = useUiStore((state) => state.showToast);
     const [exporting, setExporting] = useState(false);
@@ -68,6 +72,7 @@ function DamagedDatabaseBanner({ source }: { source: 'load' | 'save' }) {
         void logWarn('Damaged database notice shown', {
             scope: 'storage',
             extra: { releaseCheck: 'v1.4.1/desktop-damaged-database', source },
+            force: source === 'load-empty',
         });
     }, [source]);
 
@@ -82,30 +87,33 @@ function DamagedDatabaseBanner({ source }: { source: 'load' | 'save' }) {
         }
     };
 
+    if (source === 'load-empty') return <PersistenceBanner message={t('persistence.databaseUnreadable')} />;
     return (
         <PersistenceBanner
-            actionLabel={t('settings.exportBackup')}
-            busy={exporting}
+            action={{ label: t('settings.exportBackup'), busy: exporting, run: () => void exportBackup() }}
             message={t('persistence.databaseDamaged')}
-            onAction={() => void exportBackup()}
         />
     );
 }
 
-export function PersistenceFailureBanner({ dataLoaded }: { dataLoaded: boolean }) {
+export function PersistenceFailureBanner({ loadFinished }: { loadFinished: boolean }) {
     const failure = useTaskStore((state) => state.persistenceFailure);
     const retryPersistence = useTaskStore((state) => state.retryPersistence);
-    const [damagedAtLoad, setDamagedAtLoad] = useState(false);
+    const [damageAtLoad, setDamageAtLoad] = useState<DamageSource | null>(null);
 
     useEffect(() => {
-        if (!dataLoaded || !isTauriRuntime()) return;
+        if (!loadFinished || !isTauriRuntime()) return;
         invokeNative<boolean>('is_database_damaged').then(
-            (damaged) => setDamagedAtLoad(damaged === true),
+            (damaged) => {
+                if (damaged !== true) return;
+                const { tasks, projects } = getInMemoryAppDataSnapshot();
+                setDamageAtLoad(tasks.length + projects.length > 0 ? 'load' : 'load-empty');
+            },
             (error) => void logError(error, { scope: 'storage', step: 'databaseDamageCheck' }),
         );
-    }, [dataLoaded]);
+    }, [loadFinished]);
 
-    if (damagedAtLoad) return <DamagedDatabaseBanner source="load" />;
+    if (damageAtLoad) return <DamagedDatabaseBanner source={damageAtLoad} />;
     if (failure && DAMAGED_DATABASE_ERROR.test(failure.message)) return <DamagedDatabaseBanner source="save" />;
     return (
         <PersistenceFailureBannerView

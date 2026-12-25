@@ -561,7 +561,7 @@ const readSqliteDataVersionOrNull = async (): Promise<number | null> => {
     }
 };
 
-const readLocalDataForSync = async (): Promise<AppData> => {
+const readLocalDataForSync = async (options: { savedOnly?: boolean } = {}): Promise<AppData> => {
     const droppedReason = consumeDesktopIdleSnapshotDropReason();
     if (droppedReason) {
         logSyncInfo('Desktop sync idle snapshot checked', {
@@ -585,6 +585,7 @@ const readLocalDataForSync = async (): Promise<AppData> => {
             return mergeLocalSyncStatus(normalizeAppData(persisted));
         } catch (error) {
             recordDesktopIdleSnapshotRead(null, getDesktopIdleSnapshotEpoch());
+            if (options.savedOnly) throw error;
             logSyncWarning('Failed to read persisted local data for sync; using in-memory snapshot', error);
         }
     } else {
@@ -603,6 +604,27 @@ const readLocalDataForSync = async (): Promise<AppData> => {
         people: [...state._allPeople],
         settings: state.settings ?? {},
     });
+};
+
+class LocalDataUnsafeError extends Error {}
+
+const readSavedLocalDataForKeepLocal = async (): Promise<AppData> => {
+    let reason: 'save-failed' | 'read-failed' | 'database-damaged' = 'save-failed';
+    try {
+        await syncServiceDependencies.flushPendingSave();
+        reason = 'read-failed';
+        const saved = await readLocalDataForSync({ savedOnly: true });
+        if (!await invokeSyncNative<boolean>('is_database_damaged')) return saved;
+        reason = 'database-damaged';
+    } catch (error) {
+        logSyncWarning('Keep local could not save or read the local data', error);
+    }
+    void syncServiceDependencies.logInfo('Keep local refused', {
+        scope: 'sync',
+        extra: { releaseCheck: 'v1.4.1/desktop-keep-local-refused', reason },
+        force: true,
+    });
+    throw new LocalDataUnsafeError('Keep local refused');
 };
 
 
@@ -889,9 +911,10 @@ const getSyncConfigDeps = () => ({
 });
 
 
-const writeSyncBackendDirect = (backend: SyncBackend): Promise<void> => (
-    writeSyncBackend(backend, getSyncConfigDeps())
-);
+const writeSyncBackendDirect = (backend: SyncBackend): Promise<void> => {
+    SyncService.noteSyncLocationChange();
+    return writeSyncBackend(backend, getSyncConfigDeps());
+};
 const readCloudProviderDirect = (): Promise<CloudProvider> => (
     readCloudProvider(getSyncConfigDeps())
 );
@@ -1147,6 +1170,7 @@ export class SyncService {
     private static lastWrittenHash: string | null = null;
     private static lastObservedHash: string | null = null;
     private static lastSuccessfulSyncLocalChangeAt = 0;
+    private static hasSyncedSinceStart = false;
     private static ignoreFileEventsUntil = 0;
     private static fileWriteIgnoreActive = false;
     private static externalSyncTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1260,6 +1284,10 @@ export class SyncService {
         }
     }
 
+
+    static noteSyncLocationChange(): void {
+        SyncService.hasSyncedSinceStart = false;
+    }
 
     static async noteSyncBackendPersisted(backend: SyncBackend): Promise<void> {
         if (SyncService.lastConfigurationSnapshot) {
@@ -1418,6 +1446,7 @@ export class SyncService {
         SyncService.lastWrittenHash = null;
         SyncService.lastObservedHash = null;
         SyncService.lastSuccessfulSyncLocalChangeAt = 0;
+        SyncService.hasSyncedSinceStart = false;
         SyncService.ignoreFileEventsUntil = 0;
         SyncService.fileWriteIgnoreActive = false;
         SyncService.externalSyncTimer = null;
@@ -2126,7 +2155,10 @@ export class SyncService {
                     readConfiguration: (requirements) => SyncService.readPersistedSyncConfiguration(requirements),
                     writeBackend: writeSyncBackendDirect,
                     writeSyncPath: (path) => SyncService.setSyncPath(path),
-                    clearSyncPath: () => clearSyncPath(getSyncConfigDeps()),
+                    clearSyncPath: () => {
+                        SyncService.noteSyncLocationChange();
+                        return clearSyncPath(getSyncConfigDeps());
+                    },
                     writeWebDav: (webdav) => SyncService.setWebDavConfig({
                         ...webdav,
                         replacePassword: true,
@@ -2401,6 +2433,7 @@ export class SyncService {
 
 
     static async setSyncPath(path: string): Promise<{ success: boolean; path: string; error?: string }> {
+        SyncService.noteSyncLocationChange();
         return writeSyncPath(path, getSyncConfigDeps());
     }
 
@@ -2441,6 +2474,7 @@ export class SyncService {
                 ...(lastSyncHistory ? { lastSyncHistory } : {}),
             });
             SyncService.lastSuccessfulSyncLocalChangeAt = syncedChangeAt;
+            SyncService.hasSyncedSinceStart = true;
             if (getStoreState().lastDataChangeAt !== syncedChangeAt) {
                 void syncServiceDependencies.logInfo('Sync kept an edit made while the sync status was saved pending', {
                     scope: 'sync',
@@ -3062,6 +3096,7 @@ export class SyncService {
     }
 
     private static hasPendingLocalChangesForExternalSync(): boolean {
+        if (!SyncService.hasSyncedSinceStart) return false;
         const state = getStoreState();
         if (!state.settings?.lastSyncAt) return false;
         if (state.lastDataChangeAt <= 0) return false;
@@ -3076,7 +3111,7 @@ export class SyncService {
 
     static async resolveExternalSyncChange(
         resolution: ExternalSyncChangeResolution
-    ): Promise<{ success: boolean; stats?: MergeStats; error?: string }> {
+    ): Promise<{ success: boolean; stats?: MergeStats; error?: string; localDataUnsafe?: true }> {
         if (!isTauriRuntimeEnv()) return { success: false, error: 'Desktop runtime is required.' };
         const backend = await SyncService.getSyncBackend();
         if (backend !== 'file') return { success: false, error: 'External file conflict handling is only available for file sync.' };
@@ -3093,8 +3128,7 @@ export class SyncService {
                 await runSyncDocumentExclusive(async () => {
                     const leaseToken = await acquireFileSyncLease();
                     try {
-                        await syncServiceDependencies.flushPendingSave();
-                        const localData = await injectExternalCalendars(await readLocalDataForSync());
+                        const localData = await injectExternalCalendars(await readSavedLocalDataForKeepLocal());
                         const sanitized = sanitizeAppDataForRemote(localData);
                         await SyncService.markSyncWrite(sanitized);
                         try {
@@ -3150,6 +3184,7 @@ export class SyncService {
         } catch (error) {
             SyncService.setPendingExternalSyncChange(pendingChange);
             const message = error instanceof Error ? error.message : String(error);
+            if (error instanceof LocalDataUnsafeError) return { success: false, error: message, localDataUnsafe: true };
             return { success: false, error: message };
         }
     }
@@ -3731,6 +3766,7 @@ export class SyncService {
                             syncServiceDependencies.applySyncedDataToStore(mergedData);
                         }
                         SyncService.lastSuccessfulSyncLocalChangeAt = info.getLocalSnapshotChangeAt();
+                        if (!context.usesConfigOverride) SyncService.hasSyncedSinceStart = true;
                         SyncService.setPendingExternalSyncChange(null);
                         getStoreState().setError(null);
                         SyncService.clearCoveredQueuedSyncRun(info.getLocalSnapshotChangeAt(), options);
@@ -3738,6 +3774,7 @@ export class SyncService {
                     onUnchangedSkip: (localSnapshotChangeAt) => {
                         commitCloudKitReadPosition();
                         SyncService.lastSuccessfulSyncLocalChangeAt = localSnapshotChangeAt;
+                        if (!context.usesConfigOverride) SyncService.hasSyncedSinceStart = true;
                         if (getStoreState().lastDataChangeAt !== localSnapshotChangeAt) {
                             void syncServiceDependencies.logInfo('Sync kept an edit made during an unchanged sync pending', {
                                 scope: 'sync',

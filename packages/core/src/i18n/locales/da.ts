@@ -1738,6 +1738,7 @@ export const daOverrides: Record<string, string> = {
     'settings.externalSyncMergedConflicts':
         'Synkronisering flettede eksterne ændringer med {{count}} konflikt(er) løst.',
     'settings.externalSyncResolveFailed': 'Kunne ikke løse ekstern synkroniseringsændring.',
+    'settings.externalSyncKeepLocalRefused': "Synkroniseringsfilen blev ikke ændret. Mindwtr kan ikke læse eller gemme opgaverne på denne enhed.",
     'settings.syncRetryQueued': 'Lokale ændringer ankom under synkronisering. Prøv igen i kø.',
     'settings.dropboxCleanupRetry':
         'Dropbox opsætning blev gemt. Oprydning af legitimationsoplysninger vil prøve igen.',
@@ -2182,6 +2183,7 @@ export const daOverrides: Record<string, string> = {
     'errorBoundary.retry': 'Prøv igen',
     'persistence.failureMessage': 'Dine seneste ændringer kunne ikke gemmes. Hold Mindwtr åben, og prøv igen.',
     'persistence.databaseDamaged': "Databasefilen på denne computer er beskadiget, så Mindwtr kan ikke gemme dine ændringer. Du ser den seneste kopi, der kunne læses. Eksporter en sikkerhedskopi, før du lukker Mindwtr.",
+    'persistence.databaseUnreadable': "Mindwtr kunne ikke læse dine opgaver: databasen er beskadiget, og data.json har ingen læsbar kopi. Tilføj ikke opgaver nu. Afslut Mindwtr, og flyt data.json og alle filer, der begynder med mindwtr.db, til dit skrivebord. Start derefter Mindwtr, og gendan et øjebliksbillede (Indstillinger › Synkronisering) eller en sikkerhedskopi (Indstillinger › Data).",
     'persistence.retrying': 'Gemmer...',
     'persistence.saved': 'Ændringer gemt',
     'audio.loading': 'Indlæser lyd...',

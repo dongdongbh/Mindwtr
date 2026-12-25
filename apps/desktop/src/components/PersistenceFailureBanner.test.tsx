@@ -1,5 +1,5 @@
-import { fireEvent, render, waitFor } from '@testing-library/react';
-import { useTaskStore } from '@mindwtr/core';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { useTaskStore, type Task } from '@mindwtr/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PersistenceFailureBanner, PersistenceFailureBannerView } from './PersistenceFailureBanner';
@@ -58,9 +58,19 @@ describe('PersistenceFailureBannerView', () => {
 });
 
 describe('PersistenceFailureBanner with a damaged database', () => {
-    const renderBanner = (dataLoaded: boolean) => render(
+    const task: Task = {
+        id: 'old',
+        title: 'Old',
+        status: 'inbox',
+        tags: [],
+        contexts: [],
+        createdAt: '2026-08-09T12:00:00.000Z',
+        updatedAt: '2026-08-09T12:00:00.000Z',
+    };
+    const showTasks = (tasks: Task[]) => useTaskStore.setState({ tasks, _allTasks: tasks });
+    const renderBanner = (loadFinished: boolean) => render(
         <LanguageProvider>
-            <PersistenceFailureBanner dataLoaded={dataLoaded} />
+            <PersistenceFailureBanner loadFinished={loadFinished} />
         </LanguageProvider>
     );
     const failWith = (message: string) => useTaskStore.setState({ persistenceFailure: { ...failure, message } });
@@ -69,8 +79,10 @@ describe('PersistenceFailureBanner with a damaged database', () => {
         vi.clearAllMocks();
         mocks.invokeNative.mockResolvedValue(false);
         useTaskStore.setState({ persistenceFailure: null });
+        showTasks([task]);
     });
     afterEach(() => {
+        showTasks([]);
         useTaskStore.setState({ persistenceFailure: null });
     });
 
@@ -86,6 +98,28 @@ describe('PersistenceFailureBanner with a damaged database', () => {
         expect(mocks.logWarn).toHaveBeenCalledWith('Damaged database notice shown', {
             scope: 'storage',
             extra: { releaseCheck: 'v1.4.1/desktop-damaged-database', source: 'load' },
+            force: false,
+        });
+    });
+
+    it('names the way back instead of an export when nothing could be read, also after a later save fails', async () => {
+        mocks.invokeNative.mockResolvedValue(true);
+        showTasks([]);
+        const { findByRole, getByRole, queryByRole } = renderBanner(true);
+
+        expect(await findByRole('alert')).toHaveTextContent(/could not read your tasks.*Quit Mindwtr.*restore a snapshot \(Settings › Sync\) or a backup \(Settings › Data\)/i);
+        act(() => {
+            showTasks([task]);
+            failWith('Failed to save data: file is not a database');
+        });
+        expect(getByRole('alert')).toHaveTextContent(/could not read your tasks/i);
+        expect(getByRole('alert')).not.toHaveTextContent(/last copy/i);
+        expect(queryByRole('button')).toBeNull();
+        expect(mocks.logWarn).toHaveBeenCalledTimes(1);
+        expect(mocks.logWarn).toHaveBeenCalledWith('Damaged database notice shown', {
+            scope: 'storage',
+            extra: { releaseCheck: 'v1.4.1/desktop-damaged-database', source: 'load-empty' },
+            force: true,
         });
     });
 
