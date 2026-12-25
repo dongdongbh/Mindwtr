@@ -1119,6 +1119,13 @@ final class NativeForegroundWebDAVTests: XCTestCase {
                          operation: operation, statusBefore: statusBefore)
     }
 
+    private func alarmsDuringALaterSync(slowing method: String? = nil) async throws -> AlarmSync {
+        try await alarmsDuringASync(request: { _ in ("syncPull", "{}") }, slowing: method) {
+            let first = try await self.command($0, "syncPull")
+            XCTAssertEqual(first["success"] as? Bool, true, "The first sync after the start has read the server")
+        }
+    }
+
     private func seedDueTaskAndRunningPomodoro() throws {
         let sql = try SQLiteBridge(url: database); defer { sql.close() }
         func rows(_ statement: String, _ values: [Any] = []) throws -> [[String: Any]] {
@@ -1279,7 +1286,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
     }
 
     func testAReminderReadThatCannotSettleDuringASyncEndsAndIsAskedForAgain() async throws {
-        let sync = try await alarmsDuringASync(slowing: "iosReminderPrepare"), wakes = ForegroundReminderWakes()
+        let sync = try await alarmsDuringALaterSync(slowing: "iosReminderPrepare"), wakes = ForegroundReminderWakes()
         _ = try await sync.host.observeReminders { wakes.record($0) }
         let check = Task { try await sync.host.reconcileReminders() }
         try await Task.sleep(nanoseconds: 300_000_000)
@@ -1475,7 +1482,7 @@ final class NativeForegroundWebDAVTests: XCTestCase {
     }
 
     func testARefusedReminderAlarmAndItsThreeLaterTriesDoNotStopARunningSync() async throws {
-        let sync = try await alarmsDuringASync(), wakes = ForegroundReminderWakes()
+        let sync = try await alarmsDuringALaterSync(), wakes = ForegroundReminderWakes()
         _ = try await sync.host.observeReminders { wakes.record($0) }
         await sync.reminders.refuseAdds()
         for _ in 0..<4 { do { _ = try await sync.host.reconcileReminders(); XCTFail("The alarm is refused") } catch {} }
