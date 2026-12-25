@@ -7708,8 +7708,9 @@ globalThis.MindwtrHost = {
             return taskResult('reminderSnooze', result);
         });
     },
-    logLinkHandoff(outcome: string, surface: string, scheme = 'upnote'): string {
+    logLinkHandoff(outcome: string, surface: string, requestedScheme?: string): string {
         return submit(async () => {
+            const scheme = requestedScheme === undefined ? 'upnote' : requestedScheme;
             if (!['opened', 'failed'].includes(outcome) || !['markdown', 'attachment'].includes(surface)
                 || !Object.hasOwn(LINK_APP_NAMES, scheme)) return {};
             const meta = { scope: 'links', force: true, context: { outcome, surface, scheme,
