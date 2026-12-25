@@ -663,10 +663,16 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
     let iosUploadConfirmed = false;
     let iosStoppedSyncOwed = false;
     const localChangeMayWait = () => iosStoppedSyncOwed || hasPendingLocalChange();
-    const confirmIosUpload = (answer: object) => {
-        iosUploadedChangeAt = syncResultUploadedChangeAt.get(answer) ?? useTaskStore.getState().lastDataChangeAt;
-        iosUploadConfirmed ||= syncResultUploadedChangeAt.has(answer);
+    const confirmIosUpload = (answer: object): boolean => {
+        const uploadedChangeAt = syncResultUploadedChangeAt.get(answer);
+        if (uploadedChangeAt === undefined) {
+            iosChangeSeenAt = null;
+            return false;
+        }
+        iosUploadedChangeAt = uploadedChangeAt;
+        iosUploadConfirmed = true;
         iosStoppedSyncOwed = false;
+        return true;
     };
     const planIosSyncAfterStop = async (answer: object) => {
         if (!syncResultsStoppedByDatabaseChange.has(answer) || (iosUploadConfirmed && !hasPendingLocalChange())) return;
@@ -764,10 +770,12 @@ export const createNativeSync = (bindings: NativeSyncBindings, fileEncryptionSta
             if (platform === 'ios' && !options.activationProbe && !bindings.fileSync) await planIosSyncAfterStop(answer);
             if (platform === 'ios' && answer.success && (!answer.skipped || answer.skipped === 'unchanged')
                 && !options.activationProbe) {
-                confirmIosUpload(answer);
+                const finished = confirmIosUpload(answer);
                 if (hasPendingLocalChange()) try {
-                    await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
+                    if (finished) await logLine('info', 'Native iOS sync kept an edit made during the cycle pending', { scope: 'native-ios', force: true,
                         extra: { releaseCheck: 'v1.3.9/sync-uploaded-mark', outcome: 'kept-pending' } });
+                    else await logLine('info', 'Native iOS cancelled sync left an edit waiting for upload', { scope: 'native-ios', force: true,
+                        extra: { releaseCheck: 'v1.4.1/ios-cancelled-sync-keeps-edit', outcome: 'kept-pending' } });
                 } catch { }
             }
             if (dropbox && iosBackend === 'cloud' && answer.success && !answer.skipped

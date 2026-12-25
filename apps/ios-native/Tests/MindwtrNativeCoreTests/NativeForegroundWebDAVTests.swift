@@ -860,6 +860,41 @@ final class NativeForegroundWebDAVTests: XCTestCase {
         try assertDiagnostics()
     }
 
+    func testAnEditStaysWaitingWhenItsSyncIsCancelledAndTheNextSyncSendsIt() async throws {
+        try await seed()
+        let setup = core()
+        try await openAndTest(setup); try await save(setup); await setup.close()
+        let host = core(), title = "Edited before the cancelled sync"
+        _ = try await host.start()
+        let first = try await command(host, "syncStored")
+        XCTAssertEqual(first["success"] as? Bool, true)
+        try await Self.captureTask(host, title)
+        let gate = remote.holdNextRequest()
+        let operation = Task { try await host.foregroundSync(command: "syncPull", requestJSON: "{}") }
+        XCTAssertEqual(gate.reached.wait(timeout: .now() + 30), .success, "The sync must reach the network")
+        operation.cancel()
+        try await Task.sleep(nanoseconds: 50_000_000)
+        gate.release.signal()
+        do { _ = try await operation.value; XCTFail("A cancelled sync cannot report a result") }
+        catch { XCTAssertTrue(error is CancellationError, "Expected CancellationError, got \(error)") }
+        let onServer = { String(decoding: try XCTUnwrap(self.remote.bytes("/sync/data.json")), as: UTF8.self) }
+        XCTAssertFalse(try onServer().contains(title))
+        let waiting = try await host.syncChangeObservation()
+        XCTAssertTrue(waiting.pending, "The cancelled sync sent nothing, so the edit still waits")
+        XCTAssertEqual(try markers("v1.4.1/ios-cancelled-sync-keeps-edit").map { $0["context"] as? [String: String] },
+            [["releaseCheck": "v1.4.1/ios-cancelled-sync-keeps-edit", "outcome": "kept-pending"]])
+        let schedule = try await host.syncChangeSchedule()
+        let delayMs = try XCTUnwrap(schedule.delayMs, "The app is told to sync again without a new edit")
+        XCTAssertLessThanOrEqual(delayMs, 15_000)
+        try await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
+        let next = try await command(host, "syncChange")
+        XCTAssertEqual(next["success"] as? Bool, true); XCTAssertEqual(next["skipped"] as? Bool, false)
+        XCTAssertTrue(try onServer().contains(title), "The next sync sends the edit")
+        let sent = try await host.syncChangeObservation()
+        XCTAssertFalse(sent.pending)
+        await host.close()
+    }
+
     func testCancelledStoredSyncThatSavedIsACleanCancellationAndTheNextSyncRuns() async throws {
         try await seed()
         let setup = core()
