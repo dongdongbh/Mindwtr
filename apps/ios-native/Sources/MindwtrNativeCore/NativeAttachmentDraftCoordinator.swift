@@ -1,6 +1,7 @@
 import Foundation
 import CoreFoundation
 import Darwin
+import AttachmentFileInstallerEngine
 
 enum AttachmentDraftBoundary: Sendable, Equatable {
     case beforeIntent, afterIntent, afterReservation, beforeStageProof, afterStageProof
@@ -125,6 +126,20 @@ final class NativeAttachmentDraftCoordinator {
         case .availability(let record): target = record.operations.lazy.compactMap(\.targetURI).first
         }
         return target.flatMap(URL.init(string:))?.deletingLastPathComponent().absoluteString
+    }
+
+    static func recordedIdentities(_ record: Store.VersionedRecord) -> [String?] {
+        switch record {
+        case .legacy(let record): return record.operations.flatMap { [$0.source.identity, $0.stage?.identity] }
+        case .mixed(let record): return mixedSaveAdds(record).flatMap { [$0.source.identity, $0.stage?.identity] }
+        case .availability(let record): return record.operations.flatMap { op -> [String?] in
+            switch op.resource {
+            case .owned(let source, let stage, _, _): return [source.identity, stage?.identity]
+            case .borrowed(let proof): return [proof.identity]
+            case .none: return []
+            }
+        }
+        }
     }
 
     static func hasEvidence(databaseURL: URL) -> Bool {
@@ -1021,7 +1036,7 @@ final class NativeAttachmentDraftCoordinator {
                     let sourceValue = try mixedAddFile(.snapshotSource(sourceURI: op.source.sourceURI),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     let latest = try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(sourceValue).utf8))
-                    guard latest == op.source, Self.equal(latest.sourceURI, op.source.sourceURI) else { throw Self.failure }
+                    guard latest.matches(saved: op.source) else { throw Self.failure }
                     try mixedAddBoundary(.beforePublication, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     _ = try? mixedAddFile(.publishStage(stage: stage(op.stage!), targetURI: op.targetURI, sha256: op.source.sha256),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
@@ -1406,7 +1421,8 @@ final class NativeAttachmentDraftCoordinator {
             guard let target = op.targetURI else { throw Self.failure }
             let observed = try MixedSaveObservation.read(file(.snapshotBaseline(attachmentID: op.attachmentId, targetURI: target), cancellation: cancellation))
             guard let actual = observed.proof, actual.sha256 == expected.sha256, actual.size == expected.size,
-                  Self.equal(actual.identity, expected.identity), Self.equal(actual.directoryIdentity, expected.directoryIdentity) else { throw Self.failure }
+                  matchesSavedFileIdentity(actual.identity, saved: expected.identity),
+                  matchesSavedFileIdentity(actual.directoryIdentity, saved: expected.directoryIdentity) else { throw Self.failure }
         case .owned:
             let owned = try Self.availabilityOwnedOperation(op)
             guard let reserved = owned.stage, let expected = owned.published else { throw Self.failure }
@@ -1513,7 +1529,7 @@ final class NativeAttachmentDraftCoordinator {
                     binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                 if proof == nil {
                     let raw = try availabilityFile(.snapshotSource(sourceURI: source.sourceURI), binding: binding, editorBinding: editorBinding, cancellation: cancellation)
-                    guard try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(raw).utf8)) == source else { throw Self.failure }
+                    guard try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(raw).utf8)).matches(saved: source) else { throw Self.failure }
                     try availabilityBoundary(.beforePublication, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
                     _ = try? availabilityFile(.publishStage(stage: stage(reserved), targetURI: target, sha256: filled.sha256),
                         binding: binding, editorBinding: editorBinding, cancellation: cancellation)
@@ -2567,9 +2583,7 @@ final class NativeAttachmentDraftCoordinator {
                 if proof == nil {
                     try cancellation.check()
                     let latest = try JSONDecoder().decode(Store.Source.self, from: Data(Self.json(file(.snapshotSource(sourceURI: op.source.sourceURI), cancellation: cancellation)).utf8))
-                    guard Self.equal(latest.sourceURI, op.source.sourceURI), latest.sha256 == op.source.sha256,
-                          latest.size == op.source.size, latest.identity == op.source.identity,
-                          latest.cacheRootIdentity == op.source.cacheRootIdentity, latest.parentIdentity == op.source.parentIdentity else { throw Self.failure }
+                    guard latest.matches(saved: op.source) else { throw Self.failure }
                     #if DEBUG
                     try hooks?.boundary?(.beforePublication)
                     #endif

@@ -42,6 +42,7 @@ final class AppUpdateRescueTests: XCTestCase {
         guard lstat(url.path, &info) == 0 else { throw HostFailure("The saved folder has no \(url.lastPathComponent)") }
         return "\(info.st_dev):\(info.st_ino)"
     }
+    private var phoneRestarts = false
     private func updatedApp(_ name: String) throws -> URL {
         let folder = root.appendingPathComponent(UUID().uuidString + "/Application/" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -63,7 +64,9 @@ final class AppUpdateRescueTests: XCTestCase {
             }
             try Data(text.utf8).write(to: journal)
         }
-        return try layout.move(folder)
+        let app = try layout.move(folder)
+        if phoneRestarts { try layout.restartPhone(app) }
+        return app
     }
     private func clearCaches(_ app: URL) throws {
         for file in try FileManager.default.contentsOfDirectory(at: layout.cache(app), includingPropertiesForKeys: nil) { try FileManager.default.removeItem(at: file) }
@@ -185,6 +188,11 @@ final class AppUpdateRescueTests: XCTestCase {
             } catch { failures.append("\(name): \(error)") }
         }
         XCTAssertEqual(failures, []); XCTAssertEqual(finished, 2)
+    }
+    func testAStuckFileDraftIsSavedOrDiscardedAfterTheUpdateAndAPhoneRestart() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testAStuckFileDraftOpensWithItsTextAndSavesAfterTheUpdate()
+        try await testDiscardingAStuckFileDraftFreesSyncAfterTheUpdate()
     }
     func testAStuckFileDraftOpensWithItsTextAndSavesAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0

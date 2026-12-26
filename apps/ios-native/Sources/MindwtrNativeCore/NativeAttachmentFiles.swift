@@ -1229,7 +1229,7 @@ final class NativeAttachmentFiles {
         func validateParent() throws {
             try checkOwnership()
             try verify(parent, path: path)
-            guard try Self.token(Self.identity(parent.fd)) == proof.directoryIdentity else {
+            guard try Self.matches(Self.identity(parent.fd), saved: proof.directoryIdentity) else {
                 throw NativeAttachmentFilesError.unavailable
             }
         }
@@ -1279,7 +1279,7 @@ final class NativeAttachmentFiles {
             try stable(fd, before: before, parent: parent, path: path)
             try validateParent()
             guard before.st_nlink == 1 else { throw NativeAttachmentFilesError.unavailable }
-            if !retainDifferent, Self.token(Identity(before)) != proof.identity || before.st_size != proof.size {
+            if !retainDifferent, !Self.matches(Identity(before), saved: proof.identity) || before.st_size != proof.size {
                 throw NativeAttachmentFilesError.unavailable
             }
             if retainDifferent, try Self.regular(fd).st_nlink != 1 || Self.named(parent).st_nlink != 1 {
@@ -1291,7 +1291,7 @@ final class NativeAttachmentFiles {
             try checkCancellation(); try validateFile()
         }
         try check()
-        if retainDifferent, Self.token(Identity(before)) != proof.identity || before.st_size != proof.size {
+        if retainDifferent, !Self.matches(Identity(before), saved: proof.identity) || before.st_size != proof.size {
             return .generationChanged
         }
         let content = try hashContents(fd, checkCancellation: check)

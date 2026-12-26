@@ -12001,6 +12001,7 @@ private final class Engine: @unchecked Sendable {
         return try Self.mixedSaveRelocation(original: recorded, current: current).originalManagedURI
     }
     private func logMovedDraft(_ record: NativeAttachmentDraftStore.VersionedRecord, outcome: String) {
+        logStepAfterRestart("draft", NativeAttachmentDraftCoordinator.recordedIdentities(record))
         guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record),
               let current = try? mixedSaveManagedURI(), !Self.ownedEqual(recorded, current) else { return }
         _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", outcome])
