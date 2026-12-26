@@ -123,6 +123,28 @@ describe('automation script sqlite writes', () => {
             .toEqual({ assignedTo: 'Bob', energyLevel: 'high', timeSpentMinutes: 12 });
     });
 
+    test('refuses new network-share attachments and keeps existing ones working', async () => {
+        const { dataPath, dbPath } = makeProfile();
+        const at = '2026-01-01T00:00:00.000Z';
+        const link = (id: string, uri: string, title = 'Doc') => ({ id, kind: 'link' as const, title, uri, createdAt: at, updatedAt: at });
+        const share = 'file://host/share/doc.txt';
+        await createMindwtrAutomationStorage({ dataPath, dbPath }).saveData({
+            tasks: [{ id: 'has-share', title: 'Has a share', status: 'inbox', tags: [], contexts: [], attachments: [link('old', share)], createdAt: at, updatedAt: at }],
+            projects: [], sections: [], areas: [], people: [], settings: {},
+        });
+        const service = await createMindwtrAutomationService({ dataPath, dbPath });
+        const refusal = 'Attachment uri must not point at a network share';
+
+        await expect(service.createTask({ input: `Review +Launch /link:${share}` })).rejects.toThrow(refusal);
+        await expect(service.createTask({ title: 'Review', props: { attachments: [link('new', share)] } })).rejects.toThrow(refusal);
+        await expect(service.updateTask('has-share', { attachments: [link('old', share), link('new', '//host/share/b.txt')] })).rejects.toThrow(refusal);
+        expect(await service.listTasks({ includeAll: true })).toHaveLength(1);
+        expect(await service.listProjects()).toHaveLength(0);
+
+        const renamed = await service.updateTask('has-share', { attachments: [link('old', share, 'Renamed doc')] });
+        expect(renamed.attachments?.[0]).toMatchObject({ title: 'Renamed doc', uri: share });
+    });
+
     test('creates and durably routes a quick-add project while explicit props win', async () => {
         const { dataPath, dbPath } = makeProfile();
         const service = await createMindwtrAutomationService({ dataPath, dbPath });

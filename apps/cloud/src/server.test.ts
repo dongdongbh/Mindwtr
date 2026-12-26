@@ -3661,6 +3661,43 @@ describe('cloud server api', () => {
         expect(archiveDeleted.status).toBe(404);
     });
 
+    test('refuses new network-share attachments over REST and keeps existing ones working', async () => {
+        const jsonHeaders = { ...authHeaders, 'content-type': 'application/json' };
+        const send = (method: string, path: string, body: unknown) => fetch(`${baseUrl}${path}`, {
+            method, headers: jsonHeaders, body: JSON.stringify(body),
+        });
+        const at = '2026-01-01T00:00:00.000Z';
+        const link = (id: string, uri: string, title = 'Doc') => ({ id, kind: 'link', title, uri, createdAt: at, updatedAt: at });
+        const share = 'file://host/share/doc.txt';
+        const task = { id: crypto.randomUUID(), title: 'Has a share', status: 'inbox', tags: [], contexts: [], attachments: [link('old', share)], createdAt: at, updatedAt: at };
+        const project = { id: crypto.randomUUID(), title: 'Has a share', status: 'active', color: '#111111', order: 0, tagIds: [], attachments: [link('old', share)], createdAt: at, updatedAt: at };
+        const seeded = await send('PUT', '/v1/data', { tasks: [task], projects: [project], sections: [], areas: [], people: [], settings: {} });
+        expect(seeded.status).toBe(200);
+
+        for (const [method, path, body] of [
+            ['POST', '/v1/tasks', { input: `Review +Launch /link:${share}` }],
+            ['POST', '/v1/tasks', { title: 'Review', props: { attachments: [link('new', share)] } }],
+            ['POST', '/v1/projects', { title: 'Review', props: { attachments: [link('new', share)] } }],
+            ['PATCH', `/v1/tasks/${task.id}`, { attachments: [link('old', share), link('new', '//host/share/b.txt')] }],
+            ['PATCH', `/v1/tasks/${task.id}`, { attachments: [link('old', 'file://host/share/other.txt')] }],
+            ['PATCH', `/v1/projects/${project.id}`, { attachments: [link('new', share)] }],
+        ] as const) {
+            const response = await send(method, path, body);
+            expect([method, path, response.status]).toEqual([method, path, 400]);
+            expect((await response.json()).error).toBe('Attachment uri must not point at a network share');
+        }
+        const stored = await (await fetch(`${baseUrl}/v1/data`, { headers: authHeaders })).json();
+        expect(stored.tasks).toHaveLength(1);
+        expect(stored.projects).toHaveLength(1);
+
+        for (const path of [`/v1/tasks/${task.id}`, `/v1/projects/${project.id}`]) {
+            expect((await send('PATCH', path, { title: 'Renamed' })).status).toBe(200);
+            expect((await send('PATCH', path, { attachments: [link('old', share, 'Renamed doc')] })).status).toBe(200);
+            expect((await send('PATCH', path, { attachments: [{ ...link('old', share), deletedAt: at }] })).status).toBe(200);
+        }
+        expect((await send('POST', '/v1/tasks', { input: 'Read /link:https://example.com/doc' })).status).toBe(201);
+    });
+
     test('guards a task PATCH with the strong ETag from the individual GET', async () => {
         const createResponse = await fetch(`${baseUrl}/v1/tasks`, {
             method: 'POST',

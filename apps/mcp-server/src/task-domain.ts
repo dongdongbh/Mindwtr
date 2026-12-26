@@ -33,7 +33,7 @@ import {
   normalizeOptionalTaskTimeSpentMinutes,
   normalizeOptionalTaskTokens,
 } from './input-validation.js';
-import { buildLinkAttachments, linkAttachmentsCreateSchema, normalizeLinkAttachmentInputs } from './link-attachments.js';
+import { assertNoNetworkShareQuickAddLink, buildLinkAttachments, linkAttachmentsCreateSchema, normalizeLinkAttachmentInputs } from './link-attachments.js';
 import type {
   AddTaskInput,
   Area,
@@ -202,6 +202,7 @@ export function normalizeMcpAddTaskInput(
   if (hasQuickAdd && input.quickAdd!.trim().length > MAX_TASK_QUICK_ADD_LENGTH) {
     throw new ValidationError(`Quick-add input too long (max ${MAX_TASK_QUICK_ADD_LENGTH} characters)`);
   }
+  if (hasQuickAdd) assertNoNetworkShareQuickAddLink(input.quickAdd!);
   const attachmentsMode = options.attachmentsMode ?? 'build';
   let attachments: unknown = undefined;
   if (input.attachments !== undefined) {

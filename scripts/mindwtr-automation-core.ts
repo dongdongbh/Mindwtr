@@ -1,9 +1,11 @@
 import {
     createSerializedAsyncQueue,
     executeCaptureTransaction,
+    findAddedNetworkShareAttachment,
     flushPendingSave,
     getPersistenceStatus,
     isTaskFinished,
+    NETWORK_SHARE_ATTACHMENT_ERROR,
     buildQuickAddParseOptions,
     parseQuickAdd,
     planAppDataTaskUpdate,
@@ -164,6 +166,10 @@ const sanitizeTaskPatch = (patch: Partial<Task>): Partial<Task> => {
     return sanitized as Partial<Task>;
 };
 
+const assertNoAddedNetworkShareAttachment = (next: Task['attachments'], existing?: Task['attachments']): void => {
+    if (findAddedNetworkShareAttachment(next, existing)) throw new Error(NETWORK_SHARE_ATTACHMENT_ERROR);
+};
+
 const sanitizeSectionPatch = (patch: Partial<Section>): Partial<Section> => {
     const sanitized: Partial<Section> = { ...patch };
     delete sanitized.id;
@@ -225,6 +231,7 @@ export async function createMindwtrAutomationService(options: AutomationServiceO
         ensureHelperTaskVersion(task, controls);
         if (!task) throw new Error(`Task not found: ${taskId}`);
         const sanitized = sanitizeTaskPatch(patch);
+        assertNoAddedNetworkShareAttachment(sanitized.attachments, task.attachments);
         const planned = planAppDataTaskUpdate({
             data: {
                 tasks: state._allTasks,
@@ -289,6 +296,8 @@ export async function createMindwtrAutomationService(options: AutomationServiceO
                         invalidDateCommands: undefined,
                     };
                 const explicitProps = { ...(props || {}) };
+                assertNoAddedNetworkShareAttachment(parsed.props.attachments);
+                assertNoAddedNetworkShareAttachment(explicitProps.attachments);
                 const parsedStatus = requireValidStatus(explicitProps.status);
                 if (parsedStatus) explicitProps.status = parsedStatus;
                 const shouldInferTaskStatus = parsed.props.status === undefined && explicitProps.status === undefined;

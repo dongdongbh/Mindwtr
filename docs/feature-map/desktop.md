@@ -571,7 +571,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Reach: Settings › Advanced › Automation › Enable local API server, Port, Bearer token.
 - Code: `apps/desktop/src/components/views/settings/SettingsAdvancedPage.tsx`, `apps/desktop/src/lib/local-api-server.ts`, `apps/desktop/src-tauri/src/local_api.rs`
 - Checks: `apps/desktop/src/components/views/settings/SettingsAdvancedPage.test.tsx`, `apps/desktop/src/components/views/settings/useSettingsAdvancedPage.test.tsx`
-- Notes: Default port is 3456. Native app only. The MCP server calls the same operations.
+- Notes: Default port is 3456. Native app only. The MCP server calls the same operations. New attachments that point at a network share are refused (400); an existing one can be kept, renamed or removed. The MCP server, `scripts/mindwtr-api.ts`, `scripts/mindwtr-cli.ts` and the self-hosted REST API follow the same rule, also for `/link:` in quick-add text (`findAddedNetworkShareAttachment` in `packages/core/src/attachment-link-utils.ts`, `is_network_share_uri` in `apps/desktop/src-tauri/src/mcp_tools.rs`).
 
 
 ### Task reliability

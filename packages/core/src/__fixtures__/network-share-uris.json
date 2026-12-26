@@ -1,0 +1,43 @@
+{
+    "refused": [
+        "file://host/share/doc.txt",
+        "FILE:\\\\host\\share",
+        "\\\\host\\share\\x.pdf",
+        "//host/share",
+        " file:////host/share ",
+        "file://localhost//host/share",
+        "file:///%2fhost/share",
+        "file:///%5c%5chost/share",
+        "file:/%2fhost/share",
+        "file:/%5Chost/share",
+        "file:///%2fhost/share/%ff.txt",
+        "\ufeff\\\\host\\share\\x.pdf",
+        "\ufefffile://host/share",
+        "\u0085//host/share",
+        "\u00a0\\\\host\\share",
+        "\u0000//host/share",
+        "\u0001file://host/share",
+        "fi\tle://host/share",
+        "file:/\r\n/host/share",
+        "/\t/host/share",
+        "\\\n\\host\\share",
+        "file:///%2\tfhost/share"
+    ],
+    "allowed": [
+        "file:///home/me/doc.txt",
+        "file://localhost/home/me/doc.txt",
+        "file:///C:/doc.txt",
+        "C:\\doc.txt",
+        "/home/me/doc.txt",
+        "/home/me//doc.txt",
+        "file:///home/me/%2f%2fdoc.txt",
+        "file:doc.txt",
+        "https://example.com//a",
+        "https://example.com/%2f%2fa",
+        "obsidian://open?vault=a",
+        "mailto:a@example.com",
+        "\ufeffhttps://example.com/a",
+        "",
+        "\t"
+    ]
+}

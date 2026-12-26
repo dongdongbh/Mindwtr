@@ -22,6 +22,46 @@ function isLikelyFilePath(value: string): boolean {
     return false;
 }
 
+function startsWithTwoSeparators(path: string): boolean {
+    return path.replace(/\\|%2f|%5c/gi, '/').startsWith('//');
+}
+
+export function isNetworkShareUri(value: string): boolean {
+    const uri = value.replace(/[\t\r\n]/g, '').replace(/^[\s\p{Cc}]+/u, '');
+    if (startsWithTwoSeparators(uri)) return true;
+    if (!/^file:/i.test(uri)) return false;
+
+    let path = uri.slice('file:'.length).replace(/\\/g, '/');
+    const authority = /^\/\/([^/]*)/.exec(path);
+    if (authority) {
+        if (!['', 'localhost'].includes(authority[1].toLowerCase())) return true;
+        path = path.slice(authority[0].length);
+    }
+    if (startsWithTwoSeparators(path)) return true;
+    try {
+        return startsWithTwoSeparators(new URL(uri).pathname);
+    } catch {
+        return false;
+    }
+}
+
+export const NETWORK_SHARE_ATTACHMENT_ERROR = 'Attachment uri must not point at a network share';
+
+export function findAddedNetworkShareAttachment(
+    next: readonly Attachment[] | null | undefined,
+    existing: readonly Attachment[] | null | undefined = [],
+): Attachment | undefined {
+    if (!Array.isArray(next)) return undefined;
+    return next.find((attachment: Attachment) => (
+        typeof attachment?.uri === 'string'
+        && !attachment.deletedAt
+        && isNetworkShareUri(attachment.uri)
+        && !existing?.some((current) => (
+            current.id === attachment.id && current.uri === attachment.uri && !current.deletedAt
+        ))
+    ));
+}
+
 function getFileTitle(value: string): string {
     const raw = value.replace(FILE_URI_PREFIX, '');
     const parts = raw.split(/[\\/]/).filter(Boolean);

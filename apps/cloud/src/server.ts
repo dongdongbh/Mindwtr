@@ -15,6 +15,7 @@ import {
     compactPurgedProjectTombstone,
     filterNotDeleted,
     filterProjectsBySearch,
+    findAddedNetworkShareAttachment,
     generateUUID,
     getNextProjectOrder,
     getReferenceTaskFieldClears,
@@ -23,6 +24,7 @@ import {
     keepSyncedSettingsStamps,
     mergeAppDataWithStats,
     sanitizeAppDataForRemote,
+    NETWORK_SHARE_ATTACHMENT_ERROR,
     normalizeTaskLifecycleFields,
     normalizeProjectLifecycleFields,
     normalizeProjectRepeatFields,
@@ -41,6 +43,7 @@ import {
     suppressLegacyTaskReminders,
     type Area,
     type AppData,
+    type Attachment,
     type Project,
     type Section,
     type Task,
@@ -123,6 +126,7 @@ import {
     finalizeCloudDataForWrite,
     finalizeWith,
     FINALIZE_REJECT_INVALID_REST_WRITE,
+    type CloudDocumentChange,
     type FinalizeCloudDataForWriteOptions,
 } from './server-document-change';
 import {
@@ -455,6 +459,15 @@ const isWrappedEntityPatchResult = <T extends CloudEntity>(
     isRecord(value) && value.kind === 'entity-patch' && isRecord(value.entity)
 );
 
+const attachmentsOf = (entity: CloudEntity): Attachment[] | undefined => (
+    (entity as { attachments?: Attachment[] }).attachments
+);
+
+const refuseNetworkShareAttachment = (): CloudDocumentChange => ({
+    kind: 'refuse',
+    response: errorResponse(NETWORK_SHARE_ATTACHMENT_ERROR, 400),
+});
+
 const readEntityObjectBody = async (
     req: Request,
     maxBodyBytes: number,
@@ -508,6 +521,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
         return await changeCloudDocument(context, finalizeWith(route.finalizeOptions), (data, nowIso) => {
             const entity = route.createEntity(bodyResult.body, data, nowIso);
             if (isResponse(entity)) return { kind: 'refuse', response: entity };
+            if (findAddedNetworkShareAttachment(attachmentsOf(entity))) return refuseNetworkShareAttachment();
             getEntityCollection(data, route).push(entity);
             return {
                 kind: 'write',
@@ -558,6 +572,10 @@ const handleEntityRoute = async <T extends CloudEntity>(
             const patchResult = route.patchEntity(bodyResult.body, collection[idx], data, nowIso);
             if (isResponse(patchResult)) return { kind: 'refuse', response: patchResult };
             const wrappedPatchResult = isWrappedEntityPatchResult<T>(patchResult);
+            const patched = wrappedPatchResult ? patchResult.entity : patchResult as T;
+            if (findAddedNetworkShareAttachment(attachmentsOf(patched), attachmentsOf(collection[idx]))) {
+                return refuseNetworkShareAttachment();
+            }
             const unchanged = wrappedPatchResult
                 ? patchResult.unchanged
                 : isSameStoredContent(collection[idx], patchResult) && hasSameStoredRows(before, data);
@@ -565,7 +583,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 logEmptyWriteSkipped('patch');
                 return { kind: 'unchanged', response: entityJsonResponse(route, collection[idx]) };
             }
-            collection[idx] = wrappedPatchResult ? patchResult.entity : patchResult as T;
+            collection[idx] = patched;
             return {
                 kind: 'write',
                 afterDurableWrite: wrappedPatchResult ? patchResult.afterDurableWrite : undefined,

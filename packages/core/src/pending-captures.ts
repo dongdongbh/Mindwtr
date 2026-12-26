@@ -3,6 +3,7 @@ import { captureDestinationProps, isCaptureDestinationAvailable, readCaptureDest
 
 
 import { prepareCaptureTask, type CaptureAssemblyInput } from './capture';
+import { findAddedNetworkShareAttachment } from './attachment-link-utils';
 import { normalizeShortcutTags } from './capture-deeplink';
 import { safeParseDate } from './date';
 import { getChecklistEditStatus } from './task-checklist-model';
@@ -423,6 +424,9 @@ async function assembleCaptureTask(
         const now = capturedAt && !Number.isNaN(capturedAt.getTime()) ? capturedAt : new Date();
         const parsed = parseQuickAdd(capture.title, projects, now, areas,
             buildQuickAddParseOptions(settings, { tasks, people }));
+        if (capture.source === ANDROID_CAPTURE_INTENT_SOURCE && findAddedNetworkShareAttachment(parsed.props.attachments)) {
+            return { failed: 'other' };
+        }
 
         let destination = capture.destination;
         let projectToCreate = capture.projectToCreate;

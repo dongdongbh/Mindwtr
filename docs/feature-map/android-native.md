@@ -457,7 +457,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `android-capture-intent-switch`, `android-capture-intent-token`, `android-capture-intent-copy`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CoreWork.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/CoreJob.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/contextautomation/ContextAutomationReceiver.kt`
 - Checks: `apps/android-native/scripts/check-runner-device.mjs`, `apps/android-native/scripts/check-bgsync-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/CoreJobTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/contextautomation/ContextTriggerTest.kt`
-- Notes: Off, or a wrong token, queues and stores nothing. Each capture is stored once by the background job, with no screen shown.
+- Notes: Text with a `/link:` to a network share is stored as a plain Inbox task, with no link. Off, or a wrong token, queues and stores nothing. Each capture is stored once by the background job, with no screen shown.
 
 ## Settings and General
 

@@ -385,6 +385,27 @@ describe('drainPendingCaptureQueue', () => {
 });
 
 
+describe('Android automation capture links', () => {
+    const text = 'Review doc /link:file://host/share/doc.txt';
+
+    it('keeps a network-share link from another app as plain text', async () => {
+        await openStore([]);
+        const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: { id: CAPTURE_ID, title: text, source: 'android-capture-intent' } });
+        await drainPendingCaptureQueue(storeDeps(queue.port));
+        expect(saved().tasks).toHaveLength(1);
+        expect(saved().tasks[0].title).toBe(text);
+        expect(saved().tasks[0].attachments ?? []).toEqual([]);
+        expect(queue.stored.size).toBe(0);
+    });
+
+    it('still attaches the link when a person types it in quick capture', async () => {
+        await openStore([]);
+        const queue = fakeQueue({ [`${CAPTURE_ID}.json`]: { id: CAPTURE_ID, title: text, source: 'android-quick-capture' } });
+        await drainPendingCaptureQueue(storeDeps(queue.port));
+        expect(saved().tasks[0]).toMatchObject({ title: 'Review doc', attachments: [{ kind: 'link', uri: 'file://host/share/doc.txt' }] });
+    });
+});
+
 describe('Android capture description persistence', () => {
     it('emits a content-free receipt after a new noted text capture is durable', async () => {
         await openStore([]);

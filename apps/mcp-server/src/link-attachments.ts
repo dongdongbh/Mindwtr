@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod';
-import type { Attachment } from '@mindwtr/core';
+import { findAddedNetworkShareAttachment, isNetworkShareUri, parseQuickAdd, type Attachment } from '@mindwtr/core';
 import { ValidationError } from './errors.js';
 
 export const MAX_LINK_ATTACHMENTS = 50;
@@ -56,28 +56,13 @@ type NormalizedLinkInput = {
 
 type NetworkSharePermission = (input: { id?: string; uri: string }) => boolean;
 
+const networkShareError = (uri: string): ValidationError => (
+  new ValidationError(`Link attachment uri must not point at a network share: ${uri}`)
+);
 
-const isNetworkShareUri = (uri: string): boolean => {
-  const scheme = /^[a-z][a-z0-9+.-]*:/i.exec(uri)?.[0];
-  if (!scheme) return /^[/\\]{2}/.test(uri);
-  if (scheme.toLowerCase() !== 'file:') return false;
-
-  const normalized = uri.slice(scheme.length).replace(/\\/g, '/');
-  const authority = /^\/\/([^/]*)/.exec(normalized);
-  if (authority) {
-    const host = authority[1].toLowerCase();
-    if ((host !== '' && host !== 'localhost')
-      || normalized.slice(authority[0].length).startsWith('//')) return true;
-  }
-
-
-  if (!/^file:\/\//i.test(uri)) return false;
-  try {
-    return /^[/\\]{2}/.test(decodeURIComponent(new URL(uri).pathname));
-  } catch {
-
-    return /^[/\\]{2}/.test(uri.replace(/^file:\/\//i, ''));
-  }
+export const assertNoNetworkShareQuickAddLink = (quickAdd: string): void => {
+  const refused = findAddedNetworkShareAttachment(parseQuickAdd(quickAdd).props.attachments);
+  if (refused) throw networkShareError(refused.uri);
 };
 
 const normalizeInputs = (
@@ -95,7 +80,7 @@ const normalizeInputs = (
     const preservedNetworkShare = networkShare
       && mayPreserveNetworkShare({ id, uri: input.uri });
     if (networkShare && !preservedNetworkShare) {
-      throw new ValidationError(`Link attachment uri must not point at a network share: ${trimmedUri}`);
+      throw networkShareError(trimmedUri);
     }
 
 

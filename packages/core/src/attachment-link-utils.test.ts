@@ -1,12 +1,30 @@
 import { describe, expect, it } from 'vitest';
+import networkShareUris from './__fixtures__/network-share-uris.json';
 
 import {
     createCompactLinkTitle,
+    findAddedNetworkShareAttachment,
     getAttachmentDisplayTitle,
+    isNetworkShareUri,
     normalizeAttachmentInput,
     normalizeLinkAttachmentInput,
     parseAttachmentLinkBatch,
 } from './attachment-link-utils';
+
+describe('network share links', () => {
+    it.each(networkShareUris.refused)('recognizes %j', (uri) => expect(isNetworkShareUri(uri)).toBe(true));
+    it.each(networkShareUris.allowed)('leaves %j alone', (uri) => expect(isNetworkShareUri(uri)).toBe(false));
+
+    it('reports only added or changed links', () => {
+        const link = (id: string, uri: string) => ({ id, kind: 'link' as const, title: 'Doc', uri, createdAt: '', updatedAt: '' });
+        const kept = link('kept', 'file://host/share/a.txt');
+        const added = link('added', 'file://host/share/a.txt');
+        expect(findAddedNetworkShareAttachment([{ ...kept, title: 'Renamed' }], [kept])).toBeUndefined();
+        expect(findAddedNetworkShareAttachment([{ ...added, deletedAt: '2026-01-01' }], [])).toBeUndefined();
+        expect(findAddedNetworkShareAttachment([kept, added], [kept])).toBe(added);
+        expect(findAddedNetworkShareAttachment([kept], [{ ...kept, deletedAt: '2026-01-01' }])).toBe(kept);
+    });
+});
 
 describe('normalizeLinkAttachmentInput', () => {
     it('builds a compact title for plain urls', () => {

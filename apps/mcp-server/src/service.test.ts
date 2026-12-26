@@ -946,6 +946,28 @@ describe('mcp service', () => {
   }, REAL_SQLITE_TEST_TIMEOUT_MS);
 
 
+  test('refuses a quickAdd link to a network share and saves nothing', async () => {
+    const dir = createTempDir();
+    writeFileSync(
+      join(dir, 'data.json'),
+      JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }),
+    );
+    const service = createService({ dbPath: join(dir, 'mindwtr.db'), readonly: false });
+    try {
+      for (const link of ['file://host/share/doc.txt', '\\\\host\\share\\doc.txt', 'Doc | file://host/share/doc.txt']) {
+        await expect(service.addTask({ quickAdd: `Review doc +Launch /link:${link}` }))
+          .rejects.toThrow('Link attachment uri must not point at a network share');
+      }
+      expect(await service.listTasks({})).toEqual([]);
+      expect(await service.listProjects()).toEqual([]);
+
+      const task = await service.addTask({ quickAdd: 'Review doc /link:https://example.com/doc' });
+      expect(task.attachments?.[0]?.uri).toBe('https://example.com/doc');
+    } finally {
+      await service.close();
+    }
+  }, REAL_SQLITE_TEST_TIMEOUT_MS);
+
   test('a retried quickAdd capture leaves one project and one task', async () => {
     const dir = createTempDir();
     writeFileSync(

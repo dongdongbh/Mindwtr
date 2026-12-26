@@ -468,6 +468,38 @@ pub(crate) fn operation(name: &str, input: &Map<String, Value>) -> Result<LocalO
     })
 }
 
+fn starts_with_two_separators(path: &str) -> bool {
+    path.to_ascii_lowercase()
+        .replace('\\', "/")
+        .replace("%2f", "/")
+        .replace("%5c", "/")
+        .starts_with("//")
+}
+
+pub(crate) fn is_network_share_uri(value: &str) -> bool {
+    let joined = value.replace(['\t', '\r', '\n'], "");
+    let uri = joined.trim_start_matches(|character: char| {
+        character.is_whitespace() || character.is_control() || character == '\u{feff}'
+    });
+    if starts_with_two_separators(uri) {
+        return true;
+    }
+    if !uri.to_ascii_lowercase().starts_with("file:") {
+        return false;
+    }
+    let normalized = uri[5..].replace('\\', "/");
+    let mut path = normalized.as_str();
+    if let Some(authority) = path.strip_prefix("//") {
+        let host = authority.split('/').next().unwrap_or_default();
+        if !host.is_empty() && !host.eq_ignore_ascii_case("localhost") {
+            return true;
+        }
+        path = &authority[host.len()..];
+    }
+    starts_with_two_separators(path)
+        || reqwest::Url::parse(uri).is_ok_and(|url| starts_with_two_separators(url.path()))
+}
+
 pub(crate) fn normalize_links(input: &Value) -> Result<Value, String> {
     let invalid = || "Invalid task link attachments".to_string();
     let items = input
@@ -495,25 +527,8 @@ pub(crate) fn normalize_links(input: &Value) -> Result<Value, String> {
             .map(str::trim)
             .filter(|uri| !uri.is_empty())
             .ok_or_else(invalid)?;
-        let network_path = |path: &str| path.replace('\\', "/").starts_with("//");
-        if network_path(uri) {
+        if is_network_share_uri(uri) {
             return Err(invalid());
-        }
-        if uri.to_ascii_lowercase().starts_with("file:") {
-            let normalized = uri[5..].replace('\\', "/");
-            if let Some(authority) = normalized.strip_prefix("//") {
-                let (host, path) = authority.split_once('/').unwrap_or((authority, ""));
-                if (!host.is_empty() && !host.eq_ignore_ascii_case("localhost"))
-                    || path.starts_with('/')
-                {
-                    return Err(invalid());
-                }
-            }
-            if let Ok(url) = reqwest::Url::parse(uri) {
-                if local_api::percent_decode(url.path()).is_some_and(|path| network_path(&path)) {
-                    return Err(invalid());
-                }
-            }
         }
         let id = match item.get("id") {
             None => None,
@@ -744,6 +759,25 @@ mod tests {
             )
             .is_err());
         }
+    }
+
+    #[test]
+    fn network_share_rule_matches_the_shared_core_cases() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../../packages/core/src/__fixtures__/network-share-uris.json"
+        ))
+        .unwrap();
+        let mismatched: Vec<&Value> = [("refused", true), ("allowed", false)]
+            .into_iter()
+            .flat_map(|(list, expected)| {
+                cases[list]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .filter(move |uri| is_network_share_uri(uri.as_str().unwrap()) != expected)
+            })
+            .collect();
+        assert!(mismatched.is_empty(), "{mismatched:?}");
     }
 
     #[test]

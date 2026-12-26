@@ -5870,6 +5870,7 @@ fn create_task_from_body(
         }
     }
     sanitize_task_patch_map(&mut task)?;
+    refuse_added_network_share_attachments(task.get("attachments"), None)?;
     task.retain(|_, value| !value.is_null());
     if task.get("reminderPolicy").is_none_or(Value::is_null)
         && !task.contains_key("suppressMindwtrReminders")
@@ -5996,6 +5997,7 @@ fn apply_task_patch_internal(
     };
     let mut sanitized = patch.clone();
     sanitize_task_patch_map(&mut sanitized)?;
+    refuse_added_network_share_attachments(sanitized.get("attachments"), task.get("attachments"))?;
     normalize_task_reminder_patch(&mut sanitized, default_skip);
     let explicit_order = if sanitized.contains_key("order") {
         sanitized.get("order").cloned()
@@ -6940,6 +6942,33 @@ fn valid_attachment_cloud_key(value: &str) -> bool {
         && extension.chars().count() <= 128
         && chars
             .all(|item| item.is_ascii_alphanumeric() || item == '.' || item == '_' || item == '-')
+}
+
+fn refuse_added_network_share_attachments(
+    next: Option<&Value>,
+    existing: Option<&Value>,
+) -> Result<(), String> {
+    let is_live = |attachment: &Value| !has_string_field(attachment, "deletedAt");
+    let existing = existing.and_then(Value::as_array);
+    let added = next.and_then(Value::as_array).is_some_and(|items| {
+        items.iter().any(|item| {
+            is_live(item)
+                && item["uri"]
+                    .as_str()
+                    .is_some_and(crate::mcp_tools::is_network_share_uri)
+                && !existing.is_some_and(|current| {
+                    current.iter().any(|current| {
+                        is_live(current)
+                            && current["id"] == item["id"]
+                            && current["uri"] == item["uri"]
+                    })
+                })
+        })
+    });
+    if added {
+        return Err("Attachment uri must not point at a network share".to_string());
+    }
+    Ok(())
 }
 
 fn valid_attachments(value: &Value) -> bool {
@@ -11949,6 +11978,59 @@ mod tests {
         for estimate in ["5min", "4hr+", "custom:1", "custom:15"] {
             assert!(valid_time_estimate(&Value::String(estimate.to_string())));
         }
+    }
+
+    #[test]
+    fn local_api_refuses_new_network_share_attachments_and_keeps_existing_ones() {
+        let link = |id: &str, uri: &str, title: &str| {
+            json!({
+                "id": id, "kind": "link", "title": title, "uri": uri,
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z"
+            })
+        };
+        let share = "file://host/share/doc.txt";
+        for uri in [
+            share,
+            r"\\host\share\doc.txt",
+            "//host/share/doc.txt",
+            "file:///%2fhost/share/doc.txt",
+            " file://localhost//host/share ",
+        ] {
+            let body =
+                json!({ "title": "Task", "props": { "attachments": [link("new", uri, "Doc")] } });
+            assert!(
+                create_task_from_body(body.as_object().unwrap(), "device-a", &json!({})).is_err(),
+                "{uri}"
+            );
+        }
+        let body = json!({ "title": "Task", "props": { "attachments": [link("new", "https://example.com/doc", "Doc")] } });
+        assert!(create_task_from_body(body.as_object().unwrap(), "device-a", &json!({})).is_ok());
+
+        let task = json!({
+            "id": "task-1", "title": "Task", "status": "next",
+            "attachments": [link("old", share, "Doc")]
+        });
+        let patch = |attachments: Value| {
+            let mut task = task.as_object().unwrap().clone();
+            apply_task_patch(
+                &mut task,
+                json!({ "attachments": attachments }).as_object().unwrap(),
+                "device-a",
+            )
+            .map(|()| task)
+        };
+        assert!(patch(json!([
+            link("old", share, "Doc"),
+            link("new", share, "Doc")
+        ]))
+        .is_err());
+        assert!(patch(json!([link("old", "file://host/share/other.txt", "Doc")])).is_err());
+        let renamed = patch(json!([link("old", share, "Renamed")])).expect("existing link");
+        assert_eq!(renamed["attachments"][0]["title"], "Renamed");
+        let mut removed = link("old", share, "Doc");
+        removed["deletedAt"] = json!("2026-01-02T00:00:00.000Z");
+        assert!(patch(json!([removed])).is_ok());
     }
 
     #[test]

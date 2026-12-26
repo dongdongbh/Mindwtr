@@ -591,6 +591,21 @@ describe('cloud-backed MCP service', () => {
   });
   }
 
+  test('refuses a quickAdd link to a network share before contacting the Cloud backend', async () => {
+    let requests = 0;
+    const service = createCloudService({
+      url: 'https://mindwtr.example.com',
+      token: 'cloud-token',
+      fetcher: async () => {
+        requests += 1;
+        return new Response(JSON.stringify({ task: cloudData.tasks[0] }), { status: 201 });
+      },
+    });
+    await expect(service.addTask({ quickAdd: 'Review doc /link:file://host/share/doc.txt' }))
+      .rejects.toThrow('Link attachment uri must not point at a network share');
+    expect(requests).toBe(0);
+  });
+
   test('keeps scalar task and project updates unconditional', async () => {
     const requests: Array<{ method: string; headers: Headers; body?: any }> = [];
     const service = createCloudService({
