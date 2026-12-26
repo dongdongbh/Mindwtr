@@ -114,6 +114,10 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         XCTAssertEqual(outer["method"] as? String, "projectFileAvailabilityOwned")
         let values = try XCTUnwrap(NativeJSON.jsonObject(with: Data(args.utf8)) as? [String]); return try object(XCTUnwrap(values.first))
     }
+    private func replaceFixtureState(_ state: [String: Any]) throws {
+        var outer = try object(String(contentsOf: journal)); outer["argumentsJSON"] = try json([json(state)])
+        try Data(json(outer).utf8).write(to: journal)
+    }
     private func retainedStart(_ core: CoreHost) async throws {
         do { _ = try await core.start(); XCTFail("Download must retain exact recovery") }
         catch { XCTAssertTrue(error is CoreHostProjectFileAvailabilityRecovery, "Unexpected startup failure: \(type(of: error)) \((try? state()["phase"]) ?? "none")") }
@@ -320,6 +324,33 @@ final class ProjectFileDownloadHostTests: XCTestCase {
     func testInterruptedDownloadFinishesOrStopsAfterThePhoneRestarted() async throws {
         phoneRestarts = true; defer { phoneRestarts = false }
         try await testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved()
+    }
+    func testDownloadStoppedBeforeTheCopyWasReservedFinishesAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: false, stops: false) }
+    func testDownloadStoppedBeforeTheCopyWasReservedCanStopAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: false, stops: true) }
+    func testDownloadThatFailedWithoutACopyCanStopAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: true, stops: true) }
+    private func stoppedBeforeTheCopy(reserved: Bool, stops: Bool) async throws {
+        let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
+        for selected in [AppFolderLayout.production, .library] {
+            layout = selected; let context = "\(selected)"
+            namespace = selected == .production ? "tech.dongdongbh.mindwtr" : isolatedNamespace; root = try layout.install(in: fixtureRoot); try await seed()
+            let faults = HostIOFaults(), first = host(faults: faults); _ = try await first.start(); let input = try await request(first)
+            var writes = 0; faults.journalWrite = { writes += 1; if writes == 3 { throw Injected.boundary } }
+            await refused { _ = try await first.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }; await first.close()
+            let id = try XCTUnwrap(state()["requestId"] as? String)
+            var saved = try state(); XCTAssertEqual(writes, 3, context); XCTAssertNil(saved["stage"], context)
+            XCTAssertNotNil(saved["managedDirectoryIdentity"], context); XCTAssertEqual(saved["reservationStarted"] as? Bool, false, context)
+            if reserved { saved["reservationStarted"] = true; try replaceFixtureState(saved) }
+            try layout.restartPhone(root)
+            if !stops {
+                let middle = host(); try await retainedStart(middle); let fired = await inject(middle, .afterStageProof)
+                await refused { _ = try await middle.recoverProjectFileAvailability(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close()
+            }
+            let cold = host(); try await retainedStart(cold)
+            if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
+            await cold.close(); let next = host(); _ = try await next.start(); await next.close()
+            XCTAssertEqual(try selectedURI() != "", !stops, context); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0.contains(".candidate") }, [], context)
+        }
     }
     func testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved() async throws {
         let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
