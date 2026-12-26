@@ -310,7 +310,7 @@ final class NativeVoiceHostTests: XCTestCase {
             }
         }
     }
-    private func interruptedVoiceSave(_ selected: AppFolderLayout, fixture: URL, text: String, journalWrite: Int) async throws -> String {
+    private func interruptedVoiceSave(_ selected: AppFolderLayout, fixture: URL, text: String, journalWrite: Int, moved: Bool = true) async throws -> String {
         rnCandidate = selected == .production; root = try selected.install(in: fixture)
         try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(json(["@mindwtr_sync_backend": "off"]).utf8).write(to: manifest)
@@ -323,8 +323,46 @@ final class NativeVoiceHostTests: XCTestCase {
         state.failJournalOn(journalWrite)
         let pending = try await core.stopVoiceCapture(handle, requestJSON: raw, readmission: { true })
         XCTAssertEqual(pending, .savePending); XCTAssertTrue(FileManager.default.fileExists(atPath: journal.path))
-        await core.close(); state.failJournalOn(nil); root = try selected.move(root)
+        await core.close(); state.failJournalOn(nil); if moved { root = try selected.move(root) }
         return handle.captureID.uuidString.lowercased()
+    }
+    private func putPublishedAudioBackInItsStage(_ selected: AppFolderLayout, _ taskID: String, empty: Bool) throws {
+        let voice = try XCTUnwrap(object(String(contentsOf: journal, encoding: .utf8))["voiceFiles"] as? [String: Any])
+        let stage = try XCTUnwrap(voice["stage"] as? [String: Any]), uri = try XCTUnwrap(stage["stageURI"] as? String)
+        let folder = selected.managed(root).appendingPathComponent(try XCTUnwrap(URL(string: uri)).deletingLastPathComponent().lastPathComponent)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        let file = folder.appendingPathComponent("stage")
+        try FileManager.default.moveItem(at: selected.managed(root).appendingPathComponent(taskID + ".m4a"), to: file)
+        if empty { XCTAssertEqual(truncate(file.path, 0), 0) }
+        var info = stat(); XCTAssertEqual(lstat(folder.path, &info), 0)
+        let text = try String(contentsOf: journal, encoding: .utf8), old = try XCTUnwrap(stage["privateDirectoryIdentity"] as? String)
+        XCTAssertTrue(text.contains(old))
+        try Data(text.replacingOccurrences(of: old, with: "\(info.st_dev):\(info.st_ino)").utf8).write(to: journal)
+    }
+    func testInterruptedVoiceSaveFinishesAfterThePhoneRestarted() async throws {
+        let fixture = root!; defer { root = fixture; rnCandidate = false }
+        for selected in [AppFolderLayout.production, .library] {
+            for (step, journalWrite) in [("before the copy", 2), ("before the stage is recorded", 3), ("empty stage", 4), ("filled stage", 4), ("published", 4)] {
+                let context = "\(selected) \(step)"
+                do {
+                    let taskID = try await interruptedVoiceSave(selected, fixture: fixture, text: "Typed voice task", journalWrite: journalWrite, moved: false)
+                    if step.hasSuffix(" stage") { try putPublishedAudioBackInItsStage(selected, taskID, empty: step.hasPrefix("empty")) }
+                    try selected.restartPhone(root)
+                    let before = (try? FileManager.default.contentsOfDirectory(atPath: selected.managed(root).path)) ?? []
+                    for _ in 1...2 {
+                        let cold = host(); _ = try await cold.start(); await cold.close()
+                        let tasks = try rows("SELECT id,attachments FROM tasks")
+                        XCTAssertEqual(tasks.compactMap { $0["id"] as? String }, [taskID], context)
+                        XCTAssertTrue((tasks.first?["attachments"] as? String ?? "").contains("audio/mp4"), context)
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
+                    }
+                    XCTAssertEqual(try Data(contentsOf: selected.managed(root).appendingPathComponent(taskID + ".m4a")), Data("synthetic AAC fixture".utf8), context)
+                    let stages = try FileManager.default.contentsOfDirectory(atPath: selected.managed(root).path).filter { $0.hasSuffix(".candidate") }
+                    XCTAssertEqual(stages, journalWrite == 3 ? before.filter { $0.hasSuffix(".candidate") } : [], context)
+                    XCTAssertEqual(selected.log(root).components(separatedBy: "v1.4.1/ios-file-step-after-restart").count, 2, context)
+                } catch { XCTFail("\(context): \(error)") }
+            }
+        }
     }
     private func recordings(_ selected: AppFolderLayout) throws -> [URL] {
         try FileManager.default.contentsOfDirectory(at: selected.cache(root), includingPropertiesForKeys: nil).filter { $0.pathExtension == "m4a" }
@@ -372,6 +410,7 @@ final class NativeVoiceHostTests: XCTestCase {
         let audio = Data("synthetic AAC fixture".utf8)
         let changes: [(String, Int, (_ source: URL, _ managed: URL, _ taskID: String) throws -> Void)] = [
             ("recording changed", 2, { source, _, _ in try Data("another AAC fixture!!".utf8).write(to: source) }),
+            ("recording replaced", 2, { source, _, _ in try audio.write(to: source, options: .atomic) }),
             ("recording unreadable", 2, { source, _, _ in try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: source.path) }),
             ("stage lost, recording kept", 4, { _, managed, _ in try FileManager.default.removeItem(at: managed) }),
             ("unproven target", 2, { source, managed, taskID in
@@ -380,10 +419,12 @@ final class NativeVoiceHostTests: XCTestCase {
                 try audio.write(to: managed.appendingPathComponent(taskID + ".m4a"))
             }),
         ]
-        for (name, journalWrite, change) in changes {
+        for (change, phoneRestarted) in changes.flatMap({ [($0, false), ($0, true)] }) {
+            let (problem, journalWrite, apply) = change, name = "\(problem), phone restarted: \(phoneRestarted)"
             do {
                 let taskID = try await interruptedVoiceSave(.production, fixture: fixture, text: "Typed voice task", journalWrite: journalWrite)
-                try change(XCTUnwrap(recordings(.production).first), AppFolderLayout.production.managed(root), taskID)
+                if phoneRestarted { try AppFolderLayout.production.restartPhone(root) }
+                try apply(XCTUnwrap(recordings(.production).first), AppFolderLayout.production.managed(root), taskID)
                 let before = try rows("SELECT id FROM tasks").count
                 let cold = host()
                 do { _ = try await cold.start(); XCTFail("\(name): the start must stop") } catch { }

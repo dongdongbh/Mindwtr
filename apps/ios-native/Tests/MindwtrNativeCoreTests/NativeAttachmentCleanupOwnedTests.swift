@@ -183,6 +183,13 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
         }
     }
 
+    private var phoneRestarts = false
+    private func update() throws { if phoneRestarts { try layout.restartPhone(root) } else { root = try layout.move(root) } }
+    func testInterruptedCleanupFinishesAtTheNextStartAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testInterruptedCleanupFinishesAtTheNextStartAfterTheAppFolderMoved()
+        try await testInterruptedCleanupKeepsAReplacedFileAfterTheAppFolderMoved()
+    }
     func testInterruptedCleanupFinishesAtTheNextStartAfterTheAppFolderMoved() async throws {
         let base = root!; defer { root = base; layout = .library }
         for selected in [AppFolderLayout.production, .library] {
@@ -191,7 +198,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
                 let value = core(faults: intentFault(boundary)); _ = try await value.start()
                 let before = try rows(), input = try request()
                 await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
-                root = try layout.move(root); let other = managed.appendingPathComponent("other-file.txt"); try bytes.write(to: other)
+                try update(); let other = managed.appendingPathComponent("other-file.txt"); try bytes.write(to: other)
                 let cold = core(); _ = try await cold.start()
                 XCTAssertEqual(try rows(), before, boundary); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), boundary)
                 XCTAssertFalse(FileManager.default.fileExists(atPath: target.path), boundary); XCTAssertEqual(try Data(contentsOf: other), bytes); await cold.close()
@@ -204,7 +211,7 @@ final class NativeAttachmentCleanupOwnedTests: XCTestCase {
             layout = selected; root = try layout.install(in: base); try await seed()
             let value = core(faults: intentFault()); _ = try await value.start(); let input = try request()
             await assertFailure { try await value.retireAttachmentCleanup(input) }; await value.close()
-            root = try layout.move(root); let replacement = Data("Replacement".utf8)
+            try update(); let replacement = Data("Replacement".utf8)
             try FileManager.default.removeItem(at: target); try replacement.write(to: target)
             let cold = core(); _ = try await cold.start(); await cold.close()
             XCTAssertEqual(try Data(contentsOf: target), replacement); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))

@@ -186,6 +186,43 @@ final class AttachmentFileInstallerEngineTests: XCTestCase {
     }
   }
 
+  func testStageCleanupAfterAPhoneRestartRemovesTheSameFileAndKeepsAnotherFile() throws {
+    func saved(_ identity: String, inodeOffset: UInt64 = 0) throws -> String {
+      let numbers = identity.split(separator: ":").compactMap { UInt64($0) }
+      guard numbers.count == 2 else { throw CocoaError(.formatting) }
+      return "\(numbers[0] + 2):\(numbers[1] + inodeOffset)"
+    }
+    for sameFile in [true, false] {
+      try withFixture { fixture in
+        let operationId = String(repeating: "6", count: 32)
+        let target = fixture.target("a.\(digest("candidate")).txt")
+        let engine = fixture.engine()
+        let prepared = try engine.prepareImmutableStage(targetInput: target, operationId: operationId)
+        try write("candidate", to: prepared.stagedUrl)
+
+        let outcome = try engine.cleanupImmutableStage(
+          stagedInput: prepared.stagedUrl,
+          targetInput: target,
+          operationId: operationId,
+          expectedStagedSha256: digest("candidate"),
+          expectedStagedIdentity: saved(prepared.stagedIdentity, inodeOffset: sameFile ? 0 : 1_000_000),
+          expectedDirectoryIdentity: saved(prepared.directoryIdentity),
+          expectedPrivateDirectoryIdentity: saved(prepared.privateDirectoryIdentity)
+        )
+
+        switch outcome {
+        case .removed:
+          XCTAssertTrue(sameFile)
+          XCTAssertFalse(FileManager.default.fileExists(atPath: prepared.stagedUrl.path))
+        case .conflict:
+          XCTAssertFalse(sameFile)
+          XCTAssertEqual(try fixture.internalArtifacts().count, 1)
+        default: XCTFail("Unexpected cleanup outcome")
+        }
+      }
+    }
+  }
+
   func testPreparedPrivateStageRecoveryRemovesOnlyRecordedInode() throws {
     try withFixture { fixture in
       let operationId = String(repeating: "4", count: 32)

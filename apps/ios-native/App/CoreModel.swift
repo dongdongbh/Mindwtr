@@ -12295,7 +12295,12 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 for source in sources where settled.contains(source.name) {
                     if try decode(source.body).text("kind") == "audio" {
-                        try await receiver.retirePendingAudio(for: source)
+                        if try await receiver.retirePendingAudio(for: source) {
+                            _ = try? await owner.host.call("logLine", argumentsJSON: json([
+                                "Native iOS Watch recording saved after an iPhone restart", try json([
+                                    "releaseCheck": "v1.4.1/ios-watch-audio-restart", "outcome": "saved"]),
+                            ]))
+                        }
                     } else {
                         try await receiver.retirePendingCommand(source, checklistOutcome: outcomes[source.name])
                     }

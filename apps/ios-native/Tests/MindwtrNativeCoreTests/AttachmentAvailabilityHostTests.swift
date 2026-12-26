@@ -325,8 +325,18 @@ class AttachmentAvailabilityHostTests: XCTestCase {
         XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
     }
     private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
-    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private var phoneRestarts = false
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        if phoneRestarts { try layout.restartPhone(XCTUnwrap(root)) } else { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    }
+    private var updateLogLine: String { phoneRestarts ? "v1.4.1/ios-file-step-after-restart" : "v1.4.1/ios-draft-folder-moved" }
     private func movedLog() -> String { layout.log(root) }
+    func testEveryUnfinishedDraftStepAlsoWorksAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testMovedDownloadedFileDraftIsSavedOrDiscarded()
+        try await testMovedSaveOfADownloadedFileStoppedAtEveryStepFinishes()
+        try await testMovedHalfFinishedDownloadRecovers()
+    }
     func testMovedDownloadedFileDraftIsSavedOrDiscarded() async throws {
         let parent = try XCTUnwrap(root); defer { root = parent }
         for kind in ["owned", "borrowed", "none"] { for saves in [true, false] {

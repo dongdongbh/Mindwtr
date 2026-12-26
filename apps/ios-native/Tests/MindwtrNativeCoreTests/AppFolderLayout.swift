@@ -66,6 +66,36 @@ enum AppFolderLayout {
         return { stop.signal(); stopped.wait() }
     }
 
+    func restartPhone(_ root: URL) throws {
+        var info = stat()
+        guard lstat(root.path, &info) == 0 else { throw HostFailure("The app folder is missing") }
+        let folder = database(root).deletingLastPathComponent(), old = "(?<![0-9:])\(UInt64(info.st_dev)):(?=[0-9])"
+        let seals = draftSeals(root), files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+        let saved = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        var next = UInt64(info.st_dev) + 2; while saved.contains("\(next)") { next += 2 }
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let changed = text.replacingOccurrences(of: old, with: "\(next):", options: .regularExpression)
+                .replacingOccurrences(of: "(device[^0-9a-z]+)\(UInt64(info.st_dev))(?![0-9])", with: "$1\(next)", options: .regularExpression)
+            if changed != text { try Data(changed.utf8).write(to: file) }
+        }
+        let journal = database(root).appendingPathExtension("pending.json")
+        guard var command = try? String(contentsOf: journal, encoding: .utf8) else { return }
+        for (kind, seal) in draftSeals(root) { if let before = seals[kind] { command = command.replacingOccurrences(of: before, with: seal) } }
+        try Data(command.utf8).write(to: journal)
+    }
+    private func draftSeals(_ root: URL) -> [String: String] {
+        typealias Store = NativeAttachmentDraftStore
+        guard let record = try? Store(databaseURL: database(root)).readVersioned()?.record else { return [:] }
+        var seals: [String: String] = [:]
+        switch record {
+        case .legacy(let draft): seals["save"] = try? Store.ownedSaveFingerprint(draft); seals["discard"] = try? Store.ownedDiscardFingerprint(draft)
+        case .mixed(let draft): seals["save"] = try? Store.mixedFingerprint(draft); seals["discard"] = try? Store.ownedMixedDiscardFingerprint(draft)
+        case .availability(let draft): seals["save"] = try? Store.availabilityFingerprint(draft); seals["discard"] = try? Store.ownedAvailabilityDiscardFingerprint(draft)
+        }
+        return seals
+    }
+
     func move(_ root: URL, foreign: Bool = false) throws -> URL {
         let suffix = self == .production ? [] : root.pathComponents.suffix(3)
         let old = suffix.reduce(root) { url, _ in url.deletingLastPathComponent() }

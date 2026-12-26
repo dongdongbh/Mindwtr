@@ -114,6 +114,10 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         XCTAssertEqual(outer["method"] as? String, "projectFileAvailabilityOwned")
         let values = try XCTUnwrap(NativeJSON.jsonObject(with: Data(args.utf8)) as? [String]); return try object(XCTUnwrap(values.first))
     }
+    private func replaceFixtureState(_ state: [String: Any]) throws {
+        var outer = try object(String(contentsOf: journal)); outer["argumentsJSON"] = try json([json(state)])
+        try Data(json(outer).utf8).write(to: journal)
+    }
     private func retainedStart(_ core: CoreHost) async throws {
         do { _ = try await core.start(); XCTFail("Download must retain exact recovery") }
         catch { XCTAssertTrue(error is CoreHostProjectFileAvailabilityRecovery, "Unexpected startup failure: \(type(of: error)) \((try? state()["phase"]) ?? "none")") }
@@ -314,6 +318,41 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             let restarted = host(); _ = try await restarted.start(); await restarted.close()
         }
     }
+    private var phoneRestarts = false
+    private func update() throws { if phoneRestarts { try layout.restartPhone(root) } else { root = try layout.move(root) } }
+    private var updateOutcome: String { phoneRestarts ? "\"outcome\":\"project\"" : "\"outcome\":\"finished\"" }
+    func testInterruptedDownloadFinishesOrStopsAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved()
+    }
+    func testDownloadStoppedBeforeTheCopyWasReservedFinishesAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: false, stops: false) }
+    func testDownloadStoppedBeforeTheCopyWasReservedCanStopAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: false, stops: true) }
+    func testDownloadThatFailedWithoutACopyCanStopAfterThePhoneRestarted() async throws { try await stoppedBeforeTheCopy(reserved: true, stops: true) }
+    private func stoppedBeforeTheCopy(reserved: Bool, stops: Bool) async throws {
+        let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
+        for selected in [AppFolderLayout.production, .library] {
+            layout = selected; let context = "\(selected)"
+            namespace = selected == .production ? "tech.dongdongbh.mindwtr" : isolatedNamespace; root = try layout.install(in: fixtureRoot); try await seed()
+            let faults = HostIOFaults(), first = host(faults: faults); _ = try await first.start(); let input = try await request(first)
+            var writes = 0; faults.journalWrite = { writes += 1; if writes == 3 { throw Injected.boundary } }
+            await refused { _ = try await first.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }; await first.close()
+            let id = try XCTUnwrap(state()["requestId"] as? String)
+            var saved = try state(); XCTAssertEqual(writes, 3, context); XCTAssertNil(saved["stage"], context)
+            XCTAssertNotNil(saved["managedDirectoryIdentity"], context); XCTAssertEqual(saved["reservationStarted"] as? Bool, false, context)
+            if reserved { saved["reservationStarted"] = true; try replaceFixtureState(saved) }
+            try layout.restartPhone(root)
+            if !stops {
+                let middle = host(); try await retainedStart(middle); let fired = await inject(middle, .afterStageProof)
+                await refused { _ = try await middle.recoverProjectFileAvailability(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close(); try layout.restartPhone(root)
+            }
+            let cold = host(); try await retainedStart(cold)
+            if reserved { await refused { _ = try await cold.recoverProjectFileAvailability(requestId: id) } }
+            if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
+            await cold.close(); let next = host(); _ = try await next.start(); await next.close()
+            XCTAssertEqual(try selectedURI() != "", !stops, context); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0.contains(".candidate") }, [], context)
+        }
+    }
     func testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved() async throws {
         let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
         for selected in [AppFolderLayout.production, .library] {
@@ -321,13 +360,14 @@ final class ProjectFileDownloadHostTests: XCTestCase {
                 for stops in [false, true] {
                     layout = selected; namespace = selected == .production ? "tech.dongdongbh.mindwtr" : isolatedNamespace
                     let context = "\(selected) \(boundary.rawValue) stops \(stops)"; scenario(context); root = try layout.install(in: fixtureRoot); try await seed()
+                    if phoneRestarts { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: true) }
                     let core = host(); _ = try await core.start(); let input = try await request(core), count = remote.counts[0], fired = await inject(core, boundary)
                     await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
                     XCTAssertTrue(fired(), context); let id = try XCTUnwrap(state()["requestId"] as? String), committed = try selectedURI() != ""
-                    await core.close(); root = try layout.move(root)
+                    await core.close(); try update()
                     let cold = host(); try await retainedStart(cold)
                     if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
-                    XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context); XCTAssertTrue(layout.log(root).contains("\"outcome\":\"finished\""), context); await cold.close()
+                    XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context); XCTAssertTrue(layout.log(root).contains(updateOutcome), context); await cold.close()
                     let kept = !stops || committed
                     XCTAssertEqual(try selectedURI() != "", kept, context); XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kept, context)
                     XCTAssertEqual(try cacheFiles().filter { UUID(uuidString: $0) != nil }, [], context); XCTAssertEqual(remote.counts[0], count + 1, context)
