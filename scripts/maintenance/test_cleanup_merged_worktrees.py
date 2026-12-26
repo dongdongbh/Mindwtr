@@ -36,7 +36,7 @@ class CleanupTests(unittest.TestCase):
         self.git(self.repo, "config", "user.name", "Fixture")
         self.git(self.repo, "config", "user.email", "fixture@example.invalid")
         self.git(self.repo, "config", "core.excludesFile", "/dev/null")
-        (self.repo / ".gitignore").write_text("node_modules/\n.orchestrator/\n.env\n.build-task*/\napps/ios-native/.build/\napps/desktop/src-tauri/target/\napps/mobile/android/\napps/android-native/**/build/\n.gradle/\n.kotlin/\n.cxx/\ncoverage/\n__pycache__/\n.venv-comments/\napps/mobile/.expo/\napps/mobile/expo-env.d.ts\napps/mobile/modules/*/.tests-tmp/\napps/desktop/dist/\napps/desktop/src-tauri/gen/schemas/\napps/ios-native/Resources/*.js*\napps/ios-native/Sources/MindwtrNativeCore/Resources/sandbox-host.js\napps/android-native/android/app/src/main/assets/\n.perf/\n", encoding="utf-8")
+        (self.repo / ".gitignore").write_text("node_modules/\n.orchestrator/\n.env\n.build-task*/\napps/ios-native/.build/\napps/desktop/src-tauri/target/\napps/mobile/android/\napps/android-native/**/build/\n.gradle/\n.kotlin/\n.cxx/\ncoverage/\n__pycache__/\n.venv-comments/\napps/mobile/.expo/\napps/mobile/expo-env.d.ts\napps/mobile/modules/*/.tests-tmp/\napps/desktop/dist/\napps/mcp-server/dist/\napps/desktop/src-tauri/gen/schemas/\napps/ios-native/Resources/*.js*\napps/ios-native/Sources/MindwtrNativeCore/Resources/sandbox-host.js\napps/android-native/android/app/src/main/assets/\n.perf/\ntest-results/\n", encoding="utf-8")
         (self.repo / "source.txt").write_text("committed fixture\n", encoding="utf-8")
         self.git(self.repo, "add", ".")
         self.git(self.repo, "commit", "-m", "initial fixture")
@@ -337,6 +337,11 @@ class CleanupTests(unittest.TestCase):
                      "apps/android-native/android/build/cache", "apps/android-native/android/app/build/cache",
                      "apps/android-native/android/app/.cxx/cache", "apps/android-native/android/widget/build/cache",
                      "apps/android-native/android/app/src/main/assets/core-host.js",
+                     "apps/android-native/android/app/src/main/assets/core-host.qjsc",
+                     "apps/android-native/android/whisper/build/cache", "apps/android-native/android/whisper/.cxx/cache",
+                     "apps/android-native/android/third_party/quickjs-wrapper/build/cache",
+                     "apps/android-native/android/third_party/quickjs-wrapper/.cxx/cache", "apps/mcp-server/dist/index.js",
+                     "apps/android-native/build-tools/node_modules/pkg/index.js", "test-results/.last-run.json",
                      "apps/ios-native/Resources/core-host.js", "apps/ios-native/Resources/label-keys.json",
                      "apps/ios-native/Sources/MindwtrNativeCore/Resources/sandbox-host.js",
                      "apps/mobile/.expo/types/router.d.ts", "apps/mobile/expo-env.d.ts",
@@ -769,6 +774,45 @@ class CleanupTests(unittest.TestCase):
         self.git(self.repo, "branch", "keep-detached", detached.decode())
         self.assertEqual(self.candidate(self.run_cleanup())["decision"], "removed")
 
+    def later(self, days):
+        return dict(save_commits=True, now=lambda: self.now + days * 86400)
+
+    def test_save_commits_removes_unmerged_worktree_and_keeps_every_commit(self):
+        self.git(self.worktree, "checkout", "--detach")
+        commits = []
+        for text in ("first detached\n", "second detached\n"):
+            (self.worktree / "source.txt").write_text(text)
+            self.git(self.worktree, "commit", "-am", text.strip())
+            commits.append(self.git(self.worktree, "rev-parse", "HEAD").strip().decode())
+            self.git(self.worktree, "checkout", "--detach", "HEAD~1")
+        self.git(self.worktree, "checkout", "retained-topic")
+        (self.worktree / "source.txt").write_text("unmerged branch work\n")
+        self.git(self.worktree, "commit", "-am", "unmerged")
+        branch_head = self.git(self.worktree, "rev-parse", "HEAD")
+        item = self.candidate(self.run_cleanup(**self.later(11)))
+        self.assertEqual((item["decision"], item["reason"]), ("removed", "retired"))
+        self.assertFalse(self.worktree.exists())
+        self.assertEqual(self.git(self.repo, "rev-parse", "retained-topic"), branch_head)
+        saved = self.git(self.repo, "for-each-ref", "--format=%(objectname)", "refs/wt-archive").decode().split()
+        self.assertEqual(sorted(saved), sorted(commits))
+        self.assertEqual(len(item["saved_refs"]), 2)
+
+    def test_save_commits_judges_age_by_commit_and_not_by_touched_files(self):
+        (self.worktree / "source.txt").write_text("recent commit\n")
+        self.git(self.worktree, "commit", "-am", "recent commit")
+        self.age()
+        self.assert_skip("recent_activity", **self.later(9))
+        os.utime(self.worktree / "source.txt", (self.now + 11 * 86400,) * 2)
+        self.assertEqual(self.candidate(self.run_cleanup(**self.later(11)))["decision"], "removed")
+
+    def test_save_commits_still_refuses_uncommitted_work(self):
+        (self.worktree / "source.txt").write_text("uncommitted\n")
+        self.assert_skip("dirty_or_untracked", **self.later(11))
+
+    def test_failed_commit_save_prevents_removal(self):
+        with patch.object(cleanup.Cleanup, "save_unreachable_commits", side_effect=cleanup.SafetyError("git_operation_failed")):
+            self.assert_skip("git_operation_failed", **self.later(11))
+
     def test_report_is_written_under_the_machine_lock(self):
         self.archive_root.mkdir(mode=0o700)
         report_path = self.archive_root / "latest-apply.json"
@@ -870,6 +914,24 @@ class CleanupTests(unittest.TestCase):
                     with self.assertRaisesRegex(cleanup.SafetyError, expected):
                         cleanup.process_active(self.worktree)
 
+
+    def test_package_file_mapped_through_a_shared_hard_link_is_not_activity(self):
+        package = self.ignored_file("node_modules/pkg/native.node")
+        source = self.worktree / "source.txt"
+
+        def active(*opened):
+            output = b"p123\0\n" + b"".join(b"f" + fd + b"\0n" + os.fsencode(name) + b"\0\n" for fd, name in opened)
+            with patch.object(cleanup.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, b"")):
+                return cleanup.process_active(self.worktree)
+
+        self.assertTrue(active((b"mem", package)))
+        os.link(package, self.base / "bun cache copy")
+        self.assertFalse(active((b"mem", package)))
+        self.assertFalse(active((b"mem", package), (b"txt", package)))
+        self.assertTrue(active((b"txt", source)))
+        self.assertTrue(active((b"12", package)))
+        self.assertTrue(active((b"mem", package), (b"cwd", self.worktree)))
+        self.assertTrue(active((b"mem", source)))
 
     def test_lsof_warnings_only_tolerated_for_unrelated_unstattable_mounts(self):
         def warning(mount):

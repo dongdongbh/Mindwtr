@@ -35,20 +35,30 @@ Review the JSON first. Add `--apply` and change the report filename to `latest-a
 
 The default inactivity threshold is ten days; `--older-than-days` accepts a positive number. Repeat `--protect` for paths that must remain. The primary checkout and the direct-child names `native-ios-foundation`, `ios-editor-draft-recovery`, and `apple-ui-wda` are always protected. Branches remain after retirement, including branches attached to removed worktrees.
 
+## Worktrees whose commits landed under another id
+
+A cherry-picked or rebased commit reaches `main` with a new id, so the ancestor gate keeps skipping its worktree. Add `--save-commits` to retire those worktrees too:
+
+- HEAD does not have to be on `origin/main`, and commits left in the HEAD reflog do not block. Branches stay. Before the removal, the tool stores each reflog commit that no branch, tag or `origin/main` reaches as `refs/wt-archive/<worktree name>/<commit>`. If that fails, the worktree stays. The report lists the names under `saved_refs`.
+- Age is the time of the last commit or the last checkout. File times do not count, because scans and mass edits touch the files of unused worktrees.
+- Every other gate still applies. Uncommitted work, unknown ignored files and open files still block.
+
+Bring a saved commit back with `git branch <name> refs/wt-archive/<worktree name>/<commit>`.
+
 ## Admission gates
 
 Every candidate must satisfy all of these checks:
 
 - Its exact Git registration is an unlocked, non-prunable, direct child of the configured worktree root.
 - The primary checkout, candidate, configured paths, and ancestors are real paths without symlink components. Source/evidence symlinks are skipped, with one exception: a tracked symlink whose target text is relative and, normalized as text without following any link, has no leading `..` (for example `apps/android-native/android/widget/src/main/res`, on main since 2026-10-01). Such a link counts only its own mtime. The check reads only the link text, so a chain such as `up -> .` plus `esc -> up/../x` is admitted even though it resolves outside the worktree. This is safe because neither the tool nor Git removal follows links; removal only unlinks them. Links inside proven ignored generated groups count only their own mtime and are never followed; ordinary Git removal unlinks them while retaining external targets.
-- Its current HEAD is an ancestor of freshly fetched `origin/main` during apply. Local main, commit age, and other remote refs are insufficient. Replace refs are disabled for Git proofs.
-- Every commit in the worktree's HEAD reflog (`git reflog show HEAD` inside the worktree) is reachable from `origin/main`, a branch, or a tag. Removal deletes that reflog, so a commit made on a detached HEAD and then left would be lost. Such a worktree skips with `unreachable_reflog_commit`.
+- Unless `--save-commits` is set, its current HEAD is an ancestor of freshly fetched `origin/main` during apply. Local main, commit age, and other remote refs are insufficient. Replace refs are disabled for Git proofs.
+- Unless `--save-commits` is set, every commit in the worktree's HEAD reflog (`git reflog show HEAD` inside the worktree) is reachable from `origin/main`, a branch, or a tag. Removal deletes that reflog, so a commit made on a detached HEAD and then left would be lost. Such a worktree skips with `unreachable_reflog_commit`.
 - Tracked and ordinary untracked status is clean, including submodule state, or every change is already on `origin/main`. Assume-unchanged and skip-worktree index hints cause refusal because they can hide modified source. Any `assume-unchanged` or `skip-worktree` index flag prevents retirement because Git status/removal can hide modified source behind these flags. The tool never clears them.
 - A change counts as already on `origin/main` only when the path holds the same bytes and file mode as `origin/main:<path>`, or is absent in both. Bytes are compared raw (`git hash-object --no-filters`), so line-ending and smudge filters make the compare fail. Only single-sided status entries qualify: untracked (`??`), a staged-only change (`M `, `A `, `D `), or a worktree-only change (` M`, ` D`). An entry with both columns set (`MM`, `AM`, `AD`, `MD`, and the like) means the index holds a third version, so it always skips. Conflicted and type-changed entries always skip. Renames are seen as a delete plus an add. The report gives `merged_inactive_changes_on_origin_main` and the changed path count. Any other change skips with `dirty_or_untracked`.
 - At proof time the tool stores each proven path's status entry and its `lstat` signature (inode, size, mtime in nanoseconds, mode). During apply, after the final recheck, it reads status again and requires the same list. Then, for each path in turn, it requires the same signature, proves the bytes again, and only then restores that tracked path to HEAD with `git restore` or unlinks that untracked file. Any difference stops the worktree with `changed_before_discard`. Git's ordinary removal then refuses any other change.
 - Every ignored file belongs to a narrow generated directory or `.orchestrator` evidence. Unknown ignored files, including `.env`, local agent configuration, arbitrary root `build` directories, and generated native project source, prevent retirement.
 - A metadata scan finds no file or directory activity within the threshold. Source, evidence, and generated-file mtimes all count; changing an existing generated file is visible even when its parent directory remains old.
-- A bounded `lsof +D` probe reports no process cwd/open file in the candidate. Any process that `lsof` names makes the candidate `active_process`, even when `lsof` exits 1. Missing `lsof`, warnings, other probe failures, and timeouts skip the candidate. One warning is tolerated: `lsof: WARNING: can't stat() <type> file system <mount>` for a mount that is not the candidate, above it, or inside it. On dd's Arch machine Docker's overlay and `nsfs` mounts print this warning on every run.
+- A bounded `lsof +D` probe reports no process cwd/open file in the candidate. Any process that `lsof` names makes the candidate `active_process`, even when `lsof` exits 1. One case does not count: a package file in `node_modules` that a process of another checkout has mapped or runs as its program, because Bun hard-links one copy into every checkout. Missing `lsof`, warnings, other probe failures, and timeouts skip the candidate. One warning is tolerated: `lsof: WARNING: can't stat() <type> file system <mount>` for a mount that is not the candidate, above it, or inside it. On dd's Arch machine Docker's overlay and `nsfs` mounts print this warning on every run.
 
 The generated allowlist is below. Each entry is written by a build or test command. An entry counts only when Git ignores the file; a matching file that Git does not ignore shows as untracked and blocks the worktree. An allowlisted ignored group containing tracked source is skipped. Other dependencies, caches, logs, and evidence in other places (for example `packages/core/.orchestrator`, `.review-logs`, `apps/mobile/modules/whisper-engine/.gate-logs`) stay excluded until their owner and producer are added here and tested.
 
@@ -65,6 +75,11 @@ The generated allowlist is below. Each entry is written by a build or test comma
 | `apps/android-native/android/app/src/main/assets/core-host.js` | `node apps/android-native/scripts/build-bundle.mjs` |
 | `apps/android-native/android/.gradle`, `build`, `app/build`, `app/.cxx`, `widget/build` | Gradle builds of the native Android app |
 | `apps/android-native/android/.kotlin` | the Kotlin Gradle plugin; on dd's machines Git ignores it through `.git/info/exclude` |
+| `apps/android-native/android/whisper/build`, `.cxx`; `apps/android-native/android/third_party/quickjs-wrapper/build`, `.cxx` | Gradle builds of the voice and JavaScript engine modules |
+| `apps/android-native/android/app/src/main/assets/core-host.qjsc` | the precompiled core bundle |
+| `apps/mcp-server/dist` | `bun run --filter mindwtr-mcp build` |
+| `apps/android-native/build-tools/node_modules` | `npm ci` for the FOSS build |
+| root `test-results` | Playwright screenshots and traces of failed browser tests |
 | `apps/android-native/.gradle`, `build`, `app/build`; `apps/mobile/android/.gradle`, `build`, `app/build` | Gradle builds from the older layout and the React Native app |
 | `apps/mobile/.expo`, `apps/mobile/expo-env.d.ts` | `expo start` and Expo Router typed routes |
 | `apps/mobile/modules/whisper-engine/.tests-tmp` | `apps/mobile/modules/whisper-engine/scripts/test_prepare_vendor.py` |
