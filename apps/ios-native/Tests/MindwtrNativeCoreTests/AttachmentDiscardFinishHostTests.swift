@@ -123,8 +123,16 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
         try await host.finishAttachmentDraftDiscard(expectedSession: record.session.sessionID, requestId: XCTUnwrap(record.discard?.requestId))
     }
     private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
-    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private var phoneRestarts = false
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        if phoneRestarts { try layout.restartPhone(XCTUnwrap(root)) } else { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    }
+    private var updateLogLine: String { phoneRestarts ? "v1.4.1/ios-file-step-after-restart" : "v1.4.1/ios-draft-folder-moved" }
     private func movedLog() -> String { layout.log(root) }
+    func testEveryUnfinishedDraftStepAlsoWorksAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testMovedDraftOfTheFirstTwoFormatsIsDiscarded()
+    }
     func testMovedDraftOfTheFirstTwoFormatsIsDiscarded() async throws {
         let fixture = try XCTUnwrap(root); defer { root = fixture }
         for version in [1, 2] {
@@ -134,7 +142,7 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
             let cold = core(); _ = try await cold.start(); _ = try await finish(cold, retained)
             XCTAssertNil(try store.read()); XCTAssertNil(try editor.read())
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).filter { $0 != ".mindwtr-attachment-installer.lock" }, ["baseline.txt"]); await cold.close()
-            XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-folder-moved"))
+            XCTAssertTrue(movedLog().contains(updateLogLine))
         }
     }
     private func stagePrepared(version: Int = 2, prefix: Int = 0, content: String = "empty") async throws -> CoreHost {

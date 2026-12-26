@@ -9203,6 +9203,7 @@ export function createNativeSync() {
         ['preexisting-journal-replay', 'v1.3.5/ios-preexisting-attachment-journal-replay'],
         ['container-relocation', 'v1.3.5/ios-attachment-container-recovery'],
         ...['saved', 'discarded', 'finished'].map(outcome => ['draft-folder-moved', 'v1.4.1/ios-draft-folder-moved', outcome]),
+        ...['voice', 'draft', 'project', 'reminders'].map(outcome => ['file-step-after-restart', 'v1.4.1/ios-file-step-after-restart', outcome]),
         ['draft-refused-file-dropped', 'v1.4.1/ios-draft-refused-file-dropped'],
         ['discarded-file-copy', 'v1.4.1/ios-discard-frees-sync'],
         ['photo-add', 'v1.3.5/ios-task-photo-add'],

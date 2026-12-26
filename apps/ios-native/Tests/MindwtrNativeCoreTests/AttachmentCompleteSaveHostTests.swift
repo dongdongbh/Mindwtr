@@ -308,8 +308,21 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
     }
 
     private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
-    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private var phoneRestarts = false
+    private func moveApplicationFolder(foreign: Bool = false) throws {
+        if phoneRestarts { try layout.restartPhone(XCTUnwrap(root)) } else { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    }
+    private var updateLogLine: String { phoneRestarts ? "v1.4.1/ios-file-step-after-restart" : "v1.4.1/ios-draft-folder-moved" }
     private func movedLog() -> String { layout.log(root) }
+    func testEveryUnfinishedDraftStepAlsoWorksAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testDraftWithAFileThatWasRefusedBeforeAnyWriteKeepsItsTextAndEarlierFileAfterAnUpdate()
+        try await testMovedDraftSavesItsFileAndTheReplacedFileIsCleaned()
+        try await testMovedDraftTakesMoreFilesAfterEachMoveAndSavesAll()
+        try await testMovedHalfFinishedAddFromAMiddleFolderCompletes()
+        try await testMovedSaveStoppedAtEveryStepFinishes()
+        try await testMovedSaveOfOnlyARemovedFileStoppedAtEveryStepStartsAndFinishes()
+    }
     func testAddRemoveAndSaveFinishWhileTheSystemTouchesTheFileRecords() async throws {
         for version in [3, 4] {
             let fixture = try isolate(); defer { root = fixture }
@@ -370,6 +383,35 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path).filter { UUID(uuidString: $0) != nil }, [])
         await host.close()
     }
+    func testARemovedNewFileIsDeletedBySaveAfterThePhoneRestarted() async throws { try await saveWithARemovedNewFileAfterARestart { _ in false } }
+    func testARemovedNewFileIsDeletedWhenSaveStoppedBeforeTheDeletionAfterThePhoneRestarted() async throws {
+        try await saveWithARemovedNewFileAfterARestart { if case .beforeSaveTarget = $0 { return true } else { return false } }
+    }
+    func testARemovedNewFileIsDeletedWhenSaveStoppedAfterTheDeletionAfterThePhoneRestarted() async throws {
+        try await saveWithARemovedNewFileAfterARestart { if case .afterSaveTarget = $0 { return true } else { return false } }
+    }
+    private func saveWithARemovedNewFileAfterARestart(stopsAt: @escaping (AttachmentDraftBoundary) -> Bool) async throws {
+        for version in [3, 4] {
+            let fixture = try isolate(), context = "version \(version)"; defer { root = fixture }
+            try installInApplicationFolder()
+            let first = try await seed(historyVersion: version), kept = try await add(first), removed = try await add(first)
+            try await remove(first, id: removed.requestId); await first.close(); try layout.restartPhone(root)
+            let host = core(); _ = try await host.start(); _ = try await host.readEditorDraft()
+            let hooks = AttachmentDraftHostHooks(); var stopped = false
+            hooks.boundary = { if !stopped && stopsAt($0) { stopped = true; throw HostFailure("Injected stop") } }
+            await host.configureAttachmentDraftHost(hooks)
+            do { _ = try await save(host); XCTAssertFalse(stopped, context) }
+            catch { XCTAssertTrue(stopped, "\(context) \(error)") }
+            await host.close()
+            for start in 1...2 { let next = core(); do { _ = try await next.start() } catch { XCTFail("\(context) start \(start): \(error)") }; await next.close() }
+            try released(); let saved = try XCTUnwrap(NativeJSON.jsonObject(with: Data(XCTUnwrap(task()["attachments"] as? String).utf8)) as? [[String: Any]])
+            let keptLeaf = try XCTUnwrap(URL(string: kept.targetURI)).lastPathComponent, removedLeaf = try XCTUnwrap(URL(string: removed.targetURI)).lastPathComponent
+            XCTAssertEqual(try Data(contentsOf: managed.appendingPathComponent(keptLeaf)), Data("borrowed source bytes".utf8), context)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: managed.appendingPathComponent(removedLeaf).path), "\(context) removed file stays")
+            XCTAssertEqual(saved.filter { $0["id"] as? String == kept.requestId && $0["deletedAt"] == nil }.count, 1, context)
+            XCTAssertEqual(saved.filter { $0["id"] as? String == removed.requestId && $0["deletedAt"] == nil }.count, 0, "\(context) \(saved)")
+        }
+    }
     func testMovedDraftSavesItsFileAndTheReplacedFileIsCleaned() async throws {
         for (version, moves) in [(3, 1), (4, 1), (3, 2), (4, 2)] {
             let fixture = try isolate(); defer { root = fixture }
@@ -387,7 +429,7 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
                 XCTAssertEqual(answer["status"] as? String, "available")
                 XCTAssertEqual((answer["open"] as? [String: Any])?["uri"] as? String, managed.appendingPathComponent(leaf).absoluteString)
             }
-            await host.close(); XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-folder-moved"))
+            await host.close(); XCTAssertTrue(movedLog().contains(updateLogLine))
         }
     }
     func testMovedDraftWithOnlyARemovedFileFinishesTheRemoval() async throws {

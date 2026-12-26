@@ -298,6 +298,12 @@ struct NativeAttachmentDraftStore {
             self.cacheRootIdentity = cacheRootIdentity
             self.parentIdentity = parentIdentity
         }
+        func matches(saved: Source) -> Bool {
+            sourceURI.utf8.elementsEqual(saved.sourceURI.utf8) && sha256 == saved.sha256 && size == saved.size
+                && matchesSavedFileIdentity(identity, saved: saved.identity)
+                && matchesSavedFileIdentity(cacheRootIdentity, saved: saved.cacheRootIdentity)
+                && matchesSavedFileIdentity(parentIdentity, saved: saved.parentIdentity)
+        }
         private enum CodingKeys: String, CodingKey, CaseIterable { case sourceURI, sha256, size, identity, cacheRootIdentity, parentIdentity }
         init(from decoder: Decoder) throws {
             let c = try NativeAttachmentDraftStore.container(CodingKeys.self, from: decoder)

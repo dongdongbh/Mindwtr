@@ -9732,6 +9732,7 @@ private final class Engine: @unchecked Sendable {
         if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file.located(in: try movedVoiceFolder(file))) }
         try clearPending(); voiceWarmEnvelope = nil
         logMovedStep(command.voiceFiles.flatMap { try? movedVoiceFolder($0) })
+        if let file = command.voiceFiles { logStepAfterRestart("voice", [file.source.identity, file.stage?.directoryIdentity]) }
         acknowledgeVoice(action == .settings ? "settings" : action == .capture ? "capture" : "speech", action == .result ? ((try NativeVoiceJSON.object(value, maximum: 2 * 1024 * 1024)["outcome"] as? String) ?? "failed") : "saved", binding: binding)
         return value
     }
@@ -12000,6 +12001,7 @@ private final class Engine: @unchecked Sendable {
         return try Self.mixedSaveRelocation(original: recorded, current: current).originalManagedURI
     }
     private func logMovedDraft(_ record: NativeAttachmentDraftStore.VersionedRecord, outcome: String) {
+        logStepAfterRestart("draft", NativeAttachmentDraftCoordinator.recordedIdentities(record))
         guard let recorded = NativeAttachmentDraftCoordinator.recordedManagedURI(record),
               let current = try? mixedSaveManagedURI(), !Self.ownedEqual(recorded, current) else { return }
         _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", outcome])
@@ -23203,6 +23205,10 @@ private final class Engine: @unchecked Sendable {
         return ["namespace": location.bundleIdentifier, "device": String(identity.st_dev), "inode": String(identity.st_ino)]
     }
 
+    private static func appleReminderStorageIdentity(_ binding: [String: Any]) -> String {
+        "\(binding["device"] as? String ?? ""):\(binding["inode"] as? String ?? "")"
+    }
+
     private func appleRemindersRead(_ request: [String: Any], cancellation: NativeAttachmentCancellation, drainAccepted: Bool = false) throws -> Any {
         try cancellation.check()
         guard !localRequests.isClosing else { throw CancellationError() }
@@ -23474,7 +23480,10 @@ private final class Engine: @unchecked Sendable {
               Self.isInteger(reference["byteCount"]), let count = reference["byteCount"] as? Int,
               (1...8 * 1024 * 1024).contains(count),
               let storage = frame["storage"] as? [String: Any], Set(storage.keys) == Set(["namespace", "device", "inode"]),
-              Self.equalJSON(storage, try appleReminderStorageBinding()) else { throw Self.appleReminderFailure }
+              case let binding = try appleReminderStorageBinding(), Self.equalJSON(storage["namespace"], binding["namespace"]),
+              matchesSavedFileIdentity(Self.appleReminderStorageIdentity(binding), saved: Self.appleReminderStorageIdentity(storage)) else {
+            throw Self.appleReminderFailure
+        }
         if !(frame["registry"] is NSNull) {
             guard let registry = frame["registry"] as? [String: Any],
                   Set(registry.keys) == Set(["phase", "expectedRaw", "nextRaw"]),
@@ -23646,9 +23655,10 @@ private final class Engine: @unchecked Sendable {
               let library = calendarPushDatabaseBinding, try Self.bindingIdentity(databaseURL) == library else { throw Self.appleReminderFailure }
         var command = original
         var item = try validateAppleReminderItem(command)
+        let binding = try appleReminderStorageBinding()
         func current() throws {
             guard started, !closed, lockFD >= 0, context === runtime, deviceStorage === storage, database === connection,
-                  try Self.bindingIdentity(databaseURL) == library, Self.equalJSON(try appleReminderStorageBinding(), item.frame["storage"]),
+                  try Self.bindingIdentity(databaseURL) == library, Self.equalJSON(try appleReminderStorageBinding(), binding),
                   let saved = pending, try ownedEncoded(saved) == ownedEncoded(command) else { throw Self.appleReminderFailure }
             try requireAppleReminderJournal()
             if let disk = try loadPendingJournal(checkingEditorSnapshot: false) {
@@ -23736,6 +23746,7 @@ private final class Engine: @unchecked Sendable {
         try clearPending()
         try? backupOperationFiles.discard(item.reference, provenRejected: false)
         if item.registry?["phase"] as? String == "published" { _ = try? invoke("appleReminderItemAcknowledged", arguments: []) }
+        logStepAfterRestart("reminders", [(item.frame["storage"] as? [String: Any]).map(Self.appleReminderStorageIdentity)])
         return terminal
     }
 
@@ -32122,6 +32133,12 @@ private final class Engine: @unchecked Sendable {
         guard folder != nil else { return }
         _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", "finished"])
     }
+    private func logStepAfterRestart(_ step: String, _ savedIdentities: [String?]) {
+        var info = stat()
+        guard lstat(databaseURL.path, &info) == 0,
+              savedIdentities.contains(where: { $0.map { !$0.hasPrefix("\(UInt64(info.st_dev)):") } ?? false }) else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["file-step-after-restart", step])
+    }
     private func movedCleanupProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof) throws -> NativeAttachmentFiles.BaselineAttachmentProof {
         guard let folder = URL(string: proof.targetURI)?.deletingLastPathComponent().absoluteString,
               let target = MovedDraftFolder(recordedURI: folder, currentURI: try projectManagedURI())?.current(proof.targetURI) else { return proof }
@@ -32156,6 +32173,10 @@ private final class Engine: @unchecked Sendable {
               after.st_dev == actual.st_dev, after.st_ino == actual.st_ino,
               actual.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR) else { throw Self.projectFileAddFailure }
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
+    }
+    private static func sameSavedFolder(_ current: String?, saved: String?) -> Bool {
+        guard let current, let saved else { return current == nil && saved == nil }
+        return matchesSavedFileIdentity(current, saved: saved)
     }
     #if DEBUG
     private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker"])
@@ -32890,7 +32911,8 @@ private final class Engine: @unchecked Sendable {
             started: started, activation: recoveryActivationPending, command: command, journal: binding)
         if let command {
             let state = try projectDownloadJournal(command)
-            turn.acknowledged = state; turn.managedDirectoryIdentity = state.version == 2 ? try projectManagedIdentity() : state.managedDirectoryIdentity
+            turn.acknowledged = state; turn.managedDirectoryIdentity = try projectManagedIdentity()
+            guard state.version == 2 || Self.sameSavedFolder(turn.managedDirectoryIdentity, saved: state.managedDirectoryIdentity) else { throw Self.projectDownloadFailure }
             turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
             try configureProjectDownloadWitness(state, turn: turn)
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
@@ -33010,7 +33032,7 @@ private final class Engine: @unchecked Sendable {
                   !prior.targetRetired || state.targetRetired, !prior.stageRetired || state.stageRetired, !prior.sourceRetired || state.sourceRetired,
                   prior.stage == nil || prior.stage == state.stage, prior.filled == nil || prior.filled == state.filled,
                   prior.published == nil || prior.published == state.published,
-                  prior.managedDirectoryIdentity == nil || prior.managedDirectoryIdentity == state.managedDirectoryIdentity else { throw Self.projectDownloadFailure }
+                  prior.managedDirectoryIdentity == nil || Self.sameSavedFolder(state.managedDirectoryIdentity, saved: prior.managedDirectoryIdentity) else { throw Self.projectDownloadFailure }
             let before = ProjectDownloadPhase.allCases.firstIndex(of: prior.phase)!, after = ProjectDownloadPhase.allCases.firstIndex(of: state.phase)!
             guard after == before || after == before + 1 || state.version == 2 && prior.phase == .intent && state.phase == .domainSaved
                 || state.abandoned && state.phase == .settled else { throw Self.projectDownloadFailure }
@@ -33321,7 +33343,7 @@ private final class Engine: @unchecked Sendable {
             if publication == nil {
                 try requireProjectDownloadTurn(strict: true)
                 let observedSource = try projectDownloadFile(.snapshotSource(sourceURI: source.sourceURI), turn: turn, cancellation: cancellation)
-                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(observedSource).utf8)) == source else { throw Self.projectDownloadFailure }
+                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(observedSource).utf8)).matches(saved: source) else { throw Self.projectDownloadFailure }
                 _ = try projectDownloadFile(.observeFilledStage(stage: projectStage(state.stage!), sha256: source.sha256, size: source.size), turn: turn, cancellation: cancellation)
                 try projectDownloadBoundary(.beforePublication); try requireProjectDownloadTurn(strict: true)
                 _ = try? projectDownloadFile(.publishStage(stage: projectStage(state.stage!), targetURI: target, sha256: source.sha256), turn: turn, cancellation: cancellation)
@@ -33463,6 +33485,7 @@ private final class Engine: @unchecked Sendable {
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [state.config[0] == "webdav" ? "webdav-project-download" : Self.projectDownloadBackend(state.config) == "dropbox" ? "dropbox-project-download" : "selfhosted-project-download", outcome])
         try requireProjectDownloadTurn(strict: false)
         logMovedStep(turn.movedFolder)
+        logStepAfterRestart("project", [state.source?.identity])
         projectDownloadAcknowledgedTurn = turn
         projectDownloadTurn = nil
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON((Self.projectObject(state.envelopeJSON)["prepared"] as! [String: Any])["result"]!)
@@ -33617,8 +33640,8 @@ private final class Engine: @unchecked Sendable {
         if let command {
             let state = try projectFileAddJournal(command)
             turn.acknowledged = state; turn.movedFolder = try movedProjectFolder(state.envelopeJSON)
-            turn.managedDirectoryIdentity = turn.acknowledged?.managedDirectoryIdentity
-            guard try projectManagedIdentity() == turn.managedDirectoryIdentity else { throw Self.projectFileAddFailure }
+            turn.managedDirectoryIdentity = try projectManagedIdentity()
+            guard Self.sameSavedFolder(turn.managedDirectoryIdentity, saved: state.managedDirectoryIdentity) else { throw Self.projectFileAddFailure }
         } else { turn.managedDirectoryIdentity = try projectManagedIdentity() }
         projectFileAddTurn = turn
         try requireProjectFileAddTurn()
@@ -33646,7 +33669,7 @@ private final class Engine: @unchecked Sendable {
                   !prior.targetRetired || state.targetRetired, !prior.stageRetired || state.stageRetired,
                   prior.stage == nil || prior.stage == state.stage, prior.filled == nil || prior.filled == state.filled,
                   prior.published == nil || prior.published == state.published,
-                  prior.managedDirectoryIdentity == nil || prior.managedDirectoryIdentity == state.managedDirectoryIdentity else { throw Self.projectFileAddFailure }
+                  prior.managedDirectoryIdentity == nil || Self.sameSavedFolder(state.managedDirectoryIdentity, saved: prior.managedDirectoryIdentity) else { throw Self.projectFileAddFailure }
             let before = ProjectAddPhase.allCases.firstIndex(of: prior.phase)!, after = ProjectAddPhase.allCases.firstIndex(of: state.phase)!
             guard after == before || after == before + 1 || state.abandoned && state.phase == .settled else { throw Self.projectFileAddFailure }
         }
@@ -33817,7 +33840,7 @@ private final class Engine: @unchecked Sendable {
             var value = try? projectFile(.verifyPublication(targetURI: target, stage: projectStage(state.stage!), sha256: state.source.sha256, size: state.source.size), turn: turn, cancellation: cancellation, ignoringCancellation: true)
             if value == nil {
                 let current = try projectFile(.snapshotSource(sourceURI: state.source.sourceURI), turn: turn, cancellation: cancellation)
-                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(current).utf8)) == state.source else { throw Self.projectFileAddFailure }
+                guard try JSONDecoder().decode(ProjectSource.self, from: Data(Self.ownedJSON(current).utf8)).matches(saved: state.source) else { throw Self.projectFileAddFailure }
                 _ = try projectFile(.observeFilledStage(stage: projectStage(state.stage!), sha256: state.source.sha256, size: state.source.size), turn: turn, cancellation: cancellation)
                 try projectBoundary(.beforePublication)
                 _ = try? projectFile(.publishStage(stage: projectStage(state.stage!), targetURI: target, sha256: state.source.sha256), turn: turn, cancellation: cancellation)
@@ -34042,6 +34065,7 @@ private final class Engine: @unchecked Sendable {
         try requireProjectDownloadTurn()
         }
         logMovedStep(turn.movedFolder)
+        logStepAfterRestart("project", [state.source.identity])
         projectFileAddTurn = nil
         let envelope = try Self.projectObject(state.envelopeJSON), prepared = envelope["prepared"] as! [String: Any]
         return state.abandoned ? "{\"abandoned\":true}" : try Self.ownedJSON(prepared["result"]!)

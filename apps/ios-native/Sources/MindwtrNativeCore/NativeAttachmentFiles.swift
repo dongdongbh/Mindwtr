@@ -966,7 +966,7 @@ final class NativeAttachmentFiles {
         guard path.cache, path.components.count == 1,
               UUID(uuidString: path.components[0])?.uuidString.lowercased() == path.components[0],
               Self.validDigest(proof.sha256), proof.size >= 0, proof.size <= Int64(Self.maximumPlaintextSourceBytes),
-              proof.cacheRootIdentity == Self.token(cacheIdentity), proof.parentIdentity == proof.cacheRootIdentity,
+              Self.matches(cacheIdentity, saved: proof.cacheRootIdentity), proof.parentIdentity == proof.cacheRootIdentity,
               Self.validToken(proof.identity) else { throw NativeAttachmentFilesError.invalidRequest }
         return try retireGeneration(path: path,
             proof: .init(sha256: proof.sha256, size: proof.size, identity: proof.identity, directoryIdentity: proof.parentIdentity),
@@ -1025,14 +1025,14 @@ final class NativeAttachmentFiles {
             let currentCache = try openRoot(true); defer { Darwin.close(currentCache) }
             try verify(stage, path: stagePath)
             let outputInfo = try Self.regular(output), namedStage = try Self.named(stage)
-            guard Self.token(Identity(before)) == sourceProof.identity, before.st_size == sourceProof.size,
-                  try Self.token(Self.identity(cacheRoot)) == sourceProof.cacheRootIdentity,
+            guard Self.matches(Identity(before), saved: sourceProof.identity), before.st_size == sourceProof.size,
+                  try Self.matches(Self.identity(cacheRoot), saved: sourceProof.cacheRootIdentity),
                   try Self.identity(currentCache) == Self.identity(cacheRoot),
-                  try Self.token(Self.identity(source.fd)) == sourceProof.parentIdentity,
-                  try Self.token(Self.identity(managed)) == stageProof.directoryIdentity,
+                  try Self.matches(Self.identity(source.fd), saved: sourceProof.parentIdentity),
+                  try Self.matches(Self.identity(managed), saved: stageProof.directoryIdentity),
                   try Self.identity(currentManaged) == Self.identity(managed),
-                  try Self.token(Self.identity(stage.fd)) == stageProof.privateDirectoryIdentity,
-                  Self.token(Identity(outputInfo)) == stageProof.stagedIdentity,
+                  try Self.matches(Self.identity(stage.fd), saved: stageProof.privateDirectoryIdentity),
+                  Self.matches(Identity(outputInfo), saved: stageProof.stagedIdentity),
                   Self.unchanged(outputInfo, namedStage), outputInfo.st_nlink == 1, namedStage.st_nlink == 1,
                   Identity(before) != Identity(outputInfo) else { throw NativeAttachmentFilesError.unavailable }
         }
@@ -1092,10 +1092,10 @@ final class NativeAttachmentFiles {
             try stable(fd, before: before, parent: parent, path: path)
             let currentManaged = try openDirectory(managedPath); defer { Darwin.close(currentManaged) }
             let opened = try Self.regular(fd), named = try Self.named(parent)
-            guard try Self.token(Self.identity(managed)) == stageProof.directoryIdentity,
+            guard try Self.matches(Self.identity(managed), saved: stageProof.directoryIdentity),
                   try Self.identity(currentManaged) == Self.identity(managed),
-                  try Self.token(Self.identity(parent.fd)) == stageProof.privateDirectoryIdentity,
-                  Self.token(Identity(before)) == stageProof.stagedIdentity,
+                  try Self.matches(Self.identity(parent.fd), saved: stageProof.privateDirectoryIdentity),
+                  Self.matches(Identity(before), saved: stageProof.stagedIdentity),
                   before.st_size == size, opened.st_nlink == 1, named.st_nlink == 1 else {
                 throw NativeAttachmentFilesError.unavailable
             }
@@ -1131,9 +1131,9 @@ final class NativeAttachmentFiles {
         let before = try Self.regular(fd)
         func validate(flushNamespace: Bool = false) throws {
             try stable(fd, before: before, parent: parent, path: targetPath)
-            guard Self.token(Identity(before)) == stageProof.stagedIdentity, before.st_size == size,
+            guard Self.matches(Identity(before), saved: stageProof.stagedIdentity), before.st_size == size,
                   before.st_nlink == 1,
-                  try Self.token(Self.identity(parent.fd)) == stageProof.directoryIdentity else {
+                  try Self.matches(Self.identity(parent.fd), saved: stageProof.directoryIdentity) else {
                 throw NativeAttachmentFilesError.unavailable
             }
 
@@ -1145,13 +1145,13 @@ final class NativeAttachmentFiles {
                 return
             }
             guard namespace.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
-                  Self.token(Identity(namespace)) == stageProof.privateDirectoryIdentity else {
+                  Self.matches(Identity(namespace), saved: stageProof.privateDirectoryIdentity) else {
                 throw NativeAttachmentFilesError.unavailable
             }
             let privateFD = Darwin.openat(parent.fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             guard privateFD >= 0 else { throw NativeAttachmentFilesError.unavailable }
             defer { Darwin.close(privateFD) }
-            guard try Self.token(Self.identity(privateFD)) == stageProof.privateDirectoryIdentity else {
+            guard try Self.identity(privateFD) == Identity(namespace) else {
                 throw NativeAttachmentFilesError.unavailable
             }
             var stage = stat()
@@ -1162,7 +1162,7 @@ final class NativeAttachmentFiles {
             var named = stat()
             guard Darwin.fstatat(parent.fd, name, &named, AT_SYMLINK_NOFOLLOW) == 0,
                   named.st_mode & mode_t(S_IFMT) == mode_t(S_IFDIR),
-                  Self.token(Identity(named)) == stageProof.privateDirectoryIdentity else {
+                  Identity(named) == Identity(namespace) else {
                 throw NativeAttachmentFilesError.unavailable
             }
         }
@@ -1229,7 +1229,7 @@ final class NativeAttachmentFiles {
         func validateParent() throws {
             try checkOwnership()
             try verify(parent, path: path)
-            guard try Self.token(Self.identity(parent.fd)) == proof.directoryIdentity else {
+            guard try Self.matches(Self.identity(parent.fd), saved: proof.directoryIdentity) else {
                 throw NativeAttachmentFilesError.unavailable
             }
         }
@@ -1279,7 +1279,7 @@ final class NativeAttachmentFiles {
             try stable(fd, before: before, parent: parent, path: path)
             try validateParent()
             guard before.st_nlink == 1 else { throw NativeAttachmentFilesError.unavailable }
-            if !retainDifferent, Self.token(Identity(before)) != proof.identity || before.st_size != proof.size {
+            if !retainDifferent, !Self.matches(Identity(before), saved: proof.identity) || before.st_size != proof.size {
                 throw NativeAttachmentFilesError.unavailable
             }
             if retainDifferent, try Self.regular(fd).st_nlink != 1 || Self.named(parent).st_nlink != 1 {
@@ -1291,7 +1291,7 @@ final class NativeAttachmentFiles {
             try checkCancellation(); try validateFile()
         }
         try check()
-        if retainDifferent, Self.token(Identity(before)) != proof.identity || before.st_size != proof.size {
+        if retainDifferent, !Self.matches(Identity(before), saved: proof.identity) || before.st_size != proof.size {
             return .generationChanged
         }
         let content = try hashContents(fd, checkCancellation: check)
@@ -1325,6 +1325,7 @@ final class NativeAttachmentFiles {
     }
 
     private static func token(_ identity: Identity) -> String { "\(UInt64(identity.device)):\(UInt64(identity.inode))" }
+    private static func matches(_ identity: Identity, saved: String) -> Bool { matchesSavedFileIdentity(token(identity), saved: saved) }
     private static func validToken(_ value: String) -> Bool {
         guard value.utf8.count <= 41 else { return false }
         let parts = value.split(separator: ":", omittingEmptySubsequences: false)

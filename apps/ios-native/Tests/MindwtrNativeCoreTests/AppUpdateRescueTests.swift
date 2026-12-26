@@ -42,6 +42,7 @@ final class AppUpdateRescueTests: XCTestCase {
         guard lstat(url.path, &info) == 0 else { throw HostFailure("The saved folder has no \(url.lastPathComponent)") }
         return "\(info.st_dev):\(info.st_ino)"
     }
+    private var phoneRestarts = false
     private func updatedApp(_ name: String) throws -> URL {
         let folder = root.appendingPathComponent(UUID().uuidString + "/Application/" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -63,19 +64,26 @@ final class AppUpdateRescueTests: XCTestCase {
             }
             try Data(text.utf8).write(to: journal)
         }
-        return try layout.move(folder)
+        let app = try layout.move(folder)
+        if phoneRestarts { try layout.restartPhone(app) }
+        return app
     }
     private func clearCaches(_ app: URL) throws {
         for file in try FileManager.default.contentsOfDirectory(at: layout.cache(app), includingPropertiesForKeys: nil) { try FileManager.default.removeItem(at: file) }
     }
     private func start(_ app: URL) async throws -> CoreHost {
+        let host = newHost(app)
+        _ = try await host.start()
+        return host
+    }
+    private func newHost(_ app: URL, actualBundle: Bool = false) -> CoreHost {
         let faults = HostIOFaults(), configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [ForegroundDAVProtocol.self]; faults.httpConfiguration = configuration
         faults.secretService = "mindwtr.native-keychain.fixture." + UUID().uuidString.lowercased()
-        faults.secretStatus = { _, _ in errSecItemNotFound }
-        let host = layout.host(app, bundle: bundle, faults: faults)
+        faults.secretStatus = { operation, _ in actualBundle && operation != "get" ? nil : errSecItemNotFound }
+        let actual = ProcessInfo.processInfo.environment["MINDWTR_CORE_BUNDLE"].map { URL(fileURLWithPath: $0) }
+        let host = layout.host(app, bundle: actualBundle ? actual ?? bundle : bundle, faults: faults)
         addTeardownBlock { await host.close() }
-        _ = try await host.start()
         return host
     }
     private func json(_ value: Any) throws -> String { String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]), as: UTF8.self) }
@@ -134,10 +142,12 @@ final class AppUpdateRescueTests: XCTestCase {
 
     func testVoiceRecordingsThat140CouldNotSaveComeBackAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0
-        for (name, recordingKept) in [("voice-typed", true), ("voice-untitled", true), ("voice-typed", false), ("voice-untitled", false)] {
-            let context = "\(name), recording kept: \(recordingKept)"
+        let folders = [("voice-typed", true), ("voice-untitled", true), ("voice-typed", false), ("voice-untitled", false)]
+        for (name, recordingKept, phoneRestarted) in folders.flatMap({ [($0.0, $0.1, false), ($0.0, $0.1, true)] }) {
+            let context = "\(name), recording kept: \(recordingKept), phone restarted: \(phoneRestarted)"
             do {
                 let app = try updatedApp(name); if !recordingKept { try clearCaches(app) }
+                if phoneRestarted { try layout.restartPhone(app) }
                 let host = try await start(app)
                 let voice = try XCTUnwrap(tasks(app).last), title = try XCTUnwrap(voice["title"] as? String)
                 XCTAssertTrue(title.hasPrefix(name == "voice-typed" ? "Typed voice task" : "Audio Note "), "\(context) \(title)")
@@ -158,10 +168,11 @@ final class AppUpdateRescueTests: XCTestCase {
                 await host.close()
                 let again = try await start(app); await again.close()
                 XCTAssertEqual(try tasks(app).count, 4, context)
+                XCTAssertEqual(layout.log(app).contains("v1.4.1/ios-file-step-after-restart"), phoneRestarted && recordingKept, context)
                 finished += 1
             } catch { failures.append("\(context): \(error)") }
         }
-        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 4)
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 8)
     }
     func testSpeechResultsWithAProjectThat140DidNotFinishAreSavedAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0
@@ -182,6 +193,11 @@ final class AppUpdateRescueTests: XCTestCase {
             } catch { failures.append("\(name): \(error)") }
         }
         XCTAssertEqual(failures, []); XCTAssertEqual(finished, 2)
+    }
+    func testAStuckFileDraftIsSavedOrDiscardedAfterTheUpdateAndAPhoneRestart() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testAStuckFileDraftOpensWithItsTextAndSavesAfterTheUpdate()
+        try await testDiscardingAStuckFileDraftFreesSyncAfterTheUpdate()
     }
     func testAStuckFileDraftOpensWithItsTextAndSavesAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0
@@ -234,6 +250,63 @@ final class AppUpdateRescueTests: XCTestCase {
                 try await sync(host, titles: ["Task with a file"])
                 await host.close()
                 finished += 1
+            } catch { failures.append("\(context): \(error)") }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 4)
+    }
+
+    func testAProjectFileThat140CouldNotAddIsStoppedAndAddedAgainAfterTheUpdate() async throws {
+        try await everyStoppedProject("project-file-add") { app, context in
+            let host = self.newHost(app), project = "file-add-project"
+            do { _ = try await host.start(); XCTFail("\(context): the unfinished file is not reported") } catch is CoreHostProjectFileAddRecovery {}
+            let summary = try self.object(await host.projectFileAddSummary()), id = try XCTUnwrap(summary["requestId"] as? String)
+            do { _ = try await host.recoverProjectFileAdd(requestId: id); XCTFail("\(context): Try again without a copy") } catch {}
+            _ = try await host.abandonProjectFileAdd(requestId: id)
+            XCTAssertEqual(try self.leftovers(app), [], context); XCTAssertEqual(try self.projectFiles(app, project).count, 0, context)
+            let picked = app.appendingPathComponent("picked-again.txt"); try Data("Added again".utf8).write(to: picked)
+            let options = try self.object(await host.call("projectAttachmentEditOptions", argumentsJSON: self.json([self.json(["projectId": project])])))
+            let expected = try XCTUnwrap(options["project"] as? [String: Any]).filter { $0.key != "id" }
+            _ = try await host.addProviderProjectAttachment(selectedURL: picked, requestJSON: self.json(["requestId": UUID().uuidString.lowercased(), "projectId": project, "expected": expected]))
+            return (host, project, Data("Added again".utf8))
+        }
+    }
+    func testAProjectFileThat140CouldNotDownloadIsStoppedAndDownloadedAgainAfterTheUpdate() async throws {
+        let server = "project140.invalid", bytes = Data([0, 255, 128, 7]) + Data("Project download / 文\n".utf8), file = "40500000-1111-4111-8111-111111111111"
+        let store = ForegroundDAVStore(expectedAuthorization: "Bearer synthetic-token-405"); store.seed("/v1/attachments/\(file).txt", bytes: bytes)
+        ForegroundDAVProtocol.install(server, store: store); defer { ForegroundDAVProtocol.remove(server) }
+        try await everyStoppedProject("project-file-download") { app, context in
+            let host = self.newHost(app, actualBundle: true), project = "project-download-405"
+            do { _ = try await host.start(); XCTFail("\(context): the unfinished file is not reported") } catch is CoreHostProjectFileAvailabilityRecovery {}
+            let summary = try self.object(await host.projectFileAvailabilitySummary()), id = try XCTUnwrap(summary["requestId"] as? String)
+            do { _ = try await host.recoverProjectFileAvailability(requestId: id); XCTFail("\(context): Try again without a copy") } catch {}
+            _ = try await host.abandonProjectFileAvailability(requestId: id)
+            XCTAssertEqual(try self.leftovers(app), [], context); XCTAssertEqual(try self.projectFiles(app, project).first?["uri"] as? String, "", context)
+            let options = try self.object(await host.call("projectAttachmentEditOptions", argumentsJSON: self.json([self.json(["projectId": project])])))
+            _ = try await host.foregroundSync(command: "projectAttachmentDownload", requestJSON: self.json(["projectId": project, "attachmentId": file, "revision": XCTUnwrap(options["revision"] as? String)]))
+            return (host, project, bytes)
+        }
+    }
+    private func projectFiles(_ app: URL, _ project: String) throws -> [[String: Any]] {
+        try attachments(XCTUnwrap(rows(app, "SELECT attachments FROM projects WHERE id='\(project)'").first))
+    }
+    private func everyStoppedProject(_ name: String, _ stopAndRepeat: (URL, String) async throws -> (CoreHost, String, Data)) async throws {
+        var failures: [String] = [], finished = 0; defer { phoneRestarts = false }
+        for (restarted, cacheKept) in [(false, true), (false, false), (true, true), (true, false)] {
+            let context = "\(name), phone restarted: \(restarted), cache kept: \(cacheKept)"
+            do {
+                phoneRestarts = restarted
+                let app = try updatedApp(name); if !cacheKept { try clearCaches(app) }
+                let (host, project, bytes) = try await stopAndRepeat(app, context)
+                XCTAssertEqual(try leftovers(app), [], context); XCTAssertEqual(layout.log(app).contains("v1.4.1/ios-file-step-after-restart"), restarted, context)
+                try await addAndEdit(host, app); await host.close()
+                let again = try await start(app), files = try projectFiles(app, project)
+                XCTAssertEqual(files.count, 1, context)
+                let saved = try XCTUnwrap(URL(string: XCTUnwrap(files.first?["uri"] as? String)))
+                XCTAssertEqual(try Data(contentsOf: layout.managed(app).appendingPathComponent(saved.lastPathComponent)), bytes, context)
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: layout.managed(app).path).filter { $0 != ".mindwtr-attachment-installer.lock" }, [saved.lastPathComponent], context)
+                let opened = try object(await again.prepareProjectFileOpen(requestJSON: json(["projectId": project, "attachmentId": XCTUnwrap(files.first?["id"])])))
+                XCTAssertEqual((opened["open"] as? [String: Any])?["kind"] as? String, "file", context)
+                await again.close(); finished += 1
             } catch { failures.append("\(context): \(error)") }
         }
         XCTAssertEqual(failures, []); XCTAssertEqual(finished, 4)
