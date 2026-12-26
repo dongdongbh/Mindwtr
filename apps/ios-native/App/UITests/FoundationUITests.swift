@@ -47489,6 +47489,112 @@ extension FoundationUITests {
         return (app, note)
     }
 
+    private func addedFiles(_ library: String) throws -> [String] {
+        let applications = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+        let relative = "Library/Application Support/NativeUITests/" + library + "/attachment-files/documents/attachments"
+        for container in try FileManager.default.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil) {
+            if let names = try? FileManager.default.contentsOfDirectory(atPath: container.appendingPathComponent(relative).path) {
+                return names.filter { !$0.hasPrefix(".") }
+            }
+        }
+        throw XCTSkip("The library folder of the app is not readable here")
+    }
+
+    private func discardATaskDraftWithAPastedPicture(stoppedAt stop: String?) throws -> (app: XCUIApplication, library: String, syncFile: URL, gate: XCUIElement) {
+        continueAfterFailure = false
+        let folder = try fileSyncFolder(), syncFile = folder.appendingPathComponent("data.json")
+        let app = fileSyncApp(seedDocument(tasks: [seedTask("discard-picture", "Discard picture")],
+            settings: ["gtd": ["taskEditor": ["sectionOpen": ["details": true]]]]), folder: folder)
+        let library = app.launchArguments[1]
+        app.launch(); fileSyncPickFolder(app)
+        XCTAssertNotNil(fileSyncWait(syncFile) { String(decoding: $0, as: UTF8.self).contains("Discard picture") })
+        boardEnabled(app.buttons["sync-back"], timeout: 90)
+        app.terminate()
+        app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = stop
+        UIPasteboard.general.images = [UIGraphicsImageRenderer(size: CGSize(width: 120, height: 80)).image { context in
+            UIColor.systemTeal.setFill(); context.fill(CGRect(x: 0, y: 0, width: 120, height: 80))
+        }]
+        guard UIPasteboard.general.hasImages else { throw XCTSkip("The test runner cannot write the pasteboard on this device") }
+        addTeardownBlock { UIPasteboard.general.items = [] }
+        app.launch()
+        boardEnabled(app.buttons["Discard picture"], timeout: 30); app.buttons["Discard picture"].tap()
+        showTaskForm(app)
+        let note = taskNoteInput(app)
+        revealPagedElement(app, note, in: app.scrollViews["task-editor-scroll"])
+        note.typeText("See the screenshot"); note.press(forDuration: 1.2)
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5)); paste.tap()
+        expectNote(note, matches: "See the screenshot\\n!\\[Image\\]\\(mindwtr://attachment/[A-Za-z0-9-]+\\)")
+        XCTAssertEqual(try addedFiles(library).count, 1, "The picture is really added")
+        taskEndEditing(app)
+        boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
+        return (app, library, syncFile, app.descendants(matching: .any).matching(identifier: "task-recovery-gate").firstMatch)
+    }
+
+    private func expectTheDiscardIsFinished(_ app: XCUIApplication, library: String, syncFile: URL, gate: XCUIElement) throws {
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        boardEnabled(app.buttons["Discard picture"], timeout: 30)
+        XCTAssertTrue(app.buttons["task-recovery-open"].waitForNonExistence(timeout: 10))
+        XCTAssertFalse(gate.exists)
+        XCTAssertEqual(try addedFiles(library), [], "The added file is gone")
+        let title = "Synced after the discard"
+        boardTap(app, "capture-open")
+        let capture = app.textViews["capture-input"]
+        boardEnabled(capture); capture.tap(); capture.typeText(title); boardTap(app, "capture-save")
+        XCTAssertNotNil(fileSyncWait(syncFile) { String(decoding: $0, as: UTF8.self).contains(title) }, "Sync runs after the discard")
+        app.terminate(); app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; app.launch()
+        boardEnabled(app.buttons["tab-inbox"], timeout: 30)
+        boardEnabled(app.buttons[title], timeout: 30)
+        XCTAssertFalse(gate.exists); XCTAssertFalse(app.buttons["task-recovery-open"].exists)
+        app.terminate()
+    }
+
+    func testDiscardingATaskDraftWithAPastedPictureDeletesTheFileAndSyncs() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: nil)
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
+    func testContinueAfterAnInterruptedFileCleanupFinishesIt() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentOwnedDiscardFinish")
+        XCTAssertTrue(draft.gate.waitForExistence(timeout: 30))
+        boardTap(draft.app, "task-attachment-continue")
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
+    func testRetryFinishesADiscardThatStoppedRightAfterItsDecision() throws {
+        for restart in [false, true] {
+            let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentDiscardDecided")
+            if restart {
+                boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+                draft.app.terminate(); draft.app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; draft.app.launch()
+                XCTAssertTrue(draft.gate.waitForExistence(timeout: 30), "A draft that is still saved shows the screen")
+            }
+            boardTap(draft.app, "task-attachment-retry")
+            try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+        }
+    }
+
+    func testTheStartFinishesAConfirmedDiscardWithoutTheRecoveryScreen() throws {
+        for stop in ["attachmentDiscardEditorRemoved", "attachmentDiscardDetached"] {
+            let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: stop)
+            boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+            XCTAssertEqual(try addedFiles(draft.library).count, 1)
+            draft.app.terminate(); draft.app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; draft.app.launch()
+            try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+        }
+    }
+
+    func testAFailedCleanupAtTheStartOpensTheLibraryAndShowsTheRecoveryScreen() throws {
+        let draft = try discardATaskDraftWithAPastedPicture(stoppedAt: "attachmentDiscardDetached")
+        boardEnabled(draft.app.buttons["task-attachment-retry"], timeout: 30)
+        draft.app.terminate(); draft.app.launch()
+        XCTAssertTrue(draft.gate.waitForExistence(timeout: 30))
+        XCTAssertTrue(draft.app.staticTexts["task-attachment-error"].exists)
+        XCTAssertEqual(try addedFiles(draft.library).count, 1)
+        boardTap(draft.app, "task-attachment-retry")
+        try expectTheDiscardIsFinished(draft.app, library: draft.library, syncFile: draft.syncFile, gate: draft.gate)
+    }
+
     private func expectNote(_ note: XCUIElement, matches pattern: String) {
         expectation(for: NSPredicate(format: "value MATCHES %@", "(?s)" + pattern), evaluatedWith: note)
         waitForExpectations(timeout: 30)

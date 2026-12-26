@@ -46,6 +46,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
     }
     private var approved: [(String, [String: Any])] {
         var result: [(String, [String: Any])] = [
+            ("Native iOS file cleanup of a discarded draft ran at the start", ["releaseCheck": "v1.4.1/ios-start-finishes-discard", "outcome": "finished"]),
             ("Native iOS retained editor draft protected from late close", ["releaseCheck": "v1.3.5/ios-editor-retained-close", "outcome": "ignored"]),
             ("Native iOS Process Inbox editor reloaded", ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"]),
             ("Native iOS owed task view read loaded", ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"]),

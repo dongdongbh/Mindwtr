@@ -13433,6 +13433,10 @@ private final class Engine: @unchecked Sendable {
                     try requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation)
                 }
             }
+            try requireUnchangedDiscardFiles((turn.availabilityPlan ?? []).compactMap { op in
+                guard case .owned = op.resource else { return nil }
+                return try NativeAttachmentDraftCoordinator.availabilityOwnedOperation(op)
+            }, command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -13444,6 +13448,16 @@ private final class Engine: @unchecked Sendable {
             _ = try requireMixedDiscardAuthority(command, turn: turn, cancellation: cancellation)
             return try executeAvailabilityDiscard(command, turn: turn, cancellation: cancellation).value()
         } catch { throw Self.ownedDiscardFailure }
+    }
+
+    private func requireUnchangedDiscardFiles(_ operations: [NativeAttachmentDraftStore.Operation], command: PendingCommand,
+                                              turn: OwnedDiscardTurn, coordinator: NativeAttachmentDraftCoordinator,
+                                              cancellation: NativeAttachmentCancellation) throws {
+        for op in operations where try coordinator.discardedFileIsPresent(op) {
+            _ = try durableAttachmentReferenceRetirement(targetURI: op.targetURI, cancellation: cancellation, retainDurableReference: true,
+                requireOwner: { try self.requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation) },
+                retire: { try coordinator.requireUnchangedDiscardedFile(op, cancellation: cancellation); return "unchanged" })
+        }
     }
 
     private func requireMixedDiscardEvidence(_ command: PendingCommand, turn: OwnedDiscardTurn,
@@ -13565,6 +13579,7 @@ private final class Engine: @unchecked Sendable {
                     try requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation)
                 }
             }
+            try requireUnchangedDiscardFiles(turn.mixedPlan ?? [], command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -13650,6 +13665,7 @@ private final class Engine: @unchecked Sendable {
                 }
             }
             try cancellation.check()
+            try requireUnchangedDiscardFiles(record.operations, command: command, turn: turn, coordinator: coordinator, cancellation: cancellation)
             #if DEBUG
             try attachmentDraftHooks?.boundary?(.beforeDiscardFinishJournal)
             #endif
@@ -27377,6 +27393,8 @@ private final class Engine: @unchecked Sendable {
                 && context["releaseCheck"] as? String == "v1.3.5/ios-bulk-ui"
                 && ["capture", "restore", "purge"].contains(context["operation"] as? String ?? "")
                 && context["outcome"] as? String == "confirmed"
+        case "Native iOS file cleanup of a discarded draft ran at the start":
+            valid = ["finished", "waiting"].contains { Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-start-finishes-discard", "outcome": $0]) }
         case "Native iOS retained editor draft protected from late close":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.5/ios-editor-retained-close", "outcome": "ignored"])
         case "Native iOS reminder lifecycle reconciled":
@@ -32156,7 +32174,12 @@ private final class Engine: @unchecked Sendable {
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
     #if DEBUG
+    private static let isolatedDiscardStops: [String: AttachmentDraftBoundary] = [
+        "attachmentDiscardDecided": .afterDiscardDecision, "attachmentDiscardEditorRemoved": .afterDetach,
+        "attachmentDiscardDetached": .beforeDiscardFinishJournal,
+    ]
     private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker", ownedDiscardMethod])
+        .union(isolatedDiscardStops.keys)
         .union(HostMethod.registry.filter { $0.value.journaled }.keys.map { $0 + "Commit" })
 
     func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
@@ -32175,6 +32198,16 @@ private final class Engine: @unchecked Sendable {
                 remaining -= 1
                 throw HostFailure("Isolated file cleanup interrupted")
             }
+        }
+        let discardStops = methods.compactMap { Self.isolatedDiscardStops[$0] }
+        if !discardStops.isEmpty {
+            let hooks = AttachmentDraftHostHooks()
+            hooks.boundary = { point in
+                guard remaining > 0, discardStops.contains(point) else { return }
+                remaining -= 1
+                throw HostFailure("Isolated draft discard interrupted")
+            }
+            attachmentDraftHooks = hooks
         }
         faults.beforeSQL = { [weak self] sql in
             guard sql == "COMMIT", let self, let method = self.pending?.method, methods.contains(method) else { return }

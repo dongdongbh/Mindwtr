@@ -242,7 +242,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `task-recovery-gate`, `task-recovery-resume`, `task-recovery-keep`, `task-recovery-discard`, `task-recovery-discard-confirm`, `task-recovery-open`
 - Code: `apps/ios-native/App/MindwtrNativeApp.swift`, `apps/ios-native/Sources/MindwtrNativeCore/EditorDraftStore.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testTaskDraftRecovery…), `apps/ios-native/Tests/MindwtrNativeCoreTests/EditorDraftRecoveryHostTests.swift`
-- Notes: Reopening a draft checks its starting values against storage first. A conflicting newer edit is refused, not overwritten. Discarding a draft with added or removed files also cleans up those files. Only if that cleanup fails does the draft screen stay, with Retry (`task-attachment-retry`) and Continue (`task-attachment-continue`).
+- Notes: Reopening a draft checks its starting values against storage first. A conflicting newer edit is refused, not overwritten. Discarding a draft with added or removed files also cleans up those files. A cleanup that was left unfinished runs at the next start, before the first sync. Only if the cleanup fails does the draft screen stay, with Retry (`task-attachment-retry`) and Continue (`task-attachment-continue`). An added file that is already gone counts as cleaned up. An added file that was changed outside Mindwtr is never deleted, and the discard waits until that file is removed.
 
 ## Review and Mind Sweep
 

@@ -252,6 +252,52 @@ class AttachmentAvailabilityHostTests: XCTestCase {
         XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: baseline), baselineBytes); XCTAssertEqual(try inode(baseline), baselineIdentity)
     }
+    func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
+        var failures: [String] = [], finished = 0
+        for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
+            for restart in [false, true] {
+                let parent = try XCTUnwrap(root); root = parent.appendingPathComponent(String(UUID().uuidString.prefix(8)), isDirectory: true)
+                try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true); defer { root = parent }
+                do {
+                    let seeded = try await seed(), request = UUID().uuidString.lowercased()
+                    var host = self.host(); _ = try await host.start(); _ = try await discard(host, requestId: request)
+                    let file = target, saved = try rows()
+                    if mode == "folder-after-record" {
+                        await boundary(.afterDiscardFinishJournal, host: host)
+                        await refused { _ = try await self.finishDiscard(host, session: seeded.session.sessionID, requestId: request) }
+                    }
+                    if restart { await host.close() }
+                    switch mode {
+                    case "file": try FileManager.default.removeItem(at: file)
+                    case "content": try Data("Changed by a person".utf8).write(to: file)
+                    case "replaced":
+                        let kept = try Data(contentsOf: file), other = root.appendingPathComponent("other-copy")
+                        try kept.write(to: other); try FileManager.default.removeItem(at: file); try FileManager.default.moveItem(at: other, to: file)
+                    default:
+                        try FileManager.default.removeItem(at: managed)
+                        if mode == "new-folder" { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: false) }
+                    }
+                    if restart { host = self.host(); _ = try await host.start() }
+                    if ["content", "replaced"].contains(mode) {
+                        let kept = try Data(contentsOf: file)
+                        await refused { _ = try await self.finishDiscard(host, session: seeded.session.sessionID, requestId: request) }
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), mode)
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        await host.close(); host = self.host(); _ = try await host.start()
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        try FileManager.default.removeItem(at: file)
+                    }
+                    if mode == "folder-after-record" { if !restart { _ = try await host.retryPending() } }
+                    else { _ = try await self.finishDiscard(host, session: seeded.session.sessionID, requestId: request) }
+                    try XCTAssertNil(store.readAvailability())
+                    XCTAssertEqual(try rows(), saved, mode)
+                    await host.close(); let cold = self.host(); _ = try await cold.start(); await cold.close()
+                    finished += 1
+                } catch { failures.append("\(mode), restart \(restart): \(error)") }
+            }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
+    }
     private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
     private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
     private func movedLog() -> String { layout.log(root) }

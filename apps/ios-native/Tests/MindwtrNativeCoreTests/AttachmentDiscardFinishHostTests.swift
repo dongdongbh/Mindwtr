@@ -885,8 +885,11 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
                 default: try FileManager.default.moveItem(at: self.managed, to: self.managed.appendingPathExtension("retained-owned-root"))
                 }
             }
-            await failure { _ = try await self.finish(host, retained) }
-            XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
+            if mode == "missing-root" { _ = try await finish(host, retained); try released() }
+            else {
+                await failure { _ = try await self.finish(host, retained) }
+                XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
+            }
             XCTAssertEqual(try Data(contentsOf: unknown), unknownBefore); XCTAssertEqual(try domain(), saved)
             if mode == "inode" || mode == "hardlink" { XCTAssertEqual(try Data(contentsOf: target), bytes) }
             if mode == "missing-root" {
@@ -895,6 +898,52 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
             }
             await host.close()
         }
+    }
+
+    func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
+        var failures: [String] = [], finished = 0
+        for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
+            for restart in [false, true] {
+                let parent = try isolate(); defer { root = parent }
+                do {
+                    var host = try await seed(adds: 2)
+                    let retained = try await detach(host)
+                    let file = try XCTUnwrap(targets(retained).first), saved = try domain()
+                    if mode == "folder-after-record" {
+                        await boundary(.afterDiscardFinishJournal, on: host)
+                        await failure { _ = try await self.finish(host, retained) }
+                    }
+                    if restart { await host.close() }
+                    switch mode {
+                    case "file": try FileManager.default.removeItem(at: file)
+                    case "content": try Data("Changed by a person".utf8).write(to: file)
+                    case "replaced":
+                        let kept = try Data(contentsOf: file), other = root.appendingPathComponent("other-copy")
+                        try kept.write(to: other); try FileManager.default.removeItem(at: file); try FileManager.default.moveItem(at: other, to: file)
+                    default:
+                        try FileManager.default.removeItem(at: managed)
+                        if mode == "new-folder" { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: false) }
+                    }
+                    if restart { host = core(noDomainWrites()); _ = try await host.start() }
+                    if ["content", "replaced"].contains(mode) {
+                        let kept = try Data(contentsOf: file)
+                        await failure { _ = try await self.finish(host, retained) }
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), mode)
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        await host.close(); host = core(noDomainWrites()); _ = try await host.start()
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        try FileManager.default.removeItem(at: file)
+                    }
+                    if mode == "folder-after-record" { if !restart { _ = try await host.retryPending() } }
+                    else { _ = try await self.finish(host, retained) }
+                    try released()
+                    XCTAssertEqual(try domain(), saved, mode)
+                    await host.close(); let cold = core(noDomainWrites()); _ = try await cold.start(); await cold.close()
+                    finished += 1
+                } catch { failures.append("\(mode), restart \(restart): \(error)") }
+            }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
     }
 
     func testForeignPrivateNamespaceAfterTargetRetirementIsNotRemovedOrAdopted() async throws {
@@ -1099,7 +1148,7 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
         } }
         let host = try await seed(jobs: jobs), retained = try await detach(host), files = try protectedBytes(), saved = try domain()
         let target = try XCTUnwrap(targets(retained).first), bytes = try Data(contentsOf: target), evidence = try Data(contentsOf: store.url)
-        armed.set(true)
+        await boundary(.beforeDiscardTarget(0), on: host) { armed.set(true) }
         let operation = Task { try await self.finish(host, retained) }
         XCTAssertEqual(entered.wait(timeout: .now() + 5), .success)
         operation.cancel()
@@ -1216,6 +1265,14 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
                 default: try unknownBytes.write(to: unknown); unknownIdentity = try self.inode(unknown)
                 }
             }
+            if ["root", "missing-root"].contains(mode) {
+                _ = try await finish(host, retained); try released()
+                XCTAssertEqual(try Data(contentsOf: keptStage), sourceBytes); XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
+                XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
+                if mode == "root" { XCTAssertEqual(try Data(contentsOf: target), foreign) }
+                XCTAssertEqual(try domain(), saved); await host.close()
+                continue
+            }
             await failure { _ = try await self.finish(host, retained) }
             XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
             let pendingEvidence = try journalEvidence()
@@ -1228,7 +1285,6 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
             } else { XCTAssertEqual(try Data(contentsOf: keptStage), sourceBytes) }
             XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
             XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
-            if mode == "missing-root" { XCTAssertFalse(FileManager.default.fileExists(atPath: managed.path)) }
             await host.close(); let cold = core(noDomainWrites()); await failure { _ = try await cold.start() }
             XCTAssertEqual(try Data(contentsOf: store.url), evidence); XCTAssertNil(try journalObject()["terminal"])
             XCTAssertEqual(try journalEvidence(), pendingEvidence)
@@ -1240,7 +1296,6 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: keptTarget), foreign)
             XCTAssertEqual(try Data(contentsOf: keptBaseline), baselineBytes); XCTAssertEqual(try Data(contentsOf: source), sourceBytes)
             XCTAssertEqual(try domain(), saved)
-            if mode == "missing-root" { XCTAssertFalse(FileManager.default.fileExists(atPath: managed.path)) }
             await cold.close()
         }
     }

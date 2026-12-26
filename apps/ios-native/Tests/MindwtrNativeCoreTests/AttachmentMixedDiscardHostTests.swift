@@ -190,6 +190,52 @@ class AttachmentMixedDiscardHostTests: XCTestCase {
         try (String(contentsOf: originalBundle, encoding: .utf8) + "\n;(()=>{" + suffix + "})();\n").write(to: bundle, atomically: true, encoding: .utf8)
     }
 
+    func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
+        var failures: [String] = [], finished = 0
+        for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
+            for restart in [false, true] {
+                let parent = try isolate(); defer { root = parent }
+                do {
+                    var host = try await seed(adds: 2)
+                    let retained = try await detach(host)
+                    let file = try XCTUnwrap(retained.operations.compactMap { entry -> URL? in if case .add(let op) = entry { return URL(string: op.targetURI) }; return nil }.first), saved = try domain()
+                    if mode == "folder-after-record" {
+                        await boundary(.afterDiscardFinishJournal, host: host)
+                        await refused { _ = try await self.finish(host, retained) }
+                    }
+                    if restart { await host.close() }
+                    switch mode {
+                    case "file": try FileManager.default.removeItem(at: file)
+                    case "content": try Data("Changed by a person".utf8).write(to: file)
+                    case "replaced":
+                        let kept = try Data(contentsOf: file), other = root.appendingPathComponent("other-copy")
+                        try kept.write(to: other); try FileManager.default.removeItem(at: file); try FileManager.default.moveItem(at: other, to: file)
+                    default:
+                        try FileManager.default.removeItem(at: managed)
+                        if mode == "new-folder" { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: false) }
+                    }
+                    if restart { host = core(noWrites()); _ = try await host.start() }
+                    if ["content", "replaced"].contains(mode) {
+                        let kept = try Data(contentsOf: file)
+                        await refused { _ = try await self.finish(host, retained) }
+                        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), mode)
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        await host.close(); host = core(noWrites()); _ = try await host.start()
+                        XCTAssertEqual(try Data(contentsOf: file), kept, mode)
+                        try FileManager.default.removeItem(at: file)
+                    }
+                    if mode == "folder-after-record" { if !restart { _ = try await host.retryPending() } }
+                    else { _ = try await self.finish(host, retained) }
+                    try released()
+                    XCTAssertEqual(try domain(), saved, mode)
+                    await host.close(); let cold = core(noWrites()); _ = try await cold.start(); await cold.close()
+                    finished += 1
+                } catch { failures.append("\(mode), restart \(restart): \(error)") }
+            }
+        }
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 12)
+    }
+
     func testEmptyAndBaselineRemoveOnlyReleaseWithoutFileOrDomainMutation() async throws {
         for empty in [false, true] {
             let parent = try isolate(); defer { root = parent }

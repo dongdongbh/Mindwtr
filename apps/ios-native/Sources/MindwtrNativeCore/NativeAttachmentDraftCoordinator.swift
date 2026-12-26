@@ -739,6 +739,23 @@ final class NativeAttachmentDraftCoordinator {
         guard FileManager.default.fileExists(atPath: managed) else { return true }
         return try !FileManager.default.contentsOfDirectory(atPath: managed).contains { $0.hasPrefix(installation) }
     }
+    private func entry(_ uri: String) throws -> stat? {
+        var info = stat()
+        if lstat(try NativeAttachmentFiles.filePath(movedFolder?.current(uri) ?? uri), &info) == 0 { return info }
+        guard errno == ENOENT else { throw Self.failure }
+        return nil
+    }
+    private func goneWithItsFolder(_ uri: String, directoryIdentity: String) throws -> Bool {
+        if let folder = try entry(managedURI), directoryIdentity.hasSuffix(":\(UInt64(folder.st_ino))") { return false }
+        return try entry(uri) == nil
+    }
+    func discardedFileIsPresent(_ op: Store.Operation) throws -> Bool { try op.published != nil && entry(op.targetURI) != nil }
+    func requireUnchangedDiscardedFile(_ op: Store.Operation, cancellation: NativeAttachmentCancellation) throws {
+        guard let published = op.published, let reserved = op.stage else { throw Self.failure }
+        defer { jobs.drain() }
+        _ = try file(.verifyPublication(targetURI: op.targetURI, stage: stage(reserved),
+            sha256: published.sha256, size: published.size), cancellation: cancellation)
+    }
     private func preflightAdvanceV3(_ record: Store.MixedRecord, admission: Bool) throws {
         guard let advance = record.checkpointAdvance else { throw Self.failure }
         try editor.preflightCheckpoint(advance.after)
@@ -1805,6 +1822,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireAvailabilityStage(_ op: Store.AvailabilityOperation, cancellation: NativeAttachmentCancellation) throws -> String {
         try requireOwner(); try cancellation.check()
         guard case .owned(_, let reserved?, _, _) = op.resource, let target = op.targetURI else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) { return "missing" }
         let raw = try file(.retirePrivateStage(stage: stage(reserved), targetURI: target,
             operationID: op.requestId.replacingOccurrences(of: "-", with: "")), cancellation: cancellation)
         guard Set(raw.keys) == Set(["status"]), let status = raw["status"] as? String, ["removed", "missing"].contains(status) else { throw Self.failure }
@@ -2247,6 +2265,8 @@ final class NativeAttachmentDraftCoordinator {
     func observeOwnedDiscardFilledStage(_ op: NativeAttachmentDraftStore.Operation,
                                        cancellation: NativeAttachmentCancellation) throws {
         guard let reserved = op.stage, let expected = op.filled else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity),
+           try goneWithItsFolder(op.targetURI, directoryIdentity: reserved.directoryIdentity) { return }
         defer { jobs.drain() }
         let value = try file(.observeFilledStage(stage: stage(reserved), sha256: expected.sha256, size: expected.size), cancellation: cancellation)
         guard Set(value.keys) == Set(["sha256", "size", "identity"]),
@@ -2310,6 +2330,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireOwnedDiscardTarget(_ op: NativeAttachmentDraftStore.Operation,
                                   cancellation: NativeAttachmentCancellation) throws -> String {
         guard let proof = op.published else { throw Self.failure }
+        if try goneWithItsFolder(op.targetURI, directoryIdentity: proof.directoryIdentity) { return "absent" }
         defer { jobs.drain() }
         let value = try file(.retirePublished(targetURI: op.targetURI,
             proof: .init(sha256: proof.sha256, size: proof.size, identity: proof.identity,
@@ -2322,6 +2343,7 @@ final class NativeAttachmentDraftCoordinator {
     func retireOwnedDiscardStage(_ op: NativeAttachmentDraftStore.Operation,
                                  cancellation: NativeAttachmentCancellation) throws -> String {
         guard let reserved = op.stage else { throw Self.failure }
+        if try goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) { return "missing" }
         defer { jobs.drain() }
         let value = try file(.retirePrivateStage(stage: stage(reserved), targetURI: op.targetURI,
             operationID: op.requestId.replacingOccurrences(of: "-", with: "")), cancellation: cancellation)
