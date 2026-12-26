@@ -2337,6 +2337,66 @@ fn keyring_entry(app: &tauri::AppHandle, key: &str) -> Result<Entry, String> {
     Entry::new(&keyring_service(app), key).map_err(|e| e.to_string())
 }
 
+#[cfg(any(target_os = "linux", test))]
+struct PasswordStorePatience {
+    limit: std::time::Duration,
+    late_reads: std::sync::atomic::AtomicUsize,
+}
+
+#[cfg(any(target_os = "linux", test))]
+impl PasswordStorePatience {
+    const fn new(limit: std::time::Duration) -> Self {
+        Self {
+            limit,
+            late_reads: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    fn refuse_while_unanswered(&self) -> Result<(), String> {
+        if self.late_reads.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+            Ok(())
+        } else {
+            Err("The system password store has not answered yet".to_string())
+        }
+    }
+
+    fn read<Value: Send + 'static>(
+        &'static self,
+        read: impl FnOnce() -> Result<Value, String> + Send + 'static,
+    ) -> Result<Value, String> {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        self.refuse_while_unanswered()?;
+        let settled = std::sync::Arc::new(AtomicBool::new(false));
+        let settled_by_reader = settled.clone();
+        let (answer, answered) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let value = read();
+            let _ = answer.send(value);
+            if settled_by_reader.swap(true, SeqCst) {
+                self.late_reads.fetch_sub(1, SeqCst);
+            }
+        });
+        if let Ok(value) = answered.recv_timeout(self.limit) {
+            return value;
+        }
+        self.late_reads.fetch_add(1, SeqCst);
+        if settled.swap(true, SeqCst) {
+            self.late_reads.fetch_sub(1, SeqCst);
+            return answered
+                .try_recv()
+                .unwrap_or_else(|_| Err("The system password store read failed".to_string()));
+        }
+        log::warn!(
+            "System password store did not answer in time extra.releaseCheck=v1.4.2/password-store-timeout outcome=unavailable"
+        );
+        Err("The system password store did not answer in time".to_string())
+    }
+}
+
+#[cfg(target_os = "linux")]
+static PASSWORD_STORE_PATIENCE: PasswordStorePatience =
+    PasswordStorePatience::new(std::time::Duration::from_secs(20));
+
 pub(crate) fn get_keyring_secret(
     app: &tauri::AppHandle,
     key: &str,
@@ -2344,6 +2404,17 @@ pub(crate) fn get_keyring_secret(
     if !keyring_enabled() {
         return Ok(None);
     }
+    #[cfg(target_os = "linux")]
+    {
+        let app = app.clone();
+        let key = key.to_string();
+        return PASSWORD_STORE_PATIENCE.read(move || read_keyring_secret(&app, &key));
+    }
+    #[cfg(not(target_os = "linux"))]
+    read_keyring_secret(app, key)
+}
+
+fn read_keyring_secret(app: &tauri::AppHandle, key: &str) -> Result<Option<String>, String> {
     #[cfg(target_os = "linux")]
     if uses_secret_portal() {
         return crate::portal_secrets::get(
@@ -2368,6 +2439,8 @@ pub(crate) fn set_keyring_secret(
     if !keyring_enabled() {
         return Err("Portable mode stores secrets in secrets.toml".to_string());
     }
+    #[cfg(target_os = "linux")]
+    PASSWORD_STORE_PATIENCE.refuse_while_unanswered()?;
     #[cfg(target_os = "linux")]
     if uses_secret_portal() {
         let stores_credential = value
@@ -3568,6 +3641,50 @@ pub(crate) fn read_external_calendar_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn patient_for(limit_ms: u64) -> &'static PasswordStorePatience {
+        Box::leak(Box::new(PasswordStorePatience::new(
+            std::time::Duration::from_millis(limit_ms),
+        )))
+    }
+
+    #[test]
+    fn a_password_store_that_answers_gives_its_value_and_its_error() {
+        let store = patient_for(5_000);
+        assert_eq!(store.read(|| Ok(Some("value"))), Ok(Some("value")));
+        assert_eq!(
+            store.read(|| Err::<(), _>("locked".to_string())),
+            Err("locked".to_string())
+        );
+        assert_eq!(store.refuse_while_unanswered(), Ok(()));
+    }
+
+    #[test]
+    fn a_silent_password_store_is_unavailable_until_its_late_answer_arrives() {
+        let store = patient_for(50);
+        let (unlock, unlocked) = std::sync::mpsc::channel::<()>();
+        let first = store.read(move || {
+            unlocked.recv().map_err(|error| error.to_string())?;
+            Ok(Some("late"))
+        });
+        assert!(first.is_err());
+
+        let asked_again = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let asked = asked_again.clone();
+        let second = store.read(move || {
+            asked.store(true, std::sync::atomic::Ordering::SeqCst);
+            Ok(None::<&str>)
+        });
+        assert!(second.is_err());
+        assert!(!asked_again.load(std::sync::atomic::Ordering::SeqCst));
+        assert!(store.refuse_while_unanswered().is_err());
+
+        unlock.send(()).unwrap();
+        while store.refuse_while_unanswered().is_err() {
+            std::thread::yield_now();
+        }
+        assert_eq!(store.read(|| Ok(Some("now"))), Ok(Some("now")));
+    }
 
     fn test_binding_key() -> Option<String> {
         Some("throwaway-binding-key-a".to_string())
