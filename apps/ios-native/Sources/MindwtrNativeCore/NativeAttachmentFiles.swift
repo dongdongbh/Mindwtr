@@ -966,7 +966,7 @@ final class NativeAttachmentFiles {
         guard path.cache, path.components.count == 1,
               UUID(uuidString: path.components[0])?.uuidString.lowercased() == path.components[0],
               Self.validDigest(proof.sha256), proof.size >= 0, proof.size <= Int64(Self.maximumPlaintextSourceBytes),
-              proof.cacheRootIdentity == Self.token(cacheIdentity), proof.parentIdentity == proof.cacheRootIdentity,
+              Self.matches(cacheIdentity, saved: proof.cacheRootIdentity), proof.parentIdentity == proof.cacheRootIdentity,
               Self.validToken(proof.identity) else { throw NativeAttachmentFilesError.invalidRequest }
         return try retireGeneration(path: path,
             proof: .init(sha256: proof.sha256, size: proof.size, identity: proof.identity, directoryIdentity: proof.parentIdentity),

@@ -98,6 +98,25 @@ final class NativeAppleRemindersItemHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+    func testImportStoppedBeforeTheTaskFinishesAfterThePhoneRestarted() async throws { try await importFinishesAfterARestart("task") }
+    func testImportStoppedAtTheRegistryFinishesAfterThePhoneRestarted() async throws { try await importFinishesAfterARestart("registry") }
+    func testImportStoppedAtTheJournalFinishesAfterThePhoneRestarted() async throws { try await importFinishesAfterARestart("journal") }
+    private func importFinishesAfterARestart(_ step: String) async throws {
+        let faults = HostIOFaults(); var storage: NativeDeviceKV?; faults.configureDeviceStorage = { storage = $0 }
+        let core = host(faults); _ = try await core.start()
+        if step == "task" { faults.beforeSQL = { if $0.hasPrefix("INSERT INTO tasks") { throw HostFailure("Injected task save failure") } } }
+        if step == "registry" { storage?.faults.afterPromotion = { throw HostFailure("Registry publication cut") } }
+        if step == "journal" { faults.journalRemove = { throw HostFailure("Retain terminal") } }
+        await refused { _ = try await core.importAppleReminderItem(source: self.source(), list: self.list) }
+        await core.close(); let before = try Data(contentsOf: journal); try AppFolderLayout.library.restartPhone(root)
+        XCTAssertNotEqual(try Data(contentsOf: journal), before)
+        let next = host(); _ = try await next.start(); await next.close()
+        XCTAssertEqual(try rows("SELECT * FROM tasks").count, 1)
+        XCTAssertEqual(try registry()["importedReminderIds"] as? [String], ["older", "provider-row"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertTrue(AppFolderLayout.library.log(root).contains("\"outcome\":\"reminders\""))
+    }
+
     func testJournalRemovalFailureDoesNotRecreateTaskOrAppendRegistryTwice() async throws {
         let faults = HostIOFaults(), core = host(faults); _ = try await core.start()
         faults.journalRemove = { throw HostFailure("Injected journal cleanup failure") }
@@ -318,7 +337,9 @@ final class NativeAppleRemindersItemHostTests: XCTestCase {
         XCTAssertEqual(queries, 0); XCTAssertEqual(try String(contentsOf: journal, encoding: .utf8), corrupt)
     }
 
-    func testCopiedDeviceContainerRefusesRetainedJournalBeforeSQL() async throws {
+    func testCopiedDeviceContainerRefusesRetainedJournalBeforeSQL() async throws { try await copiedContainerIsRefused(phoneRestarted: false) }
+    func testCopiedDeviceContainerIsAlsoRefusedAfterThePhoneRestarted() async throws { try await copiedContainerIsRefused(phoneRestarted: true) }
+    private func copiedContainerIsRefused(phoneRestarted: Bool) async throws {
         let faults = HostIOFaults(), core = host(faults); _ = try await core.start()
         faults.journalRemove = { throw HostFailure("Retain terminal") }
         await refused { _ = try await core.importAppleReminderItem(source: self.source(), list: self.list) }
@@ -327,6 +348,7 @@ final class NativeAppleRemindersItemHostTests: XCTestCase {
         try FileManager.default.moveItem(at: root, to: retained)
         addTeardownBlock { try FileManager.default.removeItem(at: retained) }
         try FileManager.default.copyItem(at: retained, to: root)
+        if phoneRestarted { try AppFolderLayout.library.restartPhone(root) }
         let original = try Data(contentsOf: journal), nextFaults = HostIOFaults()
         var queries = 0; nextFaults.beforeSQL = { _ in queries += 1 }
         let next = host(nextFaults); await refused { _ = try await next.start() }; await next.close()

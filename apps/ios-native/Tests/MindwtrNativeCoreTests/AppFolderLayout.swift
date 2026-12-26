@@ -74,6 +74,7 @@ enum AppFolderLayout {
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
             let text = try String(contentsOf: file, encoding: .utf8)
             let changed = text.replacingOccurrences(of: old, with: "\(next):", options: .regularExpression)
+                .replacingOccurrences(of: "(device[^0-9a-z]+)\(UInt64(info.st_dev))(?![0-9])", with: "$1\(next)", options: .regularExpression)
             if changed != text { try Data(changed.utf8).write(to: file) }
         }
         let journal = database(root).appendingPathExtension("pending.json")

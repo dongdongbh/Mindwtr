@@ -317,7 +317,7 @@ Changes collected since the latest stable release.
 - iOS: adding, saving or downloading a file no longer stops now and then with an error for no visible reason. iOS updates the record of a file a moment after it is written, and the app took that for a change of the file.
 - iOS: file downloads keep working after an app update when an earlier version was stopped in the middle of a download.
 - iOS: Mindwtr starts again when a project file download was interrupted, for example because the app was closed in the middle. Before, the app could not start after that.
-- iOS: Mindwtr also starts again when an update came while a project file, a voice recording or the removal of an old file was not finished. It finishes the step at the next start, or asks you to finish it for a project file.
+- iOS: Mindwtr also starts again when an update came while a project file, a voice recording or the removal of an old file was not finished. It finishes the step at the next start, or asks you to finish it for a project file. This also works after you restarted the iPhone or updated iOS. An import from Apple Reminders that was not finished is also finished after such a restart.
 - iOS: marking a task Done no longer flashes an empty dialog for a moment. The question about the next action of a project shows only when there is something to ask.
 - iOS: the time of a calendar event in Calendar's Day and Week views is readable again. Before, it was white text on a pale gray block. The time on your own tasks also has a little more contrast.
 - iOS: in Calendar's Day view, the all-day area is now only as tall as its tasks. Before, one or two all-day tasks left a large empty area above the hours.

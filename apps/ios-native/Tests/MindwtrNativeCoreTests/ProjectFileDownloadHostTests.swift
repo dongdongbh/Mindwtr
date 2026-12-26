@@ -314,6 +314,13 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             let restarted = host(); _ = try await restarted.start(); await restarted.close()
         }
     }
+    private var phoneRestarts = false
+    private func update() throws { if phoneRestarts { try layout.restartPhone(root) } else { root = try layout.move(root) } }
+    private var updateOutcome: String { phoneRestarts ? "\"outcome\":\"project\"" : "\"outcome\":\"finished\"" }
+    func testInterruptedDownloadFinishesOrStopsAfterThePhoneRestarted() async throws {
+        phoneRestarts = true; defer { phoneRestarts = false }
+        try await testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved()
+    }
     func testInterruptedDownloadFinishesOrStopsAfterTheAppFolderMoved() async throws {
         let isolatedNamespace = namespace!; defer { layout = .library; namespace = isolatedNamespace }
         for selected in [AppFolderLayout.production, .library] {
@@ -324,10 +331,10 @@ final class ProjectFileDownloadHostTests: XCTestCase {
                     let core = host(); _ = try await core.start(); let input = try await request(core), count = remote.counts[0], fired = await inject(core, boundary)
                     await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
                     XCTAssertTrue(fired(), context); let id = try XCTUnwrap(state()["requestId"] as? String), committed = try selectedURI() != ""
-                    await core.close(); root = try layout.move(root)
+                    await core.close(); try update()
                     let cold = host(); try await retainedStart(cold)
                     if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
-                    XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context); XCTAssertTrue(layout.log(root).contains("\"outcome\":\"finished\""), context); await cold.close()
+                    XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context); XCTAssertTrue(layout.log(root).contains(updateOutcome), context); await cold.close()
                     let kept = !stops || committed
                     XCTAssertEqual(try selectedURI() != "", kept, context); XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kept, context)
                     XCTAssertEqual(try cacheFiles().filter { UUID(uuidString: $0) != nil }, [], context); XCTAssertEqual(remote.counts[0], count + 1, context)
