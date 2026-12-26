@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { dismissOnboarding, localDateKey } from './seed';
+import { dismissOnboarding } from './seed';
 
-const STAMP = '2026-09-17T12:00:00.000Z';
+const STAMP = '2026-09-15T12:00:00.000Z';
 const BASE = { createdAt: STAMP, updatedAt: STAMP };
+const WEDNESDAY = '2026-09-16';
 
 const open = async (page: Page, view: string) => {
+    await page.clock.setFixedTime(`${WEDNESDAY}T12:00:00`);
     await dismissOnboarding(page);
     await page.addInitScript((data) => {
         localStorage.setItem('mindwtr:view:projects:v1', JSON.stringify({ showDeferredProjects: true, showArchivedProjects: true }));
@@ -17,7 +19,7 @@ const open = async (page: Page, view: string) => {
             { ...BASE, id: 'old', title: 'Old', status: 'archived', order: 3, color: '#4f8cf7', tagIds: [] },
         ],
         tasks: ['First', 'Second'].map((title, order) => ({
-            ...BASE, id: title.toLowerCase(), title, order, status: 'next', projectId: 'alpha', dueDate: localDateKey(), tags: [], contexts: [],
+            ...BASE, id: title.toLowerCase(), title, order, status: 'next', projectId: 'alpha', dueDate: WEDNESDAY, tags: [], contexts: [],
         })),
         sections: [], areas: [], people: [], settings: { gtd: { autoArchiveDays: 0 } },
     }));
