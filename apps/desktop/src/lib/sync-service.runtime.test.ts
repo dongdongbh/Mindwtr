@@ -2433,6 +2433,10 @@ describe('desktop sync-service runtime', () => {
             await addElsewhere('peer');
 
             expect(asksUser()).toBe(true);
+            expect(SyncService.getPendingExternalSyncChange()).toMatchObject({
+                onlyHere: { tasks: 1, projects: 0 },
+                onlyInFile: { tasks: 1, projects: 0 },
+            });
             expect(ids(state.file)).toEqual(['a', 'b', 'peer']);
             expect(ids(state.local)).toEqual(['a', 'b', 'new']);
         });

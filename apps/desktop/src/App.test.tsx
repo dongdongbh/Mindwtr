@@ -319,7 +319,10 @@ describe('App', () => {
             const { findByRole, findByText, invoke } = startWith(async () => undefined, true, 'file');
             await findByText(/konnte deine Aufgaben nicht lesen/, {}, { timeout: 10_000 });
             act(() => {
-                (SyncService as any).setPendingExternalSyncChange({ path: '/tmp/data.json', localHash: 'local', incomingHash: 'incoming' });
+                (SyncService as any).setPendingExternalSyncChange({
+                    path: '/tmp/data.json', localHash: 'local', incomingHash: 'incoming',
+                    onlyHere: { tasks: 0, projects: 0 }, onlyInFile: { tasks: 0, projects: 0 },
+                });
             });
 
             fireEvent.click(await findByRole('button', { name: 'Lokale behalten' }));
@@ -327,6 +330,34 @@ describe('App', () => {
             expect(await findByText(/Die Sync-Datei wurde nicht geändert/)).toBeInTheDocument();
             expect(invoke).not.toHaveBeenCalledWith('write_sync_file', expect.anything());
             expect(await findByRole('button', { name: 'Lokale behalten' })).toBeEnabled();
+        }, 20_000);
+
+        it('says what each answer to a changed sync file does, with the number of items it removes', async () => {
+            const { findByRole, findByText, getByRole } = startWith(async () => undefined, true, 'file');
+            await findByText(/could not read your tasks/i);
+            const ask = (onlyHere: number, onlyInFile: number) => act(() => {
+                (SyncService as any).setPendingExternalSyncChange({
+                    incomingHash: `${onlyHere}-${onlyInFile}`,
+                    onlyHere: { tasks: onlyHere, projects: 0 },
+                    onlyInFile: { tasks: onlyInFile, projects: 1 },
+                });
+            });
+            const useExternal = 'This computer gets the data from the sync file. You lose the changes you made here since the last sync.';
+            const keepLocal = 'The sync file gets the data from this computer. It loses the changes from your other devices until those devices sync again.';
+
+            ask(0, 2);
+            expect(await findByRole('button', { name: 'Keep local' })).toHaveAccessibleDescription(
+                `${keepLocal} 2 task(s) and 1 project(s) that are only in the file are removed from it. They come back only if another device still has them.`,
+            );
+            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(useExternal);
+            expect(getByRole('button', { name: 'Merge' })).toHaveAccessibleDescription(
+                'Both sides are combined. If an item changed on both sides, the newer change is kept.',
+            );
+
+            ask(3, 2);
+            expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(
+                `${useExternal} 3 task(s) and 0 project(s) that are only on this computer are deleted.`,
+            );
         }, 20_000);
 
         it('does not welcome the user when the tasks could not be loaded', async () => {

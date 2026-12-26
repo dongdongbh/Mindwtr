@@ -42,7 +42,9 @@ import {
     probeWebdavSyncCompatibility,
     normalizeCloudUrl,
     runDataTransferTransaction,
+    countActiveRecordsMissingFrom,
     prepareRestoredBackupDataForSync,
+    type RecordCounts,
     validateBackupJson,
     runSerializedSyncDocumentOperation,
     runSerializedSyncDocumentWriteOperation,
@@ -251,6 +253,8 @@ export type ExternalSyncChange = {
     hasLocalChanges: boolean;
     localChangeAt: number;
     lastSyncAt?: string;
+    onlyHere: RecordCounts;
+    onlyInFile: RecordCounts;
 };
 
 const DROPBOX_TRANSIENT_RETRY_OPTIONS = { maxAttempts: 3, baseDelayMs: 1000, maxDelayMs: 8000, shouldRetry: isRetryableError };
@@ -3224,6 +3228,7 @@ export class SyncService {
                 const syncPath = SyncService.fileWatcherPath ?? await SyncService.getSyncPath();
                 const pending = SyncService.pendingExternalSyncChange;
                 if (!pending || pending.incomingHash !== hash) {
+                    const local = { tasks: localState._allTasks, projects: localState._allProjects };
                     SyncService.setPendingExternalSyncChange({
                         at: new Date().toISOString(),
                         incomingHash: hash,
@@ -3231,6 +3236,8 @@ export class SyncService {
                         hasLocalChanges: true,
                         localChangeAt: localState.lastDataChangeAt,
                         lastSyncAt: localState.settings?.lastSyncAt,
+                        onlyHere: countActiveRecordsMissingFrom(local, normalized),
+                        onlyInFile: countActiveRecordsMissingFrom(normalized, local),
                     });
                 }
                 return;

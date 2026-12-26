@@ -48,6 +48,7 @@ import {
     resolveI18nText,
     type AppAnnouncement,
     type AppAnnouncementAction,
+    type RecordCounts,
 } from '@mindwtr/core';
 import { buildTrayTooltip } from './lib/tray-tooltip';
 import { useLocalDayKey } from './hooks/useLocalDayKey';
@@ -742,6 +743,10 @@ function App() {
         return translateWithFallback(t, key, fallback);
     }, [t]);
 
+
+    const describeExternalSyncRemoval = (key: string, { tasks, projects }: RecordCounts): string => (
+        tasks + projects > 0 ? ` ${resolveI18nText(t, key, { values: { taskCount: tasks, projectCount: projects } })}` : ''
+    );
 
     const translateOrFallbackRef = useRef(translateOrFallback);
     translateOrFallbackRef.current = translateOrFallback;
@@ -1927,6 +1932,28 @@ function App() {
                                 <p className="text-xs text-muted-foreground mt-2">
                                     {translateOrFallback('settings.lastSync', 'Last sync')}: {externalSyncChange.lastSyncAt || translateOrFallback('settings.lastSyncNever', 'Never')}
                                 </p>
+                                <dl className="text-sm mt-3 space-y-2">
+                                    <div>
+                                        <dt className="font-medium">{t('settings.useExternal')}</dt>
+                                        <dd id="external-sync-use-external-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncUseExternalEffect')}
+                                            {describeExternalSyncRemoval('settings.externalSyncUseExternalDeletes', externalSyncChange.onlyHere)}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="font-medium">{t('settings.mergeChanges')}</dt>
+                                        <dd id="external-sync-merge-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncMergeEffect')}
+                                        </dd>
+                                    </div>
+                                    <div>
+                                        <dt className="font-medium">{t('settings.keepLocal')}</dt>
+                                        <dd id="external-sync-keep-local-effect" className="text-muted-foreground">
+                                            {t('settings.externalSyncKeepLocalEffect')}
+                                            {describeExternalSyncRemoval('settings.externalSyncKeepLocalRemoves', externalSyncChange.onlyInFile)}
+                                        </dd>
+                                    </div>
+                                </dl>
                             </DialogBody>
                             <DialogFooter className="p-4 flex flex-wrap justify-end gap-2">
                                 <button
@@ -1940,6 +1967,7 @@ function App() {
                                 <button
                                     type="button"
                                     onClick={() => resolveExternalSync('use-external')}
+                                    aria-describedby="external-sync-use-external-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-muted hover:bg-muted/80 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
@@ -1948,6 +1976,7 @@ function App() {
                                 <button
                                     type="button"
                                     onClick={() => resolveExternalSync('merge')}
+                                    aria-describedby="external-sync-merge-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-secondary text-secondary-foreground hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
@@ -1956,6 +1985,7 @@ function App() {
                                 <button
                                     type="button"
                                     onClick={() => resolveExternalSync('keep-local')}
+                                    aria-describedby="external-sync-keep-local-effect"
                                     disabled={resolvingExternalSync}
                                     className="px-3 py-1.5 rounded-md text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
