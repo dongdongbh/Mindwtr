@@ -71,7 +71,7 @@ const core = (mode, db = pullDatabase()) => JSON.parse(execFileSync('bun', ['-e'
         get: async (sql, params = []) => db.query(sql).get(...params) ?? undefined,
         exec: async (sql) => { db.exec(sql); },
     }));
-    const host = createNativeHostContract();
+    const host = createNativeHostContract({ syncSettings: { platform: { os: 'android', isFossBuild: false } } });
     // The phone's locale, as the app passes it: core's "System default (…)" labels name what it resolves to.
     const locale = process.env.CHECK_LOCALE || null;
     if (!(await host.setLanguage({ storedLanguage: 'en', systemLocale: locale })).ok) throw new Error('language');
@@ -449,11 +449,12 @@ try {
     nodes = await openSettings(english, 'gtd', 'gtd');
     const originalLimit = seen.gtd.limit.find((option) => option.selected) ?? fail('core shows no Focus task limit');
     const otherLimit = seen.gtd.limit.find((option) => !option.selected);
+    const revealLimit = (limit) => device.revealNode((current) => withDescription(current, limit.label), `the Focus task limit ${limit.label}`);
     saves = commands('gtdSetting');
-    await tapExpecting(withDescription(nodes, otherLimit.label) ?? fail(`no limit ${otherLimit.label}`), (current) => isOn(withDescription(current, otherLimit.label)), 'the new limit');
+    await tapExpecting(await revealLimit(otherLimit), (current) => isOn(withDescription(current, otherLimit.label)), 'the new limit');
     undo.push({ name: `Focus task limit ${originalLimit.label}`, run: async () => {
         nodes = await openSettings(english, 'gtd', 'gtd');
-        await tapExpecting(withDescription(nodes, originalLimit.label), (current) => isOn(withDescription(current, originalLimit.label)), 'the original limit');
+        await tapExpecting(await revealLimit(originalLimit), (current) => isOn(withDescription(current, originalLimit.label)), 'the original limit');
     } });
     await waitFor('the limit\'s write', () => commands('gtdSetting') === saves + 1, 15_000);
     check(core('views').settings.focusTaskLimit === otherLimit.value, `(e) the Focus task limit ${otherLimit.label} is stored once`);
@@ -461,7 +462,7 @@ try {
     nodes = await killAndRelaunch(onSettings('gtd'), 'the GTD screen after process death');
     check(nodes.some((node) => node.text === seen.gtd.title), '(e) rotation and process death keep Settings › GTD open');
     saves = commands('gtdSetting');
-    await tapExpecting(withDescription(nodes, originalLimit.label), (current) => isOn(withDescription(current, originalLimit.label)), 'the original limit');
+    await tapExpecting(await revealLimit(originalLimit), (current) => isOn(withDescription(current, originalLimit.label)), 'the original limit');
     await waitFor('the limit back', () => commands('gtdSetting') === saves + 1, 15_000);
     undo.pop();
 
