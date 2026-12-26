@@ -9369,6 +9369,12 @@ assert.equal((await poll(ready, ready.MindwtrHost.boot())).ok, true);
             `sync ${stored}: the snapshot question gets the snapshot text only while sync is on`);
     }
     delete backup.kv['@mindwtr_sync_backend'];
+    const readableSettings = backup.__mindwtrNative.kvGet;
+    backup.__mindwtrNative.kvGet = () => { throw new Error('Device settings storage is unavailable'); };
+    await poll(backup, backup.MindwtrHost.backupDocumentInspect(input.text, metadataJSON, 'json-restore'));
+    assert.equal(backup.backupInputs.at(-1), JSON.stringify(['inspect', input.text, metadata, 'json-restore', 'sync on']),
+        'unreadable settings: the replacement preview opens and warns as if sync is on');
+    backup.__mindwtrNative.kvGet = readableSettings;
     assert.deepEqual(await poll(backup, backup.MindwtrHost.backupExportPrepared('json')), { ok: true, value: {} },
         'completed export callback settles through submit\'s Promise slot');
     assert.match(backup.logText, /v1\.3\.5\/ios-backup-export/, 'completed export records its fixed marker');

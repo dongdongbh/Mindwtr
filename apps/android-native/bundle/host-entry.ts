@@ -2073,7 +2073,7 @@ const backupJson = (json: string): unknown => {
 const syncIsOn = async (): Promise<boolean> => {
     if (typeof native().kvGet !== 'function') return false;
     try { return ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() || 'off') !== 'off'; }
-    catch { return false; }
+    catch { return true; }
 };
 
 const inspectBackup = async (read: () => string, metadataJSON: string, format: string) => {
