@@ -68,6 +68,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS reminder dismissed", ["releaseCheck": "v1.3.9/ios-reminder-dismiss-background", "appState": "synthetic-appstate"]),
             ("Native iOS Sandbox reminder replay confirmed", ["releaseCheck": "v1.3.9/ios-sandbox-lifecycle", "operation": "reminderReplay", "outcome": "confirmed", "workspace": "personal"]),
             ("Native iOS Watch context published", ["releaseCheck": "v1.3.9/ios-watch-publication", "outcome": "submitted"]),
+            ("Native iOS Watch recording saved after an iPhone restart", ["releaseCheck": "v1.4.1/ios-watch-audio-restart", "outcome": "saved"]),
             ("Native iOS legacy widget actions acknowledged", ["releaseCheck": "v1.3.9/ios-widget-legacy-ack", "outcome": "confirmed", "count": 3]),
             ("Native iOS widget families published", ["releaseCheck": "v1.3.9/ios-widget-family-publication", "outcome": "ready", "count": 3]),
             ("Native iOS CloudKit change notification received", ["releaseCheck": "v1.3.9/ios-cloudkit-push", "operation": "push", "outcome": "received"]),

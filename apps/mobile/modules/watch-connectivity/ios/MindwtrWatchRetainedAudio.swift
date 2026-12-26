@@ -30,12 +30,20 @@ struct MindwtrWatchRetainedAudio: Sendable {
 struct MindwtrWatchAudioAdmission: Codable, Equatable {
     let version: Int
     let id: String
-    let source: MindwtrWatchFileProof
-    let receipt: MindwtrWatchFileProof
-    let wave: MindwtrWatchFileProof
+    private(set) var source: MindwtrWatchFileProof
+    private(set) var receipt: MindwtrWatchFileProof
+    private(set) var wave: MindwtrWatchFileProof
 
     init(id: String, source: MindwtrWatchFileProof, receipt: MindwtrWatchFileProof, wave: MindwtrWatchFileProof) {
         version = 1; self.id = id; self.source = source; self.receipt = receipt; self.wave = wave
+    }
+
+    func onDevice(of file: MindwtrWatchFileProof) -> Self {
+        var record = self
+        record.source = source.onDevice(of: file)
+        record.receipt = receipt.onDevice(of: file)
+        record.wave = wave.onDevice(of: file)
+        return record
     }
 
     func validateName(_ name: String) throws {
@@ -56,12 +64,20 @@ struct MindwtrWatchAudioAdmission: Codable, Equatable {
 struct MindwtrWatchAudioCleanup: Codable, Equatable {
     let version: Int
     let id: String
-    let source: MindwtrWatchFileProof
-    let receipt: MindwtrWatchFileProof
-    let wave: MindwtrWatchFileProof?
+    private(set) var source: MindwtrWatchFileProof
+    private(set) var receipt: MindwtrWatchFileProof
+    private(set) var wave: MindwtrWatchFileProof?
 
     init(id: String, source: MindwtrWatchFileProof, receipt: MindwtrWatchFileProof, wave: MindwtrWatchFileProof?) {
         version = 1; self.id = id; self.source = source; self.receipt = receipt; self.wave = wave
+    }
+
+    func onDevice(of file: MindwtrWatchFileProof) -> Self {
+        var record = self
+        record.source = source.onDevice(of: file)
+        record.receipt = receipt.onDevice(of: file)
+        record.wave = wave?.onDevice(of: file)
+        return record
     }
 
     func validateName(_ name: String) throws {
