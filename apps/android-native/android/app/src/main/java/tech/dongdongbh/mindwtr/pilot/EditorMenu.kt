@@ -117,7 +117,7 @@ class EditorMenuModel(private val shell: InboxViewModel) {
             EditorMenuAction.Skip -> sendWithDraft(editor.session, "skip")
             EditorMenuAction.Cancel -> sendWithDraft(editor.session, "cancel")
 
-            EditorMenuAction.Delete -> send(editor.id, editor.model.taskRevision, JSONObject().put("kind", "delete"))
+            EditorMenuAction.Delete -> afterSaving(editor, "delete", null)
         }
     }
 

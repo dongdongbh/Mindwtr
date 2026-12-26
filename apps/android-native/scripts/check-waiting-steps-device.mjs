@@ -32,9 +32,12 @@ const { sh, home, front, requireAppFront, pid, screen, waitFor, tap, tapExpectin
 const densityBefore = /Override density: (\d+)/.exec(sh('wm density'))?.[1];
 const restoreDensity = () => sh(densityBefore ? `wm density ${densityBefore}` : 'wm density reset');
 const failCommits = (on) => sh(`setprop debug.mindwtr.native.fail_commit '${on ? '1' : ''}'`);
-const cleanup = cleanupOnExit([() => failCommits(false), restoreDensity, () => sh(`am force-stop ${PKG}`)]);
+const TOAST_TIMEOUT = 'secure accessibility_interactive_ui_timeout_ms';
+const toastTimeoutBefore = sh(`settings get ${TOAST_TIMEOUT}`);
+const restoreToastTimeout = () => sh(/^\d+$/.test(toastTimeoutBefore) ? `settings put ${TOAST_TIMEOUT} ${toastTimeoutBefore}` : `settings delete ${TOAST_TIMEOUT}`);
+const cleanup = cleanupOnExit([() => failCommits(false), restoreDensity, restoreToastTimeout, () => sh(`am force-stop ${PKG}`)]);
 
-const tasks = (title) => {
+const tasks = (title, where = 'deletedAt IS NULL') => {
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
     const present = sh(`run-as ${PKG} ls files`).split(/\s+/);
@@ -43,7 +46,7 @@ const tasks = (title) => {
         if (present.includes(name)) device.pull(`files/${name}`, resolve(work, name));
     }
     const rows = execFileSync('sqlite3', ['-json', resolve(work, 'mindwtr-native-dev.db'),
-        `SELECT id, title, status, projectId, checklist FROM tasks WHERE title = '${title}' AND deletedAt IS NULL`], { encoding: 'utf8' });
+        `SELECT id, title, status, projectId, checklist FROM tasks WHERE title = '${title}' AND ${where}`], { encoding: 'utf8' });
     return rows.trim() ? JSON.parse(rows) : [];
 };
 const stored = async (what, title, holds, count = 1) => {
@@ -177,6 +180,18 @@ const steps = async (wide, digit) => {
             .then((nodes) => tagged(nodes, 'task-preview-mark-done')), done, what), (nodes) => !shows(finished)(nodes));
         await stored(label('Done saved the title and completed the task'), finished, (row) => row.status === 'done');
         check(logged(AFTER_SAVE, 'action=complete'), label('the log shows action=complete'));
+
+        const dropped = await newTask(`${digit}${base + 14}`);
+        await openRow(dropped);
+        const deleted = await typeOne(dropped, 'h');
+        const undo = (nodes) => button(nodes, en['common.undo']);
+        sh(`settings put ${TOAST_TIMEOUT} 30000`);
+        const gone = await step(deleted, (done, what) => pickMenu(en['common.delete'], done, what), (nodes) => !shows(deleted)(nodes) && Boolean(undo(nodes)));
+        await tap(undo(gone));
+        restoreToastTimeout();
+        check(tasks(deleted, 'TRUE').length === 1, label('Delete saved the typed title first'));
+        await stored(label('Undo brings the deleted task back with the typed title'), deleted, () => true);
+        check(logged(AFTER_SAVE, 'action=delete'), label('the log shows action=delete'));
 
         const left = await newTask(`${digit}${base + 2}`);
         await openRow(left);
