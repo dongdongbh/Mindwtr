@@ -1624,8 +1624,10 @@ assert.match(coreHost, /fun debugProperty\(name: String\): String \{\s*if \(!Bui
 
 assert.equal([activity, model, owner, editorUi, focusUi, projectsUi, labelsKt, captureUi].join('\n').match(/debugProperty\(/g).length, 6);
 assert.match(model, /private val harnessStart = debugProperty\("start_tab"\)/);
-assert.match(model, /fun storeProcessing\(\) \{\s+runCatching \{ processing\?\.let \{ processingStore\.write\(it\.state\(\)\) \} \}[^\n]+\s+\}\s+fun restart\(\) \{\s+storeProcessing\(\)\s+waitingDrafts\.hold\(waitingDrafts\.drafts \+ WaitingDrafts\.open \{ saved\.get<Any>\(it\) \}\)\s+Workspace\.restart\(getApplication\(\)\)\s+\}/, 'Restart names the open drafts before the process ends');
-assert.match(model, /resumed\.forEach \{ \(draft, value\) -> saved\[draft\] = value \}\s+editorKey = saved\.get<String>\("editorKey"\)\s+val savedDraft = editorKey\?\.let\(drafts::read\)/, 'the record is used before unnamed drafts are deleted');
+assert.match(model, /fun storeProcessing\(\) \{\s+main\.removeCallbacks\(storeTypedStep\)\s+runCatching \{ processing\?\.let \{ processingStore\.write\(it\.state\(\)\) \} \}[^\n]+\s+\}\s+fun restart\(\) \{\s+storeProcessing\(\)\s+waitingDrafts\.hold\(waitingDrafts\.drafts \+ WaitingDrafts\.open \{ saved\.get<Any>\(it\) \}\)\s+Workspace\.restart\(getApplication\(\)\)\s+\}/, 'Restart names the open drafts before the process ends');
+assert.match(model, /found\.forEach \{ \(draft, value\) -> saved\[draft\] = value \}\s+val resumed = named \+ found\s+if \(found\.isNotEmpty\(\)\) waitingDrafts\.hold\(resumed\)\s+editorKey = saved\.get<String>\("editorKey"\)\s+val savedDraft = editorKey\?\.let\(drafts::read\)\s+drafts\.tidy\(editorKey, unopenedDrafts\)/, 'unsaved text that no saved state names opens again, before empty drafts are deleted');
+assert.match(model, /val key = editorKey \?: return\s+keepKey\(null\)\s+keptDrafts = /, 'a question about an editor draft lets go of its name and keeps its file');
+assert.match(activity, /if \(writable\) KeptDraftAlert\(model\)\s+if \(writable\) SandboxEntryConfirmation\(model\)\s+\}\s+SandboxSwitchingOverlay\(model\)/, 'the question about unsaved text shows with the other overlays, inside the App Lock');
 assert.equal(code(model).match(/if \(keptForRestart\(failure\)\) return@background/g).length, 3, 'a stopped host drops no typed edit in the task, Add Task or Process Inbox');
 assert.match(captureModalModel, /if \(shell\.keptForRestart\(failure\)\) return@background/);
 assert.match(model, /if \(BuildConfig\.DEBUG\) debugProperty\("session_age_ms"\)\.toLongOrNull\(\) \?: 0L else 0L/);
@@ -2127,17 +2129,18 @@ assert.match(model, /fun closeEditor\(settle: Boolean = true\) \{\s+if \(settle 
 assert.match(model, /attachments\.settle\(closing\.id, closing\.model\.taskRevision, from, closing\.attachmentsNow, from\)/);
 
 
-assert.match(model, /editor\?\.takeIf \{ discardSettles\(settle, pendingSave != null, it\.attachments != null, it\.readOnly\) \}\?\.let \{ closing ->/);
+assert.match(model, /editor\?\.takeIf \{ discardSettles\(settle, pendingSave != null, it\.attachments != null, it\.readOnly\) \}\?\.let\(::settleAttachments\)/);
 
 
 assert.match(model, /keepEditor\(current\.queued\(edit\.toString\(\), field\)\)\s+pumpEdits\(\)/);
 assert.match(model, /keepEditor\(now\.viewed\(step\.view, sent\)\.copy\(pending = now\.pending\.drop\(1\)\)\.withChecklist\(step\.checklist \?: now\.checklist\)\)/);
 assert.match(editorUi, /\.put\("edits", JSONArray\(\)\.apply \{ pending\.forEach/);
 assert.match(editorUi, /val edits = saved\.optJSONArray\("edits"\)/);
-assert.match(model, /resumeEditor\(it\)\s+if \(it\.changesDropped\) showToast\(null, t\("taskEdit\.checklistChangesDropped"\)\)\s+\}\?\.onFailure \{ if \(taskIsGone\(it\)\) \{ keepEditor\(null\); showToast\(null, t\("task\.linkNotFound"\), "warning"\) \} \}/, 'a reopened task says when a checklist change could not be kept or the task is gone');
+assert.match(model, /read\.editor\?\.onSuccess\(::reopenEditor\)\?\.onFailure \{ if \(taskIsGone\(it\)\) \{ keepEditor\(null\); showToast\(null, t\("task\.linkNotFound"\), "warning"\) \} \}/, 'a reopened task says when a checklist change could not be kept or the task is gone');
+assert.match(model, /private fun reopenEditor\(restored: RestoredEditor\) \{\s+resumeEditor\(restored\)\s+if \(restored\.changesDropped\) showToast\(null, t\("taskEdit\.checklistChangesDropped"\)\)/, 'a reopened task says when a checklist change could not be kept');
 assert.match(model, /\|\| \(reopenProcessing != null && it\.reopens\) \}/, 'Process Inbox opens again after Android ends the app, as it does after Restart');
 assert.match(model, /if \(resumed\.isNotEmpty\(\)\) waitingDrafts\.startOpening\(\)\s+val read = readDrafts\(runtime, savedDraft, stoppedFlow\)/, 'a start counts before it opens the stored drafts');
-assert.match(model, /captureModal\.resume\(\)\s+holdDrafts\(unread\)/, 'only the drafts that did not open stay named for the next start');
+assert.match(model, /captureModal\.resume\(\)\s+waitingDrafts\.opened\(unread\)[\s\S]{0,160}?main\.postDelayed\(waitingDrafts::openedSafely, DRAFTS_SAFE_MS\)/, 'opened drafts stay named until the screen has survived them');
 assert.match(model, /holdDrafts\(asked\)\s+error = failure/, 'a start that stops early keeps the drafts for the next one');
 assert.match(model, /performThen\(\{ read\?\.let \{ showWaitingDrafts\(waiting, key, it\) \} \}\) \{ runtime ->\s+read = readDrafts\(/, 'a waiting draft that owes a save opens once busy has cleared, so its save is sent');
 assert.match(readFileSync(resolve(app, 'android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/Attachments.kt'), 'utf8'), /if \(draftMoved\(list, now, reply\)\) shell\.menu\.whenIdle \{ sendDraft\(/, 'an attachment request sent again waits until busy has cleared');
@@ -2344,6 +2347,7 @@ for (const name of labelKeys) assert(enKeys.has(name), `LABEL_KEYS: ${name} is n
         'ProjectsScreen.kt: t(heading)': [1, kotlinLiterals],
         'ReviewScreen.kt: t(helpKey)': [1, kotlinLiterals],
         'SettingsScreen.kt: t(key)': [1, kotlinLiterals],
+        'StoredDrafts.kt: t(kept.messageKey)': [1, kotlinLiterals],
         'TaskEditor.kt: ::t': [3, kotlinLiterals],
         'TaskEditor.kt: t(template)': [1, kotlinLiterals],
         'TaskEditor.kt: t("energyLevel.$it")': [1, energyKeys],
@@ -4317,7 +4321,7 @@ assert.match(model, /val sheet = runCatching \{ menu\.readSheet\(runtime\) \}\.g
     assert.match(entryKt, /val entry = lifecycle\.next\(!ready, workOpen\) \?: return\s+if \(workOpen\) return peek\(entry\)/);
 
     assert.match(entryKt, /private fun peek\(entry: EntryQueue\.Entry\) \{[\s\S]{0,400}runtime\.menuRead\("entryPoint", entry\.input\)[\s\S]{0,300}\?\.takeIf \{ it\.optJSONObject\("contextAutomation"\) != null \}/);
-    assert.match(entryKt, /val workOpen: Boolean get\(\) = with\(shell\) \{\s+editorHoldsEntries \|\| processing\?\.hidden == false \|\| capture != null \|\| captureModal\.open != null\s+\|\| menu\.dialog != null \|\| menu\.focusControls\.dialog != null \|\| menu\.calendar\.composer != null \|\| search\?\.saveName != null\s+\|\| menu\.screen == MenuScreen\.MindSweep/);
+    assert.match(entryKt, /val workOpen: Boolean get\(\) = with\(shell\) \{\s+editorHoldsEntries \|\| processing\?\.hidden == false \|\| capture != null \|\| captureModal\.open != null\s+\|\| keptDrafts\.isNotEmpty\(\) \|\| menu\.dialog != null \|\| menu\.focusControls\.dialog != null \|\| menu\.calendar\.composer != null \|\| search\?\.saveName != null\s+\|\| menu\.screen == MenuScreen\.MindSweep/);
     assert.match(model, /val editorHoldsEntries get\(\) = !editorClean && \(!taskBeside \|\| editorCovered \|\| editor\?\.waitingFor != null \|\| editor\?\.previewCompletionSeq != null\s+\|\| paneSettle\.wasRefused\(editor\?\.session\)\)/, 'an incoming item waits for an unsaved task that covers the screen; beside a list it waits only for a dialog or a refused save');
 
 
@@ -11290,7 +11294,7 @@ console.log('Runner: CoreWork on the one host after the app\'s boot order, the q
     assert.match(viewModel, /fun saveCapture\(openAfterSave: Boolean\) \{\s+val current = capture \?: return\s+if \(voice\.state\.busy\) return\s+if \(current\.requests\.isNotEmpty\(\) \|\| captureInFlight != null\) \{[\s\S]*?return\s+\}\s+if \(voice\.state\.held && !busy\) \{\s+keepCapture\(current\.copy\(queuedSave = null\), persist = false\)\s+if \(voice\.saveHeld\(current\.text, current\.options, openAfterSave\)\) return/);
     assert.match(viewModel, /saved = \{ reply -> finishCapture\(/);
     assert.match(activity, /val label = t\(if \(model\.voice\.defaultAudio\) "quickAdd\.audioCaptureLabel" else "nav\.addTask"\)/);
-    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\); model\.storeProcessing\(\); model\.projectDetails\.storeTyped\(\) \}/, 'the text of an open Process Inbox item and of an open project is stored when the app leaves the screen');
+    assert.match(activity, /if \(event == Lifecycle\.Event\.ON_STOP && !isChangingConfigurations\) \{ VoiceCapture\.recorder\?\.leave\(\); model\.voice\.left\(\); model\.leftScreen\(\); model\.projectDetails\.storeTyped\(\) \}/, 'the text of an open Process Inbox item and of an open project is stored when the app leaves the screen');
     assert.match(source('EntryPoints.kt'), /openedCapture\(it, capture\.getString\("text"\), AutoRecord\.forCaptureLink\(url\)\)/);
 }
 {

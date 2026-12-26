@@ -178,7 +178,7 @@ class MainActivity : FragmentActivity() {
                 if (isFinishing) MicrophonePermissionPrompt.answered(false)
             }
 
-            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) { VoiceCapture.recorder?.leave(); model.voice.left(); model.storeProcessing(); model.projectDetails.storeTyped() }
+            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations) { VoiceCapture.recorder?.leave(); model.voice.left(); model.leftScreen(); model.projectDetails.storeTyped() }
             if (event == Lifecycle.Event.ON_DESTROY && GmailConsentPrompt.picker === pickGmail) {
                 GmailConsentPrompt.picker = null
                 GmailConsentPrompt.consent = null
@@ -267,6 +267,8 @@ class MainActivity : FragmentActivity() {
                     if (writable) CompletedAtFlow(model)
 
                     if (writable) StartupPromptOverlays(model)
+
+                    if (writable) KeptDraftAlert(model)
 
                     if (writable) SandboxEntryConfirmation(model)
                 }

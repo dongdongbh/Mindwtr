@@ -7,6 +7,7 @@ import java.io.File
 internal class WaitingDrafts(private val store: Workspace.RequestStore, private val workspace: String) {
     private val record = store.read()?.let { runCatching { JSONObject(it) }.getOrNull() }?.takeIf { it.optString("workspace") == workspace }
     private var starts = record?.optInt("starts") ?: 0
+    private var justOpened: Map<String, Any> = emptyMap()
 
     var drafts: Map<String, Any> = open { draft -> record?.opt(draft) }
         private set
@@ -24,12 +25,26 @@ internal class WaitingDrafts(private val store: Workspace.RequestStore, private 
 
     fun hold(waiting: Map<String, Any>) {
         drafts = waiting
+        justOpened = emptyMap()
         if (waiting.isEmpty()) starts = 0
         write()
     }
 
+
+    fun opened(stillWaiting: Map<String, Any>) {
+        justOpened = drafts - stillWaiting.keys
+        drafts = stillWaiting
+        write()
+    }
+
+
+    fun openedSafely() {
+        if (justOpened.isNotEmpty()) hold(drafts)
+    }
+
     private fun write() {
-        store.write(if (drafts.isEmpty()) null else JSONObject(drafts).put("workspace", workspace).put("starts", starts).toString())
+        val named = drafts + justOpened
+        store.write(if (named.isEmpty()) null else JSONObject(named).put("workspace", workspace).put("starts", starts).toString())
     }
 
     companion object {

@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { basename, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, inboxCount, isOn, pendingAlarms, Stopped, tab, tagged, withDescription } from './device.mjs';
+import { bootFailure, box, button, check, connect, draftText, evidenced, fail, field, hasText, inboxCount, inEditor, inList, isOn, pendingAlarms, Stopped, tab, tagged, withDescription } from './device.mjs';
 import { serveWebdav, startCloud, webdavDocument } from './sync-harness.mjs';
 import { remoteArtifacts } from './encryption-harness.mjs';
 import { serveDropbox } from './dropbox-harness.mjs';
@@ -12,7 +12,7 @@ import { PUBLISHED, REFRESHED, WIDGET_PREFS, WIDGET_LIST_PREFS, widgetSelections
 import { isPlannedPreferences } from './upgrade-preferences.mjs';
 import { sameUpgradedSettings, undoPlannedLoadMigrations } from './upgrade-settings.mjs';
 
-const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21'];
+const SCENARIOS = ['1', '4', '2', '4b', '2b', '3', '3b', '5', '5b', '6', '6b', '7', '8', '9', '9b', '9c', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22'];
 const RN_SOURCES = ['1.3.2', '1.3.9'];
 const USAGE = `usage: node check-upgrade-device.mjs <adb-serial> [--only=${SCENARIOS.join(',')}] [--from=${RN_SOURCES.join('|')}] [--keep]`;
 const args = process.argv.slice(2);
@@ -41,13 +41,13 @@ try {
     console.error(`REFUSED: no ${harness}/apks/manifest.json; run build-upgrade-harness.mjs first`);
     process.exit(2);
 }
-if (built.rnSource !== V132 || !built.recoverySource || !built.rn155 || (from === '1.3.9' && !built.rn139)) {
+if (built.rnSource !== V132 || !built.recoverySource || !built.rn155 || !built.releasedNative || (from === '1.3.9' && !built.rn139)) {
     console.error('REFUSED: apks/manifest.json predates the pinned sources; rerun build-upgrade-harness.mjs');
     process.exit(2);
 }
 const APKS = from === '1.3.9'
-    ? { rn152: built.rn139.path, native153: built.native153.path, rn154: built.rn139Recovery.path, rn155: built.rn139Recovery.path }
-    : { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path };
+    ? { rn152: built.rn139.path, native153: built.native153.path, rn154: built.rn139Recovery.path, rn155: built.rn139Recovery.path, released141: built.releasedNative.path }
+    : { rn152: built.rn152.path, native153: built.native153.path, rn154: built.rn154.path, rn155: built.rn155.path, released141: built.releasedNative.path };
 
 for (const apk of Object.values(APKS)) {
     const apkPackage = execFileSync(aapt2, ['dump', 'packagename', apk], { encoding: 'utf8' }).trim();
@@ -2751,6 +2751,162 @@ const scenarioCalendarPush = async () => {
     }
 };
 
+const scenarioUpdateKeepsDrafts = async () => {
+    console.log('\n# 22 the store updates the released 1.4.1 while typed text is not saved');
+    const KEPT = 'v1.4.2/android-unsaved-text-kept';
+    const titles = Object.fromEntries(['process', 'open', 'changed', 'gone', 'killed'].map((name, index) => [name, `22${index}${run}`]));
+    const added = `229${run}`;
+    const text = (nodes, tag) => tagged(nodes, tag)?.text;
+    const asks = (nodes) => Boolean(tagged(nodes, 'kept-draft-discard'));
+    const onInbox = (nodes) => !inEditor(nodes) && !asks(nodes) && !tagged(nodes, 'quick-capture') && !tagged(nodes, 'process-inbox') && Number.isFinite(header(nodes));
+    const append = async (tag, typed, expected) => {
+        await device.focusAtEnd(tagged(await waitFor(tag, (nodes) => Boolean(tagged(nodes, tag))), tag));
+        requireAppFront();
+        sh(`input text ${typed}`);
+        await waitFor(`${tag} "${expected}"`, (nodes) => text(nodes, tag) === expected, 15_000);
+    };
+    const start = async (what, expected = onInbox) => {
+        device.launch(NATIVE_ACTIVITY);
+        await waitFor('the app', (nodes) => Number.isFinite(header(nodes)) || inEditor(nodes) || asks(nodes) || Boolean(tagged(nodes, 'quick-capture') ?? tagged(nodes, 'process-inbox')) || Boolean(unavailable(nodes)), 90_000);
+        await sleep(2_500);
+        const nodes = await screen();
+        check(!unavailable(nodes) && expected(nodes), `(22) ${what}`);
+        return nodes;
+    };
+    const leave = async () => {
+        sh('input keyevent KEYCODE_HOME');
+        await until('the home screen', () => front().includes(`${home}/`), 10_000);
+        await sleep(2_500);
+    };
+    const kill = async () => { if (pid()) runAs(`kill -9 ${pid()}`); await until('the process to end', () => !pid()); };
+    const openTask = async (title) => device.tapExpecting(inList(await device.reveal(title), title) ?? fail(`no row ${title}`), inEditor, `the task ${title}`);
+    const stored = (name) => rows(pullDatabase(`22-${name}`), 'SELECT id, title, deletedAt, rev FROM tasks ORDER BY id');
+    const titled = (name, title) => stored(name).filter((row) => row.title === title && !row.deletedAt).length;
+    const editStored = (name, statement) => {
+        const db = pullDatabase(`22-${name}`);
+        sql(db, `${statement}; PRAGMA wal_checkpoint(TRUNCATE);`, false);
+        runAs(`rm -f ${DB}-wal ${DB}-shm`);
+        pushPrivate(db, DB);
+    };
+    const released = async () => {
+        await stopApp();
+        install(APKS.released141, true);
+        await start('1.4.1 opens on the Inbox');
+    };
+    const keptLine = (fields) => {
+        const line = device.logs(pid(), TAG).replace(/\\/g, '').split('\n').find((entry) => entry.includes(KEPT) && entry.includes('{')) ?? '';
+        check(Object.entries(fields).every(([name, value]) => new RegExp(`"${name}":"?${value}"?[,}]`).test(line)), `(22) the log says what was found: ${line.slice(line.indexOf('{'))}`);
+    };
+    const save = async (gone) => device.tapExpecting(button(await waitFor('Save', (nodes) => Boolean(button(nodes, 'Save'))), 'Save'), (nodes) => !tagged(nodes, gone), 'the save');
+
+    if (installed()) sh(`pm uninstall ${PKG}`);
+    install(APKS.released141, false);
+    await start('1.4.1 opens on the Inbox');
+    for (const title of Object.values(titles)) await device.capture(title);
+
+    await openTask(titles.open);
+    await append('task-editor-title', 'typed', `${titles.open}typed`);
+    await leave();
+    check(titled('open-before', titles.open) === 1, '(22) the text typed in the open task is not saved yet');
+    install(APKS.native153, true);
+    await start('after the update the task is open again with the typed text', (nodes) => inEditor(nodes) && text(nodes, 'task-editor-title') === `${titles.open}typed`);
+    keptLine({ editor: true, capture: false, processing: false, asked: 0, later: 0 });
+    await save('task-editor');
+    await until('the typed text to be saved', () => titled('open-after', `${titles.open}typed`) === 1);
+    await stopApp();
+    await start('a saved draft is not offered again');
+
+    await released();
+    await device.openCapture();
+    await append('capture-title', added, added);
+    await leave();
+    install(APKS.native153, true);
+    await start('after the update Add Task is open again with the typed text', (nodes) => text(nodes, 'capture-title') === added);
+    keptLine({ editor: false, capture: true, processing: false, asked: 0 });
+    await save('quick-capture');
+    await until('the new task to be saved', () => titled('added', added) === 1);
+
+    const opener = (nodes) => nodes.find((node) => node['content-desc']?.startsWith('Process Inbox ('));
+    const typeInProcessInbox = async () => {
+        await released();
+        await device.toTop();
+        await device.tapExpecting(opener(await screen()) ?? fail('no Process Inbox button'), (nodes) => Boolean(tagged(nodes, 'process-title')), 'Process Inbox');
+        const title = text(await screen(), 'process-title');
+        await append('process-title', 'typed', `${title}typed`);
+        await leave();
+        return title;
+    };
+    const processed = await typeInProcessInbox();
+    install(APKS.native153, true);
+    await start('after the update Process Inbox is open again with the typed text', (nodes) => text(nodes, 'process-title') === `${processed}typed`);
+    keptLine({ editor: false, capture: false, processing: true, asked: 0 });
+    await stopApp();
+    await start('a stopped app opens Process Inbox again with the typed text', (nodes) => text(nodes, 'process-title') === `${processed}typed`);
+
+    await tap(button(await screen(), 'Close') ?? withDescription(await screen(), 'Close') ?? fail('no Close in Process Inbox'));
+    await waitFor('the Inbox', onInbox);
+    await until('the title typed in Process Inbox to be saved', () => titled('processed', `${processed}typed`) === 1);
+
+    const changes = [['changed', "title = title || 'synced', rev = rev + 1"], ['gone', "deletedAt = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), updatedAt = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), rev = rev + 1"]];
+    for (const [name, change] of changes) {
+        const title = await typeInProcessInbox();
+        await kill();
+        editStored(`process-${name}`, `UPDATE tasks SET ${change} WHERE title = '${title}'`);
+        install(APKS.native153, true);
+        const asked = await start(`an Inbox item that ${name === 'gone' ? 'was deleted' : 'changed'} since shows the typed text and asks`, (nodes) => asks(nodes) && nodes.some((node) => node.text?.includes(`${title}typed`)));
+        keptLine({ editor: false, processing: true, asked: 1 });
+        check(Boolean(tagged(asked, 'kept-draft-use')) === (name === 'changed'), `(22) "Use this text" is ${name === 'changed' ? 'offered' : 'not offered for a deleted Inbox item'}`);
+        if (name === 'changed') {
+            await device.tapExpecting(tagged(asked, 'kept-draft-use'), (nodes) => text(nodes, 'process-title') === `${title}typed`, 'Process Inbox with the typed text');
+            await tap(withDescription(await screen(), 'Close') ?? fail('no Close in Process Inbox'));
+            await until('the chosen title to be saved', () => titled('process-used', `${title}typed`) === 1);
+        } else {
+            await device.tapExpecting(tagged(asked, 'kept-draft-copy'), onInbox, 'the Inbox after Copy');
+        }
+        await stopApp();
+        await start('an answered question about an Inbox item is not asked again');
+    }
+
+    for (const [name, change] of changes) {
+        const title = stored(`${name}-title`).find((row) => row.title.startsWith(titles[name]))?.title ?? fail(`no task ${titles[name]}`);
+        const typed = `${title}typed`;
+        await released();
+        await openTask(title);
+        await append('task-editor-title', 'typed', typed);
+        await leave();
+        await kill();
+        editStored(name, `UPDATE tasks SET ${change} WHERE title = '${title}'`);
+        const before = stored(`${name}-before`).find((row) => row.title.startsWith(title));
+        install(APKS.native153, true);
+        const asked = await start(`a task that ${name === 'gone' ? 'was deleted' : 'changed'} since shows the typed text and asks`, (nodes) => asks(nodes) && hasText(nodes, 'Saved task draft') && nodes.some((node) => node.text?.includes(typed)));
+        keptLine({ editor: true, asked: 1 });
+        check(Boolean(tagged(asked, 'kept-draft-use')) === (name === 'changed'), `(22) "Use this text" is ${name === 'changed' ? 'offered' : 'not offered for a deleted task'}`);
+        check(isDeepStrictEqual(stored(`${name}-asked`).find((row) => row.id === before.id), before), '(22) nothing is written before the choice');
+        await stopApp();
+        await start('the question comes back until it is answered', asks);
+        if (name === 'changed') {
+            await device.tapExpecting(tagged(await screen(), 'kept-draft-use'), (nodes) => inEditor(nodes) && text(nodes, 'task-editor-title') === typed, 'the task with the typed text');
+            await save('task-editor');
+            await until('the chosen text to be saved', () => stored(`${name}-used`).find((row) => row.id === before.id)?.title === typed);
+        } else {
+            await device.tapExpecting(tagged(await screen(), 'kept-draft-discard'), onInbox, 'the Inbox after Discard');
+        }
+        await stopApp();
+        await start('an answered question is not asked again');
+    }
+
+    for (const title of [titles.killed, added]) {
+        await openTask(title);
+        await append('task-editor-title', 'typed', `${title}typed`);
+        await leave();
+        await stopApp();
+        await start('a stopped app opens the task again with the typed text', (nodes) => text(nodes, 'task-editor-title') === `${title}typed`);
+        await save('task-editor');
+        await until('the typed text to be saved', () => titled(`stopped-${title}`, `${title}typed`) === 1);
+    }
+    await stopApp();
+};
+
 let blocked4 = '';
 try {
     rmSync(work, { recursive: true, force: true });
@@ -2805,6 +2961,7 @@ try {
     if (want('19')) await scenarioQueues();
     if (want('20')) await scenarioInstallJournal();
     if (want('21')) await scenarioLegacySecrets();
+    if (want('22')) await scenarioUpdateKeepsDrafts();
     console.log(`\nUpgrade device check passed${blocked4 ? '; scenario 4 BLOCKED (see above)' : ''}`);
 } catch (error) {
     evidenced(error);

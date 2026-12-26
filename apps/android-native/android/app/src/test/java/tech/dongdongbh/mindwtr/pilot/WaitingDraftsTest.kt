@@ -61,6 +61,33 @@ class WaitingDraftsTest {
         assertFalse(start(disk).brokeTheStart)
     }
 
+    @Test fun draftsThatCrashTheScreenAfterTheyOpenAreSetAsideToo() {
+        val disk = Disk().also { start(it).hold(open) }
+        repeat(2) {
+            start(disk).also { next -> assertFalse(next.brokeTheStart) }.apply {
+                startOpening()
+                opened(emptyMap())
+                assertEquals(emptyMap<String, Any>(), drafts)
+            }
+        }
+        assertEquals(open to true, start(disk).let { it.drafts to it.brokeTheStart })
+    }
+
+    @Test fun draftsThatStayedOpenAreForgottenAndTheOthersKeepWaiting() {
+        val disk = Disk().also { start(it).hold(open) }
+        start(disk).apply { startOpening(); opened(mapOf("processing" to true)); openedSafely() }
+        assertEquals(mapOf("processing" to true), start(disk).drafts)
+
+        start(disk).apply { startOpening(); opened(emptyMap()); openedSafely() }
+        assertNull(disk.value)
+    }
+
+    @Test fun leavingBeforeTheDraftsOpenKeepsTheirRecord() {
+        val disk = Disk().also { start(it).hold(open) }
+        start(disk).apply { startOpening(); openedSafely() }
+        assertEquals(open, start(disk).drafts)
+    }
+
     @Test fun aRecordFromTheOtherWorkspaceOrADamagedOneIsIgnored() {
         val disk = Disk().also { start(it).hold(open) }
         assertEquals(emptyMap<String, Any>(), start(disk, "sandbox").drafts)

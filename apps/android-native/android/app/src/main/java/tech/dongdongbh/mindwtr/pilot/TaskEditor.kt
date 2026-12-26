@@ -463,7 +463,7 @@ internal fun byRowId(edit: String, checklist: String): String {
 }
 
 
-data class RestoredEditor(val editor: TaskEditor, val changesDropped: Boolean, val owedSave: JSONObject? = null, val chosen: UserStep? = null)
+data class RestoredEditor(val editor: TaskEditor, val changesDropped: Boolean, val owedSave: JSONObject? = null, val chosen: UserStep? = null, val asksFirst: Boolean = false)
 
 internal fun checklistEditOf(edit: String): JSONObject? = edit.takeIf { it.isNotEmpty() }?.let { JSONObject(it).optJSONObject("checklist") }
 
@@ -675,7 +675,8 @@ data class TaskEditor(
             val restored = read(if (seen == null) fresh else fresh.asSeen(seen), saved)
             val known = if (seen == null) restored.typedOntoUnknownValues() else RestoredEditor(restored, false)
             val present = rowIds(fresh.checklistBase).toSet()
-            return known.editor.withoutGoneRows(present, known.changesDropped).copy(owedSave = saved.optJSONObject("pending")?.let { owedWithNewRows(it, present) }, chosen = chosen(saved))
+            return known.editor.withoutGoneRows(present, known.changesDropped).copy(owedSave = saved.optJSONObject("pending")?.let { owedWithNewRows(it, present) }, chosen = chosen(saved),
+                asksFirst = fresh.readOnly && hasUnsavedEdits(saved) || known.editor.overwritesNewer(fresh))
         }
 
         private fun chosen(saved: JSONObject): UserStep? =

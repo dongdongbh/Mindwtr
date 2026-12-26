@@ -11,6 +11,8 @@ const TAG = 'v1.3.2';
 const V132 = 'ee82a9e3e9a1d4e0c406f5ffff80e768a1f1f812';
 const TAG139 = 'v1.3.9';
 const V139 = '24d99724c599ef05d09f0140f59b5ecf65235b86';
+const NATIVE_TAG = 'v1.4.1';
+const V141 = 'fd5c8ac24b463e1991ced1f7ae84d44a4e3b111d';
 
 
 const RECOVERY_COMMIT = 'df495e07691b71657932cf7bb406121c3e89d703';
@@ -84,29 +86,50 @@ const checkRnIdentity = (mobile) => {
 };
 
 
-const buildRn = (commit, versionCodes) => {
-
+const checkout = (commit, src) => {
     const ownInstall = out('git', ['-C', repo, 'show', `${commit}:bun.lock`]) !== readFileSync(resolve(repo, 'bun.lock'), 'utf8').trim();
+    rmSync(src, { recursive: true, force: true });
+    mkdirSync(src, { recursive: true });
+    execFileSync('bash', ['-c', 'git -C "$1" archive "$2" | tar -x -C "$3"', 'archive', repo, commit, src], { stdio: 'inherit' });
+    if (ownInstall) {
+        console.log(`bun.lock at ${commit.slice(0, 12)} differs from this checkout: its own frozen install`);
+        run(bunFor(commit), ['install', '--frozen-lockfile', '--backend=copyfile'],
+            { cwd: src, env: { ...env, BUN_TMPDIR: env.TMPDIR, BUN_INSTALL_CACHE_DIR: resolve(SHARED, 'bun-cache') } });
+    } else {
+        linkFarm(resolve(repo, 'node_modules'), resolve(src, 'node_modules'), '@mindwtr');
+        mkdirSync(resolve(src, 'node_modules/@mindwtr'));
+        symlinkSync('../../packages/core', resolve(src, 'node_modules/@mindwtr/core'));
+        linkFarm(resolve(repo, 'apps/mobile/node_modules'), resolve(src, 'apps/mobile/node_modules'));
+    }
+};
+
+const releasedNativeApk = resolve(rnApks, `native-${V141.slice(0, 12)}-153.apk`);
+const buildReleasedNative = () => {
+    const src = resolve(home, `native-src-${V141.slice(0, 12)}`);
+    try {
+        checkout(V141, src);
+        run('node', ['scripts/build-bundle.mjs'], { cwd: resolve(src, 'apps/android-native') });
+        buildNative(src, releasedNativeApk);
+    } finally {
+        rmSync(src, { recursive: true, force: true });
+    }
+};
+
+const buildNative = (source, apk) => {
+    const android = resolve(source, 'apps/android-native/android');
+    run('./gradlew', [':app:assemblePlayUpgradetest', '--offline'], { cwd: android });
+    sign(resolve(android, 'app/build/outputs/apk/play/upgradetest/app-play-upgradetest.apk'), apk);
+};
+
+const buildRn = (commit, versionCodes) => {
     const src = resolve(home, `rn-src-${commit.slice(0, 12)}`);
 
 
     for (const name of readdirSync(env.TMPDIR)) {
         if (name.startsWith('metro-')) rmSync(resolve(env.TMPDIR, name), { recursive: true, force: true });
     }
-    rmSync(src, { recursive: true, force: true });
-    mkdirSync(src, { recursive: true });
     try {
-        execFileSync('bash', ['-c', 'git -C "$1" archive "$2" | tar -x -C "$3"', 'archive', repo, commit, src], { stdio: 'inherit' });
-        if (ownInstall) {
-            console.log(`bun.lock at ${commit.slice(0, 12)} differs from this checkout: its own frozen install`);
-            run(bunFor(commit), ['install', '--frozen-lockfile', '--backend=copyfile'],
-                { cwd: src, env: { ...env, BUN_TMPDIR: env.TMPDIR, BUN_INSTALL_CACHE_DIR: resolve(SHARED, 'bun-cache') } });
-        } else {
-            linkFarm(resolve(repo, 'node_modules'), resolve(src, 'node_modules'), '@mindwtr');
-            mkdirSync(resolve(src, 'node_modules/@mindwtr'));
-            symlinkSync('../../packages/core', resolve(src, 'node_modules/@mindwtr/core'));
-            linkFarm(resolve(repo, 'apps/mobile/node_modules'), resolve(src, 'apps/mobile/node_modules'));
-        }
+        checkout(commit, src);
         run('git', ['apply', '--verbose', patchFor(commit)], { cwd: src });
         const mobile = resolve(src, 'apps/mobile');
 
@@ -168,10 +191,12 @@ try {
     }
     if (wanted.length === 0) console.log(`RN APKs cached for ${V132.slice(0, 12)}, ${RECOVERY_COMMIT.slice(0, 12)}, ${RN_FIX_COMMIT.slice(0, 12)} and ${V139.slice(0, 12)} / patch ${patchId}`);
 
-    const nativeDir = resolve(repo, 'apps/android-native/android');
-    run('./gradlew', [':app:assemblePlayUpgradetest', '--offline'], { cwd: nativeDir });
+    const nativeTagCommit = out('git', ['-C', repo, 'rev-parse', `${NATIVE_TAG}^{commit}`]);
+    if (nativeTagCommit !== V141) fail(`${NATIVE_TAG} resolves to ${nativeTagCommit}, not the pinned ${V141}`);
+    if (!existsSync(releasedNativeApk)) buildReleasedNative();
+
     const nativeApk = resolve(apks, 'native-upgradetest-153.apk');
-    sign(resolve(nativeDir, 'app/build/outputs/apk/play/upgradetest/app-play-upgradetest.apk'), nativeApk);
+    buildNative(repo, nativeApk);
 
     const previous = existsSync(resolve(apks, 'manifest.json')) ? JSON.parse(readFileSync(resolve(apks, 'manifest.json'), 'utf8')) : {};
     const keptParity = !parityCommit && previous.rnParity && existsSync(previous.rnParity.path)
@@ -182,6 +207,8 @@ try {
         recoverySource: RECOVERY_COMMIT,
         rn152: describe(rnApk(V132, 152), 152, true),
         native153: describe(nativeApk, 153, false),
+        releasedNativeSource: V141,
+        releasedNative: describe(releasedNativeApk, 153, false),
         nativeDropboxAppKey: (process.env.DROPBOX_APP_KEY ?? '').trim(),
         rn154: describe(rnApk(RECOVERY_COMMIT, 154), 154, true),
         rnFixSource: RN_FIX_COMMIT,
@@ -191,7 +218,7 @@ try {
         rn139Recovery: describe(rnApk(V139, 154), 154, true),
         ...(parityCommit ? { rnParitySource: parityCommit, rnParity: describe(rnApk(parityCommit, 151), 151, true) } : keptParity),
     };
-    if (new Set([result.rn152.signer, result.native153.signer, result.rn154.signer, result.rn155.signer, result.rn139.signer, result.rn139Recovery.signer,
+    if (new Set([result.rn152.signer, result.native153.signer, result.releasedNative.signer, result.rn154.signer, result.rn155.signer, result.rn139.signer, result.rn139Recovery.signer,
         result.rnParity?.signer ?? result.rn152.signer]).size !== 1) {
         fail('the APKs have different signers');
     }

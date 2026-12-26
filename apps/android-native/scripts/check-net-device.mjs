@@ -220,7 +220,7 @@ export const verify = async (steps, state, secretFile, log, { check, fail }) => 
 };
 
 const main = async () => {
-    const { bootFailure, check, connect, evidenced, fail, inboxCount, inEditor, inList, Stopped, tab, tagged } = await import('./device.mjs');
+    const { bootFailure, button, check, connect, evidenced, fail, inboxCount, inEditor, inList, Stopped, tab, tagged } = await import('./device.mjs');
     const [serial, apkArg] = process.argv.slice(2);
     if (!serial) {
         console.error('usage: node check-net-device.mjs <adb-serial> [apk]');
@@ -314,19 +314,33 @@ const main = async () => {
         const diagnostics = (() => { try { return adbRaw('shell', `run-as ${PKG} cat files/logs/mindwtr.log`).toString('utf8'); } catch { return ''; } })();
         console.log(`info - Diagnostics log ${diagnostics.includes('Native Android core host stopped after a deadline') ? 'holds' : 'does not hold (diagnostics logging may be off)'} the stop line`);
         const title = `87${String(Date.now()).slice(-8)}`;
-        const atInbox = () => device.waitFor('the Inbox', (current) => !inEditor(current) && Number.isFinite(inboxCount(current)), 60_000);
+        const atInbox = () => device.waitFor('the Inbox', (current) => !inEditor(current) && !tagged(current, 'capture-title') && Number.isFinite(inboxCount(current)), 60_000);
         await device.capture(title);
         const surfaces = [
             ['the open task', 'task-editor-title', async () => device.tap(inList(await device.reveal(title), title) ?? fail(`row ${title} is not in the Inbox`))],
             ['Add Task', 'capture-title', () => device.type(title)],
             ['Process Inbox', 'process-title', async () => device.tap((await device.toTop()).find((node) => node['content-desc']?.startsWith(`${en['inbox.processButton']} (`)))],
         ];
+        let leftOpen;
         for (const [name, tag, open] of surfaces) {
             sh(`am force-stop ${PKG}`);
             for (let i = 0; i < 20 && !front().includes(`${home}/`); i += 1) await sleep(500);
             setProp('net_check', String(port));
             setProp('net_stop_ms', '60000');
             device.launch(ACTIVITY);
+            const holders = [['task-editor-title', 'the open task'], ['capture-title', 'Add Task']];
+            const started = await device.waitFor('the app', (current) => Number.isFinite(inboxCount(current)) || holders.some(([field]) => tagged(current, field)), 60_000);
+            const reopened = holders.find(([field]) => tagged(started, field));
+            check(reopened?.[1] === leftOpen, `a force-stopped app opens ${leftOpen ? `${leftOpen} again, which held unsaved text` : 'on the Inbox'}`);
+            if (reopened) {
+                const discard = (current) => button(current, en['common.discard']);
+                for (let press = 0; press < 3 && tagged(await device.screen(), reopened[0]) && !discard(await device.screen()); press += 1) {
+                    device.requireAppFront();
+                    sh('input keyevent KEYCODE_BACK');
+                    await sleep(1500);
+                }
+                if (leftOpen === 'the open task') await device.tap(discard(await device.screen()) ?? fail('no question about unsaved changes'));
+            }
             await atInbox();
             const stoppedPid = pid();
             await open();
@@ -357,6 +371,7 @@ const main = async () => {
             }
             const kept = await device.waitFor(`${name} again after Restart`, (current) => Boolean(tagged(current, tag)), 60_000);
             check(tagged(kept, tag).text.endsWith('kepttoo'), `${name} holds the typed text after Restart${failedStart ? ' and a start that ended early' : ''}: ${tagged(kept, tag).text}`);
+            leftOpen = name;
         }
         const typedBefore = tagged(await device.screen(), 'process-title').text;
         await device.focusAtEnd(tagged(await device.screen(), 'process-title'));

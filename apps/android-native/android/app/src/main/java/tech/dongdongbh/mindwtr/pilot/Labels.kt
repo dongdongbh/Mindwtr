@@ -54,6 +54,7 @@ val LABEL_KEYS = listOf(
     "recurrence.endsLabel", "recurrence.endsNever", "recurrence.endsOnDate", "recurrence.endsAfterCount", "recurrence.occurrenceUnit",
     "viewSections.somedaySection", "taskEdit.checklist", "taskEdit.checklistChangesDropped", "task.linkNotFound", "checklist.progress", "checklist.hideDone", "checklist.showDone", "task.addToChecklist", "task.addChecklistItem", "taskEdit.tab.list", "attachments.title",
     "process.waitingFor", "process.waitingForDesc",
+    "process.keptTextChanged", "process.keptTextUse", "process.keptTextCopy", "process.itemLeftInbox", "taskRecovery.title", "taskRecovery.discardDraft",
     "status.inbox", "status.next", "status.waiting", "status.someday", "status.reference", "status.done",
     "priority.low", "priority.medium", "priority.high", "priority.urgent",
     "projects.activeSection", "projects.deferredSection", "projects.closed", "projects.noArea", "projects.noNextAction",

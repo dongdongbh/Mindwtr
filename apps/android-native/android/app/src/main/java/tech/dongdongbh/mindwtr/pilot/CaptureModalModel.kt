@@ -39,6 +39,7 @@ data class CaptureModal(
     val destinationQuery: String? = null,
 ) {
     val failed: Boolean get() = draft.optBoolean("failed")
+    val holdsText: Boolean get() = draft.optString("text").isNotBlank() || draft.optString("description").isNotBlank()
 
 
     fun drafted(name: String, value: Any): CaptureModal = copy(draft = JSONObject(draft.toString()).put(name, value))
@@ -92,6 +93,7 @@ class CaptureModalModel(private val shell: InboxViewModel, private val saved: Sa
 
 
     val hasDraft: Boolean get() = stored() != null
+    val holdsText: Boolean get() = stored()?.holdsText == true
 
     private fun wanted() = stored()?.takeIf { saved.get<Boolean>("captureModal") == true || it.pending != null }
     val reopens: Boolean get() = wanted() != null

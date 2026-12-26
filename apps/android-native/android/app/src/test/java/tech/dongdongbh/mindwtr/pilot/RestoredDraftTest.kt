@@ -156,10 +156,125 @@ class RestoredDraftTest {
         assertEquals(1, seenFiles().size)
         assertEquals("Synced", EditorDrafts(folder.root).read("key")!!.getJSONObject("seen").getJSONObject("draft").getString("title"))
 
-        EditorDrafts(folder.root).deleteExcept("key")
+        EditorDrafts(folder.root).tidy("key", unopened)
         assertEquals(1, seenFiles().size)
-        EditorDrafts(folder.root).deleteExcept(null)
-        assertEquals(0, folder.root.listFiles()!!.size)
+    }
+
+    private val unopened get() = folder.root.resolve("unopened")
+    private fun storedNames() = folder.root.listFiles()!!.filter { it.isFile }.map { it.name }.toSet()
+
+    @Test fun aStartThatNoLongerKnowsTheOpenTaskKeepsItsUnsavedText() {
+        EditorDrafts(folder.root).keep(TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to "Typed")))
+        val stored = storedNames()
+        val start = EditorDrafts(folder.root)
+
+        assertEquals(listOf("key"), start.unsaved())
+        start.tidy(null, unopened)
+        assertEquals(stored, storedNames())
+        assertEquals("Typed", TaskEditor.restore(model(), start.read("key")!!).editor.text("title"))
+    }
+
+    @Test fun aTaskThatWasOnlyOpenIsNotOfferedAndLeavesNoFile() {
+        EditorDrafts(folder.root).keep(TaskEditor.open(model(), moreOpen = false))
+        val start = EditorDrafts(folder.root)
+
+        assertEquals(emptyList<String>(), start.unsaved())
+        start.tidy("key", unopened)
+        assertEquals(setOf("editor-key.json"), storedNames())
+        start.tidy(null, unopened)
+        assertEquals(emptySet<String>(), storedNames())
+    }
+
+    @Test fun ofTwoUnsavedTasksTheNewestOpensAndTheOtherStays() {
+        for ((key, age) in listOf("old" to 1_000L, "new" to 2_000L)) {
+            val drafts = EditorDrafts(folder.root)
+            val editor = TaskEditor.open(model(), moreOpen = false).edit(mapOf("title" to key))
+            drafts.write(key, editor.state(), editor.model)
+            drafts.file(key).setLastModified(age * 1_000)
+        }
+        val start = EditorDrafts(folder.root)
+        assertEquals(listOf("new", "old"), start.unsaved())
+
+        start.tidy("new", unopened)
+        assertEquals("Old note", start.read("old")!!.getJSONObject("seen").getJSONObject("draft").getString("description"))
+        start.delete("new")
+        assertEquals(listOf("old"), EditorDrafts(folder.root).unsaved())
+    }
+
+    @Test fun aDamagedDraftIsMovedAndUnfinishedFilesGo() {
+        folder.root.resolve("editor-key.json").writeText("{\"id\":")
+        folder.root.resolve("editor-other.json.partial").writeText("{")
+        folder.root.resolve("seen-left.json").writeText("{}")
+        EditorDrafts(folder.root).tidy(null, unopened)
+
+        assertEquals(emptySet<String>(), storedNames())
+        assertEquals("{\"id\":", unopened.resolve("editor-key.json").readText())
+    }
+
+    private fun unsaved(editor: TaskEditor, pending: JSONObject? = null): Boolean {
+        EditorDrafts(folder.root).keep(editor, pending)
+        return hasUnsavedEdits(EditorDrafts(folder.root).read("key")!!)
+    }
+
+    @Test fun everyKindOfTypedTextCountsAsUnsaved() {
+        val open = TaskEditor.open(model("@home", rows("milk" to "milk")), moreOpen = false)
+        val typed = mapOf("a field" to open.edit(mapOf("description" to "Note")), "a token row" to open.typed("contexts", "@home, @work"),
+            "the add row" to open.copy(checklistAdd = "Bread"), "a waiting edit" to open.queued(rowEdit("rename", 0, "Milk"), null),
+            "a checklist row" to open.withChecklist(rows("milk" to "Milk").toString()), "the waiting question" to open.copy(waitingFor = "Sam"),
+            "an attachment" to open.withAttachments(JSONArray().put(JSONObject().put("id", "a")).toString()))
+        for ((name, editor) in typed) assertEquals(name, true, unsaved(editor))
+        assertEquals("a row whose old value is not stored", true, unsaved(open.typed("contexts", "@home")))
+        assertEquals("a save that did not finish", true, unsaved(open, JSONObject().put("requestId", "request")))
+
+        val same = mapOf("nothing" to open, "an empty add row" to open.copy(checklistAdd = " "), "a list typed back" to open.withChecklist(rows("milk" to "milk").toString()),
+            "a field typed back" to open.edit(mapOf("title" to "Task")), "More fields" to open.withMoreFields(true))
+        for ((name, editor) in same) assertEquals(name, false, unsaved(editor))
+    }
+
+    @Test fun draftsOfOlderVersionsCountAsUnsaved() {
+        for (name in listOf("v1.4.0-waiting", "v1.4.0-applied")) assertEquals(name, true, hasUnsavedEdits(storedDraft(name)))
+        for (name in listOf("link", "menu", "complete")) assertEquals(name, true, hasUnsavedEdits(savedByMain(name)))
+        assertEquals(listOf("Typed title", "Typed note", "Milk 2L", "Bread"),
+            typedText(storedDraft("v1.4.0-waiting")).lines().filter { it in listOf("Typed title", "Typed note", "Milk 2L", "Bread") })
+    }
+
+    @Test fun textTypedOverAValueThatChangedAsksFirst() {
+        val list = rows("milk" to "milk", "eggs" to "eggs")
+        val open = TaskEditor.open(model("@home", list), moreOpen = false)
+        val titled = open.edit(mapOf("title" to "Typed"))
+        val asks = { editor: TaskEditor, fresh: EditorModel -> reopened(editor, fresh).asksFirst }
+
+        assertEquals("the same task", false, asks(titled, model("@home", list)))
+        assertEquals("another field changed", false, asks(titled, model("@home, @phone", list, assignedTo = "Sam", revision = "2")))
+        assertEquals("the title changed", true, asks(titled, model("@home", list, title = "Synced", revision = "2")))
+        assertEquals("this text was saved", false, asks(titled, model("@home", list, title = "Typed", revision = "2")))
+        assertEquals("the person changed", true, asks(open.typed("assignedTo", "Alex"), model("@home", list, assignedTo = "Sam", revision = "2")))
+        assertEquals("the same person", false, asks(open.typed("assignedTo", "Alex"), model("@home", list, assignedTo = "Alex", revision = "2")))
+        assertEquals("contexts are joined", false, asks(open.typed("contexts", "@home, @work"), model("@home, @phone", list, revision = "2")))
+
+        val renamed = open.withChecklist(rows("milk" to "Milk 2L", "eggs" to "eggs").toString())
+        assertEquals("another row changed", false, asks(renamed, model("@home", rows("milk" to "milk", "eggs" to "Eggs x12"), revision = "2")))
+        assertEquals("the same row changed", true, asks(renamed, model("@home", rows("milk" to "Oat milk", "eggs" to "eggs"), revision = "2")))
+        val waiting = open.queued(JSONObject().put("type", "fields").put("patch", JSONObject().put("status", "done")).toString(), "status")
+        assertEquals("an edit still waits", listOf(false, true), listOf("1", "2").map { asks(waiting, model("@home", list, revision = it)) })
+    }
+
+    @Test fun aSavedDraftOfAnOlderVersionAsksToo() {
+        val draft = storedDraft("v1.4.0-applied")
+        val typed = draft.getJSONObject("edited").getString("title")
+        assertEquals(true, TaskEditor.restore(model("@home", title = "Synced"), draft).asksFirst)
+        assertEquals(false, TaskEditor.restore(model("@home", title = draftValueOf(draft.getJSONObject("bases").getString("title"))), draft).asksFirst)
+        assertEquals(false, TaskEditor.restore(model("@home", title = draftValueOf(typed)), draft).asksFirst)
+    }
+
+    private fun draftValueOf(literal: String) = org.json.JSONTokener(literal).nextValue() as String
+
+    @Test fun theQuestionShowsWhatWasTyped() {
+        val open = TaskEditor.open(model(checklist = rows("milk" to "milk")), moreOpen = false)
+        val typed = open.edit(mapOf("description" to "New note")).withChecklist(rows("milk" to "milk", "tea" to "Tea").toString()).copy(checklistAdd = "Bread")
+            .typed("assignedTo", "Alex").queued(rowEdit("rename", 0, "Milk 2L"), null)
+        EditorDrafts(folder.root).keep(typed)
+        assertEquals(listOf("Task", "New note", "Alex", "Tea", "Milk 2L", "Bread"), typedText(EditorDrafts(folder.root).read("key")!!).lines())
     }
 
     private fun storedDraft(name: String) = JSONObject(checkNotNull(javaClass.getResource("/task-draft-$name.json")).readText())

@@ -145,6 +145,8 @@ data class CaptureDraft(
 
     fun note(): String = requests.lastOrNull { it.typedNote() != null }?.typedNote() ?: options.optString("note")
 
+    val holdsText: Boolean get() = text.isNotBlank() || note().isNotBlank() || !linesText.isNullOrBlank()
+
     fun refused(): CaptureDraft {
         val kept = note().takeIf { it.length <= CAPTURE_NOTE_LIMIT } ?: options.optString("note")
         return copy(options = JSONObject(options.toString()).put("note", kept), requests = emptyList(), queuedSave = null)

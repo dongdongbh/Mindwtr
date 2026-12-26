@@ -304,10 +304,15 @@ try {
     sh(`am force-stop ${PKG}`);
     await sleep(1_000);
     device.launch(ACTIVITY);
-    nodes = await waitFor('the waiting share\'s capture screen after the relaunch', modal(titles.killed), 60_000);
+    await waitFor('the open task with its unsaved title after the relaunch', (current) => inEditor(current) && field(current)?.text === `${titles.shared}9`, 60_000);
+    await holds((current) => inEditor(current) && !tagged(current, 'capture-modal'), 3_000, 'the task with unsaved text over the waiting share');
+    requireAppFront();
+    sh('input keyevent KEYCODE_BACK');
+    const discard = (current) => button(current, en['common.discard']);
+    nodes = await tapExpecting(discard(await waitFor('the question about unsaved changes', (current) => Boolean(discard(current)), 15_000)), modal(titles.killed), 'the waiting share\'s capture screen after Discard', 60_000);
     await cancelModal(nodes);
     stored = core();
-    check(stored.tasks.killed.length === 0 && entries('captureModal') >= 1, '(i) a share queued before a force-stop opens after the relaunch, once');
+    check(stored.tasks.killed.length === 0 && entries('captureModal') >= 1, '(i) after a force-stop the task opens again with its unsaved text, and the share that waited opens once, after the task closed');
 
 
     sh(`am force-stop ${PKG}`);

@@ -391,10 +391,12 @@ private fun PromoteDialog(model: InboxViewModel) = with(model) {
 }
 
 
+internal fun copyText(context: Context, text: String): Boolean = runCatching {
+    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mindwtr", text))
+}.isSuccess
+
 internal fun InboxViewModel.copyTaskReference(context: Context, taskId: String, link: Boolean) {
     val text = if (link) "${BuildConfig.URL_SCHEME}://open?task=${Uri.encode(taskId)}" else taskId
-    val copied = runCatching {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Mindwtr", text))
-    }.isSuccess
+    val copied = copyText(context, text)
     showToast(null, t(if (copied) "list.taskCopied" else "list.taskCopyFailed"), if (copied) "success" else "error")
 }
