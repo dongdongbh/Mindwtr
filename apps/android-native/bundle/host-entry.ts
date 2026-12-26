@@ -2070,8 +2070,11 @@ const backupJson = (json: string): unknown => {
     catch { throw new Error('INVALID_INPUT: Invalid backup document input'); }
 };
 
-const syncIsOn = async (): Promise<boolean> => typeof native().kvGet === 'function'
-    && ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() || 'off') !== 'off';
+const syncIsOn = async (): Promise<boolean> => {
+    if (typeof native().kvGet !== 'function') return false;
+    try { return ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() || 'off') !== 'off'; }
+    catch { return false; }
+};
 
 const inspectBackup = async (read: () => string, metadataJSON: string, format: string) => {
     backupAdapter(true);
