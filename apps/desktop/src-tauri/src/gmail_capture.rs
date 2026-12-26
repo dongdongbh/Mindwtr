@@ -986,7 +986,7 @@ fn parse_callback(request: &str, port: u16, state: &str) -> Callback {
     }
     Callback::Code(codes[0].1.to_string())
 }
-fn read_callback(
+pub(crate) fn read_callback(
     stream: &mut TcpStream,
     current: &impl Fn() -> Result<()>,
 ) -> Result<Option<String>> {

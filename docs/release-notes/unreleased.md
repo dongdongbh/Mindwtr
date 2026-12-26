@@ -30,3 +30,4 @@ Changes collected since the latest stable release.
 - Desktop: sync no longer looks for an attachment file on another computer in the network, for example `\\server\share\plan.pdf`, unless Mindwtr's own data folder is there. The attachment stays in the list and keeps its address.
 - Web app: opening another file on the same address, such as a server status page, no longer replaces the page that Mindwtr shows when you are offline.
 - iPhone: the delay before App Lock asks again no longer depends on the date and time setting of the phone.
+- Desktop: connecting Dropbox no longer stops when the browser opens an extra empty connection, or when an old or unrelated page answers instead of the current sign-in.
