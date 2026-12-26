@@ -1,3 +1,4 @@
+import MindwtrNativeCore
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -152,7 +153,7 @@ struct CaptureSheet: View {
             HStack(spacing: 10) {
                 ZStack(alignment: .topLeading) {
                     if model.draft.isEmpty {
-                        Text(copy.text("inputLabel")).rnFont(15).foregroundStyle(palette.secondary)
+                        Text(copy.text("inputLabel")).rnFont(16).foregroundStyle(palette.secondary)
                             .padding(.horizontal, 12).padding(.vertical, 11).allowsHitTesting(false).accessibilityHidden(true)
                     }
                     CaptureDraftInput(model: model, palette: palette, copy: copy)
@@ -246,11 +247,8 @@ struct CaptureSheet: View {
             .accessibilityLabel(model.label("task.destination") + ": " + model.capture.object("destination").text("accessibilityLabel"))
             .accessibilityIdentifier("capture-destination").frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
 
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { captureControls }
-                VStack(alignment: .leading, spacing: 8) { captureControls }
-            }
-            .padding(.top, 10)
+            AppChipFlow { captureControls }
+                .padding(.top, 10)
 
             if expanded {
                 VStack(alignment: .leading, spacing: 8) {
@@ -1015,7 +1013,7 @@ private struct CaptureTextInput: UIViewRepresentable {
             }
         }
         view.textColor = color
-        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 15))
+        view.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: NativeTextSize.drawn(16)))
         view.accessibilityLabel = label
         view.accessibilityHint = hint
     }

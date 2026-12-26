@@ -264,14 +264,14 @@ private struct ProcessInboxHeader: ProcessInboxPart {
                 .accessibilityIdentifier("process-inbox-edit")
                 if !view.text("modeToggleLabel").isEmpty {
                     Button { Task { await model.changeProcessInboxMode() } } label: {
-                        Text(view.text("modeToggleLabel")).rnFont(13, .semibold)
+                        Text(view.text("modeToggleLabel")).rnFont(13, .semibold).keepsWordWhole(view.text("modeToggleLabel"))
                             .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).disabled(!enabled)
                     .accessibilityIdentifier("process-inbox-mode")
                 }
                 Button { Task { await model.skipProcessInbox() } } label: {
-                    Text(view.text("skip")).rnFont(14, .semibold).foregroundStyle(palette.tint)
+                    Text(view.text("skip")).rnFont(14, .semibold).keepsWordWhole(view.text("skip")).foregroundStyle(palette.tint)
                         .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(!enabled)

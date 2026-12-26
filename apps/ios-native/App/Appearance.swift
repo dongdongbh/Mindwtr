@@ -151,12 +151,23 @@ private struct RNFont: ViewModifier {
     let weight: Font.Weight
     let maximumSize: Double?
     init(size: Double, weight: Font.Weight, maxScale: Double?) {
-        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        let drawn = NativeTextSize.drawn(size)
+        _size = ScaledMetric(wrappedValue: drawn, relativeTo: .body)
         self.weight = weight
-        maximumSize = maxScale.map { size * $0 }
+        maximumSize = maxScale.map { drawn * $0 }
     }
     func body(content: Content) -> some View {
         content.font(.system(size: min(size, maximumSize ?? size), weight: weight))
+    }
+}
+
+private struct WholeWord: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let text: String
+
+    func body(content: Content) -> some View {
+        let shrinks = !dynamicTypeSize.isAccessibilitySize && !text.contains { $0 == " " || $0 == "/" }
+        content.lineLimit(shrinks ? 1 : nil).minimumScaleFactor(shrinks ? 0.55 : 1)
     }
 }
 
@@ -165,6 +176,8 @@ extension View {
     func rnFont(_ size: Double, _ weight: Font.Weight = .regular, maxScale: Double? = nil) -> some View {
         modifier(RNFont(size: size, weight: weight, maxScale: maxScale))
     }
+
+    func keepsWordWhole(_ text: String) -> some View { modifier(WholeWord(text: text)) }
 }
 
 // Lucide assets are copied from the installed RN dependency, retaining its ISC license.

@@ -1696,7 +1696,7 @@ struct TaskViewSheet: View {
                         return await model.noteImage(uri: uri)
                     })
                 } else {
-                    Text(note).rnFont(14).fixedSize(horizontal: false, vertical: true)
+                    Text(note).rnFont(16).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -2013,7 +2013,7 @@ struct TaskViewSheet: View {
             if hasLinks && tappable && !bullets {
                 checklistToggle(marker.frame(width: 44, height: 44).contentShape(Rectangle()), entry: entry, index: index, toggle: toggle)
             } else { marker.padding(.top, 2) }
-            NativeMarkdownInline(runs: runs, labels: value.object("markdownLabels"), palette: palette, size: 14,
+            NativeMarkdownInline(runs: runs, labels: value.object("markdownLabels"), palette: palette, size: 15,
                                  onReference: model.taskReferenceEnabled && !modalPresented && !discardConfirm ? { inline in
                 Task { await model.openTaskViewReference(sourceID: sourceID, revision: revision,
                                                         position: ["checklistIndex": index, "inlineIndex": inline]) }
@@ -2224,6 +2224,7 @@ struct NativeMarkdownContent: View {
     let labels: CoreObject
     let strings: CoreObject
     let palette: AppPalette
+    var size: Double = 16
     var onReference: ((Int, Int?, Int) -> Void)? = nil
     var loadImage: ((String) async -> UIImage?)? = nil
 
@@ -2246,11 +2247,11 @@ struct NativeMarkdownContent: View {
             Divider().overlay(palette.border).padding(.vertical, 4).accessibilityHidden(true)
         case "heading":
             NativeMarkdownInline(runs: block.objects("inline"), labels: labels, palette: palette,
-                                 size: block.number("level") == 1 ? 16 : block.number("level") == 2 ? 15 : 14,
+                                 size: size + (block.number("level") == 1 ? 3 : block.number("level") == 2 ? 2 : 1),
                                  weight: .bold, onReference: referenceHandler(blockIndex, itemIndex: nil))
                 .accessibilityAddTraits(.isHeader)
         case "paragraph":
-            NativeMarkdownInline(runs: block.objects("inline"), labels: labels, palette: palette,
+            NativeMarkdownInline(runs: block.objects("inline"), labels: labels, palette: palette, size: size,
                                  onReference: referenceHandler(blockIndex, itemIndex: nil))
         case "image":
             NativeMarkdownImage(attachmentID: block.text("attachmentId"), alt: block.text("alt"), palette: palette, load: loadImage)
@@ -2268,7 +2269,7 @@ struct NativeMarkdownContent: View {
                     .accessibilityLabel(labels.text("copyCode"))
                 }
                 ScrollView(.horizontal) {
-                    Text(block.text("text")).font(.system(.footnote, design: .monospaced))
+                    Text(block.text("text")).font(.system(.subheadline, design: .monospaced))
                         .textSelection(.enabled).fixedSize(horizontal: true, vertical: true)
                         .padding(.bottom, 10)
                 }
@@ -2285,10 +2286,10 @@ struct NativeMarkdownContent: View {
                         if block.text("type") == "taskList" {
                             NativeMarkdownChecklistMarker(bullet: false, completed: item.flag("checked"), palette: palette)
                         } else {
-                            Text(item.text("marker")).rnFont(13).foregroundStyle(palette.secondary)
+                            Text(item.text("marker")).rnFont(size).foregroundStyle(palette.secondary)
                                 .fixedSize().accessibilityHidden(true)
                         }
-                        NativeMarkdownInline(runs: item.objects("inline"), labels: labels, palette: palette,
+                        NativeMarkdownInline(runs: item.objects("inline"), labels: labels, palette: palette, size: size,
                                              onReference: referenceHandler(blockIndex, itemIndex: index))
                             .accessibilityValue(block.text("type") == "taskList" ? strings.text(item.flag("checked") ? "status.done" : "status.active") : "")
                     }
@@ -2401,7 +2402,7 @@ struct NativeMarkdownInline: View {
     let runs: [CoreObject]
     let labels: CoreObject
     let palette: AppPalette
-    var size: Double = 13
+    let size: Double
     var weight: Font.Weight = .regular
     var onReference: ((Int) -> Void)? = nil
     @Environment(\.nativeExternalLinkLabels) private var linkLabels
@@ -4521,7 +4522,7 @@ struct NativeMarkdownTextEditor: UIViewRepresentable {
             view.isEditable = enabled
             view.isUserInteractionEnabled = enabled
         }
-        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: fontSize))
+        let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: NativeTextSize.drawn(fontSize)))
         if view.font != font { view.font = font }
         view.textColor = UIColor(palette.text)
         view.tintColor = UIColor(palette.tint)
@@ -4758,8 +4759,8 @@ final class NativeMarkdownToolbar: UIView {
             super.init(frame: .zero)
             title.text = text
             meta.text = detail
-            title.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: 14, weight: .semibold))
-            meta.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: 12))
+            title.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: .systemFont(ofSize: NativeTextSize.drawn(14), weight: .semibold))
+            meta.font = UIFontMetrics(forTextStyle: .caption1).scaledFont(for: .systemFont(ofSize: NativeTextSize.drawn(12)))
             for label in [title, meta] {
                 label.numberOfLines = 1
                 label.lineBreakMode = .byTruncatingTail
@@ -5373,7 +5374,7 @@ private struct TaskEditorRowContent: View {
 
     private var rowBody: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if dynamicTypeSize >= .xxxLarge {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         leadingIcon.foregroundStyle(palette.secondary)

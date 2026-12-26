@@ -748,12 +748,24 @@ struct InboxScreen: View {
         }
     }
 
+    private var menuListTitleText: String {
+        switch model.selectedSurface {
+        case .savedSearch: return model.savedSearch.text("title").isEmpty ? model.label("search.savedSearches") : model.savedSearch.text("title")
+        case .widgetList: return model.widgetList.text("title").isEmpty ? model.label("search.noResults") : model.widgetList.text("title")
+        case .reference where !model.reference.text("title").isEmpty: return model.reference.text("title")
+        default: return model.label(["history", "trash", "contexts"].contains(menuListPrefix) ? "nav." + menuListPrefix : menuListPrefix + ".title")
+        }
+    }
+
     private var menuListTitle: some View {
-        Text(model.selectedSurface == .savedSearch ? (model.savedSearch.text("title").isEmpty ? model.label("search.savedSearches") : model.savedSearch.text("title")) : model.selectedSurface == .widgetList ? (model.widgetList.text("title").isEmpty ? model.label("search.noResults") : model.widgetList.text("title")) : model.selectedSurface == .reference && !model.reference.text("title").isEmpty
-             ? model.reference.text("title") : model.label(menuListPrefix == "history" || menuListPrefix == "trash" || menuListPrefix == "contexts" ? "nav." + menuListPrefix : menuListPrefix + ".title")).rnFont(17, .bold)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(menuListPrefix + "-title")
+        Group {
+            if [.savedSearch, .widgetList].contains(model.selectedSurface) { Text(menuListTitleText) }
+            else { Text(menuListTitleText).keepsWordWhole(menuListTitleText) }
+        }
+        .rnFont(17, .bold)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(menuListPrefix + "-title")
     }
 
     @ViewBuilder private var menuListTools: some View {
@@ -3057,7 +3069,7 @@ struct TaskCard: View {
     var onSwipeNext: ((CoreObject) -> Void)? = nil
     var onSwipeOrganize: ((CoreObject) -> Void)? = nil
     var swipeInteractionDisabled = false
-    @ScaledMetric(relativeTo: .body) private var assignedToFontSize: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var assignedToFontSize: CGFloat = NativeTextSize.drawn(12)
     @Environment(\.taskCardPresentationContext) private var listPresentationContext
     @Environment(\.taskCardSurface) private var listSurface
     @Environment(\.layoutDirection) private var hostLayoutDirection
@@ -3687,7 +3699,7 @@ struct TaskCard: View {
 
     private var titleContent: some View {
         HStack(spacing: 8) {
-            Text(row.text("title")).rnFont(15, .medium)
+            Text(row.text("title")).rnFont(16, .medium)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
                 .frame(minHeight: 44).contentShape(Rectangle()).onTapGesture { openTask() }

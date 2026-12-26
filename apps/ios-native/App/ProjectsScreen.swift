@@ -2592,7 +2592,8 @@ private struct ProjectNotesPeek: View {
     let model: CoreModel
     let palette: AppPalette
     let onOpen: () -> Void
-    @ScaledMetric(relativeTo: .body) private var lineHeight = UIFont.systemFont(ofSize: 13).lineHeight
+    private static let fontSize: Double = 14
+    @ScaledMetric(relativeTo: .body) private var lineHeight = UIFont.systemFont(ofSize: NativeTextSize.drawn(Self.fontSize)).lineHeight
     @State private var contentHeight: CGFloat = 0
 
     var body: some View {
@@ -2600,7 +2601,7 @@ private struct ProjectNotesPeek: View {
         let limit = lineHeight * 3 + 12
         let shown = peek.objects("blocks").filter { $0.text("type") != "blank" }.prefix(3)
         NativeMarkdownContent(blocks: Array(shown), labels: peek.object("markdownLabels"),
-                              strings: model.strings, palette: palette)
+                              strings: model.strings, palette: palette, size: Self.fontSize)
         .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
         .frame(maxWidth: .infinity, maxHeight: limit, alignment: .topLeading)
@@ -2630,12 +2631,12 @@ private struct ProjectNotesEditor: View {
                 ZStack(alignment: .topLeading) {
                     if model.projectNotesDraft.isEmpty {
                         Text(model.label("taskEdit.descriptionPlaceholder"))
-                            .rnFont(14).foregroundStyle(palette.secondary).padding(.top, 8).padding(.leading, 5)
+                            .rnFont(16).foregroundStyle(palette.secondary).padding(.top, 8).padding(.leading, 5)
                             .accessibilityHidden(true)
                     }
                     NativeMarkdownTextEditor(text: Binding(get: { model.projectNotesDraft },
                                                            set: { model.setProjectNotesDraft($0) }),
-                        enabled: model.projectNotesEditInputEnabled, pairs: false, fontSize: 15, minHeight: 160,
+                        enabled: model.projectNotesEditInputEnabled, pairs: false, fontSize: 16, minHeight: 160,
                         rightToLeft: (model.projectNotesDraftDirection.isEmpty ? model.projectNotes.text("direction")
                             : model.projectNotesDraftDirection) == "rtl",
                         palette: palette, label: model.label("project.notes"), identifier: "project-notes-input",

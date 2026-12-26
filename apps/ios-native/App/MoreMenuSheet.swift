@@ -84,7 +84,7 @@ struct MoreMenuSheet: View {
             VStack(spacing: 4) {
                 Image(systemName: item.text("icon")).font(.system(size: 18))
                     .foregroundStyle(palette.einkSafe(Color(hex: item.text("iconColor")))).opacity(supported ? 1 : 0.64).accessibilityHidden(true)
-                Text(item.text("displayLabel")).rnFont(10, .bold).foregroundStyle(palette.secondary)
+                Text(item.text("displayLabel")).rnFont(10, .bold).keepsWordWhole(item.text("displayLabel")).foregroundStyle(palette.secondary)
                     .multilineTextAlignment(.center).frame(minHeight: 16)
             }
             .padding(.horizontal, 2).padding(.vertical, 4).frame(maxWidth: .infinity, minHeight: 58).contentShape(Rectangle())
@@ -101,7 +101,7 @@ struct MoreMenuSheet: View {
                 Image(systemName: item.text("icon")).font(.system(size: 24))
                     .foregroundStyle(palette.einkSafe(Color(hex: item.text("iconColor")))).frame(width: 44, height: 44)
                     .background(palette.filter, in: RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
-                Text(item.text("displayLabel")).rnFont(12, .bold).foregroundStyle(palette.text).multilineTextAlignment(.center)
+                Text(item.text("displayLabel")).rnFont(12, .bold).keepsWordWhole(item.text("displayLabel")).foregroundStyle(palette.text).multilineTextAlignment(.center)
             }
             .padding(.horizontal, 8).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: 104)
             .background(palette.card, in: RoundedRectangle(cornerRadius: 8))

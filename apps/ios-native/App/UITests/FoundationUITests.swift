@@ -5502,6 +5502,22 @@ final class FoundationUITests: XCTestCase {
         }
     }
 
+    func testLongSavedSearchTitleWithoutSpacesWrapsWhole() {
+        let app = uiApp()
+        let name = String(repeating: "整理所有等待回复的项目", count: 5)
+        app.launchArguments = ["--native-ui-test-library", seedLibrary(app, seedDocument(
+            settings: ["savedSearches": [["id": "long-title", "name": name, "query": "status:next"]]]))]
+        app.launch(); defer { app.terminate() }
+        boardEnabled(app.buttons["tab-menu"], timeout: 30)
+        boardTap(app, "tab-menu"); boardTap(app, "menu-long-title")
+        let title = app.staticTexts["saved-search-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 15))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Long saved search title"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertEqual(title.label, name)
+        XCTAssertGreaterThan(title.frame.height, 60, "A title without spaces must wrap, not end in dots")
+    }
+
     func testSavedSearchNavigationAndDiscard() {
         savedSearchNavigation()
     }
@@ -9891,7 +9907,7 @@ final class FoundationUITests: XCTestCase {
         let viewport = app.frame.intersection(scroll.frame)
         let visible = cards.allElementsBoundByIndex.filter { element in
             let frame = element.frame
-            return element.isHittable && frame.width > 0 && frame.height > 0 && viewport.contains(frame)
+            return frame.width > 0 && frame.height > 0 && viewport.contains(frame) && element.isHittable
         }.sorted { $0.frame.minY < $1.frame.minY }
         let firstVisible = try XCTUnwrap(visible.first)
         let firstID = String(firstVisible.identifier.dropFirst("board-task-".count))
@@ -9916,10 +9932,11 @@ final class FoundationUITests: XCTestCase {
         var head = app.buttons[firstVisible.identifier]
         for _ in 0..<6 {
             let gap = head.frame.minY - viewport.minY
-            if gap >= 59 { break }
+            let predecessorIsClearlyClipped = gap <= head.frame.height + 6
+            if gap >= 59 && predecessorIsClearlyClipped { break }
             let start = CGPoint(x: viewport.minX + 4, y: viewport.minY + viewport.height * 0.4)
             try task735Coordinate(app, start).press(forDuration: 0.05, thenDragTo: task735Coordinate(app,
-                CGPoint(x: start.x, y: start.y + 80 - gap)), withVelocity: .slow, thenHoldForDuration: 0.3)
+                CGPoint(x: start.x, y: start.y + (gap < 59 ? 80 - gap : -30))), withVelocity: .slow, thenHoldForDuration: 0.3)
             head = try firstFullyVisible()
         }
         let headID = String(head.identifier.dropFirst("board-task-".count))
@@ -22393,7 +22410,7 @@ final class FoundationUITests: XCTestCase {
                 .withOffset(CGVector(dx: list.frame.maxX - 22, dy: source.frame.midY))
             let end = app.coordinate(withNormalizedOffset: .zero)
                 .withOffset(CGVector(dx: list.frame.maxX - 22, dy: min(max(list.frame.maxY, app.frame.maxY - 52) - 8, destination.elementType == .staticText
-                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.minY + destination.frame.height / 3)))
+                    ? destination.frame.maxY + source.frame.height / 2 : destination.frame.minY + min(40, destination.frame.height / 3))))
             start.press(forDuration: 0.8, thenDragTo: end)
             boardEnabled(done)
         }
@@ -22404,6 +22421,7 @@ final class FoundationUITests: XCTestCase {
         let empty = app.staticTexts["project-task-order-section-order-empty-section"]
         XCTAssertTrue(empty.exists)
         XCTAssertLessThan(a.frame.maxY, empty.frame.minY)
+        if empty.frame.maxY > list.frame.maxY { list.swipeUp() }
         drag(a, below: empty)
         XCTAssertGreaterThan(a.frame.minY, empty.frame.minY)
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -22414,6 +22432,8 @@ final class FoundationUITests: XCTestCase {
         projectSortTap(app, "project-view-order-option")
         boardEnabled(done)
         XCTAssertTrue(row("d55f6859-cf8e-4643-a1ad-eff6db59262e").exists)
+        for _ in 0..<3 where a.frame.isEmpty || !list.frame.intersects(a.frame) { list.swipeUp() }
+        XCTAssertTrue(list.frame.intersects(a.frame))
         XCTAssertGreaterThan(a.frame.minY, empty.frame.minY)
         done.tap(); boardTap(app, "project-back")
         app.terminate()
@@ -33186,7 +33206,8 @@ extension FoundationUITests {
             let origin = app.coordinate(withNormalizedOffset: .zero)
             if horizontal {
                 let left = !frame.isEmpty && frame.minX < viewport.minX
-                let distance = viewport.width * 0.55, x = viewport.minX + viewport.width * (left ? 0.3 : 0.7)
+                let needed = left ? viewport.minX - frame.minX : frame.maxX - viewport.maxX
+                let distance = min(viewport.width * 0.55, frame.isEmpty ? .infinity : max(44, needed + 24)), x = viewport.minX + viewport.width * (left ? 0.3 : 0.7)
                 origin.withOffset(CGVector(dx: x, dy: viewport.midY)).press(forDuration: 0.05,
                     thenDragTo: origin.withOffset(CGVector(dx: x + (left ? distance : -distance), dy: viewport.midY)),
                     withVelocity: .slow, thenHoldForDuration: 0.15)
@@ -43831,6 +43852,7 @@ extension FoundationUITests {
     }
 
     private func reviewLaterOpenProjects(_ app: XCUIApplication) {
+        for _ in 0..<12 where !app.buttons["review-start"].exists { pageScroll(app).swipeDown() }
         reviewLaterTap(app, "review-start")
         let weekly = app.buttons["review-start-weekly"]
         boardEnabled(weekly, timeout: 30)

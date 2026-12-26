@@ -11,7 +11,7 @@ struct CalendarScreen: View {
     @State private var measuredWeekdays = CalendarWeekdayMeasurements()
 
     @FocusState private var queryFocused: Bool
-    @ScaledMetric(relativeTo: .body) private var monthCellHeight: CGFloat = 86
+    @ScaledMetric(relativeTo: .body) private var monthCellHeight: CGFloat = 90
     @ScaledMetric(relativeTo: .body) private var weekHeaderHeight: CGFloat = 56
     @ScaledMetric(relativeTo: .body) private var allDayRowHeight: CGFloat = 44
     private var view: CoreObject { model.calendarView }
@@ -124,7 +124,7 @@ struct CalendarScreen: View {
                         todayButton
                     }
                     HStack(spacing: 6) {
-                        periodTitle.minimumScaleFactor(0.8).layoutPriority(1)
+                        periodTitle.minimumScaleFactor(0.65).layoutPriority(1)
                         todayButton
                     }
                 }
@@ -548,7 +548,7 @@ struct CalendarScreen: View {
                 let trailing: CGFloat = column.number("columnIndex") < column.number("columnCount") - 1 ? 2 : 0
                 let blockWidth = max(1, blockLaneWidth * fraction / 100 - inset - trailing - 4)
                 let height = max(24, (end - start) * pixelsPerMinute)
-                CalendarItemButton(item: item, model: model, palette: palette, compact: height < 48, timed: true)
+                CalendarItemButton(item: item, model: model, palette: palette, compact: height < 48, timed: true, narrow: blockWidth < 140)
                     .frame(width: blockWidth, height: height).clipped()
                     .position(x: blockLaneWidth * left / 100 + inset + 2 + blockWidth / 2, y: start * pixelsPerMinute + height / 2)
             }
@@ -827,7 +827,7 @@ private struct CalendarCandidate: View {
     var body: some View {
         Button { Task { await model.openCalendarComposer(entry) } } label: {
             VStack(alignment: .leading, spacing: 5) {
-                Text(entry.text("title")).rnFont(15, .medium)
+                Text(entry.text("title")).rnFont(16, .medium)
                 Text(entry.text("detail")).rnFont(12).foregroundStyle(palette.secondary)
             }
             .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -845,10 +845,11 @@ private struct CalendarItemButton: View {
     let palette: AppPalette
     var compact = false
     var timed = false
+    var narrow = false
     var body: some View {
         HStack(spacing: 6) {
             Button { Task { await model.openCalendarItem(item) } } label: {
-                CalendarItemLabel(item: item, palette: palette, compact: compact, timed: timed)
+                CalendarItemLabel(item: item, palette: palette, compact: compact, timed: timed, narrow: narrow)
                     .frame(maxWidth: .infinity, maxHeight: timed ? .infinity : nil, alignment: .topLeading)
                     .frame(minHeight: timed ? 0 : 44).contentShape(Rectangle())
             }
@@ -870,6 +871,7 @@ private struct CalendarItemLabel: View {
     let palette: AppPalette
     var compact: Bool
     var timed: Bool
+    var narrow = false
     private var tones: CoreObject { item.object("tones") }
     private func tone(_ name: String) -> Color {
         switch name {
@@ -895,11 +897,11 @@ private struct CalendarItemLabel: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 1 : 5) {
-            Text(item.text("title")).rnFont(compact ? 10 : 14, .semibold)
+            Text(item.text("title")).rnFont(compact ? 10 : narrow ? 13 : 14, .semibold)
                 .foregroundStyle(color(.title(tones: tones, timed: timed, projected: item.flag("projected"))))
                 .strikethrough(tones.flag("struck")).lineLimit(compact ? 1 : 3)
             if !compact && !item.text("detail").isEmpty {
-                Text(item.text("detail")).rnFont(11)
+                Text(item.text("detail")).rnFont(narrow ? 10 : 11)
                     .foregroundStyle(color(.detail(tones: tones, timed: timed, projected: item.flag("projected"))))
             }
         }
