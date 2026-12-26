@@ -190,6 +190,19 @@ final class MindwtrWatchRetainedAudioTests: XCTestCase {
         try cold.onDevice(of: current.source).source.validate(directory: queue, name: id + ".json", maximumBytes: 32 * 1024)
     }
 
+    func testChangeTimeWrittenLateDoesNotBlockTheCleanup() throws {
+        let cleanup = try marker()
+        for url in [source, wave] {
+            var info = stat()
+            XCTAssertEqual(lstat(url.path, &info), 0)
+            XCTAssertEqual(chmod(url.path, info.st_mode & 0o7777), 0)
+        }
+        XCTAssertEqual(try marker(), cleanup)
+        try cleanup.retire(pendingDirectory: queue, audioDirectory: audio)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: wave.path))
+    }
+
     func testColdAdmissionConfirmationAllowsMissingOriginalWAVAndIsIdempotent() throws {
         let original = try marker()
         let admission = MindwtrWatchAudioAdmission(id: id, source: original.source, receipt: original.receipt,

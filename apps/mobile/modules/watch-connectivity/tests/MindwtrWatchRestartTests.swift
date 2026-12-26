@@ -42,6 +42,26 @@ final class MindwtrWatchRestartTests: XCTestCase {
         XCTAssertFalse(savedBeforeRestart)
     }
 
+    func testRecordingWhoseChangeTimeIOSWritesLateIsReadAndRetired() async throws {
+        _ = try await receiver.pendingAudio(for: command())
+        for url in [wave, source, file("watch-receipts")] { touchChangeTime(url) }
+
+        let retried = try await receiver.pendingAudio(for: command())
+        touchChangeTime(wave)
+        try receiver.validatePendingAudio(retried)
+        try await receiver.retirePendingAudio(for: command())
+
+        for url in [source, wave, admission, cleanup] { XCTAssertFalse(FileManager.default.fileExists(atPath: url.path)) }
+    }
+
+    func testAnotherModificationTimeIsStillRefused() async throws {
+        _ = try await receiver.pendingAudio(for: command())
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1)], ofItemAtPath: wave.path)
+        await refused("modification time") { _ = try await self.receiver.pendingAudio(for: self.command()) }
+        await refused("modification time") { try await self.receiver.retirePendingAudio(for: self.command()) }
+        for url in [source, wave, admission] { XCTAssertTrue(FileManager.default.fileExists(atPath: url.path)) }
+    }
+
     func testCleanupThatARestartInterruptedFinishes() async throws {
         _ = try await receiver.pendingAudio(for: command())
         try editRecord(admission) { $0["device"] = -7 }
@@ -75,6 +95,14 @@ final class MindwtrWatchRestartTests: XCTestCase {
 
     private func command() throws -> MindwtrWatchPendingCommand {
         try .read(directory: source.deletingLastPathComponent(), name: source.lastPathComponent)
+    }
+
+    private func touchChangeTime(_ url: URL) {
+        var before = stat(), after = stat()
+        XCTAssertEqual(lstat(url.path, &before), 0)
+        XCTAssertEqual(chmod(url.path, before.st_mode & 0o7777), 0)
+        XCTAssertEqual(lstat(url.path, &after), 0)
+        XCTAssertFalse(before.st_ctimespec.tv_sec == after.st_ctimespec.tv_sec && before.st_ctimespec.tv_nsec == after.st_ctimespec.tv_nsec)
     }
 
     private func refused(_ field: String, _ body: () async throws -> Void) async {

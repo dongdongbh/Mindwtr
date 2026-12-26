@@ -33,6 +33,10 @@ struct MindwtrWatchFileProof: Codable, Equatable, Sendable {
             modifiedSeconds = Int64(value.st_mtimespec.tv_sec); modifiedNanos = Int64(value.st_mtimespec.tv_nsec)
             changedSeconds = Int64(value.st_ctimespec.tv_sec); changedNanos = Int64(value.st_ctimespec.tv_nsec)
         }
+        static func == (first: Self, second: Self) -> Bool {
+            first.device == second.device && first.inode == second.inode && first.size == second.size
+                && first.modifiedSeconds == second.modifiedSeconds && first.modifiedNanos == second.modifiedNanos
+        }
     }
     private(set) var directoryDevice: Int64
     let directoryInode: UInt64
