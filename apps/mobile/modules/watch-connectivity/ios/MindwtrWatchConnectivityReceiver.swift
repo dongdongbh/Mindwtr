@@ -236,14 +236,16 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
         }
     }
 
-    public func retirePendingAudio(for command: MindwtrWatchPendingCommand) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+    @discardableResult
+    public func retirePendingAudio(for command: MindwtrWatchPendingCommand) async throws -> Bool {
+        try await withCheckedThrowingContinuation { continuation in
             workQueue.async {
                 continuation.resume(with: Result {
                     let (url, receipt) = try self.pendingAudioSourceLocked(command)
                     let id = String(command.name.dropLast(5))
                     let marker: MindwtrWatchAudioCleanup
-                    if let admission = try self.loadAudioAdmissionLocked(id: id) {
+                    let admission = try self.loadAudioAdmissionLocked(id: id)
+                    if let admission {
                         marker = try admission.record.confirmedCleanup(source: command.proof, receipt: receipt,
                                                                         audioDirectory: url.deletingLastPathComponent())
                     } else {
@@ -251,6 +253,7 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
                         marker = MindwtrWatchAudioCleanup(id: id, source: command.proof, receipt: receipt, wave: wave)
                     }
                     try self.acknowledgeAudioCleanupLocked(marker, command: command)
+                    return admission?.savedBeforeRestart == true
                 })
             }
         }
@@ -292,12 +295,20 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
                                 maximumBytes: MindwtrWatchRetainedAudio.maximumBytes)
     }
 
-    private func loadAudioAdmissionLocked(id: String) throws -> (record: MindwtrWatchAudioAdmission, proof: MindwtrWatchFileProof)? {
+    private func loadAudioAdmissionLocked(id: String) throws
+        -> (record: MindwtrWatchAudioAdmission, proof: MindwtrWatchFileProof, savedBeforeRestart: Bool)? {
         let directory = try ensuredDirectory(named: "watch-audio-admissions")
         guard let file = try MindwtrWatchFileProof.read(directory: directory, name: id + ".json", maximumBytes: Self.maxReceiptBytes) else { return nil }
-        let record = try JSONDecoder().decode(MindwtrWatchAudioAdmission.self, from: file.bytes)
-        try record.validateName(id + ".json")
-        return (record, file.proof)
+        let saved = try JSONDecoder().decode(MindwtrWatchAudioAdmission.self, from: file.bytes)
+        try saved.validateName(id + ".json")
+        let record = saved.onDevice(of: file.proof)
+        return (record, file.proof, record != saved)
+    }
+
+    private func loadAudioCleanupLocked(directory: URL, name: String) throws -> (marker: MindwtrWatchAudioCleanup, proof: MindwtrWatchFileProof)? {
+        guard let file = try MindwtrWatchFileProof.read(directory: directory, name: name, maximumBytes: Self.maxReceiptBytes) else { return nil }
+        let saved = try JSONDecoder().decode(MindwtrWatchAudioCleanup.self, from: file.bytes)
+        return (saved.onDevice(of: file.proof), file.proof)
     }
 
     private func retainAudioAdmissionLocked(_ admission: MindwtrWatchAudioAdmission) throws {
@@ -314,10 +325,8 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
         let directory = try ensuredDirectory(named: "watch-audio-cleanup")
         let name = marker.id + ".json"
         let url = directory.appendingPathComponent(name)
-        if let existing = try MindwtrWatchFileProof.read(directory: directory, name: name, maximumBytes: Self.maxReceiptBytes) {
-            guard try JSONDecoder().decode(MindwtrWatchAudioCleanup.self, from: existing.bytes) == marker else {
-                throw MindwtrWatchConnectivityError.invalidReceipt
-            }
+        if let existing = try loadAudioCleanupLocked(directory: directory, name: name) {
+            guard existing.marker == marker else { throw MindwtrWatchConnectivityError.invalidReceipt }
         } else {
             try command.validate()
             try validateAudioReceiptLocked(marker.receipt, id: marker.id)
@@ -333,8 +342,7 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
     private func finishAudioCleanupLocked(_ marker: MindwtrWatchAudioCleanup, markerDirectory: URL) throws {
         let name = marker.id + ".json"
         try marker.validateName(name)
-        guard let stored = try MindwtrWatchFileProof.read(directory: markerDirectory, name: name, maximumBytes: Self.maxReceiptBytes),
-              try JSONDecoder().decode(MindwtrWatchAudioCleanup.self, from: stored.bytes) == marker else {
+        guard let stored = try loadAudioCleanupLocked(directory: markerDirectory, name: name), stored.marker == marker else {
             throw MindwtrWatchConnectivityError.invalidReceipt
         }
         try validateAudioReceiptLocked(marker.receipt, id: marker.id)
@@ -357,8 +365,7 @@ public final class MindwtrWatchConnectivityReceiver: NSObject, WCSessionDelegate
               let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return }
         for name in names where name.hasSuffix(".json") {
             do {
-                guard let file = try MindwtrWatchFileProof.read(directory: directory, name: name, maximumBytes: Self.maxReceiptBytes) else { continue }
-                let marker = try JSONDecoder().decode(MindwtrWatchAudioCleanup.self, from: file.bytes)
+                guard let marker = try loadAudioCleanupLocked(directory: directory, name: name)?.marker else { continue }
                 try marker.validateName(name)
                 try finishAudioCleanupLocked(marker, markerDirectory: directory)
             } catch { continue }

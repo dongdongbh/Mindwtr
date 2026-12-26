@@ -27311,6 +27311,8 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-minute-refresh-off", "outcome": "off"])
         case "Native iOS Watch minute refresh back on for a Watch app":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-minute-refresh-on", "outcome": "on"])
+        case "Native iOS Watch recording saved after an iPhone restart":
+            valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-watch-audio-restart", "outcome": "saved"])
         case "Native iOS Pomodoro alarm check skipped with the running timer unchanged":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.4.1/ios-pomodoro-alarm-running-skip", "outcome": "skipped"])
         case "Native iOS owed task view read loaded":

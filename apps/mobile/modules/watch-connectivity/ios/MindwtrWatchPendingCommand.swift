@@ -25,17 +25,22 @@ public struct MindwtrWatchPendingCommand: Sendable {
 
 struct MindwtrWatchFileProof: Codable, Equatable, Sendable {
     struct Generation: Codable, Equatable, Sendable {
-        let device: Int64, inode: UInt64, size: Int64
+        fileprivate(set) var device: Int64
+        let inode: UInt64, size: Int64
         let modifiedSeconds: Int64, modifiedNanos: Int64, changedSeconds: Int64, changedNanos: Int64
         init(_ value: stat) {
             device = Int64(value.st_dev); inode = UInt64(value.st_ino); size = Int64(value.st_size)
             modifiedSeconds = Int64(value.st_mtimespec.tv_sec); modifiedNanos = Int64(value.st_mtimespec.tv_nsec)
             changedSeconds = Int64(value.st_ctimespec.tv_sec); changedNanos = Int64(value.st_ctimespec.tv_nsec)
         }
+        static func == (first: Self, second: Self) -> Bool {
+            first.device == second.device && first.inode == second.inode && first.size == second.size
+                && first.modifiedSeconds == second.modifiedSeconds && first.modifiedNanos == second.modifiedNanos
+        }
     }
-    let directoryDevice: Int64
+    private(set) var directoryDevice: Int64
     let directoryInode: UInt64
-    let generation: Generation
+    private(set) var generation: Generation
     let digest: String
     static var unavailable: CocoaError { CocoaError(.fileReadCorruptFile) }
 
@@ -46,6 +51,13 @@ struct MindwtrWatchFileProof: Codable, Equatable, Sendable {
             return (read.0, Self(directoryDevice: Int64(parentInfo.st_dev), directoryInode: UInt64(parentInfo.st_ino),
                                  generation: read.1, digest: SHA256.hash(data: read.0).map { String(format: "%02x", $0) }.joined()))
         }
+    }
+
+    func onDevice(of current: Self) -> Self {
+        var proof = self
+        proof.directoryDevice = current.directoryDevice
+        proof.generation.device = current.generation.device
+        return proof
     }
 
     func validate(directory: URL, name: String, maximumBytes: Int) throws {
