@@ -343,9 +343,10 @@ final class ProjectFileDownloadHostTests: XCTestCase {
             try layout.restartPhone(root)
             if !stops {
                 let middle = host(); try await retainedStart(middle); let fired = await inject(middle, .afterStageProof)
-                await refused { _ = try await middle.recoverProjectFileAvailability(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close()
+                await refused { _ = try await middle.recoverProjectFileAvailability(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close(); try layout.restartPhone(root)
             }
             let cold = host(); try await retainedStart(cold)
+            if reserved { await refused { _ = try await cold.recoverProjectFileAvailability(requestId: id) } }
             if stops { _ = try await cold.abandonProjectFileAvailability(requestId: id) } else { _ = try await cold.recoverProjectFileAvailability(requestId: id) }
             await cold.close(); let next = host(); _ = try await next.start(); await next.close()
             XCTAssertEqual(try selectedURI() != "", !stops, context); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
@@ -359,6 +360,7 @@ final class ProjectFileDownloadHostTests: XCTestCase {
                 for stops in [false, true] {
                     layout = selected; namespace = selected == .production ? "tech.dongdongbh.mindwtr" : isolatedNamespace
                     let context = "\(selected) \(boundary.rawValue) stops \(stops)"; scenario(context); root = try layout.install(in: fixtureRoot); try await seed()
+                    if phoneRestarts { try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: true) }
                     let core = host(); _ = try await core.start(); let input = try await request(core), count = remote.counts[0], fired = await inject(core, boundary)
                     await refused { _ = try await core.foregroundSync(command: "projectAttachmentDownload", requestJSON: input) }
                     XCTAssertTrue(fired(), context); let id = try XCTUnwrap(state()["requestId"] as? String), committed = try selectedURI() != ""

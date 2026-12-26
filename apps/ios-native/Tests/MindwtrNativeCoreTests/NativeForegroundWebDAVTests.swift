@@ -120,7 +120,7 @@ final class ForegroundDAVStore: @unchecked Sendable {
 
 
         guard request.value(forHTTPHeaderField: "Authorization") == expectedAuthorization else { return reply(401) }
-        guard url.scheme == "https", path.hasPrefix("/sync/"), request.url?.query == nil else {
+        guard url.scheme == "https", path.hasPrefix("/sync/") || path.hasPrefix("/v1/attachments/"), request.url?.query == nil else {
             unexpected += 1; return reply(400)
         }
         switch method {

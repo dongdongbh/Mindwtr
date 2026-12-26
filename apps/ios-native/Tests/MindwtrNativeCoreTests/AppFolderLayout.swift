@@ -69,9 +69,11 @@ enum AppFolderLayout {
     func restartPhone(_ root: URL) throws {
         var info = stat()
         guard lstat(root.path, &info) == 0 else { throw HostFailure("The app folder is missing") }
-        let folder = database(root).deletingLastPathComponent(), next = UInt64(info.st_dev) + 2, old = "(?<![0-9:])\(UInt64(info.st_dev)):(?=[0-9])"
-        let seals = draftSeals(root)
-        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+        let folder = database(root).deletingLastPathComponent(), old = "(?<![0-9:])\(UInt64(info.st_dev)):(?=[0-9])"
+        let seals = draftSeals(root), files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+        let saved = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        var next = UInt64(info.st_dev) + 2; while saved.contains("\(next)") { next += 2 }
+        for file in files {
             let text = try String(contentsOf: file, encoding: .utf8)
             let changed = text.replacingOccurrences(of: old, with: "\(next):", options: .regularExpression)
                 .replacingOccurrences(of: "(device[^0-9a-z]+)\(UInt64(info.st_dev))(?![0-9])", with: "$1\(next)", options: .regularExpression)

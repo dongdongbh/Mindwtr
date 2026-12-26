@@ -192,9 +192,10 @@ final class ProjectFileAddHostTests: XCTestCase {
             try layout.restartPhone(root)
             if !stops {
                 let middle = core(); try await retainedStart(middle); let fired = await inject(middle, .afterStageProof)
-                await refused { _ = try await middle.recoverProjectFileAdd(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close()
+                await refused { _ = try await middle.recoverProjectFileAdd(requestId: id) }; XCTAssertTrue(fired(), context); await middle.close(); try layout.restartPhone(root)
             }
             let cold = core(); try await retainedStart(cold)
+            if reserved { await refused { _ = try await cold.recoverProjectFileAdd(requestId: id) } }
             if stops { _ = try await cold.abandonProjectFileAdd(requestId: id) } else { _ = try await cold.recoverProjectFileAdd(requestId: id) }
             await cold.close(); let next = core(); _ = try await next.start(); await next.close()
             XCTAssertEqual(try stored().contains { $0["id"] as? String == id }, !stops, context); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), context)
