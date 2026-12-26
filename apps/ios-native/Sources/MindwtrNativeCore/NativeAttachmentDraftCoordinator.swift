@@ -726,11 +726,17 @@ final class NativeAttachmentDraftCoordinator {
         return try Self.summary(loaded.record)
     }
     private func withoutUnwrittenRefusedFile(_ record: Store.MixedRecord) throws -> Store.MixedRecord? {
-        guard let last = record.operations.last, Store.isRefusedReservation(last) else { return nil }
-        let installation = ".mindwtr-install-" + last.requestId.replacingOccurrences(of: "-", with: "")
-        let managed = try NativeAttachmentFiles.filePath(movedFolder?.current(managedURI) ?? managedURI)
-        guard try !FileManager.default.contentsOfDirectory(atPath: managed).contains(where: { $0.hasPrefix(installation) }) else { return nil }
+        guard let last = record.operations.last, Store.isRefusedReservation(last), try nothingWritten(last.requestId) else { return nil }
         return mixedRecord(record, checkpoint: record.session.checkpoint, operations: Array(record.operations.dropLast()))
+    }
+    private func withoutUnwrittenRefusedFile(_ record: Store.AvailabilityRecord) throws -> Store.AvailabilityRecord? {
+        guard let last = record.operations.last, Store.isRefusedReservation(last), try nothingWritten(last.requestId) else { return nil }
+        return availabilityRecord(record, checkpoint: record.session.checkpoint, operations: Array(record.operations.dropLast()))
+    }
+    private func nothingWritten(_ requestID: String) throws -> Bool {
+        let installation = ".mindwtr-install-" + requestID.replacingOccurrences(of: "-", with: "")
+        let managed = try NativeAttachmentFiles.filePath(movedFolder?.current(managedURI) ?? managedURI)
+        return try !FileManager.default.contentsOfDirectory(atPath: managed).contains { $0.hasPrefix(installation) }
     }
     private func preflightAdvanceV3(_ record: Store.MixedRecord, admission: Bool) throws {
         guard let advance = record.checkpointAdvance else { throw Self.failure }
@@ -1453,6 +1459,11 @@ final class NativeAttachmentDraftCoordinator {
         if record.checkpointAdvance != nil {
             record = try finishAdvanceV5(record, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
             return try Self.summary(record)
+        }
+        if let kept = try withoutUnwrittenRefusedFile(record) {
+            _ = try writeAvailability(kept, binding: binding, editorBinding: editorBinding, cancellation: cancellation)
+            acknowledge("draft-refused-file-dropped", "confirmed")
+            return try Self.summary(kept)
         }
         try preflightAvailabilityRecovery(record)
         binding = try writeAvailability(record, binding: binding, editorBinding: editorBinding, cancellation: cancellation)

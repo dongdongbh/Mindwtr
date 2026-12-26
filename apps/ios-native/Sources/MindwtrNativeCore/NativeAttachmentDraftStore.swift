@@ -1132,7 +1132,20 @@ struct NativeAttachmentDraftStore {
             && hash.utf8.count == 64 && hash.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
             && hash.lowercased() == sha256)
     }
+    static func isRefusedReservation(_ operation: AvailabilityOperation) -> Bool {
+        guard case .owned = operation.resource else { return false }
+        return operation.phase == .intent && operation.reason == .interruptedReservation
+    }
     private static func retained(_ previous: AvailabilityRecord, in current: AvailabilityRecord) throws {
+        if let refused = previous.operations.last, isRefusedReservation(refused),
+           current.operations.count == previous.operations.count - 1 {
+            try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
+                && equal(previous.session.taskID, current.session.taskID) && same(previous.session.checkpoint, current.session.checkpoint)
+                && previous.session.state == .active && current.session.state == .active && previous.discard == nil && current.discard == nil
+                && previous.checkpointAdvance == nil && current.checkpointAdvance == nil
+                && zip(previous.operations, current.operations).allSatisfy { sameAvailabilityOperation($0.0, $0.1) })
+            return
+        }
         try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
             && equal(previous.session.taskID, current.session.taskID) && current.operations.count >= previous.operations.count
             && current.operations.count <= previous.operations.count + 1)
