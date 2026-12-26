@@ -299,3 +299,13 @@ test("release downloads try again after a server error", () => {
   expect(downloads).toHaveLength(2);
   for (const line of downloads) expect(line).toContain("--retry 5 --retry-all-errors");
 });
+
+test("on-device transcription is compiled for ordinary processors, not for the build server's own", () => {
+  const names = steps.map((step) => step.name);
+  const build = stepNamed("Build Tauri app");
+  expect(build.env.GGML_NATIVE).toBe("OFF");
+  expect(stepNamed("Discard the cached transcription library").run).toBe(
+    "cargo clean --release --package whisper-rs-sys --manifest-path apps/desktop/src-tauri/Cargo.toml",
+  );
+  expect(names.indexOf("Discard the cached transcription library")).toBeLessThan(names.indexOf("Build Tauri app"));
+});

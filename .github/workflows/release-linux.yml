@@ -109,6 +109,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Discard the cached transcription library
+        run: cargo clean --release --package whisper-rs-sys --manifest-path apps/desktop/src-tauri/Cargo.toml
+
       - name: Build Tauri app
         timeout-minutes: 35
         run: |
@@ -123,6 +126,7 @@ jobs:
           exit 1
         shell: bash
         env:
+          GGML_NATIVE: "OFF"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITE_ANALYTICS_HEARTBEAT_URL: ${{ secrets.ANALYTICS_HEARTBEAT_URL }}
           VITE_ANALYTICS_RELEASE_VERSION: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
