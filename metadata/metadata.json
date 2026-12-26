@@ -30,7 +30,7 @@
           "列表、日历与看板视图，支持提醒与重复任务",
           "免费开源、无广告"
         ],
-        "ReleaseNotes": "任务编辑器改为表单式的单行字段。专注模式只显示列表。可录制自己的全局快速添加快捷键，折叠看板列，将分组转换为项目或移到其他项目，并在 设置 > 管理 中管理领域。搜索可找到花体等样式文字，AI 支持 OpenAI 兼容服务，Windows 11 小组件面板可显示今日聚焦。来自 MCP 的修改会立即显示，大型资料库打开和保存更快。",
+        "ReleaseNotes": "在宽窗口中，可在列表旁的面板里编辑任务。用键盘选择和移动任务、重做更改、按键打开已保存的搜索。新功能：艾森豪威尔矩阵，只在所选月份重复，每个人员都有自己的页面，时间线用菱形显示截止日期，按精力排序。可把邮件中的文字和图片粘贴到备注。退出前会先保存最后的更改；本地数据库丢失或被替换时，同步会保护你的任务。",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",
@@ -82,7 +82,7 @@
           "List, calendar, and kanban views with reminders and repeating tasks",
           "Free and open source, no ads"
         ],
-        "ReleaseNotes": "The task editor now reads like a form, with one-line rows. Focus mode shows only the list. Record your own global quick add shortcut, fold Board columns, convert or move a section to a project, and manage Areas in Settings > Manage. Search finds styled text, the AI assistant adds OpenAI-compatible servers, and a Windows 11 Widgets Board widget shows Today's Focus. Edits from MCP show up within seconds, and large libraries open and save faster.",
+        "ReleaseNotes": "Edit a task in a pane beside the list on a wide window. Select and move tasks from the keyboard, redo a change, and open saved searches with a key. New: the Eisenhower matrix, repeats limited to chosen months, a page for each person, due dates as diamonds in Timeline, and sorting by energy. Paste text and pictures from an email into notes. Quit saves your last changes first, and sync protects your tasks when the local database was lost or replaced.",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",
@@ -131,7 +131,7 @@
           "Listen-, Kalender- und Kanban-Ansichten mit Erinnerungen und Wiederholungen",
           "Kostenlos und Open Source, ohne Werbung"
         ],
-        "ReleaseNotes": "Der Aufgabeneditor zeigt jetzt einzeilige Felder wie ein Formular. Der Fokusmodus zeigt nur die Liste. Eigenes globales Tastenkürzel für die Schnellerfassung aufnehmen, Board-Spalten einklappen, Abschnitte in Projekte umwandeln oder verschieben und Bereiche unter Einstellungen > Verwalten pflegen. Die Suche findet formatierten Text, die KI unterstützt OpenAI-kompatible Server, und ein Widget im Windows 11-Widgetboard zeigt den heutigen Fokus. Große Bibliotheken öffnen und speichern schneller.",
+        "ReleaseNotes": "Aufgaben in einem breiten Fenster neben der Liste bearbeiten. Aufgaben per Tastatur auswählen und verschieben, Änderungen wiederholen und gespeicherte Suchen per Taste öffnen. Neu: Eisenhower-Matrix, Wiederholungen nur in gewählten Monaten, eine Seite je Person, Fälligkeiten als Rauten in der Zeitleiste, Sortieren nach Energie. Text und Bilder aus E-Mails in Notizen einfügen. Beim Beenden werden letzte Änderungen gespeichert, und Sync schützt deine Aufgaben nach einem Datenbankverlust.",
         "Images": [],
         "RecommendedHardware": [],
         "MinimumHardware": [],
@@ -161,7 +161,7 @@
           "Vues liste, calendrier et kanban, rappels et tâches répétées",
           "Gratuit et open source, sans publicité"
         ],
-        "ReleaseNotes": "L'éditeur de tâches se lit comme un formulaire, en lignes compactes. Le mode Focus n'affiche que la liste. Enregistrez votre raccourci global d'ajout rapide, repliez les colonnes du tableau, convertissez ou déplacez une section et gérez les Domaines dans Paramètres > Gérer. La recherche trouve le texte stylisé, l'IA accepte les serveurs compatibles OpenAI et un widget Windows 11 affiche le Focus du jour. Les grandes bibliothèques s'ouvrent et s'enregistrent plus vite.",
+        "ReleaseNotes": "Modifiez une tâche dans un panneau à côté de la liste sur une fenêtre large. Sélectionnez et déplacez des tâches au clavier, rétablissez une modification et ouvrez vos recherches enregistrées d'une touche. Nouveau : matrice d'Eisenhower, répétitions limitées à certains mois, une page par personne, échéances en losanges dans la chronologie, tri par énergie. Collez texte et images d'un e-mail dans les notes. Quitter enregistre d'abord vos modifications, et la synchro protège vos tâches si la base locale est perdue.",
         "Images": [],
         "RecommendedHardware": [],
         "MinimumHardware": [],
@@ -190,7 +190,7 @@
           "Vistas de lista, calendario y kanban, con recordatorios y tareas repetidas",
           "Gratis y de código abierto, sin anuncios"
         ],
-        "ReleaseNotes": "El editor de tareas ahora parece un formulario, con filas de una línea. El modo Enfoque muestra solo la lista. Graba tu propio atajo global de captura, pliega columnas del tablero, convierte o mueve secciones y gestiona Áreas en Ajustes > Administrar. La búsqueda encuentra texto con estilo, la IA admite servidores compatibles con OpenAI y un widget del panel de Windows 11 muestra el Enfoque de hoy. Las bibliotecas grandes abren y guardan más rápido.",
+        "ReleaseNotes": "Edita una tarea en un panel junto a la lista en ventanas anchas. Selecciona y mueve tareas con el teclado, rehaz un cambio y abre búsquedas guardadas con una tecla. Novedades: matriz de Eisenhower, repeticiones solo en los meses elegidos, una página por persona, vencimientos como rombos en la cronología y orden por energía. Pega texto e imágenes de un correo en las notas. Al salir se guardan los últimos cambios, y la sincronización protege tus tareas si se pierde la base de datos local.",
         "Images": [
           {
             "FileName": "2026-01-27_22-59-40.png",
