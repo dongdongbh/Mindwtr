@@ -128,6 +128,57 @@ final class AttachmentFileInstallerSystemVarTests: XCTestCase {
     }
   }
 
+  func testHeldFolderAcceptsBothSystemVarSpellingsAndRefusesAnotherFolder() throws {
+    for canonicalTarget in [false, true] {
+      try withSystemVarFixture { canonical, aliased in
+        let managed = canonical.appendingPathComponent("attachments", isDirectory: true)
+        let other = canonical.appendingPathComponent("other", isDirectory: true)
+        for folder in [managed, other] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+        let descriptor = Darwin.open(managed.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC)
+        guard descriptor >= 0 else { return XCTFail("Held folder is unavailable") }
+        defer { Darwin.close(descriptor) }
+        let facade = try AttachmentFileInstaller(targetRoot: managed, sourceRoots: [managed])
+        let folder = (canonicalTarget ? canonical : aliased).appendingPathComponent("attachments", isDirectory: true)
+        let target = folder.appendingPathComponent("photo.jpg")
+        func stageURL(_ prepared: ImmutableAttachmentPreparedStage) -> URL {
+          folder.appendingPathComponent(prepared.stagedUrl.deletingLastPathComponent().lastPathComponent, isDirectory: true)
+            .appendingPathComponent("stage")
+        }
+        let prepared = try facade.prepareImmutableStage(targetInput: target, operationId: operationId,
+          directoryDescriptor: descriptor, requireAuthority: {})
+        try bytes.write(to: prepared.stagedUrl)
+        guard case .published = try facade.publishImmutable(stagedInput: stageURL(prepared), targetInput: target,
+          expectedStagedSha256: digest(bytes), expectedStagedIdentity: prepared.stagedIdentity,
+          expectedDirectoryIdentity: prepared.directoryIdentity, expectedPrivateDirectoryIdentity: prepared.privateDirectoryIdentity,
+          directoryDescriptor: descriptor, requireAuthority: {}) else { return XCTFail("Held publication did not complete") }
+        XCTAssertEqual(try facade.hash(target, directoryDescriptor: descriptor, requireAuthority: {}).sha256, digest(bytes))
+
+        let second = String(repeating: "2", count: 32)
+        let unused = try facade.prepareImmutableStage(targetInput: target, operationId: second,
+          directoryDescriptor: descriptor, requireAuthority: {})
+        guard case .removed = try facade.retireOwnedPrivateStage(stagedInput: stageURL(unused), targetInput: target, operationId: second,
+          expectedStagedIdentity: unused.stagedIdentity, expectedDirectoryIdentity: unused.directoryIdentity,
+          expectedPrivateDirectoryIdentity: unused.privateDirectoryIdentity, directoryDescriptor: descriptor, requireAuthority: {})
+        else { return XCTFail("Held private stage was not removed") }
+
+        let download = folder.appendingPathComponent(".mindwtr-download-photo.staged"), downloaded = folder.appendingPathComponent("downloaded.jpg")
+        try bytes.write(to: download)
+        guard case .installed = try facade.install(stagedInput: download, targetInput: downloaded, expected: .absent,
+          expectedDownloadSha256: digest(bytes), directoryDescriptor: descriptor, requireAuthority: {})
+        else { return XCTFail("Held download was not installed") }
+        XCTAssertEqual(try Data(contentsOf: downloaded), bytes)
+
+        let foreign = canonical.appendingPathComponent("other/photo.jpg")
+        XCTAssertThrowsError(try facade.prepareImmutableStage(targetInput: foreign, operationId: second,
+          directoryDescriptor: descriptor, requireAuthority: {}))
+        XCTAssertThrowsError(try facade.hash(foreign, directoryDescriptor: descriptor, requireAuthority: {}))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: other.path), [])
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: managed.path).sorted(),
+          [".mindwtr-attachment-installer.lock", "downloaded.jpg", "photo.jpg"])
+      }
+    }
+  }
+
   func testSystemVarLegacyInterruptedJournalsKeepOriginalPathHashAndReplay() throws {
     for existingTarget in [false, true] {
       try withSystemVarFixture { canonical, aliased in

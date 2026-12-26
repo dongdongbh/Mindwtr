@@ -4,7 +4,8 @@ import Darwin
 @testable import MindwtrNativeCore
 
 
-final class AttachmentAvailabilityHostTests: XCTestCase {
+class AttachmentAvailabilityHostTests: XCTestCase {
+    var layout: AppFolderLayout { .library }
     private typealias Store = NativeAttachmentDraftStore
     private var root: URL!
     private var bundle: URL!
@@ -14,9 +15,9 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
     private let operationID = "35800000-2222-4222-8222-222222222222"
     private let at = "2026-10-05T12:00:00.000Z"
     private let bytes = Data("verified availability bytes / 文".utf8)
-    private var database: URL { root.appendingPathComponent("core.sqlite") }
-    private var managed: URL { root.appendingPathComponent("attachment-files/documents/attachments", isDirectory: true) }
-    private var cache: URL { root.appendingPathComponent("attachment-files/cache", isDirectory: true) }
+    private var database: URL { layout.database(root) }
+    private var managed: URL { layout.managed(root) }
+    private var cache: URL { layout.cache(root) }
     private var store: Store { .init(databaseURL: database) }
     private var editor: EditorDraftStore { .init(databaseURL: database) }
     private var journal: URL { database.appendingPathExtension("pending.json") }
@@ -30,8 +31,7 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
         let base = try XCTUnwrap(FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first)
             .appendingPathComponent("NativeAvailabilityHostTests", isDirectory: true)
         #else
-        let checkout = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let base = checkout.appendingPathComponent(".build/task358-fixtures", isDirectory: true)
+        let base = AppFolderLayout.fixtures.appendingPathComponent("task358-fixtures", isDirectory: true)
         #endif
         let fixture = base.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: fixture, withIntermediateDirectories: true)
@@ -44,7 +44,7 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
     }
     private func object(_ raw: String) throws -> [String: Any] { try XCTUnwrap(NativeJSON.jsonObject(with: Data(raw.utf8)) as? [String: Any]) }
     private func host(_ faults: HostIOFaults = HostIOFaults(), bundle selected: URL? = nil) -> CoreHost {
-        let host = CoreHost(databaseURL: database, bundleURL: selected ?? bundle, faults: faults)
+        let host = layout.host(root, bundle: selected ?? bundle, faults: faults)
         addTeardownBlock { await host.close() }; return host
     }
     private func sql(_ statement: String, _ values: [Any] = []) throws -> String {
@@ -102,7 +102,7 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
     }
     private func seed(kind: String = "owned", phase: Store.Phase = .checkpointed, sameURI: Bool = false) async throws -> Store.AvailabilityRecord {
         let boot = host(); _ = try await boot.start(); await boot.close()
-        let files = try NativeAttachmentFiles(libraryRoot: root)
+        let files = try layout.files(root)
         try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: true)
         let sourceURL = cache.appendingPathComponent("availability-source.txt"); try bytes.write(to: sourceURL)
         let sourceProof = try files.snapshotCacheSource(sourceURL.absoluteString)
@@ -251,6 +251,78 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
         let cold = host(); _ = try await cold.start()
         XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: baseline), baselineBytes); XCTAssertEqual(try inode(baseline), baselineIdentity)
+    }
+    private func installInApplicationFolder() throws { root = try layout.install(in: XCTUnwrap(root)) }
+    private func moveApplicationFolder(foreign: Bool = false) throws { root = try layout.move(XCTUnwrap(root), foreign: foreign) }
+    private func movedLog() -> String { layout.log(root) }
+    func testMovedDownloadedFileDraftIsSavedOrDiscarded() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for kind in ["owned", "borrowed", "none"] { for saves in [true, false] {
+            root = parent.appendingPathComponent(kind + String(saves), isDirectory: true); try installInApplicationFolder()
+            let seeded = try await seed(kind: kind); try moveApplicationFolder()
+            let live = host(); _ = try await live.start()
+            if saves { _ = try await save(live) } else {
+                let id = UUID().uuidString.lowercased(); _ = try await discard(live, requestId: id)
+                _ = try await finishDiscard(live, session: seeded.session.sessionID, requestId: id)
+            }
+            XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+            XCTAssertEqual(FileManager.default.fileExists(atPath: target.path), kind == "borrowed" || kind == "owned" && saves, kind); await live.close()
+        } }
+    }
+    func testMovedSaveOfADownloadedFileStoppedAtEveryStepFinishes() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for (index, point) in [AttachmentDraftBoundary.afterSaveFreeze, .afterSaveJournal, .afterSaveCommit, .afterSaveTerminal, .beforeSaveTarget(0),
+                               .afterSaveTarget(0), .beforeSaveStage(0), .afterSaveSettled, .afterSaveRelease].enumerated() {
+            root = parent.appendingPathComponent("step-\(index)", isDirectory: true); try installInApplicationFolder()
+            _ = try await seed(); let live = host(); _ = try await live.start()
+            await boundary(point, host: live); await refused { _ = try await self.save(live) }
+            await live.close(); try moveApplicationFolder()
+            let cold = host(); _ = try await cold.start(); _ = try await cold.readEditorDraft(); if try editor.read() != nil { _ = try await save(cold) }
+            XCTAssertNil(try store.readAvailability(), "\(point)"); XCTAssertNil(try editor.read(), "\(point)")
+            XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path), "\(point)")
+            XCTAssertEqual(try Data(contentsOf: target), bytes, "\(point)"); XCTAssertTrue(try rows().contains("Dirty title"), "\(point)")
+            await cold.close()
+        }
+    }
+    func testMovedHalfFinishedDownloadRecovers() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for phase in [Store.Phase.intent, .stagePrepared, .stageFilled, .published, .resultDurable] {
+            root = parent.appendingPathComponent(phase.rawValue, isDirectory: true); try installInApplicationFolder()
+            let seeded = try await seed(phase: phase); try moveApplicationFolder()
+            let live = host(); _ = try await live.start(); _ = try await live.recoverAttachmentDraftV3(expectedSession: seeded.session.sessionID)
+            XCTAssertEqual(try record().operations[0].phase, .checkpointed); XCTAssertEqual(try Data(contentsOf: target), bytes); await live.close()
+        }
+    }
+    func testDownloadThatWasRefusedBeforeAnyWriteIsDroppedAndTheTypedTextIsSaved() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for moves in [false, true] {
+            root = parent.appendingPathComponent(String(moves), isDirectory: true); try installInApplicationFolder()
+            _ = try await seed(phase: .intent); let typed = try latest(), live = host(); _ = try await live.start()
+            await boundary(.afterReservation, host: live)
+            await refused { _ = try await live.recoverAttachmentDraftV3(expectedSession: typed.sessionID) }
+            await live.configureAttachmentDraftHost(AttachmentDraftHostHooks())
+            await refused { _ = try await live.recoverAttachmentDraftV3(expectedSession: typed.sessionID) }
+            XCTAssertEqual(try record().operations.map(\.reason), [.interruptedReservation], "A started file keeps its record \(moves)")
+            await live.close()
+            let marker = operationID.replacingOccurrences(of: "-", with: "")
+            for name in try FileManager.default.contentsOfDirectory(atPath: managed.path) where name.contains(marker) {
+                try FileManager.default.removeItem(at: managed.appendingPathComponent(name))
+            }
+            if moves { try moveApplicationFolder() }
+            let cold = host(); _ = try await cold.start()
+            _ = try await cold.recoverAttachmentDraftV3(expectedSession: typed.sessionID)
+            XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-refused-file-dropped"), "\(moves)")
+            XCTAssertEqual(try latest(), typed, "\(moves)")
+            XCTAssertTrue(try record().operations.isEmpty, "\(moves)"); XCTAssertEqual(try record().session.checkpoint, typed, "\(moves)")
+            _ = try await cold.checkAttachmentDraftResumeV3(expectedSession: typed.sessionID, expectedGeneration: typed.generation)
+            _ = try await save(cold)
+            XCTAssertNil(try store.readAvailability(), "\(moves)"); XCTAssertNil(try editor.read(), "\(moves)")
+            let saved = try rows()
+            for kept in ["Dirty title", "Dirty notes / 文", "attachments/fixture.txt"] {
+                XCTAssertTrue(saved.replacingOccurrences(of: "\\", with: "").contains(kept), "\(kept) \(moves)")
+            }
+            await cold.close()
+        }
     }
     func testBorrowedNoneAndSameBaselineDiscardNeverClaimPhysicalBytes() async throws {
         let parent = try XCTUnwrap(root)
@@ -622,4 +694,8 @@ final class AttachmentAvailabilityHostTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
     }
 
+}
+
+final class AttachmentAvailabilityHostTestsOnProductionLayout: AttachmentAvailabilityHostTests {
+    override var layout: AppFolderLayout { .production }
 }

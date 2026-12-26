@@ -46,6 +46,39 @@ public struct ImmutableAttachmentPreparedStage {
   public let privateDirectoryIdentity: String
 }
 
+public struct UnchangedFileMark: Equatable, Sendable {
+  let device: UInt64
+  let inode: UInt64
+  let mode: mode_t
+  let links: UInt64
+  let size: Int64
+  let modifiedSeconds: Int64
+  let modifiedNanoseconds: Int64
+
+  public init(_ value: stat) {
+    device = UInt64(value.st_dev)
+    inode = UInt64(value.st_ino)
+    mode = value.st_mode
+    links = UInt64(value.st_nlink)
+    size = Int64(value.st_size)
+    modifiedSeconds = Int64(value.st_mtimespec.tv_sec)
+    modifiedNanoseconds = Int64(value.st_mtimespec.tv_nsec)
+  }
+}
+
+public func movedAppContainerIndex(_ old: [String], _ current: [String]) -> Int? {
+  func sameName(_ a: String, _ b: String) -> Bool { a.utf8.elementsEqual(b.utf8) }
+  func containerUUID(_ value: String) -> Bool {
+    value.utf8.count == 36 && UUID(uuidString: value)?.uuidString.lowercased() == value.lowercased()
+  }
+  let positions = current.indices.filter { index in
+    index >= 1 && sameName(current[index - 1], "Application") && containerUUID(current[index])
+  }
+  guard old.count == current.count, positions.count == 1, let container = positions.first, containerUUID(old[container]),
+    old.indices.allSatisfy({ $0 == container || sameName(old[$0], current[$0]) }) else { return nil }
+  return container
+}
+
 public final class ImmutableAttachmentStageWriter {
   private var descriptor: Int32
   private var expected: stat
@@ -94,11 +127,7 @@ public final class ImmutableAttachmentStageWriter {
   private func check() throws {
     guard descriptor >= 0 else { throw installerError("Reserved attachment writer is closed") }
     let current = try Self.regular(descriptor)
-    guard expected.st_dev == current.st_dev, expected.st_ino == current.st_ino, expected.st_size == current.st_size,
-          expected.st_mode == current.st_mode, expected.st_mtimespec.tv_sec == current.st_mtimespec.tv_sec,
-          expected.st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec,
-          expected.st_ctimespec.tv_sec == current.st_ctimespec.tv_sec,
-          expected.st_ctimespec.tv_nsec == current.st_ctimespec.tv_nsec else {
+    guard UnchangedFileMark(expected) == UnchangedFileMark(current) else {
       throw installerError("Reserved attachment stage changed while writing")
     }
     try validate(descriptor)
@@ -371,42 +400,20 @@ final class AttachmentFileHashingEngine {
     }
   }
 
-  private struct Identity: Equatable {
-    let device: UInt64
-    let inode: UInt64
-    let size: Int64
-    let modifiedSeconds: Int64
-    let modifiedNanoseconds: Int64
-    let changedSeconds: Int64
-    let changedNanoseconds: Int64
-  }
-
-  private func identity(descriptor: Int32) throws -> Identity {
+  private func identity(descriptor: Int32) throws -> UnchangedFileMark {
     var value = stat()
     guard Darwin.fstat(descriptor, &value) == 0, value.st_mode & S_IFMT == S_IFREG else {
       throw installerError("Attachment path is not a regular file")
     }
-    return identity(value)
+    return UnchangedFileMark(value)
   }
 
-  private func identity(path: String) throws -> Identity {
+  private func identity(path: String) throws -> UnchangedFileMark {
     var value = stat()
     guard Darwin.lstat(path, &value) == 0, value.st_mode & S_IFMT == S_IFREG else {
       throw installerError("Attachment path is not a regular file")
     }
-    return identity(value)
-  }
-
-  private func identity(_ value: stat) -> Identity {
-    Identity(
-      device: UInt64(value.st_dev),
-      inode: UInt64(value.st_ino),
-      size: Int64(value.st_size),
-      modifiedSeconds: Int64(value.st_mtimespec.tv_sec),
-      modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
-      changedSeconds: Int64(value.st_ctimespec.tv_sec),
-      changedNanoseconds: Int64(value.st_ctimespec.tv_nsec)
-    )
+    return UnchangedFileMark(value)
   }
 
   private func rejectSymlink(_ input: URL) throws {
@@ -525,6 +532,12 @@ final class AttachmentFileInstallerEngine {
     self.faultInjector = faultInjector
   }
 
+  private func inRootSpelling(_ input: URL) -> URL {
+    let privateVar = "file:///private/var/"
+    guard targetRoot.path.hasPrefix("/var/"), input.absoluteString.hasPrefix(privateVar) else { return input }
+    return URL(string: "file:///var/" + input.absoluteString.dropFirst(privateVar.count)) ?? input
+  }
+
   private func retainedTargetName(_ target: URL) throws -> String {
     let name = target.lastPathComponent
     guard target.isFileURL, target.deletingLastPathComponent().path == targetRoot.path,
@@ -570,14 +583,12 @@ final class AttachmentFileInstallerEngine {
   }
 
   private func retainedFileMatches(_ descriptor: Int32, parent: Int32, name: String,
-    expected: PublicationIdentity) throws -> Bool {
+    expected: UnchangedFileMark) throws -> Bool {
     var opened = stat(), named = stat()
     return try Darwin.fstat(descriptor, &opened) == 0 && opened.st_mode & S_IFMT == S_IFREG && opened.st_nlink == 1
       && publicationIdentity(descriptor: descriptor) == expected
       && Darwin.fstatat(parent, name, &named, AT_SYMLINK_NOFOLLOW) == 0 && named.st_mode & S_IFMT == S_IFREG && named.st_nlink == 1
-      && UInt64(named.st_dev) == expected.device && UInt64(named.st_ino) == expected.inode && Int64(named.st_size) == expected.size
-      && Int64(named.st_mtimespec.tv_sec) == expected.modifiedSeconds && Int64(named.st_mtimespec.tv_nsec) == expected.modifiedNanoseconds
-      && Int64(named.st_ctimespec.tv_sec) == expected.changedSeconds && Int64(named.st_ctimespec.tv_nsec) == expected.changedNanoseconds
+      && UnchangedFileMark(named) == expected
   }
 
   private func retainedDirectoryMatches(_ descriptor: Int32, parent: Int32, name: String, expected: String) throws -> Bool {
@@ -589,6 +600,7 @@ final class AttachmentFileInstallerEngine {
 
   func prepareImmutableStage(targetInput: URL, operationId: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentPreparedStage {
+    let targetInput = inRootSpelling(targetInput)
     _ = try retainedTargetName(targetInput)
     guard operationId.range(of: "^[a-f0-9]{32}\\z", options: .regularExpression) != nil else {
       throw installerError("Attachment publication operation id is invalid")
@@ -626,6 +638,7 @@ final class AttachmentFileInstallerEngine {
   func publishImmutable(stagedInput: URL, targetInput: URL, expectedStagedSha256: String,
     expectedStagedIdentity: String, expectedDirectoryIdentity: String, expectedPrivateDirectoryIdentity: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentPublishOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     let target = try retainedTargetName(targetInput), name = try retainedPrivateName(stagedInput)
     guard isSha256(expectedStagedSha256), [expectedStagedIdentity, expectedDirectoryIdentity, expectedPrivateDirectoryIdentity].allSatisfy(Self.validIdentityToken)
     else { throw installerError("Retained attachment publication proof is invalid") }
@@ -688,6 +701,7 @@ final class AttachmentFileInstallerEngine {
   func retireOwnedPrivateStage(stagedInput: URL, targetInput: URL, operationId: String,
     expectedStagedIdentity: String, expectedDirectoryIdentity: String, expectedPrivateDirectoryIdentity: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentStageCleanupOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     _ = try retainedTargetName(targetInput)
     let name = try retainedPrivateName(stagedInput)
     guard name == installerArtifactPrefix + operationId + ".candidate",
@@ -821,6 +835,7 @@ final class AttachmentFileInstallerEngine {
   func install(stagedInput: URL, targetInput: URL, expected: ExpectedAttachmentGeneration,
     expectedDownloadSha256: String, directoryDescriptor: Int32,
     requireAuthority: () throws -> Void) throws -> AttachmentInstallOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     guard isSha256(expectedDownloadSha256) else { throw installerError("Expected download SHA-256 is invalid") }
     return try withoutActuallyEscaping(requireAuthority) { check in
       let retained = RetainedInstallDirectory(descriptor: directoryDescriptor, root: targetRoot, requireAuthority: check)
@@ -838,6 +853,7 @@ final class AttachmentFileInstallerEngine {
 
   func hash(_ input: URL, directoryDescriptor: Int32,
     requireAuthority: () throws -> Void) throws -> AttachmentFileHashSnapshot {
+    let input = inRootSpelling(input)
     return try withoutActuallyEscaping(requireAuthority) { check in
       let retained = RetainedInstallDirectory(descriptor: directoryDescriptor, root: targetRoot, requireAuthority: check)
       let name = try retained.leaf(input)
@@ -950,8 +966,19 @@ final class AttachmentFileInstallerEngine {
       }
       let file = self.targetRoot.appendingPathComponent(name)
       let journal = try self.parseJournal(file, retained: retained)
+      if self.wasWrittenBeforeAppFolderMoved(journal) { return }
       _ = try self.validateRetainedJournal(journal, file: file, retained: retained)
     }
+  }
+
+  private func wasWrittenBeforeAppFolderMoved(_ journal: InstallJournal) -> Bool {
+    func folders(_ path: String) -> [String] {
+      let path = path.hasPrefix("/private/var/") ? String(path.dropFirst("/private".count)) : path
+      return path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+    }
+    let recorded = Array(folders(journal.targetPath).dropLast()), current = folders(targetRoot.path)
+    guard let container = movedAppContainerIndex(recorded, current) else { return false }
+    return recorded[container].lowercased() != current[container].lowercased()
   }
 
   private func sameRetainedPair(_ first: URL, _ second: URL, retained: RetainedInstallDirectory) throws -> Bool {
@@ -1007,11 +1034,8 @@ final class AttachmentFileInstallerEngine {
     try retireRetainedAlias(artifacts.quarantine, preserved: alias, expectedSha256: expected, retained: retained)
   }
 
-  private func retainedValueMatches(_ value: stat, expected: PublicationIdentity, links: nlink_t) -> Bool {
-    value.st_mode & S_IFMT == S_IFREG && value.st_nlink == links
-      && UInt64(value.st_dev) == expected.device && UInt64(value.st_ino) == expected.inode && Int64(value.st_size) == expected.size
-      && Int64(value.st_mtimespec.tv_sec) == expected.modifiedSeconds && Int64(value.st_mtimespec.tv_nsec) == expected.modifiedNanoseconds
-      && Int64(value.st_ctimespec.tv_sec) == expected.changedSeconds && Int64(value.st_ctimespec.tv_nsec) == expected.changedNanoseconds
+  private func retainedValueMatches(_ value: stat, expected: UnchangedFileMark, links: nlink_t) -> Bool {
+    value.st_mode & S_IFMT == S_IFREG && value.st_nlink == links && UnchangedFileMark(value) == expected
   }
 
   private func removeRetainedCreatedEntry(_ file: URL, descriptor: Int32, retained: RetainedInstallDirectory) {
@@ -1088,7 +1112,7 @@ final class AttachmentFileInstallerEngine {
     guard data.count <= 64 * 1024 else { throw installerError("Attachment journal exceeds the byte limit") }
     _ = try validateRetainedJournal(journal, file: file, retained: retained)
     var previous: FileHandle?
-    var previousIdentity: PublicationIdentity?
+    var previousIdentity: UnchangedFileMark?
     defer { try? previous?.close() }
     if try retainedNode(file, retained: retained) != nil {
       let handle = try openRegularFileForReading(file, retained: retained)
@@ -1731,7 +1755,7 @@ final class AttachmentFileInstallerEngine {
     return missingStage ? .missing : .removed
   }
 
-  private func identityToken(_ identity: PublicationIdentity) -> String {
+  private func identityToken(_ identity: UnchangedFileMark) -> String {
     "\(identity.device):\(identity.inode)"
   }
 
@@ -1751,46 +1775,20 @@ final class AttachmentFileInstallerEngine {
     return "\(UInt64(value.st_dev)):\(UInt64(value.st_ino))"
   }
 
-  private struct PublicationIdentity: Equatable {
-    let device: UInt64
-    let inode: UInt64
-    let size: Int64
-    let modifiedSeconds: Int64
-    let modifiedNanoseconds: Int64
-    let changedSeconds: Int64
-    let changedNanoseconds: Int64
-  }
-
-  private func publicationIdentity(_ file: URL) throws -> PublicationIdentity {
+  private func publicationIdentity(_ file: URL) throws -> UnchangedFileMark {
     var value = stat()
     guard Darwin.lstat(file.path, &value) == 0, value.st_mode & S_IFMT == S_IFREG else {
       throw installerError("Attachment path is not a regular file")
     }
-    return PublicationIdentity(
-      device: UInt64(value.st_dev),
-      inode: UInt64(value.st_ino),
-      size: Int64(value.st_size),
-      modifiedSeconds: Int64(value.st_mtimespec.tv_sec),
-      modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
-      changedSeconds: Int64(value.st_ctimespec.tv_sec),
-      changedNanoseconds: Int64(value.st_ctimespec.tv_nsec)
-    )
+    return UnchangedFileMark(value)
   }
 
-  private func publicationIdentity(descriptor: Int32) throws -> PublicationIdentity {
+  private func publicationIdentity(descriptor: Int32) throws -> UnchangedFileMark {
     var value = stat()
     guard Darwin.fstat(descriptor, &value) == 0, value.st_mode & S_IFMT == S_IFREG else {
       throw installerError("Attachment handle is not a regular file")
     }
-    return PublicationIdentity(
-      device: UInt64(value.st_dev),
-      inode: UInt64(value.st_ino),
-      size: Int64(value.st_size),
-      modifiedSeconds: Int64(value.st_mtimespec.tv_sec),
-      modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
-      changedSeconds: Int64(value.st_ctimespec.tv_sec),
-      changedNanoseconds: Int64(value.st_ctimespec.tv_nsec)
-    )
+    return UnchangedFileMark(value)
   }
 
   private func sha256(descriptor: Int32) throws -> String {

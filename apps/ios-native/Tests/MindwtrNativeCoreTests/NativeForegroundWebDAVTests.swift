@@ -7,7 +7,7 @@ import XCTest
 @testable import MindwtrNativeCore
 
 
-private final class ForegroundDAVProtocol: URLProtocol {
+final class ForegroundDAVProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var stores: [String: ForegroundDAVStore] = [:]
     private static var unexpected = 0
@@ -44,7 +44,7 @@ private final class ForegroundDAVProtocol: URLProtocol {
     }
 }
 
-private final class ForegroundDAVStore: @unchecked Sendable {
+final class ForegroundDAVStore: @unchecked Sendable {
     struct Request: Equatable { let method: String; let path: String; let condition: String?; let status: Int; let serverDate: String; let range: String? }
     struct Reply { let status: Int; let headers: [String: String]; let body: Data }
     private struct Object { let bytes: Data; let etag: String }

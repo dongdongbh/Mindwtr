@@ -3,6 +3,7 @@ import Darwin
 import CryptoKit
 import CoreFoundation
 import UniformTypeIdentifiers
+import AttachmentFileInstallerEngine
 
 enum NativeAttachmentFilesError: LocalizedError, Equatable {
     case invalidRequest, unavailable, missing, tooLarge, providerTooLarge
@@ -45,24 +46,13 @@ final class NativeAttachmentFiles {
     }
     struct ProviderCacheCopyReceipt: Sendable {
         fileprivate let proof: CacheSourceProof
-        fileprivate let modificationSeconds: Int64
-        fileprivate let modificationNanoseconds: Int64
-        fileprivate let changeSeconds: Int64
-        fileprivate let changeNanoseconds: Int64
-        fileprivate let mode: mode_t
-        fileprivate let includesChangeTime: Bool
+        fileprivate let mark: UnchangedFileMark
         let fileName: String
         let mimeType: String?
         var sourceURI: String { proof.sourceURI }
         var size: Int64 { proof.size }
-        fileprivate init(proof: CacheSourceProof, generation: stat, fileName: String, mimeType: String?,
-                         includesChangeTime: Bool = true) {
-            self.proof = proof; self.fileName = fileName; self.mimeType = mimeType
-            self.includesChangeTime = includesChangeTime
-            modificationSeconds = Int64(generation.st_mtimespec.tv_sec)
-            modificationNanoseconds = Int64(generation.st_mtimespec.tv_nsec)
-            changeSeconds = Int64(generation.st_ctimespec.tv_sec)
-            changeNanoseconds = Int64(generation.st_ctimespec.tv_nsec); mode = generation.st_mode
+        fileprivate init(proof: CacheSourceProof, generation: stat, fileName: String, mimeType: String?) {
+            self.proof = proof; self.fileName = fileName; self.mimeType = mimeType; mark = UnchangedFileMark(generation)
         }
         func matches(_ source: CacheSourceProof) -> Bool {
             proof.sourceURI == source.sourceURI && proof.sha256 == source.sha256 && proof.size == source.size
@@ -586,8 +576,7 @@ final class NativeAttachmentFiles {
             .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard old.count == current.count else { throw NativeAttachmentFilesError.invalidRequest }
         if !zip(old, current).allSatisfy({ Self.equalName($0.0, $0.1) }) {
-            guard let container = Self.movedAppContainerIndex(old, current), container + 1 < current.count,
-                  Self.equalName(current[container + 1], "Library") else {
+            guard Self.movedAppContainerIndex(old, current) != nil else {
                 throw NativeAttachmentFilesError.invalidRequest
             }
         }
@@ -813,17 +802,17 @@ final class NativeAttachmentFiles {
         guard Darwin.lseek(reservation.output, 0, SEEK_SET) >= 0 else { throw NativeAttachmentFilesError.unavailable }
         let content = try hashContents(reservation.output, maximumReadBytes: maximumBytes, checkCancellation: {
             try self.requireVoiceRecording(reservation)
-            try self.stable(reservation.output, before: before, parent: parent, path: path, includingChangeTime: false)
+            try self.stable(reservation.output, before: before, parent: parent, path: path)
         })
-        try stable(reservation.output, before: before, parent: parent, path: path, includingChangeTime: false)
+        try stable(reservation.output, before: before, parent: parent, path: path)
         try requireVoiceRecording(reservation)
         guard Darwin.fsync(parent.fd) == 0 else { throw NativeAttachmentFilesError.unavailable }
-        try stable(reservation.output, before: before, parent: parent, path: path, includingChangeTime: false)
+        try stable(reservation.output, before: before, parent: parent, path: path)
         let proof = CacheSourceProof(sourceURI: cache.appendingPathComponent(reservation.leaf).absoluteString,
             sha256: content.sha256, size: content.size, identity: Self.token(reservation.created),
             cacheRootIdentity: Self.token(cacheIdentity), parentIdentity: try Self.token(Self.identity(parent.fd)))
         let receipt = ProviderCacheCopyReceipt(proof: proof, generation: before,
-                                              fileName: reservation.leaf, mimeType: "audio/mp4", includesChangeTime: false)
+                                              fileName: reservation.leaf, mimeType: "audio/mp4")
         reservation.finished = true
         return (receipt, proof)
     }
@@ -887,12 +876,7 @@ final class NativeAttachmentFiles {
             let current = try Self.named(named)
 
 
-            let sameGeneration = outputFrozen ? Self.unchanged(retained, current)
-                : Identity(retained) == Identity(current) && retained.st_size == current.st_size
-                    && retained.st_mode == current.st_mode
-                    && retained.st_mtimespec.tv_sec == current.st_mtimespec.tv_sec
-                    && retained.st_mtimespec.tv_nsec == current.st_mtimespec.tv_nsec
-            guard Identity(retained) == created, sameGeneration,
+            guard Identity(retained) == created, Self.unchanged(retained, current),
                   retained.st_nlink == 1, current.st_nlink == 1 else { throw NativeAttachmentFilesError.unavailable }
         }
         func check() throws {
@@ -955,14 +939,10 @@ final class NativeAttachmentFiles {
         let parent = try openParent(path); defer { Darwin.close(parent.fd) }
         let fd = try openFile(parent); defer { Darwin.close(fd) }
         let before = try Self.regular(fd)
-        try stable(fd, before: before, parent: parent, path: path, includingChangeTime: receipt.includesChangeTime)
+        try stable(fd, before: before, parent: parent, path: path)
         guard Self.token(Identity(before)) == proof.identity, before.st_size == proof.size,
               before.st_nlink == 1, try Self.named(parent).st_nlink == 1,
-              before.st_mode == receipt.mode,
-              Int64(before.st_mtimespec.tv_sec) == receipt.modificationSeconds,
-              Int64(before.st_mtimespec.tv_nsec) == receipt.modificationNanoseconds,
-              !receipt.includesChangeTime || Int64(before.st_ctimespec.tv_sec) == receipt.changeSeconds
-                && Int64(before.st_ctimespec.tv_nsec) == receipt.changeNanoseconds else {
+              UnchangedFileMark(before) == receipt.mark else {
             throw NativeAttachmentFilesError.unavailable
         }
     }
@@ -975,7 +955,7 @@ final class NativeAttachmentFiles {
               proof.parentIdentity == proof.cacheRootIdentity else { throw NativeAttachmentFilesError.invalidRequest }
         return try retireGeneration(path: path,
             proof: .init(sha256: proof.sha256, size: proof.size, identity: proof.identity, directoryIdentity: proof.parentIdentity),
-             retainDifferent: true, includingChangeTime: receipt.includesChangeTime, checkCancellation: checkCancellation)
+             retainDifferent: true, checkCancellation: checkCancellation)
     }
 
 
@@ -1015,8 +995,7 @@ final class NativeAttachmentFiles {
 
 
     func fillReservedAttachmentStage(sourceProof: CacheSourceProof, stageProof: ReservedAttachmentStageProof,
-                                     checkCancellation: () throws -> Void = {},
-                                     includingChangeTime: Bool = true) throws -> AttachmentStageContent {
+                                     checkCancellation: () throws -> Void = {}) throws -> AttachmentStageContent {
         guard Self.validDigest(sourceProof.sha256), sourceProof.size >= 0, sourceProof.size <= 9_007_199_254_740_991,
               [sourceProof.identity, sourceProof.cacheRootIdentity, sourceProof.parentIdentity,
                stageProof.stagedIdentity, stageProof.directoryIdentity, stageProof.privateDirectoryIdentity].allSatisfy(Self.validToken) else {
@@ -1041,7 +1020,7 @@ final class NativeAttachmentFiles {
         try afterSourceOpened?()
         #endif
         func validate() throws {
-            try stable(input, before: before, parent: source, path: sourcePath, includingChangeTime: includingChangeTime)
+            try stable(input, before: before, parent: source, path: sourcePath)
             let currentManaged = try openDirectory(managedPath); defer { Darwin.close(currentManaged) }
             let currentCache = try openRoot(true); defer { Darwin.close(currentCache) }
             try verify(stage, path: stagePath)
@@ -1054,7 +1033,7 @@ final class NativeAttachmentFiles {
                   try Self.identity(currentManaged) == Self.identity(managed),
                   try Self.token(Self.identity(stage.fd)) == stageProof.privateDirectoryIdentity,
                   Self.token(Identity(outputInfo)) == stageProof.stagedIdentity,
-                  Self.unchanged(outputInfo, namedStage, includingChangeTime: includingChangeTime), outputInfo.st_nlink == 1, namedStage.st_nlink == 1,
+                  Self.unchanged(outputInfo, namedStage), outputInfo.st_nlink == 1, namedStage.st_nlink == 1,
                   Identity(before) != Identity(outputInfo) else { throw NativeAttachmentFilesError.unavailable }
         }
 
@@ -1073,19 +1052,19 @@ final class NativeAttachmentFiles {
         try beforeStageSync?()
         #endif
         try checkedCancellation()
-        guard written.st_size == content.size, try Self.unchanged(written, Self.regular(output), includingChangeTime: includingChangeTime),
-              try Self.unchanged(written, Self.named(stage), includingChangeTime: includingChangeTime), Darwin.lseek(output, 0, SEEK_SET) == 0 else {
+        guard written.st_size == content.size, try Self.unchanged(written, Self.regular(output)),
+              try Self.unchanged(written, Self.named(stage)), Darwin.lseek(output, 0, SEEK_SET) == 0 else {
             throw NativeAttachmentFilesError.unavailable
         }
 
 
         let stagedContent = try hashContents(output, checkCancellation: checkedCancellation)
-        guard stagedContent == content, try Self.unchanged(written, Self.regular(output), includingChangeTime: includingChangeTime),
-              try Self.unchanged(written, Self.named(stage), includingChangeTime: includingChangeTime), Darwin.fsync(output) == 0,
+        guard stagedContent == content, try Self.unchanged(written, Self.regular(output)),
+              try Self.unchanged(written, Self.named(stage)), Darwin.fsync(output) == 0,
               Darwin.fcntl(output, F_FULLFSYNC) == 0, Darwin.fsync(stage.fd) == 0,
               Darwin.fsync(managed) == 0 else { throw NativeAttachmentFilesError.unavailable }
         try validate()
-        guard try Self.unchanged(written, Self.regular(output), includingChangeTime: includingChangeTime), try Self.unchanged(written, Self.named(stage), includingChangeTime: includingChangeTime) else {
+        guard try Self.unchanged(written, Self.regular(output)), try Self.unchanged(written, Self.named(stage)) else {
             throw NativeAttachmentFilesError.unavailable
         }
         return content
@@ -1093,8 +1072,7 @@ final class NativeAttachmentFiles {
 
 
     func observeFilledAttachmentStage(stageProof: ReservedAttachmentStageProof, sha256: String, size: Int64,
-                                      checkCancellation: () throws -> Void = {},
-                                      includingChangeTime: Bool = true) throws -> AttachmentStageContent {
+                                      checkCancellation: () throws -> Void = {}) throws -> AttachmentStageContent {
         guard Self.validDigest(sha256), size >= 0, size <= 9_007_199_254_740_991,
               [stageProof.stagedIdentity, stageProof.directoryIdentity,
                stageProof.privateDirectoryIdentity].allSatisfy(Self.validToken) else {
@@ -1111,7 +1089,7 @@ final class NativeAttachmentFiles {
         let fd = try openFile(parent); defer { Darwin.close(fd) }
         let before = try Self.regular(fd)
         func validate() throws {
-            try stable(fd, before: before, parent: parent, path: path, includingChangeTime: includingChangeTime)
+            try stable(fd, before: before, parent: parent, path: path)
             let currentManaged = try openDirectory(managedPath); defer { Darwin.close(currentManaged) }
             let opened = try Self.regular(fd), named = try Self.named(parent)
             guard try Self.token(Self.identity(managed)) == stageProof.directoryIdentity,
@@ -1137,8 +1115,7 @@ final class NativeAttachmentFiles {
 
     func verifyPublishedAttachment(targetURI: String, stageProof: ReservedAttachmentStageProof,
                                    sha256: String, size: Int64,
-                                   checkCancellation: () throws -> Void = {},
-                                   includingChangeTime: Bool = true) throws -> PublishedAttachmentProof {
+                                   checkCancellation: () throws -> Void = {}) throws -> PublishedAttachmentProof {
         guard Self.validDigest(sha256), size >= 0, size <= 9_007_199_254_740_991,
               [stageProof.stagedIdentity, stageProof.directoryIdentity,
                stageProof.privateDirectoryIdentity].allSatisfy(Self.validToken) else {
@@ -1153,7 +1130,7 @@ final class NativeAttachmentFiles {
         let fd = try openFile(parent); defer { Darwin.close(fd) }
         let before = try Self.regular(fd)
         func validate(flushNamespace: Bool = false) throws {
-            try stable(fd, before: before, parent: parent, path: targetPath, includingChangeTime: includingChangeTime)
+            try stable(fd, before: before, parent: parent, path: targetPath)
             guard Self.token(Identity(before)) == stageProof.stagedIdentity, before.st_size == size,
                   before.st_nlink == 1,
                   try Self.token(Self.identity(parent.fd)) == stageProof.directoryIdentity else {
@@ -1241,8 +1218,7 @@ final class NativeAttachmentFiles {
     }
 
 
-    private func retireGeneration(path: Reference, proof: PublishedAttachmentProof, retainDifferent: Bool,
-                                  includingChangeTime: Bool = true, checkCancellation: () throws -> Void,
+    private func retireGeneration(path: Reference, proof: PublishedAttachmentProof, retainDifferent: Bool, checkCancellation: () throws -> Void,
                                   checkOwnership: () throws -> Void = {}) throws -> BaselineAttachmentRetirementOutcome {
         try checkOwnership()
         try checkCancellation()
@@ -1300,7 +1276,7 @@ final class NativeAttachmentFiles {
         defer { Darwin.close(fd) }
         let before = try Self.regular(fd)
         func validateFile() throws {
-            try stable(fd, before: before, parent: parent, path: path, includingChangeTime: includingChangeTime)
+            try stable(fd, before: before, parent: parent, path: path)
             try validateParent()
             guard before.st_nlink == 1 else { throw NativeAttachmentFilesError.unavailable }
             if !retainDifferent, Self.token(Identity(before)) != proof.identity || before.st_size != proof.size {
@@ -1408,15 +1384,7 @@ final class NativeAttachmentFiles {
     }
 
     static func movedAppContainerIndex(_ old: [String], _ current: [String]) -> Int? {
-        func containerUUID(_ value: String) -> Bool {
-            value.utf8.count == 36 && UUID(uuidString: value)?.uuidString.lowercased() == value.lowercased()
-        }
-        let positions = current.indices.filter { index in
-            index >= 1 && equalName(current[index - 1], "Application") && containerUUID(current[index])
-        }
-        guard old.count == current.count, positions.count == 1, let container = positions.first, containerUUID(old[container]),
-              old.indices.allSatisfy({ $0 == container || equalName(old[$0], current[$0]) }) else { return nil }
-        return container
+        AttachmentFileInstallerEngine.movedAppContainerIndex(old, current)
     }
 
     static func filePath(_ text: String) throws -> String {
@@ -1432,7 +1400,7 @@ final class NativeAttachmentFiles {
            ["private/var", "/private/var"].contains(target) { return "/private" + path }
         return path
     }
-    private static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
+    static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
     static func outsideEveryAppContainer(_ uri: String) -> Bool {
         guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { return false }
         guard let path = try? filePath(uri) else { return true }
@@ -1558,11 +1526,8 @@ final class NativeAttachmentFiles {
         }
         return value
     }
-    private static func unchanged(_ a: stat, _ b: stat, includingChangeTime: Bool = true) -> Bool {
-        Identity(a) == Identity(b) && a.st_size == b.st_size && a.st_mode == b.st_mode
-            && a.st_mtimespec.tv_sec == b.st_mtimespec.tv_sec && a.st_mtimespec.tv_nsec == b.st_mtimespec.tv_nsec
-            && (!includingChangeTime
-                || a.st_ctimespec.tv_sec == b.st_ctimespec.tv_sec && a.st_ctimespec.tv_nsec == b.st_ctimespec.tv_nsec)
+    private static func unchanged(_ a: stat, _ b: stat) -> Bool {
+        UnchangedFileMark(a) == UnchangedFileMark(b)
     }
     private func openFile(_ parent: Parent) throws -> Int32 {
         let fd = Darwin.openat(parent.fd, parent.leaf, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
@@ -1573,11 +1538,10 @@ final class NativeAttachmentFiles {
             return fd
         } catch { Darwin.close(fd); throw error }
     }
-    private func stable(_ fd: Int32, before: stat, parent: Parent, path: Reference,
-                        includingChangeTime: Bool = true) throws {
+    private func stable(_ fd: Int32, before: stat, parent: Parent, path: Reference) throws {
         let current = try Self.regular(fd), named = try Self.named(parent)
-        guard Self.unchanged(before, current, includingChangeTime: includingChangeTime),
-              Self.unchanged(before, named, includingChangeTime: includingChangeTime),
+        guard Self.unchanged(before, current),
+              Self.unchanged(before, named),
               layout != .rnCandidate || current.st_nlink == 1 && named.st_nlink == 1 else {
             throw NativeAttachmentFilesError.unavailable
         }

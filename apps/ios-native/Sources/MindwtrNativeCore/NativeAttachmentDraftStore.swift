@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import AttachmentFileInstallerEngine
 import CryptoKit
 
 
@@ -815,7 +816,20 @@ struct NativeAttachmentDraftStore {
         default: return false
         }
     }
+    static func isRefusedReservation(_ operation: MixedOperation) -> Bool {
+        guard case .add(let add) = operation else { return false }
+        return add.phase == .intent && add.reason == .interruptedReservation
+    }
     private static func retained(_ previous: MixedRecord, in current: MixedRecord) throws {
+        if let refused = previous.operations.last, isRefusedReservation(refused),
+           current.operations.count == previous.operations.count - 1 {
+            try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
+                && equal(previous.session.taskID, current.session.taskID) && same(previous.session.checkpoint, current.session.checkpoint)
+                && previous.session.state == .active && current.session.state == .active && previous.discard == nil && current.discard == nil
+                && previous.checkpointAdvance == nil && current.checkpointAdvance == nil
+                && zip(previous.operations, current.operations).allSatisfy { sameMixedOperation($0.0, $0.1) })
+            return
+        }
         try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
             && equal(previous.session.taskID, current.session.taskID)
             && current.operations.count >= previous.operations.count && current.operations.count <= previous.operations.count + 1)
@@ -1118,7 +1132,20 @@ struct NativeAttachmentDraftStore {
             && hash.utf8.count == 64 && hash.utf8.allSatisfy { (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0) }
             && hash.lowercased() == sha256)
     }
+    static func isRefusedReservation(_ operation: AvailabilityOperation) -> Bool {
+        guard case .owned = operation.resource else { return false }
+        return operation.phase == .intent && operation.reason == .interruptedReservation
+    }
     private static func retained(_ previous: AvailabilityRecord, in current: AvailabilityRecord) throws {
+        if let refused = previous.operations.last, isRefusedReservation(refused),
+           current.operations.count == previous.operations.count - 1 {
+            try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
+                && equal(previous.session.taskID, current.session.taskID) && same(previous.session.checkpoint, current.session.checkpoint)
+                && previous.session.state == .active && current.session.state == .active && previous.discard == nil && current.discard == nil
+                && previous.checkpointAdvance == nil && current.checkpointAdvance == nil
+                && zip(previous.operations, current.operations).allSatisfy { sameAvailabilityOperation($0.0, $0.1) })
+            return
+        }
         try require(previous.version == current.version && equal(previous.session.sessionID, current.session.sessionID)
             && equal(previous.session.taskID, current.session.taskID) && current.operations.count >= previous.operations.count
             && current.operations.count <= previous.operations.count + 1)
@@ -1205,10 +1232,7 @@ struct NativeAttachmentDraftStore {
         let links: UInt64
     }
     private static func stable(_ a: stat, _ b: stat) -> Bool {
-        a.st_dev == b.st_dev && a.st_ino == b.st_ino && a.st_mode == b.st_mode && a.st_nlink == b.st_nlink
-            && a.st_size == b.st_size && a.st_mtimespec.tv_sec == b.st_mtimespec.tv_sec
-            && a.st_mtimespec.tv_nsec == b.st_mtimespec.tv_nsec && a.st_ctimespec.tv_sec == b.st_ctimespec.tv_sec
-            && a.st_ctimespec.tv_nsec == b.st_ctimespec.tv_nsec
+        UnchangedFileMark(a) == UnchangedFileMark(b)
     }
     private func bytes() throws -> Data? { try readBytes(bound: false)?.data }
     private func readBytes(bound: Bool) throws -> ReadBytes? {
