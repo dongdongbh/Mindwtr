@@ -140,6 +140,12 @@ validate_apple_creative_dir() {
   fi
 }
 
+validate_apple_localized_creative_dir() {
+  if ! node "$(dirname "${BASH_SOURCE[0]}")/upload-store-creative-assets.mjs" --check "$1"; then
+    failures=$((failures + 1))
+  fi
+}
+
 is_exact_ratio() {
   local width="$1"
   local height="$2"
@@ -298,6 +304,7 @@ validate_apple_exact_dir "apps/mobile/screenshots/iphone-duo" "1398x2034" "2034x
 validate_apple_exact_dir "apps/mobile/screenshots/ipad" "2064x2752" "2752x2064"
 validate_apple_exact_dir "apps/mobile/screenshots/watch" "422x514" "410x502" "416x496" "396x484" "368x448" "312x390"
 validate_apple_creative_dir "apps/mobile/screenshots/appstore"
+validate_apple_localized_creative_dir "apps/mobile/app-store-images"
 validate_apple_exact_dir "apps/desktop/screenshots/mas" "1440x900"
 validate_google_play_phone_dir "apps/mobile/screenshots/android/playstore/phone"
 validate_google_play_phone_dir "metadata/en-US/images/phoneScreenshots"
