@@ -701,6 +701,11 @@ final class NativeAttachmentDraftCoordinator {
         guard Self.uuid(session) != nil, session.utf8.count == 36, Self.equal(loaded.record.session.sessionID, session) else { throw Self.failure }
         if loaded.record.checkpointAdvance == nil, let last = loaded.record.operations.last, case .add = last {
             let editorBinding = try mixedAddEditor(loaded.record)
+            if let kept = try withoutUnwrittenRefusedFile(loaded.record) {
+                _ = try writeMixedAdd(kept, binding: loaded.binding, editorBinding: editorBinding, cancellation: cancellation)
+                acknowledge("draft-refused-file-dropped", "confirmed")
+                return try Self.summary(kept)
+            }
             let finished = try resumeMixedAdd(loaded.record, binding: loaded.binding, editorBinding: editorBinding,
                 cancellation: cancellation)
             return try Self.summary(finished)
@@ -719,6 +724,13 @@ final class NativeAttachmentDraftCoordinator {
         let binding = try writeMixed(loaded.record, binding: loaded.binding, cancellation: cancellation)
         try current(loaded.record.session.checkpoint); try requireMixed(binding, cancellation)
         return try Self.summary(loaded.record)
+    }
+    private func withoutUnwrittenRefusedFile(_ record: Store.MixedRecord) throws -> Store.MixedRecord? {
+        guard let last = record.operations.last, Store.isRefusedReservation(last) else { return nil }
+        let installation = ".mindwtr-install-" + last.requestId.replacingOccurrences(of: "-", with: "")
+        let managed = try NativeAttachmentFiles.filePath(movedFolder?.current(managedURI) ?? managedURI)
+        guard try !FileManager.default.contentsOfDirectory(atPath: managed).contains(where: { $0.hasPrefix(installation) }) else { return nil }
+        return mixedRecord(record, checkpoint: record.session.checkpoint, operations: Array(record.operations.dropLast()))
     }
     private func preflightAdvanceV3(_ record: Store.MixedRecord, admission: Bool) throws {
         guard let advance = record.checkpointAdvance else { throw Self.failure }

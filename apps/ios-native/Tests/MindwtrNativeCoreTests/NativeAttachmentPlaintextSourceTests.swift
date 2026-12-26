@@ -150,16 +150,15 @@ final class NativeAttachmentPlaintextSourceTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: XCTUnwrap(URL(string: result.source.sourceURI))), bytes)
         try files.requireProviderSource(result.receipt)
     }
-    func testFrozenCtimeChangeRefusesBeforeCachePromotion() throws {
+    func testFrozenCtimeChangePreservesFullContentProof() throws {
         var changed = false
         files.beforeProviderOutputNamedStat = { frozen in
             guard frozen && !changed else { return }
             try self.changeOnlyCtime(XCTUnwrap(self.entries().first)); changed = true
         }
-        XCTAssertThrowsError(try create(Data("frozen generation".utf8))) {
-            XCTAssertEqual($0 as? NativeAttachmentFilesError, .unavailable)
-        }
-        XCTAssertTrue(changed); XCTAssertTrue(try entries().isEmpty)
+        let bytes = Data("frozen generation".utf8), result = try create(bytes)
+        XCTAssertTrue(changed); XCTAssertEqual(result.source.sha256, digest(bytes))
+        try files.requireProviderSource(result.receipt)
     }
     func testMatchingForeignInodeAtPromotionIsNeitherAdoptedNorUnlinked() throws {
         let bytes = Data("matching foreign bytes".utf8)

@@ -344,6 +344,11 @@ class AttachmentDiscardFinishHostTests: XCTestCase {
         } }
     }
 
+    func testDiscardFinishesWhileTheSystemTouchesTheFileRecords() async throws {
+        let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
+        try await testZeroAndMultipleV1V2PublishedAddsReleaseOnlyOwnedFilesAndAllowNextSession()
+    }
+
     func testEveryFinishBoundaryColdReplayPreservesDomainAndBorrowedBaselineBytes() async throws {
         let points: [AttachmentDraftBoundary] = [.beforeDiscardFinishJournal, .afterDiscardFinishJournal,
             .beforeDiscardTarget(0), .afterDiscardTarget(0), .beforeDiscardStage(0), .afterDiscardStage(0),

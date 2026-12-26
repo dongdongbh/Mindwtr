@@ -278,17 +278,22 @@ final class NativeVoiceHostTests: XCTestCase {
         XCTAssertEqual(try rows("SELECT id FROM tasks").count, 1); XCTAssertEqual(state.count, 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("Documents/SQLite/attachment-files").path))
     }
+    private func installed(_ layout: AppFolderLayout, in fixture: URL) throws -> URL {
+        root = try layout.install(in: fixture)
+        try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(json(["@mindwtr_sync_backend": "off"]).utf8).write(to: manifest)
+        if rnCandidate {
+            try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let sqlite = try SQLiteBridge(url: database); _ = try sqlite.execute("PRAGMA user_version = 0"); sqlite.close()
+        }
+        return root
+    }
+
     func testInterruptedRecordingIsSavedAtTheNextStartAfterTheAppFolderMoved() async throws {
         let fixture = root!; defer { root = fixture; rnCandidate = false }
         for selected in [AppFolderLayout.production, .library] {
             for journalWrite in 2...4 {
-                rnCandidate = selected == .production; root = try selected.install(in: fixture); let context = "\(selected) write \(journalWrite)"
-                try FileManager.default.createDirectory(at: manifest.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try Data(json(["@mindwtr_sync_backend": "off"]).utf8).write(to: manifest)
-                if rnCandidate {
-                    try FileManager.default.createDirectory(at: database.deletingLastPathComponent(), withIntermediateDirectories: true)
-                    let sqlite = try SQLiteBridge(url: database); _ = try sqlite.execute("PRAGMA user_version = 0"); sqlite.close()
-                }
+                rnCandidate = selected == .production; root = try installed(selected, in: fixture); let context = "\(selected) write \(journalWrite)"
                 try await seed(enabled: false)
                 let core = host(); _ = try await core.start(); let (handle, raw) = try await recording(core)
                 state.failJournalOn(journalWrite)
@@ -586,6 +591,20 @@ final class NativeVoiceHostTests: XCTestCase {
         XCTAssertTrue(multipart.contains("Content-Type: audio/mp4")); XCTAssertTrue(multipart.contains("synthetic AAC fixture"))
         XCTAssertTrue(multipart.contains("name=\"languages[]\"\r\n\r\nen\r\n"))
         XCTAssertEqual(state.count, 2); try assertPrivateBytesAbsent()
+    }
+
+    func testVoiceRecordingIsSavedWhileTheSystemTouchesTheFileRecords() async throws {
+        let fixture = root!; defer { root = fixture; rnCandidate = false }
+        let stop = AppFolderLayout.touchFileRecords(under: fixture); defer { stop() }
+        for selected in [AppFolderLayout.production, .library] {
+            rnCandidate = selected == .production; root = try installed(selected, in: fixture)
+            try await seed(enabled: false)
+            let core = host(); _ = try await core.start(); let (handle, raw) = try await recording(core)
+            _ = try await core.stopVoiceCapture(handle, requestJSON: raw, readmission: { true })
+            let target = selected.managed(root).appendingPathComponent(handle.captureID.uuidString.lowercased() + ".m4a")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: target.path), "\(selected)")
+            XCTAssertEqual(try rows("SELECT id FROM tasks").count, 1, "\(selected)"); await core.close()
+        }
     }
 
     func testASpokenDateMakesARecordedProjectTaskNextUnlessSomedayWasTyped() async throws {

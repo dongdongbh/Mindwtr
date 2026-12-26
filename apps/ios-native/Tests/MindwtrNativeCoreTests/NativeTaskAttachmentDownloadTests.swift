@@ -582,6 +582,11 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         XCTAssertTrue(log.contains("v1.3.5/ios-task-availability-consumers")); XCTAssertTrue(log.contains("availability-checkpoint"))
         XCTAssertFalse(log.contains("fixture-only")); XCTAssertFalse(log.contains(hostname)); XCTAssertFalse(log.contains("Kept dirty note"))
     }
+    func testTaskFileIsDownloadedAndSavedWhileTheSystemTouchesTheFileRecords() async throws {
+        let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
+        try await testPlaintextOwnedDownloadRetainsDirtyDraftAndSavedRowsThenColdSavePublishesExactlyOnce()
+    }
+
     func testSelfHostedTaskDownloadUsesBearerRetainsAuthorityAndColdSavePublishesOnce() async throws {
         try await seed(backend: "cloud"); let original = try rows(), settings = try Data(contentsOf: manifest)
         let live = host(); _ = try await live.start()

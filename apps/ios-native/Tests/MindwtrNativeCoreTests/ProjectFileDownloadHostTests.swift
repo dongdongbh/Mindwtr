@@ -230,6 +230,11 @@ final class ProjectFileDownloadHostTests: XCTestCase {
         XCTAssertEqual(try rows(), saved); XCTAssertEqual(try inode(target), identity); XCTAssertEqual(remote.counts, [1, 0])
     }
 
+    func testProjectFileIsDownloadedWhileTheSystemTouchesTheFileRecords() async throws {
+        let stop = AppFolderLayout.touchFileRecords(under: root); defer { stop() }
+        try await testActualBearerDownloadPublishesBeforeExactProjectMetadataAndColdOpen()
+    }
+
     func testKnownFilledProofColdRetryDoesNotRepeatGETAndCleansAdoptedSource() async throws {
         try await seed(status: "archived")
 

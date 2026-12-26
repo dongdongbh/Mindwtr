@@ -115,11 +115,10 @@ final class NativeWhisperModelLease: @unchecked Sendable {
 final class NativeWhisperModelStore: @unchecked Sendable {
     private struct Generation: Equatable {
         let device: UInt64, inode: UInt64, size: Int64, mode: mode_t
-        let modified: Int64, modifiedNanos: Int64, changed: Int64, changedNanos: Int64
+        let modified: Int64, modifiedNanos: Int64
         init(_ value: stat) {
             device = UInt64(value.st_dev); inode = UInt64(value.st_ino); size = Int64(value.st_size); mode = value.st_mode
             modified = Int64(value.st_mtimespec.tv_sec); modifiedNanos = Int64(value.st_mtimespec.tv_nsec)
-            changed = Int64(value.st_ctimespec.tv_sec); changedNanos = Int64(value.st_ctimespec.tv_nsec)
         }
         var token: String { "\(device):\(inode)" }
     }
@@ -403,8 +402,7 @@ final class NativeWhisperModelStore: @unchecked Sendable {
         var claimed = stat()
         guard let retained = try? regular(descriptor), Darwin.fstatat(directory, "file", &claimed, AT_SYMLINK_NOFOLLOW) == 0,
               claimed.st_mode & S_IFMT == S_IFREG, claimed.st_nlink == 1, Generation(claimed) == retained,
-              retained.device == generation.device, retained.inode == generation.inode, retained.size == generation.size,
-              retained.mode == generation.mode, retained.modified == generation.modified, retained.modifiedNanos == generation.modifiedNanos else {
+              retained == generation else {
             _ = Darwin.renameatx_np(directory, "file", rootFD, name, UInt32(RENAME_EXCL))
             _ = Darwin.fsync(directory); _ = Darwin.fsync(rootFD)
             throw NativeWhisperModelError.invalidModel

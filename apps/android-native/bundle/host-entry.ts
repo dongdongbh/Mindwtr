@@ -8119,7 +8119,8 @@ globalThis.MindwtrHost = {
             const selfHostedAvailability = webdavTaskAvailability || ['selfhosted-task-availability', 'selfhosted-project-availability'].includes(operation) && outcome === 'confirmed';
             const preexistingReplay = operation === 'preexisting-journal-replay' && outcome === 'confirmed';
             const containerRecovery = operation === 'container-relocation' && outcome === 'confirmed';
-            const movedDraft = operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
+            const droppedRefusedFile = operation === 'draft-refused-file-dropped' && outcome === 'confirmed';
+            const movedDraft = droppedRefusedFile || operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
             const fileOpen = operation === 'file-open' && outcome === 'prepared';
             const projectFileOpen = operation === 'project-file-open' && outcome === 'prepared';
             const relocatedOpen = ['relocated-task-file-open', 'relocated-project-file-open'].includes(operation) && outcome === 'prepared';
@@ -8175,6 +8176,7 @@ globalThis.MindwtrHost = {
                         : projectFileHash ? { releaseCheck: 'v1.3.5/ios-project-file-hash' }
                         : taskFileHash ? { releaseCheck: 'v1.3.5/ios-task-file-hash' }
                         : containerRecovery ? { releaseCheck: 'v1.3.5/ios-attachment-container-recovery' }
+                        : droppedRefusedFile ? { releaseCheck: 'v1.4.1/ios-draft-refused-file-dropped' }
                         : movedDraft ? { releaseCheck: 'v1.4.1/ios-draft-folder-moved' }
                         : preexistingReplay ? { releaseCheck: 'v1.3.5/ios-preexisting-attachment-journal-replay' }
                         : ownedResume ? { releaseCheck: 'v1.3.5/ios-owned-editor-resume' }

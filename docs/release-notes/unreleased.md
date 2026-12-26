@@ -312,7 +312,9 @@ Changes collected since the latest stable release.
 - iOS: a calendar file (.ics) that you added from the phone keeps loading after an app update. Before, its events disappeared after every update.
 - iOS: files work again on iPhone and iPad. You can add a file to a task or a project, save a voice recording, and download a file that came with sync. In 1.4.0 these steps stopped with an error, for example "File editing was interrupted".
 - iOS: Mindwtr starts again after a voice recording that 1.4.0 could not save. In 1.4.0, one recording with audio could stop every later start with the message "Existing library requires recovery". After the update the app starts, and the task is in your list with its audio. If iOS already deleted the recording from its temporary storage, you get the task without the audio.
-- iOS: adding, removing or saving a file in a task no longer stops with an error now and then when iOS updates the file record of the draft at the same moment.
+- iOS: a task draft that got stuck in 1.4.0 after you added a file opens again with the text you typed. Tap Try again. The refused file is not in the draft, so add it again. A project file that got stuck in 1.4.0 cannot be finished: tap Stop and add the file again.
+- iOS: adding, saving or downloading a file no longer stops now and then with an error for no visible reason. iOS updates the record of a file a moment after it is written, and the app took that for a change of the file.
+- iOS: file downloads keep working after an app update when an earlier version was stopped in the middle of a download.
 - iOS: Mindwtr starts again when a project file download was interrupted, for example because the app was closed in the middle. Before, the app could not start after that.
 - iOS: Mindwtr also starts again when an update came while a project file, a voice recording or the removal of an old file was not finished. It finishes the step at the next start, or asks you to finish it for a project file.
 - iOS: marking a task Done no longer flashes an empty dialog for a moment. The question about the next action of a project shows only when there is something to ask.
