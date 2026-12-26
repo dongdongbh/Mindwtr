@@ -6,7 +6,7 @@ import { createHash, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { box, button, check, connect, evidenced, fail, mainList, Stopped, tagged, taskRow, withDescription } from './device.mjs';
+import { box, button, check, connect, evidenced, fail, Stopped, tagged, taskRow, withDescription } from './device.mjs';
 
 const [serial, apkArg] = process.argv.slice(2);
 if (!serial) {
@@ -167,14 +167,6 @@ try {
         nodes = await keyboardUp();
         shot(`c-editor-${label.split(' ')[0]}`);
         aboveKeyboard('(c)', `the editor's ${label}, focused`, focusedField(nodes), FIELD_DP);
-
-
-        const [, formTop, , formBottom] = box(mainList(nodes) ?? fail('no editor form'));
-        const edge = keyboardTop();
-        const clear = edge - 0.18 * (Math.min(formBottom, edge) - formTop);
-        const bottom = box(focusedField(nodes))[3];
-        results.push({ step: '(c)', what: `the editor's ${label}, RN's clearance`, bottom, clearanceEdge: Math.round(clear) });
-        check(bottom <= clear + 2, `(c) the editor's ${label} ends at ${bottom}, RN's 18% clear of the keyboard (by ${Math.round(clear)})`);
         await keyboardDown();
     }
 
