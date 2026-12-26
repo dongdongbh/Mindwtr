@@ -343,6 +343,7 @@ const RELEASE_CHECK_FIELD_NAMES = [
     'side',
     'strategy',
     'ask',
+    'files', 'bytesRead',
 ];
 
 describe('release diagnostics field names', () => {

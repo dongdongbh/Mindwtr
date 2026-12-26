@@ -303,7 +303,8 @@ class HostIo(context: Context) {
         if (redirect == "error" && response.isRedirect) throw Refused("fetch failed: unexpected redirect")
         val body = response.body!!
         val tooLarge = "Response exceeds the $maxResponseBytes byte download limit"
-        if (body.contentLength() > maxResponseBytes) throw Refused(tooLarge)
+        val fileStartBytes = if (response.code == 200) FileStartRange.byteCount(response.request.header("Range"), maxResponseBytes) else null
+        if (fileStartBytes == null && body.contentLength() > maxResponseBytes) throw Refused(tooLarge)
 
 
         val bodiless = response.request.method == "HEAD" || response.code == 204 || response.code == 304 || body.contentLength() == 0L
@@ -311,11 +312,12 @@ class HostIo(context: Context) {
         val source = if (gzip) GzipSource(body.source()).buffer() else body.source()
         val bytes = Buffer()
         while (source.read(bytes, 64 * 1024L) != -1L) {
+            if (fileStartBytes != null && bytes.size >= fileStartBytes) break
             if (bytes.size > maxResponseBytes) throw Refused(tooLarge)
         }
         val headers = JSONArray()
         response.headers.forEach { (name, value) -> headers.put(JSONArray().put(name).put(value)) }
-        val raw = bytes.readByteArray()
+        val raw = bytes.readByteArray(minOf(bytes.size, fileStartBytes ?: bytes.size))
         val text = StrictUtf8.bridgeTextOrNull(raw)
         val json = JSONObject().put("id", id).put("status", response.code).put("statusText", response.message)
             .put("url", reportedUrl?.takeIf { response.priorResponse == null } ?: response.request.url.toString()).put("redirected", response.priorResponse != null)

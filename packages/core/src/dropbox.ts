@@ -14,6 +14,8 @@ import {
     MAX_ERROR_BODY_BYTES,
     MAX_DOWNLOAD_BYTES,
     MAX_SYNC_DOCUMENT_BYTES,
+    fileStartRange,
+    readProvenFileStart,
     readResponseBody,
     readResponseText,
 } from './http-utils';
@@ -33,6 +35,7 @@ const MAX_LIST_FOLDER_PAGES = 1_000;
 export type DropboxRequestOptions = {
     signal?: AbortSignal;
     timeoutMs?: number;
+    startBytes?: number;
 };
 
 export type DropboxFolderFileEntry = {
@@ -511,9 +514,11 @@ export async function downloadDropboxFileVersionedWithServerTime(
     fetcher: typeof fetch = fetch,
     requestOptions: DropboxRequestOptions = {},
 ): Promise<{ bytes: Uint8Array | null; version: string | null; serverNowMs: number | null }> {
+    const { startBytes } = requestOptions;
     return await fetchDropboxAndConsume(fetcher, DOWNLOAD_ENDPOINT, {
         method: 'POST',
         headers: {
+            ...(startBytes === undefined ? {} : fileStartRange(startBytes)),
             Authorization: `Bearer ${accessToken}`,
             'Dropbox-API-Arg': JSON.stringify({ path: resolveDropboxPath(path) }),
         },
@@ -526,6 +531,9 @@ export async function downloadDropboxFileVersionedWithServerTime(
                 return { bytes: null, version: null, serverNowMs };
             }
             throw new Error('Dropbox file download failed: HTTP 409');
+        }
+        if (startBytes !== undefined && (response.ok || response.status === 416)) {
+            return { bytes: await readProvenFileStart(response, startBytes, signal), version: null, serverNowMs };
         }
         if (!response.ok) throw Object.assign(new Error(`Dropbox file download failed: HTTP ${response.status}`), { status: response.status });
         const metadata = parseDropboxMetadataRev(response.headers.get('dropbox-api-result'));

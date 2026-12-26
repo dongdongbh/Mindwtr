@@ -90,6 +90,7 @@ import {
 
 const BACKUP_FILE_NAME = `${SYNC_FILE_NAME}.bak`;
 const DROPBOX_PROVIDER = 'dropbox';
+const CIPHERTEXT_CHECK_BYTES = 64;
 type TransitionRemotePort = SyncEncryptionRemotePort & {
     acquireRemoteMutationFence?: () => Promise<SyncRemoteMutationFenceLease>;
 };
@@ -783,11 +784,10 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
 
 
         const readHead = async (name: string): Promise<Uint8Array | null> => {
-            const head = await webdavGetFileVersioned(urlFor(name), {
-                ...requestOptions, headers: { Range: 'bytes=0-63' }, maxBytes: 1024 * 1024, treatOversizeAsAbsent: true,
-            });
-            if (head.bytes) return head.bytes;
-            return (await read(name)).bytes;
+            const url = urlFor(name);
+            const start = await retryEncryptionTransitionRead('artifact', () => (
+                webdavGetFileVersioned(url, { ...requestOptions, startBytes: CIPHERTEXT_CHECK_BYTES })));
+            return start.bytes ?? (await read(name)).bytes;
         };
         const listAttachmentKeys = () => listWebdavAttachmentKeys(baseSyncUrl, requestOptions);
         let referencedAttachmentKeys: string[] = [];
@@ -837,6 +837,12 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
             const path = `/${assertManagedRemoteArtifactName(name)}`;
             return retryEncryptionTransitionRead('artifact', () => authorized((token) => downloadDropboxFileVersioned(token, path, fetcher)));
         };
+        const readHead = async (name: string): Promise<Uint8Array | null> => {
+            const path = `/${assertManagedRemoteArtifactName(name)}`;
+            const start = await retryEncryptionTransitionRead('artifact', () => authorized((token) => (
+                downloadDropboxFileVersioned(token, path, fetcher, { startBytes: CIPHERTEXT_CHECK_BYTES }))));
+            return start.bytes ?? (await read(name)).bytes;
+        };
         const listAttachmentKeys = () => authorized((token) => listDropboxAttachmentKeys(token, fetcher));
         let referencedAttachmentKeys: string[] = [];
         return {
@@ -851,6 +857,7 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
                 return inventory;
             },
             read,
+            readHead,
             write: async (name, bytes, expectedVersion) => {
                 await authorized((token) => uploadDropboxFileVersioned(
                     token, `/${assertManagedRemoteArtifactName(name)}`, bytes, expectedVersion, fetcher,
@@ -864,6 +871,8 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
         };
     };
 
+
+    let fileStartCheckLogged = false;
 
     const probeSyncLocationCiphertext = async (
         options: { full?: boolean; webdav?: SyncEncryptionWebDavConfig; dropbox?: SyncEncryptionDropboxConfig } = {},
@@ -887,10 +896,20 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
             }
             const picked = options.full ? attachments : Array.from(new Set([attachments[0], attachments[attachments.length - 1]]))
                 .filter((name): name is string => Boolean(name));
-            for (const name of picked) note(port.readHead ? await port.readHead(name) : (await port.read(name)).bytes);
-
-            if (!options.full) return encrypted ? 'mixed' : 'plaintext';
-            return encrypted && plaintext ? 'mixed' : encrypted ? 'encrypted' : 'plaintext';
+            let bytesRead = 0;
+            for (const name of picked) {
+                const bytes = port.readHead ? await port.readHead(name) : (await port.read(name)).bytes;
+                bytesRead += bytes?.length ?? 0;
+                note(bytes);
+            }
+            const found: SyncLocationCiphertext = !encrypted ? 'plaintext' : options.full && !plaintext ? 'encrypted' : 'mixed';
+            if (port.readHead && picked.length > 0 && !fileStartCheckLogged) {
+                fileStartCheckLogged = true;
+                void state.logSyncEncryptionEvent(SYNC_ENCRYPTION_LOG_EVENTS.remoteRead, {
+                    releaseCheck: 'v1.4.2/encryption-check-file-start', files: String(picked.length), bytesRead: String(bytesRead), found,
+                }, { force: true });
+            }
+            return found;
         });
     };
 

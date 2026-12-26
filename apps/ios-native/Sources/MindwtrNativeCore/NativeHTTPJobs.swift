@@ -42,6 +42,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let method: String, redirect: String, origin: URL
         let authorization: String?
         let userAgent: String?
+        let fileStartBytes: Int?
         let task: URLSessionDataTask
         var response: HTTPURLResponse?
         var data = Data()
@@ -50,17 +51,19 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         var hops = 0
         var error: String?
         var responseTooLarge = false
+        var receivedFileStart = false
         var cancelled = false
         var finished = false
         var submittedAt: TimeInterval = 0
         var resumedAt: TimeInterval?
         var metrics: URLSessionTaskMetrics?
         init(id: String, registryID: UUID, token: NativeAttachmentCancellation, method: String,
-             redirect: String, origin: URL, authorization: String?, userAgent: String?, task: URLSessionDataTask) {
+             redirect: String, origin: URL, authorization: String?, userAgent: String?, fileStartBytes: Int?, task: URLSessionDataTask) {
             self.id = id; self.registryID = registryID; self.token = token
             self.method = method; self.redirect = redirect; self.origin = origin; self.task = task
-            self.authorization = authorization; self.userAgent = userAgent
+            self.authorization = authorization; self.userAgent = userAgent; self.fileStartBytes = fileStartBytes
         }
+        var serverIgnoredRange: Bool { fileStartBytes != nil && response?.statusCode == 200 }
         var bodyless: Bool { method == "HEAD" || response?.statusCode == 204 || response?.statusCode == 304 }
     }
 
@@ -187,7 +190,8 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let startNow = jobs.count - waiting.count < Self.runningLimit
         let job = Job(id: id, registryID: registryID, token: token, method: method, redirect: redirect,
                       origin: url, authorization: request.value(forHTTPHeaderField: "Authorization"),
-                      userAgent: request.value(forHTTPHeaderField: "User-Agent"), task: task)
+                      userAgent: request.value(forHTTPHeaderField: "User-Agent"),
+                      fileStartBytes: Self.fileStartBytes(request.value(forHTTPHeaderField: "Range"), limit: responseLimit), task: task)
         jobs[id] = job
         taskIDs[task.taskIdentifier] = id
         job.submittedAt = ProcessInfo.processInfo.systemUptime
@@ -200,6 +204,14 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         token.setCancellationHandler { [weak self] in self?.abort(id) }
         if startNow { task.resume() }
         return id
+    }
+
+    static func fileStartBytes(_ range: String?, limit: Int) -> Int? {
+        let prefix = "bytes=0-"
+        guard let range, range.hasPrefix(prefix) else { return nil }
+        let digits = range.dropFirst(prefix.count)
+        guard digits.utf8.allSatisfy({ (48...57).contains($0) }), let last = Int(digits), last < limit else { return nil }
+        return last + 1
     }
 
     func abort(_ id: String) {
@@ -308,7 +320,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
             }
             let encoding = value("content-encoding", in: response)?.trimmingCharacters(in: .whitespaces).lowercased()
             job.unsupportedEncoding = encoding != nil && encoding != "identity"
-            if !job.bodyless, let length = job.expectedLength, length > Int64(responseLimit) {
+            if !job.bodyless, !job.serverIgnoredRange, let length = job.expectedLength, length > Int64(responseLimit) {
                 job.error = "Response exceeds the \(responseLimit) byte download limit"; job.responseTooLarge = true
             }
             if job.error == nil { disposition = .allow }
@@ -323,6 +335,10 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         var cancel = false
         if let job = job(dataTask), !job.finished, !job.cancelled, job.error == nil, !job.bodyless {
             if job.unsupportedEncoding { job.error = "HTTP response encoding is unsupported"; cancel = true }
+            else if job.serverIgnoredRange, let wanted = job.fileStartBytes {
+                job.data.append(data.prefix(wanted - job.data.count))
+                if job.data.count == wanted { job.receivedFileStart = true; cancel = true }
+            }
             else if data.count > responseLimit - job.data.count {
                 job.error = "Response exceeds the \(responseLimit) byte download limit"; job.responseTooLarge = true; cancel = true
             }
@@ -340,7 +356,7 @@ final class NativeHTTPJobs: NSObject, URLSessionDataDelegate, @unchecked Sendabl
         let unanswered = job.response == nil && (job.cancelled || (job.error == nil && error != nil))
             ? unansweredSummary(job, outcome: Self.unansweredOutcome(cancelled: job.cancelled, error: error)) : nil
         if job.cancelled { job.error = "Request cancelled"; job.responseTooLarge = false }
-        else if job.error == nil {
+        else if job.error == nil, !job.receivedFileStart {
             if let error {
                 let code = (error as NSError).code
                 job.error = code == NSURLErrorTimedOut ? "Network request failed: request timed out"

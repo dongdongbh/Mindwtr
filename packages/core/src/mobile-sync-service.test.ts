@@ -1107,6 +1107,27 @@ describe('mobile sync service behind fake ports', () => {
     expect(JSON.parse(fake.values.get(SYNC_ENCRYPTION_STATE_KEY)!)).toEqual({ state: 'off', partlyEncryptedScope: scope });
   });
 
+  it('runs the attachment pass of an encrypting device without reading remote files for ciphertext', async () => {
+    const fake = createFakeHost({ values: WEBDAV_VALUES, secrets: { [WEBDAV_PASSWORD_KEY]: 'secret',
+      [SYNC_ENCRYPTION_KEY_KEY]: Buffer.from(new Uint8Array(32).fill(1)).toString('base64') } });
+    fake.values.set(SYNC_ENCRYPTION_STATE_KEY, JSON.stringify({
+      state: 'enabled', discoveredSalt: '02'.repeat(16), discoveredParams: { mKib: 19456, t: 2, p: 1 },
+    }));
+    const attachmentPasses = vi.fn(async () => false as const);
+    fake.host.attachments.hasPendingWork = async () => true;
+    fake.host.attachments.hasCompletedPresenceReconciliation = async () => true;
+    fake.host.attachments.syncWebdav = attachmentPasses;
+    const probe = vi.fn(async () => 'mixed' as const);
+    fake.host.encryption = { ...fake.host.encryption, probeLocationCiphertext: probe };
+    const service = createMobileSyncService(fake.host);
+
+    const result = await service.performMobileSync(undefined, { manual: true });
+
+    expect(result.success).toBe(true);
+    expect(attachmentPasses).toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+  });
+
   describe('hands one transfer admission to every attachment pass of a cycle (D9b W7)', () => {
     const withFile = (): AppData => ({ ...emptyData(), tasks: [{ id: 't1', title: 'T', status: 'inbox', tags: [], contexts: [],
       createdAt: '2026-09-01T00:00:00.000Z', updatedAt: '2026-09-01T00:00:00.000Z',

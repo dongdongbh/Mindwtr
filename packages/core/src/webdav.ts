@@ -11,6 +11,8 @@ import {
     MAX_DOWNLOAD_BYTES,
     MAX_SYNC_DOCUMENT_BYTES,
     readDecodedResponseText,
+    fileStartRange,
+    readProvenFileStart,
     readResponseBody,
     readResponseText,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
@@ -34,6 +36,7 @@ export interface WebDavOptions {
 
 
     maxBytes?: number;
+    startBytes?: number;
     username?: string;
     password?: string;
     headers?: Record<string, string>;
@@ -977,9 +980,12 @@ export async function webdavGetFileVersionedWithServerTime(
 ): Promise<{ bytes: Uint8Array | null; version: string | null; serverNowMs: number | null }> {
     assertWebdavUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
+    const { startBytes } = options;
     return await fetchWithTimeoutAndConsume(
         url,
-        buildReadRequestInit(options, 'GET'),
+        buildReadRequestInit(startBytes === undefined ? options : {
+            ...options, headers: { ...options.headers, ...fileStartRange(startBytes) },
+        }, 'GET'),
         options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         fetcher,
         WEBDAV_TIMEOUT_ERROR,
@@ -987,6 +993,9 @@ export async function webdavGetFileVersionedWithServerTime(
             const parsedServerNow = Date.parse(res.headers.get('date') ?? '');
             const serverNowMs = Number.isFinite(parsedServerNow) ? parsedServerNow : null;
             if (res.status === 404) return { bytes: null, version: null, serverNowMs };
+            if (startBytes !== undefined && (res.ok || res.status === 416)) {
+                return { bytes: await readProvenFileStart(res, startBytes, signal), version: null, serverNowMs };
+            }
             if (!res.ok) {
                 if (res.status === 401) {
                     const failure = await readResponseText(res, MAX_ERROR_BODY_BYTES, signal)

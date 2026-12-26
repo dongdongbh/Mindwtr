@@ -1516,8 +1516,10 @@ assert.match(coreHost, /private fun kvFault\(\) = check\(debugFault\("fail_kv_se
 
 
     const read = hostIo.slice(hostIo.indexOf('private fun read('), hostIo.indexOf('private fun failure('));
-    assert.match(read, /if \(body\.contentLength\(\) > maxResponseBytes\) throw Refused\(tooLarge\)/);
-    assert.match(read, /while \(source\.read\(bytes, 64 \* 1024L\) != -1L\) \{\s*if \(bytes\.size > maxResponseBytes\) throw Refused\(tooLarge\)\s*\}/);
+    assert.match(read, /val fileStartBytes = if \(response\.code == 200\) FileStartRange\.byteCount\(response\.request\.header\("Range"\), maxResponseBytes\) else null/);
+    assert.match(read, /if \(fileStartBytes == null && body\.contentLength\(\) > maxResponseBytes\) throw Refused\(tooLarge\)/);
+    assert.match(read, /while \(source\.read\(bytes, 64 \* 1024L\) != -1L\) \{\s*if \(fileStartBytes != null && bytes\.size >= fileStartBytes\) break\s*if \(bytes\.size > maxResponseBytes\) throw Refused\(tooLarge\)\s*\}/);
+    assert.match(read, /val raw = bytes\.readByteArray\(minOf\(bytes\.size, fileStartBytes \?: bytes\.size\)\)/);
     assert.doesNotMatch(read, /catch|runCatching|getOrNull|getOrDefault|getOrElse|\?: ""|orEmpty/, 'HostIo.read swallows no IOException');
 
     assert.doesNotMatch(hostIo, /catch \(|getOrNull|getOrDefault/);
