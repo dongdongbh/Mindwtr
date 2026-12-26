@@ -22078,6 +22078,23 @@ final class FoundationUITests: XCTestCase {
         boardTap(app, "focus-controls-close"); app.terminate()
     }
 
+    func testTheShownTabTakesAccessibilityHitsAtEveryAccessibilityTextSize() {
+        let app = uiApp()
+        let library = seedLibrary(app, seedDocument(tasks: [seedTask("shown-tab-hit", "Shown tab task", status: "next")]))
+        for size in ["M", "L", "XL", "XXL", "XXXL"] {
+            app.launchArguments = ["--native-ui-test-library", library,
+                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibility" + size]
+            app.launch()
+            boardEnabled(app.buttons["inbox-mind-sweep-primary"], timeout: 30)
+            app.buttons["tab-focus"].tap()
+            let filters = app.buttons["focus-filters-open"]
+            XCTAssertTrue(filters.waitForExistence(timeout: 15))
+            let hit = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: filters)
+            XCTAssertEqual(XCTWaiter.wait(for: [hit], timeout: 5), .completed, "Accessibility \(size): Focus is shown, but the hidden Inbox takes the hit")
+            app.terminate()
+        }
+    }
+
     func testFocusCompactLabelsNormal() { compactFocusLabels(largest: false) }
     func testFocusCompactLabelsLargestText() { compactFocusLabels(largest: true) }
 

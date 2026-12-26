@@ -1719,6 +1719,17 @@ private struct TaskRowMutationRetryBanners: View {
     }
 }
 
+private struct WholePointHeight: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(proposal)
+        return CGSize(width: size.width, height: size.height.rounded(.up))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    }
+}
+
 private struct InboxHeader: View {
     let model: CoreModel
     let palette: AppPalette
@@ -1727,9 +1738,11 @@ private struct InboxHeader: View {
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 0) {
-                    headerTitle.padding(.horizontal, 16)
-                    headerTools
+                WholePointHeight {
+                    VStack(spacing: 0) {
+                        headerTitle.padding(.horizontal, 16)
+                        headerTools
+                    }
                 }
             } else {
                 ZStack { headerTitle; headerTools }.frame(height: 44)
