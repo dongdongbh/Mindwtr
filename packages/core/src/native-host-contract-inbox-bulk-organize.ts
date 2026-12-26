@@ -1,3 +1,4 @@
+import { matchesSavedJournal } from './saved-journal-match';
 import type { NativeHostResult } from './native-host-contract';
 import type { AppData, Project, Section, Task } from './types';
 import type { PreparedAreaAuthority, PreparedNativeSaveBoundary } from './store-types';
@@ -174,7 +175,7 @@ export const readTasksOrganizeEnvelope = (input: unknown, source: OrganizeSource
             && new Date(Date.parse(prepared.updateAt) - prepared.preparedOffsetMinutes * 60_000).toISOString().slice(0, 10) === prepared.preparedLocalDay
             && new Date(Date.parse(`${prepared.preparedLocalDay}T23:59:59.999Z`) + prepared.boundaryOffsetMinutes * 60_000).toISOString() === prepared.futureBoundary
             && same(requiredDates(request, prepared.scope), prepared.dates.map(row => row.value))
-            && expected && same(expected, prepared.effect)
+            && expected && matchesSavedJournal(expected, prepared.effect)
             && prepared.result.count === updates(request, prepared.scope.tasks.map(row => historyRowLoadProjection(row, prepared.updateAt, temporalContext(prepared))), prepared.scope.settings).length
             && [...prepared.effect.tasks, ...prepared.effect.projects, ...prepared.effect.sections].every(pair => record(pair) && exact(pair, ['before', 'after']))
             ? envelope as OrganizeEnvelope : null;
@@ -185,7 +186,7 @@ export const tasksOrganizeAuthorityMatches = (prepared: OrganizePrepared, data: 
     return Boolean(current && same(current, prepared.scope) && offersChoices(prepared.request, current)
         && statusBatchSourcesMatch(selectionRequest(prepared.request), current, prepared.updateAt, temporalContext(prepared))
         && !data.tasks.some(row => prepared.allocatedIds.includes(row.id))
-        && same(tasksOrganizeEffect({ ...prepared, scope: current }), prepared.effect));
+        && matchesSavedJournal(tasksOrganizeEffect({ ...prepared, scope: current }), prepared.effect));
 };
 
 export function createTasksOrganizeMethods(deps: {

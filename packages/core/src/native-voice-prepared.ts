@@ -15,6 +15,11 @@ import { prepareTaskUpdatesForStore } from './store-tasks';
 import { isStatusListTaskReadOnly } from './menu-views-model';
 import { rawReadTaskSnapshot } from './sqlite-raw-snapshot';
 import { sameTaskSqliteRow } from './store-projects/section-actions';
+import { buildNewProject } from './store-projects/project-actions';
+import { findSelectableProjectByTitleAndArea } from './project-utils';
+import { DEFAULT_PROJECT_COLOR } from './color-constants';
+import { requestRowId } from './native-request-receipts';
+import { acceptOlderSavedJournal } from './saved-journal-match';
 import { nativeVoiceISO, NATIVE_VOICE_UUID, readNativeVoiceSettingsRequest, nativeVoiceSettingsWitness,
     type NativeVoiceSettingsRequest, type NativeVoiceSettingsWitness } from './native-voice-settings';
 
@@ -29,6 +34,7 @@ export type NativePreparedVoiceSettings = { version: 1; kind: 'settings'; reques
 export type NativePreparedVoiceCapture = { version: 3; kind: 'capture'; request: NativeVoiceCaptureRequest; capture: NativePreparedQuickCapture | NativePreparedQuickCaptureV2; task: Task };
 export type NativePreparedVoiceResult = { version: 1; kind: 'result'; request: NativeVoiceResultRequest; initial: NativeVoiceCaptureResult;
     basis: NativeVoiceBasis; taskBefore: Task; taskAfter: Task; project: Project | null; outcome: 'applied' | 'discarded' };
+export type NativeVoiceRules = 'today' | 'v1.4.0';
 export type NativeVoicePrepared = NativePreparedVoiceSettings | NativePreparedVoiceCapture | NativePreparedVoiceResult;
 export type NativeVoiceRequest = NativeVoiceSettingsRequest | NativeVoiceCaptureRequest | NativeVoiceResultRequest;
 export const NATIVE_VOICE_JOURNAL_BYTES = 2 * 1024 * 1024;
@@ -95,28 +101,39 @@ export const nativeVoiceCaptureResult = (prepared: NativePreparedVoiceCapture): 
     titleAtSave: prepared.task.title, generated: safeGenerated(prepared.request), taskAtSave: prepared.task });
 
 export function planNativeVoiceSpeechResult(request: NativeVoiceResultRequest, initial: NativeVoiceCaptureResult, taskBefore: Task,
-    basis: NativeVoiceBasis): { taskAfter: Task; project: Project | null; outcome: 'applied' | 'discarded' } | { outcome: 'empty' | 'skipped' } {
+    basis: NativeVoiceBasis, rules: NativeVoiceRules = 'today'): { taskAfter: Task; project: Project | null; outcome: 'applied' | 'discarded' } | { outcome: 'empty' | 'skipped' } {
     if (initial.taskId !== request.capture.requestId || taskBefore.id !== initial.taskId || taskBefore.deletedAt || taskBefore.purgedAt
         || taskBefore.status === 'reference' || isStatusListTaskReadOnly(taskBefore, basis.projects)) return { outcome: 'skipped' };
-    const plan = buildTaskUpdatesFromSpeechResult(taskBefore, request.result, basis.settings,
+    const createsSpokenProject = rules === 'v1.4.0';
+    const plan = buildTaskUpdatesFromSpeechResult(taskBefore,
+        createsSpokenProject ? { ...request.result, projectTitle: undefined } : request.result, basis.settings,
         { projects: basis.projects, keepDestination: Boolean(request.capture.options.audioDestination),
             somedayIsProjectDefault: isQuickCaptureSomedayProjectDefault(request.capture.text, request.capture.options, initial.taskAtSave.status) });
+    const spokenProjectTitle = createsSpokenProject && !taskBefore.projectId && !request.capture.options.audioDestination
+        ? request.result.projectTitle?.trim() : undefined;
     if (taskBefore.title !== initial.titleAtSave) delete plan.updates.title;
-    if (!Object.keys(plan.updates).length) {
+    if (!Object.keys(plan.updates).length && !spokenProjectTitle) {
         if (!initial.generated || !safeGenerated(request.capture) || !sameTaskSqliteRow(taskBefore, initial.taskAtSave)) return { outcome: 'empty' };
         return { taskAfter: { ...taskBefore, deletedAt: request.at, updatedAt: request.at, rev: nextRevision(taskBefore.rev),
             revBy: basis.settings.deviceId }, project: null, outcome: 'discarded' };
     }
     const deviceId = basis.settings.deviceId; if (!deviceId) throw new Error('Voice result needs the saved capture device');
+    const spokenProject = spokenProjectTitle
+        ? findSelectableProjectByTitleAndArea(basis.projects, spokenProjectTitle, taskBefore.areaId) : undefined;
+    const project = spokenProjectTitle && !spokenProject
+        ? buildNewProject({ title: spokenProjectTitle, color: DEFAULT_PROJECT_COLOR, id: requestRowId(request.requestId, 'speech-project'),
+            initialProps: taskBefore.areaId ? { areaId: taskBefore.areaId } : undefined, existingProjects: basis.projects,
+            existingAreas: basis.areas ?? [], settings: basis.settings, deviceId, now: request.at }) : null;
+    if (spokenProjectTitle) plan.updates.projectId = (spokenProject ?? project)?.id;
     const normalized = prepareTaskUpdatesForStore({ task: taskBefore, updates: plan.updates,
-        allProjects: basis.projects, allSections: basis.sections, allAreas: basis.areas,
+        allProjects: project ? [...basis.projects, project] : basis.projects, allSections: basis.sections, allAreas: basis.areas,
         settings: basis.settings, nowMs: Date.parse(request.at),
         projectOrderReserver: createProjectOrderReserver(basis.tasks.map(row => ({ ...row, projectId: row.projectId ?? undefined,
             order: row.order ?? undefined, orderNum: row.orderNum ?? undefined })) as Task[]) });
     if (!normalized.ok) throw new Error('Voice result destination changed');
     const { updatedTask, nextRecurringTask } = applyTaskUpdates(taskBefore, normalized.updates, request.at);
     if (nextRecurringTask) throw new Error('Voice result cannot create a recurrence');
-    return { taskAfter: { ...updatedTask, rev: nextRevision(taskBefore.rev), revBy: deviceId }, project: null, outcome: 'applied' };
+    return { taskAfter: { ...updatedTask, rev: nextRevision(taskBefore.rev), revBy: deviceId }, project, outcome: 'applied' };
 }
 
 export function readNativeVoicePrepared(value: unknown): NativeVoicePrepared | null {
@@ -154,9 +171,15 @@ export function readNativeVoicePrepared(value: unknown): NativeVoicePrepared | n
         const replayBasis = nativeVoiceBasis({ ...basis, tasks: basis.tasks as unknown as Task[] });
         if (!replayBasis || !taskEditValuesEqual(replayBasis, basis)) return null;
         const initial = value.initial as unknown as NativeVoiceCaptureResult;
-        const plan = planNativeVoiceSpeechResult(request, initial, value.taskBefore as Task, basis);
-        if (!('taskAfter' in plan) || !taskEditValuesEqual(plan.taskAfter, value.taskAfter)
-            || !taskEditValuesEqual(plan.project, value.project) || plan.outcome !== value.outcome) return null;
+        const planMatching = (rules: NativeVoiceRules) => {
+            const plan = planNativeVoiceSpeechResult(request, initial, value.taskBefore as Task, basis, rules);
+            return 'taskAfter' in plan && taskEditValuesEqual(plan.taskAfter, value.taskAfter)
+                && taskEditValuesEqual(plan.project, value.project) && plan.outcome === value.outcome ? plan : null;
+        };
+        const currentPlan = planMatching('today');
+        const plan = currentPlan ?? planMatching('v1.4.0');
+        if (!plan) return null;
+        if (!currentPlan) acceptOlderSavedJournal();
         return { version: 1, kind: 'result', request, initial, basis, taskBefore: value.taskBefore as Task,
             taskAfter: value.taskAfter as Task, project: plan.project, outcome: plan.outcome };
     } catch { return null; }

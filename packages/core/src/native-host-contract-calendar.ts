@@ -1,6 +1,7 @@
 
 
 
+import { matchesSavedJournal } from './saved-journal-match';
 import { isTaskVisibleInArea, resolveAreaFilterSelection } from './area-filter';
 import { getDefaultTaskAreaMode } from './area-utils';
 import { filterCalendarEventsForAreas } from './external-calendar-ingestion';
@@ -650,6 +651,7 @@ const calendarStoredRow = (task: Task): Task => {
     return taskFromSqliteRow(Object.fromEntries(TASK_SQLITE_COLUMNS.map((column, index) => [column, values[index]])));
 };
 const calendarRowEqual = (left: Task, right: Task) => calendarSame(calendarStoredRow(left), calendarStoredRow(right));
+const calendarTaskEqual = (left: Task, right: Task) => calendarSame(left, right) && calendarRowEqual(left, right);
 const calendarUtf8Within = (text: string, limit: number): boolean => {
     let bytes = 0;
     for (let index = 0; index < text.length; index++) {
@@ -853,7 +855,7 @@ export const validatePreparedCalendarCreate = (input: unknown): NativeHostResult
             return fail('INVALID_INPUT', 'Prepared Calendar creation intent does not match');
         }
         const derived = calendarCreatedRows(prepared);
-        if (!derived || !calendarSame(derived.task, prepared.task) || !calendarRowEqual(derived.task, prepared.task)
+        if (!derived || !matchesSavedJournal(derived.task, prepared.task, calendarTaskEqual)
             || (creation.focusRequested && (derived.project ?? creation.selectedProject)?.isSequential === true && !creation.sequentialEmpty)
             || (creation.sequentialEmpty && !(creation.focusRequested && (derived.project ?? creation.selectedProject)?.isSequential === true))
             || !calendarSame(derived.project, prepared.project)

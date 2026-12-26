@@ -29,6 +29,7 @@ import { gtdArchiveEffects, gtdWorkflowNestedPath, gtdWorkflowWitness, timestamp
     type GtdWorkflowAreaWitness, type GtdWorkflowTargetArea, type GtdArchiveEffect } from './store-settings';
 import { ensureDeviceId } from './store-helpers';
 import type { AppData, AppSettings, Area, TaskEditorFieldId, TaskEditorSectionId } from './types';
+import { acceptOlderSavedJournal } from './saved-journal-match';
 
 export type { GtdWorkflowType, GtdWorkflowWitness } from './store-settings';
 export type GtdWorkflowEdit = Extract<GtdSettingsEdit,
@@ -389,26 +390,30 @@ const presetOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitne
         taskOpenMode: 'automatic', t: (key) => key });
     return model.taskEditor.presets.options.some((option) => same(option.edit, edit));
 };
-const fieldOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => {
+const fieldOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness, pinHeaderFields = true): boolean => {
     if (edit.type !== 'taskEditorFieldVisible' && edit.type !== 'taskEditorFieldSection') return true;
     const model = buildGtdSettingsModel({ settings: settingsByWitness(edit, witness), areas: [],
-        taskOpenMode: 'automatic', pinHeaderFields: true, t: (key) => key });
+        taskOpenMode: 'automatic', pinHeaderFields, t: (key) => key });
     const row = model.taskEditor.groups.flatMap((group) => group.fields)
         .find((field) => field.id === edit.field);
     if (edit.type === 'taskEditorFieldSection') return !!row?.sheet.sections?.options.some((option) => same(option.edit, edit));
     const header = model.taskEditor.headerFields?.find((field) => field.id === edit.field);
     return same((row ?? header)?.visibility.edit, edit);
 };
-const orderOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => {
+const orderOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness, pinHeaderFields = true): boolean => {
     if (edit.type !== 'taskEditorOrder') return true;
     const model = buildGtdSettingsModel({ settings: settingsByWitness(edit, witness), areas: [],
-        taskOpenMode: 'automatic', pinHeaderFields: true, t: (key) => key });
+        taskOpenMode: 'automatic', pinHeaderFields, t: (key) => key });
     const row = model.taskEditor.groups.flatMap((group) => group.fields)
         .find((field) => field.id === edit.field);
     const sharedEdit = { type: edit.type, value: edit.value };
     return !!row && [row.sheet.order.moveUp, row.sheet.order.moveDown]
         .some((move) => !move.disabled && same(move.edit, sharedEdit));
 };
+const layoutOfferedToJournal = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => (
+    (fieldOfferedByWitness(edit, witness) && orderOfferedByWitness(edit, witness))
+    || (fieldOfferedByWitness(edit, witness, false) && orderOfferedByWitness(edit, witness, false) && acceptOlderSavedJournal())
+);
 const resetOfferedByWitness = (edit: GtdWorkflowEdit, witness: GtdWorkflowWitness): boolean => {
     if (edit.type !== 'taskEditorReset') return true;
     const model = buildGtdSettingsModel({ settings: settingsByWitness(edit, witness), areas: [],
@@ -489,8 +494,7 @@ const readPrepared = (input: unknown): NativePreparedGtdWorkflow | null => {
         || !focusStartDatesOfferedByWitness(request.edit, request.expected)
         || !taskEditorOfferedByWitness(request.edit, request.expected)
         || !presetOfferedByWitness(request.edit, request.expected)
-        || !fieldOfferedByWitness(request.edit, request.expected)
-        || !orderOfferedByWitness(request.edit, request.expected)
+        || !layoutOfferedToJournal(request.edit, request.expected)
         || !resetOfferedByWitness(request.edit, request.expected)
         || !validArchiveEffects(request, prepared)
         || request.edit.type === 'defaultArea' && (request.edit.value === ''

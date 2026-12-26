@@ -5,6 +5,7 @@ import { resetNativeRequestReceipts } from '../../../packages/core/src/native-re
 import { taskRevisionOf } from '../../../packages/core/src/native-request-receipts';
 import { flushPendingSave, getStorageAdapter, resetForTests, useTaskStore } from '../../../packages/core/src/store';
 import type { AppData } from '../../../packages/core/src/types';
+import savedJournals from '../../../packages/core/src/saved-journals-v1.4.0-rules.fixtures.json';
 
 const AT = Date.parse('2026-11-16T12:00:00.000Z');
 const NEXT = '22222222-2222-4222-8222-222222222222';
@@ -64,6 +65,22 @@ async function fixture() {
 }
 
 describe('production native Pomodoro storage bridge', () => {
+    for (const { name, library, sessionBefore, plan } of savedJournals.pomodoro) {
+        it(`finishes at iPhone start a save that v1.4.0 left unfinished: ${name}`, async () => {
+            setSystemTime(new Date(plan.request.observedAtMs)); const env = await fixture();
+            await env.adapter.saveData(library as AppData);
+            await useTaskStore.getState().fetchData({ recoveryLoad: true, throwOnError: true });
+            if (sessionBefore) env.db.query('INSERT INTO native_pomodoro_session (id,state_json) VALUES (1,?)').run(sessionBefore);
+            const journal = JSON.stringify(plan);
+            expect(await env.poll(env.host.pomodoroTransitionValidate(journal))).toMatchObject({ ok: true, value: plan.result });
+            expect(await env.poll(env.host.pomodoroTransitionOutcome(journal))).toEqual({ ok: true, value: null });
+            expect(await env.poll(env.host.pomodoroTransitionCommit(journal, false)))
+                .toMatchObject({ ok: true, value: { result: plan.result, replayed: false, projectionReloaded: true } });
+            expect(await env.poll(env.host.pomodoroTransitionOutcome(journal))).toMatchObject({ ok: true, value: plan.result });
+            expect(useTaskStore.getState()._tasksById.get('task')?.timeSpentMinutes).toBe(plan.taskPatch.timeSpentMinutes);
+        });
+    }
+
     it('prepares a timer when synced projects differ from their normalized loaded copies', async () => {
         setSystemTime(new Date(AT)); const env = await fixture();
         await useTaskStore.getState().fetchData({ throwOnError: true }); await flushPendingSave();

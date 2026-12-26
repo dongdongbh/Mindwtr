@@ -1,6 +1,7 @@
 
 
 
+import { matchesSavedJournal } from './saved-journal-match';
 import {
     BOARD_CARD_SWIPES,
     BOARD_DUE_DATE_PRESETS,
@@ -657,7 +658,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
                 if (index !== ids.length) return null;
                 result = { changed: true, open: { taskId: after.id, projectId: after.projectId ?? null, tab: 'task' } };
             }
-            return taskEditValuesEqual(after, expected) && taskEditValuesEqual(prepared.result, result) ? prepared : null;
+            return matchesSavedJournal(expected, after) && taskEditValuesEqual(prepared.result, result) ? prepared : null;
         } catch { return null; }
     };
     const readPreparedCommand = (input: unknown): NativePreparedBoardAction | null => {
@@ -951,7 +952,7 @@ export function createBoardViewMethods(deps: BoardViewDeps) {
         const shown = buildBoard({ ...EMPTY_BOARD_FILTER_STATE, ...action.filters }, new Date(prepared.after.updatedAt), state);
         if (!shown.columns.some(column => column.tasks.some(row => row.id === source[0].id)))
             return fail('STALE_REVISION', 'Board reactivation source is no longer visible');
-        try { return samePreparedTask(boardMoveEffect(source[0], action.status, move, prepared.after.updatedAt), prepared.after)
+        try { return matchesSavedJournal(boardMoveEffect(source[0], action.status, move, prepared.after.updatedAt), prepared.after, samePreparedTask)
             ? { ok: true, value: null } : fail('STALE_REVISION', 'Board reactivation effect changed'); }
         catch { return fail('STALE_REVISION', 'Board reactivation dependencies refused'); }
     };

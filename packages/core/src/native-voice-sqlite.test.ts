@@ -11,6 +11,7 @@ import { getTranslator } from './i18n';
 import type { SqliteClient } from './sqlite-adapter';
 import type { AppData } from './types';
 import * as logger from './logger';
+import savedJournals from './saved-journals-v1.4.0-voice.fixtures.json';
 const require = createRequire(import.meta.url);
 type Database = { exec: (sql: string) => void; prepare: (sql: string) => {
     run: (...params: unknown[]) => unknown; all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown }; close: () => void };
@@ -84,6 +85,49 @@ const preparedResult = async (env: Env, capture: NativeVoiceCaptureRequest, resu
 const rows = (db: Database) => db.prepare('SELECT * FROM tasks ORDER BY id').all();
 const settings = (db: Database) => db.prepare('SELECT data FROM settings WHERE id = 1').get();
 const receipts = (db: Database) => db.prepare('SELECT * FROM native_request_receipts').all();
+
+describe('a voice save journal that v1.4.0 left on the phone', () => {
+    const journals = savedJournals.voice as unknown as { name: string; library: AppData; after: { tasks: unknown[]; projects: unknown[] };
+        capture: { request: NativeVoiceCaptureRequest }; result: { request: NativeVoiceResultRequest; taskAfter: { title: string }; project: { title: string } | null } }[];
+    const envelope = <P extends { request: unknown }>(prepared: P) => JSON.parse(JSON.stringify({ request: prepared.request, prepared }));
+
+    it.each(journals)('is finished with everything that it holds, also a new project: $name', async ({ library, capture, result, after }) => {
+        const logs = vi.spyOn(logger, 'logInfo');
+        const path = newPath(), env = await open(path, true, library);
+        const read = (db: Database) => ({ tasks: db.prepare('SELECT id, title, status, projectId, description, dueDate FROM tasks ORDER BY rowid').all(),
+            projects: db.prepare('SELECT id, title, status, color, areaId FROM projects ORDER BY rowid').all() });
+        command(await env.methods.recoverCapture(envelope(capture)));
+        command(await env.methods.commitCapture(envelope(capture)));
+        command(await env.methods.recoverResult(envelope(result)));
+        expect(env.methods.validateResult(envelope(result))).toMatchObject({ ok: true });
+        command(await env.methods.commitResult(envelope(result)));
+        expect(read(env.db)).toEqual(after);
+        expect(logs).toHaveBeenCalledWith('Save journal from an older version accepted', expect.objectContaining({
+            context: { releaseCheck: 'v1.4.1/ios-save-journal-older-version', outcome: 'accepted' } }));
+        close(env.db);
+        const reopened = await open(path);
+        expect(command(await reopened.methods.recoverResult(envelope(result)))).toMatchObject({ kind: 'saved' });
+        expect(read(reopened.db)).toEqual(after);
+    });
+
+    it.each(journals)('is not made any more by a recording with the same words: $name', async ({ library, capture, result }) => {
+        const env = await open(newPath(), true, library);
+        command(await env.methods.commitCapture(await preparedCapture(env, envelope(capture).request)));
+        const { prepared } = await preparedResult(env, envelope(capture).request, envelope(result).request.result);
+        expect(prepared.project).toBeNull();
+        command(await env.methods.commitResult(envelope(prepared)));
+        expect(env.db.prepare('SELECT id FROM projects').all()).toHaveLength(library.projects.length);
+    });
+
+    it.each(journals)('is still refused when it holds something else: $name', async ({ library, result }) => {
+        const env = await open(newPath(), true, library);
+        const otherTask = envelope(result), otherProject = envelope(result);
+        otherTask.prepared.taskAfter.description = 'Not spoken';
+        otherProject.prepared.project = { ...library.projects[0], ...result.project, title: 'Not spoken' };
+        expect(env.methods.validateResult(otherTask)).toMatchObject({ ok: false });
+        expect(env.methods.validateResult(otherProject)).toMatchObject({ ok: false });
+    });
+});
 
 describe('native voice real SQLite metadata ownership', () => {
     it('keeps a newly admitted audio destination when late speech suggests a project', async () => {

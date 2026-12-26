@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createNativeRequestReceipts, loadNativeRequestReceipts, NativeReceiptSqliteAdapter, pruneNativeRequestReceipts, resetNativeRequestReceipts } from './native-request-receipts';
-import { decodeNativePomodoroSession, drainNativePomodoroLegacyCredits, nativePomodoroReceiptPayload, prepareNativePomodoroTransition, type NativePomodoroRequest } from './native-pomodoro-session';
+import { decodeNativePomodoroSession, drainNativePomodoroLegacyCredits, nativePomodoroReceiptPayload, prepareNativePomodoroTransition, type NativePomodoroRequest,
+    type PreparedNativePomodoroTransition } from './native-pomodoro-session';
 import { applyPomodoroCredit } from './pomodoro-credit';
 import { openScratchSqlite } from './screen-parity.replay';
 import { SqliteAdapter, type SqliteClient } from './sqlite-adapter';
@@ -11,6 +12,7 @@ import { TASK_SQLITE_COLUMNS } from './task-sync-schema';
 import { flushPendingSave, getStorageAdapter, setStorageAdapter, useTaskStore } from './store';
 import { runSyncStoreSave } from './store-write-gate';
 import * as logger from './logger';
+import savedJournals from './saved-journals-v1.4.0-rules.fixtures.json';
 import type { AppData } from './types';
 
 const ID = '11111111-1111-4111-8111-111111111111';
@@ -29,10 +31,10 @@ const gate = () => {
     const waiting = new Promise<void>((resolve) => { entered = resolve; });
     return { release, waiting, hold: async () => { entered(); await held; } };
 };
-async function open() {
+async function open(library: AppData = original) {
     mkdirSync(root, { recursive: true }); const directory = mkdtempSync(join(root, 'pomodoro-receipt-'));
     const sql = openScratchSqlite(join(directory, 'library.sqlite')); resources.push({ close: sql.close, directory });
-    await new SqliteAdapter(sql.client).saveData(structuredClone(original));
+    await new SqliteAdapter(sql.client).saveData(structuredClone(library));
     resetNativeRequestReceipts(); await loadNativeRequestReceipts(sql.client, { durableCommands: ['pomodoroTransition', 'backupDocument'] });
     const events: string[] = [];
     const hooks: { run?: (statement: string) => Promise<void>; all?: (statement: string) => Promise<void>; afterRun?: (statement: string) => Promise<void> } = {};
@@ -77,6 +79,41 @@ async function openLegacy() {
 afterEach(() => {
     vi.restoreAllMocks(); resetNativeRequestReceipts(); setStorageAdapter(oldAdapter); useTaskStore.setState(oldStore, true);
     for (const item of resources.splice(0).reverse()) { item.close(); rmSync(item.directory, { recursive: true, force: true }); }
+});
+
+describe('a Pomodoro save journal that v1.4.0 left on the phone', () => {
+    const journals = savedJournals.pomodoro as unknown as { name: string; library: AppData; sessionBefore: string | null;
+        plan: PreparedNativePomodoroTransition; after: { task: Record<string, unknown>; session: string } }[];
+    const openAfterUpdate = async ({ library, sessionBefore }: typeof journals[number]) => {
+        const env = await open(library);
+        await env.sql.client.run('DELETE FROM native_pomodoro_session');
+        if (sessionBefore) await env.sql.client.run('INSERT INTO native_pomodoro_session (id,state_json) VALUES (1,?)', [sessionBefore]);
+        return env;
+    };
+
+    it.each(journals)('credits the time once, although the task row has a new field now: $name', async (journal) => {
+        const env = await openAfterUpdate(journal);
+        const info = vi.spyOn(logger, 'logInfo');
+        expect(journal.plan.target!.row!.length).toBeLessThan(TASK_SQLITE_COLUMNS.length);
+        await env.sql.client.run('UPDATE tasks SET waitingSince=? WHERE id=?', [AT, 'task']);
+        expect(await env.adapter.savePomodoroTransitionWithReceipt(structuredClone(journal.plan)))
+            .toEqual({ result: journal.plan.result, replayed: false, projectionReloaded: true });
+        const saved = await env.state();
+        expect((saved.tasks as Record<string, unknown>[]).find((task) => task.id === 'task')).toEqual({ ...journal.after.task, waitingSince: AT });
+        expect((saved.sessions[0] as { state_json: string }).state_json).toBe(journal.after.session);
+        expect(info).toHaveBeenCalledWith('Save journal from an older version accepted', expect.objectContaining({
+            context: { releaseCheck: 'v1.4.1/ios-save-journal-older-version', outcome: 'accepted' } }));
+        expect(await env.adapter.savePomodoroTransitionWithReceipt(structuredClone(journal.plan))).toMatchObject({ replayed: true });
+        expect(await env.state()).toEqual(saved);
+    });
+
+    it.each(journals)('is still refused when the task changed: $name', async (journal) => {
+        const env = await openAfterUpdate(journal);
+        await env.sql.client.run('UPDATE tasks SET startReminderLeadMinutes=? WHERE id=?', [30, 'task']);
+        const before = await env.state();
+        await expect(env.adapter.savePomodoroTransitionWithReceipt(structuredClone(journal.plan))).rejects.toMatchObject({ code: 'staleBaseline' });
+        expect(await env.state()).toEqual(before);
+    });
 });
 
 const watchRequest = (action: 'start' | 'pause' | 'reset' = 'start'): Extract<NativePomodoroRequest, { action: 'watch' }> => ({
