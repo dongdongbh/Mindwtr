@@ -13960,7 +13960,14 @@ private final class Engine: @unchecked Sendable {
         pending = nil
         _ = try? invoke("attachmentDraftAcknowledged", arguments: [captured.version == 7 ? "availability-discard" : "discard-mixed", captured.version == 7 ? "settled" : "confirmed"])
         if let record = turn.mixedBinding?.record { logMovedDraft(record, outcome: "discarded") }
+        releaseProviderCopy(discardedSession: captured.session)
         return terminal
+    }
+    private func releaseProviderCopy(discardedSession: String) {
+        guard let copy = providerCopy, let receipt = copy.receipt, Self.ownedEqual(copy.session, discardedSession) else { return }
+        _ = try? copy.jobs.retireProviderSource(receipt, requireOwner: { try requireProviderOwner(copy) })
+        providerCopy = nil
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["discarded-file-copy", "confirmed"])
     }
 
     private func finishOwnedDiscardTerminal(_ command: PendingCommand, turn: OwnedDiscardTurn,

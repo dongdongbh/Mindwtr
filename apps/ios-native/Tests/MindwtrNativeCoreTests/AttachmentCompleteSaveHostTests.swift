@@ -350,6 +350,26 @@ class AttachmentCompleteSaveHostTests: XCTestCase {
             await cold.close()
         }
     }
+    func testDiscardAfterARefusedFileFreesSyncAndTheNextFileWithoutARestart() async throws {
+        let host = try await seed(historyVersion: 4)
+        await boundary(.afterReservation, host: host); await refused({ _ = try await self.add(host) })
+        await host.configureAttachmentDraftHost(AttachmentDraftHostHooks())
+        let stuck = try latest(), discardID = UUID().uuidString.lowercased()
+        _ = try await host.discardAttachmentDraftV3(requestJSON: json(["version": 1, "requestId": discardID,
+            "sessionID": stuck.sessionID, "generation": stuck.generation]))
+        _ = try await host.finishAttachmentDraftDiscardV3(expectedSession: stuck.sessionID, requestId: discardID); try released()
+        if self is AttachmentCompleteSaveHostTestsOnProductionLayout {
+            _ = try await host.foregroundSync(command: "syncStored", requestJSON: "{}")
+            XCTAssertTrue(movedLog().contains("v1.4.1/ios-discard-frees-sync"))
+        }
+        let next = EditorDraftSnapshot(sessionID: UUID().uuidString.lowercased(), taskID: taskID, generation: 1, payloadJSON: stuck.payloadJSON)
+        try await host.checkpointEditorDraft(next)
+        _ = try await host.beginAttachmentDraftV4(expectedSession: next.sessionID, expectedGeneration: 1)
+        _ = try await add(host)
+        XCTAssertEqual(try record().operations.count, 1)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: cache.path).filter { UUID(uuidString: $0) != nil }, [])
+        await host.close()
+    }
     func testMovedDraftSavesItsFileAndTheReplacedFileIsCleaned() async throws {
         for (version, moves) in [(3, 1), (4, 1), (3, 2), (4, 2)] {
             let fixture = try isolate(); defer { root = fixture }
