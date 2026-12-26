@@ -285,3 +285,17 @@ test("the bundle step tries again after a failed download and still fails after 
   expect(runTauriBuild(1)).toEqual({ status: 0, calls: [command, command] });
   expect(runTauriBuild(9)).toEqual({ status: 1, calls: [command, command, command] });
 });
+
+test("a change to the Linux builder on main runs the real build, which publishes nothing", () => {
+  const workflow = parse(workflowText);
+  expect(workflow.on.push).toEqual({ branches: ["main"], paths: [".github/workflows/release-linux.yml"] });
+  const publishing = steps.filter((step) => /publish/i.test(`${step.name} ${step.run ?? ""}`));
+  expect(publishing.map((step) => step.name)).toEqual(["Publish Snap (stable)"]);
+  expect(publishing[0].if).toStartWith("startsWith(github.ref, 'refs/tags/') &&");
+});
+
+test("release downloads try again after a server error", () => {
+  const downloads = workflowText.split("\n").filter((line) => /^\s*curl .* -o /.test(line));
+  expect(downloads).toHaveLength(2);
+  for (const line of downloads) expect(line).toContain("--retry 5 --retry-all-errors");
+});

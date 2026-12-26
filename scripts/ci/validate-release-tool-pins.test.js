@@ -135,7 +135,7 @@ test("Linux AppImage repair pins and verifies appimagetool and its runtime", () 
   );
   expect(workflow).toContain("sha256sum --check --strict runtime.sha256");
 
-  const downloadIndex = workflow.indexOf('curl -fsSL "$TOOL_URL"');
+  const downloadIndex = workflow.indexOf('curl -fsSL --retry 5 --retry-all-errors "$TOOL_URL"');
   const checksumIndex = workflow.indexOf("sha256sum --check --strict");
   const chmodIndex = workflow.indexOf('chmod +x "$TOOL_PATH"');
   const executionIndex = workflow.indexOf("./appimagetool.AppImage --appimage-extract");

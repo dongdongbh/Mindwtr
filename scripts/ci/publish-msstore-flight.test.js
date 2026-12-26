@@ -54,6 +54,42 @@ test('Dev Center flight requests include the tenant header required by the curre
   expect(requests[1].options.headers).toEqual({ 'x-ms-blob-type': 'BlockBlob', 'Content-Type': 'application/octet-stream' });
 });
 
+test('a Store read tries again after a server error, and a Store write never does', async () => {
+  const respond = statuses => {
+    const calls = [];
+    const request = createStoreRequest({
+      token: 'fixture-token',
+      tenantId: 'fixture-tenant',
+      log: () => {},
+      sleep: async () => {},
+      fetchImpl: async (url, options) => {
+        calls.push(options.method);
+        const status = statuses[Math.min(calls.length, statuses.length) - 1];
+        return new Response(status === 200 ? JSON.stringify({ flightId }) : '', { status });
+      },
+    });
+    return { calls, request };
+  };
+
+  const recovers = respond([500, 503, 200]);
+  await expect(recovers.request('GET', root)).resolves.toEqual({ flightId });
+  expect(recovers.calls).toHaveLength(3);
+
+  const down = respond([500]);
+  await expect(down.request('GET', root)).rejects.toThrow('HTTP 500');
+  expect(down.calls).toHaveLength(4);
+
+  const refused = respond([403]);
+  await expect(refused.request('GET', root)).rejects.toThrow('HTTP 403');
+  expect(refused.calls).toHaveLength(1);
+
+  for (const method of ['POST', 'PUT', 'UPLOAD']) {
+    const write = respond([500, 200]);
+    await expect(write.request(method, 'https://example.blob.core.windows.net/x', archive)).rejects.toThrow('HTTP 500');
+    expect(write.calls).toHaveLength(1);
+  }
+});
+
 test('Store versions order previous stable, RCs, stable, and next patch while reserving revision zero', () => {
   const versions = ['1.2.8.0', ...['v1.3.0-rc.1', tag, 'v1.3.0-rc.98', 'v1.3.0', 'v1.3.1-rc.1', 'v1.3.1', 'v1.4.0-rc.1'].map(msstoreVersion)];
   for (let i = 1; i < versions.length; i++) expect(compareVersions(versions[i], versions[i - 1])).toBe(1);

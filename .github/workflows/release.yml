@@ -742,7 +742,7 @@ jobs:
             sleep 15
           done
 
-          curl -fL -o mindwtr.exe "$URL_EXE"
+          curl -fL --retry 5 --retry-all-errors -o mindwtr.exe "$URL_EXE"
 
           SHA_EXE=$(sha256sum mindwtr.exe | awk '{print $1}')
 

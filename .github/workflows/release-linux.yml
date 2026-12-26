@@ -1,6 +1,9 @@
 name: Release Linux
 
 on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-linux.yml]
   workflow_call:
     inputs:
       tag:
@@ -199,7 +202,7 @@ jobs:
           TOOL_PATH="$TOOL_WORKDIR/appimagetool.AppImage"
           RUNTIME_PATH="$TOOL_WORKDIR/runtime"
           METAINFO_SOURCE="$GITHUB_WORKSPACE/apps/desktop/src-tauri/linux/Mindwtr.metainfo.xml"
-          curl -fsSL "$TOOL_URL" -o "$TOOL_PATH"
+          curl -fsSL --retry 5 --retry-all-errors "$TOOL_URL" -o "$TOOL_PATH"
           printf '%s  appimagetool.AppImage\n' "$APPIMAGETOOL_SHA256" \
             > "$TOOL_WORKDIR/appimagetool.sha256"
           (
@@ -207,7 +210,7 @@ jobs:
             sha256sum --check --strict appimagetool.sha256
           )
           echo "Downloading AppImage type2 runtime ${APPIMAGE_RUNTIME_VERSION} from release commit ${APPIMAGE_RUNTIME_COMMIT}"
-          curl -fsSL "$RUNTIME_URL" -o "$RUNTIME_PATH"
+          curl -fsSL --retry 5 --retry-all-errors "$RUNTIME_URL" -o "$RUNTIME_PATH"
           printf '%s  runtime\n' "$APPIMAGE_RUNTIME_SHA256" \
             > "$TOOL_WORKDIR/runtime.sha256"
           (
