@@ -24,6 +24,9 @@ test.beforeAll(async () => {
         } else if (req.url?.startsWith('/v1/')) {
             res.writeHead(401, { 'Content-Type': 'application/json' });
             res.end('{"error":"missing bearer token"}');
+        } else if (req.url === '/server-status.json') {
+            res.setHeader('Content-Type', 'application/json');
+            res.end('{"status":"ok"}');
         } else if (denied || (basicAuthRequired && req.headers.authorization !== `Basic ${Buffer.from('demo:demo').toString('base64')}`)) {
             res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Mindwtr"' });
             res.end('Authentication required');
@@ -109,6 +112,22 @@ test('online-only replaces an installed worker without reloading or deleting loc
     expect(await page.evaluate(async () => (await fetch('/v1/data')).status)).toBe(401);
     await context.setOffline(true);
     await expect(page.reload()).rejects.toThrow();
+    await context.setOffline(false);
+});
+
+test('opening a file that is not a page keeps the offline app page', async ({ page, context }) => {
+    await page.goto(origin);
+    await page.evaluate(async () => {
+        await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
+        await navigator.serviceWorker.ready;
+    });
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    const opened = await page.goto(`${origin}/server-status.json`);
+    expect(opened?.fromServiceWorker()).toBe(true);
+    await expect(page.locator('body')).toContainText('"status":"ok"');
+    await context.setOffline(true);
+    await page.goto(origin);
+    await expect(page).toHaveTitle('Mindwtr worker test');
     await context.setOffline(false);
 });
 

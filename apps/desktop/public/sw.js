@@ -19,10 +19,12 @@ self.addEventListener('activate', (event) => {
 });
 
 
+function isHtml(res) {
+  return (res.headers.get('content-type') || '').includes('text/html');
+}
+
 function isCacheableAssetResponse(res) {
-  if (!res || !res.ok) return false;
-  const contentType = res.headers.get('content-type') || '';
-  return !contentType.includes('text/html');
+  return res.ok && !isHtml(res);
 }
 
 self.addEventListener('fetch', (event) => {
@@ -37,7 +39,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && isHtml(res)) {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)).catch(() => undefined);
           }
