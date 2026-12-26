@@ -293,6 +293,37 @@ class AttachmentAvailabilityHostTests: XCTestCase {
             XCTAssertEqual(try record().operations[0].phase, .checkpointed); XCTAssertEqual(try Data(contentsOf: target), bytes); await live.close()
         }
     }
+    func testDownloadThatWasRefusedBeforeAnyWriteIsDroppedAndTheTypedTextIsSaved() async throws {
+        let parent = try XCTUnwrap(root); defer { root = parent }
+        for moves in [false, true] {
+            root = parent.appendingPathComponent(String(moves), isDirectory: true); try installInApplicationFolder()
+            _ = try await seed(phase: .intent); let typed = try latest(), live = host(); _ = try await live.start()
+            await boundary(.afterReservation, host: live)
+            await refused { _ = try await live.recoverAttachmentDraftV3(expectedSession: typed.sessionID) }
+            await live.configureAttachmentDraftHost(AttachmentDraftHostHooks())
+            await refused { _ = try await live.recoverAttachmentDraftV3(expectedSession: typed.sessionID) }
+            XCTAssertEqual(try record().operations.map(\.reason), [.interruptedReservation], "A started file keeps its record \(moves)")
+            await live.close()
+            let marker = operationID.replacingOccurrences(of: "-", with: "")
+            for name in try FileManager.default.contentsOfDirectory(atPath: managed.path) where name.contains(marker) {
+                try FileManager.default.removeItem(at: managed.appendingPathComponent(name))
+            }
+            if moves { try moveApplicationFolder() }
+            let cold = host(); _ = try await cold.start()
+            _ = try await cold.recoverAttachmentDraftV3(expectedSession: typed.sessionID)
+            XCTAssertTrue(movedLog().contains("v1.4.1/ios-draft-refused-file-dropped"), "\(moves)")
+            XCTAssertEqual(try latest(), typed, "\(moves)")
+            XCTAssertTrue(try record().operations.isEmpty, "\(moves)"); XCTAssertEqual(try record().session.checkpoint, typed, "\(moves)")
+            _ = try await cold.checkAttachmentDraftResumeV3(expectedSession: typed.sessionID, expectedGeneration: typed.generation)
+            _ = try await save(cold)
+            XCTAssertNil(try store.readAvailability(), "\(moves)"); XCTAssertNil(try editor.read(), "\(moves)")
+            let saved = try rows()
+            for kept in ["Dirty title", "Dirty notes / 文", "attachments/fixture.txt"] {
+                XCTAssertTrue(saved.replacingOccurrences(of: "\\", with: "").contains(kept), "\(kept) \(moves)")
+            }
+            await cold.close()
+        }
+    }
     func testBorrowedNoneAndSameBaselineDiscardNeverClaimPhysicalBytes() async throws {
         let parent = try XCTUnwrap(root)
         for (kind, sameURI) in [("borrowed", false), ("none", false), ("borrowed", true), ("owned", true)] {
