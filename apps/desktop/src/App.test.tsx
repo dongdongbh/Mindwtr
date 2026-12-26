@@ -353,6 +353,8 @@ describe('App', () => {
             expect(getByRole('button', { name: 'Merge' })).toHaveAccessibleDescription(
                 'Both sides are combined. If an item changed on both sides, the newer change is kept.',
             );
+            expect(getByRole('button', { name: 'Merge' })).toHaveClass('bg-primary');
+            expect(getByRole('button', { name: 'Keep local' })).not.toHaveClass('bg-primary');
 
             ask(3, 2);
             expect(getByRole('button', { name: 'Use external' })).toHaveAccessibleDescription(

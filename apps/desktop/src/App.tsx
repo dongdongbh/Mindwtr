@@ -1975,21 +1975,21 @@ function App() {
                                 </button>
                                 <button
                                     type="button"
-                                    onClick={() => resolveExternalSync('merge')}
-                                    aria-describedby="external-sync-merge-effect"
-                                    disabled={resolvingExternalSync}
-                                    className="px-3 py-1.5 rounded-md text-sm bg-secondary text-secondary-foreground hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    {translateOrFallback('settings.mergeChanges', 'Merge')}
-                                </button>
-                                <button
-                                    type="button"
                                     onClick={() => resolveExternalSync('keep-local')}
                                     aria-describedby="external-sync-keep-local-effect"
                                     disabled={resolvingExternalSync}
-                                    className="px-3 py-1.5 rounded-md text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="px-3 py-1.5 rounded-md text-sm bg-secondary text-secondary-foreground hover:bg-secondary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {translateOrFallback('settings.keepLocal', 'Keep local')}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => resolveExternalSync('merge')}
+                                    aria-describedby="external-sync-merge-effect"
+                                    disabled={resolvingExternalSync}
+                                    className="px-3 py-1.5 rounded-md text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    {translateOrFallback('settings.mergeChanges', 'Merge')}
                                 </button>
                             </DialogFooter>
                         </Dialog>
