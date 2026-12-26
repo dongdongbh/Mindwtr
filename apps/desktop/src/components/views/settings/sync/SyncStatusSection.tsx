@@ -39,6 +39,7 @@ type SyncStatusSectionProps = Pick<
     | 'snapshots'
     | 'isLoadingSnapshots'
     | 'isRestoringSnapshot'
+    | 'describeSnapshotRestore'
     | 'onRestoreSnapshot'
 >;
 
@@ -53,6 +54,7 @@ export function SyncStatusSection({
     lastSyncHistory,
     lastSyncStats,
     lastSyncStatus,
+    describeSnapshotRestore,
     onRestoreSnapshot,
     onSyncNow,
     onUpdateSyncPreferences,
@@ -157,9 +159,10 @@ export function SyncStatusSection({
     const [snapshotsOpen, setSnapshotsOpen] = useState(false);
     const { requestConfirmation, confirmModal } = useConfirmDialog();
     const handleRestoreSnapshot = async (snapshot: string) => {
+        const syncEffect = await describeSnapshotRestore(snapshot);
         const confirmed = await requestConfirmation({
             title: t.recoverySnapshotsConfirmTitle,
-            description: t.recoverySnapshotsConfirm.replace('{snapshot}', snapshot),
+            description: `${t.recoverySnapshotsConfirm.replace('{snapshot}', snapshot)}${syncEffect}`,
             confirmLabel: t.recoverySnapshotsRestore,
             destructive: true,
             cancelLabel: t.recoverySnapshotsConfirmCancel,

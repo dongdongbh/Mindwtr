@@ -5018,8 +5018,8 @@ export { createAppSearchIndexing } from ${JSON.stringify(resolve(app, '../../pac
 export { MOBILE_APP_SEARCH_STORAGE_KEY, MOBILE_APP_SEARCH_WIPE_OWED_STORAGE_KEY } from ${JSON.stringify(resolve(app, '../../packages/core/src/general-settings-model.ts'))};
 // These service stand-ins test bridge dispatch/admission, not import or receipt policy.
 // Actual shared policy and SQLite receipts have their own core and Swift/JSC suites.
-export function inspectNativeBackupDocument(text, metadata, t, format = 'json') {
-  globalThis.backupInputs.push(JSON.stringify(['inspect', text, metadata, format]));
+export function inspectNativeBackupDocument(text, metadata, t, format = 'json', syncOn = false) {
+  globalThis.backupInputs.push(JSON.stringify(['inspect', text, metadata, format, ...(syncOn ? ['sync on'] : [])]));
   return { valid: true, title: t('settings.mergeBackup'),
     summary: t('settings.backupMobile.backupPreviewCounts', { taskCount: 2, projectCount: 1 }),
     confirmLabel: t('settings.mergeBackupAction'), cancelLabel: t('common.cancel'),
@@ -5055,8 +5055,8 @@ export function buildNativeBackupNoUndoConfirmation(t) {
   return { title: t('settings.backupMobile.undoUnavailableTitle'), message: t('settings.backupMobile.undoUnavailableConfirm'),
     confirmLabel: t('settings.backupMobile.undoUnavailableContinue'), cancelLabel: t('common.cancel') };
 }
-export function buildNativeBackupSnapshotRestoreConfirmation(snapshotName, t) {
-  globalThis.backupInputs.push(JSON.stringify(['restoreModel', snapshotName]));
+export function buildNativeBackupSnapshotRestoreConfirmation(snapshotName, t, undo, sync) {
+  globalThis.backupInputs.push(JSON.stringify(['restoreModel', snapshotName, ...(sync ? [sync.snapshotText] : [])]));
   return { title: t('settings.undoImportConfirmTitle'), message: t('settings.undoImportConfirm', { snapshotName }),
     confirmLabel: t('markdown.referenceRestore'), cancelLabel: t('common.cancel') };
 }
@@ -9358,6 +9358,17 @@ assert.equal((await poll(ready, ready.MindwtrHost.boot())).ok, true);
         { title: '合并备份', message: '2 added / 1 updated', undoLabel: 'settings.undoImport', doneLabel: 'common.done' });
     assert.equal((await poll(backup, backup.MindwtrHost.backupSnapshotRestoreModel(snapshotName))).value.message,
         `Restore ${snapshotName}; later edits are rolled back`);
+    assert.equal(backup.backupInputs.at(-1), JSON.stringify(['restoreModel', snapshotName]), 'sync off: the question gets no snapshot text');
+    for (const [stored, syncOn] of [['off', false], ['webdav', true], ['cloudkit', true]]) {
+        backup.kv['@mindwtr_sync_backend'] = stored;
+        await poll(backup, backup.MindwtrHost.backupDocumentInspect(input.text, metadataJSON, 'json-restore'));
+        assert.equal(backup.backupInputs.at(-1), JSON.stringify(['inspect', input.text, metadata, 'json-restore', ...(syncOn ? ['sync on'] : [])]),
+            `sync ${stored}: the replacement preview knows if sync is on`);
+        await poll(backup, backup.MindwtrHost.backupSnapshotRestoreModel(snapshotName, 'undo', 'snapshot text'));
+        assert.equal(backup.backupInputs.at(-1), JSON.stringify(['restoreModel', snapshotName, ...(syncOn ? ['snapshot text'] : [])]),
+            `sync ${stored}: the snapshot question gets the snapshot text only while sync is on`);
+    }
+    delete backup.kv['@mindwtr_sync_backend'];
     assert.deepEqual(await poll(backup, backup.MindwtrHost.backupExportPrepared('json')), { ok: true, value: {} },
         'completed export callback settles through submit\'s Promise slot');
     assert.match(backup.logText, /v1\.3\.5\/ios-backup-export/, 'completed export records its fixed marker');

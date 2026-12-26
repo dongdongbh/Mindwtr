@@ -2615,6 +2615,8 @@ export const itOverrides: Record<string, string> = {
     "settings.recoverySnapshotsRestoreNamed": "Ripristina snapshot {{snapshotName}}",
         'settings.recoverySnapshotsConfirm': 'Ripristinare {snapshot}? Sostituisce tutti i dati locali.',
         'settings.recoverySnapshotsConfirmTitle': 'Ripristinare lo snapshot?',
+        'settings.restoreSyncOtherDevices': 'La sincronizzazione è attiva, quindi anche gli altri tuoi dispositivi riceveranno i dati ripristinati alla prossima sincronizzazione.',
+        'settings.restoreSyncDeletes': 'Verranno eliminati {{taskCount}} attività e {{projectCount}} progetti su tutti i dispositivi, perché non sono nei dati ripristinati.',
     "settings.undoImport": "Annulla",
     "settings.undoImportConfirmTitle": "Annullare questa modifica?",
     "settings.undoImportConfirm": "Ripristinare lo snapshot precedente a questa modifica ({{snapshotName}})? Perderai anche tutto ciò che hai modificato da allora.",

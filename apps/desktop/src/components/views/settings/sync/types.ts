@@ -393,6 +393,7 @@ export type SyncStatusProps = {
     snapshots: string[];
     isLoadingSnapshots: boolean;
     isRestoringSnapshot: boolean;
+    describeSnapshotRestore: (snapshotFileName: string) => Promise<string>;
     onRestoreSnapshot: (snapshotFileName: string) => Promise<boolean | void> | boolean | void;
 };
 

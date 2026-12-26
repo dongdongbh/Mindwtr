@@ -1995,6 +1995,8 @@ export const csOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Obnovit',
         'settings.recoverySnapshotsConfirm': 'Obnovit {snapshot}? Nahradí to všechna lokální data.',
         'settings.recoverySnapshotsConfirmTitle': 'Obnovit snímek?',
+        'settings.restoreSyncOtherDevices': 'Synchronizace je zapnutá, takže při příští synchronizaci dostanou obnovená data i vaše ostatní zařízení.',
+        'settings.restoreSyncDeletes': 'Na všech zařízeních se smažou položky, které v obnovených datech nejsou: úkoly {{taskCount}}, projekty {{projectCount}}.',
         'settings.recoverySnapshotsConfirmCancel': 'Zrušit',
         'settings.developer': 'Vývojář',
         'settings.website': 'Web vývojáře',

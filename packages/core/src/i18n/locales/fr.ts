@@ -2054,6 +2054,8 @@ export const frOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Restaurer',
         'settings.recoverySnapshotsConfirm': 'Restaurer {snapshot} ? Cela remplace toutes les données locales.',
         'settings.recoverySnapshotsConfirmTitle': 'Restaurer le snapshot ?',
+        'settings.restoreSyncOtherDevices': 'La synchronisation est activée : vos autres appareils recevront aussi les données restaurées à la prochaine synchronisation.',
+        'settings.restoreSyncDeletes': 'Cela supprime {{taskCount}} tâche(s) et {{projectCount}} projet(s) sur tous les appareils, car les données restaurées ne les contiennent pas.',
         'settings.recoverySnapshotsConfirmCancel': 'Annuler',
         'settings.developer': 'Développeur',
         'settings.website': 'Site web du développeur',

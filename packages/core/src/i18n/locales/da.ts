@@ -2548,6 +2548,8 @@ export const daOverrides: Record<string, string> = {
     'settings.recoverySnapshotsRestoreNamed': 'Gendan snapshot {{snapshotName}}',
     'settings.recoverySnapshotsConfirm': 'Vil du gendanne {snapshot}? Det erstatter alle lokale data.',
     'settings.recoverySnapshotsConfirmTitle': 'Vil du gendanne øjebliksbillede?',
+    'settings.restoreSyncOtherDevices': 'Synkronisering er slået til, så dine andre enheder får også de gendannede data ved næste synkronisering.',
+    'settings.restoreSyncDeletes': 'Dette sletter {{taskCount}} opgave(r) og {{projectCount}} projekt(er) på alle enheder, fordi de ikke findes i de gendannede data.',
     'settings.undoImport': 'Fortryd',
     'settings.undoImportConfirmTitle': 'Vil du fortryde denne ændring?',
     'settings.undoImportConfirm':

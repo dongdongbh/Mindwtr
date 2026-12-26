@@ -1666,6 +1666,8 @@ export const arOverrides: Record<string, string> = {
         'settings.recoverySnapshotsEmpty': 'لا توجد لقطات حتى الآن.',
         'settings.recoverySnapshotsRestore': 'استعادة',
         'settings.recoverySnapshotsConfirmTitle': 'هل تريد استعادة اللقطة؟',
+        'settings.restoreSyncOtherDevices': 'المزامنة مفعّلة، لذلك ستحصل أجهزتك الأخرى أيضًا على البيانات المستعادة عند المزامنة التالية.',
+        'settings.restoreSyncDeletes': 'سيؤدي هذا إلى حذف {{taskCount}} مهمة و{{projectCount}} مشروع من جميع الأجهزة، لأنها غير موجودة في البيانات المستعادة.',
         'settings.recoverySnapshotsConfirmCancel': 'إلغاء',
         'settings.developer': 'المطور',
         'settings.github': 'جيثب',

@@ -2473,6 +2473,8 @@ export const faOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestoreNamed': 'بازگردانی تصویر لحظه‌ای {{snapshotName}}',
         'settings.recoverySnapshotsConfirm': '{snapshot} بازگردانی شود؟ همهٔ داده‌های محلی جایگزین می‌شوند.',
         'settings.recoverySnapshotsConfirmTitle': 'عکس فوری بازگردانی شود؟',
+        'settings.restoreSyncOtherDevices': 'همگام‌سازی روشن است، پس دستگاه‌های دیگرتان هم در همگام‌سازی بعدی داده‌های بازگردانی‌شده را می‌گیرند.',
+        'settings.restoreSyncDeletes': 'این کار {{taskCount}} کار و {{projectCount}} پروژه را از همهٔ دستگاه‌ها حذف می‌کند، چون در داده‌های بازگردانی‌شده نیستند.',
         'settings.undoImport': 'واگرد',
         'settings.undoImportConfirmTitle': 'این تغییر واگرد شود؟',
         'settings.undoImportConfirm': 'عکس فوری پیش از این تغییر ({{snapshotName}}) بازگردانی شود؟ هر تغییری که پس از آن داده‌اید نیز از دست می‌رود.',

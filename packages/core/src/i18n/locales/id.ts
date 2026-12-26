@@ -2464,6 +2464,8 @@ export const idOverrides: Record<string, string> = {
     'settings.recoverySnapshotsRestoreNamed': 'Pulihkan snapshot {{snapshotName}}',
     'settings.recoverySnapshotsConfirm': 'Pulihkan {snapshot}? Ini mengganti semua data lokal.',
     'settings.recoverySnapshotsConfirmTitle': 'Pulihkan snapshot?',
+    'settings.restoreSyncOtherDevices': 'Sinkronisasi aktif, jadi perangkat Anda yang lain juga menerima data yang dipulihkan pada sinkronisasi berikutnya.',
+    'settings.restoreSyncDeletes': 'Tindakan ini menghapus {{taskCount}} tugas dan {{projectCount}} proyek di semua perangkat, karena tidak ada dalam data yang dipulihkan.',
     'settings.undoImport': 'Urungkan',
     'settings.undoImportConfirmTitle': 'Urungkan perubahan ini?',
     'settings.undoImportConfirm': 'Pulihkan snapshot dari sebelum perubahan ini ({{snapshotName}})? Anda juga akan kehilangan semua perubahan setelahnya.',

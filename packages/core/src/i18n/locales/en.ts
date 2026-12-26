@@ -2503,6 +2503,8 @@ const labels = {
         'settings.recoverySnapshotsRestoreNamed': 'Restore snapshot {{snapshotName}}',
         'settings.recoverySnapshotsConfirm': 'Restore {snapshot}? This replaces all local data.',
         'settings.recoverySnapshotsConfirmTitle': 'Restore snapshot?',
+        'settings.restoreSyncOtherDevices': 'Sync is on, so your other devices also get the restored data at the next sync.',
+        'settings.restoreSyncDeletes': 'This deletes {{taskCount}} task(s) and {{projectCount}} project(s) on all devices, because the restored data does not have them.',
         'settings.undoImport': 'Undo',
         'settings.undoImportConfirmTitle': 'Undo this change?',
         'settings.undoImportConfirm': 'Restore the snapshot from before this change ({{snapshotName}})? You also lose everything you changed since then.',

@@ -147,6 +147,32 @@ describe('the data channel through the shipped bundle (D1c)', () => {
         expect((await f.poll(f.state.MindwtrHost.backupDocumentCommit(reference, changed, name))).error).toBe('INVALID_INPUT: Backup operation files do not match');
     });
 
+    it('while sync is on, the snapshot question counts from the snapshot file what the restore deletes on all devices', async () => {
+        const f = fixture();
+        expect((await f.poll(f.state.MindwtrHost.boot('', '', 'journaled'))).ok).toBe(true);
+        const opened = await f.poll(f.state.MindwtrHost.captureOpen());
+        const saved = await f.poll(f.state.MindwtrHost.captureSubmit(JSON.stringify({
+            text: 'Newer than the snapshot', options: opened.value.options, captureId: '22222222-2222-4222-8222-222222222222', openAfterSave: false,
+        })));
+        expect(saved.ok).toBe(true);
+        const name = 'data.2026-10-04T12-00-00.000.snapshot.json';
+        const ask = async (handle: Partial<Handle>) => {
+            const id = f.open(handle);
+            const answer = await f.poll(f.state.MindwtrHost.backupSnapshotRestoreModel(name, 'restore', id));
+            expect(answer.ok).toBe(true);
+            return { message: answer.value.message as string, stillOpen: f.handles.has(id) };
+        };
+        const snapshot = Buffer.from(JSON.stringify({ tasks: [], projects: [], sections: [], areas: [], people: [], settings: {} }));
+        const otherDevices = 'Sync is on, so your other devices also get the restored data at the next sync.';
+
+        expect((await ask({ read: snapshot })).message).not.toContain('Sync is on');
+        f.state.__mindwtrNative.kvGet = (key: string) => JSON.stringify([key === '@mindwtr_sync_backend' ? 'webdav' : null]);
+        const counted = await ask({ read: snapshot });
+        expect(counted.message).toEndWith(`${otherDevices} This deletes 1 task(s) and 0 project(s) on all devices, because the restored data does not have them.`);
+        expect(counted.stillOpen).toBe(false);
+        expect((await ask({ read: snapshot, failRead: 'DATA_IO' })).message).toEndWith(otherDevices);
+    });
+
     it('an export checks the library inside its window: too large is refused before anything is written, an edit meanwhile is not exported', async () => {
         const f = fixture();
         expect((await f.poll(f.state.MindwtrHost.boot('', '', 'journaled'))).ok).toBe(true);

@@ -1653,6 +1653,8 @@ export const trOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Geri yükle',
         'settings.recoverySnapshotsConfirm': '{snapshot} geri yüklensin mi? Tüm yerel veriler değiştirilir.',
         'settings.recoverySnapshotsConfirmTitle': 'Anlık görüntü geri yüklensin mi?',
+        'settings.restoreSyncOtherDevices': 'Eşitleme açık, bu yüzden diğer cihazlarınız da bir sonraki eşitlemede geri yüklenen verileri alır.',
+        'settings.restoreSyncDeletes': 'Bu işlem {{taskCount}} görevi ve {{projectCount}} projeyi tüm cihazlardan siler, çünkü geri yüklenen verilerde yoklar.',
         'settings.recoverySnapshotsConfirmCancel': 'İptal',
         'settings.developer': 'Geliştirici',
         'settings.website': 'Developer Web sitesi',

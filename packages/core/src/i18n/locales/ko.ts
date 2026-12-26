@@ -2192,6 +2192,8 @@ export const koOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': '복원',
         'settings.recoverySnapshotsConfirm': '{snapshot}을(를) 복원하시겠습니까? 모든 로컬 데이터가 대체됩니다.',
         'settings.recoverySnapshotsConfirmTitle': '스냅샷을 복원하시겠습니까?',
+        'settings.restoreSyncOtherDevices': '동기화가 켜져 있으므로 다음 동기화 때 다른 기기에도 복원된 데이터가 적용됩니다.',
+        'settings.restoreSyncDeletes': '복원된 데이터에 없는 할 일 {{taskCount}}개와 프로젝트 {{projectCount}}개가 모든 기기에서 삭제됩니다.',
         'settings.recoverySnapshotsConfirmCancel': '취소',
         'settings.developer': '개발자',
         'settings.website': '개발자 웹사이트',

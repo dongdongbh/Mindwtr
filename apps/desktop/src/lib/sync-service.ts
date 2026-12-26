@@ -3403,6 +3403,15 @@ export class SyncService {
         }
     }
 
+    static async readDataSnapshot(snapshotFileName: string): Promise<AppData> {
+        const snapshot = await invokeSyncNative<AppData>('read_data_snapshot', { snapshotFileName });
+        const validation = validateBackupJson(JSON.stringify(snapshot), { fileName: snapshotFileName });
+        if (!validation.valid || !validation.data) {
+            throw new Error(validation.errors[0] || 'Snapshot is not a valid backup.');
+        }
+        return validation.data;
+    }
+
     static async restoreDataSnapshot(snapshotFileName: string): Promise<{ success: boolean; error?: string }> {
         if (!isTauriRuntimeEnv()) return { success: false, error: 'Desktop runtime is required.' };
         try {
@@ -3416,13 +3425,9 @@ export class SyncService {
                 readCurrentData: () => invokeSyncNative<AppData>('get_data'),
                 apply: async (currentData) => {
                     expectedData = currentData;
-                    const snapshot = await invokeSyncNative<AppData>('read_data_snapshot', { snapshotFileName });
-                    const validation = validateBackupJson(JSON.stringify(snapshot), { fileName: snapshotFileName });
-                    if (!validation.valid || !validation.data) {
-                        throw new Error(validation.errors[0] || 'Snapshot is not a valid backup.');
-                    }
+                    const snapshot = await SyncService.readDataSnapshot(snapshotFileName);
                     return {
-                        data: prepareRestoredBackupDataForSync(validation.data, { previousData: currentData }),
+                        data: prepareRestoredBackupDataForSync(snapshot, { previousData: currentData }),
                         result: null,
                     };
                 },

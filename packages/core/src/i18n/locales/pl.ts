@@ -1631,6 +1631,8 @@ export const plOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Przywrócić',
         'settings.recoverySnapshotsConfirm': 'Przywrócić {snapshot}? Zastąpi to wszystkie dane lokalne.',
         'settings.recoverySnapshotsConfirmTitle': 'Przywrócić migawkę?',
+        'settings.restoreSyncOtherDevices': 'Synchronizacja jest włączona, więc przy następnej synchronizacji pozostałe urządzenia też dostaną przywrócone dane.',
+        'settings.restoreSyncDeletes': 'Ze wszystkich urządzeń zostaną usunięte elementy, których nie ma w przywróconych danych: zadania: {{taskCount}}, projekty: {{projectCount}}.',
         'settings.recoverySnapshotsConfirmCancel': 'Anuluj',
         'settings.developer': 'Wywoływacz',
         'settings.website': 'Developer Strona internetowa',

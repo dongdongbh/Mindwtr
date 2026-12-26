@@ -2423,6 +2423,8 @@ export const esOverrides: Record<string, string> = {
 'settings.recoverySnapshotsRestoreNamed': "Restaurar la instantánea {{snapshotName}}",
 'settings.recoverySnapshotsConfirm': "¿Restaurar {snapshot}? Esto reemplaza todos los datos locales.",
 'settings.recoverySnapshotsConfirmTitle': "¿Restaurar instantánea?",
+'settings.restoreSyncOtherDevices': "La sincronización está activada, así que tus otros dispositivos también recibirán los datos restaurados en la próxima sincronización.",
+'settings.restoreSyncDeletes': "Esto elimina {{taskCount}} tarea(s) y {{projectCount}} proyecto(s) en todos los dispositivos, porque no están en los datos restaurados.",
 'settings.undoImport': "Deshacer",
 'settings.undoImportConfirmTitle': "¿Deshacer este cambio?",
 'settings.undoImportConfirm': "¿Restaurar la instantánea anterior a este cambio ({{snapshotName}})? También perderás todo lo que hayas cambiado desde entonces.",

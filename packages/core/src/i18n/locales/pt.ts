@@ -1714,6 +1714,8 @@ export const ptOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Restaurar',
         'settings.recoverySnapshotsConfirm': 'Restaurar {snapshot}? Isso substitui todos os dados locais.',
         'settings.recoverySnapshotsConfirmTitle': 'Restaurar instantâneo?',
+        'settings.restoreSyncOtherDevices': 'A sincronização está ativada, então seus outros dispositivos também recebem os dados restaurados na próxima sincronização.',
+        'settings.restoreSyncDeletes': 'Isso exclui {{taskCount}} tarefa(s) e {{projectCount}} projeto(s) em todos os dispositivos, porque não estão nos dados restaurados.',
         'settings.recoverySnapshotsConfirmCancel': 'Cancelar',
         'settings.developer': 'Desenvolvedor',
         'settings.website': 'Developer Site',

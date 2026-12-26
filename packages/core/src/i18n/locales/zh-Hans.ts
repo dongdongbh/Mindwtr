@@ -2346,6 +2346,8 @@ export const zhHans: Record<string, string> = {
         'settings.recoverySnapshotsRestoreNamed': '恢复快照 {{snapshotName}}',
         'settings.recoverySnapshotsConfirm': '恢复 {snapshot}？这将替换所有本地数据。',
         'settings.recoverySnapshotsConfirmTitle': '恢复快照？',
+        'settings.restoreSyncOtherDevices': '同步已开启，因此下次同步时，你的其他设备也会得到恢复后的数据。',
+        'settings.restoreSyncDeletes': '这会从所有设备中删除 {{taskCount}} 个任务和 {{projectCount}} 个项目，因为恢复后的数据中没有它们。',
         'settings.undoImport': '撤销',
         'settings.undoImportConfirmTitle': '撤销此次更改？',
         'settings.undoImportConfirm': '恢复此更改前的快照（{{snapshotName}}）？此后你所做的所有更改也会丢失。',

@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAX_BACKUP_SOURCE_BYTES, serializeBackupData, validateBackupJson } from './backup-transfer';
 import { runSerializedSyncDocumentOperation, runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
 import { createMockArea, createMockProject, createMockSection } from './sync-test-utils';
+import { mergeAppData } from './sync';
 import { formatI18nTemplate, getTranslator } from './i18n';
 import { consoleLogger, setLogger, type LogPayload } from './logger';
 import { applyImportSource, parseImportSource } from './import-runner';
@@ -125,6 +126,51 @@ describe('native immutable backup inspection and models', () => {
             confirmLabel: t('markdown.referenceRestore'), cancelLabel: t('common.cancel') });
         expect(undo.message).toBe(t('settings.undoImportConfirm', { snapshotName: label }));
         expect(() => buildNativeBackupSnapshotRestoreConfirmation('data.bad.snapshot.json', t, false)).toThrow('INVALID_INPUT');
+    });
+});
+
+describe('restore questions while sync is on', () => {
+    const library: AppData = { ...clone(original),
+        tasks: [task('visible'), task('new-a'), task('new-b'), task('deleted-in-backup'), task('already-deleted', { deletedAt: AT })],
+        projects: [createMockProject('new-project', AT)] };
+    const backup: AppData = { ...clone(original), tasks: [task('visible'), task('deleted-in-backup', { deletedAt: AT })] };
+    const otherDevices = t('settings.restoreSyncOtherDevices');
+    const deletions = t('settings.restoreSyncDeletes', { taskCount: 3, projectCount: 1 });
+
+    it('says what a backup file deletes on the other devices, with the counts that the restore really deletes', async () => {
+        const env = await open(library); const before = await env.state();
+        const off = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore');
+        const on = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore', true);
+        expect(off.summary).not.toContain(otherDevices);
+        expect(on.summary).toBe(`${off.summary}\n\n${otherDevices} ${deletions}`);
+        expect(Object.keys(on)).toEqual(Object.keys(off));
+        expect(env.writes).toEqual([]); expect(await env.state()).toEqual(before);
+
+        const restored = applyImportSource('backup', clone(library), clone(backup)).data;
+        const synced = mergeAppData(clone(library), restored);
+        const live = (data: AppData, field: 'tasks' | 'projects') => data[field].filter((item) => !item.deletedAt).length;
+        expect(live(library, 'tasks') - live(synced, 'tasks')).toBe(3);
+        expect(live(library, 'projects') - live(synced, 'projects')).toBe(1);
+    });
+    it('still says that other devices change when the restore deletes nothing', async () => {
+        await open(backup);
+        const { summary } = inspectNativeBackupDocument(serializeBackupData(backup), metadata, t, 'json-restore', true);
+        expect(summary.endsWith(`\n\n${otherDevices}`)).toBe(true);
+    });
+    it('leaves a merge preview as it is', async () => {
+        await open(library); const text = serializeBackupData(backup);
+        expect(inspectNativeBackupDocument(text, metadata, t, 'json', true)).toEqual(inspectNativeBackupDocument(text, metadata, t, 'json'));
+    });
+    it.each([true, false])('says the same for a recovery snapshot (Undo wording: %s)', async (undo) => {
+        await open(library);
+        const off = buildNativeBackupSnapshotRestoreConfirmation(NAME, t, undo);
+        const on = buildNativeBackupSnapshotRestoreConfirmation(NAME, t, undo, { snapshotText: serializeBackupData(backup) });
+        expect(on).toEqual({ ...off, message: `${off.message}\n\n${otherDevices} ${deletions}` });
+    });
+    it('names no counts for a snapshot that cannot be read', async () => {
+        await open(library);
+        expect(buildNativeBackupSnapshotRestoreConfirmation(NAME, t, true, { snapshotText: '{private' }).message)
+            .toBe(`${buildNativeBackupSnapshotRestoreConfirmation(NAME, t).message}\n\n${otherDevices}`);
     });
 });
 

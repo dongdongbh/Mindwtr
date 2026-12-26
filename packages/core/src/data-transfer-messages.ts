@@ -1,6 +1,7 @@
 
 
 
+import type { RecordCounts } from './backup-transfer';
 import { formatPhoneShortDate } from './date';
 import { createImportDiagnostics, formatImportDiagnostic, type ImportDiagnostic, type ImportDiagnosticTranslator } from './import-diagnostics';
 
@@ -53,6 +54,13 @@ export function buildBackupPreviewSummary(validation: {
         ...(warnings.length > 0 ? ['', ...warnings] : []),
     ]);
 }
+
+export const buildRestoreSyncEffect = (deleted: RecordCounts | null, t: Translate): string => [
+    t('settings.restoreSyncOtherDevices'),
+    ...(deleted && deleted.tasks + deleted.projects > 0
+        ? [t('settings.restoreSyncDeletes', { taskCount: deleted.tasks, projectCount: deleted.projects })]
+        : []),
+].join(' ');
 
 export function buildTodoistPreviewSummary(preview: {
     taskCount: number; projectCount: number; sectionCount: number; checklistItemCount: number; projects: readonly ProjectLine[]; warnings: readonly string[];

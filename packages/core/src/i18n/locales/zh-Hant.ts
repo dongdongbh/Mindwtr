@@ -2346,6 +2346,8 @@ export const zhHant: Record<string, string> = {
         'settings.recoverySnapshotsRestoreNamed': '恢復快照 {{snapshotName}}',
         'settings.recoverySnapshotsConfirm': '恢復 {snapshot}？這會取代所有本機資料。',
         'settings.recoverySnapshotsConfirmTitle': '恢復快照？',
+        'settings.restoreSyncOtherDevices': '同步已開啟，因此下次同步時，你的其他裝置也會取得還原後的資料。',
+        'settings.restoreSyncDeletes': '這會從所有裝置刪除 {{taskCount}} 個任務和 {{projectCount}} 個專案，因為還原後的資料中沒有它們。',
         'settings.undoImport': '復原',
         'settings.undoImportConfirmTitle': '復原這次變更？',
         'settings.undoImportConfirm': '還原此次變更前的快照（{{snapshotName}}）？此後你所做的所有變更也會遺失。',

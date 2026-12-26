@@ -94,6 +94,20 @@ export const countActiveRecords = (data: AppData): ActiveRecordCounts => ({
     people: (data.people ?? []).filter((person) => !person.deletedAt).length,
 });
 
+export type RecordCounts = Pick<ActiveRecordCounts, 'tasks' | 'projects'>;
+
+export const countActiveRecordsMissingFrom = (
+    data: Pick<AppData, 'tasks' | 'projects'>,
+    other: Pick<AppData, 'tasks' | 'projects'>,
+): RecordCounts => {
+    const countMissing = (field: 'tasks' | 'projects'): number => {
+        const activeInOther = new Set<string>();
+        for (const item of other[field]) if (!item.deletedAt) activeInOther.add(item.id);
+        return data[field].filter((item: { id: string; deletedAt?: string }) => !item.deletedAt && !activeInOther.has(item.id)).length;
+    };
+    return { tasks: countMissing('tasks'), projects: countMissing('projects') };
+};
+
 export type BackupMetadata = {
     fileName?: string;
     backupAt?: string;

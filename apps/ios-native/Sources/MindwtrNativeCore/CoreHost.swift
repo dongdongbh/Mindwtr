@@ -14625,7 +14625,7 @@ private final class Engine: @unchecked Sendable {
     func backupSnapshotRestoreModel(_ encoded: String) throws -> String {
         try backupAdmission()
         let reference = try backupSnapshotReference(encoded)
-        return try invoke("backupSnapshotRestoreModel", arguments: [reference.name])
+        return try invoke("backupSnapshotRestoreModel", arguments: [reference.name, "undo", (try? backupOperationFiles.readSnapshot(reference)) ?? ""])
     }
 
     func backupDocumentResultModel(_ encoded: String) throws -> String {

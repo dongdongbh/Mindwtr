@@ -1,6 +1,6 @@
 import { findLiveAttachmentResourceReferences, holdRestoreUndoAttachments, markMissingLocalAttachmentFiles } from './attachment-cleanup';
 import type { LocalAttachmentPresence } from './attachment-transfer';
-import { MAX_BACKUP_SOURCE_BYTES, serializeBackupData } from './backup-transfer';
+import { countActiveRecordsMissingFrom, MAX_BACKUP_SOURCE_BYTES, serializeBackupData } from './backup-transfer';
 import { base64ToBytes } from './base64-bytes';
 import { runSerializedSyncDocumentWriteOperation } from './data-transfer-transaction';
 import { createImportDiagnostic, createImportDiagnostics, formatImportDiagnostic, importDiagnosticLocationParams, type ImportDiagnostic, type ImportDiagnosticCode, type ImportDiagnosticTranslator } from './import-diagnostics';
@@ -16,7 +16,7 @@ import { MAX_NATIVE_DOCUMENT_RECEIPT_REPLY_BYTES, UNDO_LIMIT_EXCEEDED, type Nati
 import { DATA_TRANSFER_TOAST_MS } from './data-settings-model';
 import {
     buildAreaImportResultMessage, buildBackupPreviewSummary, buildDgtPreviewSummary, buildMergeResultMessage, buildMindwtrCsvPreviewSummary,
-    buildMindwtrCsvResultMessage, buildOmniFocusPreviewSummary, buildOmniFocusResultMessage, buildTickTickPreviewSummary,
+    buildMindwtrCsvResultMessage, buildOmniFocusPreviewSummary, buildOmniFocusResultMessage, buildRestoreSyncEffect, buildTickTickPreviewSummary,
     buildTodoistPreviewSummary, buildTodoistResultMessage,
 } from './data-transfer-messages';
 import { formatRecoverySnapshotLabel } from './recovery-snapshot-label';
@@ -247,7 +247,12 @@ const inspectOmniFocus = (text: string, metadata: NativeBackupDocumentMetadata, 
 };
 
 
-export function inspectNativeBackupDocument(text: string, metadata: NativeBackupDocumentMetadata, t: ImportDiagnosticTranslator, format: 'json' | 'json-restore' | 'csv' | 'todoist' | 'ticktick' | 'dgt' | 'omnifocus' = 'json') {
+const describeRestoreSyncEffect = (restored: AppData | null, t: ImportDiagnosticTranslator): string => {
+    const { _allTasks: tasks, _allProjects: projects } = useTaskStore.getState();
+    return buildRestoreSyncEffect(restored && countActiveRecordsMissingFrom({ tasks, projects }, restored), t);
+};
+
+export function inspectNativeBackupDocument(text: string, metadata: NativeBackupDocumentMetadata, t: ImportDiagnosticTranslator, format: 'json' | 'json-restore' | 'csv' | 'todoist' | 'ticktick' | 'dgt' | 'omnifocus' = 'json', syncOn = false) {
     if (format === 'csv') return inspectCsv(text, metadata, t);
     if (format === 'todoist') return inspectTodoist(text, metadata, t);
     if (format === 'ticktick') return inspectTickTick(text, metadata, t);
@@ -272,7 +277,9 @@ export function inspectNativeBackupDocument(text: string, metadata: NativeBackup
             return { ...model, errorMessage: errors.length ? errors.map((item) => formatImportDiagnostic(item, t)).join('\n') : model.errorMessage };
         }
         const effect = t(replacing ? 'settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot' : 'settings.mergeBackupConfirm');
-        return { ...model, valid: true, summary: buildBackupPreviewSummary(validation, effect, t), errorMessage: '' };
+        const summary = buildBackupPreviewSummary(validation, effect, t);
+        return { ...model, valid: true, errorMessage: '',
+            summary: replacing && syncOn ? `${summary}\n\n${describeRestoreSyncEffect(validation.data, t)}` : summary };
     } catch { return model; }
 }
 
@@ -654,13 +661,21 @@ export function buildNativeBackupNoUndoConfirmation(t: ImportDiagnosticTranslato
 }
 
 
-export function buildNativeBackupSnapshotRestoreConfirmation(snapshotName: string, t: ImportDiagnosticTranslator, undo = true) {
+const readSnapshotData = (snapshotText: string, snapshotName: string): AppData | null => {
+    try { return parseSource(snapshotText, { fileName: snapshotName, lastModified: 0, appVersion: '0.0.0' }).data; }
+    catch { return null; }
+};
+
+export function buildNativeBackupSnapshotRestoreConfirmation(snapshotName: string, t: ImportDiagnosticTranslator, undo = true, sync?: { snapshotText: string }) {
     if (!snapshot(snapshotName)) invalid();
     const label = formatRecoverySnapshotLabel(snapshotName);
-    return undo
+    const question = undo
         ? { title: t('settings.undoImportConfirmTitle'), message: t('settings.undoImportConfirm', { snapshotName: label }),
             confirmLabel: t('markdown.referenceRestore'), cancelLabel: t('common.cancel') }
         : { title: t('settings.backupMobile.restoreRecoverySnapshot'),
             message: t('settings.backupMobile.restoreSnapshotReplaceLocalData', { snapshotName: label }),
             confirmLabel: t('markdown.referenceRestore'), cancelLabel: t('common.cancel') };
+    return sync
+        ? { ...question, message: `${question.message}\n\n${describeRestoreSyncEffect(readSnapshotData(sync.snapshotText, snapshotName), t)}` }
+        : question;
 }

@@ -1727,6 +1727,8 @@ export const deOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Wiederherstellen',
         'settings.recoverySnapshotsConfirm': '{snapshot} wiederherstellen? Dies ersetzt alle lokalen Daten.',
         'settings.recoverySnapshotsConfirmTitle': 'Schnappschuss wiederherstellen?',
+        'settings.restoreSyncOtherDevices': 'Die Synchronisierung ist an. Deine anderen Geräte erhalten die wiederhergestellten Daten daher beim nächsten Sync auch.',
+        'settings.restoreSyncDeletes': 'Dabei werden {{taskCount}} Aufgabe(n) und {{projectCount}} Projekt(e) auf allen Geräten gelöscht, weil sie in den wiederhergestellten Daten fehlen.',
         'settings.recoverySnapshotsConfirmCancel': 'Abbrechen',
         'settings.developer': 'Entwickler',
         'settings.website': 'Entwickler-Webseite',

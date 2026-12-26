@@ -2468,6 +2468,8 @@ export const svOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestoreNamed': 'Återställ ögonblicksbilden {{snapshotName}}',
         'settings.recoverySnapshotsConfirm': 'Återställ {snapshot}? Det här ersätter all lokal data.',
         'settings.recoverySnapshotsConfirmTitle': 'Återställ ögonblicksbild?',
+        'settings.restoreSyncOtherDevices': 'Synkronisering är på, så dina andra enheter får också den återställda datan vid nästa synk.',
+        'settings.restoreSyncDeletes': 'Det här tar bort {{taskCount}} uppgift(er) och {{projectCount}} projekt på alla enheter, eftersom de inte finns i den återställda datan.',
         'settings.undoImport': 'Ångra',
         'settings.undoImportConfirmTitle': 'Ångra den här ändringen?',
         'settings.undoImportConfirm': 'Återställ ögonblicksbilden från före den här ändringen ({{snapshotName}})? Du förlorar även allt du ändrat sedan dess.',

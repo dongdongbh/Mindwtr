@@ -746,6 +746,8 @@ export const nlOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Herstellen',
         'settings.recoverySnapshotsConfirm': '{snapshot} herstellen? Dit vervangt alle lokale gegevens.',
         'settings.recoverySnapshotsConfirmTitle': 'Momentopname herstellen?',
+        'settings.restoreSyncOtherDevices': 'Synchronisatie staat aan, dus je andere apparaten krijgen bij de volgende synchronisatie ook de herstelde gegevens.',
+        'settings.restoreSyncDeletes': 'Dit verwijdert {{taskCount}} taak/taken en {{projectCount}} project(en) op alle apparaten, omdat ze niet in de herstelde gegevens staan.',
         'settings.recoverySnapshotsConfirmCancel': 'Annuleren',
         'settings.developer': 'Ontwikkelaar',
         'settings.website': 'Ontwikkelaarswebsite',

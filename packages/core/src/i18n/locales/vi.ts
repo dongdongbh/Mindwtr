@@ -2216,6 +2216,8 @@ export const viOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestore': 'Khôi phục',
         'settings.recoverySnapshotsConfirm': 'Khôi phục {snapshot}? Việc này thay thế toàn bộ dữ liệu cục bộ.',
         'settings.recoverySnapshotsConfirmTitle': 'Khôi phục ảnh chụp?',
+        'settings.restoreSyncOtherDevices': 'Đồng bộ đang bật, nên các thiết bị khác của bạn cũng nhận dữ liệu được khôi phục ở lần đồng bộ tiếp theo.',
+        'settings.restoreSyncDeletes': 'Thao tác này xóa {{taskCount}} việc và {{projectCount}} dự án trên mọi thiết bị, vì dữ liệu được khôi phục không có chúng.',
         'settings.recoverySnapshotsConfirmCancel': 'Hủy',
         'settings.developer': 'Nhà phát triển',
         'settings.website': 'Trang web nhà phát triển',

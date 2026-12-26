@@ -2431,6 +2431,8 @@ export const huOverrides: Record<string, string> = {
     'settings.recoverySnapshotsRestoreNamed': '{{snapshotName}} pillanatkép visszaállítása',
     'settings.recoverySnapshotsConfirm': 'Visszaállítja ezt: {snapshot}? Ez minden helyi adatot felülír.',
     'settings.recoverySnapshotsConfirmTitle': 'Visszaállítja a pillanatképet?',
+    'settings.restoreSyncOtherDevices': 'A szinkronizálás be van kapcsolva, ezért a következő szinkronizáláskor a többi eszköze is megkapja a visszaállított adatokat.',
+    'settings.restoreSyncDeletes': 'Ez {{taskCount}} feladatot és {{projectCount}} projektet töröl minden eszközről, mert a visszaállított adatokban nincsenek benne.',
     'settings.undoImport': 'Visszavonás',
     'settings.undoImportConfirmTitle': 'Visszavonja ezt a módosítást?',
     'settings.undoImportConfirm': 'Visszaállítja a módosítás előtti pillanatképet ({{snapshotName}})? Minden azóta végzett módosítás is elvész.',

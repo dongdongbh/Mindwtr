@@ -2432,6 +2432,8 @@ export const ukOverrides: Record<string, string> = {
     "settings.recoverySnapshotsRestoreNamed": "Відновити знімок {{snapshotName}}",
     "settings.recoverySnapshotsConfirm": "Відновити {snapshot}? Це замінить усі локальні дані.",
     "settings.recoverySnapshotsConfirmTitle": "Відновити знімок?",
+    "settings.restoreSyncOtherDevices": "Синхронізацію ввімкнено, тому під час наступної синхронізації інші ваші пристрої теж отримають відновлені дані.",
+    "settings.restoreSyncDeletes": "На всіх пристроях буде видалено те, чого немає у відновлених даних: завдань: {{taskCount}}, проєктів: {{projectCount}}.",
     "settings.undoImport": "Скасувати",
     "settings.undoImportConfirmTitle": "Скасувати цю зміну?",
     "settings.undoImportConfirm": "Відновити знімок, зроблений до цієї зміни ({{snapshotName}})? Ви також втратите все, що змінили відтоді.",

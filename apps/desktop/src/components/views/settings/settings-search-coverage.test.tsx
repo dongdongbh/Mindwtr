@@ -239,6 +239,7 @@ const syncProps: Parameters<typeof SettingsSyncPage>[0] = {
     snapshots: [],
     isLoadingSnapshots: false,
     isRestoringSnapshot: false,
+    describeSnapshotRestore: async () => '',
     onRestoreSnapshot: noop,
 };
 

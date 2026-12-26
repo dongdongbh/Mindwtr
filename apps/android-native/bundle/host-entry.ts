@@ -2070,14 +2070,30 @@ const backupJson = (json: string): unknown => {
     catch { throw new Error('INVALID_INPUT: Invalid backup document input'); }
 };
 
-const inspectBackup = (read: () => string, metadataJSON: string, format: string) => {
+const syncIsOn = async (): Promise<boolean> => typeof native().kvGet === 'function'
+    && ((await keyValue.get(SYNC_BACKEND_KEY))?.trim() || 'off') !== 'off';
+
+const inspectBackup = async (read: () => string, metadataJSON: string, format: string) => {
     backupAdapter(true);
     const pending = getPersistenceStatus();
     if (pending.queued || pending.inFlight || pending.immediate || pending.retrying || pending.failed) {
         throw new Error('NOT_READY: Backup inspection is unavailable while saving is pending');
     }
     if (format !== 'json' && format !== 'json-restore' && format !== 'csv' && format !== 'todoist' && format !== 'ticktick' && format !== 'dgt' && format !== 'omnifocus') throw new Error('INVALID_INPUT: Invalid backup document input');
-    return inspectNativeBackupDocument(read(), backupJson(metadataJSON) as Parameters<typeof inspectNativeBackupDocument>[1], backupTranslate, format);
+    const syncOn = format === 'json-restore' && await syncIsOn();
+    return inspectNativeBackupDocument(read(), backupJson(metadataJSON) as Parameters<typeof inspectNativeBackupDocument>[1], backupTranslate, format, syncOn);
+};
+
+const readSnapshotSource = (source: string): string => {
+    if (globalThis.__mindwtrHostPlatform !== 'android' || !source) return source;
+    try {
+        const text = channelRead(source);
+        channelClose(source);
+        return text;
+    } catch (error) {
+        if (channelCode(error)) return '';
+        throw error;
+    }
 };
 
 const iosWatchReadiness = () => {
@@ -7374,10 +7390,11 @@ globalThis.MindwtrHost = {
         return submit(async () => ({ bytes: await backupAdapter().libraryBytes() }));
     },
 
-    backupSnapshotRestoreModel(snapshotName: string, mode = 'undo'): string {
+    backupSnapshotRestoreModel(snapshotName: string, mode = 'undo', snapshotSource = ''): string {
         return submit(async () => {
             if (mode !== 'undo' && mode !== 'restore') throw new Error('INVALID_INPUT: Invalid backup document input');
-            return buildNativeBackupSnapshotRestoreConfirmation(snapshotName, backupTranslate, mode === 'undo');
+            const sync = await syncIsOn() ? { snapshotText: readSnapshotSource(snapshotSource) } : undefined;
+            return buildNativeBackupSnapshotRestoreConfirmation(snapshotName, backupTranslate, mode === 'undo', sync);
         });
     },
 

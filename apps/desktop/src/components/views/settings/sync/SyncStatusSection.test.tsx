@@ -36,6 +36,7 @@ function renderStatus(syncLastResultAt: string, overrides: Record<string, unknow
                 lastSyncHistory: [],
                 lastSyncStats: null,
                 lastSyncStatus: null,
+                describeSnapshotRestore: vi.fn(async () => ''),
                 onRestoreSnapshot: vi.fn(),
                 onSyncNow: vi.fn(),
                 onUpdateSyncPreferences: vi.fn(),
@@ -126,6 +127,23 @@ describe('SyncStatusSection', () => {
         fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
 
         expect(getByRole('button', { name: 'Restore snapshot odd$&name$$.json' })).toBeInTheDocument();
+    });
+
+    it('adds what a snapshot restore does to other devices to the question', async () => {
+        const describeSnapshotRestore = vi.fn(async () => '\n\nOther devices change too.');
+        const onRestoreSnapshot = vi.fn();
+        const { getByRole, findByRole } = renderStatus(new Date().toISOString(), {
+            snapshots: ['odd.json'],
+            describeSnapshotRestore,
+            onRestoreSnapshot,
+            t: labelsWith({ recoverySnapshotsRestoreNamed: 'Restore snapshot {{snapshotName}}', recoverySnapshotsConfirm: 'Restore {snapshot}?' }),
+        });
+        fireEvent.click(getByRole('button', { name: 'recoverySnapshots' }));
+        fireEvent.click(getByRole('button', { name: 'Restore snapshot odd.json' }));
+
+        expect(await findByRole('dialog')).toHaveAccessibleDescription('Restore odd.json? Other devices change too.');
+        expect(describeSnapshotRestore).toHaveBeenCalledWith('odd.json');
+        expect(onRestoreSnapshot).not.toHaveBeenCalled();
     });
 
     it('uses localized labels for sync history metadata', () => {

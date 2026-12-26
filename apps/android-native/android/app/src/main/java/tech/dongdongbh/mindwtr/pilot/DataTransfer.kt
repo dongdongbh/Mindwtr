@@ -292,7 +292,7 @@ class DataTransferModel(private val menu: MenuModel, private val saved: SavedSta
     fun askSnapshot(name: String, undo: Boolean) {
         if (busy) return
         whenHosted { runtime ->
-            val model = runtime.backupSnapshotModel(name, if (undo) "undo" else "restore")
+            val model = runtime.backupSnapshotModel(File(snapshots, name), if (undo) "undo" else "restore")
             shell.ui { question = JSONObject().put("kind", "snapshot").put("model", model).put("name", name).put("undo", undo) }
         }
     }

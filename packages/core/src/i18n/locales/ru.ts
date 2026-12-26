@@ -1616,6 +1616,8 @@ export const ruOverrides: Record<string, string> = {
         'settings.recoverySnapshotsEmpty': 'Снимков пока нет.',
         'settings.recoverySnapshotsRestore': 'Восстановить',
         'settings.recoverySnapshotsConfirmTitle': 'Восстановить снимок?',
+        'settings.restoreSyncOtherDevices': 'Синхронизация включена, поэтому при следующей синхронизации другие ваши устройства тоже получат восстановленные данные.',
+        'settings.restoreSyncDeletes': 'На всех устройствах будет удалено то, чего нет в восстановленных данных: задач: {{taskCount}}, проектов: {{projectCount}}.',
         'settings.recoverySnapshotsConfirmCancel': 'Отмена',
         'settings.developer': 'Разработчик',
         'settings.github': 'GitHub',

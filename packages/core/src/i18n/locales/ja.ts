@@ -2501,6 +2501,8 @@ export const jaOverrides: Record<string, string> = {
         'settings.recoverySnapshotsRestoreNamed': 'スナップショット {{snapshotName}} を復元',
         'settings.recoverySnapshotsConfirm': '{snapshot} を復元しますか？この端末のデータはすべて置き換わります。',
         'settings.recoverySnapshotsConfirmTitle': 'スナップショットを復元しますか？',
+        'settings.restoreSyncOtherDevices': '同期がオンのため、次の同期で他の端末にも復元したデータが反映されます。',
+        'settings.restoreSyncDeletes': '復元したデータにないタスク{{taskCount}}件とプロジェクト{{projectCount}}件が、すべての端末から削除されます。',
         'settings.undoImport': '取り消す',
         'settings.undoImportConfirmTitle': 'この操作を取り消しますか？',
         'settings.undoImportConfirm': 'この変更前のスナップショット（{{snapshotName}}）を復元しますか？それ以降の変更もすべて失われます。',

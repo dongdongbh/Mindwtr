@@ -25,6 +25,7 @@ vi.mock('../../../contexts/language-context', () => ({
 import {
     BackupSourceFileError,
     configureDateFormatting,
+    getTranslator,
     isConnectionAllowed,
     SYNC_LOCAL_INSECURE_URL_OPTIONS,
     useTaskStore,
@@ -773,6 +774,70 @@ describe('useSyncSettings cloud token validation', () => {
 
         expect(requestConfirmation.mock.calls[0]?.[0].message).toContain('localized:settings.backupDiagnostics.newerVersion');
         expect(requestConfirmation.mock.calls[0]?.[0].message).not.toContain('raw newer-version warning');
+    });
+
+    describe('restore while sync is on', () => {
+        const at = '2026-12-10T08:00:00.000Z';
+        const task = (id: string) => ({ id, title: id, status: 'next' as const, tags: [], contexts: [], createdAt: at, updatedAt: at });
+        const libraryWith = (...ids: string[]) => ({ tasks: ids.map(task), projects: [], sections: [], areas: [], people: [], settings: {} });
+        const snapshotName = 'data.2026-08-13T10-00-00.000.snapshot.json';
+        const syncEffect = '\n\nSync is on, so your other devices also get the restored data at the next sync. '
+            + 'This deletes 2 task(s) and 0 project(s) on all devices, because the restored data does not have them.';
+        const initialStore = useTaskStore.getState();
+
+        beforeEach(() => {
+            languageMocks.t.mockImplementation(getTranslator('en'));
+            const local = libraryWith('kept', 'new-a', 'new-b');
+            useTaskStore.setState({ tasks: local.tasks, _allTasks: local.tasks, projects: [], _allProjects: [] });
+        });
+        afterEach(() => useTaskStore.setState(initialStore, true));
+
+        const askBeforeBackupRestore = async (backend: SyncBackend): Promise<string> => {
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue(backend);
+            vi.spyOn(dataTransfer, 'inspectDesktopBackup').mockResolvedValue({
+                valid: true, data: libraryWith('kept'), errors: [], warnings: [], diagnostics: [],
+                metadata: { taskCount: 1, projectCount: 0, sectionCount: 0, areaCount: 0 },
+            });
+            const requestConfirmation = vi.fn().mockResolvedValue(false);
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => { await result.current.dataTransferProps.onRestoreBackup(); });
+            return requestConfirmation.mock.calls[0][0].message;
+        };
+
+        it('says before a backup restore what it deletes on the other devices', async () => {
+            const withoutSync = await askBeforeBackupRestore('off');
+            expect(withoutSync).not.toContain('other devices');
+            expect(await askBeforeBackupRestore('webdav')).toBe(`${withoutSync}${syncEffect}`);
+        });
+
+        it('says the same before a recovery snapshot restore', async () => {
+            const readSnapshot = vi.spyOn(SyncService, 'readDataSnapshot').mockResolvedValue(libraryWith('kept'));
+            const { result } = setup();
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName)).toBe('');
+            expect(readSnapshot).not.toHaveBeenCalled();
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('file');
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName)).toBe(syncEffect);
+            readSnapshot.mockRejectedValue(new Error('unreadable'));
+            expect(await result.current.syncPageProps.describeSnapshotRestore(snapshotName))
+                .toBe('\n\nSync is on, so your other devices also get the restored data at the next sync.');
+        });
+
+        it('says the same before Undo', async () => {
+            vi.spyOn(SyncService, 'getSyncBackend').mockResolvedValue('cloud');
+            vi.spyOn(SyncService, 'readDataSnapshot').mockResolvedValue(libraryWith('kept'));
+            const showToast = vi.fn();
+            useUiStore.setState({ showToast } as never);
+            const requestConfirmation = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false);
+            setupTodoistImport();
+            const { result } = setup(vi.fn(), requestConfirmation);
+            await waitFor(() => expect(SyncService.getCloudConfig).toHaveBeenCalled());
+            await act(async () => { await result.current.dataTransferProps.onImportTodoist(); });
+            await act(async () => { showToast.mock.calls[showToast.mock.calls.length - 1]?.[3].onClick(); });
+            await waitFor(() => expect(requestConfirmation).toHaveBeenCalledTimes(2));
+            expect(requestConfirmation.mock.calls[1][0].message.endsWith(syncEffect)).toBe(true);
+        });
     });
 
     it('shows the backup time with the app language, calendar and clock', async () => {

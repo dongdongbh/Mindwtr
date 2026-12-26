@@ -1624,6 +1624,8 @@ export const hiOverrides: Record<string, string> = {
         'settings.recoverySnapshotsEmpty': 'अभी तक कोई स्नैपशॉट नहीं.',
         'settings.recoverySnapshotsRestore': 'पुनर्स्थापित करें',
         'settings.recoverySnapshotsConfirmTitle': 'स्नैपशॉट पुनर्स्थापित करें?',
+        'settings.restoreSyncOtherDevices': 'सिंक चालू है, इसलिए अगले सिंक पर आपके अन्य डिवाइसों को भी पुनर्स्थापित डेटा मिलेगा।',
+        'settings.restoreSyncDeletes': 'इससे सभी डिवाइसों से {{taskCount}} कार्य और {{projectCount}} परियोजनाएँ हट जाएँगी, क्योंकि वे पुनर्स्थापित डेटा में नहीं हैं।',
         'settings.recoverySnapshotsConfirmCancel': 'रद्द करें',
         'settings.developer': 'डेवलपर',
         'settings.github': 'GitHub',

@@ -948,7 +948,12 @@ class CoreHost(
     }
 
 
-    fun backupSnapshotModel(name: String, mode: String): JSONObject = callAsync("backupSnapshotRestoreModel", name, mode)
+    fun backupSnapshotModel(snapshot: File, mode: String): JSONObject {
+        val handle = if (snapshot.isFile) data.openRead(snapshot, false) else null
+        try {
+            return callAsync("backupSnapshotRestoreModel", snapshot.name, mode, handle.orEmpty(), deadlineMs = sized(BACKUP_DEADLINE_MS, snapshot.length()))
+        } finally { handle?.let(data::drop) }
+    }
 
 
     fun logClear(): JSONObject = callAsync("logClear")

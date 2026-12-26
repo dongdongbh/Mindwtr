@@ -16,7 +16,9 @@ import { useLanguage } from '../../../contexts/language-context';
 import { reportSettingsFailure, resolveSettingsFeedback } from './settings-feedback';
 import {
     addBreadcrumb,
+    buildRestoreSyncEffect,
     CLOCK_SKEW_THRESHOLD_MS,
+    countActiveRecordsMissingFrom,
     createImportDiagnostics,
     formatActivationMissingAttachments,
     formatImportDiagnostic,
@@ -106,6 +108,11 @@ const IMPORT_DIAGNOSTIC_FALLBACKS: Record<string, string> = {
     'settings.importDiagnostics.unsupportedTextEncoding': 'Mindwtr could not read the text encoding. Save the file as UTF-8 CSV and try again.',
 };
 
+
+const RESTORE_SYNC_FALLBACKS: Record<string, string> = {
+    'settings.restoreSyncOtherDevices': 'Sync is on, so your other devices also get the restored data at the next sync.',
+    'settings.restoreSyncDeletes': 'This deletes {{taskCount}} task(s) and {{projectCount}} project(s) on all devices, because the restored data does not have them.',
+};
 
 const buildBackupConfirmation = (
     validation: NonNullable<Awaited<ReturnType<typeof inspectDesktopBackup>>>,
@@ -1651,24 +1658,36 @@ export const useSyncSettings = ({
     }, [resolveText, showToast]);
 
 
+    const describeRestoreSyncEffect = useCallback(async (readRestoredData: () => Promise<AppData>): Promise<string> => {
+        if (await SyncService.getSyncBackend() === 'off') return '';
+        const restored = await readRestoredData().catch(() => null);
+        const deleted = restored && countActiveRecordsMissingFrom(getInMemoryAppDataSnapshot(), restored);
+        return `\n\n${buildRestoreSyncEffect(deleted, (key, values = {}) => formatText(key, RESTORE_SYNC_FALLBACKS[key], values))}`;
+    }, [formatText]);
+
+    const describeSnapshotRestore = useCallback((snapshotFileName: string): Promise<string> => (
+        describeRestoreSyncEffect(() => SyncService.readDataSnapshot(snapshotFileName))
+    ), [describeRestoreSyncEffect]);
+
     const buildUndoAction = useCallback((snapshotName?: string | null) => {
         if (!snapshotName) return undefined;
         return {
             label: resolveText('settings.undoImport', 'Undo'),
             onClick: () => void (async () => {
+                const syncEffect = await describeSnapshotRestore(snapshotName);
                 const confirmed = await requestConfirmation({
                     title: resolveText('settings.undoImportConfirmTitle', 'Undo this change?'),
-                    message: formatText(
+                    message: `${formatText(
                         'settings.undoImportConfirm',
                         'Restore the snapshot taken just before this change ({{snapshotName}})? Anything you changed since is rolled back too.',
                         { snapshotName },
-                    ),
+                    )}${syncEffect}`,
                 });
                 if (!confirmed) return;
                 await handleRestoreSnapshot(snapshotName);
             })(),
         };
-    }, [formatText, handleRestoreSnapshot, requestConfirmation, resolveText]);
+    }, [describeSnapshotRestore, formatText, handleRestoreSnapshot, requestConfirmation, resolveText]);
 
     const handleExportBackup = useCallback(async () => {
         addBreadcrumb('transfer:export');
@@ -1726,18 +1745,20 @@ export const useSyncSettings = ({
                 return;
             }
 
+            const restoredData = validation.data;
+            const syncEffect = await describeRestoreSyncEffect(async () => restoredData);
             const confirmed = await requestConfirmation({
                 title: resolveText('settings.backupMobile.restoreBackup', 'Restore backup?'),
-                message: buildBackupConfirmation(
+                message: `${buildBackupConfirmation(
                     validation,
                     resolveText('settings.backupMobile.thisWillReplaceAllCurrentLocalDataARecoverySnapshot', 'This will replace all current local data. A recovery snapshot will be saved first.'),
                     formatText,
                     formatImportDiagnosticText,
-                ),
+                )}${syncEffect}`,
             });
             if (!confirmed) return;
 
-            const { snapshotName } = await restoreDesktopBackup(validation.data);
+            const { snapshotName } = await restoreDesktopBackup(restoredData);
             if (isTauri) {
                 setSnapshots(await SyncService.listDataSnapshots());
             }
@@ -1749,7 +1770,7 @@ export const useSyncSettings = ({
         } finally {
             setTransferAction(null);
         }
-    }, [buildUndoAction, appVersion, formatImportDiagnosticText, formatImportError, formatText, formatThrownBackupError, isTauri, requestConfirmation, resolveText, showToast]);
+    }, [buildUndoAction, describeRestoreSyncEffect, appVersion, formatImportDiagnosticText, formatImportError, formatText, formatThrownBackupError, isTauri, requestConfirmation, resolveText, showToast]);
 
     const handleMergeBackup = useCallback(async () => {
         addBreadcrumb('transfer:restore');
@@ -2273,6 +2294,7 @@ export const useSyncSettings = ({
             snapshots,
             isLoadingSnapshots,
             isRestoringSnapshot,
+            describeSnapshotRestore,
             onRestoreSnapshot: handleRestoreSnapshot,
         } satisfies Omit<SettingsSyncPageProps, 't'>,
         dataTransferProps: {
