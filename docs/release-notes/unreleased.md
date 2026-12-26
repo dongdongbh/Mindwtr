@@ -29,3 +29,4 @@ Changes collected since the latest stable release.
 - Desktop: the Font list now also shows Chinese, Japanese and Korean fonts that have no bold version, such as SimSun and KaiTi. Before, the list left them out. With such a font, bold text is drawn by thickening the normal letters, so it can look less sharp.
 - Desktop: sync no longer looks for an attachment file on another computer in the network, for example `\\server\share\plan.pdf`, unless Mindwtr's own data folder is there. The attachment stays in the list and keeps its address.
 - Web app: opening another file on the same address, such as a server status page, no longer replaces the page that Mindwtr shows when you are offline.
+- iPhone: the delay before App Lock asks again no longer depends on the date and time setting of the phone.

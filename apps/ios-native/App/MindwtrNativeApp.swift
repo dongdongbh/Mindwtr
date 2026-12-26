@@ -1279,10 +1279,10 @@ final class AppLockController: ObservableObject {
         let previous = phase
         phase = next
         if previous == .active && next != .active && !authenticating {
-            relockPolicy.leave(unlocked: enforced && !locked, now: Date().timeIntervalSince1970)
+            relockPolicy.leave(unlocked: enforced && !locked)
         }
         if next == .active {
-            let warmReturn = relockPolicy.resume(delayMinutes: relockDelayMinutes, now: Date().timeIntervalSince1970)
+            let warmReturn = relockPolicy.resume(delayMinutes: relockDelayMinutes)
             if enforced && locked && !authenticating && warmReturn {
                 locked = false
                 errorKey = nil
