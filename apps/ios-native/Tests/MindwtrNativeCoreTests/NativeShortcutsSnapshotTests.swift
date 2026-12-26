@@ -55,6 +55,16 @@ final class NativeShortcutsSnapshotTests: XCTestCase {
         try file.clearAppLock()
     }
 
+    func testReadReturnsNothingWhileAppLockIsOnEvenIfTheFileRemains() throws {
+        try file.publish(snapshotJSON())
+        let remaining = try Data(contentsOf: file.url)
+        try file.withdrawForAppLock()
+        try remaining.write(to: file.url)
+        XCTAssertNil(file.read())
+        try file.clearAppLock()
+        XCTAssertNotNil(file.read())
+    }
+
     func testPublishAfterAppLockClearsTheLockMarker() throws {
         try file.withdrawForAppLock()
         XCTAssertTrue(file.withdrawnForAppLock)

@@ -124,7 +124,7 @@ public struct NativeShortcutsSnapshotFile: Sendable {
     }
 
     public func read() -> NativeShortcutsSnapshot? {
-        guard let values = try? url.resourceValues(forKeys: [.fileSizeKey]), (values.fileSize ?? .max) <= Self.maximumBytes,
+        guard !withdrawnForAppLock, let values = try? url.resourceValues(forKeys: [.fileSizeKey]), (values.fileSize ?? .max) <= Self.maximumBytes,
               let data = try? Data(contentsOf: url) else { return nil }
         return NativeShortcutsSnapshot(json: String(decoding: data, as: UTF8.self))
     }
