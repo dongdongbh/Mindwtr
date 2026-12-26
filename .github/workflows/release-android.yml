@@ -320,7 +320,7 @@ jobs:
     needs: [preflight, build-native]
     runs-on: ubuntu-latest
     name: Android Publish
-    timeout-minutes: 30
+    timeout-minutes: 120
     concurrency:
 
       group: google-play-production
@@ -331,6 +331,33 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
+
+      - name: Wait for the desktop builds of this release
+        timeout-minutes: 85
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 160); do
+            if ! builds="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs?per_page=100" --paginate \
+              --jq '.jobs[] | select(.name | test("^(linux|macos|windows)( / |$)")) | "\(.conclusion // "pending") \(.name)"')"; then
+              sleep 30
+              continue
+            fi
+            failed="$(grep -vE '^(success|skipped|pending) ' <<< "$builds" | grep . || true)"
+            if [ -n "$failed" ]; then
+              echo "::error::Google Play gets no upload, because a desktop build did not pass: ${failed//$'\n'/, }"
+              exit 1
+            fi
+            if ! grep -q '^pending ' <<< "$builds"; then
+              echo "Every desktop build of this run passed or was not selected."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Google Play gets no upload, because the desktop builds did not finish in time."
+          exit 1
+        shell: bash
 
       - name: Authenticate Google Play API
         id: play_auth
