@@ -6192,24 +6192,15 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
                 try await acceptTaskAttachmentSave(result, request: request, currentHost: currentHost)
             } else {
-                try await readTaskAttachmentInventory(currentHost, adoptEditor: !taskPresented)
+                if taskAttachmentState != .discardedCleanup {
+                    try await readTaskAttachmentInventory(currentHost, adoptEditor: !taskPresented)
+                }
                 let summary = taskAttachmentSummary
                 guard !summary.isEmpty else { throw CocoaError(.coderReadCorrupt) }
                 let session = summary.text("sessionID")
-                let discard = summary.object("discard")
-                if !discard.isEmpty {
-                    let reply: String
-                    if [3, 4, 5].contains(summary.number("version")) {
-                        reply = try await currentHost.finishAttachmentDraftDiscardV3(expectedSession: session, requestId: discard.text("requestId"))
-                    } else {
-                        reply = try await currentHost.finishAttachmentDraftDiscard(expectedSession: session, requestId: discard.text("requestId"))
-                    }
-                    let value = try decode(reply)
-                    guard host === currentHost, value.text("sessionID") == session,
-                          value.text("requestId") == discard.text("requestId") else { throw CancellationError() }
-                    try await readTaskAttachmentInventory(currentHost, adoptEditor: !taskPresented)
+                if !summary.object("discard").isEmpty {
+                    try await finishTaskAttachmentDiscard(currentHost, adoptEditor: !taskPresented)
                     if taskAttachmentSummary.isEmpty {
-                        taskAttachmentDiscardRequest = nil
                         taskRecoveryGateVisible = taskRecoverySnapshot != nil || taskRecoveryCorrupt
                     }
                 } else {
@@ -42039,6 +42030,21 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         dismissSavedTask(refreshCaller: refreshCaller)
     }
 
+    private func finishTaskAttachmentDiscard(_ currentHost: CoreHost, adoptEditor: Bool) async throws {
+        let session = taskAttachmentSummary.text("sessionID")
+        let requestID = taskAttachmentSummary.object("discard").text("requestId")
+        let reply: String
+        if let interrupted = try await currentHost.retryPending() { reply = interrupted }
+        else if [3, 4, 5].contains(taskAttachmentSummary.number("version")) {
+            reply = try await currentHost.finishAttachmentDraftDiscardV3(expectedSession: session, requestId: requestID)
+        } else { reply = try await currentHost.finishAttachmentDraftDiscard(expectedSession: session, requestId: requestID) }
+        let value = try decode(reply)
+        guard host === currentHost, value.text("sessionID") == session,
+              value.text("requestId") == requestID else { throw CancellationError() }
+        try await readTaskAttachmentInventory(currentHost, adoptEditor: adoptEditor)
+        if taskAttachmentSummary.isEmpty { taskAttachmentDiscardRequest = nil }
+    }
+
     private func discardTaskAttachmentOwner(_ currentHost: CoreHost, close: Bool) async {
         guard taskAttachmentSaveRequest == nil, taskAttachmentState != .savedCleanup else {
             taskAttachmentError = label("taskRecovery.savedCleanupPending")
@@ -42054,16 +42060,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             try await readTaskAttachmentInventory(currentHost)
             let summary = taskAttachmentSummary
             guard host === currentHost, !summary.isEmpty else { throw CocoaError(.coderReadCorrupt) }
-            let session = summary.text("sessionID")
-            let discard = summary.object("discard")
-            let requestID: String
-            let reply: String
-            if !discard.isEmpty {
-                requestID = discard.text("requestId")
-                if [3, 4, 5].contains(summary.number("version")) {
-                    reply = try await currentHost.finishAttachmentDraftDiscardV3(expectedSession: session, requestId: requestID)
-                } else { reply = try await currentHost.finishAttachmentDraftDiscard(expectedSession: session, requestId: requestID) }
-            } else {
+            if summary.object("discard").isEmpty {
+                let session = summary.text("sessionID")
+                let requestID: String
+                let reply: String
                 let checkpoint = summary.object("checkpoint")
                 guard checkpoint.text("sessionID") == session,
                       !taskPresented || session == taskRecoverySession else { throw CocoaError(.coderReadCorrupt) }
@@ -42077,19 +42077,25 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 if [3, 4, 5].contains(summary.number("version")) { reply = try await currentHost.discardAttachmentDraftV3(requestJSON: request) }
                 else { reply = try await currentHost.discardAttachmentDraft(requestJSON: request) }
+                let value = try decode(reply)
+                guard host === currentHost, value.text("sessionID") == session,
+                      value.text("requestId") == requestID else { throw CancellationError() }
+                try await readTaskAttachmentInventory(currentHost, adoptEditor: true)
+                guard taskRecoverySnapshot == nil, taskAttachmentState == .discardedCleanup else { throw CocoaError(.coderReadCorrupt) }
             }
-            let value = try decode(reply)
-            guard host === currentHost, value.text("sessionID") == session,
-                  value.text("requestId") == requestID else { throw CancellationError() }
-            try await readTaskAttachmentInventory(currentHost, adoptEditor: true)
+            var cleanupError: String?
+            do { try await finishTaskAttachmentDiscard(currentHost, adoptEditor: true) }
+            catch {
+                guard host === currentHost, taskAttachmentState == .discardedCleanup else { throw error }
+                cleanupError = self.userMessage(error)
+            }
             guard taskRecoverySnapshot == nil,
                   taskAttachmentState == .none || taskAttachmentState == .discardedCleanup else { throw CocoaError(.coderReadCorrupt) }
-            if taskAttachmentSummary.isEmpty { taskAttachmentDiscardRequest = nil }
             taskRecoveryCorrupt = false
             taskRecoveryConflict = nil
             taskRecoveryCheckpointError = nil
             taskRecoveryGateVisible = taskAttachmentState != .none
-            taskAttachmentError = nil
+            taskAttachmentError = cleanupError
             taskRecoveryTouched = []
             taskRecoveryChecklistTouched = false
             taskRecoveryAttachmentsOwned = false

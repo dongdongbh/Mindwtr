@@ -7099,12 +7099,21 @@ final class FoundationUITests: XCTestCase {
         app.terminate()
     }
 
-    func testOwnedEmptyDiscardCleanupRetryReleasesRecoveryGateThroughRestart() {
+    func testOwnedEmptyDiscardFinishesItsFileCleanupWithoutTheRecoveryScreenThroughRestart() {
+        discardOwnedEmptyDraft(cleanupInterrupted: false)
+    }
+
+    func testOwnedEmptyDiscardRetryFinishesAnInterruptedFileCleanupThroughRestart() {
+        discardOwnedEmptyDraft(cleanupInterrupted: true)
+    }
+
+    private func discardOwnedEmptyDraft(cleanupInterrupted: Bool) {
         continueAfterFailure = false
         let app = uiApp()
         let library = UUID().uuidString.lowercased()
         app.launchArguments = ["--native-ui-test-library", library]
-        print("Owned empty discard retry isolated library: " + library)
+        if cleanupInterrupted { app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = "attachmentOwnedDiscardFinish" }
+        print("Owned empty discard isolated library: " + library)
         app.launch()
         boardTap(app, "capture-open")
         let capture = app.textViews["capture-input"]
@@ -7127,20 +7136,22 @@ final class FoundationUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["task-attachment-error"].exists)
         boardTap(app, "task-view-close"); boardTap(app, "task-editor-discard")
         let gate = app.descendants(matching: .any).matching(identifier: "task-recovery-gate").firstMatch
-        XCTAssertTrue(gate.waitForExistence(timeout: 30))
-        let retry = app.buttons["task-attachment-retry"]
-        boardEnabled(retry, timeout: 30)
-        XCTAssertTrue(app.buttons["task-attachment-continue"].exists)
-        XCTAssertTrue(app.staticTexts["task-attachment-status"].label.contains("discarded"))
-        XCTAssertFalse(app.staticTexts["task-attachment-error"].exists)
-        retry.tap()
+        if cleanupInterrupted {
+            XCTAssertTrue(gate.waitForExistence(timeout: 30))
+            let retry = app.buttons["task-attachment-retry"]
+            boardEnabled(retry, timeout: 30)
+            XCTAssertTrue(app.buttons["task-attachment-continue"].exists)
+            XCTAssertTrue(app.staticTexts["task-attachment-status"].label.contains("discarded"))
+            XCTAssertTrue(app.staticTexts["task-attachment-error"].exists)
+            retry.tap()
+        }
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardEnabled(row, timeout: 30)
         XCTAssertFalse(gate.exists)
         XCTAssertFalse(app.buttons["task-recovery-resume"].exists)
         XCTAssertFalse(app.buttons["task-recovery-open"].exists)
         XCTAssertFalse(app.buttons["Attachment discard unsaved"].exists)
-        app.terminate(); app.launch()
+        app.terminate(); app.launchEnvironment["MINDWTR_UI_TEST_FAIL_COMMIT"] = nil; app.launch()
         boardEnabled(app.buttons["tab-inbox"], timeout: 30)
         boardEnabled(row, timeout: 30)
         XCTAssertFalse(gate.exists)

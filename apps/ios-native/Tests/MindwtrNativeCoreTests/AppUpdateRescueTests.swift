@@ -185,10 +185,11 @@ final class AppUpdateRescueTests: XCTestCase {
     }
     func testAStuckFileDraftOpensWithItsTextAndSavesAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0
-        for (cacheKept, after) in [(true, SyncAfter.sameSession), (true, .restart), (false, .sameSession), (false, .restart)] {
-            let context = "cache kept: \(cacheKept), sync \(after)"
+        for (filesKept, after) in [(true, SyncAfter.sameSession), (true, .restart), (false, .sameSession), (false, .restart)] {
+            let context = "files kept: \(filesKept), sync \(after)"
             do {
-                let app = try updatedApp("file-draft"); if !cacheKept { try clearCaches(app) }
+                let app = try updatedApp("file-draft")
+                if !filesKept { try clearCaches(app); try FileManager.default.removeItem(at: app.appendingPathComponent("Documents/attachments")) }
                 var host = try await start(app)
                 let stuck = try await host.readEditorDraft()
                 _ = try await host.recoverAttachmentDraftV3(expectedSession: XCTUnwrap(stuck).sessionID)

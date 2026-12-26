@@ -736,6 +736,7 @@ final class NativeAttachmentDraftCoordinator {
     private func nothingWritten(_ requestID: String) throws -> Bool {
         let installation = ".mindwtr-install-" + requestID.replacingOccurrences(of: "-", with: "")
         let managed = try NativeAttachmentFiles.filePath(movedFolder?.current(managedURI) ?? managedURI)
+        guard FileManager.default.fileExists(atPath: managed) else { return true }
         return try !FileManager.default.contentsOfDirectory(atPath: managed).contains { $0.hasPrefix(installation) }
     }
     private func preflightAdvanceV3(_ record: Store.MixedRecord, admission: Bool) throws {

@@ -32156,7 +32156,7 @@ private final class Engine: @unchecked Sendable {
         return "\(UInt64(actual.st_dev)):\(UInt64(actual.st_ino))"
     }
     #if DEBUG
-    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker"])
+    private static let isolatedCommitFailureMethods = NativeStartupRecovery.methods.union(somedayMoveCommits).union(["draftCommit", "capturePicker", ownedDiscardMethod])
         .union(HostMethod.registry.filter { $0.value.journaled }.keys.map { $0 + "Commit" })
 
     func configureIsolatedCommitFailure(methods: Set<String>, count: Int) throws {
@@ -32169,6 +32169,13 @@ private final class Engine: @unchecked Sendable {
             throw HostFailure("Isolated commit failure fixture is unavailable")
         }
         var remaining = count, failingInvocation: Int?
+        if methods.contains(Self.ownedDiscardMethod) {
+            faults.journalRemove = { [weak self] in
+                guard self?.pending?.method == Self.ownedDiscardMethod, remaining > 0 else { return }
+                remaining -= 1
+                throw HostFailure("Isolated file cleanup interrupted")
+            }
+        }
         faults.beforeSQL = { [weak self] sql in
             guard sql == "COMMIT", let self, let method = self.pending?.method, methods.contains(method) else { return }
             if failingInvocation != self.invocationSerial {
