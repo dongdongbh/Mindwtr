@@ -66,6 +66,20 @@ enum AppFolderLayout {
         return { stop.signal(); stopped.wait() }
     }
 
+    func restartPhone(_ root: URL) throws {
+        var info = stat()
+        guard lstat(root.path, &info) == 0 else { throw HostFailure("The app folder is missing") }
+        let folder = database(root).deletingLastPathComponent(), old = "(?<![0-9:])\(UInt64(info.st_dev)):(?=[0-9])"
+        var changed = false
+        for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where file.pathExtension == "json" {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            let next = text.replacingOccurrences(of: old, with: "\(UInt64(info.st_dev) + 2):", options: .regularExpression)
+            guard next != text else { continue }
+            try Data(next.utf8).write(to: file); changed = true
+        }
+        guard changed else { throw HostFailure("No saved step names a device") }
+    }
+
     func move(_ root: URL, foreign: Bool = false) throws -> URL {
         let suffix = self == .production ? [] : root.pathComponents.suffix(3)
         let old = suffix.reduce(root) { url, _ in url.deletingLastPathComponent() }

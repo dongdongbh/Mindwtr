@@ -134,10 +134,12 @@ final class AppUpdateRescueTests: XCTestCase {
 
     func testVoiceRecordingsThat140CouldNotSaveComeBackAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0
-        for (name, recordingKept) in [("voice-typed", true), ("voice-untitled", true), ("voice-typed", false), ("voice-untitled", false)] {
-            let context = "\(name), recording kept: \(recordingKept)"
+        let folders = [("voice-typed", true), ("voice-untitled", true), ("voice-typed", false), ("voice-untitled", false)]
+        for (name, recordingKept, phoneRestarted) in folders.flatMap({ [($0.0, $0.1, false), ($0.0, $0.1, true)] }) {
+            let context = "\(name), recording kept: \(recordingKept), phone restarted: \(phoneRestarted)"
             do {
                 let app = try updatedApp(name); if !recordingKept { try clearCaches(app) }
+                if phoneRestarted { try layout.restartPhone(app) }
                 let host = try await start(app)
                 let voice = try XCTUnwrap(tasks(app).last), title = try XCTUnwrap(voice["title"] as? String)
                 XCTAssertTrue(title.hasPrefix(name == "voice-typed" ? "Typed voice task" : "Audio Note "), "\(context) \(title)")
@@ -158,10 +160,11 @@ final class AppUpdateRescueTests: XCTestCase {
                 await host.close()
                 let again = try await start(app); await again.close()
                 XCTAssertEqual(try tasks(app).count, 4, context)
+                XCTAssertEqual(layout.log(app).contains("v1.4.1/ios-file-step-after-restart"), phoneRestarted && recordingKept, context)
                 finished += 1
             } catch { failures.append("\(context): \(error)") }
         }
-        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 4)
+        XCTAssertEqual(failures, []); XCTAssertEqual(finished, 8)
     }
     func testSpeechResultsWithAProjectThat140DidNotFinishAreSavedAfterTheUpdate() async throws {
         var failures: [String] = [], finished = 0

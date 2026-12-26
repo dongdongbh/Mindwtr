@@ -9732,6 +9732,7 @@ private final class Engine: @unchecked Sendable {
         if let file = command.voiceFiles { (try? newVoiceFiles())?.retireStage(file.located(in: try movedVoiceFolder(file))) }
         try clearPending(); voiceWarmEnvelope = nil
         logMovedStep(command.voiceFiles.flatMap { try? movedVoiceFolder($0) })
+        if let file = command.voiceFiles { logStepAfterRestart("voice", [file.source.identity, file.stage?.directoryIdentity]) }
         acknowledgeVoice(action == .settings ? "settings" : action == .capture ? "capture" : "speech", action == .result ? ((try NativeVoiceJSON.object(value, maximum: 2 * 1024 * 1024)["outcome"] as? String) ?? "failed") : "saved", binding: binding)
         return value
     }
@@ -32119,6 +32120,12 @@ private final class Engine: @unchecked Sendable {
     private func logMovedStep(_ folder: MovedDraftFolder?) {
         guard folder != nil else { return }
         _ = try? invoke("attachmentDraftAcknowledged", arguments: ["draft-folder-moved", "finished"])
+    }
+    private func logStepAfterRestart(_ step: String, _ savedIdentities: [String?]) {
+        var info = stat()
+        guard lstat(databaseURL.path, &info) == 0,
+              savedIdentities.contains(where: { $0.map { !$0.hasPrefix("\(UInt64(info.st_dev)):") } ?? false }) else { return }
+        _ = try? invoke("attachmentDraftAcknowledged", arguments: ["file-step-after-restart", step])
     }
     private func movedCleanupProof(_ proof: NativeAttachmentFiles.BaselineAttachmentProof) throws -> NativeAttachmentFiles.BaselineAttachmentProof {
         guard let folder = URL(string: proof.targetURI)?.deletingLastPathComponent().absoluteString,

@@ -8121,7 +8121,8 @@ globalThis.MindwtrHost = {
             const containerRecovery = operation === 'container-relocation' && outcome === 'confirmed';
             const droppedRefusedFile = operation === 'draft-refused-file-dropped' && outcome === 'confirmed';
             const discardedFileCopy = operation === 'discarded-file-copy' && outcome === 'confirmed';
-            const movedDraft = droppedRefusedFile || discardedFileCopy || operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
+            const stepAfterRestart = operation === 'file-step-after-restart' && ['voice', 'draft', 'project', 'reminders'].includes(outcome);
+            const movedDraft = droppedRefusedFile || discardedFileCopy || stepAfterRestart || operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
             const fileOpen = operation === 'file-open' && outcome === 'prepared';
             const projectFileOpen = operation === 'project-file-open' && outcome === 'prepared';
             const relocatedOpen = ['relocated-task-file-open', 'relocated-project-file-open'].includes(operation) && outcome === 'prepared';
@@ -8179,6 +8180,7 @@ globalThis.MindwtrHost = {
                         : containerRecovery ? { releaseCheck: 'v1.3.5/ios-attachment-container-recovery' }
                         : droppedRefusedFile ? { releaseCheck: 'v1.4.1/ios-draft-refused-file-dropped' }
                         : discardedFileCopy ? { releaseCheck: 'v1.4.1/ios-discard-frees-sync' }
+                        : stepAfterRestart ? { releaseCheck: 'v1.4.1/ios-file-step-after-restart' }
                         : movedDraft ? { releaseCheck: 'v1.4.1/ios-draft-folder-moved' }
                         : preexistingReplay ? { releaseCheck: 'v1.3.5/ios-preexisting-attachment-journal-replay' }
                         : ownedResume ? { releaseCheck: 'v1.3.5/ios-owned-editor-resume' }

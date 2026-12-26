@@ -66,6 +66,16 @@ public struct UnchangedFileMark: Equatable, Sendable {
   }
 }
 
+public func matchesSavedFileIdentity(_ current: String, saved: String) -> Bool {
+  func inode(_ value: String) -> UInt64? {
+    let parts = value.split(separator: ":", omittingEmptySubsequences: false)
+    guard parts.count == 2, UInt64(parts[0]) != nil else { return nil }
+    return UInt64(parts[1])
+  }
+  guard let current = inode(current), let saved = inode(saved) else { return false }
+  return current == saved
+}
+
 public func movedAppContainerIndex(_ old: [String], _ current: [String]) -> Int? {
   func sameName(_ a: String, _ b: String) -> Bool { a.utf8.elementsEqual(b.utf8) }
   func containerUUID(_ value: String) -> Bool {
@@ -593,9 +603,10 @@ final class AttachmentFileInstallerEngine {
 
   private func retainedDirectoryMatches(_ descriptor: Int32, parent: Int32, name: String, expected: String) throws -> Bool {
     var named = stat()
-    return try directoryIdentity(descriptor: descriptor) == expected
+    let opened = try directoryIdentity(descriptor: descriptor)
+    return matchesSavedFileIdentity(opened, saved: expected)
       && Darwin.fstatat(parent, name, &named, AT_SYMLINK_NOFOLLOW) == 0 && named.st_mode & S_IFMT == S_IFDIR
-      && "\(UInt64(named.st_dev)):\(UInt64(named.st_ino))" == expected
+      && "\(UInt64(named.st_dev)):\(UInt64(named.st_ino))" == opened
   }
 
   func prepareImmutableStage(targetInput: URL, operationId: String,
@@ -643,7 +654,7 @@ final class AttachmentFileInstallerEngine {
     guard isSha256(expectedStagedSha256), [expectedStagedIdentity, expectedDirectoryIdentity, expectedPrivateDirectoryIdentity].allSatisfy(Self.validIdentityToken)
     else { throw installerError("Retained attachment publication proof is invalid") }
     return try withRetainedDirectoryLock(root, requireAuthority: requireAuthority) {
-      guard try self.directoryIdentity(descriptor: root) == expectedDirectoryIdentity else { throw installerError("Retained attachment root changed") }
+      guard try matchesSavedFileIdentity(self.directoryIdentity(descriptor: root), saved: expectedDirectoryIdentity) else { throw installerError("Retained attachment root changed") }
       let directory = Darwin.openat(root, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
       guard directory >= 0 else { throw installerError("Could not retain publication namespace") }
       defer { Darwin.close(directory) }
@@ -651,7 +662,7 @@ final class AttachmentFileInstallerEngine {
       guard source >= 0 else { throw installerError("Could not retain publication stage") }
       defer { Darwin.close(source) }
       let before = try self.publicationIdentity(descriptor: source)
-      guard self.identityToken(before) == expectedStagedIdentity,
+      guard matchesSavedFileIdentity(self.identityToken(before), saved: expectedStagedIdentity),
         try self.retainedDirectoryMatches(directory, parent: root, name: name, expected: expectedPrivateDirectoryIdentity),
         try self.retainedFileMatches(source, parent: directory, name: "stage", expected: before) else {
         throw installerError("Retained publication generation is unsafe")
@@ -661,7 +672,7 @@ final class AttachmentFileInstallerEngine {
         try requireAuthority()
         guard try self.retainedDirectoryMatches(directory, parent: root, name: name, expected: expectedPrivateDirectoryIdentity),
           try self.retainedFileMatches(source, parent: directory, name: "stage", expected: before),
-          self.identityToken(before) == expectedStagedIdentity, digest == expectedStagedSha256 else {
+          matchesSavedFileIdentity(self.identityToken(before), saved: expectedStagedIdentity), digest == expectedStagedSha256 else {
           throw installerError("Retained publication generation changed")
         }
       }
@@ -683,7 +694,7 @@ final class AttachmentFileInstallerEngine {
       guard published >= 0 else { throw installerError("Could not verify retained publication") }
       defer { Darwin.close(published) }
       let publishedIdentity = try self.publicationIdentity(descriptor: published)
-      guard self.identityToken(publishedIdentity) == expectedStagedIdentity,
+      guard publishedIdentity.device == before.device, publishedIdentity.inode == before.inode,
         try self.sha256(descriptor: published) == expectedStagedSha256,
         try self.retainedFileMatches(published, parent: root, name: target, expected: publishedIdentity) else {
         throw installerError("Retained publication failed verification")
@@ -708,7 +719,7 @@ final class AttachmentFileInstallerEngine {
       [expectedStagedIdentity, expectedDirectoryIdentity, expectedPrivateDirectoryIdentity].allSatisfy(Self.validIdentityToken)
     else { throw installerError("Retained attachment retirement proof is invalid") }
     return try withRetainedDirectoryLock(root, requireAuthority: requireAuthority) {
-      guard try self.directoryIdentity(descriptor: root) == expectedDirectoryIdentity else { return .conflict }
+      guard try matchesSavedFileIdentity(self.directoryIdentity(descriptor: root), saved: expectedDirectoryIdentity) else { return .conflict }
       func namespaceAbsent() throws -> Bool {
         try requireAuthority()
         var named = stat()
@@ -738,7 +749,7 @@ final class AttachmentFileInstallerEngine {
       if source >= 0 {
         defer { Darwin.close(source) }
         let identity = try self.publicationIdentity(descriptor: source)
-        guard self.identityToken(identity) == expectedStagedIdentity,
+        guard matchesSavedFileIdentity(self.identityToken(identity), saved: expectedStagedIdentity),
           try self.retainedFileMatches(source, parent: directory, name: "stage", expected: identity), try check() else { return .conflict }
         try self.faultInjector(.beforeOwnedPrivateStageUnlink)
         guard try check(), try self.retainedFileMatches(source, parent: directory, name: "stage", expected: identity),
@@ -1291,9 +1302,9 @@ final class AttachmentFileInstallerEngine {
       guard
         before == after,
         digest == expectedStagedSha256,
-        self.identityToken(after) == expectedStagedIdentity,
-        try self.directoryIdentity(descriptor: targetDescriptor) == expectedDirectoryIdentity,
-        try self.directoryIdentity(descriptor: privateDescriptor) == expectedPrivateDirectoryIdentity
+        matchesSavedFileIdentity(self.identityToken(after), saved: expectedStagedIdentity),
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: targetDescriptor), saved: expectedDirectoryIdentity),
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: privateDescriptor), saved: expectedPrivateDirectoryIdentity)
       else {
         throw installerError("Staged attachment changed before native publication")
       }
@@ -1312,8 +1323,8 @@ final class AttachmentFileInstallerEngine {
         throw installerError("Could not flush private attachment stage")
       }
       guard
-        try self.directoryIdentity(descriptor: targetDescriptor) == expectedDirectoryIdentity,
-        try self.directoryIdentity(descriptor: privateDescriptor) == expectedPrivateDirectoryIdentity
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: targetDescriptor), saved: expectedDirectoryIdentity),
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: privateDescriptor), saved: expectedPrivateDirectoryIdentity)
       else {
         throw installerError("Attachment publication directory identity changed")
       }
@@ -1345,8 +1356,8 @@ final class AttachmentFileInstallerEngine {
       }
       try self.faultInjector(.beforeImmutablePrivateDirectoryRetirement)
       guard
-        try self.directoryIdentity(descriptor: targetDescriptor) == expectedDirectoryIdentity,
-        try self.directoryIdentity(descriptor: privateDescriptor) == expectedPrivateDirectoryIdentity
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: targetDescriptor), saved: expectedDirectoryIdentity),
+        try matchesSavedFileIdentity(self.directoryIdentity(descriptor: privateDescriptor), saved: expectedPrivateDirectoryIdentity)
       else {
         throw installerError("Attachment publication directory identity changed before cleanup")
       }
@@ -1358,8 +1369,8 @@ final class AttachmentFileInstallerEngine {
       guard
         statResult == 0,
         namedPrivateDirectory.st_mode & S_IFMT == S_IFDIR,
-        "\(UInt64(namedPrivateDirectory.st_dev)):\(UInt64(namedPrivateDirectory.st_ino))"
-          == expectedPrivateDirectoryIdentity
+        try "\(UInt64(namedPrivateDirectory.st_dev)):\(UInt64(namedPrivateDirectory.st_ino))"
+          == self.directoryIdentity(descriptor: privateDescriptor)
       else {
         throw installerError("Private attachment publication directory changed before cleanup")
       }
@@ -1522,7 +1533,8 @@ final class AttachmentFileInstallerEngine {
     try validateImmutableRecoveryPaths(stagedInput: stagedInput, targetInput: targetInput, createRoot: mode == .legacy)
     if mode == .owned {
       try validateTargetPath(Self.canonical(targetInput))
-      guard try directoryIdentity(targetRoot) == expectedDirectoryIdentity else { return .conflict }
+      guard let expectedDirectoryIdentity,
+        try matchesSavedFileIdentity(directoryIdentity(targetRoot), saved: expectedDirectoryIdentity) else { return .conflict }
     }
     let quarantine = targetRoot.appendingPathComponent(
       "\(installerArtifactPrefix)\(operationId).quarantine",
@@ -1548,7 +1560,7 @@ final class AttachmentFileInstallerEngine {
           ? .missing
           : .conflict
       }
-      guard try self.directoryIdentity(self.targetRoot) == expectedDirectoryIdentity else {
+      guard try matchesSavedFileIdentity(self.directoryIdentity(self.targetRoot), saved: expectedDirectoryIdentity) else {
         return .conflict
       }
       switch try self.nodeKind(quarantine) {
@@ -1568,7 +1580,7 @@ final class AttachmentFileInstallerEngine {
       default:
         return .conflict
       }
-      guard try self.directoryIdentity(self.targetRoot) == expectedDirectoryIdentity else {
+      guard try matchesSavedFileIdentity(self.directoryIdentity(self.targetRoot), saved: expectedDirectoryIdentity) else {
         return .conflict
       }
       guard try self.nodeKind(quarantinedStage) == .regularFile else { return .conflict }
@@ -1577,7 +1589,7 @@ final class AttachmentFileInstallerEngine {
       let after = try self.publicationIdentity(quarantinedStage)
       guard
         before == after,
-        identityToken(after) == expectedStagedIdentity,
+        matchesSavedFileIdentity(identityToken(after), saved: expectedStagedIdentity),
         digest == expectedStagedSha256
       else {
         return .conflict
@@ -1656,25 +1668,27 @@ final class AttachmentFileInstallerEngine {
       if rootDescriptor >= 0 { Darwin.close(rootDescriptor) }
     }
     func rootMatches() throws -> Bool {
-      try directoryIdentity(descriptor: rootDescriptor) == rootToken
-        && directoryIdentity(targetRoot) == rootToken && Self.canonical(targetRoot) == targetRoot
+      let opened = try directoryIdentity(descriptor: rootDescriptor)
+      return try matchesSavedFileIdentity(opened, saved: rootToken)
+        && directoryIdentity(targetRoot) == opened && Self.canonical(targetRoot) == targetRoot
     }
     func privateMatches() throws -> Bool {
       var named = stat()
+      let opened = try directoryIdentity(descriptor: privateDescriptor)
       return try rootMatches()
-        && directoryIdentity(descriptor: privateDescriptor) == privateToken
+        && matchesSavedFileIdentity(opened, saved: privateToken)
         && Darwin.fstatat(rootDescriptor, name, &named, AT_SYMLINK_NOFOLLOW) == 0
         && named.st_mode & S_IFMT == S_IFDIR
-        && "\(UInt64(named.st_dev)):\(UInt64(named.st_ino))" == privateToken
+        && "\(UInt64(named.st_dev)):\(UInt64(named.st_ino))" == opened
     }
     func stageMatches() throws -> Bool {
       var opened = stat(), named = stat()
       return try privateMatches()
         && Darwin.fstat(stageDescriptor, &opened) == 0 && opened.st_mode & S_IFMT == S_IFREG && opened.st_nlink == 1
-        && "\(UInt64(opened.st_dev)):\(UInt64(opened.st_ino))" == stageToken
+        && matchesSavedFileIdentity("\(UInt64(opened.st_dev)):\(UInt64(opened.st_ino))", saved: stageToken)
         && Darwin.fstatat(privateDescriptor, "stage", &named, AT_SYMLINK_NOFOLLOW) == 0
         && named.st_mode & S_IFMT == S_IFREG && named.st_nlink == 1
-        && "\(UInt64(named.st_dev)):\(UInt64(named.st_ino))" == stageToken
+        && named.st_dev == opened.st_dev && named.st_ino == opened.st_ino
     }
     func stageAbsent() -> Bool {
       var named = stat()
@@ -1703,9 +1717,9 @@ final class AttachmentFileInstallerEngine {
       return .missing
     }
     guard let expectedDirectoryIdentity,
-          try directoryIdentity(targetRoot) == expectedDirectoryIdentity,
+          try matchesSavedFileIdentity(directoryIdentity(targetRoot), saved: expectedDirectoryIdentity),
           let expectedPrivateDirectoryIdentity, privateKind == .directory,
-          try directoryIdentity(privateDirectory) == expectedPrivateDirectoryIdentity else { return .conflict }
+          try matchesSavedFileIdentity(directoryIdentity(privateDirectory), saved: expectedPrivateDirectoryIdentity) else { return .conflict }
     if owned {
       privateDescriptor = Darwin.openat(rootDescriptor, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
       guard privateDescriptor >= 0 else { throw installerError("Could not retain owned attachment private directory") }
@@ -1719,7 +1733,7 @@ final class AttachmentFileInstallerEngine {
     }
     if !missingStage {
       guard let expectedStagedIdentity,
-            identityToken(try publicationIdentity(privateStage)) == expectedStagedIdentity else { return .conflict }
+            matchesSavedFileIdentity(identityToken(try publicationIdentity(privateStage)), saved: expectedStagedIdentity) else { return .conflict }
       if owned {
         stageDescriptor = Darwin.openat(privateDescriptor, "stage", O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard stageDescriptor >= 0 else { throw installerError("Could not retain owned attachment stage") }
