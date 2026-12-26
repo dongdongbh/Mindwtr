@@ -8,6 +8,11 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 const KEYRING_FALLBACK_WARNING_EVENT: &str = "keyring-fallback-warning";
+#[cfg(any(target_os = "linux", test))]
+const PASSWORD_STORE_SILENT: &str =
+    "The system password store did not answer. Nothing was saved. Unlock it and try again.";
+#[cfg(target_os = "linux")]
+const KEYRING_SAVE_CHECK: &str = "save_check";
 const CONFIG_CREDENTIAL_STATE_FILE_NAME: &str = "config-credential-state.json";
 const CONFIG_CREDENTIAL_STATE_VERSION: u8 = 1;
 const CREDENTIAL_BINDING_HMAC_PREFIX: &str = "hmac-sha256:";
@@ -2341,6 +2346,7 @@ fn keyring_entry(app: &tauri::AppHandle, key: &str) -> Result<Entry, String> {
 struct PasswordStorePatience {
     limit: std::time::Duration,
     late_reads: std::sync::atomic::AtomicUsize,
+    save_check_answered_at: std::sync::Mutex<Option<std::time::Instant>>,
 }
 
 #[cfg(any(target_os = "linux", test))]
@@ -2349,6 +2355,7 @@ impl PasswordStorePatience {
         Self {
             limit,
             late_reads: std::sync::atomic::AtomicUsize::new(0),
+            save_check_answered_at: std::sync::Mutex::new(None),
         }
     }
 
@@ -2356,8 +2363,26 @@ impl PasswordStorePatience {
         if self.late_reads.load(std::sync::atomic::Ordering::SeqCst) == 0 {
             Ok(())
         } else {
-            Err("The system password store has not answered yet".to_string())
+            Err(PASSWORD_STORE_SILENT.to_string())
         }
+    }
+
+    fn require_answer_before_save(
+        &'static self,
+        check: impl FnOnce() -> Result<(), String> + Send + 'static,
+    ) -> Result<(), String> {
+        self.refuse_while_unanswered()?;
+        let mut answered_at = self
+            .save_check_answered_at
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if answered_at.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60)) {
+            return Ok(());
+        }
+        let _ = self.read(check);
+        self.refuse_while_unanswered()?;
+        *answered_at = Some(std::time::Instant::now());
+        Ok(())
     }
 
     fn read<Value: Send + 'static>(
@@ -2389,7 +2414,7 @@ impl PasswordStorePatience {
         log::warn!(
             "System password store did not answer in time extra.releaseCheck=v1.4.2/password-store-timeout outcome=unavailable"
         );
-        Err("The system password store did not answer in time".to_string())
+        Err(PASSWORD_STORE_SILENT.to_string())
     }
 }
 
@@ -2440,18 +2465,12 @@ pub(crate) fn set_keyring_secret(
         return Err("Portable mode stores secrets in secrets.toml".to_string());
     }
     #[cfg(target_os = "linux")]
-    PASSWORD_STORE_PATIENCE.refuse_while_unanswered()?;
-    #[cfg(target_os = "linux")]
-    if uses_secret_portal() {
+    {
+        PASSWORD_STORE_PATIENCE.refuse_while_unanswered()?;
         let stores_credential = value
             .as_deref()
             .is_some_and(|value| !value.trim().is_empty());
-        crate::portal_secrets::set(
-            &get_secrets_path(app).with_file_name("portal-secrets.keyring"),
-            &keyring_service(app),
-            key,
-            value,
-        )?;
+        write_keyring_secret(app, key, value)?;
         if stores_credential && crate::install::is_snap() {
             let diagnostic = format!(
                 "Snap encrypted credential write verified extra.releaseCheck=v1.3.10/snap-secret-portal"
@@ -2459,6 +2478,47 @@ pub(crate) fn set_keyring_secret(
             crate::logging::append_native_log_line(app, &diagnostic);
         }
         return Ok(());
+    }
+    #[cfg(not(target_os = "linux"))]
+    write_keyring_secret(app, key, value)
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn require_answering_password_store(app: &tauri::AppHandle) -> Result<(), String> {
+    if !keyring_enabled() {
+        return Ok(());
+    }
+    let checked_app = app.clone();
+    PASSWORD_STORE_PATIENCE
+        .require_answer_before_save(move || {
+            write_keyring_secret(&checked_app, KEYRING_SAVE_CHECK, Some("ready".to_string()))?;
+            write_keyring_secret(&checked_app, KEYRING_SAVE_CHECK, None)
+        })
+        .inspect_err(|message| {
+            if let Err(error) = app.emit(KEYRING_FALLBACK_WARNING_EVENT, message.as_str()) {
+                log::warn!("Failed to emit password store warning: {error}");
+            }
+        })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn require_answering_password_store(_app: &tauri::AppHandle) -> Result<(), String> {
+    Ok(())
+}
+
+fn write_keyring_secret(
+    app: &tauri::AppHandle,
+    key: &str,
+    value: Option<String>,
+) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if uses_secret_portal() {
+        return crate::portal_secrets::set(
+            &get_secrets_path(app).with_file_name("portal-secrets.keyring"),
+            &keyring_service(app),
+            key,
+            value,
+        );
     }
     let entry = keyring_entry(app, key)?;
     match value {
@@ -2528,6 +2588,7 @@ pub(crate) fn set_ai_key(
     provider: String,
     value: Option<String>,
 ) -> Result<(), String> {
+    require_answering_password_store(&app)?;
     let _config_guard = lock_config_read_modify_write()?;
     let next_value = value.and_then(|v| {
         let trimmed = v.trim().to_string();
@@ -2675,6 +2736,7 @@ pub(crate) fn set_ai_key_strict(
     provider: String,
     value: Option<String>,
 ) -> Result<(), String> {
+    require_answering_password_store(&app)?;
     let _config_guard = lock_config_read_modify_write()?;
     let plaintext_fallback = write_ai_key_strict_paths_with(
         &get_config_path(&app),
@@ -3436,6 +3498,9 @@ pub(crate) fn set_webdav_config(
     allow_weak_fingerprint: Option<bool>,
     replace_password: Option<bool>,
 ) -> Result<bool, String> {
+    if !password.trim().is_empty() {
+        require_answering_password_store(&app)?;
+    }
     let _config_guard = lock_config_read_modify_write()?;
     let url = url.trim().to_string();
     let allow_insecure_http = allow_insecure_http.unwrap_or(false);
@@ -3512,6 +3577,9 @@ pub(crate) fn set_cloud_config(
     token: String,
     allow_insecure_http: Option<bool>,
 ) -> Result<bool, String> {
+    if !token.trim().is_empty() {
+        require_answering_password_store(&app)?;
+    }
     let _config_guard = lock_config_read_modify_write()?;
     let url = url.trim().to_string();
     let next_token = {
@@ -3684,6 +3752,31 @@ mod tests {
             std::thread::yield_now();
         }
         assert_eq!(store.read(|| Ok(Some("now"))), Ok(Some("now")));
+    }
+
+    #[test]
+    fn a_save_is_refused_only_while_the_password_store_is_silent() {
+        let missing = patient_for(5_000);
+        assert_eq!(
+            missing.require_answer_before_save(|| Err("no password store".to_string())),
+            Ok(())
+        );
+        assert_eq!(
+            missing.require_answer_before_save(|| panic!("checked again within a minute")),
+            Ok(())
+        );
+
+        let silent = patient_for(50);
+        let (unlock, unlocked) = std::sync::mpsc::channel::<()>();
+        let refused = silent
+            .require_answer_before_save(move || unlocked.recv().map_err(|error| error.to_string()));
+        assert_eq!(refused, Err(PASSWORD_STORE_SILENT.to_string()));
+
+        unlock.send(()).unwrap();
+        while silent.refuse_while_unanswered().is_err() {
+            std::thread::yield_now();
+        }
+        assert_eq!(silent.require_answer_before_save(|| Ok(())), Ok(()));
     }
 
     fn test_binding_key() -> Option<String> {

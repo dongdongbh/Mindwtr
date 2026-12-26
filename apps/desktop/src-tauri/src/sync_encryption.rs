@@ -494,6 +494,7 @@ fn store_cached_key(app: &tauri::AppHandle, key: &[u8; KEY_LEN]) -> Result<Optio
         Ok(()) => Ok(None),
         Err(error) => {
             log::warn!("Sync encryption key kept in the local config directory: {error}");
+            crate::config::emit_keyring_fallback_warning(app, "Sync encryption key");
             Ok(Some(encoded))
         }
     }
@@ -866,10 +867,12 @@ pub(crate) fn clear_sync_encryption_key_material(app: tauri::AppHandle) -> Resul
 
 #[tauri::command(async)]
 pub(crate) fn derive_sync_encryption_key(
+    app: tauri::AppHandle,
     passphrase: String,
     salt: Option<String>,
     kdf_params: Option<KdfParamsPayload>,
 ) -> Result<SyncEncryptionKeyMaterialPayload, String> {
+    crate::config::require_answering_password_store(&app)?;
     let salt_bytes = match salt {
         Some(hex) => {
             let raw = hex_to_bytes(&hex).ok_or_else(|| "Sync encryption salt must be hex".to_string())?;

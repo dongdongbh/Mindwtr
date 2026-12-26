@@ -492,6 +492,12 @@ pub(crate) fn set_email_capture_config(
     config: Value,
     password: Option<String>,
 ) -> Result<Value, EmailCaptureError> {
+    if password
+        .as_deref()
+        .is_some_and(|value| !value.trim().is_empty())
+    {
+        crate::config::require_answering_password_store(&app).map_err(EmailCaptureError::other)?;
+    }
     let _config_guard = lock_config_read_modify_write().map_err(EmailCaptureError::other)?;
     let _state_guard = lock_email_capture_state().map_err(EmailCaptureError::other)?;
     let payload = serde_json::from_value::<EmailCaptureConfigPayload>(config)

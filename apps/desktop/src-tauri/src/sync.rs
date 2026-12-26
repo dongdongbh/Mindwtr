@@ -14650,6 +14650,7 @@ pub(crate) async fn connect_dropbox(
 ) -> Result<String, String> {
     let staged_entries = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        crate::config::require_answering_password_store(&app)?;
         {
             let _entries = staged_entries.lock().map_err(|error| error.to_string())?;
             recover_dropbox_credentials(&app)?;
@@ -14823,6 +14824,7 @@ pub(crate) async fn promote_staged_dropbox_credentials(
     let staged_entries = state.inner.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let normalized_client_id = normalize_dropbox_client_id(&client_id)?;
+        crate::config::require_answering_password_store(&app)?;
         let mut entries = staged_entries.lock().map_err(|error| error.to_string())?;
         recover_dropbox_credentials(&app)?;
         promote_staged_dropbox_credentials_with_journal(

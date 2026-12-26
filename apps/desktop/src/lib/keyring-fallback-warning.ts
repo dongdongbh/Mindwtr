@@ -8,14 +8,20 @@ const ALLOWED_CREDENTIAL_LABELS = new Set([
     'Cloud token',
     'Dropbox credentials',
     'Dropbox recovery credentials',
+    'Sync encryption key',
 ]);
 
 const GENERIC_WARNING = (
     'A credential is stored in plaintext because the system keyring is unavailable.'
 );
 
+const PASSWORD_STORE_SILENT = (
+    'The system password store did not answer. Nothing was saved. Unlock it and try again.'
+);
+
 export function formatKeyringFallbackWarning(payload: unknown): string {
     if (typeof payload !== 'string') return GENERIC_WARNING;
+    if (payload === PASSWORD_STORE_SILENT) return PASSWORD_STORE_SILENT;
     const match = /^(.+) stored in plaintext because the system keyring is unavailable\.$/.exec(
         payload.trim(),
     );

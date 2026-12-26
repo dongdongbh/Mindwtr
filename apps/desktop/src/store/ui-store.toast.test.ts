@@ -13,6 +13,23 @@ describe('desktop toast timers', () => {
         vi.useRealTimers();
     });
 
+    it('shows a repeated message once, but keeps every message with a button', () => {
+        const { showToast } = useUiStore.getState();
+        showToast('Nothing was saved', 'error', 1000);
+        vi.advanceTimersByTime(900);
+        showToast('Nothing was saved', 'error', 1000);
+        expect(useUiStore.getState().toasts).toHaveLength(1);
+        vi.advanceTimersByTime(900);
+        expect(useUiStore.getState().toasts).toHaveLength(1);
+        vi.advanceTimersByTime(100);
+        expect(useUiStore.getState().toasts).toHaveLength(0);
+
+        const undo = { label: 'Undo', onClick: () => undefined };
+        showToast('Task completed', 'info', 1000, undo);
+        showToast('Task completed', 'info', 1000, undo);
+        expect(useUiStore.getState().toasts).toHaveLength(2);
+    });
+
     it('expires normally after its duration', async () => {
         useUiStore.getState().showToast('Saved', 'success', 1000);
 

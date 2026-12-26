@@ -334,7 +334,7 @@ export type WeeklyReviewReturn = {
     reopenRequested: boolean;
 };
 
-export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
+export const useUiStore = createWithEqualityFn<UiState>()((set, get) => ({
     projectNextActionPrompt: null,
     setProjectNextActionPrompt: (value) => set({ projectNextActionPrompt: value }),
     isFocusMode: false,
@@ -342,6 +342,10 @@ export const useUiStore = createWithEqualityFn<UiState>()((set) => ({
     toggleFocusMode: () => set((state) => ({ isFocusMode: !state.isFocusMode })),
     toasts: [],
     showToast: (message, tone = 'info', durationMs = 3000, action) => {
+        const repeated = action ? undefined : get().toasts.find((toast) => (
+            !toast.action && toast.tone === tone && toast.message === message
+        ));
+        if (repeated) get().dismissToast(repeated.id);
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         set((state) => ({ toasts: [...state.toasts, { id, message, tone, action }] }));
         const timer: ToastTimer = {

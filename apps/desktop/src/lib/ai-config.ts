@@ -160,7 +160,15 @@ export async function loadAIKey(provider: AIProviderId): Promise<string> {
     return await loadLocalKey(provider);
 }
 
-export async function saveAIKey(provider: AIProviderId, value: string): Promise<void> {
+let lastKeySave: Promise<void> = Promise.resolve();
+
+export function saveAIKey(provider: AIProviderId, value: string): Promise<void> {
+    const save = lastKeySave.then(() => writeAIKey(provider, value));
+    lastKeySave = save.catch(() => undefined);
+    return save;
+}
+
+async function writeAIKey(provider: AIProviderId, value: string): Promise<void> {
     if (isSandboxMode()) return;
     if (isTauriRuntime()) {
         try {
@@ -168,7 +176,7 @@ export async function saveAIKey(provider: AIProviderId, value: string): Promise<
             return;
         } catch (error) {
             void logError(error, { scope: 'ai', step: 'saveKey' });
-            return;
+            throw error;
         }
     }
     await saveLocalKey(provider, value);

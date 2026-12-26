@@ -166,7 +166,7 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
     const handleAiApiKeyChange = useCallback((value: string) => {
         setAiKey({ provider: aiProvider, value });
         saveAIKey(aiProvider, value).catch((error) => (
-            reportSettingsFailure('Failed to save AI key', error, saveFailedMessage)
+            reportSettingsFailure('Failed to save AI key', error, saveFailedMessage, { toast: false })
         ));
     }, [aiProvider, saveFailedMessage]);
 
@@ -192,7 +192,7 @@ export function useAiSettings({ isTauri, settings, updateSettings, showSaved, en
         setSpeechKey({ provider: speechProvider, value });
         if (speechProvider !== 'whisper' && speechProvider !== 'parakeet') {
             saveAIKey(speechProvider as AIProviderId, value).catch((error) => (
-                reportSettingsFailure('Failed to save speech API key', error, saveFailedMessage)
+                reportSettingsFailure('Failed to save speech API key', error, saveFailedMessage, { toast: false })
             ));
         }
     }, [saveFailedMessage, speechProvider]);

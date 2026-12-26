@@ -123,11 +123,26 @@ describe('AI key ports', () => {
         expect(invokeMock).toHaveBeenNthCalledWith(2, 'set_ai_key_strict', { provider: 'openai-compatible', value: 'sk-local' });
     });
 
-    it('strict ports reject a keyring failure that the UI ports read as an empty slot', async () => {
+    it('saves keys one after another in the order they were typed', async () => {
+        const answers: Array<() => void> = [];
+        invokeMock.mockImplementation(() => new Promise<void>((resolve) => { answers.push(resolve); }));
+
+        const first = saveAIKey('openai', 's');
+        const second = saveAIKey('openai', 'sk');
+        await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+        answers[0]();
+        await first;
+        await vi.waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(2));
+        expect(invokeMock).toHaveBeenLastCalledWith('set_ai_key', { provider: 'openai', value: 'sk' });
+        answers[1]();
+        await second;
+    });
+
+    it('a keyring failure rejects every save and every strict read, and the UI reads an empty slot', async () => {
         invokeMock.mockRejectedValue(new Error('keyring locked'));
 
         await expect(loadAIKey('openai')).resolves.toBe('');
-        await expect(saveAIKey('openai', 'sk')).resolves.toBeUndefined();
+        await expect(saveAIKey('openai', 'sk')).rejects.toThrow('keyring locked');
         await expect(readAIKeyStrict('openai')).rejects.toThrow('keyring locked');
         await expect(writeAIKeyStrict('openai-compatible', '')).rejects.toThrow('keyring locked');
         expect(invokeMock).toHaveBeenCalledWith('get_ai_key_strict', { provider: 'openai' });
