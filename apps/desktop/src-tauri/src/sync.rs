@@ -1186,9 +1186,16 @@ fn cloud_redirect_security_error(
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum SyncRequests {
+    Reads,
+    Writes,
+}
+
 fn redirect_guarded_blocking_http_client(
     proxy_url: Option<&str>,
     label: &'static str,
+    requests: SyncRequests,
     user_agent: Option<&'static str>,
     security_error: impl Fn(&reqwest::Url, &[reqwest::Url]) -> Option<&'static str>
         + Send
@@ -1198,6 +1205,16 @@ fn redirect_guarded_blocking_http_client(
     let redirect_policy = reqwest::redirect::Policy::custom(move |attempt| {
         if let Some(error) = security_error(attempt.url(), attempt.previous()) {
             attempt.error(error)
+        } else if requests == SyncRequests::Writes
+            && attempt.status() == reqwest::StatusCode::SEE_OTHER
+        {
+            log::warn!(
+                "Redirected sync write refused extra.releaseCheck=v1.4.2/desktop-write-redirect-refused backend={label} status=303 outcome=refused"
+            );
+            attempt.error(format!(
+                "{label} sync refused a redirect: the server sent the request to another address. Enter the final address as the {} URL.",
+                if label == "Cloud" { "Self-Hosted" } else { label }
+            ))
         } else if attempt.previous().len() > 10 {
             attempt.error(format!("too many {label} redirects"))
         } else {
@@ -1216,10 +1233,12 @@ fn redirect_guarded_blocking_http_client(
 fn webdav_blocking_http_client(
     proxy_url: Option<&str>,
     allow_insecure_http: bool,
+    requests: SyncRequests,
 ) -> Result<reqwest::blocking::Client, String> {
     let client = redirect_guarded_blocking_http_client(
         proxy_url,
         "WebDAV",
+        requests,
         Some(WEBDAV_USER_AGENT),
         move |next, previous| webdav_redirect_security_error(next, previous, allow_insecure_http),
     )?;
@@ -1234,10 +1253,15 @@ fn webdav_blocking_http_client(
 fn cloud_blocking_http_client(
     proxy_url: Option<&str>,
     allow_insecure_http: bool,
+    requests: SyncRequests,
 ) -> Result<reqwest::blocking::Client, String> {
-    redirect_guarded_blocking_http_client(proxy_url, "Cloud", None, move |next, previous| {
-        cloud_redirect_security_error(next, previous, allow_insecure_http)
-    })
+    redirect_guarded_blocking_http_client(
+        proxy_url,
+        "Cloud",
+        requests,
+        None,
+        move |next, previous| cloud_redirect_security_error(next, previous, allow_insecure_http),
+    )
 }
 
 fn dropbox_redirect_security_error(
@@ -1264,6 +1288,7 @@ fn dropbox_blocking_http_client(
     redirect_guarded_blocking_http_client(
         proxy_url,
         "Dropbox",
+        SyncRequests::Reads,
         None,
         dropbox_redirect_security_error,
     )
@@ -3297,7 +3322,11 @@ fn webdav_get_json_blocking(
     let username = config.webdav_username.unwrap_or_default();
     let password = password.ok_or_else(|| "WebDAV password not configured".to_string())?;
 
-    let client = webdav_blocking_http_client(config.proxy_url.as_deref(), allow_insecure_http)?;
+    let client = webdav_blocking_http_client(
+        config.proxy_url.as_deref(),
+        allow_insecure_http,
+        SyncRequests::Reads,
+    )?;
     let get = |target: &str| {
         client
             .get(target)
@@ -3474,7 +3503,11 @@ fn webdav_put_json_blocking(
             "application/octet-stream",
         ),
     };
-    let client = webdav_blocking_http_client(config.proxy_url.as_deref(), allow_insecure_http)?;
+    let client = webdav_blocking_http_client(
+        config.proxy_url.as_deref(),
+        allow_insecure_http,
+        SyncRequests::Writes,
+    )?;
     let send_put = || {
         let request = client
             .put(url.clone())
@@ -3650,7 +3683,11 @@ fn cloud_get_json_blocking(app: &tauri::AppHandle) -> Result<Value, String> {
     assert_cloud_url_allowed(&url, allow_insecure_http)?;
 
     let token = token.unwrap_or_default();
-    let client = cloud_blocking_http_client(config.proxy_url.as_deref(), allow_insecure_http)?;
+    let client = cloud_blocking_http_client(
+        config.proxy_url.as_deref(),
+        allow_insecure_http,
+        SyncRequests::Reads,
+    )?;
     let response = cloud_request_builder(&client, reqwest::Method::GET, &url, &token)
         .send()
         .map_err(|e| format_reqwest_send_error("Cloud request failed", &e))?;
@@ -3690,7 +3727,11 @@ fn cloud_put_json_blocking(
     let token = token.unwrap_or_default();
     let payload = serde_json::to_string_pretty(data)
         .map_err(|e| format!("Failed to encode Cloud payload: {e}"))?;
-    let client = cloud_blocking_http_client(config.proxy_url.as_deref(), allow_insecure_http)?;
+    let client = cloud_blocking_http_client(
+        config.proxy_url.as_deref(),
+        allow_insecure_http,
+        SyncRequests::Writes,
+    )?;
     cloud_put_payload(&client, &url, &token, payload)
 }
 
@@ -3850,7 +3891,8 @@ mod tests {
             captured
         });
 
-        let client = webdav_blocking_http_client(None, true).expect("webdav client");
+        let client =
+            webdav_blocking_http_client(None, true, SyncRequests::Reads).expect("webdav client");
         let get_url = format!("http://{addr}/mindwtr/data.json");
         let get_res = client.get(&get_url).send().expect("send webdav GET");
         assert_eq!(get_res.status(), StatusCode::OK);
@@ -4073,7 +4115,8 @@ mod tests {
                 let _ = stream.read(&mut [0u8; 4096]);
                 let _ = stream.write_all(response.as_bytes());
             });
-            let client = cloud_blocking_http_client(None, true).expect("client");
+            let client =
+                cloud_blocking_http_client(None, true, SyncRequests::Writes).expect("client");
             let error =
                 cloud_put_payload(&client, &url, "", "{}".to_string()).expect_err("refused");
             server.join().expect("server thread");
@@ -4096,6 +4139,86 @@ mod tests {
         );
     }
 
+    fn serve_redirected_requests(status: u16) -> (String, std::thread::JoinHandle<Vec<String>>) {
+        use std::io::{Read, Write};
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind redirect test server");
+        let address = listener.local_addr().expect("server address");
+        listener.set_nonblocking(true).expect("nonblocking accept");
+        let handle = std::thread::spawn(move || {
+            let mut requests = Vec::new();
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            while requests.len() < 2 && std::time::Instant::now() < deadline {
+                let Ok((mut stream, _)) = listener.accept() else {
+                    std::thread::sleep(Duration::from_millis(5));
+                    continue;
+                };
+                stream.set_nonblocking(false).expect("blocking stream");
+                stream
+                    .set_read_timeout(Some(Duration::from_millis(300)))
+                    .expect("read timeout");
+                let mut raw = Vec::new();
+                let mut buffer = [0u8; 4096];
+                while let Ok(read) = stream.read(&mut buffer) {
+                    raw.extend_from_slice(&buffer[..read]);
+                    if read == 0 || raw.ends_with(b"payload") {
+                        break;
+                    }
+                }
+                let reply = if requests.is_empty() {
+                    format!("HTTP/1.1 {status} Moved\r\nLocation: /moved/data\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                } else {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+                        .to_string()
+                };
+                stream.write_all(reply.as_bytes()).expect("write reply");
+                let raw = String::from_utf8_lossy(&raw);
+                let method = raw.split(' ').next().unwrap_or_default();
+                requests.push(format!("{method} {}", raw.ends_with("payload")));
+            }
+            requests
+        });
+        (format!("http://{address}/data"), handle)
+    }
+
+    #[test]
+    fn redirected_sync_write_never_reports_success_after_becoming_a_read() {
+        let cloud = cloud_blocking_http_client(None, true, SyncRequests::Writes).expect("client");
+        let webdav = webdav_blocking_http_client(None, true, SyncRequests::Writes).expect("client");
+        let cloud_put =
+            |url: &str| cloud_put_payload(&cloud, url, "", "payload".to_string()).map(|_| ());
+        let webdav_put = |url: &str| {
+            webdav
+                .put(url)
+                .body("payload")
+                .send()
+                .map(|_| ())
+                .map_err(|error| format_reqwest_send_error("WebDAV request failed", &error))
+        };
+        let puts: [&dyn Fn(&str) -> Result<(), String>; 2] = [&cloud_put, &webdav_put];
+        for put in puts {
+            for status in [301, 302, 307, 308] {
+                let (url, server) = serve_redirected_requests(status);
+                put(&url).expect("repeated write");
+                assert_eq!(server.join().unwrap(), ["PUT true", "PUT true"], "{status}");
+            }
+            let (url, server) = serve_redirected_requests(303);
+            let result = put(&url);
+            assert_eq!(server.join().unwrap(), ["PUT true"], "{result:?}");
+            assert!(result.unwrap_err().contains("Enter the final address"));
+        }
+
+        let reader = webdav_blocking_http_client(None, true, SyncRequests::Reads).expect("client");
+        let (url, server) = serve_redirected_requests(303);
+        assert!(reader
+            .get(&url)
+            .send()
+            .expect("redirected read")
+            .status()
+            .is_success());
+        assert_eq!(server.join().unwrap().len(), 2);
+    }
+
     #[test]
     fn cloud_put_reads_a_413_body_up_to_the_error_body_cap() {
         use std::io::{Read, Write};
@@ -4116,7 +4239,7 @@ mod tests {
             (format!("http://{address}/v1/data"), handle)
         }
 
-        let client = cloud_blocking_http_client(None, true).expect("client");
+        let client = cloud_blocking_http_client(None, true, SyncRequests::Writes).expect("client");
         let refusal =
             r#"{"error":"Payload too large: the limit is 2000000 bytes","limitBytes":2000000}"#;
         let (url, server) = serve_413(refusal.to_string());
@@ -4158,7 +4281,7 @@ mod tests {
             let _ = done_receiver.recv_timeout(Duration::from_secs(10));
         });
 
-        let client = cloud_blocking_http_client(None, true).expect("client");
+        let client = cloud_blocking_http_client(None, true, SyncRequests::Writes).expect("client");
         let started = Instant::now();
         let error = cloud_put_payload(
             &client,
