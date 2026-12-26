@@ -85,7 +85,8 @@ jobs:
             librsvg2-dev \
             patchelf \
             libasound2-dev \
-            libssl-dev
+            libssl-dev \
+            xdg-utils
         shell: bash
 
       - name: Setup Rust
@@ -109,7 +110,14 @@ jobs:
         timeout-minutes: 35
         run: |
           cd apps/desktop
-          bunx tauri build --verbose --bundles deb,rpm,appimage
+          for attempt in 1 2 3; do
+            if bunx tauri build --verbose --bundles deb,rpm,appimage; then
+              exit 0
+            fi
+            echo "::warning::Tauri build attempt ${attempt} of 3 failed."
+            sleep 20
+          done
+          exit 1
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

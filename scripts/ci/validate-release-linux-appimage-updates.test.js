@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -249,4 +249,39 @@ test("the arm64 and x86_64 AppImage update patterns never match each other's zsy
   expect(armPattern.test(`${arm.appimage_name}.zsync`)).toBe(true);
   expect(x86Pattern.test(`${arm.appimage_name}.zsync`)).toBe(false);
   expect(armPattern.test(`${x86.appimage_name}.zsync`)).toBe(false);
+});
+
+test("the runner gets xdg-utils, because the arm64 image has no xdg-mime for the AppImage bundle", () => {
+  expect(stepNamed("Install system dependencies").run).toMatch(/apt-get install -y[\s\S]*\bxdg-utils\b/);
+});
+
+const runTauriBuild = (failures) => {
+  const dir = mkdtempSync(join(tmpdir(), "tauri-build-"));
+  try {
+    const binDir = join(dir, "bin");
+    mkdirSync(join(dir, "apps/desktop"), { recursive: true });
+    mkdirSync(binDir);
+    const calls = join(dir, "calls");
+    writeFileSync(calls, "");
+    writeFileSync(join(binDir, "sleep"), "#!/bin/sh\nexit 0\n");
+    writeFileSync(
+      join(binDir, "bunx"),
+      `#!/bin/sh\necho "$*" >> "${calls}"\n[ "$(wc -l < "${calls}")" -gt ${failures} ]\n`,
+    );
+    for (const name of ["sleep", "bunx"]) chmodSync(join(binDir, name), 0o755);
+    const { status } = spawnSync("bash", ["-eo", "pipefail", "-c", stepNamed("Build Tauri app").run], {
+      cwd: dir,
+      env: { PATH: `${binDir}:${process.env.PATH}` },
+    });
+    return { status, calls: readFileSync(calls, "utf8").trim().split("\n") };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("the bundle step tries again after a failed download and still fails after three attempts", () => {
+  const command = "tauri build --verbose --bundles deb,rpm,appimage";
+  expect(runTauriBuild(0)).toEqual({ status: 0, calls: [command] });
+  expect(runTauriBuild(1)).toEqual({ status: 0, calls: [command, command] });
+  expect(runTauriBuild(9)).toEqual({ status: 1, calls: [command, command, command] });
 });
