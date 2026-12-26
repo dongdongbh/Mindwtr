@@ -15,3 +15,4 @@ Changes collected since the latest stable release.
 - File Sync with encryption: when Mindwtr encrypts an old temporary file in the sync folder, that copy now opens only as that old file, never as your library.
 - Android and iPhone: when you restore or merge a backup file, an attachment only keeps its file if that file is in Mindwtr's attachments folder, or if this device already had it for that attachment. Any other file address in the backup is dropped, so sync does not upload that file. The attachment stays in the list, and a synced copy downloads as before. Your own backup on the same device keeps its files.
 - Android: Mindwtr no longer accepts its own private files, such as its database, logs and exports, as attachments.
+- Desktop: restoring a backup file no longer adds a calendar file on a network share, unless this computer already uses that calendar. Sync now ignores every calendar file address that comes from another device.

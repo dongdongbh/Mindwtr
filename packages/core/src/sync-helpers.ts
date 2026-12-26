@@ -1,3 +1,4 @@
+import { isLocalCalendarSourceUrl } from './external-calendar-address';
 import { logInfo } from './logger';
 import { toSyncedAIProvider } from './ai-openai-compatible';
 import type { AppData, Attachment, SettingsSyncGroup } from './types';
@@ -104,11 +105,6 @@ const getAttachmentUriScheme = (uri: string): string => {
     const trimmed = uri.trim();
     const match = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed);
     return match?.[1]?.toLowerCase() ?? (trimmed ? 'file' : 'empty');
-};
-
-const isLocalCalendarSourceUrl = (url: string): boolean => {
-    const normalized = url.trim().toLowerCase();
-    return normalized.startsWith('file://') || normalized.startsWith('content://');
 };
 
 const collectPendingUploads = (

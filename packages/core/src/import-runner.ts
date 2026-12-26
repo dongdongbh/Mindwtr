@@ -13,6 +13,7 @@ import {
     type DgtImportParseResult,
     type ParsedDgtImportData,
 } from './dgt-import';
+import { isNetworkCalendarFileUrl } from './external-calendar-address';
 import { addBreadcrumb } from './log-breadcrumbs';
 import type { ImportExecutionResult, ImportSource } from './import-apply';
 import { createImportDiagnostics, type ImportDiagnostic } from './import-diagnostics';
@@ -168,6 +169,15 @@ const parseBackupInput = (input: ImportDescriptorInput): BackupValidation => val
     },
 );
 
+const dropNewNetworkCalendarFiles = (parsed: AppData, currentData: AppData): AppData => {
+    const calendars = parsed.settings.externalCalendars;
+    if (!Array.isArray(calendars)) return parsed;
+    const currentUrls = new Set((currentData.settings.externalCalendars ?? []).map((calendar) => calendar.url));
+    const kept = calendars.filter((calendar) => typeof calendar?.url !== 'string'
+        || !isNetworkCalendarFileUrl(calendar.url) || currentUrls.has(calendar.url));
+    return kept.length === calendars.length ? parsed : { ...parsed, settings: { ...parsed.settings, externalCalendars: kept } };
+};
+
 const IMPORT_DESCRIPTORS: { [S in ImportSourceId]: ImportDescriptor<S> } = {
     backup: {
         operation: 'restoreBackup',
@@ -176,7 +186,7 @@ const IMPORT_DESCRIPTORS: { [S in ImportSourceId]: ImportDescriptor<S> } = {
         completeLabel: 'Backup restore complete',
         parse: parseBackupInput,
         apply: (currentData, parsed) => {
-            const restored = prepareRestoredBackupDataForSync(parsed, { previousData: currentData });
+            const restored = prepareRestoredBackupDataForSync(dropNewNetworkCalendarFiles(parsed, currentData), { previousData: currentData });
             return { data: restored, result: restored };
         },
         countExtra: toBackupCountExtra,

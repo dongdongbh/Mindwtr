@@ -32,6 +32,7 @@ import { MAX_FOCUS_TASK_LIMIT, MIN_FOCUS_TASK_LIMIT, normalizeFocusTaskLimit } f
 import { keepSavedFilters, normalizeSavedFilter, normalizeSavedFilters } from './saved-filters';
 import { chooseDeterministicWinner } from './sync-signatures';
 import { DELETE_VS_LIVE_AMBIGUOUS_WINDOW_MS } from './sync-types';
+import { isLocalCalendarSourceUrl } from './external-calendar-address';
 import { normalizeExternalCalendarColor } from './external-calendar-colors';
 import { FOCUS_SORT_OPTIONS } from './task-list-sort-options';
 import { AI_REQUEST_TIMEOUT_OPTIONS } from './ai-config';
@@ -517,10 +518,7 @@ const sanitizeExternalCalendars = (
         && isNonEmptyString(item.name)
         && isNonEmptyString(item.url)
         && typeof item.enabled === 'boolean';
-    const isLocalCalendarSource = (item: { url: string }): boolean => {
-        const url = item.url.trim().toLowerCase();
-        return url.startsWith('file://') || url.startsWith('content://');
-    };
+    const isLocalCalendarSource = (item: { url: string }): boolean => isLocalCalendarSourceUrl(item.url);
     const sanitizeCalendar = (item: { color?: unknown; areaIds?: unknown; id: string; name: string; url: string; enabled: boolean }) => {
         const color = normalizeExternalCalendarColor(item.color);
         return {

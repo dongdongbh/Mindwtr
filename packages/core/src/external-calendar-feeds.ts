@@ -6,6 +6,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { strToU8 } from 'fflate';
 import { format } from 'date-fns';
 import { hasCalendarPushTaskMarker } from './calendar-scheduling';
+import { isLocalCalendarSourceUrl } from './external-calendar-address';
 import { normalizeExternalCalendarColor } from './external-calendar-colors';
 import { readResponseText, ResponseTooLargeError } from './http-utils';
 import { isMindwtrMirrorCalendar, mergeExternalCalendarSources, type ExternalCalendarSourceResult } from './external-calendar-ingestion';
@@ -161,10 +162,7 @@ function calendarReadDiagnosticCounts(
     };
 }
 
-export function isLocalCalendarSourceUrl(url: string): boolean {
-    const normalized = url.trim().toLowerCase();
-    return normalized.startsWith('file://') || normalized.startsWith('content://');
-}
+export { isLocalCalendarSourceUrl };
 
 function safeJsonParse<T>(raw: string | null, fallback: T): T {
     if (!raw) return fallback;
