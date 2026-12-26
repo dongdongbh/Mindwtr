@@ -1745,7 +1745,105 @@ pub(crate) fn install_renderer_recovery(window: &tauri::WebviewWindow) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(any(target_os = "linux", test))]
+const RENDERER_CRASH_LOOP_WINDOW: std::time::Duration = std::time::Duration::from_secs(60);
+
+#[cfg(any(target_os = "linux", test))]
+fn should_reload_renderer_automatically(since_last_crash: Option<std::time::Duration>) -> bool {
+    since_last_crash.map_or(true, |elapsed| elapsed >= RENDERER_CRASH_LOOP_WINDOW)
+}
+
+#[cfg(target_os = "linux")]
+fn ask_to_reload_renderer(view: &webkit2gtk::WebView, on_answer: impl Fn(bool) + 'static) {
+    use gtk::prelude::*;
+
+    let parent = view
+        .toplevel()
+        .and_then(|toplevel| toplevel.downcast::<gtk::Window>().ok());
+    let dialog = gtk::MessageDialog::new(
+        parent.as_ref(),
+        gtk::DialogFlags::MODAL,
+        gtk::MessageType::Warning,
+        gtk::ButtonsType::None,
+        "Mindwtr's display stopped unexpectedly",
+    );
+    dialog.set_secondary_text(Some("Saved data is retained. Edits not saved before the interruption may be lost. Reload this window to try again; an interrupted File Sync may need an app restart."));
+    dialog.add_button("Later", gtk::ResponseType::Cancel);
+    dialog.add_button("Reload Window", gtk::ResponseType::Accept);
+    dialog.set_default_response(gtk::ResponseType::Accept);
+    dialog.connect_response(move |dialog, response| {
+        unsafe { dialog.destroy() };
+        on_answer(response == gtk::ResponseType::Accept);
+    });
+    dialog.show();
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn install_renderer_recovery(window: &tauri::WebviewWindow) {
+    use std::{cell::Cell, rc::Rc, time::Instant};
+
+    let window_name = if window.label() == QUICK_ADD_WINDOW_LABEL {
+        "quick-add"
+    } else {
+        "main"
+    };
+    if let Err(error) = window.with_webview(move |webview| {
+        use gtk::prelude::WidgetExt;
+        use webkit2gtk::WebViewExt;
+
+        let record = move |outcome: &str| {
+            log::warn!(
+                "WebKit renderer recovery window={window_name} outcome={outcome} extra.releaseCheck=v1.4.2/linux-renderer-recovery"
+            );
+        };
+        let view = webview.inner();
+        let reloading = Rc::new(Cell::new(false));
+
+        let finished_reload = reloading.clone();
+        view.connect_load_changed(move |_view, event| {
+            if event == webkit2gtk::LoadEvent::Finished && finished_reload.replace(false) {
+                record("reload-finished");
+            }
+        });
+
+        let last_crash = Cell::new(None::<Instant>);
+        view.connect_web_process_terminated(move |view, _reason| {
+            let since_last_crash = last_crash
+                .replace(Some(Instant::now()))
+                .map(|crash| crash.elapsed());
+            let view_to_reload = view.clone();
+            let started_reload = reloading.clone();
+            let reload = move |outcome: &str| {
+                record(outcome);
+                started_reload.set(true);
+                view_to_reload.reload();
+            };
+            if should_reload_renderer_automatically(since_last_crash) {
+                reload("auto-reload-started");
+                return;
+            }
+            if !view.toplevel().is_some_and(|toplevel| toplevel.is_visible()) {
+                record("hidden-reload-delayed");
+                gtk::glib::timeout_add_local_once(RENDERER_CRASH_LOOP_WINDOW, move || {
+                    reload("auto-reload-started");
+                });
+                return;
+            }
+            record("manual-reload-required");
+            ask_to_reload_renderer(view, move |accepted| {
+                if accepted {
+                    reload("manual-reload-started");
+                } else {
+                    record("fallback-dismissed");
+                }
+            });
+        });
+    }) {
+        log::warn!("Failed to install WebKit renderer recovery: {error}");
+    }
+}
+
+#[cfg(target_os = "windows")]
 pub(crate) fn install_renderer_recovery(_window: &tauri::WebviewWindow) {}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -2829,6 +2927,16 @@ arch=x86_64
             with_windows_webview2_arguments(Some(DEFAULTS), false),
             DEFAULTS
         );
+    }
+
+    #[test]
+    fn renderer_reloads_by_itself_unless_it_crashed_again_within_a_minute() {
+        let seconds = std::time::Duration::from_secs;
+        assert!(should_reload_renderer_automatically(None));
+        assert!(!should_reload_renderer_automatically(Some(seconds(5))));
+        assert!(!should_reload_renderer_automatically(Some(seconds(59))));
+        assert!(should_reload_renderer_automatically(Some(seconds(60))));
+        assert!(should_reload_renderer_automatically(Some(seconds(13 * 60))));
     }
 
     #[test]
