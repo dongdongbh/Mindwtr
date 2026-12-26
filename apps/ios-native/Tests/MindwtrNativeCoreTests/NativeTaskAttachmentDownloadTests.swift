@@ -1312,7 +1312,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         hooks.boundary = { if $0 == .afterSaveSettled { settledReached = true; throw HostFailure("Synthetic relocated Save settled boundary") } }
         await refusal { _ = try await cold.retryPending() }; XCTAssertTrue(settledReached)
         let terminal = try terminalBody367()
-        XCTAssertEqual((terminal["targets"] as? [[String: Any]])?.first?["outcome"] as? String, "unmanaged")
+        XCTAssertEqual((terminal["targets"] as? [[String: Any]])?.first?["outcome"] as? String, "referenced")
         await cold.configureAttachmentDraftHost(AttachmentDraftHostHooks()); _ = try await cold.retryPending()
         XCTAssertNil(try store.readVersioned()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         let row = try XCTUnwrap((NativeJSON.jsonObject(with: Data(sql("SELECT title,description,attachments,rev FROM tasks WHERE id=?", [taskID]).utf8)) as? [[String: Any]])?.first)
@@ -1343,7 +1343,7 @@ final class NativeTaskAttachmentDownloadTests: XCTestCase {
         await live.close(); let cold = host(); _ = try await cold.start()
         let result = try object(await cold.finishAttachmentDraftDiscardV3(expectedSession: checkpoint.sessionID, requestId: id))
         XCTAssertEqual(result["version"] as? Int, 7)
-        XCTAssertEqual((result["operations"] as? [[String: Any]])?.first?["target"] as? String, "notOwned")
+        XCTAssertEqual((result["operations"] as? [[String: Any]])?.first?["target"] as? String, "referenced")
         XCTAssertEqual((result["operations"] as? [[String: Any]])?.first?["stage"] as? String, "unclaimed")
         XCTAssertNil(try store.readVersioned()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual(try rows(), saved); XCTAssertEqual(try Data(contentsOf: manifest), settings)

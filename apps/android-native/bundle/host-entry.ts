@@ -2817,11 +2817,16 @@ const settledAttachmentDiscardState = () => {
     } catch { throw attachmentDiscardNotReady(); }
 };
 
+const withoutInstallFolder = (uri: string): string =>
+    uri.replace('file:///private/var/', 'file:///var/').replace(/\/Application\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\//i, '/Application/');
 const nativeAttachmentFileInUse = (uri: string, owners: readonly (Task | Project)[]): boolean => {
     if (isAttachmentFileInUse(uri, owners)) return true;
     const counterpart = uri.startsWith('file:///private/var/') ? 'file:///var/' + uri.slice('file:///private/var/'.length)
         : uri.startsWith('file:///var/') ? 'file:///private/var/' + uri.slice('file:///var/'.length) : null;
-    return counterpart !== null && isAttachmentFileInUse(counterpart, owners);
+    if (counterpart !== null && isAttachmentFileInUse(counterpart, owners)) return true;
+    const folderless = withoutInstallFolder(uri);
+    return folderless.includes('/Application/') && isAttachmentFileInUse(folderless, owners.filter((owner) => owner.attachments?.length).map((owner) => ({
+        deletedAt: owner.deletedAt, attachments: owner.attachments?.map((item) => ({ ...item, uri: withoutInstallFolder(item.uri) })) })));
 };
 
 const retireAttachmentDiscard = (json: string, keepCallback: () => string, retireCallback: () => string, availability = false): string => {
@@ -7736,7 +7741,7 @@ globalThis.MindwtrHost = {
             try {
                 const warning = ['Native iOS reminder response settled', 'Native iOS personal intake check failed'].includes(message);
                 (warning ? logWarn : logInfo)(message, { scope: globalThis.__mindwtrHostPlatform === 'ios' ? 'native-ios' : 'native-android',
-                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS calendar push waited for sync', 'Native iOS settings waited for sync', 'Native iOS alarms checked during sync', 'Native iOS background sync ended', 'Native iOS alarms checked after leaving', 'Native iOS refused alarms confirmed by a later try', 'Native iOS typed text kept on leave', 'Native iOS Focus sort saved', 'Native iOS tap during sync', 'Native iOS open task settled', 'Native iOS sync released the app on return', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
+                    ...(warning || ['Native iOS capture copilot completed', 'Native iOS RN attachment without a file hash opened after a container move', 'Native iOS attachment under an old app folder read from its current folder', 'Native iOS settled legacy library check skipped', 'Native iOS analytics opt-out finished', 'Native iOS store review requested', 'Native iOS ordinary project next action confirmed', 'Native iOS CloudKit change notification received', 'Native iOS stale sync finished its operation', 'Native iOS unlocked screen read before startup sync', 'Native iOS Reminders import waited for sync', 'Native iOS calendar push waited for sync', 'Native iOS settings waited for sync', 'Native iOS alarms checked during sync', 'Native iOS background sync ended', 'Native iOS alarms checked after leaving', 'Native iOS refused alarms confirmed by a later try', 'Native iOS typed text kept on leave', 'Native iOS Focus sort saved', 'Native iOS tap during sync', 'Native iOS open task settled', 'Native iOS sync released the app on return', 'Native iOS Someday order retry returned', 'Native iOS Retry tap returned', 'Native iOS background due badge refreshed', 'Native Whisper model store initialized', 'Native Whisper model operation failed', 'Native iOS voice recording missing at start', 'Native Android sandbox switch requested', 'Native Android sandbox closed'].includes(message) ? { force: true } : {}), context: JSON.parse(contextJson) as Record<string, unknown> });
             } catch {                                                    }
             return {};
         });
@@ -8114,6 +8119,7 @@ globalThis.MindwtrHost = {
             const selfHostedAvailability = webdavTaskAvailability || ['selfhosted-task-availability', 'selfhosted-project-availability'].includes(operation) && outcome === 'confirmed';
             const preexistingReplay = operation === 'preexisting-journal-replay' && outcome === 'confirmed';
             const containerRecovery = operation === 'container-relocation' && outcome === 'confirmed';
+            const movedDraft = operation === 'draft-folder-moved' && ['saved', 'discarded', 'finished'].includes(outcome);
             const fileOpen = operation === 'file-open' && outcome === 'prepared';
             const projectFileOpen = operation === 'project-file-open' && outcome === 'prepared';
             const relocatedOpen = ['relocated-task-file-open', 'relocated-project-file-open'].includes(operation) && outcome === 'prepared';
@@ -8126,10 +8132,10 @@ globalThis.MindwtrHost = {
             const taskFileHash = operation === 'task-file-hash' && outcome === 'saved';
             const ownedCleanup = operation === 'cleanup-owned-retirement' && ['removed', 'absent', 'retained'].includes(outcome);
             const editorAcknowledged = ['editor-add', 'editor-remove', 'editor-save', 'editor-discard', 'editor-recover'].includes(operation) && outcome === 'confirmed';
-            if (globalThis.__mindwtrHostPlatform !== 'ios' || !localAttachments && !finishedDiscard && !unstartedDiscard && !removedDraft && !mixedSave && !mixedDiscard && !mixedAdd && !providerAdd && !photoAdd && !audioPlayback && !completeSave && !completeUndo && !ownedResume && !editorAcknowledged && !preexistingReplay && !containerRecovery && !fileOpen && !projectFileOpen && !relocatedOpen && !relocatedAvailability && !relocatedProjectAvailability && !cachedProjectAvailability && !projectFileRemove && !projectFileAdd && !projectFileHash && !taskFileHash && !ownedCleanup && !availabilityConsumer && !selfHostedAvailability && !projectDownload && !taskDownloadMaterial && !cloudKitTaskAvailability && !dropboxAvailability
+            if (globalThis.__mindwtrHostPlatform !== 'ios' || !localAttachments && !finishedDiscard && !unstartedDiscard && !removedDraft && !mixedSave && !mixedDiscard && !mixedAdd && !providerAdd && !photoAdd && !audioPlayback && !completeSave && !completeUndo && !ownedResume && !editorAcknowledged && !preexistingReplay && !containerRecovery && !movedDraft && !fileOpen && !projectFileOpen && !relocatedOpen && !relocatedAvailability && !relocatedProjectAvailability && !cachedProjectAvailability && !projectFileRemove && !projectFileAdd && !projectFileHash && !taskFileHash && !ownedCleanup && !availabilityConsumer && !selfHostedAvailability && !projectDownload && !taskDownloadMaterial && !cloudKitTaskAvailability && !dropboxAvailability
                 || !(['add', 'checkpoint', 'save'].includes(operation) && ['confirmed', 'replayed'].includes(outcome)
                     || operation === 'discard' && outcome === 'retained'
-                    || operation === 'discard-capacity' && outcome === 'confirmed' || finishedDiscard || unstartedDiscard || removedDraft || mixedSave || mixedDiscard || mixedAdd || providerAdd || photoAdd || audioPlayback || completeSave || completeUndo || ownedResume || editorAcknowledged || preexistingReplay || containerRecovery || fileOpen || projectFileOpen || relocatedOpen || relocatedAvailability || relocatedProjectAvailability || cachedProjectAvailability || projectFileRemove || projectFileAdd || projectFileHash || taskFileHash || ownedCleanup || availabilityConsumer || selfHostedAvailability || projectDownload || taskDownloadMaterial || cloudKitTaskAvailability || dropboxAvailability)) return {};
+                    || operation === 'discard-capacity' && outcome === 'confirmed' || finishedDiscard || unstartedDiscard || removedDraft || mixedSave || mixedDiscard || mixedAdd || providerAdd || photoAdd || audioPlayback || completeSave || completeUndo || ownedResume || editorAcknowledged || preexistingReplay || containerRecovery || movedDraft || fileOpen || projectFileOpen || relocatedOpen || relocatedAvailability || relocatedProjectAvailability || cachedProjectAvailability || projectFileRemove || projectFileAdd || projectFileHash || taskFileHash || ownedCleanup || availabilityConsumer || selfHostedAvailability || projectDownload || taskDownloadMaterial || cloudKitTaskAvailability || dropboxAvailability)) return {};
             if (ownedCleanup && iosSharedAttachmentRemoved) {
                 iosSharedAttachmentRemoved = false;
                 try {
@@ -8169,6 +8175,7 @@ globalThis.MindwtrHost = {
                         : projectFileHash ? { releaseCheck: 'v1.3.5/ios-project-file-hash' }
                         : taskFileHash ? { releaseCheck: 'v1.3.5/ios-task-file-hash' }
                         : containerRecovery ? { releaseCheck: 'v1.3.5/ios-attachment-container-recovery' }
+                        : movedDraft ? { releaseCheck: 'v1.4.1/ios-draft-folder-moved' }
                         : preexistingReplay ? { releaseCheck: 'v1.3.5/ios-preexisting-attachment-journal-replay' }
                         : ownedResume ? { releaseCheck: 'v1.3.5/ios-owned-editor-resume' }
                         : completeSave || completeUndo ? { releaseCheck: 'v1.3.5/ios-attachment-complete-save' }

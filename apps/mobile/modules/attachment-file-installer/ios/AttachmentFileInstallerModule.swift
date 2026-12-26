@@ -525,6 +525,12 @@ final class AttachmentFileInstallerEngine {
     self.faultInjector = faultInjector
   }
 
+  private func inRootSpelling(_ input: URL) -> URL {
+    let privateVar = "file:///private/var/"
+    guard targetRoot.path.hasPrefix("/var/"), input.absoluteString.hasPrefix(privateVar) else { return input }
+    return URL(string: "file:///var/" + input.absoluteString.dropFirst(privateVar.count)) ?? input
+  }
+
   private func retainedTargetName(_ target: URL) throws -> String {
     let name = target.lastPathComponent
     guard target.isFileURL, target.deletingLastPathComponent().path == targetRoot.path,
@@ -589,6 +595,7 @@ final class AttachmentFileInstallerEngine {
 
   func prepareImmutableStage(targetInput: URL, operationId: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentPreparedStage {
+    let targetInput = inRootSpelling(targetInput)
     _ = try retainedTargetName(targetInput)
     guard operationId.range(of: "^[a-f0-9]{32}\\z", options: .regularExpression) != nil else {
       throw installerError("Attachment publication operation id is invalid")
@@ -626,6 +633,7 @@ final class AttachmentFileInstallerEngine {
   func publishImmutable(stagedInput: URL, targetInput: URL, expectedStagedSha256: String,
     expectedStagedIdentity: String, expectedDirectoryIdentity: String, expectedPrivateDirectoryIdentity: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentPublishOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     let target = try retainedTargetName(targetInput), name = try retainedPrivateName(stagedInput)
     guard isSha256(expectedStagedSha256), [expectedStagedIdentity, expectedDirectoryIdentity, expectedPrivateDirectoryIdentity].allSatisfy(Self.validIdentityToken)
     else { throw installerError("Retained attachment publication proof is invalid") }
@@ -688,6 +696,7 @@ final class AttachmentFileInstallerEngine {
   func retireOwnedPrivateStage(stagedInput: URL, targetInput: URL, operationId: String,
     expectedStagedIdentity: String, expectedDirectoryIdentity: String, expectedPrivateDirectoryIdentity: String,
     directoryDescriptor root: Int32, requireAuthority: () throws -> Void) throws -> ImmutableAttachmentStageCleanupOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     _ = try retainedTargetName(targetInput)
     let name = try retainedPrivateName(stagedInput)
     guard name == installerArtifactPrefix + operationId + ".candidate",
@@ -821,6 +830,7 @@ final class AttachmentFileInstallerEngine {
   func install(stagedInput: URL, targetInput: URL, expected: ExpectedAttachmentGeneration,
     expectedDownloadSha256: String, directoryDescriptor: Int32,
     requireAuthority: () throws -> Void) throws -> AttachmentInstallOutcome {
+    let stagedInput = inRootSpelling(stagedInput), targetInput = inRootSpelling(targetInput)
     guard isSha256(expectedDownloadSha256) else { throw installerError("Expected download SHA-256 is invalid") }
     return try withoutActuallyEscaping(requireAuthority) { check in
       let retained = RetainedInstallDirectory(descriptor: directoryDescriptor, root: targetRoot, requireAuthority: check)
@@ -838,6 +848,7 @@ final class AttachmentFileInstallerEngine {
 
   func hash(_ input: URL, directoryDescriptor: Int32,
     requireAuthority: () throws -> Void) throws -> AttachmentFileHashSnapshot {
+    let input = inRootSpelling(input)
     return try withoutActuallyEscaping(requireAuthority) { check in
       let retained = RetainedInstallDirectory(descriptor: directoryDescriptor, root: targetRoot, requireAuthority: check)
       let name = try retained.leaf(input)

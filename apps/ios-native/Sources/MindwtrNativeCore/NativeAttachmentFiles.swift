@@ -586,8 +586,7 @@ final class NativeAttachmentFiles {
             .split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         guard old.count == current.count else { throw NativeAttachmentFilesError.invalidRequest }
         if !zip(old, current).allSatisfy({ Self.equalName($0.0, $0.1) }) {
-            guard let container = Self.movedAppContainerIndex(old, current), container + 1 < current.count,
-                  Self.equalName(current[container + 1], "Library") else {
+            guard Self.movedAppContainerIndex(old, current) != nil else {
                 throw NativeAttachmentFilesError.invalidRequest
             }
         }
@@ -1432,7 +1431,7 @@ final class NativeAttachmentFiles {
            ["private/var", "/private/var"].contains(target) { return "/private" + path }
         return path
     }
-    private static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
+    static func parts(_ path: String) -> [String] { path.split(separator: "/").map(String.init) }
     static func outsideEveryAppContainer(_ uri: String) -> Bool {
         guard !uri.isEmpty, uri.utf8.count <= 16 * 1024 else { return false }
         guard let path = try? filePath(uri) else { return true }

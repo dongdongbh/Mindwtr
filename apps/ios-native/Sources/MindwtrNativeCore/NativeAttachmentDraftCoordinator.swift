@@ -34,6 +34,53 @@ public struct NativeAttachmentDraftRefusal: LocalizedError, Sendable {
     public var errorDescription: String? { message }
 }
 
+struct MovedDraftFolder {
+    let recordedURI: String
+    private let recordedContainer: String
+    private let currentContainer: String
+    private let containersPrefix: String
+
+    init?(recordedURI: String, currentURI: String) {
+        guard recordedURI != currentURI, let recorded = try? NativeAttachmentFiles.filePath(recordedURI),
+              let current = try? NativeAttachmentFiles.filePath(currentURI) else { return nil }
+        let recordedParts = NativeAttachmentFiles.parts(recorded), currentParts = NativeAttachmentFiles.parts(current)
+        guard let index = NativeAttachmentFiles.movedAppContainerIndex(recordedParts, currentParts),
+              let recordedID = recordedURI.range(of: "/Application/" + recordedParts[index] + "/"),
+              let currentID = currentURI.range(of: "/Application/" + currentParts[index] + "/") else { return nil }
+        self.recordedURI = recordedURI
+        recordedContainer = String(recordedURI[..<recordedID.upperBound])
+        currentContainer = String(currentURI[..<currentID.upperBound])
+        containersPrefix = String(recordedURI[..<recordedID.lowerBound]) + "/Application/"
+    }
+
+    func current(_ uri: String) -> String? {
+        guard uri.utf8.starts(with: containersPrefix.utf8) else { return nil }
+        let inside = uri.utf8.dropFirst(containersPrefix.utf8.count)
+        guard let end = inside.firstIndex(of: 47), UUID(uuidString: String(decoding: inside[..<end], as: UTF8.self)) != nil else { return nil }
+        return currentContainer + String(decoding: inside[inside.index(after: end)...], as: UTF8.self)
+    }
+    func recorded(_ uri: String) -> String {
+        guard uri.utf8.starts(with: currentContainer.utf8) else { return uri }
+        return recordedContainer + String(decoding: uri.utf8.dropFirst(currentContainer.utf8.count), as: UTF8.self)
+    }
+    func locating(_ request: NativeAttachmentDraftFileRequest) -> (request: NativeAttachmentDraftFileRequest, recordedReply: ([String: Any]) -> [String: Any]) {
+        var recordedNames: [String: String] = [:]
+        let located = request.mappingURIs { uri in
+            guard let current = current(uri), current != uri else { return uri }
+            recordedNames[current] = uri
+            return current
+        }
+        guard !recordedNames.isEmpty else { return (located, { $0 }) }
+        return (located, { reply in
+            var value = reply
+            for name in ["sourceURI", "stageURI", "targetURI"] {
+                if let uri = value[name] as? String { value[name] = recordedNames[uri] ?? recorded(uri) }
+            }
+            return value
+        })
+    }
+}
+
 final class NativeAttachmentDraftCoordinator {
     typealias Store = NativeAttachmentDraftStore
     private let store: Store
@@ -41,6 +88,7 @@ final class NativeAttachmentDraftCoordinator {
     private let jobs: NativeAttachmentFileJobs
     private let invoke: (String, [Any]) throws -> String
     private let managedURI: String
+    private let movedFolder: MovedDraftFolder?
     private let requireOwner: () throws -> Void
     private let maximumReadBytes: Int?
     #if DEBUG
@@ -63,7 +111,20 @@ final class NativeAttachmentDraftCoordinator {
         self.maximumReadBytes = maximumReadBytes
         let directories = try Self.object(jobs.directoriesJSON)
         guard let document = directories["document"] as? String, let root = URL(string: document) else { throw Self.failure }
-        managedURI = root.appendingPathComponent("attachments", isDirectory: true).absoluteString
+        let currentURI = root.appendingPathComponent("attachments", isDirectory: true).absoluteString
+        movedFolder = (try? store.readVersioned()).flatMap { Self.recordedManagedURI($0.record) }
+            .flatMap { MovedDraftFolder(recordedURI: $0, currentURI: currentURI) }
+        managedURI = movedFolder?.recordedURI ?? currentURI
+    }
+
+    static func recordedManagedURI(_ record: Store.VersionedRecord) -> String? {
+        let target: String?
+        switch record {
+        case .legacy(let record): target = record.operations.first?.targetURI
+        case .mixed(let record): target = mixedSaveAdds(record).first?.targetURI
+        case .availability(let record): target = record.operations.lazy.compactMap(\.targetURI).first
+        }
+        return target.flatMap(URL.init(string:))?.deletingLastPathComponent().absoluteString
     }
 
     static func hasEvidence(databaseURL: URL) -> Bool {
@@ -2605,13 +2666,14 @@ final class NativeAttachmentDraftCoordinator {
     private func file(_ request: NativeAttachmentDraftFileRequest, cancellation: NativeAttachmentCancellation,
                       ignoringCancellation: Bool = false) throws -> [String: Any] {
         if !ignoringCancellation { try cancellation.check() }
-        let id = try jobs.submitDraft(request, maximumReadBytes: maximumReadBytes)
+        let located = movedFolder?.locating(request)
+        let id = try jobs.submitDraft(located?.request ?? request, maximumReadBytes: maximumReadBytes)
         while true {
             let raw = jobs.takeDraft(id)
             if !raw.isEmpty {
                 let answer = try Self.object(raw, limit: 64 * 1024)
                 guard answer["id"] as? String == id, Set(answer.keys) == Set(["id", "value"]), let value = answer["value"] as? [String: Any] else { throw Self.failure }
-                return value
+                return located?.recordedReply(value) ?? value
             }
             if !ignoringCancellation && cancellation.isCancelled { jobs.abort(id) }
             Thread.sleep(forTimeInterval: 0.001)

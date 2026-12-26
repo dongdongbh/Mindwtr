@@ -1,0 +1,62 @@
+import XCTest
+import Foundation
+import Security
+@testable import MindwtrNativeCore
+
+enum AppFolderLayout {
+    case library, production
+
+    static let fixtures = URL(fileURLWithPath: "/private/var/tmp/mindwtr-native-tests", isDirectory: true)
+
+    func database(_ root: URL) -> URL { root.appendingPathComponent(self == .library ? "core.sqlite" : "Documents/SQLite/mindwtr.db") }
+    func managed(_ root: URL) -> URL {
+        root.appendingPathComponent(self == .library ? "attachment-files/documents/attachments" : "Documents/attachments", isDirectory: true)
+    }
+    func cache(_ root: URL) -> URL { root.appendingPathComponent(self == .library ? "attachment-files/cache" : "Library/Caches", isDirectory: true) }
+    func log(_ root: URL) -> String {
+        (try? String(contentsOf: database(root).deletingLastPathComponent().appendingPathComponent("logs/mindwtr.log"), encoding: .utf8)) ?? ""
+    }
+
+    func host(_ root: URL, bundle: URL, faults: HostIOFaults) -> CoreHost {
+        guard self == .production else { return CoreHost(databaseURL: database(root), bundleURL: bundle, faults: faults) }
+        try! seedInstalledApp(root)
+        if faults.secretStatus == nil { faults.secretStatus = { _, _ in errSecItemNotFound } }
+        return try! CoreHost(rnAdoptionContainerURL: root, bundleURL: bundle, faults: faults)
+    }
+
+    func files(_ root: URL) throws -> NativeAttachmentFiles {
+        guard self == .production else { return try NativeAttachmentFiles(libraryRoot: root) }
+        try seedInstalledApp(root)
+        return try NativeAttachmentFiles(rnAdoptionContainerURL: root)
+    }
+
+    private func seedInstalledApp(_ container: URL) throws {
+        let files = FileManager.default, database = database(container)
+        let manifest = container.appendingPathComponent("Library/Application Support/tech.dongdongbh.mindwtr/RCTAsyncLocalStorage_V1/manifest.json")
+        for directory in [database.deletingLastPathComponent(), manifest.deletingLastPathComponent(), cache(container)] {
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        if !files.fileExists(atPath: manifest.path) { try Data(#"{"@mindwtr_sync_backend":"off"}"#.utf8).write(to: manifest) }
+        guard !files.fileExists(atPath: database.path) else { return }
+        let sqlite = try SQLiteBridge(url: database); defer { sqlite.close() }
+        _ = try sqlite.execute("PRAGMA user_version = 0")
+    }
+
+    func install(in fixture: URL) throws -> URL {
+        let container = fixture.appendingPathComponent("Application/" + UUID().uuidString, isDirectory: true)
+        let root = self == .production ? container : container.appendingPathComponent("Library/NativeUITests/" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    func move(_ root: URL, foreign: Bool = false) throws -> URL {
+        let suffix = self == .production ? [] : root.pathComponents.suffix(3)
+        let old = suffix.reduce(root) { url, _ in url.deletingLastPathComponent() }
+        let applications = old.deletingLastPathComponent()
+        let next = (foreign ? applications.deletingLastPathComponent().appendingPathComponent("Foreign/Application", isDirectory: true) : applications)
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: next.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: old, to: next)
+        return suffix.reduce(next) { $0.appendingPathComponent($1, isDirectory: true) }
+    }
+}
