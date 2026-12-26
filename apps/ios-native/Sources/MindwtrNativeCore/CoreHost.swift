@@ -13453,6 +13453,7 @@ private final class Engine: @unchecked Sendable {
     private func requireUnchangedDiscardFiles(_ operations: [NativeAttachmentDraftStore.Operation], command: PendingCommand,
                                               turn: OwnedDiscardTurn, coordinator: NativeAttachmentDraftCoordinator,
                                               cancellation: NativeAttachmentCancellation) throws {
+        for op in operations where op.published == nil { try coordinator.requireUnchangedDiscardedStage(op) }
         for op in operations where try coordinator.discardedFileIsPresent(op) {
             _ = try durableAttachmentReferenceRetirement(targetURI: op.targetURI, cancellation: cancellation, retainDurableReference: true,
                 requireOwner: { try self.requireUnjournaledDiscard(command, turn: turn, cancellation: cancellation) },

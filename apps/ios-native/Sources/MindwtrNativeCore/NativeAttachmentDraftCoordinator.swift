@@ -746,8 +746,20 @@ final class NativeAttachmentDraftCoordinator {
         return nil
     }
     private func goneWithItsFolder(_ uri: String, directoryIdentity: String) throws -> Bool {
-        if let folder = try entry(managedURI), directoryIdentity.hasSuffix(":\(UInt64(folder.st_ino))") { return false }
+        if let folder = try entry(managedURI), sameInode(folder, directoryIdentity) { return false }
         return try entry(uri) == nil
+    }
+    private func sameInode(_ info: stat, _ saved: String) -> Bool { saved.hasSuffix(":\(UInt64(info.st_ino))") }
+    func requireUnchangedDiscardedStage(_ op: Store.Operation) throws {
+        guard let reserved = op.stage, try !goneWithItsFolder(reserved.uri, directoryIdentity: reserved.directoryIdentity) else { return }
+        let folderURI = String(reserved.uri.dropLast("/stage".utf8.count))
+        guard let folder = try entry(folderURI) else { return }
+        guard let managed = try entry(managedURI), sameInode(managed, reserved.directoryIdentity),
+              folder.st_mode & S_IFMT == S_IFDIR, sameInode(folder, reserved.privateDirectoryIdentity),
+              try FileManager.default.contentsOfDirectory(atPath: NativeAttachmentFiles.filePath(movedFolder?.current(folderURI) ?? folderURI))
+                .allSatisfy({ $0 == "stage" }) else { throw Self.failure }
+        guard let copy = try entry(reserved.uri) else { return }
+        guard copy.st_mode & S_IFMT == S_IFREG, copy.st_nlink == 1, sameInode(copy, reserved.identity) else { throw Self.failure }
     }
     func discardedFileIsPresent(_ op: Store.Operation) throws -> Bool { try op.published != nil && entry(op.targetURI) != nil }
     func requireUnchangedDiscardedFile(_ op: Store.Operation, cancellation: NativeAttachmentCancellation) throws {

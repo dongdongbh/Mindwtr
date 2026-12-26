@@ -252,6 +252,32 @@ class AttachmentAvailabilityHostTests: XCTestCase {
         XCTAssertNil(try store.readAvailability()); XCTAssertNil(try editor.read()); XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
         XCTAssertEqual(try rows(), savedRows); XCTAssertEqual(try Data(contentsOf: baseline), baselineBytes); XCTAssertEqual(try inode(baseline), baselineIdentity)
     }
+    func testReplacedPrivateCopyKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("copy") }
+    func testReplacedPrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("folder") }
+    func testForeignFileInThePrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("extra") }
+    private func expectPreparedDiscardWaits(_ mode: String) async throws {
+        let seeded = try await seed(phase: .stagePrepared), request = UUID().uuidString.lowercased(), session = seeded.session.sessionID
+        guard case .owned(_, let reserved?, _, _) = try XCTUnwrap(seeded.operations.first).resource else { return XCTFail("No private copy") }
+        var host = self.host(); _ = try await host.start(); _ = try await discard(host, requestId: request)
+        let copy = try XCTUnwrap(URL(string: reserved.uri)), folder = copy.deletingLastPathComponent(), saved = try rows()
+        let foreign = Data("Foreign bytes".utf8), kept = root.appendingPathComponent("kept-" + mode)
+        let placed = mode == "extra" ? folder.appendingPathComponent("unknown") : copy
+        if mode != "extra" { try FileManager.default.moveItem(at: mode == "folder" ? folder : copy, to: kept) }
+        if mode == "folder" { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+        try foreign.write(to: placed)
+        let identity = try inode(placed), evidence = try Data(contentsOf: store.url)
+        await refused { _ = try await self.finishDiscard(host, session: session, requestId: request) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try Data(contentsOf: store.url), evidence)
+        await host.close(); host = self.host(); _ = try await host.start()
+        await refused { _ = try await self.finishDiscard(host, session: session, requestId: request) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try Data(contentsOf: placed), foreign); XCTAssertEqual(try inode(placed), identity)
+        try FileManager.default.removeItem(at: folder)
+        _ = try await finishDiscard(host, session: session, requestId: request)
+        XCTAssertNil(try store.readAvailability()); XCTAssertEqual(try rows(), saved)
+        await host.close(); let cold = self.host(); _ = try await cold.start(); await cold.close()
+    }
+
     func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
         var failures: [String] = [], finished = 0
         for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {

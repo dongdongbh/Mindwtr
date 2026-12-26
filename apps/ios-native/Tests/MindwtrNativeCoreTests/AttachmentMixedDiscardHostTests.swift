@@ -190,6 +190,32 @@ class AttachmentMixedDiscardHostTests: XCTestCase {
         try (String(contentsOf: originalBundle, encoding: .utf8) + "\n;(()=>{" + suffix + "})();\n").write(to: bundle, atomically: true, encoding: .utf8)
     }
 
+    func testReplacedPrivateCopyKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("copy") }
+    func testReplacedPrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("folder") }
+    func testForeignFileInThePrivateFolderKeepsThePreparedDiscardWithNothingWritten() async throws { try await expectPreparedDiscardWaits("extra") }
+    private func expectPreparedDiscardWaits(_ mode: String) async throws {
+        var host = try await seed(stopAdd: .beforeFilled)
+        let retained = try await detach(host), added = try XCTUnwrap(NativeAttachmentDraftCoordinator.mixedSaveAdds(retained).last)
+        XCTAssertEqual(added.phase, .stagePrepared)
+        let copy = try XCTUnwrap(URL(string: XCTUnwrap(added.stage?.uri))), folder = copy.deletingLastPathComponent(), saved = try domain()
+        let foreign = Data("Foreign bytes".utf8), kept = root.appendingPathComponent("kept-" + mode)
+        let placed = mode == "extra" ? folder.appendingPathComponent("unknown") : copy
+        if mode != "extra" { try FileManager.default.moveItem(at: mode == "folder" ? folder : copy, to: kept) }
+        if mode == "folder" { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+        try foreign.write(to: placed)
+        let identity = try inode(placed), evidence = try Data(contentsOf: store.url)
+        await refused { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path)); XCTAssertEqual(try Data(contentsOf: store.url), evidence)
+        await host.close(); host = core(noWrites()); _ = try await host.start()
+        await refused { _ = try await self.finish(host, retained) }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: journal.path))
+        XCTAssertEqual(try Data(contentsOf: placed), foreign); XCTAssertEqual(try inode(placed), identity)
+        try FileManager.default.removeItem(at: folder)
+        _ = try await finish(host, retained)
+        try released(); XCTAssertEqual(try domain(), saved)
+        await host.close(); let cold = core(noWrites()); _ = try await cold.start(); await cold.close()
+    }
+
     func testGoneAddedFilesCountAsRemovedAndAChangedFileStaysWithNothingWritten() async throws {
         var failures: [String] = [], finished = 0
         for mode in ["file", "folder", "new-folder", "content", "replaced", "folder-after-record"] {
