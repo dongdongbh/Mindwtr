@@ -1,7 +1,12 @@
 package tech.dongdongbh.mindwtr.pilot.core
 
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import org.json.JSONArray
 import org.json.JSONObject
+import tech.dongdongbh.mindwtr.pilot.ContentSharedFileSource
+import tech.dongdongbh.mindwtr.pilot.attachmentAuthority
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -98,7 +103,7 @@ class HostFiles(
             val size = checkNotNull(content) { "No content resolver" }.size(uri)
             return JSONObject().put("exists", true).put("isDirectory", false).put("uri", uri).apply { size?.let { put("size", it) } }
         }
-        val file = try { local(uri) } catch (_: IllegalArgumentException) { null }
+        val file = try { source(uri) } catch (_: IllegalArgumentException) { null }
         if (file == null || !file.exists()) return JSONObject().put("exists", false).put("isDirectory", false).put("uri", uri)
 
         return JSONObject().put("exists", true).put("isDirectory", file.isDirectory).put("uri", uri)
@@ -110,7 +115,7 @@ class HostFiles(
     }
 
     private fun open(uri: String): InputStream = if (uri.startsWith("content://")) openDocument(uri)
-        else local(uri).let { file -> if (file.isFile) file.inputStream() else missing() }
+        else source(uri).let { file -> if (file.isFile) file.inputStream() else missing() }
 
 
     private val sources = java.util.concurrent.ConcurrentHashMap<Thread, InputStream>()
@@ -217,6 +222,18 @@ class HostFiles(
     }
 
 
+    private fun source(uri: String): File {
+        val file = local(uri)
+        val folderInFiles = topFolder(files, file)
+        val readable = if (folderInFiles != null) folderInFiles in SOURCE_FOLDERS else topFolder(cache, file) !in PRIVATE_CACHE_FOLDERS
+        require(readable) { "Not an attachment source URI" }
+        return file
+    }
+
+    private fun topFolder(root: File, file: File): String? = (root.canonicalPath + File.separator)
+        .let { prefix -> if (file.path.startsWith(prefix)) file.path.removePrefix(prefix).substringBefore(File.separatorChar) else null }
+
+
     private fun writable(file: File, folder: Boolean = false): File {
         val attachments = File(files.canonicalFile, "attachments")
         val cacheRoot = cache.canonicalFile
@@ -247,17 +264,32 @@ class HostFiles(
         require(file.path.startsWith(root.path + File.separator)) { "Not an app file: $path" }
         return file
     }
+
+    private companion object {
+        val SOURCE_FOLDERS = setOf("attachments", "audio-captures", "voice-captures", "quick-capture-audio")
+        val PRIVATE_CACHE_FOLDERS = setOf("exports", "legacy-rn-guard")
+    }
 }
 
 
-class AndroidContentSource(context: android.content.Context) : HostFiles.ContentSource {
-    private val resolver = context.applicationContext.contentResolver
+internal fun refusesOwnContent(authority: String?, attachmentAuthority: String, ownsProvider: (String) -> Boolean): Boolean =
+    authority?.substringAfterLast('@').let { plain -> plain.isNullOrEmpty() || plain != attachmentAuthority && ownsProvider(plain) }
+
+
+class AndroidContentSource(context: Context) : HostFiles.ContentSource {
+    private val app = context.applicationContext
+    private val resolver = app.contentResolver
+    private val shared = ContentSharedFileSource(app)
+
+    private fun picked(uri: String): Uri = Uri.parse(uri).also {
+        if (refusesOwnContent(it.authority, attachmentAuthority(app), shared::ownProvider)) throw IOException("ENOENT: no such file or directory")
+    }
 
     override fun open(uri: String): InputStream =
-        resolver.openInputStream(android.net.Uri.parse(uri)) ?: throw IOException("ENOENT: no such file or directory")
+        resolver.openInputStream(picked(uri)) ?: throw IOException("ENOENT: no such file or directory")
 
     override fun size(uri: String): Long? =
-        resolver.query(android.net.Uri.parse(uri), arrayOf(android.provider.OpenableColumns.SIZE), null, null, null)?.use { row ->
+        resolver.query(picked(uri), arrayOf(OpenableColumns.SIZE), null, null, null)?.use { row ->
             if (!row.moveToFirst()) throw IOException("ENOENT: no such file or directory")
             if (row.isNull(0)) null else row.getLong(0)
         } ?: throw IOException("ENOENT: no such file or directory")

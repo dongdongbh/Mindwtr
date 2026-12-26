@@ -25,7 +25,7 @@ import { markNextLoadAsDocumentReplacement } from './store-settings';
 import { stripSensitiveSettings } from './store-helpers';
 import { logInfo } from './logger';
 import { validateMergedSyncData } from './sync-normalization';
-import type { AppData } from './types';
+import type { AppData, Attachment } from './types';
 
 export const MAX_NATIVE_BACKUP_PLAN_BYTES = 512 * 1024 * 1024;
 export type NativeBackupDocumentMetadata = { fileName: string; lastModified: number; appVersion: string };
@@ -292,6 +292,35 @@ const completeDocument = (value: unknown): value is AppData => record(value)
     && ['tasks', 'projects', 'sections', 'areas', 'people'].every((field) => Array.isArray(value[field]))
     && record(value.settings) && validateMergedSyncData(value as unknown as AppData).length === 0;
 
+const WEB_ADDRESS = /^https?:/iu;
+const ATTACHMENTS_FOLDER_ADDRESS = /^(?:file:\/\/)?\/(?:[^?#]*\/)?attachments\/(?!\.{1,2}(?:[?#]|$))(?:[^/\\?#%]|%(?!2[ef]|5c))+(?:[?#].*)?$/iu;
+
+const dropForeignAttachmentAddresses = (picked: AppData, current: AppData): AppData => {
+    const currentFiles = new Map<string, Attachment>();
+    for (const owner of [...current.tasks, ...current.projects]) {
+        for (const attachment of owner.attachments ?? []) if (attachment.kind === 'file') currentFiles.set(attachment.id, attachment);
+    }
+    let dropped = 0;
+    const checkOwner = <T extends { attachments?: Attachment[] }>(owner: T): T => (owner.attachments ? { ...owner,
+        attachments: owner.attachments.map((attachment) => {
+            const address = typeof attachment.uri === 'string' ? attachment.uri.trim() : '';
+            const currentFile = currentFiles.get(attachment.id);
+            if (attachment.kind !== 'file' || !address || WEB_ADDRESS.test(address) || ATTACHMENTS_FOLDER_ADDRESS.test(address)
+                || currentFile?.uri === address) return attachment;
+            dropped += 1;
+            return { ...attachment, uri: currentFile?.uri ?? '', localStatus: currentFile ? currentFile.localStatus : 'missing' as const };
+        }) } : owner);
+    const checked = { ...picked, tasks: picked.tasks.map(checkOwner), projects: picked.projects.map(checkOwner) };
+    if (dropped > 0) {
+        try {
+            logInfo('Backup attachment addresses outside the attachments folder dropped', { scope: 'transfer', category: 'storage',
+                context: { releaseCheck: 'v1.4.2/backup-attachment-address', count: dropped } });
+        } catch {
+
+        }
+    }
+    return checked;
+};
 
 export type NativeBackupPrepareSink = { recovery(text: string): void; plan(part: string): void };
 
@@ -359,6 +388,7 @@ export async function prepareNativeBackupDocument(adapter: NativeReceiptSqliteAd
 
 
             const expectedCurrent = current;
+            if (operation === 'merge' || operation === 'replace') parsed = dropForeignAttachmentAddresses(parsed!, current);
             const applied = operation === 'merge' ? applyImportSource('backup-merge', current, parsed!) : null;
             const csvApplied = operation === 'csv' ? applyImportSource('mindwtr-csv', current, csv!) : null;
             const todoistApplied = operation === 'todoist' ? applyImportSource('todoist', current, todoist!) : null;

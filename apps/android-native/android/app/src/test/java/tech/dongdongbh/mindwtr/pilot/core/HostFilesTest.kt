@@ -134,7 +134,7 @@ class HostFilesTest {
     }
 
     @Test fun aMissingFileReadsAsENOENT() {
-        val error = assertThrows(IOException::class.java) { call(open(), "readBytes", File(filesDir, "gone.bin")) }
+        val error = assertThrows(IOException::class.java) { call(open(), "readBytes", File(attachments(), "gone.bin")) }
         assertTrue(error.message!!.contains("ENOENT"))
         assertThrows(IOException::class.java) { call(open(), "readDirectory", File(filesDir, "gone")) }
     }
@@ -326,6 +326,43 @@ class HostFilesTest {
         call(files, "writeBytes", File(attachments(), "b.bin"), bytes = ByteArray(2))
 
         assertEquals(2, (call(files, "getInfo", File(cacheDir, "stage.bin")).value as JSONObject).getLong("size"))
-        assertArrayEquals("{}".toByteArray(), call(files, "readBytes", journal).bytes)
+    }
+
+    @Test fun aPrivateFileOfTheAppIsNoAttachmentSource() {
+        attachments().mkdirs()
+        val files = open()
+        val private = listOf(File(filesDir, "mindwtr.db"), File(filesDir, "SQLite/mindwtr.db"), File(filesDir, "journal/1.json"), File(filesDir, "logs/mindwtr.log"),
+            File(filesDir, "snapshots/data.json"), File(filesDir, "attachments-old/a.pdf"), File(cacheDir, "exports/backup.json"), File(cacheDir, "legacy-rn-guard/db"))
+        for (file in private) {
+            file.parentFile!!.mkdirs()
+            file.writeText("made up")
+            val target = File(attachments(), "copied.bin")
+            assertEquals(file.path, false, (call(files, "getInfo", file).value as JSONObject).getBoolean("exists"))
+            for (op in listOf("readBytes", "sha256File")) assertThrows("$op ${file.path}", IllegalArgumentException::class.java) { call(files, op, file) }
+            assertThrows(file.path, IllegalArgumentException::class.java) { call(files, "readBytesRange", file, { put("position", 0).put("length", 1) }) }
+            assertThrows(file.path, IllegalArgumentException::class.java) { call(files, "copy", file, { put("to", uri(target)) }) }
+            assertFalse(target.exists())
+        }
+    }
+
+    @Test fun olderAttachmentAndRecordingFoldersStillCopyIntoTheAttachmentsFolder() {
+        val files = open()
+        val older = listOf(File(filesDir, "audio-captures/note.wav"), File(filesDir, "voice-captures/note.m4a"), File(filesDir, "quick-capture-audio/note.wav"),
+            File(cacheDir, "DocumentPicker/a.pdf"), File(cacheDir, "ImagePicker/a.jpg"), File(cacheDir, "shared-entries/x/0"), File(cacheDir, "stage.bin"))
+        for ((index, file) in older.withIndex()) {
+            file.parentFile!!.mkdirs()
+            file.writeText("made up")
+            val target = File(attachments(), "$index.bin")
+            assertEquals(file.path, true, (call(files, "getInfo", file).value as JSONObject).getBoolean("exists"))
+            call(files, "copy", file, { put("to", uri(target)) })
+            assertEquals("made up", target.readText())
+        }
+    }
+
+    @Test fun contentOfTheAppItselfIsRefusedExceptItsAttachmentProvider() {
+        val own = setOf("app.diagnostics", "app.FileSystemFileProvider")
+        fun refused(authority: String?) = refusesOwnContent(authority, "app.FileSystemFileProvider", own::contains)
+        for (authority in listOf("app.diagnostics", "0@app.diagnostics", "x@0@app.diagnostics", "", "0@", null)) assertTrue("$authority", refused(authority))
+        for (authority in listOf("app.FileSystemFileProvider", "com.android.providers.downloads.documents", "10@media")) assertFalse(authority, refused(authority))
     }
 }
