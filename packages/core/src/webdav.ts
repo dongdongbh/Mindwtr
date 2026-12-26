@@ -2,6 +2,7 @@ import {
     ResponseTooLargeError,
     DEFAULT_TIMEOUT_MS,
     assertConnectionAllowed,
+    cancelUnlockedResponseBody,
     createProgressStream,
     discardResponseBody,
     fetchWithTimeout,
@@ -12,6 +13,7 @@ import {
     MAX_SYNC_DOCUMENT_BYTES,
     readDecodedResponseText,
     fileStartRange,
+    isConnectionAllowed,
     readProvenFileStart,
     readResponseBody,
     readResponseText,
@@ -226,6 +228,7 @@ function buildReadRequestInit(options: WebDavOptions, method: 'GET' | 'HEAD'): R
 
 const WEBDAV_HTTPS_ERROR = 'WebDAV requires HTTPS for public URLs (HTTP allowed for localhost, private IPs, and local hostnames).';
 const WEBDAV_TIMEOUT_ERROR = 'WebDAV request timed out';
+const WEBDAV_REDIRECT_ERROR = 'WebDAV refused a redirect: the server sent the request to a public address without HTTPS.';
 const WEBDAV_AUTOMKCOL_HEADER = 'X-NC-WebDAV-AutoMkcol';
 const UTF8_BOM = '\uFEFF';
 const warnedWeakFingerprintSources = new Set<string>();
@@ -249,11 +252,22 @@ const looksLikeWebUiUrl = (url: string): boolean => {
     }
 };
 
+const webdavConnectionRule = (options: WebDavOptions) => ({
+    ...SYNC_LOCAL_INSECURE_URL_OPTIONS,
+    allowInsecureHttp: options.allowInsecureHttp,
+});
+
+export const webdavReadFetcher = (options: WebDavOptions) => async (url: string, init: RequestInit): Promise<Response> => {
+    const response = await (options.fetcher ?? fetch)(url, init);
+    if (response.url && !isConnectionAllowed(response.url, webdavConnectionRule(options))) {
+        cancelUnlockedResponseBody(response);
+        throw new Error(WEBDAV_REDIRECT_ERROR);
+    }
+    return response;
+};
+
 const assertWebdavUrl = (url: string, options: WebDavOptions): void => {
-    assertConnectionAllowed(url, WEBDAV_HTTPS_ERROR, {
-        ...SYNC_LOCAL_INSECURE_URL_OPTIONS,
-        allowInsecureHttp: options.allowInsecureHttp,
-    });
+    assertConnectionAllowed(url, WEBDAV_HTTPS_ERROR, webdavConnectionRule(options));
     if (looksLikeWebUiUrl(url)) {
         throw new Error(WEBDAV_WEB_UI_URL_ERROR);
     }
@@ -371,7 +385,7 @@ const webdavCollectionExists = async (
     url: string,
     options: WebDavOptions,
 ): Promise<boolean> => {
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     return await fetchWithTimeoutAndConsume(
         normalizeWebdavCollectionUrl(url),
         {
@@ -496,7 +510,7 @@ export async function webdavGetJson<T>(
     options: WebDavOptions = {}
 ): Promise<T | null> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     return await fetchWithTimeoutAndConsume(
         url,
         buildReadRequestInit(options, 'GET'),
@@ -621,7 +635,7 @@ async function webdavGetVersionedBytesOrNull(
     ifNoneMatch?: string | null,
 ): Promise<WebDavConditionalBytesResult> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     const normalizedIfNoneMatch = ifNoneMatch ? normalizeStrongWebdavEtag(ifNoneMatch) : null;
     const requestOptions = normalizedIfNoneMatch
         ? {
@@ -979,7 +993,7 @@ export async function webdavGetFileVersionedWithServerTime(
     options: WebDavOptions = {},
 ): Promise<{ bytes: Uint8Array | null; version: string | null; serverNowMs: number | null }> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     const { startBytes } = options;
     return await fetchWithTimeoutAndConsume(
         url,
@@ -1291,7 +1305,7 @@ export async function webdavFileExists(
     options: WebDavOptions = {}
 ): Promise<boolean> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     const res = await fetchWithTimeout(
         url,
         buildReadRequestInit(options, 'HEAD'),
@@ -1315,7 +1329,7 @@ export async function webdavHeadFile(
     options: WebDavOptions = {}
 ): Promise<RemoteFileMetadata> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     const res = await fetchWithTimeout(
         url,
         buildReadRequestInit(options, 'HEAD'),
@@ -1356,7 +1370,7 @@ export async function webdavConfirmUploadedFile(
         url,
         buildReadRequestInit(options, 'HEAD'),
         options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        options.fetcher ?? fetch,
+        webdavReadFetcher(options),
         WEBDAV_TIMEOUT_ERROR,
     );
     const length = res.headers.get('content-length');
@@ -1373,7 +1387,7 @@ export async function webdavGetFile(
     options: WebDavOptions = {}
 ): Promise<ArrayBuffer> {
     assertWebdavUrl(url, options);
-    const fetcher = options.fetcher ?? fetch;
+    const fetcher = webdavReadFetcher(options);
     return await fetchWithTimeoutAndConsume(
         url,
         buildReadRequestInit(options, 'GET'),

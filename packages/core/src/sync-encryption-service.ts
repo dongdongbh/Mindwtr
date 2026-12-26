@@ -85,6 +85,7 @@ import {
     webdavGetFileVersioned,
     webdavMakeDirectory,
     webdavPutFileVersioned,
+    webdavReadFetcher,
     type WebDavOptions,
 } from './webdav';
 
@@ -419,7 +420,7 @@ export const createSyncEncryptionService = <Lease>(deps: SyncEncryptionServiceDe
             collectionUrl,
             { method: 'PROPFIND', headers, body: DAV_PROPFIND_BODY, signal: options.signal },
             options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-            fetcher,
+            webdavReadFetcher({ ...options, fetcher }),
             'WebDAV attachment inventory timed out',
             async (response, signal) => {
                 if (response.status === 404) return null;

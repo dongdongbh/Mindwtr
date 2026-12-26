@@ -4,6 +4,7 @@ import { invokeNative } from './tauri-invoke';
 
 type TauriHttpFetch = typeof fetch;
 type TauriFetchInit = RequestInit & {
+    maxRedirections?: number;
     proxy?: {
         all?: string;
     };
@@ -47,6 +48,14 @@ export const withTauriHttpProxy = (
     }) as TauriHttpFetch;
 };
 
+
+export const withRedirectRefusal = (baseFetch: TauriHttpFetch): TauriHttpFetch => (
+    ((input: Parameters<TauriHttpFetch>[0], init?: Parameters<TauriHttpFetch>[1]) => {
+        if (init?.redirect !== 'error') return baseFetch(input, init);
+        const nextInit: TauriFetchInit = { ...init, maxRedirections: 0 };
+        return baseFetch(input, nextInit);
+    }) as TauriHttpFetch
+);
 
 const discardStream = (reader: ReadableStreamDefaultReader<Uint8Array>): void => {
     void (async () => {
@@ -119,5 +128,5 @@ export const getTauriHttpFetch = async (): Promise<TauriHttpFetch | undefined> =
     if (!isTauriRuntime()) return undefined;
     const mod = await import('@tauri-apps/plugin-http');
     const proxyUrl = getConfiguredProxyUrl(useTaskStore.getState().settings);
-    return withCancelSafeBody(withTauriHttpProxy(mod.fetch, proxyUrl));
+    return withCancelSafeBody(withRedirectRefusal(withTauriHttpProxy(mod.fetch, proxyUrl)));
 };

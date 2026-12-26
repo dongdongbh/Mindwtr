@@ -37,7 +37,7 @@ import {
   listDropboxFolderFiles,
   uploadDropboxFileVersioned,
 } from './dropbox';
-import { isAbortError, isHostResponseTooLargeError, refuseWriteRedirect } from './http-utils';
+import { isAbortError, isHostResponseTooLargeError, refuseRedirect } from './http-utils';
 import { withRetry } from './retry-utils';
 import { encryptedSyncArtifactByteLength, inspectSyncArtifact, type SyncKeyMaterial } from './sync-crypto';
 import { isSyncRemoteMutationFenceError } from './sync-remote-fence';
@@ -690,7 +690,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
                 releaseCheck: 'v1.3.4/streamed-upload-head-fallback',
               });
             } else if (!landed.confirmed) {
-              refuseWriteRedirect({ releaseCheck: 'v1.3.4/fetch-redirect-refused-upload', method: 'PUT', status: landed.status });
+              refuseRedirect({ releaseCheck: 'v1.3.4/fetch-redirect-refused-upload', method: 'PUT', status: landed.status });
             }
           }
           if (!storedByStream) {
@@ -732,7 +732,7 @@ export const createMobileAttachmentBackends = (host: MobileAttachmentBackendsHos
               if (!(uploadedWithFileSystem && getErrorStatus(error) === 412)) throw error;
               const stored = await findUploadAtUrl();
               if (!stored.confirmed) {
-                refuseWriteRedirect({ releaseCheck: 'v1.3.4/fetch-redirect-refused-upload', method: 'PUT', status: stored.status });
+                refuseRedirect({ releaseCheck: 'v1.3.4/fetch-redirect-refused-upload', method: 'PUT', status: stored.status });
               }
               files.logAttachmentInfo('WebDAV attachment already stored by the streamed upload', { id: attachment.id });
             }

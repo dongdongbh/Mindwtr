@@ -5,6 +5,7 @@ import {
     normalizeProxyUrl,
     syncNativeProxyUrl,
     withCancelSafeBody,
+    withRedirectRefusal,
     withTauriHttpProxy,
 } from './tauri-http';
 
@@ -17,6 +18,19 @@ const isTauriRuntimeMock = vi.fn(() => true);
 vi.mock('./runtime', () => ({
     isTauriRuntime: () => isTauriRuntimeMock(),
 }));
+
+describe('tauri http redirects', () => {
+    it('tells the plugin not to follow a redirect the caller refuses', async () => {
+        const baseFetch = vi.fn(async () => new Response(null, { status: 302 }));
+        const fetcher = withRedirectRefusal(baseFetch as unknown as typeof fetch);
+
+        await fetcher('https://sync.example.com', { method: 'GET', redirect: 'error' });
+        await fetcher('https://sync.example.com', { method: 'GET' });
+
+        expect(baseFetch).toHaveBeenNthCalledWith(1, 'https://sync.example.com', { method: 'GET', redirect: 'error', maxRedirections: 0 });
+        expect(baseFetch).toHaveBeenNthCalledWith(2, 'https://sync.example.com', { method: 'GET' });
+    });
+});
 
 describe('tauri http proxy helpers', () => {
     it('normalizes proxy URLs from settings input', () => {

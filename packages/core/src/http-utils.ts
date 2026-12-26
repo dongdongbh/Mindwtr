@@ -310,7 +310,7 @@ export const isHostResponseTooLargeError = (
         && fields.limitBytes > 0;
 };
 
-const cancelUnlockedResponseBody = (res: Response): void => {
+export const cancelUnlockedResponseBody = (res: Response): void => {
     const body = res.body;
     if (!body || body.locked || res.bodyUsed) return;
     try {
@@ -484,8 +484,8 @@ const NO_REDIRECT_METHODS = new Set(['PUT', 'POST', 'PATCH', 'DELETE']);
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 
-export const refuseWriteRedirect = (context: { releaseCheck: string; method: string; status: number }): never => {
-    logWarn('Write request redirect refused', { scope: 'http', category: 'network', context });
+export const refuseRedirect = (context: { releaseCheck: string; method: string; status: number }): never => {
+    logWarn('Request redirect refused', { scope: 'http', category: 'network', context });
     throw new TypeError('fetch failed: unexpected redirect');
 };
 
@@ -747,7 +747,7 @@ export const fetchWithTimeoutAndConsume = async <T>(
             const handedBack = REDIRECT_STATUSES.has(response.status);
             if (handedBack || isAnsweredFromAnotherUrl(url, response.url)) {
                 cancelUnlockedResponseBody(response);
-                refuseWriteRedirect({
+                refuseRedirect({
                     releaseCheck: handedBack ? 'v1.3.3/fetch-redirect-refused' : 'v1.3.4/fetch-redirect-refused-ios',
                     method: (init.method ?? 'GET').toUpperCase(),
                     status: response.status,
@@ -791,7 +791,7 @@ export const fetchWithTimeout = (
     url: string,
     init: RequestInit,
     timeoutMs: number,
-    fetcher: typeof fetch,
+    fetcher: (url: string, init: RequestInit) => Promise<Response>,
     timeoutMessage: string,
 ): Promise<Response> => fetchWithTimeoutAndConsume(
     url,

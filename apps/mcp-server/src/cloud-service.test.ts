@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { createServer, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { AppData } from '@mindwtr/core';
 
 import { createCloudService } from './cloud-service.js';
@@ -12,6 +14,28 @@ test('conditional completion is refused before contacting the Cloud backend', as
   });
   await expect(service.completeTask('task', { expectedVersion: `sha256-${'a'.repeat(64)}` })).rejects.toThrow('requires the desktop Local API backend');
   expect(requests).toBe(0);
+});
+
+test('a redirected Cloud read is refused before the other address is contacted', async () => {
+  let contacted = 0;
+  const start = async (handler: RequestListener) => {
+    const server = createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return { server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  };
+  const other = await start((_request, response) => { contacted += 1; response.end('{}'); });
+  const configured = await start((_request, response) => {
+    response.writeHead(302, { location: `${other.url}/v1/data` });
+    response.end();
+  });
+  try {
+    const service = createCloudService({ url: configured.url, token: 'fixture-token' });
+    await expect(service.listTasks({})).rejects.toThrow('Cloud sync refused a redirect');
+    expect(contacted).toBe(0);
+  } finally {
+    configured.server.close();
+    other.server.close();
+  }
 });
 
 const cloudData: AppData = {

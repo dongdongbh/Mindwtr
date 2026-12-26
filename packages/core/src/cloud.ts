@@ -3,7 +3,6 @@ import {
     assertConnectionAllowed,
     createProgressStream,
     discardResponseBody,
-    fetchWithTimeout,
     fetchWithTimeoutAndConsume,
     isAbortError,
     isHostResponseTooLargeError,
@@ -80,6 +79,7 @@ function buildHeaders(options: CloudOptions): Record<string, string> {
 
 const CLOUD_HTTPS_ERROR = 'Cloud sync requires HTTPS for public URLs (HTTP allowed for localhost, private IPs, and local hostnames).';
 const CLOUD_TIMEOUT_ERROR = 'Cloud request timed out';
+const CLOUD_REDIRECT_ERROR = 'Cloud sync refused a redirect: the server sent the request to another address. Enter the final address as the Self-Hosted URL.';
 
 export class CloudHttpError extends Error {
     status: number;
@@ -156,6 +156,17 @@ const assertCloudUrl = (url: string, options: CloudOptions): void => {
     });
 };
 
+const cloudFetchAndConsume: typeof fetchWithTimeoutAndConsume = async (url, init, ...rest) => {
+    try {
+        return await fetchWithTimeoutAndConsume(url, { ...init, redirect: 'error' }, ...rest);
+    } catch (error) {
+        if (error instanceof Error && /unexpected ?redirect/i.test(error.message)) {
+            throw new Error(CLOUD_REDIRECT_ERROR);
+        }
+        throw error;
+    }
+};
+
 const metadataFromHeaders = (headers: Headers): RemoteFileMetadata => {
     const etag = headers.get('etag');
     const lastModified = headers.get('last-modified');
@@ -210,7 +221,7 @@ export async function cloudGetJsonWithMetadata<T>(
 ): Promise<CloudJsonReadResult<T>> {
     assertCloudUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
-    return await fetchWithTimeoutAndConsume(
+    return await cloudFetchAndConsume(
         url,
         {
             method: 'GET',
@@ -272,7 +283,7 @@ export async function cloudRequestJson<T>(
     if (body !== undefined) {
         headers['Content-Type'] = headers['Content-Type'] || 'application/json';
     }
-    return await fetchWithTimeoutAndConsume(
+    return await cloudFetchAndConsume(
         url,
         {
             method,
@@ -318,7 +329,7 @@ export async function cloudHeadJson(
 ): Promise<RemoteFileMetadata> {
     assertCloudUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
-    const res = await fetchWithTimeout(
+    const res = await cloudFetchAndConsume(
         url,
         {
             method: 'HEAD',
@@ -328,6 +339,7 @@ export async function cloudHeadJson(
         options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         fetcher,
         CLOUD_TIMEOUT_ERROR,
+        (response) => response,
     );
 
     if (res.status === 404) {
@@ -366,7 +378,7 @@ export async function cloudPutJson(
     headers['Content-Type'] = headers['Content-Type'] || 'application/json';
     const payload = JSON.stringify(data, null, 2);
 
-    return await fetchWithTimeoutAndConsume(
+    return await cloudFetchAndConsume(
         url,
         {
             method: 'PUT',
@@ -415,7 +427,7 @@ export async function cloudPutFile(
         }
     }
 
-    await fetchWithTimeoutAndConsume(
+    await cloudFetchAndConsume(
         url,
         {
             method: 'PUT',
@@ -444,7 +456,7 @@ export async function cloudGetFile(
 ): Promise<ArrayBuffer> {
     assertCloudUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
-    return await fetchWithTimeoutAndConsume(
+    return await cloudFetchAndConsume(
         url,
         {
             method: 'GET',
@@ -503,7 +515,7 @@ export async function cloudDeleteFile(
 ): Promise<void> {
     assertCloudUrl(url, options);
     const fetcher = options.fetcher ?? fetch;
-    await fetchWithTimeoutAndConsume(
+    await cloudFetchAndConsume(
         url,
         {
             method: 'DELETE',
