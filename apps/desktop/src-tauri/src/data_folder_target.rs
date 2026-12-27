@@ -477,6 +477,20 @@ pub(crate) fn restrict_folder_to_owner(folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(unix)]
+pub(crate) fn volume_keeps_access_rights(folder: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    tempfile::Builder::new()
+        .prefix(".mindwtr-check-")
+        .tempdir_in(folder)
+        .and_then(|probe| {
+            fs::set_permissions(probe.path(), fs::Permissions::from_mode(0o700))?;
+            fs::metadata(probe.path())
+        })
+        .is_ok_and(|probe| probe.permissions().mode() & 0o077 == 0)
+}
+
 #[cfg(windows)]
 pub(crate) fn volume_keeps_access_rights(folder: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationW;

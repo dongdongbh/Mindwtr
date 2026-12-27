@@ -1,6 +1,6 @@
 use crate::data_folder::{
-    lock_session, Choice, Look, Next, Places, Problem, Screen, Session, StartupCheck, SyncKind,
-    View,
+    lock_session, Choice, FolderInfo, Look, MoveError, MovePreview, Next, Places, Problem, Screen,
+    Session, StartupCheck, SyncKind, View,
 };
 use crate::data_folder_target::{known_cloud_folders, TargetRules};
 use serde::Serialize;
@@ -238,6 +238,109 @@ pub(crate) fn data_folder_library_change() -> Option<String> {
     places_at_start().library_change()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum Offer {
+    Move,
+    Portable,
+    Fixed,
+}
+
+fn is_store_install() -> bool {
+    #[cfg(target_os = "linux")]
+    return crate::install::is_flatpak() || crate::install::is_snap();
+    #[cfg(target_os = "macos")]
+    return crate::install::is_mac_app_store_build();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    crate::install::is_windows_store_install()
+}
+
+fn is_shown_on_this_system() -> bool {
+    cfg!(target_os = "linux") || cfg!(debug_assertions)
+}
+
+fn offer(is_shown: bool, is_portable: bool, is_store: bool) -> Option<Offer> {
+    match (is_shown, is_portable, is_store) {
+        (false, _, _) => None,
+        (_, true, _) => Some(Offer::Portable),
+        (_, _, true) => Some(Offer::Fixed),
+        _ => Some(Offer::Move),
+    }
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_offer() -> Option<Offer> {
+    offer(
+        is_shown_on_this_system(),
+        crate::storage::is_portable_mode(),
+        is_store_install(),
+    )
+}
+
+fn movable_places() -> Result<Places, Problem> {
+    if data_folder_offer() == Some(Offer::Move) {
+        Ok(places_at_start())
+    } else {
+        Err(MoveError::NothingRequested.problem())
+    }
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_info() -> Result<FolderInfo, Problem> {
+    places_at_start()
+        .describe_folders()
+        .map_err(|error| error.problem())
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_preview(chosen: Option<PathBuf>) -> Result<MovePreview, Problem> {
+    let places = movable_places()?;
+    let (rules, _) = rules_and_sync(&places.config_dir);
+    places
+        .preview_move(chosen.as_deref(), &rules)
+        .map_err(|error| error.problem())
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_move(
+    app: AppHandle,
+    chosen: Option<PathBuf>,
+    look: Look,
+) -> Result<(), Problem> {
+    let places = movable_places()?;
+    let (rules, _) = rules_and_sync(&places.config_dir);
+    places
+        .request_move(chosen.as_deref(), &rules)
+        .map_err(|error| error.problem())?;
+    if places.remember_look(look).is_err() {
+        log::warn!("The look of the data folder window was not saved");
+    }
+    crate::workspaces::restart(&app);
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_delete_copy(folder: PathBuf) -> Result<(), Problem> {
+    movable_places()?
+        .delete_copy(&folder)
+        .map_err(|error| match error {
+            MoveError::Refused(_) => Problem {
+                reason: "copyLocked",
+                detail: None,
+            },
+            error => error.problem(),
+        })?;
+    log::info!("A copy of the data folder was deleted in Settings");
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub(crate) fn data_folder_forget_copy(folder: PathBuf) -> Result<(), Problem> {
+    movable_places()?
+        .forget_missing_copy(&folder)
+        .map_err(|error| error.problem())
+}
+
 pub(crate) fn after_start(app: &AppHandle) {
     let places = places_at_start();
     let Ok(state) = places.read_state() else {
@@ -367,4 +470,17 @@ fn run_window(session: Session, lock: Option<File>, first: Next, is_login_start:
                 crate::workspaces::relaunch_if_switching(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_move_is_offered_only_where_the_app_chooses_its_own_folder() {
+        assert_eq!(offer(true, false, false), Some(Offer::Move));
+        assert_eq!(offer(true, true, false), Some(Offer::Portable));
+        assert_eq!(offer(true, false, true), Some(Offer::Fixed));
+        assert_eq!(offer(false, false, false), None);
+    }
 }

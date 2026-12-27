@@ -20,9 +20,12 @@ use crate::DB_FILE_NAME;
 
 #[path = "data_folder_session.rs"]
 mod session;
+#[path = "data_folder_settings.rs"]
+mod settings;
 #[path = "data_folder_start.rs"]
 mod start;
 pub(crate) use session::{lock_session, Choice, Next, Problem, Screen, Session, SyncKind, View};
+pub(crate) use settings::{FolderInfo, MovePreview};
 pub(crate) use start::Look;
 
 pub(crate) const STATE_FILE_NAME: &str = "data-folder.json";
@@ -756,7 +759,7 @@ impl Places {
         let parent = partial
             .parent()
             .ok_or_else(|| MoveError::Io("The new folder has no parent folder".to_string()))?;
-        if fs2::available_space(parent)? < total + total / 20 + SPARE_BYTES {
+        if fs2::available_space(parent)? < needed_space(total) {
             return Err(Refusal::NotEnoughSpace.into());
         }
         self.record_phase(state, Phase::Copying)?;
@@ -1025,24 +1028,36 @@ impl Places {
                 .library_id
                 .as_ref()
                 .is_some_and(|id| has_marker(&record.folder, id, MarkerRole::Library));
-        let real = fs::canonicalize(&record.folder)?;
+        if !named || !marked {
+            return Err(Refusal::OwnFolder.into());
+        }
+        self.check_folder_may_go(state, &record.folder)
+    }
+
+    fn check_folder_may_go(&self, state: &DataFolderState, folder: &Path) -> Result<(), MoveError> {
+        let real = fs::canonicalize(folder)?;
         let library = self.library_folder(state);
-        let overlaps_library = [self.standard.clone(), library.clone()]
-            .iter()
-            .filter_map(|folder| fs::canonicalize(folder).ok())
-            .any(|folder| folder.starts_with(&real) || real.starts_with(&folder));
-        if !named
-            || !is_real_dir(&record.folder)
-            || !marked
+        let overlaps_library = [
+            self.standard.clone(),
+            library.clone(),
+            self.config_dir.clone(),
+        ]
+        .iter()
+        .filter_map(|other| fs::canonicalize(other).ok())
+        .any(|other| other.starts_with(&real) || real.starts_with(&other));
+        if !is_real_dir(folder)
             || overlaps_library
             || self.check_at_startup() != StartupCheck::Ready
             || check_library(&library).is_err()
-            || self.config_dir.starts_with(&record.folder)
         {
             return Err(Refusal::OwnFolder.into());
         }
         Ok(())
     }
+}
+
+fn needed_space(size: u64) -> u64 {
+    size.saturating_add(size / 20).saturating_add(SPARE_BYTES)
 }
 
 fn same_folder(left: &Path, right: &Path) -> bool {

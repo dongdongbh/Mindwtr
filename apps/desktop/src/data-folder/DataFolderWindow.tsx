@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { formatI18nTemplate, resolveAutoTextDirection } from '@mindwtr/core';
 import { Button } from '../components/ui/Button';
-import type { LibrarySummary, Problem, StartActions, StartScreen } from './start-screen';
+import { describeProblem, formatSize } from './data-folder-text';
+import type { LibrarySummary, StartActions, StartScreen } from './start-screen';
 
 type Translate = (key: string) => string;
 
@@ -26,40 +27,11 @@ type Page = {
     actions: Action[];
 };
 
-const REASON_KEYS: Record<string, string> = {
-    inUse: 'dataFolder.inUseText',
-    sourceChanged: 'dataFolder.reasonSourceChanged',
-    sourceDamaged: 'dataFolder.reasonSourceDamaged',
-    sourceHasLink: 'dataFolder.reasonSourceHasLink',
-    copyDiffers: 'dataFolder.reasonCopyDiffers',
-    notAFolder: 'dataFolder.reasonNotAFolder',
-    notEmpty: 'dataFolder.reasonNotEmpty',
-    ownFolder: 'dataFolder.reasonUnsuitable',
-    unsupportedName: 'dataFolder.reasonUnsuitable',
-    syncedOrNetwork: 'dataFolder.reasonSynced',
-    notWritable: 'dataFolder.reasonNotWritable',
-    notEnoughSpace: 'dataFolder.reasonNotEnoughSpace',
-    databaseDoesNotWork: 'dataFolder.reasonDatabase',
-    notTheMissingFolder: 'dataFolder.reasonNotThatFolder',
-    oldCopyNotConnected: 'dataFolder.reasonNotAFolder',
-};
-
 const PROGRESS_STYLES =
     'block h-2 w-full appearance-none overflow-hidden rounded-full ' +
     '[&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary ' +
     'indeterminate:animate-pulse motion-reduce:indeterminate:animate-none ' +
     '[&:indeterminate::-webkit-progress-bar]:bg-primary';
-
-const BYTE_UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const;
-
-export function formatSize(bytes: number, language: string): string {
-    const power = bytes < 1 ? 0 : Math.min(Math.floor(Math.log10(bytes) / 3), BYTE_UNITS.length - 1);
-    return new Intl.NumberFormat(language, {
-        style: 'unit',
-        unit: BYTE_UNITS[power],
-        maximumFractionDigits: power > 2 ? 1 : 0,
-    }).format(bytes / 1000 ** power);
-}
 
 export function formatChangeDate(value: string | null, language: string): string | null {
     const date = value ? new Date(value) : null;
@@ -88,13 +60,6 @@ export function DataFolderWindow({
 
     useEffect(() => setIsStartingWithout(false), [screen.state]);
 
-    const describeProblem = (problem: Problem) => (
-        REASON_KEYS[problem.reason]
-            ? t(REASON_KEYS[problem.reason])
-            : problem.detail
-                ? fill('dataFolder.reasonOther', { message: problem.detail })
-                : t('dataFolder.reasonUnknown')
-    );
     const facts = (library: Pick<LibrarySummary, 'tasks' | 'lastChange'> & { projects?: number }) => {
         const date = formatChangeDate(library.lastChange, language);
         return (
@@ -236,7 +201,7 @@ export function DataFolderWindow({
                     title: t('dataFolder.notMovedTitle'),
                     body: (
                         <>
-                            <p>{describeProblem(screen.problem)}</p>
+                            <p>{describeProblem(screen.problem, t)}</p>
                             <div className="space-y-1"><p>{t('dataFolder.stillUses')}</p><Path>{screen.path}</Path></div>
                         </>
                     ),
@@ -362,7 +327,7 @@ export function DataFolderWindow({
                 return {
                     id: screen.state,
                     title: t('dataFolder.troubleTitle'),
-                    body: <p className="select-text break-words">{describeProblem(screen.problem)}</p>,
+                    body: <p className="select-text break-words">{describeProblem(screen.problem, t)}</p>,
                     actions: [lookAgain],
                 };
         }
@@ -410,7 +375,7 @@ export function DataFolderWindow({
             <div id={bodyId} className="mt-3 max-w-prose space-y-3 text-sm leading-relaxed">{page.body}</div>
             {problem && (
                 <p role="alert" className="mt-4 select-text break-words text-sm text-destructive">
-                    {describeProblem(problem)}
+                    {describeProblem(problem, t)}
                 </p>
             )}
             <p role="status" className="sr-only">

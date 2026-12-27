@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen as page } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTranslator, loadTranslations } from '@mindwtr/core';
-import { DataFolderWindow, formatSize } from './DataFolderWindow';
+import { formatSize } from './data-folder-text';
+import { DataFolderWindow } from './DataFolderWindow';
 import type { StartScreen, StartView } from './start-screen';
 
 const choose = vi.fn();

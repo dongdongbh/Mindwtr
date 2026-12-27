@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { flushPendingSave, useTaskStore } from '@mindwtr/core';
 
 import { useLanguage } from '../../contexts/language-context';
 import { useConfirmDialog } from '../../hooks/useConfirmDialog';
@@ -7,6 +6,7 @@ import { reportError } from '../../lib/report-error';
 import { runAfterTaskEditExit } from '../Task/task-edit-session';
 import {
     listWorkspaces,
+    savePendingChanges,
     WORKSPACES_CHANGED_EVENT,
     switchWorkspace,
     workspaceDisplayName,
@@ -50,12 +50,7 @@ export function useWorkspaces() {
         try {
 
 
-            await switchWorkspace(workspace.id, async () => {
-                await flushPendingSave();
-                if (useTaskStore.getState().persistenceFailure !== null) {
-                    throw new Error('A save failed earlier');
-                }
-            });
+            await switchWorkspace(workspace.id, savePendingChanges);
         } catch (error) {
             setSwitching(false);
             if (error instanceof WorkspaceSaveError) {

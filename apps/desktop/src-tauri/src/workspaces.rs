@@ -485,9 +485,13 @@ pub(crate) fn switch_workspace(app: tauri::AppHandle, id: String) -> Result<(), 
         "Workspace switch requested extra.releaseCheck=v1.3.8/desktop-workspaces workspace={workspace}"
     );
     crate::logging::append_native_log_line(&app, &diagnostic);
+    restart(&app);
+    Ok(())
+}
+
+pub(crate) fn restart(app: &tauri::AppHandle) {
     RELAUNCH.store(true, Ordering::SeqCst);
     app.exit(0);
-    Ok(())
 }
 
 static RELAUNCH: AtomicBool = AtomicBool::new(false);

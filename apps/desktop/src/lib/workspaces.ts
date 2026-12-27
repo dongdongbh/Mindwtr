@@ -1,3 +1,5 @@
+import { flushPendingSave, useTaskStore } from '@mindwtr/core';
+
 import { isTauriRuntime } from './runtime';
 import { invokeNative } from './tauri-invoke';
 
@@ -68,10 +70,16 @@ export class WorkspaceSaveError extends Error {
 
 const SWITCH_FLUSH_TIMEOUT_MS = 10_000;
 
+export async function savePendingChanges(): Promise<void> {
+    await flushPendingSave();
+    if (useTaskStore.getState().persistenceFailure !== null) {
+        throw new Error('A save failed earlier');
+    }
+}
 
-export async function switchWorkspace(
-    id: string,
-    flush: () => Promise<void>,
+
+export async function saveBeforeRestart(
+    flush: () => Promise<void> = savePendingChanges,
     timeoutMs = SWITCH_FLUSH_TIMEOUT_MS,
 ): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,5 +91,13 @@ export async function switchWorkspace(
     ]);
     clearTimeout(timer);
     if (!saved) throw new WorkspaceSaveError();
+}
+
+export async function switchWorkspace(
+    id: string,
+    flush: () => Promise<void>,
+    timeoutMs?: number,
+): Promise<void> {
+    await saveBeforeRestart(flush, timeoutMs);
     await invokeNative('switch_workspace', { id });
 }

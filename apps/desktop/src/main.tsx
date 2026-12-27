@@ -36,6 +36,7 @@ import {
     resolveNativeTheme,
     resolveSystemThemeCommandPreference,
 } from './lib/theme';
+import { currentWindowLook } from './lib/data-folder';
 import { TEXT_SIZE_STORAGE_KEY, applyDesktopTextSize, coerceDesktopTextSize } from './lib/text-size';
 import { FONT_FAMILY_STORAGE_KEY, applyDesktopFontFamily, coerceDesktopFontFamily } from './lib/font-family';
 import { loadStoredFullscreen } from './lib/window-state';
@@ -246,11 +247,7 @@ async function bootstrap() {
 
     if (!sandboxMode && !isQuickAddWindow && isTauriRuntime()) {
         void invokeNative('remember_data_folder_look', {
-            look: {
-                language: getCurrentUiLanguage(),
-                theme: initialTheme ?? 'system',
-                textSize: coerceDesktopTextSize(localStorage.getItem(TEXT_SIZE_STORAGE_KEY)),
-            },
+            look: currentWindowLook(),
         }).catch((error) => logWarn('Data folder window look was not saved', {
             scope: 'app',
             extra: { error: error instanceof Error ? error.message : String(error) },

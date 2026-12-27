@@ -2669,7 +2669,13 @@ pub fn run() {
             workspaces::update_workspace,
             workspaces::delete_workspace,
             workspaces::switch_workspace,
+            data_folder_window::data_folder_delete_copy,
+            data_folder_window::data_folder_forget_copy,
+            data_folder_window::data_folder_info,
             data_folder_window::data_folder_library_change,
+            data_folder_window::data_folder_move,
+            data_folder_window::data_folder_offer,
+            data_folder_window::data_folder_preview,
             data_folder_window::remember_data_folder_look,
             quit_app
         ])

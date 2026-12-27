@@ -159,18 +159,13 @@ impl MoveError {
             Self::CopyDiffers => ("copyDiffers", None),
             Self::NotTheMissingFolder => ("notTheMissingFolder", None),
             Self::OldCopyNotConnected => ("oldCopyNotConnected", None),
+            Self::Refused(Refusal::AlreadyHasLibrary) => ("alreadyHasLibrary", None),
             Self::Refused(refusal) => (refusal.reason(), None),
             Self::Io(detail) => ("other", Some(detail.clone())),
             _ => ("other", None),
         };
         Problem { reason, detail }
     }
-}
-
-fn describe_whole_library(folder: &Path) -> Option<LibrarySummary> {
-    check_library(folder)
-        .and_then(|()| describe_library(folder))
-        .ok()
 }
 
 pub(crate) fn lock_session(config_dir: &Path) -> io::Result<Option<File>> {
@@ -297,7 +292,7 @@ impl Session {
                     }
                     LinkRepair::TwoLibraries { standard, moved } => View::TwoLibraries {
                         standard: describe_library(&standard)?,
-                        moved: describe_whole_library(&moved),
+                        moved: describe_library(&moved).ok(),
                         moved_path: moved,
                     },
                 },
@@ -306,10 +301,10 @@ impl Session {
                 }
                 StartupCheck::LeftFolderBack(left) => {
                     let in_use = describe_library(&places.library_folder(&places.read_state()?));
-                    match (in_use, check_library(&left.folder)) {
-                        (Ok(standard), Ok(())) => View::TwoLibraries {
+                    match (in_use, describe_library(&left.folder)) {
+                        (Ok(standard), Ok(moved)) => View::TwoLibraries {
                             standard,
-                            moved: Some(describe_library(&left.folder)?),
+                            moved: Some(moved),
                             moved_path: left.folder,
                         },
                         (Err(_), _) | (_, Err(MoveError::InUse)) => return Ok(Next::Open),
@@ -500,7 +495,7 @@ impl Session {
     }
 
     fn kept_copy(&self, path: &Path) -> View {
-        let summary = describe_whole_library(path);
+        let summary = describe_library(path).ok();
         let current_is_empty =
             describe_library(&self.places.standard).is_ok_and(|current| current.is_empty);
         View::KeptCopy {
