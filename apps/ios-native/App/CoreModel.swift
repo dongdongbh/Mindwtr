@@ -12113,7 +12113,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         widgetCompletionLease?.invalidate()
         shortcutCaptureLease?.invalidate()
         if appLock.enabled != false {
-            if let publisher = widgetFamilyPublisher {
+            if appLock.enabled == true, let selection = productionWidgetFamilySelection,
+               let publisher = NativeWidgetFamilyPublisher.live(selection: selection) {
+                try? publisher.withdrawForAppLock { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
+            } else if let publisher = widgetFamilyPublisher {
                 try? publisher.invalidate { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
             }
             widgetFamilyLastObservation = nil

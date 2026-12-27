@@ -129,6 +129,23 @@ final class NativeWidgetFamilyPublisherTests: XCTestCase {
         assertUntouched(defaults)
     }
 
+    func testAppLockWithdrawsPayloadsFromAnEarlierRunAndFromTheOldApp() throws {
+        let (defaults, earlierRun) = try fixture()
+        for publishedByEarlierRun in [false, true] {
+            if publishedByEarlierRun { try earlierRun.publish(snapshot()) { _ in } }
+            let thisRun = try XCTUnwrap(NativeWidgetFamilyPublisher(defaults: defaults))
+            var reloaded: [String] = []
+            try thisRun.withdrawForAppLock { kind in
+                for name in names { XCTAssertNil(defaults.object(forKey: name), "earlier run: \(publishedByEarlierRun)") }
+                reloaded.append(kind)
+            }
+            XCTAssertEqual(reloaded, kinds, "earlier run: \(publishedByEarlierRun)")
+            try thisRun.withdrawForAppLock { reloaded.append($0) }
+            XCTAssertEqual(reloaded, kinds, "earlier run: \(publishedByEarlierRun)")
+            assertUntouched(defaults)
+        }
+    }
+
     func testOwnedInvalidationClearsOnlyFiveValuesBeforeReloadAndCannotRepeat() throws {
         let (defaults, publisher) = try fixture()
         try publisher.publish(snapshot()) { _ in }

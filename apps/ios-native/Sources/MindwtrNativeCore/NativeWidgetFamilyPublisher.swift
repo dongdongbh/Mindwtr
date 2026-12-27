@@ -7,6 +7,8 @@ public final class NativeWidgetFamilyPublisher {
     public static let devNamespace = "tech.dongdongbh.mindwtr.native.dev"
     public static let devGroup = "group." + devNamespace
     public static let kinds = ["MindwtrTasksWidget", "MindwtrCompactWidget", "MindwtrFocusLockWidget", "MindwtrCaptureLockWidget"]
+    private static let payloadNames = ["mindwtr-ios-widget-payload", "mindwtr-ios-widget-payload-small",
+        "mindwtr-ios-widget-payload-medium", "mindwtr-ios-widget-payload-large", "mindwtr-ios-widget-payload-extra-large"]
     private let defaults: UserDefaults
     private var published: [(String, String)]?
 
@@ -49,6 +51,14 @@ public final class NativeWidgetFamilyPublisher {
         for kind in Self.kinds { reload(kind) }
     }
 
+    public func withdrawForAppLock(reload: (String) -> Void) throws {
+        published = nil
+        guard Self.payloadNames.contains(where: { defaults.object(forKey: $0) != nil }) else { return }
+        for name in Self.payloadNames { defaults.removeObject(forKey: name) }
+        guard Self.payloadNames.allSatisfy({ defaults.object(forKey: $0) == nil }) else { throw Self.unavailable }
+        for kind in Self.kinds { reload(kind) }
+    }
+
     private func matches(_ entries: [(String, String)]) -> Bool {
         entries.allSatisfy { name, expected in
             guard let actual = defaults.object(forKey: name) as? String else { return false }
@@ -57,11 +67,8 @@ public final class NativeWidgetFamilyPublisher {
     }
 
     private static func entries(_ snapshot: NativeWidgetFamilySnapshot) -> [(String, String)] {
-        [("mindwtr-ios-widget-payload", snapshot.payloads.defaultPayload),
-         ("mindwtr-ios-widget-payload-small", snapshot.payloads.small),
-         ("mindwtr-ios-widget-payload-medium", snapshot.payloads.medium),
-         ("mindwtr-ios-widget-payload-large", snapshot.payloads.large),
-         ("mindwtr-ios-widget-payload-extra-large", snapshot.payloads.extraLarge)]
+        let payloads = snapshot.payloads
+        return Array(zip(payloadNames, [payloads.defaultPayload, payloads.small, payloads.medium, payloads.large, payloads.extraLarge]))
     }
 
     private static var unavailable: HostFailure { HostFailure("Native widget family publication is unavailable") }
