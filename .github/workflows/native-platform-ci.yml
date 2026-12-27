@@ -310,6 +310,11 @@ jobs:
       - name: Run Windows native library tests
         run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --lib
 
+      - name: Check that an uninstall keeps a library on another drive
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        shell: pwsh
+        run: ./scripts/ci/test-windows-uninstall-keeps-library.ps1
+
   android-client:
     if: needs.changes.outputs.android_client == 'true'
     needs: changes
