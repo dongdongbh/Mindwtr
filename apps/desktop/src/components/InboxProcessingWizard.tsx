@@ -69,6 +69,7 @@ export type InboxProcessingWizardProps = {
 
     draft: TaskDraft;
     setField: TaskDraftSetter;
+    projectUnavailable?: string | null;
     similarTasks: readonly Task[];
     linkAttachments: InboxProcessingLinksProps['attachments'];
     onAddLinks: InboxProcessingLinksProps['onAddLinks'];
@@ -154,6 +155,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
     processingStep,
     draft,
     setField,
+    projectUnavailable,
     similarTasks,
     linkAttachments,
     onAddLinks,
@@ -430,6 +432,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                         controlClassName="bg-card rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                         menuClassName="text-sm"
                     />
+                    {projectUnavailable ? <p role="status" className="text-xs text-foreground">{projectUnavailable}</p> : null}
                 </div>
             ) : null}
             {sectionField()}
@@ -626,6 +629,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                                     controlClassName="rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/40 focus:outline-none"
                                     menuClassName="text-sm"
                                 />
+                                {projectUnavailable ? <p role="status" className="text-xs text-foreground">{projectUnavailable}</p> : null}
                             </div>
                         )}
                         {showProjectInRefine && sectionField(
@@ -1314,6 +1318,7 @@ export const InboxProcessingWizard = memo(function InboxProcessingWizard({
                             ) : null}
                             {showProjectField ? (
                                 <>
+                                    {projectUnavailable ? <p role="status" className="text-xs text-foreground">{projectUnavailable}</p> : null}
                                     <div className="space-y-2">
                                         <input
                                             value={projectSearch}

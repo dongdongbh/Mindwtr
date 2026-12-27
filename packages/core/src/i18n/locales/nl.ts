@@ -2178,6 +2178,7 @@ export const nlOverrides: Record<string, string> = {
     "process.interrupted": "Het verwerken van de Inbox is onderbroken. Controleer of je laatste wijziging is opgeslagen.",
     "process.stepChanged": "Dit item of de stap ervan is intussen gewijzigd. Controleer het en antwoord opnieuw.",
     "process.textTooLong": "Deze tekst is te lang. Maak hem korter om hem op te slaan.",
+    'process.projectUnavailable': 'Het gekozen project is niet meer beschikbaar. Kies een ander project of ga verder zonder project.',
     "process.twoMin": "Kost het minder dan 2 minuten?",
     "process.twoMinDesc": "Zo ja, doe het nu!",
     "process.doneIt": "Gedaan!",

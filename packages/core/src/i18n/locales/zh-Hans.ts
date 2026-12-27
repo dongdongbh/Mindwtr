@@ -1504,6 +1504,7 @@ export const zhHans: Record<string, string> = {
         'process.interrupted': '收集箱处理已中断。请检查你的上一次更改是否已保存。',
         'process.stepChanged': '此条目或其步骤已发生变化。请检查后重新选择。',
         'process.textTooLong': '文本过长。请缩短后再保存。',
+        'process.projectUnavailable': '你选择的项目已不可用。请选择其他项目，或不选项目继续。',
         'process.twoMin': '2分钟内能完成吗？',
         'process.twoMinDesc': '如果在2分钟内能完成，请立即去做！',
         'process.doneIt': '已完成！',

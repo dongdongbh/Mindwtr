@@ -1545,6 +1545,7 @@ const labels = {
         'process.interrupted': 'Process Inbox was interrupted. Check whether your last change was saved.',
         'process.stepChanged': 'This item or its step changed in the meantime. Check it and answer again.',
         'process.textTooLong': 'This text is too long. Shorten it to save it.',
+        'process.projectUnavailable': 'The project you chose is no longer available. Choose another one, or continue without a project.',
         'process.twoMin': 'Will it take less than 2 minutes?',
         'process.twoMinDesc': 'If yes, do it now!',
         'process.doneIt': 'Did it!',

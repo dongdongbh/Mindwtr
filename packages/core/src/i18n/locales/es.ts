@@ -1489,6 +1489,7 @@ export const esOverrides: Record<string, string> = {
 'process.interrupted': "Se interrumpió el procesamiento de la bandeja de entrada. Comprueba si se guardó tu último cambio.",
 'process.stepChanged': "Este elemento o su paso cambió mientras tanto. Revísalo y responde de nuevo.",
 'process.textTooLong': 'Este texto es demasiado largo. Acórtalo para guardarlo.',
+'process.projectUnavailable': 'El proyecto que elegiste ya no está disponible. Elige otro o continúa sin proyecto.',
 'process.twoMin': "¿Se hace en menos de 2 minutos?",
 'process.twoMinDesc': "En caso afirmativo, ¡hazla ahora!",
 'process.doneIt': "¡Hecho!",

@@ -308,6 +308,20 @@ describe('Inbox processing guided project conversion', () => {
     });
 });
 
+describe('Inbox processing line for a chosen project that closed', () => {
+    it('shows the line under the project field in Quick and in every Guided project field', () => {
+        const line = 'The project you chose is no longer available.';
+        const quick = render(<QuickPanelHarness projectUnavailable={line} />);
+        expect(quick.getByRole('status').textContent).toBe(line);
+        quick.unmount();
+        for (const [step, inRefine] of [['refine', true], ['project', false], ['someday', false]] as const) {
+            const wizard = render(<WizardHarness processingStep={step} showProjectInRefine={inRefine} projectUnavailable={line} />);
+            expect(wizard.getByText(line).getAttribute('role')).toBe('status');
+            wizard.unmount();
+        }
+    });
+});
+
 describe('InboxProcessingQuickPanel draft editing', () => {
     afterEach(() => {
         cleanup();

@@ -895,13 +895,24 @@ export function formatProcessInboxCommitMessage(t: Translate, committed: Process
     return formatTaskMovedMessage(t, title, committed);
 }
 
+export const canProcessInboxFileIntoProject = (
+    projectId: string | null | undefined,
+    task: Pick<Task, 'projectId'>,
+    projects: readonly Project[],
+): boolean => {
+    if (!projectId || projectId === task.projectId) return true;
+    const project = projects.find((candidate) => candidate.id === projectId);
+    return !project || Boolean(project.deletedAt) || isSelectableProjectForTaskAssignment(project);
+};
+
 export type ProcessInboxNoticeReason =
     | 'invalid-date-command'
     | 'later-start-required'
     | 'incubate-date-required'
     | 'next-action-required'
     | 'write-failed'
-    | 'project-create-failed';
+    | 'project-create-failed'
+    | 'project-unavailable';
 
 export type ProcessInboxNotice = {
     tone: 'warning' | 'error';
@@ -939,6 +950,8 @@ export function getProcessInboxNotice(
             return { tone: 'warning', title: t('common.notice'), message: tFallback(t, 'process.nextActionRequired', 'Add a next action before creating the project.') };
         case 'project-create-failed':
             return { tone: 'error', title: t('common.notice'), message: tFallback(t, 'projects.createFailed', 'Failed to create project.') };
+        case 'project-unavailable':
+            return { tone: 'warning', title: t('common.notice'), message: t('process.projectUnavailable') };
     }
 }
 
@@ -1531,6 +1544,7 @@ export type ProcessInboxStepView = {
             createLabel: string;
         } | null;
         current: ProcessInboxViewOption | null;
+        unavailable?: string;
         areaLabel: string | null;
         inheritedArea?: string;
         projectsLabel?: string;
@@ -1687,6 +1701,7 @@ export type ProcessInboxViewInput = {
     language: string;
     now: Date;
     groupDeferredProjects?: boolean;
+    projectUnavailable?: boolean;
 };
 
 
@@ -1858,6 +1873,7 @@ export function buildProcessInboxStepView(input: ProcessInboxViewInput): Process
             current: !conversion && fields.project && currentProject
                 ? { label: `✓ ${currentProject.title}`, selected: true, edit: { type: 'selectProject', value: currentProject.id } }
                 : null,
+            ...(input.projectUnavailable && !conversion && fields.project ? { unavailable: getProcessInboxNotice(t, 'project-unavailable').message } : {}),
             areaLabel: showAreas ? areaLabel : null,
             ...(showAreas && currentProject ? { inheritedArea: inheritedArea?.name ?? t('projects.noArea') } : {}),
             ...(!conversion && fields.project ? {

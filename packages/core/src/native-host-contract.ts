@@ -152,6 +152,7 @@ import {
     formatProcessInboxCommitMessage,
     formatProcessInboxProgressLabel,
     getProcessInboxProgress,
+    canProcessInboxFileIntoProject,
     getProcessInboxNotice,
     getProcessInboxProjectChoices,
     INITIAL_PROCESS_INBOX_ANSWERS,
@@ -166,6 +167,7 @@ import {
     type ProcessInboxDraft,
     type ProcessInboxDraftEdit,
     type ProcessInboxMode,
+    type ProcessInboxCommitKind,
     type ProcessInboxNotice,
     type ProcessInboxStepView,
 } from './process-inbox-model';
@@ -3880,6 +3882,7 @@ type InboxProcessingEntry = {
     session: ProcessInboxSession;
     answers: ProcessInboxAnswers;
     draft: ProcessInboxDraft;
+    projectUnavailable: 'none' | 'untold' | 'told';
 
     taskRevision: string;
 
@@ -4015,9 +4018,27 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (!task) return false;
         entry.answers = { ...INITIAL_PROCESS_INBOX_ANSWERS };
         entry.draft = createProcessInboxDraft(task, processInboxDefaultAreaId());
+        entry.projectUnavailable = 'none';
         entry.taskRevision = inboxTaskRevision(task);
         entry.base = task;
         return true;
+    };
+
+    const dropClosedProject = (entry: InboxProcessingEntry, task: Task) => {
+        if (canProcessInboxFileIntoProject(entry.draft.projectId, task, useTaskStore.getState()._allProjects)) return;
+        entry.draft = { ...entry.draft, projectId: null, sectionId: null };
+        entry.projectUnavailable = 'untold';
+    };
+
+    const chooseProject = (entry: InboxProcessingEntry, projectId: string | null) => {
+        entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: projectId }, context().plan);
+        entry.projectUnavailable = 'none';
+    };
+
+    const tellProjectUnavailable = (entry: InboxProcessingEntry, kind: ProcessInboxCommitKind | 'convert'): ProcessInboxNotice | null => {
+        if (entry.projectUnavailable !== 'untold' || kind === 'trash' || kind === 'skip' || kind === 'convert') return null;
+        entry.projectUnavailable = 'told';
+        return getProcessInboxNotice(deps.t(), 'project-unavailable');
     };
 
     const takeSyncedChanges = (entry: InboxProcessingEntry, task: Task) => {
@@ -4036,6 +4057,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         const { state, plan, queue } = context();
         const task = entry.ended ? null : getProcessInboxCurrentCandidate(entry.session, queue);
         if (!task) return null;
+        dropClosedProject(entry, task);
         const now = new Date();
         const t = deps.t();
         const browseScope = entry.draft.projectBrowseScope ?? (entry.draft.areaId ? { kind: 'area', areaId: entry.draft.areaId } : { kind: 'all' });
@@ -4077,6 +4099,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 language: deps.language(),
                 now,
                 groupDeferredProjects: deps.groupDeferredProjects,
+                projectUnavailable: entry.projectUnavailable !== 'none',
             }),
         };
     };
@@ -4095,6 +4118,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (input.step !== resolveProcessInboxStep(entry.answers, entry.mode, plan)) {
             return refuse('STALE_REVISION', 'process.stepChanged');
         }
+        dropClosedProject(entry, task);
         return { ok: true, value: { entry, task } };
     };
 
@@ -4124,7 +4148,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
         if (input.edit?.type === 'setArea' && input.edit.expectedSuggestionRevision !== undefined) logAcceptedAIArea();
         if (input.edit?.type === 'setArea' || input.edit?.type === 'selectProject'
             || (input.edit?.type === 'set' && input.edit.field === 'title')) entry.suggestionRevision++;
-        if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
+        if (input.edit?.type === 'selectProject') chooseProject(entry, input.edit.value);
+        else if (input.edit) entry.draft = applyProcessInboxDraftEdit(entry.draft, input.edit, context().plan);
         if (input.mode) entry.mode = input.mode;
         return { ok: true, value: null };
     };
@@ -4368,6 +4393,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 session: startProcessInboxSession([first]),
                 answers: resume?.answers ?? { ...INITIAL_PROCESS_INBOX_ANSWERS },
                 draft: resume?.draft ?? createProcessInboxDraft(first, processInboxDefaultAreaId()),
+                projectUnavailable: 'none',
                 suggestionRevision: resume?.suggestionRevision ?? 0,
                 taskRevision: inboxTaskRevision(resume?.opened ?? first),
                 base: resume?.opened ?? first,
@@ -4479,7 +4505,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                         if (projects.made.stale) return fail('STALE_REVISION', 'The project this request created is gone');
                         if (!projectId) return writeFailure(useTaskStore.getState().error ?? undefined, entry);
                     }
-                    entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: projectId }, plan);
+                    chooseProject(entry, projectId);
                     return { ok: true, value: { notice: null, toast: null, wrote: submit.type === 'create' } };
                 }
                 const outcome = answerProcessInboxStep({
@@ -4497,6 +4523,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                     entry.draft = outcome.draft;
                     return { ok: true, value: { notice: null, toast: null, wrote: false } };
                 }
+                const unavailable = tellProjectUnavailable(entry, outcome.kind);
+                if (unavailable) return { ok: true, value: { notice: unavailable, toast: null, wrote: false } };
                 return commitKind(entry, task, outcome.kind, outcome.committed, input.requestId);
             });
         },
@@ -4547,7 +4575,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 const submit = resolveProcessInboxProjectSearchSubmit(entry.draft.projectSearch, exact ?? undefined, entry.draft.areaId);
                 if (submit.type === 'none') return { ok: true, value: { kind: 'flow', result: result(entry, null, null) } };
                 if (submit.type === 'select') {
-                    entry.draft = applyProcessInboxDraftEdit(entry.draft, { type: 'selectProject', value: submit.projectId }, plan);
+                    chooseProject(entry, submit.projectId);
                     return { ok: true, value: { kind: 'flow', result: result(entry, null, null) } };
                 }
                 takeSyncedChanges(entry, task);
@@ -4570,6 +4598,8 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
                 entry.draft = answer.draft;
                 return { ok: true, value: { kind: 'flow', result: result(entry, null, null) } };
             }
+            const unavailable = tellProjectUnavailable(entry, answer.kind);
+            if (unavailable) return { ok: true, value: { kind: 'flow', result: result(entry, unavailable, null) } };
             takeSyncedChanges(entry, task);
             try {
                 const preparation = prepareNativeInboxWrite({ request: input, source: task, state,
@@ -4699,8 +4729,7 @@ function createInboxProcessingMethods(deps: InboxProcessingDeps) {
             if (!receipt.advanced) {
                 receipt.advanced = true;
                 if (receipt.selectedProjectId) {
-                    entry.draft = applyProcessInboxDraftEdit(entry.draft,
-                        { type: 'selectProject', value: receipt.selectedProjectId }, context().plan);
+                    chooseProject(entry, receipt.selectedProjectId);
                 } else if (receipt.nextSession) {
                     entry.session = receipt.nextSession;
                     if (!openCurrent(entry, context().queue)) entry.ended = true;

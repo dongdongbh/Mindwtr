@@ -1512,6 +1512,7 @@ export const ukOverrides: Record<string, string> = {
     "process.interrupted": "Обробку вхідних було перервано. Перевірте, чи збереглася остання зміна.",
     "process.stepChanged": "Цей елемент або його крок тим часом змінився. Перевірте його та дайте відповідь ще раз.",
     "process.textTooLong": "Цей текст задовгий. Скоротіть його, щоб зберегти.",
+    'process.projectUnavailable': 'Вибраний проєкт більше недоступний. Виберіть інший або продовжте без проєкту.',
     "process.twoMin": "Це займе менше 2 хвилин?",
     "process.twoMinDesc": "Якщо так, зробіть це зараз!",
     "process.doneIt": "Зробив це!",

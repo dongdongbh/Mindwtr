@@ -1504,6 +1504,7 @@ export const zhHant: Record<string, string> = {
         'process.interrupted': '收集箱處理已中斷。請檢查你的上一次變更是否已儲存。',
         'process.stepChanged': '此項目或其步驟已變更。請檢查後重新選擇。',
         'process.textTooLong': '文字過長。請縮短後再儲存。',
+        'process.projectUnavailable': '你選擇的專案已無法使用。請選擇其他專案，或不選專案繼續。',
         'process.twoMin': '2分鐘內能完成嗎？',
         'process.twoMinDesc': '如果在2分鐘內能完成，請立即去做！',
         'process.doneIt': '已完成！',

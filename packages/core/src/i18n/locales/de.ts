@@ -2336,6 +2336,7 @@ export const deOverrides: Record<string, string> = {
         'process.interrupted': 'Das Verarbeiten des Eingangs wurde unterbrochen. Prüfe, ob deine letzte Änderung gespeichert wurde.',
         'process.stepChanged': 'Dieser Eintrag oder sein Schritt hat sich inzwischen geändert. Prüfe ihn und antworte noch einmal.',
         'process.textTooLong': 'Dieser Text ist zu lang. Kürze ihn, um ihn zu speichern.',
+        'process.projectUnavailable': 'Das gewählte Projekt ist nicht mehr verfügbar. Wähle ein anderes oder mach ohne Projekt weiter.',
         'projects.actionsLabel': 'Aktionen',
         'projects.addToFocus': 'Zum Fokus hinzufügen',
         'projects.archiveFailed': 'Projekt konnte nicht archiviert werden',

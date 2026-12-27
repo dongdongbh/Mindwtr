@@ -3383,6 +3383,7 @@ export const koOverrides: Record<string, string> = {
     "process.interrupted": "수집함 처리가 중단되었습니다. 마지막 변경 사항이 저장되었는지 확인하세요.",
     "process.stepChanged": "그동안 이 항목 또는 단계가 변경되었습니다. 확인한 후 다시 답하세요.",
     "process.textTooLong": "텍스트가 너무 깁니다. 저장하려면 줄여 주세요.",
+    'process.projectUnavailable': '선택한 프로젝트를 더 이상 사용할 수 없습니다. 다른 프로젝트를 선택하거나 프로젝트 없이 계속하세요.',
     "process.delegateRequestCopied": "요청을 복사했습니다. 이메일이나 채팅에 붙여넣으세요.",
     "settings.catppuccinMacchiato": "Catppuccin Macchiato",
     "settings.dracula": "Dracula",

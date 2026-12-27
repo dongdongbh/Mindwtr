@@ -1245,6 +1245,111 @@ describe('useInboxProcessingController project section', () => {
     });
 });
 
+describe('useInboxProcessingController when the chosen project closes', () => {
+    const at = '2026-07-15T00:00:00.000Z';
+    const project = (id: string, updates: Partial<Project> = {}) => (
+        { id, title: id, status: 'active', color: '#000', order: 0, tagIds: [], createdAt: at, updatedAt: at, ...updates } as Project
+    );
+    const setProjects = (projects: Project[]) => useTaskStore.setState({ _allProjects: projects, projects: projects.filter((item) => !item.deletedAt) });
+    const open = async () => {
+        const task = makeTask('one');
+        useTaskStore.setState({ _allTasks: [task], tasks: [task] });
+        setProjects([project('p-work'), project('p-home')]);
+        useUiStore.setState({ toasts: [] });
+        const updateTask = vi.fn<UpdateTask>(async () => ({ success: true }));
+        const deleteTask = vi.fn(async () => ({ success: true }));
+        const { result } = renderHook(() => {
+            const [isProcessing, setIsProcessing] = useState(true);
+            const projects = useTaskStore((state) => state.projects);
+            return useInboxProcessingController({
+                t: (key) => key,
+                tasks: [task],
+                projects,
+                areas: [],
+                settings: {},
+                addProject: async () => null,
+                addTask: async () => ({ success: true }),
+                updateTask,
+                deleteTask,
+                allContexts: [],
+                allTags: [],
+                isProcessing,
+                setIsProcessing,
+            });
+        });
+        await waitFor(() => { expect(result.current.wizardProps.processingTask?.id).toBe('one'); });
+        act(() => {
+            result.current.wizardProps.setField('title', 'Typed title');
+            result.current.wizardProps.setField('projectId', 'p-work');
+        });
+        return { result, updateTask, deleteTask };
+    };
+    const messages = () => useUiStore.getState().toasts.map((toast) => toast.message);
+
+    afterEach(() => {
+        useTaskStore.setState({ tasks: [], _allTasks: [], projects: [], _allProjects: [] });
+        useUiStore.setState({ toasts: [] });
+    });
+
+    it.each([
+        ['archived', { status: 'archived' }],
+        ['completed', { status: 'completed' as Project['status'] }],
+    ] as const)('shows the line for a project that is now %s and refuses to file once', async (_name, change) => {
+        const { result, updateTask } = await open();
+        act(() => setProjects([project('p-work', change), project('p-home')]));
+
+        expect(result.current.wizardProps.projectUnavailable).toBe('process.projectUnavailable');
+        expect(result.current.wizardProps.draft).toMatchObject({ title: 'Typed title', projectId: '' });
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(messages()).toEqual(['process.projectUnavailable']);
+
+        await act(async () => { await result.current.wizardProps.handleConfirmReference(); });
+        expect(updateTask).toHaveBeenCalledTimes(1);
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ title: 'Typed title', status: 'reference' });
+        expect(updateTask.mock.calls[0][1].projectId).toBeUndefined();
+    });
+
+    it('does not write when the project closes in the same moment as the click', async () => {
+        const { result, updateTask } = await open();
+        await act(async () => {
+            const { handleTwoMinDone } = result.current.wizardProps;
+            setProjects([project('p-work', { status: 'archived' }), project('p-home')]);
+            await handleTwoMinDone();
+        });
+
+        expect(updateTask).not.toHaveBeenCalled();
+        expect(messages()).toEqual(['process.projectUnavailable']);
+    });
+
+    it.each(['p-home', null])('files at the first click when the user picks %s', async (choice) => {
+        const { result, updateTask } = await open();
+        act(() => setProjects([project('p-work', { status: 'archived' }), project('p-home')]));
+        await act(async () => { await result.current.wizardProps.handleSetProject(choice); });
+
+        expect(updateTask.mock.calls[0][1]).toMatchObject({ status: 'next' });
+        expect(updateTask.mock.calls[0][1].projectId).toBe(choice ?? undefined);
+        expect(messages()).toEqual([]);
+    });
+
+    it('removes the line when the user selects another project', async () => {
+        const { result } = await open();
+        act(() => setProjects([project('p-work', { status: 'archived' }), project('p-home')]));
+        act(() => result.current.wizardProps.setField('projectId', 'p-home'));
+
+        expect(result.current.wizardProps.projectUnavailable).toBeNull();
+    });
+
+    it('moves the item to Trash without a question', async () => {
+        const { result, deleteTask } = await open();
+        act(() => setProjects([project('p-work', { status: 'archived' }), project('p-home')]));
+        await act(async () => { await result.current.wizardProps.handleNotActionable('trash'); });
+
+        expect(deleteTask).toHaveBeenCalledWith('one');
+        expect(messages()).toEqual([]);
+    });
+});
+
 describe('useInboxProcessingController draft across a reload (#1302)', () => {
     const renderController = (tasks: Task[]) => renderHook(() => {
         const [isProcessing, setIsProcessing] = useState(false);

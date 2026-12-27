@@ -2619,6 +2619,7 @@ export const ruOverrides: Record<string, string> = {
     "process.interrupted": "Обработка входящих была прервана. Проверьте, сохранилось ли последнее изменение.",
     "process.stepChanged": "Этот элемент или его шаг тем временем изменился. Проверьте его и ответьте снова.",
     "process.textTooLong": "Этот текст слишком длинный. Сократите его, чтобы сохранить.",
+    'process.projectUnavailable': 'Выбранный проект больше недоступен. Выберите другой или продолжите без проекта.',
     "process.followUpLabel": "Напоминание о контроле",
     "process.delegateSendError": "Не удалось отправить сообщение о делегировании.",
     "process.delegateRequestCopied": "Запрос скопирован. Вставьте его в письмо или чат.",

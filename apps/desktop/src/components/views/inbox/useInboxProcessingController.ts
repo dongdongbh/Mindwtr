@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useInboxCompletion } from '../../../contexts/inbox-session-context';
 import {
     advanceProcessInboxSession,
     addBreadcrumb,
     buildQuickAddParseOptions,
+    canProcessInboxFileIntoProject,
     commitProcessInboxWorkflowEvent,
     DEFAULT_PROJECT_COLOR,
     createTaskSimilarityIndex,
@@ -38,6 +39,7 @@ import {
     type ProjectConversionOptions,
     type StoreActionResult,
     type Task,
+    type TaskDraftSetter,
 } from '@mindwtr/core';
 
 import type { InboxProcessingQuickPanelProps } from '../../InboxProcessingQuickPanel';
@@ -393,6 +395,21 @@ export function useInboxProcessingController({
         selectedTags,
     ]);
 
+    const [projectUnavailable, setProjectUnavailable] = useState<'none' | 'untold' | 'told'>('none');
+    const projectUnavailableLine = projectUnavailable === 'none' ? null : t('process.projectUnavailable');
+    const storedProjects = useTaskStore((state) => state._allProjects);
+    const processingTaskId = processingTask?.id;
+    useEffect(() => setProjectUnavailable('none'), [processingTaskId]);
+    useEffect(() => {
+        if (!processingTask || canProcessInboxFileIntoProject(draft.projectId, processingTask, storedProjects)) return;
+        setField('projectId', '');
+        setProjectUnavailable('untold');
+    }, [draft.projectId, processingTask, setField, storedProjects]);
+    const setChosenField = useCallback<TaskDraftSetter>((field, value) => {
+        if (field === 'projectId') setProjectUnavailable('none');
+        setField(field, value);
+    }, [setField]);
+
     const showPrepareFailure = useCallback((prepared: Exclude<PreparedProcessInboxCommit, { ok: true }>) => {
         if (prepared.reason === 'invalid-date-command') {
             showToast(`${t('quickAdd.invalidDateCommand')}: ${prepared.invalidDateCommands.join(', ')}`, 'error');
@@ -409,9 +426,19 @@ export function useInboxProcessingController({
             fallbackTitle?: string;
             clearStaleReviewAt?: boolean;
             advance?: boolean;
+            projectChosenNow?: boolean;
         } = {},
     ): Promise<boolean> => {
         if (!processingTask) return false;
+        const projectId = options.projectChosenNow ? options.fields?.projectId : draft.projectId;
+        const closed = !canProcessInboxFileIntoProject(projectId, processingTask, useTaskStore.getState()._allProjects);
+        const untold = projectUnavailable === 'untold' && !options.projectChosenNow && decision.type !== 'skip';
+        if (decision.type !== 'discard' && (closed || untold)) {
+            if (closed) setField('projectId', '');
+            setProjectUnavailable('told');
+            showToast(t('process.projectUnavailable'), 'info', 6000);
+            return false;
+        }
 
 
         const prepared = prepareDraftCommit(processingTask, decision, options);
@@ -460,11 +487,14 @@ export function useInboxProcessingController({
     }, [
         applySessionTransition,
         deleteTask,
+        draft.projectId,
         eligibleInboxTasks,
         pendingLinks,
         prepareDraftCommit,
         processingSession,
         processingTask,
+        projectUnavailable,
+        setField,
         showPrepareFailure,
         showToast,
         t,
@@ -747,23 +777,28 @@ export function useInboxProcessingController({
         if (!processingTask) return;
         await applyWorkflowDecision({ type: 'next' }, {
             fields: { projectId: projectId || undefined },
+            projectChosenNow: true,
         });
     }, [
         applyWorkflowDecision,
         processingTask,
     ]);
 
+    const fileIntoDraftProject = useCallback(async () => {
+        await applyWorkflowDecision({ type: 'next' }, { fields: { projectId: draft.projectId || undefined } });
+    }, [applyWorkflowDecision, draft.projectId]);
+
     const handleConfirmContexts = useCallback(() => {
         if (projectFirst) {
-            handleSetProject(draft.projectId || null);
+            fileIntoDraftProject();
             return;
         }
         if (!showProjectStep) {
-            handleSetProject(draft.projectId || null);
+            fileIntoDraftProject();
             return;
         }
         goToStep('project');
-    }, [draft.projectId, goToStep, handleSetProject, projectFirst, showProjectStep]);
+    }, [fileIntoDraftProject, goToStep, projectFirst, showProjectStep]);
 
     const handleDefer = useCallback(() => {
         if (showOrganizationStep) {
@@ -775,18 +810,17 @@ export function useInboxProcessingController({
             return;
         }
         if (projectFirst) {
-            handleSetProject(draft.projectId || null);
+            fileIntoDraftProject();
             return;
         }
         if (!showProjectStep) {
-            handleSetProject(draft.projectId || null);
+            fileIntoDraftProject();
             return;
         }
         goToStep('project');
     }, [
-        draft.projectId,
+        fileIntoDraftProject,
         goToStep,
-        handleSetProject,
         processingTask?.contexts,
         processingTask?.tags,
         projectFirst,
@@ -823,6 +857,7 @@ export function useInboxProcessingController({
         }
         const applied = await applyWorkflowDecision({ type: 'next' }, {
             fields: { projectId: project.id },
+            projectChosenNow: true,
             titleInput: nextActions[0] ?? processingTask.title,
             fallbackTitle: processingTask.title,
             advance: false,
@@ -1023,10 +1058,10 @@ export function useInboxProcessingController({
             await handleConfirmWaiting();
             return;
         }
-        await handleSetProject(draft.projectId || null);
+        await fileIntoDraftProject();
     }, [
         convertToProject,
-        draft.projectId,
+        fileIntoDraftProject,
         handleConfirmWaiting,
         handleConvertToProject,
         handleDueTimeCommit,
@@ -1035,7 +1070,6 @@ export function useInboxProcessingController({
         handleNotActionable,
         handleReviewTimeCommit,
         handleScheduleTimeCommit,
-        handleSetProject,
         handleTwoMinDone,
         quickActionability,
         quickExecutionChoice,
@@ -1075,7 +1109,8 @@ export function useInboxProcessingController({
             processingTask,
             remainingCount: remainingInboxCount,
             draft,
-            setField,
+            setField: setChosenField,
+            projectUnavailable: projectUnavailableLine,
             similarTasks,
             linkAttachments,
             onAddLinks: addLinks,
@@ -1129,7 +1164,8 @@ export function useInboxProcessingController({
         onModeChange: setProcessingMode,
         processingStep,
         draft,
-        setField,
+        setField: setChosenField,
+        projectUnavailable: projectUnavailableLine,
         similarTasks,
         linkAttachments,
         onAddLinks: addLinks,
