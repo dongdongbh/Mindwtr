@@ -523,6 +523,61 @@ impl CloudKitAttachmentCommandError {
 }
 
 #[cfg(any(target_os = "macos", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CloudKitAttachmentStep {
+    Upload,
+    Download,
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn resolve_cloudkit_attachment_path(
+    raw: &str,
+    attachments_dir: &Path,
+    step: CloudKitAttachmentStep,
+) -> Result<PathBuf, &'static str> {
+    let path = Path::new(raw);
+    fs::create_dir_all(attachments_dir).map_err(|_| "attachments-folder-unavailable")?;
+    let attachments_dir =
+        fs::canonicalize(attachments_dir).map_err(|_| "attachments-folder-unavailable")?;
+    let resolved = match step {
+        CloudKitAttachmentStep::Upload => fs::canonicalize(path).map_err(|_| "file-unavailable")?,
+        CloudKitAttachmentStep::Download => {
+            let (folder, name) = path.parent().zip(path.file_name()).ok_or("invalid-path")?;
+            let folder = fs::canonicalize(folder).map_err(|_| "folder-unavailable")?;
+            folder.join(name)
+        }
+    };
+    if !resolved.starts_with(attachments_dir) {
+        return Err("outside-attachments-folder");
+    }
+    match fs::symlink_metadata(&resolved) {
+        Ok(metadata) if metadata.is_file() => Ok(resolved),
+        Err(error)
+            if step == CloudKitAttachmentStep::Download
+                && error.kind() == std::io::ErrorKind::NotFound =>
+        {
+            Ok(resolved)
+        }
+        _ => Err("not-a-regular-file"),
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn cloudkit_attachment_path(
+    app: &tauri::AppHandle,
+    raw: &str,
+    step: CloudKitAttachmentStep,
+) -> Result<CString, String> {
+    let attachments_dir = get_data_dir(app).join("attachments");
+    let path = resolve_cloudkit_attachment_path(raw, &attachments_dir, step).map_err(|reason| {
+        log::warn!("iCloud attachment file refused extra.releaseCheck=v1.4.2/icloud-attachment-folder step={step:?} reason={reason}");
+        format!("Attachment file refused: {reason}")
+    })?;
+    CString::new(path.as_os_str().as_encoded_bytes())
+        .map_err(|error| format!("Invalid attachment file path: {error}"))
+}
+
+#[cfg(any(target_os = "macos", test))]
 fn parse_cloudkit_value(value: Value) -> Result<Value, String> {
     if let Some(err) = value.get("error").and_then(|error| error.as_str()) {
         return Err(format!("CloudKit error: {err}"));
@@ -693,6 +748,7 @@ pub(crate) async fn cloudkit_save_records(
 
 #[tauri::command]
 pub(crate) async fn cloudkit_save_attachment_asset(
+    app: tauri::AppHandle,
     record_name: String,
     file_path: String,
     metadata_json: String,
@@ -702,8 +758,8 @@ pub(crate) async fn cloudkit_save_attachment_asset(
         let value = tauri::async_runtime::spawn_blocking(move || {
             let c_record_name = CString::new(record_name.as_str())
                 .map_err(|e| format!("Invalid attachment record name: {e}"))?;
-            let c_file_path = CString::new(file_path.as_str())
-                .map_err(|e| format!("Invalid attachment file path: {e}"))?;
+            let c_file_path =
+                cloudkit_attachment_path(&app, &file_path, CloudKitAttachmentStep::Upload)?;
             let c_metadata = CString::new(metadata_json.as_str())
                 .map_err(|e| format!("Invalid attachment metadata JSON: {e}"))?;
             parse_cloudkit_json(unsafe {
@@ -721,13 +777,14 @@ pub(crate) async fn cloudkit_save_attachment_asset(
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (record_name, file_path, metadata_json);
+        let _ = (app, record_name, file_path, metadata_json);
         Err("CloudKit is not available on this platform".to_string())
     }
 }
 
 #[tauri::command]
 pub(crate) async fn cloudkit_fetch_attachment_asset(
+    app: tauri::AppHandle,
     record_name: String,
     target_path: String,
 ) -> Result<Value, CloudKitAttachmentCommandError> {
@@ -739,11 +796,9 @@ pub(crate) async fn cloudkit_fetch_attachment_asset(
                     "Invalid attachment record name: {e}"
                 ))
             })?;
-            let c_target_path = CString::new(target_path.as_str()).map_err(|e| {
-                CloudKitAttachmentCommandError::transport(format!(
-                    "Invalid attachment target path: {e}"
-                ))
-            })?;
+            let c_target_path =
+                cloudkit_attachment_path(&app, &target_path, CloudKitAttachmentStep::Download)
+                    .map_err(CloudKitAttachmentCommandError::transport)?;
             parse_cloudkit_attachment_json(unsafe {
                 mindwtr_cloudkit_fetch_attachment_asset(
                     c_record_name.as_ptr(),
@@ -762,7 +817,7 @@ pub(crate) async fn cloudkit_fetch_attachment_asset(
 
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (record_name, target_path);
+        let _ = (app, record_name, target_path);
         Err(CloudKitAttachmentCommandError::transport(
             "CloudKit is not available on this platform",
         ))
@@ -1265,6 +1320,102 @@ mod tests {
         assert_eq!(migrated, vec!["a1.pdf".to_string()]);
         assert!(managed_dir.join("a1.pdf").is_file());
         assert!(!legacy_dir.join("a1.pdf").exists());
+    }
+
+    #[test]
+    fn icloud_attachment_files_stay_in_the_attachments_folder() {
+        use CloudKitAttachmentStep::{Download, Upload};
+        let temp = tempfile::tempdir().expect("temp dir");
+        let attachments = temp.path().join("mindwtr/attachments");
+        let resolve = |path: &Path, step| {
+            resolve_cloudkit_attachment_path(&path.to_string_lossy(), &attachments, step)
+        };
+        let stage = attachments.join("mindwtr-download-1766840000000-a1b2c3");
+        let resolved_stage =
+            resolve(&stage, Download).expect("the first download makes the folder");
+        fs::write(&resolved_stage, b"downloaded").expect("write");
+        assert_eq!(
+            fs::read(&stage).expect("the app reads its own path"),
+            b"downloaded"
+        );
+        assert_eq!(resolve(&stage, Download), Ok(resolved_stage));
+
+        let upload = attachments.join(".upload-Größe 1-1766840000000-a1b2c3");
+        assert_eq!(resolve(&upload, Upload), Err("file-unavailable"));
+        fs::write(&upload, b"upload").expect("write");
+        assert_eq!(
+            resolve(&upload, Upload),
+            Ok(upload.canonicalize().expect("canonicalize"))
+        );
+
+        let neighbour = temp.path().join("mindwtr/attachments-other");
+        fs::create_dir(&neighbour).expect("dir");
+        fs::create_dir(attachments.join("folder")).expect("dir");
+        let library = temp.path().join("mindwtr/mindwtr.db");
+        for outside in [&library, &neighbour.join("file")] {
+            fs::write(outside, b"private").expect("write");
+        }
+        for step in [Upload, Download] {
+            for outside in [
+                library.clone(),
+                neighbour.join("file"),
+                attachments.join("../mindwtr.db"),
+                attachments.join("folder/../../mindwtr.db"),
+            ] {
+                assert_eq!(resolve(&outside, step), Err("outside-attachments-folder"));
+            }
+            for folder in [attachments.clone(), attachments.join("folder")] {
+                assert_eq!(resolve(&folder, step), Err("not-a-regular-file"));
+            }
+            for invalid in ["", "relative", "/", ".."] {
+                assert!(resolve(Path::new(invalid), step).is_err(), "{invalid}");
+            }
+        }
+        assert_eq!(
+            resolve(&attachments.join("missing/file"), Download),
+            Err("folder-unavailable")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn icloud_attachment_files_follow_a_moved_folder_but_no_link_out_of_it() {
+        use std::os::unix::fs::symlink;
+        use CloudKitAttachmentStep::{Download, Upload};
+        let temp = tempfile::tempdir().expect("temp dir");
+        let (disk, home) = (temp.path().join("disk"), temp.path().join("home"));
+        fs::create_dir_all(disk.join("attachments")).expect("dir");
+        symlink(&disk, &home).expect("link");
+        let attachments = home.join("attachments");
+        let resolve = |path: &Path, step| {
+            resolve_cloudkit_attachment_path(&path.to_string_lossy(), &attachments, step)
+        };
+        let real_folder = disk
+            .join("attachments")
+            .canonicalize()
+            .expect("canonicalize");
+        let stage = attachments.join("stage");
+        assert_eq!(resolve(&stage, Download), Ok(real_folder.join("stage")));
+        fs::write(&stage, b"bytes").expect("write");
+        assert_eq!(resolve(&stage, Upload), Ok(real_folder.join("stage")));
+
+        let private = temp.path().join("private");
+        fs::create_dir(&private).expect("dir");
+        fs::write(private.join("file"), b"private").expect("write");
+        symlink(private.join("file"), attachments.join("file-link")).expect("link");
+        symlink(&private, attachments.join("folder-link")).expect("link");
+        let outside = Err("outside-attachments-folder");
+        assert_eq!(resolve(&attachments.join("file-link"), Upload), outside);
+        assert_eq!(
+            resolve(&attachments.join("file-link"), Download),
+            Err("not-a-regular-file")
+        );
+        for step in [Upload, Download] {
+            assert_eq!(
+                resolve(&attachments.join("folder-link/file"), step),
+                outside
+            );
+        }
     }
 
     #[test]
