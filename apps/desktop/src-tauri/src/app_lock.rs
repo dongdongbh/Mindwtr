@@ -89,6 +89,14 @@ fn spawn_away_timer(
     });
 }
 
+fn relock_delay() -> Duration {
+    away_delay(RELOCK_DELAY.load(Ordering::SeqCst))
+}
+
+pub(crate) fn lock_after_time_away() -> Option<Duration> {
+    is_enabled().then(relock_delay)
+}
+
 fn arm_away_timer(app: &tauri::AppHandle, generation: Option<u64>) {
     let Some(generation) = generation else {
         return;
@@ -97,11 +105,8 @@ fn arm_away_timer(app: &tauri::AppHandle, generation: Option<u64>) {
         return;
     }
     let app = app.clone();
-    let delay = away_delay(RELOCK_DELAY.load(Ordering::SeqCst));
-    spawn_away_timer(&AWAY, generation, delay, move || {
-        if is_enabled() && !is_locked() {
-            engage_and_notify(&app, "away");
-        }
+    spawn_away_timer(&AWAY, generation, relock_delay(), move || {
+        lock_when_away(&app)
     });
 }
 
@@ -350,6 +355,7 @@ fn engage(app: &tauri::AppHandle) -> bool {
         return false;
     }
     LOCKED.store(true, Ordering::SeqCst);
+    crate::external_link::close_open_question();
     let quick_add_open = app
         .get_webview_window(QUICK_ADD_WINDOW_LABEL)
         .is_some_and(|window| window.is_visible().unwrap_or(false));
@@ -378,6 +384,12 @@ fn engage_and_notify(app: &tauri::AppHandle, trigger: &'static str) {
         if let Some(window) = app.get_webview_window("main") {
             let _ = window.emit("app-lock-engaged", trigger);
         }
+    }
+}
+
+pub(crate) fn lock_when_away(app: &tauri::AppHandle) {
+    if is_enabled() && !is_locked() {
+        engage_and_notify(app, "away");
     }
 }
 

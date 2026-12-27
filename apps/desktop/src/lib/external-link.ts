@@ -1,10 +1,11 @@
-import { classifyExternalLink, externalLinkTypeForLog, isSandboxMode, tFallback } from '@mindwtr/core';
+import { classifyExternalLink, externalLinkTypeForLog, type ExternalLinkDecision, isSandboxMode, tFallback } from '@mindwtr/core';
 import { open } from '@tauri-apps/plugin-shell';
 import { logInfo, logWarn } from './app-log';
-import { isTauriRuntime } from './runtime';
+import { isTauriRuntime, isWindowsRuntime } from './runtime';
 import { invokeNative } from './tauri-invoke';
 import { getCurrentUiLanguage } from '../contexts/language-context';
 import { useUiStore } from '../store/ui-store';
+import linkQuestionSwitch from './link-question-switch.json';
 
 const canFallBackToBrowser = (href: string): boolean => /^(?:https?|mailto|tel|mid):/i.test(href);
 type LinkSurface = 'markdown' | 'attachment' | 'person';
@@ -20,12 +21,18 @@ export const getExternalLinkRefusedMessage = (t: (key: string) => string): strin
     tFallback(t, 'links.refused', 'Mindwtr did not open this link because it may not be safe.')
 );
 
+const classifyDesktopLink = (raw: string): ExternalLinkDecision => {
+    const link = classifyExternalLink(raw, 'desktop');
+    const asksHere = linkQuestionSwitch.windows || !isTauriRuntime() || !isWindowsRuntime();
+    return link.action === 'ask' && !asksHere ? { ...link, action: 'refuse' } : link;
+};
+
 export const isExternalLinkOffered = (raw: string): boolean => (
-    ['open', 'ask'].includes(classifyExternalLink(raw, 'desktop').action)
+    ['open', 'ask'].includes(classifyDesktopLink(raw).action)
 );
 
 export function requireAllowedExternalLink(raw: string, surface: LinkSurface): { href: string; asksFirst: boolean } {
-    const link = classifyExternalLink(raw, 'desktop');
+    const link = classifyDesktopLink(raw);
     if (link.action === 'open' || link.action === 'ask') return { href: link.href, asksFirst: link.action === 'ask' };
     void logWarn('External link refused', {
         scope: 'links', force: true,

@@ -359,6 +359,7 @@ export function planAttachmentOpen(resolved: Attachment, input: { audio: boolean
             return { kind: 'alert', message: getExternalLinkRefusedMessage(input.t) };
         }
         if (link.action === 'ask') return { kind: 'askLink', uri: link.href, linkType: link.type };
+        if (link.action === 'none') return { kind: 'alert', message: getAttachmentOpenLinkFailedMessage(input.t) };
         return { kind: 'link', uri: link.action === 'open' ? link.href : resolved.uri };
     }
     if (input.audio && isAudioAttachment(resolved)) return { kind: 'audio', attachment: resolved };

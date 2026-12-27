@@ -6,6 +6,8 @@ static const CGFloat MindwtrLinkAreaWidth = 440;
 static const CGFloat MindwtrLinkAreaMaxHeight = 200;
 static const unsigned short MindwtrEscapeKeyCode = 53;
 
+static __weak NSWindow *mindwtr_open_link_question = nil;
+
 static NSScrollView *mindwtr_link_area(NSString *link) {
     CGFloat scrollerWidth = [NSScroller scrollerWidthForControlSize:NSControlSizeRegular scrollerStyle:NSScrollerStyleLegacy];
     CGFloat textWidth = MindwtrLinkAreaWidth - scrollerWidth;
@@ -47,7 +49,10 @@ void mindwtr_macos_ask_link(void *ns_window, const char *title, const char *link
     openButton.keyEquivalent = @"";
     alwaysButton.keyEquivalent = @"";
     cancelButton.keyEquivalent = @"\r";
+    [alert layout];
     NSWindow *question = alert.window;
+    question.initialFirstResponder = cancelButton;
+    mindwtr_open_link_question = question;
     id escapeCancels = [NSEvent
         addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
                                      handler:^NSEvent *(NSEvent *event) {
@@ -59,4 +64,13 @@ void mindwtr_macos_ask_link(void *ns_window, const char *title, const char *link
         [NSEvent removeMonitor:escapeCancels];
         answered(context, response == NSAlertFirstButtonReturn ? 1 : response == NSAlertSecondButtonReturn ? 2 : 0);
     }];
+}
+
+bool mindwtr_macos_app_is_in_front(void) {
+    return NSRunningApplication.currentApplication.active;
+}
+
+void mindwtr_macos_close_link_question(void) {
+    NSWindow *question = mindwtr_open_link_question;
+    [question.sheetParent endSheet:question returnCode:NSModalResponseCancel];
 }

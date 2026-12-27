@@ -2239,6 +2239,8 @@ pub fn run() {
             }
 
 
+            crate::external_link::keep_always_open_list_from_page(&app.handle());
+
             if crate::storage::is_portable_mode() {
 
 

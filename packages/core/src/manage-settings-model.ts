@@ -50,11 +50,6 @@ export function parseManageOpenSections(raw: string | null | undefined): Record<
     }
 }
 
-export const isSafePersonReferenceLink = (value: string | undefined): value is string => (
-    classifyExternalLink(value ?? '', 'phone').action === 'open'
-);
-
-
 export type ManageUntranslatedText = {
 
     newAreaHint: string;

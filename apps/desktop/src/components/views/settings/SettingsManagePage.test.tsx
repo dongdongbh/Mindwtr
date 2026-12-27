@@ -2,6 +2,9 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTaskStore } from '@mindwtr/core';
 
+const invokeNative = vi.hoisted(() => vi.fn(async () => 'opened'));
+vi.mock('../../../lib/tauri-invoke', () => ({ invokeNative }));
+
 import { SettingsManagePage } from './SettingsManagePage';
 
 const initialTaskState = useTaskStore.getState();
@@ -112,6 +115,32 @@ describe('SettingsManagePage Someday sections', () => {
                 gtd: { viewSections: { someday: [films, folder, trips] } },
             });
         });
+    });
+
+    it('offers the link of a person when it opens after a question, and not when it is refused', async () => {
+        const stamp = '2026-06-01T00:00:00.000Z';
+        const person = (id: string, referenceLink: string) => ({ id, name: id, referenceLink, createdAt: stamp, updatedAt: stamp });
+        const people = [person('a', 'things:///show?id=1'), person('b', 'javascript:alert(1)')];
+        useTaskStore.setState({ people, _allPeople: people });
+        (window as any).__TAURI_INTERNALS__ = {};
+        try {
+            const view = render(
+                <SettingsManagePage
+                    t={{ manage: 'Manage' }}
+                    translate={translate}
+                    requestConfirmation={vi.fn(async () => true)}
+                />,
+            );
+            fireEvent.click(view.getByRole('button', { name: /People\s*2/ }));
+            const [asked, refused] = view.getAllByTitle(/reference link|people\.openReference/i);
+            expect(refused).toBeDisabled();
+            fireEvent.click(asked);
+            await waitFor(() => expect(invokeNative).toHaveBeenCalledWith('open_external_link_after_question', {
+                link: 'things:///show?id=1', language: 'en',
+            }));
+        } finally {
+            delete (window as any).__TAURI_INTERNALS__;
+        }
     });
 
     it('sorts Areas A–Z and by color, the sorts the Projects view used to offer', () => {

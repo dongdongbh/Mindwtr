@@ -5,11 +5,11 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { CSS } from '@dnd-kit/utilities';
 import { GripVertical, Trash2, ChevronDown, ChevronRight, Pencil, Check, X, ExternalLink } from 'lucide-react';
 import { DEFAULT_AREA_COLOR, formatI18nTemplate, getPersonNameKey, getPersonTaskCounts, sortViewSectionDefinitions, translateWithFallback, useTaskStore, type Area, type Person, type ViewSectionDefinition,
-    baseTextCollator, buildSomedaySectionsSettingsUpdate, isManageAreaNameTaken, isSafePersonReferenceLink, orderSomedaySections, removeSomedaySection, renameSomedaySection, updateSettingsFromLatest,
+    baseTextCollator, buildSomedaySectionsSettingsUpdate, isManageAreaNameTaken, orderSomedaySections, removeSomedaySection, renameSomedaySection, updateSettingsFromLatest,
 } from '@mindwtr/core';
 import { AreaColorPicker } from '../projects/AreaColorPicker';
 import { sortAreasByColor, sortAreasByName } from '../projects/projects-utils';
-import { openExternalLink, showExternalLinkFailure } from '../../../lib/external-link';
+import { isExternalLinkOffered, openExternalLink, showExternalLinkFailure } from '../../../lib/external-link';
 import { reportError } from '../../../lib/report-error';
 import { dispatchNavigateEvent, personViewId } from '../../../lib/navigation-events';
 import { isImeComposing } from '../../../lib/ime';
@@ -350,12 +350,12 @@ function PersonRow({
         if ((person.referenceLink ?? '') === referenceLink) return;
         onUpdate(person.id, { referenceLink: referenceLink || undefined });
     };
+    const referenceLink = person.referenceLink?.trim() ?? '';
+    const canOpenReferenceLink = isExternalLinkOffered(referenceLink);
     const openReferenceLink = async () => {
-        const referenceLink = person.referenceLink?.trim();
-        if (!isSafePersonReferenceLink(referenceLink)) return;
+        if (!canOpenReferenceLink) return;
         await openExternalLink(referenceLink, 'person').catch(() => showExternalLinkFailure(referenceLink, translate));
     };
-    const canOpenReferenceLink = isSafePersonReferenceLink(person.referenceLink);
 
     return (
         <div className="rounded-md border border-border/70 bg-muted/20 p-3">

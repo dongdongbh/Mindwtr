@@ -1275,7 +1275,6 @@
     "isRetryableError",
     "isRetryableWebdavReadError",
     "isRtlLanguage",
-    "isSafePersonReferenceLink",
     "isSameCalendarDate",
     "isSameCalendarMonth",
     "isSandboxMode",

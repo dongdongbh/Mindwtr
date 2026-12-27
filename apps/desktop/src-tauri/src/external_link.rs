@@ -4,9 +4,13 @@ use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 const QUESTION_TEXTS: &str =
     include_str!("../../../../packages/core/src/external-link-question-texts.json");
+const QUESTION_SWITCH: &str = include_str!("../../src/lib/link-question-switch.json");
+const QUESTION_CLOSE_TIME: Duration = Duration::from_secs(2);
+const AWAY_CHECK_INTERVAL: Duration = Duration::from_millis(100);
 const ALWAYS_OPEN_FILE_NAME: &str = "always-open-link-types.json";
 const MAX_ASKED_LINK_LENGTH: usize = 2048;
 const MAX_ASKED_LINK_TYPE_LENGTH: usize = 40;
@@ -256,6 +260,26 @@ fn always_open_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(crate::storage::get_device_config_dir(app).join(ALWAYS_OPEN_FILE_NAME))
 }
 
+pub(crate) fn keep_always_open_list_from_page(app: &tauri::AppHandle) {
+    use tauri_plugin_fs::FsExt;
+    let kept = always_open_path(app).and_then(|path| keep_list_from_page(&app.fs_scope(), &path));
+    if kept.is_err() {
+        log::warn!("Always open link list was not protected from the page");
+    }
+}
+
+fn keep_list_from_page(scope: &tauri::scope::fs::Scope, path: &Path) -> Result<(), String> {
+    let created = if path.exists() {
+        Ok(())
+    } else {
+        write_always_open(path, &BTreeSet::new())
+    };
+    scope
+        .forbid_file(path)
+        .map_err(|_| "failed".to_string())
+        .and(created)
+}
+
 fn read_always_open(path: &Path) -> BTreeSet<String> {
     std::fs::read_to_string(path)
         .ok()
@@ -266,18 +290,15 @@ fn read_always_open(path: &Path) -> BTreeSet<String> {
 fn add_always_open(path: &Path, link_type: &str) -> Result<(), String> {
     let mut types = read_always_open(path);
     types.insert(link_type.to_string());
+    write_always_open(path, &types)
+}
+
+fn write_always_open(path: &Path, types: &BTreeSet<String>) -> Result<(), String> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder).map_err(|error| error.kind().to_string())?;
     }
-    let content = serde_json::to_string(&types).map_err(|error| error.to_string())?;
+    let content = serde_json::to_string(types).map_err(|error| error.to_string())?;
     crate::config::write_atomic_text(path, &content, true)
-}
-
-fn forget_always_open(path: &Path) -> Result<(), String> {
-    match std::fs::remove_file(path) {
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.kind().to_string()),
-        _ => Ok(()),
-    }
 }
 
 struct OpenQuestion;
@@ -366,19 +387,70 @@ extern "C" {
         answered: extern "C" fn(*mut std::ffi::c_void, std::ffi::c_int),
         context: *mut std::ffi::c_void,
     );
+    fn mindwtr_macos_close_link_question();
+    fn mindwtr_macos_app_is_in_front() -> bool;
 }
+
+#[cfg(target_os = "macos")]
+fn app_is_in_front() -> bool {
+    unsafe { mindwtr_macos_app_is_in_front() }
+}
+
+#[cfg(target_os = "windows")]
+fn app_is_in_front() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowThreadProcessId,
+    };
+    let mut process = 0;
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut process) };
+    process == std::process::id()
+}
+
+#[cfg(target_os = "linux")]
+fn app_is_in_front() -> bool {
+    true
+}
+
+#[cfg(target_os = "macos")]
+fn close_question(window: &tauri::WebviewWindow) {
+    let _ = window.run_on_main_thread(|| unsafe { mindwtr_macos_close_link_question() });
+}
+
+#[cfg(target_os = "windows")]
+fn close_question(window: &tauri::WebviewWindow) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindow, PostMessageW, GW_ENABLEDPOPUP, WM_CLOSE,
+    };
+    let Ok(owner) = window.hwnd().map(|handle| handle.0) else {
+        return;
+    };
+    unsafe {
+        let question = GetWindow(owner, GW_ENABLEDPOPUP);
+        if !question.is_null() && question != owner {
+            PostMessageW(question, WM_CLOSE, 0, 0);
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn close_question(_window: &tauri::WebviewWindow) {}
 
 #[cfg(target_os = "macos")]
 type AnswerSender = tokio::sync::oneshot::Sender<LinkAnswer>;
 
-#[cfg(target_os = "macos")]
-extern "C" fn send_macos_answer(context: *mut std::ffi::c_void, answer: std::ffi::c_int) {
-    let sender = unsafe { Box::from_raw(context.cast::<AnswerSender>()) };
-    let _ = sender.send(match answer {
+#[cfg(any(test, target_os = "macos"))]
+fn macos_answer(answer: std::ffi::c_int) -> LinkAnswer {
+    match answer {
         1 => LinkAnswer::Open,
         2 => LinkAnswer::Always,
         _ => LinkAnswer::Cancel,
-    });
+    }
+}
+
+#[cfg(target_os = "macos")]
+extern "C" fn send_macos_answer(context: *mut std::ffi::c_void, answer: std::ffi::c_int) {
+    let sender = unsafe { Box::from_raw(context.cast::<AnswerSender>()) };
+    let _ = sender.send(macos_answer(answer));
 }
 
 #[cfg(target_os = "macos")]
@@ -415,12 +487,20 @@ async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) 
     receiver.await.unwrap_or(LinkAnswer::Cancel)
 }
 
+#[cfg(any(test, target_os = "windows"))]
+fn answer_of_pressed_button(button: Option<&str>, texts: &QuestionTexts) -> LinkAnswer {
+    match button {
+        Some(text) if text == texts.open => LinkAnswer::Open,
+        Some(text) if text == texts.always => LinkAnswer::Always,
+        _ => LinkAnswer::Cancel,
+    }
+}
+
 #[cfg(target_os = "windows")]
 fn windows_answer(result: rfd::MessageDialogResult, texts: &QuestionTexts) -> LinkAnswer {
     match result {
-        rfd::MessageDialogResult::Custom(text) if text == texts.open => LinkAnswer::Open,
-        rfd::MessageDialogResult::Custom(text) if text == texts.always => LinkAnswer::Always,
-        _ => LinkAnswer::Cancel,
+        rfd::MessageDialogResult::Custom(text) => answer_of_pressed_button(Some(&text), texts),
+        _ => answer_of_pressed_button(None, texts),
     }
 }
 
@@ -437,6 +517,85 @@ async fn ask(window: &tauri::WebviewWindow, texts: QuestionTexts, href: String) 
         .set_parent(window)
         .show();
     windows_answer(answer.await, &texts)
+}
+
+#[derive(Debug, PartialEq)]
+enum QuestionEnd {
+    Answered(LinkAnswer),
+    MustClose,
+    Away,
+}
+
+static QUESTION_MUST_CLOSE: tokio::sync::Notify = tokio::sync::Notify::const_new();
+
+pub(crate) fn close_open_question() {
+    QUESTION_MUST_CLOSE.notify_waiters();
+}
+
+async fn away_for(time_away: Option<Duration>, app_is_in_front: impl Fn() -> bool) {
+    let Some(time_away) = time_away else {
+        return std::future::pending().await;
+    };
+    let mut last_in_front = tokio::time::Instant::now();
+    while last_in_front.elapsed() < time_away {
+        tokio::time::sleep(AWAY_CHECK_INTERVAL).await;
+        if app_is_in_front() {
+            last_in_front = tokio::time::Instant::now();
+        }
+    }
+}
+
+fn answer_that_counts(end: &QuestionEnd, app_is_locked: bool) -> LinkAnswer {
+    match end {
+        QuestionEnd::Answered(answer) if !app_is_locked => *answer,
+        _ => LinkAnswer::Cancel,
+    }
+}
+
+async fn wait_for_question_end(
+    answered: impl std::future::Future<Output = LinkAnswer>,
+    must_close: impl std::future::Future<Output = ()>,
+    away: impl std::future::Future<Output = ()>,
+) -> QuestionEnd {
+    tokio::select! {
+        biased;
+        () = must_close => QuestionEnd::MustClose,
+        answer = answered => QuestionEnd::Answered(answer),
+        () = away => QuestionEnd::Away,
+    }
+}
+
+async fn ask_unless_locked(
+    app: &tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+    texts: QuestionTexts,
+    href: String,
+) -> LinkAnswer {
+    let must_close = QUESTION_MUST_CLOSE.notified();
+    tokio::pin!(must_close);
+    must_close.as_mut().enable();
+    if crate::app_lock::is_locked() {
+        return LinkAnswer::Cancel;
+    }
+    let _own_window_is_not_away = crate::app_lock::DialogOpen::begin(app);
+    let answered = ask(window, texts, href);
+    tokio::pin!(answered);
+    let away = away_for(crate::app_lock::lock_after_time_away(), app_is_in_front);
+    let end = wait_for_question_end(answered.as_mut(), must_close, away).await;
+    if end == QuestionEnd::Away {
+        crate::app_lock::lock_when_away(app);
+    }
+    if !matches!(end, QuestionEnd::Answered(_)) {
+        close_question(window);
+        let _ = tokio::time::timeout(QUESTION_CLOSE_TIME, answered).await;
+    }
+    answer_that_counts(&end, crate::app_lock::is_locked())
+}
+
+fn asks_on_this_system(is_windows: bool, switch: &str) -> bool {
+    !is_windows
+        || serde_json::from_str::<HashMap<String, bool>>(switch)
+            .is_ok_and(|systems| systems.get("windows") == Some(&true))
 }
 
 #[cfg(target_os = "linux")]
@@ -473,6 +632,11 @@ pub(crate) async fn open_external_link_after_question(
     let LinkDecision::Ask { link_type, href } = classify_external_link(&link) else {
         return Err("refused".to_string());
     };
+    if crate::app_lock::is_locked()
+        || !asks_on_this_system(cfg!(target_os = "windows"), QUESTION_SWITCH)
+    {
+        return Err("refused".to_string());
+    }
     let path = always_open_path(&app)?;
     let mut outcome = "opened-always";
     if !read_always_open(&path).contains(&link_type) {
@@ -480,8 +644,7 @@ pub(crate) async fn open_external_link_after_question(
             return Ok("busy");
         };
         let texts = question_texts(&language, &link_type)?;
-        let _app_lock_waits = crate::app_lock::DialogOpen::begin(&app);
-        match ask(&window, texts, href.clone()).await {
+        match ask_unless_locked(&app, &window, texts, href.clone()).await {
             LinkAnswer::Cancel => return Ok("cancelled"),
             LinkAnswer::Open => {}
             LinkAnswer::Always => {
@@ -507,7 +670,7 @@ pub(crate) fn list_always_open_link_types(
 
 #[tauri::command]
 pub(crate) fn reset_always_open_link_types(app: tauri::AppHandle) -> Result<(), String> {
-    forget_always_open(&always_open_path(&app)?)
+    write_always_open(&always_open_path(&app)?, &BTreeSet::new())
 }
 
 #[cfg(test)]
@@ -580,9 +743,8 @@ mod tests {
         );
         std::fs::write(&path, "{broken").expect("damage");
         assert!(read_always_open(&path).is_empty());
-        forget_always_open(&path).expect("reset");
-        forget_always_open(&path).expect("reset without a file");
-        assert!(!path.exists());
+        write_always_open(&path, &BTreeSet::new()).expect("reset");
+        assert_eq!(std::fs::read_to_string(&path).expect("list"), "[]");
     }
 
     #[test]
@@ -594,14 +756,38 @@ mod tests {
         assert!(OpenQuestion::start().is_some());
     }
 
+    #[test]
+    fn opens_only_for_the_exact_open_and_always_answers() {
+        for language in ["en", "de", "zh-Hant"] {
+            let texts = question_texts(language, "things").expect("texts");
+            let answer = |button| answer_of_pressed_button(button, &texts);
+            assert_eq!(answer(Some(&texts.open)), LinkAnswer::Open);
+            assert_eq!(answer(Some(&texts.always)), LinkAnswer::Always);
+            for other in [&texts.cancel, &texts.title, "", "Yes", "always"] {
+                assert_eq!(answer(Some(other)), LinkAnswer::Cancel);
+            }
+            assert_eq!(answer(None), LinkAnswer::Cancel);
+        }
+        assert_eq!(macos_answer(1), LinkAnswer::Open);
+        assert_eq!(macos_answer(2), LinkAnswer::Always);
+        for other in [i32::MIN, -1, 0, 3, 1000, 1001, 1002, i32::MAX] {
+            assert_eq!(macos_answer(other), LinkAnswer::Cancel);
+        }
+    }
+
     #[cfg(target_os = "windows")]
     #[test]
-    fn opens_nothing_unless_a_windows_open_button_was_pressed() {
+    fn opens_nothing_when_windows_closes_the_question_or_cannot_show_it() {
         let texts = question_texts("en", "things").expect("texts");
-        let answer = |result| windows_answer(result, &texts);
         let button = |text: &String| rfd::MessageDialogResult::Custom(text.clone());
-        assert!(matches!(answer(button(&texts.open)), LinkAnswer::Open));
-        assert!(matches!(answer(button(&texts.always)), LinkAnswer::Always));
+        assert_eq!(
+            windows_answer(button(&texts.open), &texts),
+            LinkAnswer::Open
+        );
+        assert_eq!(
+            windows_answer(button(&texts.always), &texts),
+            LinkAnswer::Always
+        );
         for result in [
             button(&texts.cancel),
             rfd::MessageDialogResult::Cancel,
@@ -609,7 +795,93 @@ mod tests {
             rfd::MessageDialogResult::No,
             rfd::MessageDialogResult::Ok,
         ] {
-            assert!(matches!(answer(result), LinkAnswer::Cancel));
+            assert_eq!(windows_answer(result, &texts), LinkAnswer::Cancel);
         }
+    }
+
+    #[tokio::test]
+    async fn ends_the_question_when_the_app_locks_or_the_user_is_away() {
+        use std::future::{pending, ready};
+        let lock_time = Some(Duration::from_millis(300));
+        let started = tokio::time::Instant::now();
+        assert_eq!(
+            wait_for_question_end(pending(), pending(), away_for(lock_time, || false)).await,
+            QuestionEnd::Away
+        );
+        assert!(started.elapsed() >= Duration::from_millis(300));
+        let started = tokio::time::Instant::now();
+        let left = started + Duration::from_millis(500);
+        away_for(lock_time, || tokio::time::Instant::now() < left).await;
+        assert!(started.elapsed() >= Duration::from_millis(700));
+        for (time_away, in_front) in [(lock_time, true), (None, false)] {
+            let away = away_for(time_away, || in_front);
+            let long = Duration::from_millis(900);
+            assert!(tokio::time::timeout(long, away).await.is_err());
+        }
+        assert_eq!(
+            wait_for_question_end(ready(LinkAnswer::Always), ready(()), pending()).await,
+            QuestionEnd::MustClose
+        );
+        let must_close = QUESTION_MUST_CLOSE.notified();
+        tokio::pin!(must_close);
+        must_close.as_mut().enable();
+        close_open_question();
+        assert_eq!(
+            wait_for_question_end(pending(), must_close, pending()).await,
+            QuestionEnd::MustClose
+        );
+    }
+
+    #[test]
+    fn counts_an_answer_only_while_the_app_is_not_locked() {
+        for answer in [LinkAnswer::Open, LinkAnswer::Always, LinkAnswer::Cancel] {
+            let end = QuestionEnd::Answered(answer);
+            assert_eq!(answer_that_counts(&end, false), answer);
+            assert_eq!(answer_that_counts(&end, true), LinkAnswer::Cancel);
+        }
+        for end in [QuestionEnd::MustClose, QuestionEnd::Away] {
+            assert_eq!(answer_that_counts(&end, false), LinkAnswer::Cancel);
+        }
+    }
+
+    #[test]
+    fn asks_on_windows_only_while_the_switch_is_on() {
+        assert!(asks_on_this_system(false, r#"{"windows":false}"#));
+        assert!(asks_on_this_system(true, r#"{"windows":true}"#));
+        for off in [r#"{"windows":false}"#, "{}", "damaged"] {
+            assert!(!asks_on_this_system(true, off));
+        }
+        assert!(serde_json::from_str::<HashMap<String, bool>>(QUESTION_SWITCH).is_ok());
+    }
+
+    #[test]
+    fn keeps_the_always_open_list_from_the_page_after_later_folder_grants() {
+        use tauri::Manager;
+        use tauri_plugin_fs::FsExt;
+        let app = tauri::test::mock_builder()
+            .plugin(tauri_plugin_fs::init())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .expect("app");
+        let folder = tempfile::tempdir().expect("folder");
+        let config = folder.path().join("config");
+        let list = config.join(ALWAYS_OPEN_FILE_NAME);
+        let scope = app.app_handle().fs_scope();
+        keep_list_from_page(&scope, &list).expect("kept");
+        assert!(read_always_open(&list).is_empty());
+        scope.allow_directory(folder.path(), true).expect("grant");
+        scope.allow_directory(&config, true).expect("grant");
+        assert!(scope.is_allowed(config.join("data.json")));
+        assert!(!scope.is_allowed(&list));
+        #[cfg(unix)]
+        {
+            let other_name = folder.path().join("other-name");
+            std::os::unix::fs::symlink(&config, &other_name).expect("symlink");
+            assert!(!scope.is_allowed(other_name.join(ALWAYS_OPEN_FILE_NAME)));
+        }
+        #[cfg(not(target_os = "linux"))]
+        assert!(!scope.is_allowed(config.join(ALWAYS_OPEN_FILE_NAME.to_uppercase())));
+        add_always_open(&list, "things").expect("kept types stay");
+        keep_list_from_page(&scope, &list).expect("kept again");
+        assert!(read_always_open(&list).contains("things"));
     }
 }

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ open: vi.fn(), invoke: vi.fn(), info: vi.fn(), warn: vi.fn(), sandbox: false }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), invoke: vi.fn(), info: vi.fn(), warn: vi.fn(), sandbox: false, asksOnWindows: { windows: true } }));
 vi.mock('@tauri-apps/plugin-shell', () => ({ open: mocks.open }));
 vi.mock('./tauri-invoke', () => ({ invokeNative: mocks.invoke }));
 vi.mock('./app-log', () => ({ logInfo: mocks.info, logWarn: mocks.warn }));
@@ -7,7 +7,8 @@ vi.mock('@mindwtr/core', async (importOriginal) => ({
     ...await importOriginal<typeof import('@mindwtr/core')>(),
     isSandboxMode: () => mocks.sandbox,
 }));
-import { openExternalLink, showExternalLinkFailure } from './external-link';
+vi.mock('./link-question-switch.json', () => ({ default: mocks.asksOnWindows }));
+import { isExternalLinkOffered, openExternalLink, showExternalLinkFailure } from './external-link';
 import { useUiStore } from '../store/ui-store';
 
 const uri = 'upnote://x-callback-url/openNote?noteId=Note%2FCase%2520&new_window=true';
@@ -80,6 +81,19 @@ describe('external links', () => {
         await openExternalLink('things:///a', 'markdown');
         expect(browser).toHaveBeenCalledWith('things:///a', '_blank', 'noopener,noreferrer');
         expect(mocks.invoke).not.toHaveBeenCalled();
+    });
+    it.each([
+        ['Windows', true, true], ['Windows', false, false], ['Macintosh', false, true], ['Linux', false, true],
+    ])('on %s with the Windows switch %s offers an unknown link type: %s', async (system, windows, offered) => {
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(`Mozilla/5.0 (${system})`);
+        mocks.asksOnWindows.windows = windows;
+        mocks.invoke.mockResolvedValue('opened');
+        expect(isExternalLinkOffered('things:///a')).toBe(offered);
+        expect(isExternalLinkOffered('obsidian://open?vault=a')).toBe(true);
+        const opened = openExternalLink('things:///a', 'markdown');
+        await (offered ? opened : expect(opened).rejects.toThrow('External link refused.'));
+        expect(mocks.invoke).toHaveBeenCalledTimes(offered ? 1 : 0);
+        mocks.asksOnWindows.windows = true;
     });
     it('shows useful copy failure feedback', async () => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });

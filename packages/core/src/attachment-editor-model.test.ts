@@ -316,6 +316,15 @@ describe('attachment editor model', () => {
         }
     });
 
+    it.each([
+        'com.evil.app:1/do', 'x:do', 'android.resource:1', 'x-apple.systempreferences:1',
+        'example.com', 'example.com:8080/path', 'localhost:3000', '192.168.1.5:8080/path',
+    ])('hands %s to no app, because it is not a complete link', (uri) => {
+        expect(planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t })).toEqual({
+            kind: 'alert', message: 'Could not open this link.',
+        });
+    });
+
     it('opens a web link directly and asks before other apps', () => {
         const plan = (uri: string) => planAttachmentOpen({ ...file('l'), kind: 'link', uri }, { audio: true, t });
         expect(plan('https://a.example')).toEqual({ kind: 'link', uri: 'https://a.example' });
