@@ -912,7 +912,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                         } else applyContextSavedFilter(filter);
                                     }}>{filter.name}</button>)}
                             </div>}
-                            {filtersOpen && <AgendaFiltersPanel t={t} showFiltersPanel={filtersOpen} onToggleFiltersOpen={() => setFiltersOpen(false)}
+                            {filtersOpen && <div className="mb-4"><AgendaFiltersPanel t={t} showFiltersPanel={filtersOpen} onToggleFiltersOpen={() => setFiltersOpen(false)}
                                 activeFilterChips={[
                                     ...filterSelections.chips.filter((chip) => !chip.id.startsWith('status:')).map((chip) => ({ ...chip, onRemove: chip.onPress })),
                                     ...statusFilters.map((status) => ({ id: `status:${status}`, label: t(`status.${status}`),
@@ -937,7 +937,7 @@ export function ContextsView({ onSelectionChange }: { onSelectionChange?: (selec
                                 searchQuery={searchQuery} onSearchChange={setSearchQuery} excludedStateLabel={t('filters.excluded')}
                                 anyDateRange={filterSelections.anyDateRange} onAnyDateRangeChange={filterSelections.setAnyDateRange}
                                 hideLaterSteps={hidesLaterSteps} onToggleHideLaterSteps={offersHideLaterSteps ? filterSelections.toggleHideLaterSteps : undefined}
-                                canSaveFilter={canSaveContextFilter} onSaveFilter={() => setSaveFilterOpen(true)} saveFilterLabel={t('common.save')} />}
+                                canSaveFilter={canSaveContextFilter} onSaveFilter={() => setSaveFilterOpen(true)} saveFilterLabel={t('common.save')} /></div>}
                             <div className="mb-4 flex flex-wrap gap-2">
                                 {statusOptions.map((option) => {
                                     const isActive = option.value === 'all'

@@ -5,8 +5,8 @@ const LONG_PROJECT = { id: 'move', title: 'Move the consulting business to the n
 const LONG_WORD = 'Donaudampfschifffahrtsgesellschaftskapitänskajütenschlüsselanhängerbeschriftung';
 
 const texts = {
-    en: { details: 'Show details' },
-    de: { details: 'Details anzeigen' },
+    en: { filters: 'Filters', details: 'Show details' },
+    de: { filters: 'Filter', details: 'Details anzeigen' },
 };
 
 const open = async (page: Page, language: 'en' | 'de', view: string, width: number) => {
@@ -58,6 +58,14 @@ for (const language of ['en', 'de'] as const) {
                 const label = row.locator('.metadata-badge--project').first();
                 expect((await label.boundingBox())!.height).toBeLessThan(30);
             }
+        });
+
+        test(`the filter box in Contexts keeps its distance to the status buttons (${language}, ${width} px)`, async ({ page }) => {
+            await open(page, language, 'contexts', width);
+            await page.getByRole('button', { name: t.filters, exact: true }).click();
+            const panel = (await page.locator('#agenda-filters-panel').boundingBox())!;
+            const statuses = page.locator('#agenda-filters-panel').locator('xpath=following::button[@aria-pressed]').first();
+            expect((await statuses.boundingBox())!.y - panel.y - panel.height).toBeGreaterThanOrEqual(12);
         });
     }
 }
