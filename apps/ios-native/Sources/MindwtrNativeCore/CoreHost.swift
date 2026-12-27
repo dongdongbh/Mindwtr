@@ -27360,6 +27360,10 @@ private final class Engine: @unchecked Sendable {
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-legacy-shortcuts-snapshot", "outcome": "removed"])
         case "Native iOS Contexts filter saved":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-context-filter-save", "outcome": "saved"])
+        case "Native iOS Weekly Review project edit saved":
+            valid = Set(context.keys) == ["releaseCheck", "operation", "outcome"]
+                && context["releaseCheck"] as? String == "v1.4.2/review-project-row-edit" && context["outcome"] as? String == "saved"
+                && ["projectRename", "projectStatus", "projectArea"].contains(context["operation"] as? String ?? "")
         case "Native iOS Weekly Review project completion confirmed":
             valid = Self.equalJSON(context, ["releaseCheck": "v1.3.9/ios-weekly-review-complete-project", "outcome": "confirmed"])
         case "Native iOS launch selection admitted":

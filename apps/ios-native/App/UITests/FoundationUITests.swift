@@ -44050,6 +44050,146 @@ extension FoundationUITests {
         boardTap(app, "review-guide-close")
     }
 
+    private func reviewProjectMenuSeed(settings: [String: Any] = [:]) -> String {
+        seedDocument(projects: [
+            seedProject("menu-first", "Menu first", ["order": 0, "areaId": "menu-home"]),
+            seedProject("menu-second", "Menu second", ["order": 1]),
+            seedProject("menu-third", "Menu third", ["order": 2]),
+        ], areas: [seedArea("menu-home", "Home"), seedArea("menu-work", "Work", order: 1)], settings: settings)
+    }
+
+    private func reviewProjectMenuChoose(_ app: XCUIApplication, _ id: String, _ action: String) {
+        reviewLaterTap(app, "review-project-menu-" + id, weekly: true)
+        projectRowMenuTap(app, action)
+    }
+
+    private func reviewProjectMenuLabel(_ app: XCUIApplication, _ id: String, _ title: String) {
+        expectation(for: NSPredicate(format: "label == %@", "More: " + title), evaluatedWith: app.buttons["review-project-menu-" + id])
+        waitForExpectations(timeout: 30)
+    }
+
+    func testWeeklyReviewProjectMenuRenamesMovesAreaAndParksWithoutLeavingTheStep() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app)
+        let step = app.staticTexts["review-guide-step"].label
+        let menu = reviewLaterReveal(app, "review-project-menu-menu-second", weekly: true)
+        XCTAssertEqual(menu.label, "More: Menu second")
+        XCTAssertGreaterThanOrEqual(menu.frame.width, 43.5); XCTAssertGreaterThanOrEqual(menu.frame.height, 43.5)
+        reviewLaterTap(app, menu.identifier, weekly: true)
+        boardEnabled(projectRowMenuItem(app, "Rename"), timeout: 15)
+        processEditorObserve(app, "Weekly Review project menu")
+        projectRowMenuTap(app, "Rename")
+        let title = app.textFields["review-project-edit-title"]
+        boardEnabled(title, timeout: 15)
+        XCTAssertEqual(title.value as? String, "Menu second")
+        processEditorObserve(app, "Weekly Review rename prompt")
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        title.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 11))
+        XCTAssertFalse(app.buttons["review-project-edit-save"].isEnabled)
+        title.typeText("Renamed second")
+        boardTap(app, "review-project-edit-save")
+        XCTAssertTrue(title.waitForNonExistence(timeout: 30))
+        reviewProjectMenuLabel(app, "menu-second", "Renamed second")
+
+        reviewProjectMenuChoose(app, "menu-second", "Area")
+        boardEnabled(app.buttons["review-project-edit-area-none"], timeout: 15)
+        XCTAssertTrue(app.buttons["review-project-edit-area-none"].isSelected)
+        XCTAssertFalse(app.buttons["review-project-edit-area-menu-work"].isSelected)
+        processEditorObserve(app, "Weekly Review area choice")
+        boardTap(app, "review-project-edit-area-menu-work")
+        XCTAssertTrue(app.buttons["review-project-edit-area-none"].waitForNonExistence(timeout: 30))
+        reviewProjectMenuChoose(app, "menu-second", "Area")
+        boardEnabled(app.buttons["review-project-edit-area-menu-work"], timeout: 15)
+        XCTAssertTrue(app.buttons["review-project-edit-area-menu-work"].isSelected)
+        boardTap(app, "review-project-edit-cancel")
+        XCTAssertTrue(app.buttons["review-project-edit-cancel"].waitForNonExistence(timeout: 15))
+
+        reviewProjectMenuChoose(app, "menu-second", "Move to Someday")
+        XCTAssertTrue(app.buttons["review-project-menu-menu-second"].waitForNonExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["review-project-menu-menu-first"].exists)
+        XCTAssertTrue(app.buttons["review-project-menu-menu-third"].exists)
+        XCTAssertEqual(app.staticTexts["review-guide-step"].label, step)
+        XCTAssertFalse(app.staticTexts["review-error"].exists)
+        processEditorObserve(app, "Weekly Review after Move to Someday")
+
+        for id in ["menu-first", "menu-third"] {
+            reviewProjectMenuChoose(app, id, "Move to Someday")
+            XCTAssertTrue(app.buttons["review-project-menu-" + id].waitForNonExistence(timeout: 30))
+        }
+        XCTAssertEqual(app.staticTexts["review-guide-step"].label, step)
+        processEditorObserve(app, "Weekly Review after the last project left")
+    }
+
+    func testWeeklyReviewProjectRenameKeepsTheTypedNameWhenTheSaveFails() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        failCommit(app, "projectRenameCommit", count: 2)
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app)
+        reviewProjectMenuChoose(app, "menu-second", "Rename")
+        let title = app.textFields["review-project-edit-title"]
+        boardEnabled(title, timeout: 15)
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap(); title.typeText(" again")
+        boardTap(app, "review-project-edit-save")
+        boardEnabled(app.buttons["review-project-edit-retry"], timeout: 30)
+        XCTAssertTrue(app.staticTexts["review-project-edit-error"].exists)
+        XCTAssertEqual(title.value as? String, "Menu second again")
+        XCTAssertFalse(app.buttons["review-project-edit-cancel"].isEnabled)
+        processEditorObserve(app, "Weekly Review rename save failed")
+        for _ in 0..<3 where app.buttons["review-project-edit-retry"].exists {
+            boardTap(app, "review-project-edit-retry")
+            _ = title.waitForNonExistence(timeout: 10)
+        }
+        XCTAssertFalse(title.exists)
+        reviewProjectMenuLabel(app, "menu-second", "Menu second again")
+        XCTAssertFalse(app.staticTexts["review-error"].exists)
+    }
+
+    func testWeeklyReviewProjectMoveToSomedayKeepsTheRowWhenTheSaveFails() {
+        continueAfterFailure = false
+        let (app, _) = seededApp(reviewProjectMenuSeed(), arguments: ["-AppleLanguages", "(en-US)", "-AppleLocale", "en_US"])
+        failCommit(app, "projectStatusCommit", count: 2)
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app)
+        reviewProjectMenuChoose(app, "menu-second", "Move to Someday")
+        boardEnabled(app.buttons["persistence-retry"], timeout: 30)
+        XCTAssertTrue(app.buttons["review-project-menu-menu-second"].exists)
+        XCTAssertFalse(app.buttons["review-project-menu-menu-second"].isEnabled)
+        processEditorObserve(app, "Weekly Review Move to Someday save failed")
+        for _ in 0..<3 where app.buttons["persistence-retry"].exists {
+            boardTap(app, "persistence-retry")
+            _ = app.buttons["persistence-retry"].waitForNonExistence(timeout: 10)
+        }
+        XCTAssertTrue(app.buttons["review-project-menu-menu-second"].waitForNonExistence(timeout: 30))
+        boardEnabled(app.buttons["review-project-menu-menu-third"], timeout: 30)
+    }
+
+    func testWeeklyReviewProjectMenuAtTheLargestTextInDark() {
+        continueAfterFailure = false
+        defer { XCUIDevice.shared.appearance = .light }
+        let app = uiApp()
+        app.launchArguments = task192Arguments(seedLibrary(app, reviewProjectMenuSeed(settings: ["theme": "dark"])), largest: true)
+        app.launch(); defer { app.terminate() }
+        reviewLaterOpenOverview(app); reviewLaterOpenProjects(app)
+        let menu = reviewLaterReveal(app, "review-project-menu-menu-first", weekly: true)
+        XCTAssertTrue(app.frame.contains(menu.frame))
+        processEditorObserve(app, "Largest text project row")
+        reviewProjectMenuChoose(app, "menu-first", "Area")
+        let work = app.buttons["review-project-edit-area-menu-work"]
+        boardEnabled(work, timeout: 15)
+        XCTAssertTrue(app.buttons["review-project-edit-area-menu-home"].isSelected)
+        processEditorObserve(app, "Largest text area choice")
+        revealPagedElement(app, app.buttons["review-project-edit-cancel"], in: app.scrollViews["review-project-edit-prompt"], outerEdge: true)
+        boardTap(app, "review-project-edit-cancel")
+        reviewProjectMenuChoose(app, "menu-first", "Rename")
+        boardEnabled(app.textFields["review-project-edit-title"], timeout: 15)
+        processEditorObserve(app, "Largest text rename prompt")
+        revealPagedElement(app, app.buttons["review-project-edit-cancel"], in: app.scrollViews["review-project-edit-prompt"], outerEdge: true)
+        boardTap(app, "review-project-edit-cancel")
+    }
+
     func testReviewLaterLargestDisclosureAndTaskReturnRemainReachable() throws {
         continueAfterFailure = false
         let fixture = reviewLaterFixture()

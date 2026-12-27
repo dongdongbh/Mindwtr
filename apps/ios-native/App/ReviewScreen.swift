@@ -243,6 +243,8 @@ struct ReviewGuideScreen: View {
     @Bindable var model: CoreModel
     let palette: AppPalette
     @Environment(\.windowLayout) private var windowLayout
+    @FocusState private var projectTitleFocused: Bool
+    @AccessibilityFocusState private var focusedProjectMenu: String?
     private var view: CoreObject { model.reviewGuide }
     private var content: CoreObject { view.object("content") }
     private var labels: CoreObject { view.object("labels") }
@@ -359,11 +361,17 @@ struct ReviewGuideScreen: View {
             footer
         }
         .foregroundStyle(palette.text).background(palette.bg.ignoresSafeArea())
-        .edgeSwipeBack(allowed: { !model.busy && !model.retryNeeded && !model.reviewProjectTaskPresented }) { await model.closeReviewGuide() }
+        .edgeSwipeBack(allowed: { !model.busy && !model.retryNeeded && !model.reviewProjectPromptPresented }) { await model.closeReviewGuide() }
         .accessibilityElement(children: .contain).accessibilityAddTraits(windowLayout.opensTaskInSheet ? .isModal : [])
         .accessibilityAction(.escape) { Task { await model.closeReviewGuide() } }
-        .accessibilityHidden(model.reviewProjectTaskPresented)
-        .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } }
+        .accessibilityHidden(model.reviewProjectPromptPresented)
+        .overlay { if model.reviewProjectTaskPresented { projectTaskPrompt } else if model.reviewProjectEditPresented { projectEditPrompt } }
+        .task(id: model.reviewProjectMenuFocus) {
+            guard let id = model.reviewProjectMenuFocus else { return }
+            do { try await Task.sleep(nanoseconds: 600_000_000) } catch { return }
+            focusedProjectMenu = id
+            model.reviewProjectMenuFocus = nil
+        }
         .alert(model.reviewProjectCompletionOptions.text("title"), isPresented: Binding(
             get: { !model.reviewProjectCompletionOptions.isEmpty },
             set: { if !$0 && !model.busy { model.cancelWeeklyReviewProjectCompletion() } }
@@ -625,9 +633,13 @@ struct ReviewGuideScreen: View {
                 .buttonStyle(.plain).disabled(!model.reviewActionsEnabled)
                 .accessibilityAddTraits(item.flag("expanded") ? .isSelected : []).accessibilityIdentifier("review-guide-project-" + item.text("id"))
                 if !daily {
-                    ReviewAction(title: labels.text("addTask"), enabled: { model.reviewActionsEnabled },
-                        palette: palette, id: "review-project-add-task-" + item.text("id")) {
-                        Task { await model.openWeeklyReviewProjectTask(item.text("id")) }
+                    HStack(spacing: 8) {
+                        ReviewAction(title: labels.text("addTask"), enabled: { model.reviewActionsEnabled },
+                            palette: palette, id: "review-project-add-task-" + item.text("id")) {
+                            Task { await model.openWeeklyReviewProjectTask(item.text("id")) }
+                        }
+                        Spacer(minLength: 0)
+                        if content.text("step") == "projects" { projectMenu(item) }
                     }
                 }
                 if item.flag("expanded"), content.text("step") == "projects", !item.flag("completionBlocked") {
@@ -746,44 +758,121 @@ struct ReviewGuideScreen: View {
 
     private var projectTaskPrompt: some View {
         let options = model.reviewProjectTaskOptions
-        return GeometryReader { geometry in
+        return promptCard("review-project-task-prompt", cancel: { model.cancelWeeklyReviewProjectTask() }) {
+            Text(options.text("title")).rnFont(18, .bold).accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal: false, vertical: true)
+            TextField(options.text("placeholder"), text: $model.reviewProjectTaskText, axis: .vertical)
+                .rnFont(16).padding(12).frame(minHeight: 48).background(palette.input, in: RoundedRectangle(cornerRadius: 8))
+                .disabled(model.busy || model.retryNeeded).accessibilityIdentifier("review-project-task-title")
+            if let error = model.reviewProjectTaskError {
+                Text(error).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("review-project-task-error")
+            }
+            if model.retryNeeded {
+                Button(model.label("common.retry")) { Task { await model.retryWeeklyReviewProjectTask() } }
+                    .frame(minHeight: 44).disabled(model.busy).accessibilityIdentifier("review-project-task-retry")
+            } else {
+                Button(options.text("save")) { Task { await model.submitWeeklyReviewProjectTask(openAfterSave: false) } }
+                    .frame(minHeight: 44).disabled(model.busy || model.reviewProjectTaskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("review-project-task-save")
+                Button(options.text("saveAndEdit")) { Task { await model.submitWeeklyReviewProjectTask(openAfterSave: true) } }
+                    .frame(minHeight: 44).disabled(model.busy || model.reviewProjectTaskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("review-project-task-save-edit")
+            }
+            Button(options.text("cancel")) { model.cancelWeeklyReviewProjectTask() }
+                .frame(minHeight: 44).disabled(!model.reviewProjectTaskCanCancel).accessibilityIdentifier("review-project-task-cancel")
+            if model.busy { ProgressView().frame(maxWidth: .infinity) }
+        }
+    }
+
+    private var projectEditPrompt: some View {
+        let renaming = model.reviewProjectEditField == .title
+        return promptCard("review-project-edit-prompt", cancel: { model.cancelReviewProjectEdit() }) {
+            Text(model.label(renaming ? "common.rename" : "projects.areaLabel")).rnFont(18, .bold).accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal: false, vertical: true)
+            if renaming {
+                TextField(model.label("common.rename"), text: $model.reviewProjectEditText)
+                    .focused($projectTitleFocused).submitLabel(.done).onSubmit { Task { await model.saveReviewProjectTitle() } }
+                    .rnFont(16).padding(12).frame(minHeight: 48).background(palette.input, in: RoundedRectangle(cornerRadius: 8))
+                    .disabled(model.busy || model.retryNeeded).accessibilityIdentifier("review-project-edit-title")
+                    .onAppear { projectTitleFocused = true }
+            } else {
+                Text(model.reviewProjectEditOptions.object("project").text("title")).rnFont(14).foregroundStyle(palette.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let error = model.reviewProjectEditError {
+                Text(error).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("review-project-edit-error")
+            }
+            if model.retryNeeded {
+                Button(model.label("common.retry")) { Task { await model.retry() } }
+                    .frame(minHeight: 44).disabled(model.busy).accessibilityIdentifier("review-project-edit-retry")
+            } else if renaming {
+                Button(model.label("common.save")) { Task { await model.saveReviewProjectTitle() } }
+                    .frame(minHeight: 44).disabled(model.busy || model.reviewProjectEditText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("review-project-edit-save")
+            } else {
+                projectAreaChoice(model.reviewProjectEditOptions.text("noAreaLabel"), area: nil)
+                let areas = model.reviewProjectEditOptions.objects("areas")
+                ForEach(areas.indices, id: \.self) { index in projectAreaChoice(areas[index].text("label"), area: areas[index]) }
+            }
+            Button(model.label("common.cancel")) { model.cancelReviewProjectEdit() }
+                .frame(minHeight: 44).disabled(!model.reviewProjectEditCanCancel).accessibilityIdentifier("review-project-edit-cancel")
+            if model.busy { ProgressView().frame(maxWidth: .infinity) }
+        }
+    }
+
+    private func projectAreaChoice(_ label: String, area: CoreObject?) -> some View {
+        let selected = area?.text("id") == model.reviewProjectEditOptions.object("project")["areaId"] as? String
+        return PickerRowButton(action: { Task { await model.chooseReviewProjectArea(area) } }) {
+            HStack(spacing: 10) {
+                if let color = area?.text("color"), !color.isEmpty {
+                    Circle().fill(palette.einkSafe(Color(hex: color))).frame(width: 12, height: 12).accessibilityHidden(true)
+                }
+                Text(label).rnFont(16).foregroundStyle(palette.text).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if selected { Image(systemName: "checkmark").foregroundStyle(palette.tint).accessibilityHidden(true) }
+            }
+            .padding(.horizontal, 12).frame(minHeight: 48)
+            .background(palette.filter, in: RoundedRectangle(cornerRadius: 8)).contentShape(Rectangle())
+        }
+        .disabled(!model.reviewProjectEditCanCancel)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("review-project-edit-area-" + (area?.text("id") ?? "none"))
+    }
+
+    private func promptCard(_ id: String, cancel: @escaping () -> Void, @ViewBuilder content: @escaping () -> some View) -> some View {
+        GeometryReader { geometry in
             ZStack {
                 Color.black.opacity(0.3).ignoresSafeArea().accessibilityHidden(true)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(options.text("title")).rnFont(18, .bold).accessibilityAddTraits(.isHeader)
-                            .fixedSize(horizontal: false, vertical: true)
-                        TextField(options.text("placeholder"), text: $model.reviewProjectTaskText, axis: .vertical)
-                            .rnFont(16).padding(12).frame(minHeight: 48).background(palette.input, in: RoundedRectangle(cornerRadius: 8))
-                            .disabled(model.busy || model.retryNeeded).accessibilityIdentifier("review-project-task-title")
-                        if let error = model.reviewProjectTaskError {
-                            Text(error).rnFont(13).foregroundStyle(palette.danger).fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("review-project-task-error")
-                        }
-                        if model.retryNeeded {
-                            Button(model.label("common.retry")) { Task { await model.retryWeeklyReviewProjectTask() } }
-                                .frame(minHeight: 44).disabled(model.busy).accessibilityIdentifier("review-project-task-retry")
-                        } else {
-                            Button(options.text("save")) { Task { await model.submitWeeklyReviewProjectTask(openAfterSave: false) } }
-                                .frame(minHeight: 44).disabled(model.busy || model.reviewProjectTaskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                .accessibilityIdentifier("review-project-task-save")
-                            Button(options.text("saveAndEdit")) { Task { await model.submitWeeklyReviewProjectTask(openAfterSave: true) } }
-                                .frame(minHeight: 44).disabled(model.busy || model.reviewProjectTaskText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                .accessibilityIdentifier("review-project-task-save-edit")
-                        }
-                        Button(options.text("cancel")) { model.cancelWeeklyReviewProjectTask() }
-                            .frame(minHeight: 44).disabled(!model.reviewProjectTaskCanCancel).accessibilityIdentifier("review-project-task-cancel")
-                        if model.busy { ProgressView().frame(maxWidth: .infinity) }
-                    }
-                    .padding(20)
+                    VStack(alignment: .leading, spacing: 12) { content() }.padding(20)
                 }
                 .frame(maxWidth: 480, maxHeight: max(160, geometry.size.height - 48))
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 16)).padding(24)
                 .accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
-                .accessibilityIdentifier("review-project-task-prompt")
-                .accessibilityAction(.escape) { model.cancelWeeklyReviewProjectTask() }
+                .accessibilityIdentifier(id)
+                .accessibilityAction(.escape, cancel)
             }
         }
+    }
+
+    private func projectMenu(_ project: CoreObject) -> some View {
+        let id = project.text("id")
+        return Menu {
+            Section(project.text("title")) {
+                Button(model.label("common.rename")) { Task { await model.openReviewProjectEdit(id, .title) } }
+                Button(model.label("review.aiAction.someday")) { Task { await model.openReviewProjectEdit(id, .status) } }
+                Button(model.label("projects.areaLabel")) { Task { await model.openReviewProjectEdit(id, .area) } }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.system(size: 18)).foregroundStyle(palette.secondary)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .disabled(!model.reviewActionsEnabled)
+        .accessibilityLabel(model.label("common.more") + ": " + project.text("title"))
+        .accessibilityIdentifier("review-project-menu-" + id)
+        .accessibilityFocused($focusedProjectMenu, equals: id)
     }
 
     private var staleProjects: some View {

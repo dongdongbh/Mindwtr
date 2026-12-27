@@ -2379,7 +2379,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     @ObservationIgnored private var taskLoadedDraft: CoreObject = [:]
 
     var guidedFlowPresented: Bool {
-        reviewGuidePresented || processInboxPresented || mindSweepPresented || reviewProjectTaskPresented
+        reviewGuidePresented || processInboxPresented || mindSweepPresented || reviewProjectPromptPresented
     }
     var taskCoversList: Bool { taskPresented && !(taskPaneAvailable && (!guidedFlowPresented || leavingGuidedFlow)) }
     var taskRestsBesideList: Bool {
@@ -3563,6 +3563,20 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private(set) var reviewProjectTaskError: String?
     var reviewProjectTaskPresented: Bool { reviewProjectTaskOwner != nil && !reviewProjectTaskOptions.isEmpty }
     var reviewProjectTaskCanCancel: Bool { !busy && !retryNeeded && reviewProjectTaskOwner?.request == nil }
+    enum ReviewProjectField: String {
+        case title = "projectRename", status = "projectStatus", area = "projectArea"
+        var permission: String { self == .title ? "canRename" : self == .status ? "canChange" : "canEdit" }
+    }
+    private var reviewProjectEditOwner: ReviewProjectTaskOwner?
+    private(set) var reviewProjectEditField = ReviewProjectField.title
+    private(set) var reviewProjectEditOptions: CoreObject = [:]
+    private(set) var reviewProjectEditError: String?
+    var reviewProjectEditText = ""
+    @ObservationIgnored private var reviewProjectEditIndex = 0
+    var reviewProjectMenuFocus: String?
+    var reviewProjectEditPresented: Bool { reviewProjectEditOwner != nil && reviewProjectEditField != .status }
+    var reviewProjectEditCanCancel: Bool { !busy && !retryNeeded && reviewProjectEditOwner?.request == nil }
+    var reviewProjectPromptPresented: Bool { reviewProjectTaskPresented || reviewProjectEditPresented }
     private var reviewGuideSession = UUID()
     private var reviewFinishPending = false
     private var reviewPreferencePrefix = "nativeFoundation.review."
@@ -4415,7 +4429,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
     private func reviewActions(shown: Bool) -> Bool {
         ready && (shown || selectedSurface == .review) && (shown ? reviewCurrentShown : reviewCurrent) && !operationBusy(shown: shown) && !retryNeeded
             && (shown || (!taskCoversList && !areaPickerPresented)) && !reviewPickerPresented && !mindSweepPresented
-            && !processInboxPresented && reviewProjectCompletionOptions.isEmpty && projectLifecycleRequest == nil && reviewProjectTaskOwner == nil
+            && !processInboxPresented && reviewProjectCompletionOptions.isEmpty && projectLifecycleRequest == nil && reviewProjectTaskOwner == nil && reviewProjectEditOwner == nil
     }
     var reviewRows: [CoreObject] {
         (reviewGuidePresented ? reviewGuide : reviewOverview).objects("items").compactMap {
@@ -9570,7 +9584,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                                          allowingRowTaskDestination: Bool = false, allowingRowTaskDates: Bool = false,
                                          allowingSettingsPages: Bool = false) -> Bool {
         (!rowTaskDatesPresented || allowingRowTaskDates) && (!rowTaskDestinationPresented || allowingRowTaskDestination) && (!taskChecklistMovePresented || allowingTaskChecklistMove) && (!rowTaskBackdatePresented || allowingRowTaskBackdate) && !capturePresented && !capturePending && draft.isEmpty && noteDraft.isEmpty
-            && !inboxGroupPresented && !inboxFiltersPresented && !inboxFilterWorkPending && !contextsSortPresented && !contextsFiltersPresented && !reviewProjectTaskPresented
+            && !inboxGroupPresented && !inboxFiltersPresented && !inboxFilterWorkPending && !contextsSortPresented && !contextsFiltersPresented && !reviewProjectPromptPresented
             && !inboxSelectionMode && !projectSelectionMode && !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked
             && calendarEventOpenPresentation == nil
             && !processInboxPresented && processInboxRequest == nil && !processInboxTransitioning
@@ -13495,6 +13509,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if let owner = reviewProjectTaskOwner, !reviewProjectTaskOwned(owner) {
             reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
         }
+        if let owner = reviewProjectEditOwner, !reviewProjectTaskOwned(owner) { clearReviewProjectEdit() }
         guard reminderCaptureHandoverOwner == nil else { refreshRequested = true; return }
 
 
@@ -13557,7 +13572,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if switchSurfaceWhileSyncRuns(surface) { return }
         if !navigatesWhileBusy, heldWhileBusy(navigates: true, { [weak self] in await self?.selectSurface(surface) }) { return }
         if heldForOpenTask(navigates: true, { await $0.selectSurface(surface) }) { return }
-        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
+        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectPromptPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard !settingsSyncPresented, !settingsSyncRestartRequired else { return }
         guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else { return }
@@ -13591,7 +13606,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func toggleMore() async {
         if !navigatesWhileBusy, heldWhileBusy(navigates: true, { [weak self] in await self?.toggleMore() }) { return }
-        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
+        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectPromptPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard !settingsSyncPresented, !settingsSyncRestartRequired else { return }
         guard !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending else { return }
@@ -28975,7 +28990,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func closeReviewGuide() async {
         if heldWhileBusy(navigates: true, { [weak self] in await self?.closeReviewGuide() }) { return }
-        guard !busy, !retryNeeded, !taskPresented, !mindSweepPresented, !processInboxPresented, reviewProjectTaskOwner == nil else { return }
+        guard !busy, !retryNeeded, !taskPresented, !mindSweepPresented, !processInboxPresented, reviewProjectTaskOwner == nil, reviewProjectEditOwner == nil else { return }
         reviewGuidePresented = false
         reviewFinishPending = false
         reviewKeepProjectsStep = false
@@ -29093,6 +29108,146 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         if open { reviewProjectTaskEditor = ReviewProjectTaskEditor(owner: owner, taskID: result.text("taskId")) }
         reviewProjectTaskOwner = nil; reviewProjectTaskOptions = [:]; reviewProjectTaskText = ""; reviewProjectTaskError = nil
         retryNeeded = false; error = nil
+    }
+
+    private var reviewProjectIDs: [String] {
+        reviewGuide.objects("items").filter { $0.text("type") == "project" }.map { $0.text("id") }
+    }
+
+    func openReviewProjectEdit(_ id: String, _ field: ReviewProjectField) async {
+        if heldWhileBusy({ [weak self] in await self?.openReviewProjectEdit(id, field) }) { return }
+        guard reviewActionsEnabled, reviewGuidePresented, reviewKind == "weekly",
+              reviewGuide.object("content").text("step") == "projects",
+              let index = reviewProjectIDs.firstIndex(of: id), let ownerHost = host else { return }
+        let owner = ReviewProjectTaskOwner(host: ownerHost, guide: reviewGuideSession, checkpoint: reviewGuide.text("checkpoint"), projectID: id)
+        busy = true
+        reviewError = nil
+        defer { finishOperation() }
+        do {
+            let options = try await readReviewProjectEditOptions(field, projectID: id)
+            guard reviewProjectTaskOwned(owner), !appLock.concealed else { return }
+            reviewProjectEditOwner = owner
+            reviewProjectEditField = field
+            reviewProjectEditOptions = options
+            reviewProjectEditText = options.object("project").text("title")
+            reviewProjectEditIndex = index
+        } catch {
+            guard reviewProjectTaskOwned(owner), !appLock.concealed else { return }
+            await readReview()
+            reviewError = reviewProjectUnavailableMessage(error)
+            return
+        }
+        if field == .status { await writeReviewProjectEdit(["status": "someday"]) }
+    }
+
+    private func readReviewProjectEditOptions(_ field: ReviewProjectField, projectID: String) async throws -> CoreObject {
+        let argument = field == .area ? projectID : try json(["projectId": projectID])
+        let options = try await query(field.rawValue + "Options", [argument])
+        guard options.object("project").text("id") == projectID, options.flag(field.permission) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        return options
+    }
+
+    private func reviewProjectUnavailableMessage(_ failure: Error) -> String {
+        isDefiniteRejection(failure) ? label("projects.convertBlocked.missing-source") : userMessage(failure)
+    }
+
+    func cancelReviewProjectEdit() {
+        guard reviewProjectEditCanCancel, let id = reviewProjectEditOwner?.projectID else { return }
+        clearReviewProjectEdit()
+        focusReviewProjectMenu(id)
+    }
+
+    func saveReviewProjectTitle() async {
+        if heldWhileBusy({ [weak self] in await self?.saveReviewProjectTitle() }) { return }
+        let title = reviewProjectEditText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard reviewProjectEditPresented, reviewProjectEditField == .title, !title.isEmpty else { return }
+        if title == reviewProjectEditOptions.object("project").text("title") { cancelReviewProjectEdit(); return }
+        await submitReviewProjectEdit(["title": title])
+    }
+
+    func chooseReviewProjectArea(_ area: CoreObject?) async {
+        if heldWhileBusy({ [weak self] in await self?.chooseReviewProjectArea(area) }) { return }
+        guard reviewProjectEditPresented, reviewProjectEditField == .area else { return }
+        let id = area?.text("id")
+        if id == reviewProjectEditOptions.object("project")["areaId"] as? String { cancelReviewProjectEdit(); return }
+        let selected: Any = area.map { ["id": $0.text("id"), "name": $0.text("label")] } ?? NSNull()
+        await submitReviewProjectEdit(["areaId": id ?? NSNull(), "selectedArea": selected])
+    }
+
+    private func submitReviewProjectEdit(_ change: CoreObject) async {
+        guard let owner = reviewProjectEditOwner, reviewProjectTaskOwned(owner), reviewProjectEditCanCancel, !appLock.concealed else { return }
+        busy = true
+        defer { finishOperation() }
+        await writeReviewProjectEdit(change)
+    }
+
+    private func writeReviewProjectEdit(_ change: CoreObject) async {
+        guard let owner = reviewProjectEditOwner else { return }
+        reviewKeepProjectsStep = true
+        reviewProjectEditError = nil
+        do {
+            var expected = reviewProjectEditOptions.object("project")
+            expected.removeValue(forKey: "id")
+            var input: CoreObject = ["requestId": UUID().uuidString.lowercased(), "projectId": owner.projectID, "expected": expected]
+            input.merge(change) { $1 }
+            let request = try json(input)
+            reviewProjectEditOwner?.request = request
+            try await acknowledgeReviewProjectEdit(try await query(reviewProjectEditField.rawValue + "Write", [request]))
+        } catch { await handleReviewProjectEditFailure(error) }
+    }
+
+    private func acknowledgeReviewProjectEdit(_ result: CoreObject) async throws {
+        guard let owner = reviewProjectEditOwner, owner.request != nil else { throw CocoaError(.coderReadCorrupt) }
+        let blocked = result.count == 1 && result["blocked"] as? String == ""
+        guard blocked || result.text("id") == owner.projectID else { throw CocoaError(.coderReadCorrupt) }
+        let field = reviewProjectEditField
+        clearReviewProjectEdit()
+        retryNeeded = false
+        error = nil
+        if !blocked {
+            _ = try? await host?.call("logLine", argumentsJSON: json([
+                "Native iOS Weekly Review project edit saved",
+                try json(["releaseCheck": "v1.4.2/review-project-row-edit", "operation": field.rawValue, "outcome": "saved"]),
+            ]))
+        }
+        guard reviewProjectTaskOwned(owner) else { return }
+        await readReview()
+        if blocked { reviewError = label("settings.feedback.actionFailed") }
+        focusReviewProjectMenu(owner.projectID)
+    }
+
+    private func handleReviewProjectEditFailure(_ failure: Error) async {
+        guard let owner = reviewProjectEditOwner else { return }
+        guard owner.request == nil || isDefiniteRejection(failure) else {
+            retryNeeded = true
+            reviewProjectEditError = userMessage(failure)
+            error = userMessage(failure)
+            return
+        }
+        reviewProjectEditOwner?.request = nil
+        retryNeeded = false
+        error = nil
+        var message = userMessage(failure)
+        do { reviewProjectEditOptions = try await readReviewProjectEditOptions(reviewProjectEditField, projectID: owner.projectID) }
+        catch { message = reviewProjectUnavailableMessage(error) }
+        await readReview()
+        reviewProjectEditOwner = ReviewProjectTaskOwner(host: owner.host, guide: owner.guide, checkpoint: reviewGuide.text("checkpoint"), projectID: owner.projectID)
+        if reviewProjectEditField == .status {
+            clearReviewProjectEdit()
+            reviewError = message
+            focusReviewProjectMenu(owner.projectID)
+        } else { reviewProjectEditError = message }
+    }
+
+    private func clearReviewProjectEdit() {
+        reviewProjectEditOwner = nil; reviewProjectEditOptions = [:]; reviewProjectEditText = ""; reviewProjectEditError = nil
+    }
+
+    private func focusReviewProjectMenu(_ id: String) {
+        let ids = reviewProjectIDs
+        reviewProjectMenuFocus = ids.contains(id) ? id : ids.isEmpty ? nil : ids[min(reviewProjectEditIndex, ids.count - 1)]
     }
 
     private func resumeReviewProjectTaskEditor() async {
@@ -41679,7 +41834,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
 
     func openAreaPicker() async {
         if heldWhileBusy({ [weak self] in await self?.openAreaPicker() }) { return }
-        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectTaskPresented else { return }
+        guard !contextsSortPresented, !contextsFiltersPresented, !reviewProjectPromptPresented else { return }
         guard !inboxBulkCompositionBlocked && !projectBulkCompositionBlocked else { return }
         guard ready, !settingsPersonCreatePresented, !settingsPersonEditPresented && !settingsTaxonomyActive && !generalPreferenceActive, !settingsPersonDeleteActive, !busy, !retryNeeded, !capturePresented, !taskCoversList,
               !inboxGroupPresented, !inboxFiltersPresented, !inboxFilterWorkPending,
@@ -48652,6 +48807,13 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
                 }
                 return
             }
+            if let request = reviewProjectEditOwner?.request {
+                let result: CoreObject
+                if let acknowledgment { result = try decode(acknowledgment) }
+                else { result = try await query(reviewProjectEditField.rawValue + "RetryOutcome", [request]) }
+                try await acknowledgeReviewProjectEdit(result)
+                return
+            }
             if let request = projectRenameRequest {
                 let result: CoreObject
                 if let acknowledgment { result = try decode(acknowledgment) }
@@ -49403,6 +49565,10 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
             }
             if !calendarPreferencePending { calendarComposerNavigation = nil }
         } catch {
+            if reviewProjectEditOwner?.request != nil {
+                await handleReviewProjectEditFailure(error)
+                return
+            }
             if let owner = reviewProjectTaskOwner, owner.request != nil {
                 await handleWeeklyReviewProjectTaskFailure(error, owner: owner)
                 return

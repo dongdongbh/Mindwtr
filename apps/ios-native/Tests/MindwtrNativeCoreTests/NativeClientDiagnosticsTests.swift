@@ -51,6 +51,7 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ("Native iOS Process Inbox editor reloaded", ["releaseCheck": "v1.3.9/ios-inbox-processing-editor-reload", "outcome": "refreshed"]),
             ("Native iOS owed task view read loaded", ["releaseCheck": "v1.3.10/ios-owed-task-view-read", "outcome": "loaded"]),
             ("Native iOS Weekly Review project completion confirmed", ["releaseCheck": "v1.3.9/ios-weekly-review-complete-project", "outcome": "confirmed"]),
+            ("Native iOS Weekly Review project edit saved", ["releaseCheck": "v1.4.2/review-project-row-edit", "operation": "projectArea", "outcome": "saved"]),
             ("Native iOS system search kept on app lock re-read", ["releaseCheck": "v1.3.9/ios-search-lock-reread", "outcome": "kept"]),
             ("Native iOS legacy Shortcuts snapshot removed", ["releaseCheck": "v1.3.9/ios-legacy-shortcuts-snapshot", "outcome": "removed"]),
             ("Native iOS launch selection admitted", ["releaseCheck": "v1.3.5/ios-launch-selection", "outcome": "confirmed"]),
@@ -280,6 +281,12 @@ final class NativeClientDiagnosticsTests: XCTestCase {
             ["releaseCheck": "v1.3.8/unreviewed", "outcome": "confirmed"],
         ] {
             refused.append(try json(["Native iOS Weekly Review project completion confirmed", json(context)]))
+        }
+        for context in [
+            ["releaseCheck": "v1.4.2/review-project-row-edit", "operation": "projectDelete", "outcome": "saved"],
+            ["releaseCheck": "v1.4.2/review-project-row-edit", "operation": "projectRename", "outcome": "saved", "title": "private"],
+        ] {
+            refused.append(try json(["Native iOS Weekly Review project edit saved", json(context)]))
         }
         for context in [
             ["releaseCheck": "v1.3.9/widget-focus-filter", "outcome": "pending"],
