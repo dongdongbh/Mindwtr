@@ -9,14 +9,16 @@ class WidgetTapActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     val data = intent?.data
+    val payload = WidgetPayloadStore.read(this)
     when {
       data == null -> Unit
+      data.scheme == CHECKOFF_SCHEME && payload.appLocked -> startActivity(WidgetRenderer.appIntent(this, payload.focusUri))
       data.scheme == CHECKOFF_SCHEME && data.host == PEEK_HOST -> {
 
 
         val taskId = data.lastPathSegment?.trim().orEmpty()
-        val item = WidgetPayloadStore.read(this).itemFor(taskId)
-        if (item == null) startActivity(WidgetRenderer.appIntent(this, WidgetPayloadStore.read(this).focusUri))
+        val item = payload.itemFor(taskId)
+        if (item == null) startActivity(WidgetRenderer.appIntent(this, payload.focusUri))
         else startActivity(
           Intent(this, TaskPeekActivity::class.java)
             .putExtra(TaskPeekActivity.EXTRA_TASK_ID, taskId)
@@ -25,7 +27,7 @@ class WidgetTapActivity : Activity() {
       }
       data.scheme == CHECKOFF_SCHEME && data.host == CHECKOFF_HOST -> {
         val taskId = data.lastPathSegment?.trim().orEmpty()
-        if (taskId.isNotEmpty() && WidgetPayloadStore.read(this).itemFor(taskId)?.canComplete != false) {
+        if (taskId.isNotEmpty() && payload.itemFor(taskId)?.canComplete != false) {
           when (CheckoffStore.tapAction(this, taskId)) {
             CheckoffStore.TapAction.TOGGLE_PENDING -> {
               CheckoffStore.toggle(this, taskId)

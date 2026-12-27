@@ -43,6 +43,7 @@ data class WidgetPayload(
   val prioritiesEnabled: Boolean = true,
   val upcomingDays: UpcomingDays? = null,
   val captureDestinations: CaptureDestinations? = null,
+  val appLocked: Boolean = false,
 ) {
   data class CaptureDestination(val kind: String, val id: String? = null, val sectionId: String? = null) {
     companion object {
@@ -282,7 +283,7 @@ data class WidgetPayload(
 
 
   fun titleFor(listId: String): String? =
-    lists[listId]?.title
+    if (appLocked) null else lists[listId]?.title
       ?: WidgetListStore.grouping(listId)?.second?.let(::titleFor)
       ?: listTitles[listId]
       ?: savedFilters.firstOrNull { listId == WidgetListStore.FILTER_PREFIX + it.id }?.name
@@ -570,6 +571,7 @@ data class WidgetPayload(
       )
       val inboxLabel = root.stringOr("inboxLabel", defaults.inboxLabel)
       val inboxCount = maxOf(0, root.optInt("inboxCount", 0))
+      val appLocked = root.optBoolean("appLocked")
       return WidgetPayload(
         headerTitle = root.stringOr("headerTitle", defaults.headerTitle),
         chooseListLabel = root.stringOr("chooseListLabel", defaults.chooseListLabel),
@@ -578,7 +580,7 @@ data class WidgetPayload(
         inboxCount = inboxCount,
 
 
-        subtitle = root.stringOr("subtitle", "$inboxLabel: $inboxCount"),
+        subtitle = if (appLocked) "" else root.stringOr("subtitle", "$inboxLabel: $inboxCount"),
         items = items,
         sections = sections,
         lists = lists,
@@ -596,6 +598,7 @@ data class WidgetPayload(
         viewAllLabel = root.stringOr("viewAllLabel", defaults.viewAllLabel),
         prioritiesEnabled = root.optBoolean("prioritiesEnabled", true),
         upcomingDays = parseUpcomingDays(root.optJSONObject("upcomingDays")),
+        appLocked = appLocked,
       )
     }
 
@@ -799,6 +802,7 @@ object WidgetPayloadStore {
     } catch (error: JSONException) {
       return null
     }
+    if (root.optBoolean("appLocked")) return null
     val inboxLabel = root.optString("inboxLabel").trim().ifEmpty { WidgetPayload.EMPTY.inboxLabel }
     val previousCount = maxOf(0, root.optInt("inboxCount", 0))
     val nextCount = previousCount + 1

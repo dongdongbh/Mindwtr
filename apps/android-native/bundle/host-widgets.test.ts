@@ -153,3 +153,65 @@ describe('native Android widget publisher and the Focus widget\'s available acti
             context: { platform: 'android', count: 1, totalItems: 1 } })]);
     });
 });
+
+describe('native Android widget publisher and App Lock', () => {
+    afterEach(() => { setLogger(consoleLogger); resetForTests(); });
+
+    const now = new Date().toISOString();
+    const seedPrivateLibrary = (mobileAppLockEnabled: boolean) => useTaskStore.setState({
+        _allTasks: [{ id: 'id-private-task', title: 'Title private', description: 'Note private', status: 'next', tags: ['#tagprivate'],
+            contexts: ['@contextprivate'], projectId: 'id-private-project', isFocusedToday: true, createdAt: now, updatedAt: now }],
+        _allProjects: [{ id: 'id-private-project', title: 'Project private', status: 'active', color: '#111111', order: 0, tagIds: [], createdAt: now, updatedAt: now }],
+        _allSections: [{ id: 'id-private-section', projectId: 'id-private-project', title: 'Section private', order: 0, createdAt: now, updatedAt: now }],
+        _allAreas: [{ id: 'id-private-area', name: 'Area private', color: '#111111', order: 0, createdAt: now, updatedAt: now }],
+        settings: {
+            theme: 'dark', security: { mobileAppLockEnabled },
+            gtd: { quickCaptureDefaultAreaId: 'id-private-area' },
+            taxonomy: { contexts: ['@savedcontextprivate'], tags: ['#savedtagprivate'] },
+            savedFilters: [{ id: 'id-private-filter', name: 'Filter private', view: 'focus', criteria: {}, createdAt: now, updatedAt: now }],
+        },
+    } as never);
+    const widgetOnPrivateLists = () => {
+        const host = bridge();
+        host.value.inputs = () => ({ systemColorScheme: 'light', systemLocale: 'en-US',
+            listSelections: ['context:@contextprivate', 'tag:#tagprivate', 'filter:id-private-filter', 'project:id-private-project'] });
+        return host;
+    };
+
+    it('publishes nothing from the library while App Lock is on, and says that Mindwtr is locked', () => {
+        resetForTests();
+        seedPrivateLibrary(false);
+        const open = widgetOnPrivateLists();
+        createWidgetPublisher(open.value).publish();
+        expect(open.calls.published[0]).toContain('Title private');
+
+        seedPrivateLibrary(true);
+        const locked = widgetOnPrivateLists();
+        const lines: LogPayload[] = [];
+        setLogger((payload) => { lines.push(payload); });
+        createWidgetPublisher(locked.value).publish();
+        expect(locked.calls.published).toHaveLength(1);
+        expect(locked.calls.published[0].toLowerCase()).not.toContain('private');
+        expect(JSON.parse(locked.calls.published[0])).toMatchObject({
+            appLocked: true, headerTitle: 'Mindwtr', emptyMessage: 'Mindwtr is locked', items: [], sections: [], lists: {}, savedFilters: [], inboxCount: 0,
+            palette: JSON.parse(open.calls.published[0]).palette,
+        });
+        expect(lines.map((line) => line.context?.releaseCheck)).toContain('v1.4.2/android-app-lock-withdraw');
+    });
+
+    it('replaces the published tasks right after App Lock is turned on in the open app, and brings them back after it is turned off', async () => {
+        resetForTests();
+        seedPrivateLibrary(false);
+        const { value, calls } = widgetOnPrivateLists();
+        value.active = () => true;
+        createWidgetPublisher(value).publish();
+        seedPrivateLibrary(true);
+        await Bun.sleep(1_050);
+        expect(calls.published).toHaveLength(2);
+        expect(calls.published[1].toLowerCase()).not.toContain('private');
+        seedPrivateLibrary(false);
+        await Bun.sleep(1_050);
+        expect(calls.published).toHaveLength(3);
+        expect(calls.published[2]).toContain('Title private');
+    });
+});

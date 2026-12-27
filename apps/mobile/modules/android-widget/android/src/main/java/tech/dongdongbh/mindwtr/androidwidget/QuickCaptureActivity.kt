@@ -270,6 +270,7 @@ class QuickCaptureActivity : AppCompatActivity() {
         val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
         val kind = intent.getStringExtra(WidgetRenderer.EXTRA_KIND)
         val widgetList = if (widgetId >= 0 && kind == WidgetKind.TASKS.name) WidgetListStore.baseListId(WidgetListStore.read(appContext, widgetId)) else null
+        val appLocked = capturePayload.appLocked
         val session = QuickCaptureAudioSessionStore.acquire(captureOwner(intent)) {
           lateinit var retainedSession: QuickCaptureAudioSession
           retainedSession = QuickCaptureAudioSession(
@@ -296,7 +297,7 @@ class QuickCaptureActivity : AppCompatActivity() {
               val destination = retainedSession.resolveDestination(typedTitle)
               CAPTURE_IO.execute {
                 val saved = try {
-                  if (destination == null) throw IOException("Capture destination unavailable")
+                  if (destination == null && !appLocked) throw IOException("Capture destination unavailable")
                   PendingCaptureWriter.publishAudio(captureFilesDir, draft, typedTitle, typedNote,
                     retainedSession.defaultStatus, retainedSession.captureStatus, destination)
                   Log.i(TAG, "Audio capture destination queued releaseCheck=v1.3.9/android-capture-destination")
@@ -322,7 +323,7 @@ class QuickCaptureActivity : AppCompatActivity() {
             initialSelectedDestination = savedDestination(savedInstanceState, STATE_SELECTED_DESTINATION),
             initialCatalog = capturePayload.captureDestinations,
 
-            initialTitle = if (savedInstanceState == null) widgetList?.let(WidgetListStore::captureText).orEmpty() else "",
+            initialTitle = if (savedInstanceState == null && !appLocked) widgetList?.let(WidgetListStore::captureText).orEmpty() else "",
           )
           retainedSession
         }
@@ -398,7 +399,8 @@ class QuickCaptureActivity : AppCompatActivity() {
     val needsSelection = audioSession.selectedDestination == null && QuickCaptureDestination.requiresExplicitDestination(snapshot.title)
     destinationButton.text = if (needsSelection) destinationLabels?.needsSelection ?: "Choose a destination to save."
       else "${destinationLabels?.destination ?: "Destination"}: ${destinationName ?: destinationLabels?.unavailable ?: "Unavailable"}"
-    save.isEnabled = save.isEnabled && destination != null
+    destinationButton.visibility = if (capturePayload.appLocked) View.GONE else View.VISIBLE
+    save.isEnabled = save.isEnabled && (destination != null || capturePayload.appLocked)
     save.alpha = if (save.isEnabled) 1f else 0.5f
     if (!input.isEnabled && contextPanel.visibility == View.VISIBLE) contextPanel.visibility = View.GONE
     val captureStatus = audioSession.captureStatus ?: audioSession.defaultStatus
@@ -584,7 +586,8 @@ class QuickCaptureActivity : AppCompatActivity() {
       else -> return
     }
     val title = input.text?.toString().orEmpty()
-    val destination = audioSession.resolveDestination(title) ?: return
+    val destination = audioSession.resolveDestination(title)
+    if (destination == null && !capturePayload.appLocked) return
     val written = try {
       PendingCaptureWriter.write(filesDir, title, note = description.text?.toString().orEmpty(),
         defaultStatus = audioSession.defaultStatus, status = audioSession.captureStatus, destination = destination)

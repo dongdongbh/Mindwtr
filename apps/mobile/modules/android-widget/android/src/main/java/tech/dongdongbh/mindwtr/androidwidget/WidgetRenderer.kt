@@ -389,7 +389,7 @@ object WidgetRenderer {
 
 
   internal fun taskSubtitle(payload: WidgetPayload, isFocus: Boolean): String? =
-    payload.subtitle.takeIf { isFocus }
+    payload.subtitle.takeIf { isFocus && !payload.appLocked }
 
 
   internal fun compactHeaderTitle(payload: WidgetPayload): String {

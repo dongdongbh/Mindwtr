@@ -78,7 +78,13 @@ class TaskPeekActivity : AppCompatActivity() {
 
 
   private fun complete() {
-    if (WidgetPayloadStore.read(this).itemFor(taskId)?.canComplete == false) return
+    val payload = WidgetPayloadStore.read(this)
+    if (payload.appLocked) {
+      startActivity(WidgetRenderer.appIntent(this, payload.focusUri))
+      finish()
+      return
+    }
+    if (payload.itemFor(taskId)?.canComplete == false) return
     when (CheckoffStore.completeAction(this, taskId)) {
       CheckoffStore.TapAction.TOGGLE_PENDING -> {
         CheckoffStore.toggle(this, taskId)

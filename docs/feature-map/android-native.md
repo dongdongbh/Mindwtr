@@ -447,6 +447,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Checks: `apps/android-native/scripts/check-widgets-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetRefreshGateTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/core/WidgetAudioDrainTest.kt`, `apps/android-native/android/widget/src/test/java/tech/dongdongbh/mindwtr/androidwidget/CaptureSyncHeadlessServiceTest.kt`
 - Notes: The widget chooser requests fresh published options on open and updates them without clearing search or pending choices. The built-in compact list is named Today; saved Focus filters use the shared Focus task sections.
 - Notes: The widget code is RN's module, compiled as is. A ring tap is queued and completed by a background job, even if the app was killed first. Rings tapped in a row keep every row in place until three seconds after the last tap, the same as RN (#1211).
+- App Lock: While App Lock is on, every list widget shows only "Mindwtr is locked", also after an unlock, and a tap opens the app. The stored payload then holds no task, list, project, context or tag. Quick capture still saves, without suggestions, a destination button or the widget's own context; the app resolves `+Project` and the default area when it opens. Turning App Lock on publishes this within a second or on leaving the app.
 
 ## Widget list
 
@@ -493,14 +494,14 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `app-lock`, `app-lock-message`, `app-lock-unlock`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AppLock.kt`
 - Checks: `apps/android-native/scripts/check-app-lock-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AppLockRelockTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EntryLockHoldTest.kt`
-- Notes: On an emulator the check sets a throwaway PIN, because App lock is skipped on a phone without a screen lock, and removes it at the end, also after a failure. On a real phone it refuses to change the screen lock: it checks only the part without a screen lock and stops with exit code 3. A link that arrives while locked waits in the entry queue until unlock.
+- Notes: On an emulator the check sets a throwaway PIN, because App lock is skipped on a phone without a screen lock, and removes it at the end, also after a failure. On a real phone it refuses to change the screen lock: it checks only the part without a screen lock and stops with exit code 3. A link that arrives while locked waits in the entry queue until unlock. While the setting is on, widgets and system search hold no tasks (see those sections). Reminders still show the task title.
 
 ## System search
 
 - Reach: Settings › General › Expose to system search.
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/HostAppSearch.kt`, `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/core/AppSearchIndex.kt`, `apps/android-native/bundle/host-app-search.ts`
 - Checks: `apps/android-native/scripts/check-app-search-device.mjs`
-- Notes: Mark Done removes a task from the index. Turning the setting off empties the index.
+- Notes: Mark Done removes a task from the index. Turning the setting off empties the index. Turning App Lock on empties it too and keeps this switch; turning App Lock off fills it again.
 
 ## Sync
 

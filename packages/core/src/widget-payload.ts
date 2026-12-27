@@ -269,6 +269,7 @@ export interface AndroidTasksWidgetPayload extends TasksWidgetPayload {
     taskPeek: AndroidTaskPeekLabels;
 
     viewAllLabel: string;
+    appLocked?: true;
 }
 
 
@@ -982,11 +983,30 @@ export function buildAndroidTasksWidgetPayload(
 }
 
 
+function buildLockedAndroidWidgetPublication(
+    { theme, features, ai }: AppData['settings'],
+    language: Language,
+    { systemColorScheme, systemLocale }: WidgetPublicationInput,
+): AndroidTasksWidgetPayload {
+    const emptyLibrary: AppData = { tasks: [], projects: [], sections: [], areas: [], settings: { theme, features } };
+    const rendered = createWidgetPayloadProjection(emptyLibrary, language, { systemColorScheme, systemLocale }).build(0);
+    return {
+        ...buildAndroidTasksWidgetPayload(rendered, language, isWidgetAudioCaptureEnabled({ ai })),
+        appLocked: true,
+        headerTitle: 'Mindwtr',
+        dateLabel: '',
+        subtitle: '',
+        lists: {},
+        emptyMessage: getTranslator(language)('appLock.title'),
+    };
+}
+
 export function buildAndroidWidgetPublication(
     data: AppData,
     language: Language,
     input: WidgetPublicationInput & { listSelections: readonly string[] },
 ): AndroidTasksWidgetPayload {
+    if (data.settings.security?.mobileAppLockEnabled === true) return buildLockedAndroidWidgetPublication(data.settings, language, input);
     const projection = createPublishedWidgetProjection(
         createWidgetPayloadProjection(data, language, androidWidgetProjectionOptions(input)),
         language,

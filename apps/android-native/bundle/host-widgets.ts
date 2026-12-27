@@ -81,6 +81,10 @@ export const createWidgetPublisher = (bridge: WidgetBridge) => {
         bridge.publish(payload);
         last = payload;
         lastBuild = built;
+        if (publication.appLocked) logInfo('Native Android content withdrawn for App Lock', {
+            scope: 'widget', force: true,
+            context: { releaseCheck: 'v1.4.2/android-app-lock-withdraw', surface: 'widget', outcome: 'withdrawn' },
+        });
         logInfo('Widget list presentation published', {
             scope: 'widget', force: true,
             context: { releaseCheck: 'v1.3.8/widget-list-presentation',
@@ -134,7 +138,8 @@ export const createWidgetPublisher = (bridge: WidgetBridge) => {
 
     useTaskStore.subscribe((state, previous) => {
 
-        if (state.settings?.gtd?.focusIncludeStartDates !== previous.settings?.gtd?.focusIncludeStartDates) {
+        if (state.settings?.gtd?.focusIncludeStartDates !== previous.settings?.gtd?.focusIncludeStartDates
+            || state.settings?.security?.mobileAppLockEnabled !== previous.settings?.security?.mobileAppLockEnabled) {
             storeChangePending = true;
             schedule(PUBLISH_DELAY_MS);
         } else if (state.lastDataChangeAt !== previous.lastDataChangeAt || state.settings !== previous.settings) {
