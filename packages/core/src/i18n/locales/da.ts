@@ -2233,6 +2233,7 @@ export const daOverrides: Record<string, string> = {
     'bulk.moveFailed': 'Kunne ikke flytte valgte opgaver',
     'bulk.updateFailed': 'Kunne ikke opdatere valgte opgaver',
     'sort.label': 'Sorter',
+    'search.resetOrder': 'Nulstil manuel rækkefølge',
     'sort.default': 'Standard',
     'sort.due': 'Forfaldsdato',
     'sort.start': 'Startdato',

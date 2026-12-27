@@ -2128,6 +2128,7 @@ export const huOverrides: Record<string, string> = {
     'bulk.moveFailed': 'Nem sikerült áthelyezni a kijelölt feladatokat',
     'bulk.updateFailed': 'Nem sikerült frissíteni a kijelölt feladatokat',
     'sort.label': 'Rendezés',
+    'search.resetOrder': 'Kézi sorrend visszaállítása',
     'sort.default': 'Alapértelmezett',
     'sort.due': 'Határidő',
     'sort.start': 'Kezdő dátum',

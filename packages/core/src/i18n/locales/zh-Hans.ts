@@ -2045,6 +2045,7 @@ export const zhHans: Record<string, string> = {
         'bulk.confirmDeleteTitle': '删除任务',
         'bulk.confirmDeleteBody': '删除选中的任务？',
         'sort.label': '排序',
+        'search.resetOrder': '重置手动排序',
         'sort.default': '默认',
         'sort.due': '按截止日期',
         'sort.start': '按开始日期',

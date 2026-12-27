@@ -2162,6 +2162,7 @@ export const faOverrides: Record<string, string> = {
         'bulk.updateFailed': 'کارهای انتخاب‌شده به‌روزرسانی نشد.',
 
         'sort.label': 'مرتب‌سازی',
+        'search.resetOrder': 'بازنشانی ترتیب دستی',
         'sort.default': 'پیش‌فرض',
         'sort.due': 'تاریخ سررسید',
         'sort.start': 'تاریخ شروع',

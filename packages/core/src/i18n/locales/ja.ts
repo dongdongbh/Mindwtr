@@ -2185,6 +2185,7 @@ export const jaOverrides: Record<string, string> = {
 
 
         'sort.label': '並び順',
+        'search.resetOrder': '手動の並び順をリセット',
         'sort.default': '既定',
         'sort.due': '期限',
         'sort.start': '開始日',

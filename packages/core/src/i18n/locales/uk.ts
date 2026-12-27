@@ -2144,6 +2144,7 @@ export const ukOverrides: Record<string, string> = {
     "bulk.updateFailed": "Не вдалося оновити вибрані завдання",
     "sort.label": "Сортувати",
     "search.sortUseGlobal": "Використовувати глобальне налаштування ({sort})",
+    'search.resetOrder': 'Скинути ручне сортування',
     "sort.default": "За замовчуванням",
     "sort.due": "Термін виконання",
     "sort.start": "Дата початку",

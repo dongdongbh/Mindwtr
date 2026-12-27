@@ -2045,6 +2045,7 @@ export const zhHant: Record<string, string> = {
         'bulk.confirmDeleteTitle': '刪除任務',
         'bulk.confirmDeleteBody': '刪除選中的任務？',
         'sort.label': '排序',
+        'search.resetOrder': '重設手動排序',
         'sort.default': '預設',
         'sort.due': '按截止日期',
         'sort.start': '按開始日期',

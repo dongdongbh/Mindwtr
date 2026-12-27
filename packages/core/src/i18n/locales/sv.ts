@@ -2157,6 +2157,7 @@ export const svOverrides: Record<string, string> = {
         'bulk.updateFailed': 'Det gick inte att uppdatera de markerade uppgifterna.',
 
         'sort.label': 'Sortera',
+        'search.resetOrder': 'Återställ manuell ordning',
         'sort.default': 'Standard',
         'sort.due': 'Förfallodatum',
         'sort.start': 'Startdatum',

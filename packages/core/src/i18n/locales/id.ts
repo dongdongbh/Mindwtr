@@ -2154,6 +2154,7 @@ export const idOverrides: Record<string, string> = {
     'bulk.updateFailed': 'Gagal memperbarui tugas terpilih',
 
     'sort.label': 'Urutkan',
+    'search.resetOrder': 'Atur ulang urutan manual',
     'sort.default': 'Bawaan',
     'sort.due': 'Tenggat',
     'sort.start': 'Tanggal mulai',

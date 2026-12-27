@@ -2120,6 +2120,7 @@ export const esOverrides: Record<string, string> = {
 'bulk.moveFailed': "No se pudieron mover las tareas seleccionadas",
 'bulk.updateFailed': "No se pudieron actualizar las tareas seleccionadas",
 'sort.label': "Orden",
+'search.resetOrder': 'Restablecer orden manual',
 'sort.default': "Por defecto",
 'sort.due': "Fecha de vencimiento",
 'sort.start': "Fecha de inicio",
