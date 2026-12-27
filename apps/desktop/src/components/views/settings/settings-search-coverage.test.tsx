@@ -493,6 +493,7 @@ describe('desktop settings search coverage', () => {
         expect(queryByRole('button', { name: /^Diagnostics/ })).not.toBeInTheDocument();
         expect(getByRole('button', { name: t.sandboxWorkspace })).toBeEnabled();
 
+        expect(getByRole('button', { name: /^Attachment cleanup/ })).toHaveTextContent('File Sync keeps copies in the shared folder');
         fireEvent.click(getByRole('button', { name: /^Attachment cleanup/ }));
         expect(getByRole('button', { name: t.attachmentsCleanupRun })).toBeDisabled();
         expect(getByRole('button', { name: t.attachmentsCleanupPendingDeletesClear })).toBeDisabled();
