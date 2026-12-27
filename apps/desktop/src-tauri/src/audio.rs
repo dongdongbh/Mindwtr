@@ -1435,6 +1435,40 @@ mod tests {
     }
 
     #[test]
+    fn a_linked_data_folder_keeps_captures_and_models_managed() {
+        let temp_dir = tempfile::tempdir().expect("should create temp dir");
+        let (link, real) = crate::data_folder::linked_data_folder(temp_dir.path());
+        for folder in [
+            link.join("audio-captures"),
+            link.join(WHISPER_INSTALL_DIR_NAME),
+            parakeet_model_dir(&link),
+        ] {
+            fs::create_dir_all(folder).expect("should create folder");
+        }
+        fs::write(link.join("audio-captures/capture.wav"), b"riff").expect("should write");
+        fs::write(link.join("whisper-models/ggml-tiny.bin"), b"model").expect("should write");
+        let outside = temp_dir.path().join("outside.wav");
+        fs::write(&outside, b"riff").expect("should write");
+
+        for data_dir in [&link, &real] {
+            assert!(validate_managed_audio_path(
+                &link,
+                &data_dir.join("audio-captures/capture.wav")
+            )
+            .is_ok());
+            assert!(validate_managed_whisper_model_path(
+                &link,
+                &data_dir.join("whisper-models/ggml-tiny.bin")
+            )
+            .is_ok());
+            assert!(
+                validate_managed_parakeet_model_dir(&link, &parakeet_model_dir(data_dir)).is_ok()
+            );
+        }
+        assert!(validate_managed_audio_path(&link, &outside).is_err());
+    }
+
+    #[test]
     fn managed_model_path_validation_rejects_outside_paths() {
         let temp_dir = tempfile::tempdir().expect("should create temp dir");
         let data_dir = temp_dir.path().join("data");

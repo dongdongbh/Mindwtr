@@ -44,7 +44,7 @@ tauri-plugin-deep-link = "2"
 
 tokio = { version = "1.48.0", features = ["macros", "rt-multi-thread", "sync", "time"] }
 dirs = "5"
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["backup", "bundled"] }
 keyring = "2"
 
 
@@ -84,10 +84,11 @@ libc = "0.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 rfd = { version = "0.15.4", default-features = false, features = ["common-controls-v6"] }
+junction = { version = "=2.0.0", default-features = false }
 windows = { version = "0.61", features = ["ApplicationModel", "Data_Xml_Dom", "Foundation", "Foundation_Collections", "Security_Credentials_UI", "Services_Store", "UI_Notifications", "Win32_Foundation", "Win32_System_Com", "Win32_System_WinRT", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 windows-core = "0.61"
 windows-future = "0.2"
-windows-sys = { version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Globalization", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_IO", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Wdk_Foundation", "Wdk_Storage_FileSystem", "Win32_Globalization", "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_Storage_Packaging_Appx", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging"] }
 
 
 reqwest = { version = "0.12", default-features = false, features = ["native-tls"] }

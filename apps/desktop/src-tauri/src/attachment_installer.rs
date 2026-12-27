@@ -905,6 +905,32 @@ mod tests {
     }
 
     #[test]
+    fn absent_install_works_in_a_linked_data_folder() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let (link, real) = crate::data_folder::linked_data_folder(temp.path());
+        let root = link.join("attachments");
+        fs::create_dir(&root).expect("attachments dir");
+        let stage = root.join(".download-stage");
+        let target = root.join("attachment.txt");
+        fs::write(&stage, b"remote").expect("stage");
+
+        let outcome = install_attachment_download_in_root(
+            &root,
+            &stage,
+            &target,
+            AttachmentInstallExpectation::Absent,
+            &hash(b"remote"),
+        )
+        .expect("install outcome");
+
+        assert_eq!(outcome, installed(None));
+        assert_eq!(
+            fs::read(real.join("attachments").join("attachment.txt")).expect("target bytes"),
+            b"remote"
+        );
+    }
+
+    #[test]
     fn absent_retry_accepts_an_identical_already_published_target_without_overwrite() {
         let (_temp, root, stage, target) = fixture();
         fs::write(&stage, b"remote").expect("stage");

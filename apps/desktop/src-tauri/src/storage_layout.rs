@@ -175,7 +175,7 @@ fn classify(root: &Path) -> Classification {
     }
 }
 
-fn sync_dir(path: &Path) {
+pub(crate) fn sync_dir(path: &Path) {
     #[cfg(unix)]
     if let Ok(handle) = File::open(path) {
         let _ = handle.sync_all();

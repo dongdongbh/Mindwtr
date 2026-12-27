@@ -43,6 +43,10 @@ mod audio;
 mod attachment_installer;
 mod autostart;
 mod config;
+#[allow(dead_code)]
+mod data_folder;
+#[allow(dead_code)]
+mod data_folder_target;
 mod email_capture;
 mod external_link;
 mod file_sync_attachment_publication;

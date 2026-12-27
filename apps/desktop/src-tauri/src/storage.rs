@@ -6950,6 +6950,61 @@ mod tests {
     }
 
     #[test]
+    fn attachment_cleanup_in_a_linked_data_folder_never_drops_an_attachment_in_use() {
+        let temporary = tempfile::tempdir().unwrap();
+        let (link, real) = crate::data_folder::linked_data_folder(temporary.path());
+        let database = link.join(DB_FILE_NAME);
+        let managed = link.join("attachments");
+        fs::create_dir(&managed).unwrap();
+        let path = managed.join("report.pdf");
+        fs::write(&path, "kept bytes").unwrap();
+        let connection = open_sqlite_path(&database).unwrap();
+        let tombstone = serde_json::json!([
+            {"id": "deleted", "kind": "file", "uri": path, "deletedAt": "2026-11-25T00:00:00Z"}
+        ]);
+        connection.execute(
+            "INSERT INTO tasks (id, title, status, createdAt, updatedAt, attachments) VALUES ('task', 'Task', 'next', 'now', 'now', ?1)",
+            params![tombstone.to_string()],
+        ).unwrap();
+        connection.execute(
+            "INSERT INTO projects (id, title, status, color, createdAt, updatedAt, attachments) VALUES ('project', 'Project', 'active', '#000000', 'now', 'now', '[]')",
+            [],
+        ).unwrap();
+        let real_path = real.join("attachments").join("report.pdf");
+        for uri in [
+            path.to_string_lossy().into_owned(),
+            real_path.to_string_lossy().into_owned(),
+            reqwest::Url::from_file_path(&path).unwrap().to_string(),
+            reqwest::Url::from_file_path(&real_path)
+                .unwrap()
+                .to_string(),
+            "attachments/report.pdf".to_string(),
+        ] {
+            let owner = serde_json::json!([{"id": "in-use", "kind": "file", "uri": uri}]);
+            connection
+                .execute(
+                    "UPDATE projects SET attachments = ?1",
+                    params![owner.to_string()],
+                )
+                .unwrap();
+            assert!(
+                !remove_unreferenced_attachment_in_database(&database, &managed, &path, "deleted")
+                    .unwrap(),
+                "{uri}"
+            );
+            assert_eq!(fs::read_to_string(&real_path).unwrap(), "kept bytes");
+        }
+        connection
+            .execute("UPDATE projects SET attachments = '[]'", [])
+            .unwrap();
+        assert!(
+            remove_unreferenced_attachment_in_database(&database, &managed, &path, "deleted")
+                .unwrap()
+        );
+        assert!(!real_path.exists());
+    }
+
+    #[test]
     fn managed_attachment_cleanup_rechecks_a_competing_writer_and_uri_alias() {
         let temporary = tempfile::tempdir().unwrap();
         let database = temporary.path().join(DB_FILE_NAME);

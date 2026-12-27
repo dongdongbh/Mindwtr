@@ -1638,6 +1638,30 @@ mod tests {
     }
 
     #[test]
+    fn normalize_open_path_opens_attachments_through_a_linked_data_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let (link, real) = crate::data_folder::linked_data_folder(dir.path());
+        let managed_dir = link.join("attachments");
+        std::fs::create_dir_all(&managed_dir).expect("create managed dir");
+        std::fs::write(managed_dir.join("id-1.txt"), b"mine").expect("write attachment");
+        let expected = real
+            .join("attachments")
+            .join("id-1.txt")
+            .canonicalize()
+            .expect("canonicalize");
+        let stale = dir.path().join("mindwtr").join("attachments");
+        for folder in [managed_dir.clone(), real.join("attachments"), stale] {
+            let resolved = normalize_open_path(
+                &folder.join("id-1.txt").to_string_lossy(),
+                Some(&managed_dir),
+                Some("id-1"),
+            )
+            .expect("the attachment opens");
+            assert_eq!(resolved, expected);
+        }
+    }
+
+    #[test]
     fn normalize_open_path_refuses_to_rehome_outside_the_managed_data_dir() {
         let dir = tempfile::tempdir().expect("tempdir");
         let root = dir.path().join("mindwtr");
