@@ -81,6 +81,30 @@ describe('mcp default database discovery', () => {
     expect(resolveMindwtrDbPath()).toBe(otherLibrary);
   });
 
+  test('refuses while a change of the library is not finished, and while a link made by hand leads nowhere', () => {
+    const { standard, chosen, record } = makeMovedLibrary();
+    writeFileSync(record, JSON.stringify({ current: null, placement: { id: 'b'.repeat(16) } }));
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+    rmSync(record);
+    expect(resolveMindwtrDbPath()).toBe(join(standard, 'mindwtr.db'));
+    rmSync(chosen, { recursive: true });
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+  });
+
+  test('finds the record beside the data folder on Windows', () => {
+    const { chosen, record } = makeMovedLibrary();
+    const root = join(chosen, '..');
+    const app = join(root, 'mindwtr');
+    mkdirSync(join(app, 'config'), { recursive: true });
+    symlinkSync(chosen, join(app, 'data'));
+    renameSync(record, join(app, 'config', 'data-folder.json'));
+    setPlatform('win32');
+    process.env.APPDATA = root;
+    expect(resolveMindwtrDbPath()).toBe(join(app, 'data', 'mindwtr.db'));
+    rmSync(chosen, { recursive: true });
+    expect(() => resolveMindwtrDbPath()).toThrow('data folder');
+  });
+
   test('prefers the data/ subfolder on Windows over a flat root an older version left behind', () => {
     const appData = mkdtempSync(join(tmpdir(), 'mindwtr-mcp-layout-'));
     tempDirs.push(appData);

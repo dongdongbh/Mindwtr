@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, lstatSync, readFileSync } from 'fs';
 import { homedir } from 'os';
 import { basename, dirname, join, resolve, sep } from 'path';
 
@@ -115,6 +115,7 @@ function appConfigDirFor(dataDir: string): string | null {
 type DataFolderRecord = {
   current?: { id?: string } | null;
   pending?: { phase?: string } | null;
+  placement?: object | null;
 };
 
 function readJson<T>(path: string): T | null {
@@ -125,12 +126,17 @@ function readJson<T>(path: string): T | null {
   }
 }
 
+function isLinkToMissingFolder(path: string): boolean {
+  return !existsSync(path) && lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+}
+
 function isDataFolderReady(dataDir: string): boolean {
+  if (isLinkToMissingFolder(dataDir)) return false;
   const configDir = appConfigDirFor(dataDir);
   const recordPath = configDir && join(configDir, DATA_FOLDER_RECORD_FILE_NAME);
   if (!recordPath || !existsSync(recordPath)) return true;
   const record = readJson<DataFolderRecord>(recordPath);
-  if (!record || record.pending?.phase === 'switching') return false;
+  if (!record || record.placement || record.pending?.phase === 'switching') return false;
   if (!record.current) return true;
   const marker = readJson<{ id?: string }>(join(dataDir, DATA_FOLDER_MARKER_FILE_NAME));
   return marker?.id === record.current.id && existsSync(join(dataDir, DB_FILE_NAME));
