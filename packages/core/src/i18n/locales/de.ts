@@ -1142,6 +1142,7 @@ export const deOverrides: Record<string, string> = {
         'settings.terms': 'Nutzungsbedingungen',
         'settings.mobile.appLock': 'App-Sperre',
         'settings.mobile.appLockDesc': 'Fragt beim Öffnen oder Zurückkehren zu Mindwtr nach deiner Gerätesperre. Schützt nicht die Datenbank auf diesem Gerät.',
+        'settings.mobile.appLockHidesTasksDesc': 'Fragt beim Öffnen oder Zurückkehren zu Mindwtr nach deiner Gerätesperre. Schützt nicht die Datenbank auf diesem Gerät. Solange die App-Sperre an ist, zeigen Widgets und die Systemsuche keine Aufgaben.',
         'settings.mobile.appLockRelock': 'Entsperren verlangen',
         'settings.mobile.appLockRelockImmediately': 'Sofort',
         'settings.mobile.appLockRelockAfter1': 'Nach 1 Minute',

@@ -211,6 +211,7 @@ export function buildGeneralSettingsModel(input: {
     systemDateSample: string;
     appSearch: { supported: boolean; enabled: boolean };
     fetchLinkTitlesRow?: boolean;
+    appLockHidesTasks?: boolean;
     t: Translate;
 }): GeneralSettingsModel {
     const { settings, themeMode, language, systemLocale, t } = input;
@@ -324,7 +325,7 @@ export function buildGeneralSettingsModel(input: {
             title: tr('settings.privacy'),
             appLock: {
                 label: tr('settings.mobile.appLock'),
-                description: tr('settings.mobile.appLockDesc'),
+                description: tr(input.appLockHidesTasks ? 'settings.mobile.appLockHidesTasksDesc' : 'settings.mobile.appLockDesc'),
                 value: appLockEnabled,
                 edit: { type: 'appLock', value: !appLockEnabled },
                 enablePrompt: {

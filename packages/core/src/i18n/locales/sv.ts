@@ -1538,6 +1538,7 @@ export const svOverrides: Record<string, string> = {
         'settings.terms': 'Användarvillkor',
         'settings.mobile.appLock': 'Applås',
         'settings.mobile.appLockDesc': 'Frågar efter enhetens lås när du öppnar eller återgår till Mindwtr. Det skyddar inte databasen på den här enheten.',
+        'settings.mobile.appLockHidesTasksDesc': 'Frågar efter enhetens lås när du öppnar eller återgår till Mindwtr. Det skyddar inte databasen på den här enheten. När applåset är på visar widgetar och systemsökningen inga uppgifter.',
         'settings.mobile.appLockRelock': 'Kräv upplåsning',
         'settings.mobile.appLockRelockImmediately': 'Direkt',
         'settings.mobile.appLockRelockAfter1': 'Efter 1 minut',

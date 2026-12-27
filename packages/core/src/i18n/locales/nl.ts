@@ -2259,6 +2259,7 @@ export const nlOverrides: Record<string, string> = {
     "settings.terms": "Gebruiksvoorwaarden",
     "settings.mobile.appLock": "App-vergrendeling",
     "settings.mobile.appLockDesc": "Vraagt om je apparaatvergrendeling als je Mindwtr opent of ernaar terugkeert. Dit beschermt de database op dit apparaat niet.",
+    "settings.mobile.appLockHidesTasksDesc": "Vraagt om je apparaatvergrendeling als je Mindwtr opent of ernaar terugkeert. Dit beschermt de database op dit apparaat niet. Zolang app-vergrendeling aan staat, tonen widgets en de systeemzoekfunctie geen taken.",
     "appLock.title": "Mindwtr is vergrendeld",
     "appLock.loadFailed": "Mindwtr kon je gegevens niet laden. Probeer het opnieuw.",
     "appLock.description": "Gebruik de vergrendeling van je apparaat om Mindwtr te openen. Dit beschermt de weergave van de app, niet de database op het apparaat.",

@@ -170,6 +170,12 @@ function menuDriver(host: Host, scenario: Scenario) {
 
 const THEME_STYLE = (theme: string) => (theme === 'material3-light' || theme === 'material3-dark' ? 'material3' : 'default');
 
+const rnAppLockDescription = (native: string) => {
+    const language = (['en', 'de'] as const).find((code) => getTranslator(code)('settings.mobile.appLockHidesTasksDesc') === native);
+    if (!language) throw new Error('The native App lock row must say that widgets and system search show no tasks');
+    return getTranslator(language)('settings.mobile.appLockDesc');
+};
+
 function generalDriver(host: Host, scenario: Scenario) {
     const { log, drain } = createLog();
     const device = scenario.device;
@@ -231,7 +237,7 @@ function generalDriver(host: Host, scenario: Scenario) {
                     appearance.title, ...rows(appearance.theme),
                     appearance.showTaskAge.label, appearance.showTaskAge.description,
                     ...rows(appearance.quickAccess),
-                    privacy.title, privacy.appLock.label, privacy.appLock.description,
+                    privacy.title, privacy.appLock.label, rnAppLockDescription(privacy.appLock.description),
                     ...(appLockError ? [privacy.appLock.errors[appLockError]] : []),
                     ...rows(privacy.appLockRelockDelay),
                     ...(privacy.appSearch ? [privacy.appSearch.label, privacy.appSearch.description] : []),
@@ -587,6 +593,7 @@ describe('native host contract: Settings', () => {
             systemWeekStart: getSystemWeekStart('fa-IR'),
             systemDateSample: createDateFormatter({ language: 'de', dateFormat: 'system', calendarSystem: settings.calendarSystem, timeFormat: settings.timeFormat, systemLocale: 'fa-IR' })(new Date(), 'P'),
             appSearch: { supported: true, enabled: true },
+            appLockHidesTasks: true,
             t,
         }));
         expect(general.regional.calendarSystem).not.toBeNull();
@@ -678,6 +685,15 @@ describe('native host contract: Settings', () => {
         expect(value(await host.setGeneralSetting({ requestId: generateUUID(), edit: { type: 'theme', value: 'material3-dark' } })).deviceWrites)
             .toEqual([{ key: '@mindwtr_theme', value: 'material3-dark' }, { key: '@mindwtr_theme_style', value: 'material3' }]);
         expect(writes).toHaveLength(2);
+    });
+
+    it('says before App Lock is turned on that widgets and system search will show no tasks', async () => {
+        freezeClock();
+        await seed({ data: 'none', settings: 'stored' });
+        const effect = 'While App lock is on, widgets and system search show no tasks.';
+        const host = await openHost();
+        expect(value(host.getGeneralSettings()).privacy.appLock.description).toContain(effect);
+        expect(value(await host.getAppLockOptions({})).row.description).toContain(effect);
     });
 
     it('shows Look up page titles only to a host that asks for it and writes the device preference', async () => {

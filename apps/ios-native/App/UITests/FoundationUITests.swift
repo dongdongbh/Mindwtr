@@ -1594,6 +1594,7 @@ final class FoundationUITests: XCTestCase {
         app.launchArguments += ["--native-app-lock-auth", "success"]
         app.launch(); defer { app.terminate() }
         task456Enable(app)
+        XCTAssertTrue(task102LockToggle(app).label.contains("While App lock is on, widgets and system search show no tasks."))
         task102LockToggle(app).tap()
         expectation(for: NSPredicate(format: "value == %@ AND enabled == true", "1"), evaluatedWith: app.switches["general-app-lock"])
         waitForExpectations(timeout: 30)

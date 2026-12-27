@@ -1513,6 +1513,7 @@ export const huOverrides: Record<string, string> = {
     'settings.terms': 'Felhasználási feltételek',
     'settings.mobile.appLock': 'Alkalmazászár',
     'settings.mobile.appLockDesc': 'A Mindwtr megnyitásakor vagy visszatéréskor kéri az eszközzárat. Az ezen az eszközön lévő adatbázist nem védi.',
+    'settings.mobile.appLockHidesTasksDesc': 'A Mindwtr megnyitásakor vagy visszatéréskor kéri az eszközzárat. Az ezen az eszközön lévő adatbázist nem védi. Amíg az alkalmazászár be van kapcsolva, a widgetek és a rendszerkeresés nem mutatnak feladatokat.',
     'settings.mobile.appLockRelock': 'Feloldás kérése',
     'settings.mobile.appLockRelockImmediately': 'Azonnal',
     'settings.mobile.appLockRelockAfter1': '1 perc után',

@@ -494,7 +494,7 @@ Every alert (questions, notices and errors) uses `ThemedAlert`, the native copy 
 - Selectors: `app-lock`, `app-lock-message`, `app-lock-unlock`
 - Code: `apps/android-native/android/app/src/main/java/tech/dongdongbh/mindwtr/pilot/AppLock.kt`
 - Checks: `apps/android-native/scripts/check-app-lock-device.mjs`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/AppLockRelockTest.kt`, `apps/android-native/android/app/src/test/java/tech/dongdongbh/mindwtr/pilot/EntryLockHoldTest.kt`
-- Notes: On an emulator the check sets a throwaway PIN, because App lock is skipped on a phone without a screen lock, and removes it at the end, also after a failure. On a real phone it refuses to change the screen lock: it checks only the part without a screen lock and stops with exit code 3. A link that arrives while locked waits in the entry queue until unlock. While the setting is on, widgets and system search hold no tasks (see those sections). Reminders still show the task title.
+- Notes: On an emulator the check sets a throwaway PIN, because App lock is skipped on a phone without a screen lock, and removes it at the end, also after a failure. On a real phone it refuses to change the screen lock: it checks only the part without a screen lock and stops with exit code 3. A link that arrives while locked waits in the entry queue until unlock. While the setting is on, widgets and system search hold no tasks (see those sections); the text under the switch says so (`settings.mobile.appLockHidesTasksDesc`). Reminders still show the task title.
 
 ## System search
 

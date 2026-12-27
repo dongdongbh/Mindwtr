@@ -33,3 +33,4 @@ Changes collected since the latest stable release.
 - Desktop: connecting Dropbox no longer stops when the browser opens an extra empty connection, or when an old or unrelated page answers instead of the current sign-in.
 - Android: while App Lock is on, widgets no longer show your tasks, also after you unlock the app. They say that Mindwtr is locked, and a tap opens the app. Quick capture from a widget still works, without suggestions. System search finds no tasks. When you turn App Lock off, everything comes back. The iPhone app already worked this way.
 - iPhone: with App Lock on, widgets no longer keep showing old tasks that were saved before the app last started.
+- iPhone and Android: the App lock setting now says, before you turn it on, that widgets and system search show no tasks while it is on.

@@ -121,7 +121,7 @@ appSearch: { supported: boolean; enabled: boolean } = { supported: false, enable
     return buildGeneralSettingsModel({ settings,
         themeMode: resolveGeneralThemeMode(settings.theme, deviceTheme), language: deps.language(),
         systemLocale: locale, systemWeekStart: getSystemWeekStart(locale), systemDateSample: sample,
-        appSearch, fetchLinkTitlesRow, t: deps.t() });
+        appSearch, fetchLinkTitlesRow, appLockHidesTasks: true, t: deps.t() });
 }
 
 export type SettingsDeps = {

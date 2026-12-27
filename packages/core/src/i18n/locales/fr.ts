@@ -1275,6 +1275,7 @@ export const frOverrides: Record<string, string> = {
         'settings.terms': 'Conditions d\'utilisation',
         'settings.mobile.appLock': 'Verrouillage de l’app',
         'settings.mobile.appLockDesc': 'Demande le verrouillage de l’appareil à l’ouverture ou au retour dans Mindwtr. Cela ne protège pas la base de données sur cet appareil.',
+        'settings.mobile.appLockHidesTasksDesc': 'Demande le verrouillage de l’appareil à l’ouverture ou au retour dans Mindwtr. Cela ne protège pas la base de données sur cet appareil. Tant que le verrouillage de l’app est activé, les widgets et la recherche système n’affichent aucune tâche.',
         'settings.mobile.appLockRelock': 'Demander le déverrouillage',
         'settings.mobile.appLockRelockImmediately': 'Immédiatement',
         'settings.mobile.appLockRelockAfter1': 'Après 1 minute',

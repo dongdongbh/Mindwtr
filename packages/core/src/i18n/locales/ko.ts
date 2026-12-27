@@ -1430,6 +1430,7 @@ export const koOverrides: Record<string, string> = {
         'settings.terms': '이용약관',
         'settings.mobile.appLock': '앱 잠금',
         'settings.mobile.appLockDesc': 'Mindwtr를 열거나 돌아올 때 기기 잠금을 요구합니다. 이 기기의 데이터베이스는 보호하지 않습니다.',
+        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr를 열거나 돌아올 때 기기 잠금을 요구합니다. 이 기기의 데이터베이스는 보호하지 않습니다. 앱 잠금이 켜져 있는 동안 위젯과 시스템 검색에 할 일이 표시되지 않습니다.',
         'settings.mobile.appLockRelock': '잠금 해제 요구',
         'settings.mobile.appLockRelockImmediately': '즉시',
         'settings.mobile.appLockRelockAfter1': '1분 후',

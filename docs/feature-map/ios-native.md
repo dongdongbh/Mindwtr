@@ -491,7 +491,7 @@ RN's App Intents and Siri code lives in `apps/mobile`; this client compiles only
 - Selectors: `general-app-lock`, `app-lock-gate`, `app-lock-unlock`
 - Code: `apps/ios-native/App/MindwtrNativeApp.swift`, `apps/ios-native/App/SettingsScreen.swift`
 - Checks: `apps/ios-native/App/UITests/FoundationUITests.swift` (testAppLock…)
-- Notes: App lock hides the app view; it does not encrypt the database. Turning it on asks for authentication first. Cold start and backgrounding lock the app again. The delay before it asks again (`NativeAppLockRelockPolicy.swift`) uses a clock that keeps counting while the phone sleeps and does not follow the date and time setting.
+- Notes: App lock hides the app view; it does not encrypt the database. While the setting is on, widgets and system search show no tasks; the text under the switch says so (`settings.mobile.appLockHidesTasksDesc`). Turning it on asks for authentication first. Cold start and backgrounding lock the app again. The delay before it asks again (`NativeAppLockRelockPolicy.swift`) uses a clock that keeps counting while the phone sleeps and does not follow the date and time setting.
 
 ## Welcome sheet and support prompt
 

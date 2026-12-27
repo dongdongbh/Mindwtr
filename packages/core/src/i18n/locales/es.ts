@@ -1505,6 +1505,7 @@ export const esOverrides: Record<string, string> = {
 'settings.terms': "Términos de uso",
 'settings.mobile.appLock': "Bloqueo de la app",
 'settings.mobile.appLockDesc': "Pide el bloqueo del dispositivo al abrir o volver a Mindwtr. No protege la base de datos en este dispositivo.",
+'settings.mobile.appLockHidesTasksDesc': "Pide el bloqueo del dispositivo al abrir o volver a Mindwtr. No protege la base de datos en este dispositivo. Mientras el bloqueo de la app está activado, los widgets y la búsqueda del sistema no muestran tareas.",
 'settings.mobile.appLockRelock': 'Pedir desbloqueo',
 'settings.mobile.appLockRelockImmediately': 'Inmediatamente',
 'settings.mobile.appLockRelockAfter1': 'Después de 1 minuto',

@@ -1563,6 +1563,7 @@ export const jaOverrides: Record<string, string> = {
         'settings.terms': '利用規約',
         'settings.mobile.appLock': 'アプリロック',
         'settings.mobile.appLockDesc': 'Mindwtr を開くときや戻るときに端末のロック解除を求めます。この端末上のデータベースは保護されません。',
+        'settings.mobile.appLockHidesTasksDesc': 'Mindwtr を開くときや戻るときに端末のロック解除を求めます。この端末上のデータベースは保護されません。アプリロックがオンの間、ウィジェットとシステム検索にタスクは表示されません。',
         'settings.mobile.appLockRelock': 'ロック解除を求める',
         'settings.mobile.appLockRelockImmediately': 'すぐに',
         'settings.mobile.appLockRelockAfter1': '1 分後',

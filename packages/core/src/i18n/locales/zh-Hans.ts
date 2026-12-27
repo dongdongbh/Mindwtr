@@ -1517,6 +1517,7 @@ export const zhHans: Record<string, string> = {
         'settings.terms': '使用条款',
         'settings.mobile.appLock': '应用锁',
         'settings.mobile.appLockDesc': '打开或返回 Mindwtr 时需验证设备锁。它不保护此设备上的数据库。',
+        'settings.mobile.appLockHidesTasksDesc': '打开或返回 Mindwtr 时需验证设备锁。它不保护此设备上的数据库。应用锁开启时，小组件和系统搜索不显示任何任务。',
         'settings.mobile.appLockRelock': '需要解锁',
         'settings.mobile.appLockRelockImmediately': '立即',
         'settings.mobile.appLockRelockAfter1': '1 分钟后',
