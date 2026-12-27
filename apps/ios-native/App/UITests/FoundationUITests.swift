@@ -12274,6 +12274,21 @@ final class FoundationUITests: XCTestCase {
         let answers = try XCTUnwrap(staleSyncAppLog(library)).filter { $0.contains("Link to another app answered") }
         XCTAssertGreaterThanOrEqual(answers.count, 3)
         XCTAssertFalse(answers.contains { $0.contains("mwtest") }, "The log never names the link")
+        app.terminate(); app.launch()
+        boardEnabled(app.buttons["tab-menu"], timeout: 30); boardTap(app, "tab-menu")
+        boardEnabled(app.buttons["menu-settings"])
+        if !app.buttons["menu-settings"].isHittable, app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch.exists {
+            task442Reveal(app, app.buttons["menu-settings"], in: app.scrollViews.containing(.button, identifier: "menu-settings").firstMatch)
+        }
+        boardTap(app, "menu-settings")
+        task442Reveal(app, app.buttons["settings-general"], in: app.scrollViews["settings-scroll"])
+        boardTap(app, "settings-general")
+        let reset = app.buttons["general-trusted-links-reset"]
+        revealPagedElement(app, reset, in: app.scrollViews["general-scroll"])
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "mwtestplan")).firstMatch.exists, "The choice survives a restart")
+        let row = XCTAttachment(screenshot: app.screenshot()); row.name = "trusted-links"; row.lifetime = .keepAlways; add(row)
+        reset.tap()
+        XCTAssertTrue(reset.waitForNonExistence(timeout: 5))
         app.terminate()
         #endif
     }

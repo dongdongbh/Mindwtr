@@ -281,6 +281,7 @@ export const jaOverrides: Record<string, string> = {
         'links.refused': "安全でない可能性があるため、Mindwtr はこのリンクを開きませんでした。",
         'links.askTitle': "このリンクを別のアプリで開きますか？",
         'links.alwaysOpen': "「{{type}}」のリンクを常に開く",
+        'links.alwaysOpenList': "確認せずに開くリンク",
 
 
         'nav.main': 'メイン',

@@ -377,6 +377,7 @@ export const zhHant: Record<string, string> = {
         'links.refused': "此連結可能不安全，Mindwtr 沒有開啟它。",
         'links.askTitle': "在其他應用程式中開啟此連結？",
         'links.alwaysOpen': "一律開啟「{{type}}」連結",
+        'links.alwaysOpenList': "無需詢問即可開啟的連結",
         'nav.main': '主頁',
         'nav.inbox': '收集箱',
         'nav.board': '看板',

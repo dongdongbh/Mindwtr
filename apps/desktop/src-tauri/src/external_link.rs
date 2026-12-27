@@ -267,6 +267,13 @@ fn add_always_open(path: &Path, link_type: &str) -> Result<(), String> {
     crate::config::write_atomic_text(path, &content, true)
 }
 
+fn forget_always_open(path: &Path) -> Result<(), String> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.kind().to_string()),
+        _ => Ok(()),
+    }
+}
+
 struct OpenQuestion;
 
 static QUESTION_IS_OPEN: AtomicBool = AtomicBool::new(false);
@@ -401,6 +408,18 @@ pub(crate) async fn open_external_link_after_question(
     Ok(outcome)
 }
 
+#[tauri::command]
+pub(crate) fn list_always_open_link_types(
+    app: tauri::AppHandle,
+) -> Result<BTreeSet<String>, String> {
+    Ok(read_always_open(&always_open_path(&app)?))
+}
+
+#[tauri::command]
+pub(crate) fn reset_always_open_link_types(app: tauri::AppHandle) -> Result<(), String> {
+    forget_always_open(&always_open_path(&app)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -471,6 +490,9 @@ mod tests {
         );
         std::fs::write(&path, "{broken").expect("damage");
         assert!(read_always_open(&path).is_empty());
+        forget_always_open(&path).expect("reset");
+        forget_always_open(&path).expect("reset without a file");
+        assert!(!path.exists());
     }
 
     #[test]

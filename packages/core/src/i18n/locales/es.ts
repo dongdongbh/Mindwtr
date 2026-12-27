@@ -283,6 +283,7 @@ export const esOverrides: Record<string, string> = {
 'links.refused': "Mindwtr no abrió este enlace porque puede no ser seguro.",
 'links.askTitle': "¿Abrir este enlace en otra aplicación?",
 'links.alwaysOpen': "Abrir siempre los enlaces «{{type}}»",
+'links.alwaysOpenList': "Enlaces que se abren sin preguntar",
 'nav.main': "Principal",
 'nav.inbox': "Bandeja de entrada",
 'nav.board': "Vista de tablero",

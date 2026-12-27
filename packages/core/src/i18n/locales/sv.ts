@@ -286,6 +286,7 @@ export const svOverrides: Record<string, string> = {
         'links.refused': "Mindwtr öppnade inte länken eftersom den kanske inte är säker.",
         'links.askTitle': "Öppna länken i en annan app?",
         'links.alwaysOpen': "Öppna alltid ”{{type}}”-länkar",
+        'links.alwaysOpenList': "Länkar som öppnas utan att fråga",
 
         'nav.main': 'Huvud',
         'nav.inbox': 'Inkorg',

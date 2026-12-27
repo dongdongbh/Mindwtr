@@ -249,6 +249,7 @@ export const idOverrides: Record<string, string> = {
     'links.refused': "Mindwtr tidak membuka tautan ini karena mungkin tidak aman.",
     'links.askTitle': "Buka tautan ini di aplikasi lain?",
     'links.alwaysOpen': "Selalu buka tautan “{{type}}”",
+    'links.alwaysOpenList': "Tautan yang dibuka tanpa bertanya",
 
     'nav.main': 'Utama',
     'nav.inbox': 'Kotak Masuk',

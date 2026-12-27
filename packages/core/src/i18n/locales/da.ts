@@ -284,6 +284,7 @@ export const daOverrides: Record<string, string> = {
     'links.refused': "Mindwtr åbnede ikke linket, fordi det måske ikke er sikkert.",
     'links.askTitle': "Åbn linket i en anden app?",
     'links.alwaysOpen': "Åbn altid “{{type}}”-links",
+    'links.alwaysOpenList': "Links, der åbnes uden at spørge",
     'nav.main': 'Hoved',
     'nav.inbox': 'Indbakke',
     'nav.board': 'Tavlevisning',

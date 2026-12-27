@@ -259,6 +259,7 @@ export const frOverrides: Record<string, string> = {
         'links.refused': "Mindwtr n’a pas ouvert ce lien, car il n’est peut-être pas sûr.",
         'links.askTitle': "Ouvrir ce lien dans une autre application ?",
         'links.alwaysOpen': "Toujours ouvrir les liens « {{type}} »",
+        'links.alwaysOpenList': "Liens ouverts sans confirmation",
 
 
         'nav.main': 'Principal',

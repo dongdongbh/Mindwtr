@@ -2189,6 +2189,19 @@ struct SettingsScreen: View {
                         .accessibilityIdentifier("general-fetch-link-titles-error")
                 }
             }
+            if !model.trustedLinkTypes.isEmpty {
+                HStack(spacing: 12) {
+                    generalSettingLabel(["label": model.label("links.alwaysOpenList"),
+                                         "value": model.trustedLinkTypes.sorted().joined(separator: ", ")])
+                        .accessibilityElement(children: .combine)
+                    Button(model.label("common.reset")) { model.resetTrustedLinkTypes() }
+                        .rnFont(15).foregroundStyle(palette.tint)
+                        .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        .accessibilityIdentifier("general-trusted-links-reset")
+                }
+                .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 6)
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
+            }
             if let failure = model.appLockError {
                 Text(failure).rnFont(13).foregroundStyle(palette.danger)
                     .accessibilityIdentifier("general-app-lock-error")

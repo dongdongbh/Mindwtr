@@ -9,6 +9,7 @@ import type { SettingsKeyboardWindowProps } from './SettingsMainPage';
 import { SettingRow, SettingsCard, SettingsDisclosureCard, SettingsSectionHeader } from './SettingRow';
 import type { AppLockAvailability } from '../../../lib/app-lock';
 import { AppLockSettingsSection } from './AppLockSettingsSection';
+import { AlwaysOpenLinksSection } from './AlwaysOpenLinksSection';
 
 export type NetworkProxyTestState = 'idle' | 'testing' | NetworkProxyTestOutcome;
 
@@ -163,6 +164,7 @@ export function SettingsAdvancedPage({
                 )}
             </SettingsDisclosureCard>
             <AppLockSettingsSection t={t} availability={appLockAvailability} />
+            <AlwaysOpenLinksSection t={t} showsHeader={!appLockAvailability.supported} />
             <SettingsSectionHeader>{t.automation}</SettingsSectionHeader>
             <SettingsCard>
                 <SettingRow padded settingsKey="localApiServer" title={t.localApiServer} description={statusText}>

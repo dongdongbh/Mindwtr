@@ -315,6 +315,7 @@ export const ukOverrides: Record<string, string> = {
     'links.refused': "Mindwtr не відкрив це посилання, бо воно може бути небезпечним.",
     'links.askTitle': "Відкрити це посилання в іншому застосунку?",
     'links.alwaysOpen': "Завжди відкривати посилання «{{type}}»",
+    'links.alwaysOpenList': "Посилання, що відкриваються без запиту",
     "nav.main": "Головна",
     "nav.inbox": "Вхідні",
     "nav.board": "Вид дошки",

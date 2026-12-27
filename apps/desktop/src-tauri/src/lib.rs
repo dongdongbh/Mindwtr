@@ -2448,6 +2448,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             notify_ui_ready,
             crate::external_link::open_external_link_after_question,
+            crate::external_link::list_always_open_link_types,
+            crate::external_link::reset_always_open_link_types,
             set_window_decorations,
             list_system_fonts,
             check_microsoft_store_update,

@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -413,6 +414,11 @@ private fun GeneralSettings(model: InboxViewModel, view: JSONObject) = with(mode
         privacy.optJSONObject("appLockRelockDelay")?.let { PressRow(it.getString("label"), it.getString("value"), true, idle) { open("appLockRelockDelay") } }
         privacy.optJSONObject("fetchLinkTitles")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
         privacy.optJSONObject("appSearch")?.let { ToggleRow(model, it, true, props = theme.generalSwitch) { edit -> settings.general(edit) } }
+        val trustedLinks = trustedLinkTypes(LocalContext.current)
+        if (trustedLinks.types.isNotEmpty()) SettingRow(t("links.alwaysOpenList"), trustedLinks.types.sorted().joinToString(", "), true) {
+            Text(t("common.reset"), style = rnText(15, 600), color = theme.colors.tint, modifier = Modifier.testTag("trusted-links-reset")
+                .clickable(role = Role.Button) { trustedLinks.reset() }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 8.dp))
+        }
     }
     SectionTitle(language.getString("title"), top = 16)
     Description(language.getString("description"))

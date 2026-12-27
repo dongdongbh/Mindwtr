@@ -4399,6 +4399,7 @@ final class CoreModel: NativeQuickCaptureIntentTarget {
         trustedLinkTypes = types
         preferenceDefaults.set(types.sorted(), forKey: trustedLinkTypesPreference)
     }
+    func resetTrustedLinkTypes() { keepTrustedLinkTypes([]) }
     private(set) var checklistHideDone = false
     func toggleChecklistHideDone() {
         checklistHideDone.toggle()

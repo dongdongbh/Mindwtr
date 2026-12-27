@@ -60,7 +60,7 @@ val LABEL_KEYS = listOf(
     "projects.activeSection", "projects.deferredSection", "projects.closed", "projects.noArea", "projects.noNextAction",
     "common.tasks", "filters.starred",
     "markdown.expand", "markdown.collapse",
-    "common.error", "markdown.openLinkFailed", "markdown.copyLink", "markdown.copyLinkFailed", "links.askTitle", "links.alwaysOpen",
+    "common.error", "markdown.openLinkFailed", "markdown.copyLink", "markdown.copyLinkFailed", "links.askTitle", "links.alwaysOpen", "links.alwaysOpenList", "common.reset",
     "inbox.empty", "inbox.emptyAddHint", "agenda.allClear", "agenda.noTasks", "projects.empty",
     "agenda.addToFocus", "agenda.removeFromFocus", "agenda.focusWhenAvailable", "projects.addToFocus", "projects.removeFromFocus",
     "taskStatus.changeStatus", "task.aria.changeStatus", "task.aria.changeStatusHint",

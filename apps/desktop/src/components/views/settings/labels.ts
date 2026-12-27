@@ -720,6 +720,8 @@ export const SETTINGS_LABEL_KEYS = [
     'documentation',
     'videoTutorials',
     'privacy',
+    'alwaysOpenLinks',
+    'alwaysOpenLinksReset',
     'terms',
     'sponsorProject',
     'license',
@@ -823,6 +825,8 @@ export const labelKeyOverrides: Partial<Record<keyof SettingsLabels, string>> = 
     sandboxEnter: 'sandbox.enter',
     workspacesICloudDefaultOnly: 'workspaces.iCloudDefaultOnly',
     back: 'common.back',
+    alwaysOpenLinks: 'links.alwaysOpenList',
+    alwaysOpenLinksReset: 'common.reset',
 
 
     navAgenda: 'nav.agenda',

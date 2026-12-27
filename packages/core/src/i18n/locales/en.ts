@@ -251,6 +251,7 @@ const labels = {
         'links.refused': "Mindwtr did not open this link because it may not be safe.",
         'links.askTitle': "Open this link in another app?",
         'links.alwaysOpen': "Always open “{{type}}” links",
+        'links.alwaysOpenList': "Links that open without a question",
 
 
         'nav.main': 'Main',

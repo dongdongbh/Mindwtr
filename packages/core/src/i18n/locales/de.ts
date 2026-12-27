@@ -233,6 +233,7 @@ export const deOverrides: Record<string, string> = {
         'links.refused': "Mindwtr hat diesen Link nicht geöffnet, weil er unsicher sein könnte.",
         'links.askTitle': "Diesen Link in einer anderen App öffnen?",
         'links.alwaysOpen': "Links mit „{{type}}“ immer öffnen",
+        'links.alwaysOpenList': "Links, die ohne Nachfrage geöffnet werden",
 
 
         'nav.main': 'Start',

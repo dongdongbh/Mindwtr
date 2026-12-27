@@ -286,6 +286,7 @@ export const faOverrides: Record<string, string> = {
         'links.refused': "Mindwtr این پیوند را باز نکرد، چون ممکن است امن نباشد.",
         'links.askTitle': "این پیوند در برنامهٔ دیگری باز شود؟",
         'links.alwaysOpen': "پیوندهای «{{type}}» همیشه باز شوند",
+        'links.alwaysOpenList': "پیوندهایی که بدون پرسش باز می‌شوند",
 
         'nav.main': 'اصلی',
         'nav.inbox': 'صندوق ورودی',
