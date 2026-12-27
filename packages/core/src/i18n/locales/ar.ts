@@ -767,6 +767,7 @@ export const arOverrides: Record<string, string> = {
         'calendar.openDayView': 'فتح عرض اليوم',
         'calendar.more': 'المزيد',
         'calendar.time': 'الوقت',
+        'calendar.invalidTime': '“{{time}}” ليس وقتًا صالحًا، لذلك لم يُحفظ.',
         'calendar.items': 'العناصر',
         'calendar.tasks': 'المهام',
         'calendar.scheduleHelp': 'اختر مهمة وجدولها في التقويم.',

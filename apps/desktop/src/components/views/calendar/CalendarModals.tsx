@@ -298,6 +298,7 @@ export function CalendarTaskComposerModal({ controller }: CalendarTaskComposerMo
                             {resolveText('calendar.start', 'Start')}
                             <TimeInput
                                 lang={nativeDateInputLocale}
+                                aria-label={resolveText('calendar.start', 'Start')}
                                 value={taskComposer.startTimeValue}
                                 onChange={(startTimeValue) => updateTaskComposerStart({ startTimeValue })}
                                 className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
@@ -307,6 +308,7 @@ export function CalendarTaskComposerModal({ controller }: CalendarTaskComposerMo
                             {resolveText('calendar.end', 'End')}
                             <TimeInput
                                 lang={nativeDateInputLocale}
+                                aria-label={resolveText('calendar.end', 'End')}
                                 value={taskComposer.endTimeValue}
                                 onChange={updateTaskComposerEndTime}
                                 className="h-10 w-full rounded-md border border-border bg-background px-2 text-sm font-normal text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"

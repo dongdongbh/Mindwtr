@@ -886,6 +886,7 @@ export const viOverrides: Record<string, string> = {
         'calendar.openDayView': 'Mở chế độ xem ngày',
         'calendar.more': 'thêm',
         'calendar.time': 'Thời gian',
+        'calendar.invalidTime': '“{{time}}” không phải là giờ hợp lệ nên không được lưu.',
         'calendar.items': 'mục',
         'calendar.tasks': 'Nhiệm vụ',
         'calendar.scheduleHelp': 'Tìm nhiệm vụ và đặt thời gian lịch.',

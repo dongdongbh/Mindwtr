@@ -40,7 +40,7 @@ export function SettingRow({
                 <div className="text-sm font-medium">{title}</div>
                 {description ? <div className="text-xs text-muted-foreground mt-1">{description}</div> : null}
             </div>
-            {children ? <div className="flex items-center gap-2 shrink-0">{children}</div> : null}
+            {children ? <div className="flex flex-wrap items-center gap-2 shrink-0">{children}</div> : null}
         </div>
     );
 }

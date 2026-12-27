@@ -2089,6 +2089,7 @@ export const deOverrides: Record<string, string> = {
         'calendar.taskTitleRequired': 'Gib einen Aufgabentitel ein.',
         'calendar.tasks': 'Aufgaben',
         'calendar.time': 'Zeit',
+        'calendar.invalidTime': '„{{time}}“ ist keine gültige Uhrzeit und wurde deshalb nicht gespeichert.',
         'common.change': 'Ändern',
         'common.discard': 'Verwerfen',
         'common.dismiss': 'Schließen',

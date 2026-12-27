@@ -2427,6 +2427,7 @@ export const ruOverrides: Record<string, string> = {
     "filters.title": "Фильтры",
     "filters.remove": "Удалить фильтр",
     "calendar.time": "Время",
+    "calendar.invalidTime": "«{{time}}» — недопустимое время, поэтому оно не сохранено.",
     "calendar.items": "элем.",
     "calendar.tasks": "Задачи",
     "calendar.scheduleHelp": "Найдите задачу и задайте для неё время в календаре.",

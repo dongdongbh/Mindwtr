@@ -962,6 +962,7 @@ export const esOverrides: Record<string, string> = {
 'calendar.openDayView': "Abrir vista diaria",
 'calendar.more': "más",
 'calendar.time': "Hora",
+'calendar.invalidTime': '«{{time}}» no es una hora válida, así que no se guardó.',
 'calendar.items': "elementos",
 'calendar.tasks': "Tareas",
 'calendar.scheduleHelp': "Busca una tarea y define su hora en el calendario.",

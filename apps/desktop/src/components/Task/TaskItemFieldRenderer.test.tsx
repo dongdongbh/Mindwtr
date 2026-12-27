@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { act, cleanup, fireEvent, render as renderWithoutLanguage, waitFor, within } from '@testing-library/react';
 import { createTaskDraft, setTaskDraftField, taskDraftToUpdatePatch, useTaskStore, type Task, type TaskDraft } from '@mindwtr/core';
 
 import {
@@ -10,6 +11,8 @@ import {
 } from './TaskItemFieldRenderer';
 import { LanguageProvider } from '../../contexts/language-context';
 import { holdSyncSave } from '../../test/hold-sync-save';
+
+const render = (element: ReactElement) => renderWithoutLanguage(element, { wrapper: LanguageProvider });
 
 const audioMocks = vi.hoisted(() => ({
     startAudioCapture: vi.fn(),

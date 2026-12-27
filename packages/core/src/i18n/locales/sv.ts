@@ -991,6 +991,7 @@ export const svOverrides: Record<string, string> = {
         'calendar.openDayView': 'Öppna dagvy',
         'calendar.more': 'fler',
         'calendar.time': 'Tid',
+        'calendar.invalidTime': '”{{time}}” är inte en giltig tid, så den sparades inte.',
         'calendar.items': 'poster',
         'calendar.tasks': 'Uppgifter',
         'calendar.scheduleHelp': 'Hitta en uppgift och ange dess kalendertid.',

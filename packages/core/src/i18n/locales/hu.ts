@@ -970,6 +970,7 @@ export const huOverrides: Record<string, string> = {
     'calendar.openDayView': 'Napnézet megnyitása',
     'calendar.more': 'további',
     'calendar.time': 'Idő',
+    'calendar.invalidTime': 'A(z) „{{time}}” nem érvényes időpont, ezért nem lett elmentve.',
     'calendar.items': 'elem',
     'calendar.tasks': 'Feladatok',
     'calendar.scheduleHelp': 'Keressen egy feladatot, és állítsa be a naptáridőpontját.',

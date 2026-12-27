@@ -1012,6 +1012,7 @@ export const jaOverrides: Record<string, string> = {
         'calendar.openDayView': '日表示を開く',
         'calendar.more': '件',
         'calendar.time': '時刻',
+        'calendar.invalidTime': '「{{time}}」は正しい時刻ではないため、保存されませんでした。',
         'calendar.items': '件',
         'calendar.tasks': 'タスク',
         'calendar.scheduleHelp': 'タスクを探して、カレンダー上の時間を決めます。',

@@ -1010,6 +1010,7 @@ const labels = {
         'calendar.openDayView': 'Open day view',
         'calendar.more': 'more',
         'calendar.time': 'Time',
+        'calendar.invalidTime': '“{{time}}” is not a valid time, so it was not saved.',
         'calendar.items': 'items',
         'calendar.tasks': 'Tasks',
         'calendar.scheduleHelp': 'Find a task and set its calendar time.',

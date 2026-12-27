@@ -2428,6 +2428,7 @@ export const hiOverrides: Record<string, string> = {
     "filters.title": "फ़िल्टर",
     "filters.remove": "फ़िल्टर हटाएँ",
     "calendar.time": "समय",
+    "calendar.invalidTime": "“{{time}}” मान्य समय नहीं है, इसलिए इसे सहेजा नहीं गया।",
     "calendar.items": "आइटम",
     "calendar.tasks": "कार्य",
     "calendar.scheduleHelp": "कोई कार्य ढूँढें और उसका कैलेंडर समय सेट करें।",

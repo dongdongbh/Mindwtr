@@ -860,6 +860,7 @@ export const csOverrides: Record<string, string> = {
         'calendar.openDayView': 'Otevřít denní zobrazení',
         'calendar.more': 'více',
         'calendar.time': 'Čas',
+        'calendar.invalidTime': '„{{time}}“ není platný čas, proto se neuložil.',
         'calendar.items': 'položek',
         'calendar.tasks': 'Úkoly',
         'calendar.scheduleHelp': 'Najděte úkol a nastavte mu čas v kalendáři.',

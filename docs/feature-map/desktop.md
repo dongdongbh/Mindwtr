@@ -354,6 +354,7 @@ Source: `apps/desktop/src` (Tauri + React). Labels come from `packages/core/src/
 - Attachments › Add link accepts a copied Mindwtr task link. Opening it shows the task in the current workspace even when another Area is selected. A missing or deleted target shows the task-link message.
 - Adding a bare web URL through Attachments › Add link keeps the URL and may replace its generated label after Save. Labels typed with `Title | URL` or Markdown are preserved.
 - The task editor can discard abandoned draft file copies. Previously saved files stay on disk when removed or replaced in the editor. Attachment cleanup can reclaim unreferenced files whose removal is still recorded. A superseded file without a removal record may continue to use disk space.
+- Time fields (#1717): every time field on desktop (task editor, task menu, project review date, calendar, date and time questions, Settings › Notifications) uses `apps/desktop/src/components/ui/TimeInput.tsx`. A finished time that cannot exist, such as 25:00, shows a red line under the field at once, and screen readers announce it. An unfinished time shows the same line when the field loses the focus or on Enter. The field goes back to the last valid time and the line stays until the next edit. Checks: `apps/desktop/src/components/ui/TimeInput.test.tsx`, `apps/desktop/src/components/views/settings/SettingsNotificationsPage.test.tsx`
 
 ## Task menu
 

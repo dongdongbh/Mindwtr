@@ -2450,6 +2450,7 @@ export const plOverrides: Record<string, string> = {
     "filters.title": "Filtry",
     "filters.remove": "Usuń filtr",
     "calendar.time": "Godzina",
+    "calendar.invalidTime": "„{{time}}” nie jest prawidłową godziną, więc nie została zapisana.",
     "calendar.items": "elementy",
     "calendar.tasks": "Zadania",
     "calendar.scheduleHelp": "Znajdź zadanie i ustaw jego godzinę w kalendarzu.",

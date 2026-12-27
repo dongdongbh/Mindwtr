@@ -1003,6 +1003,7 @@ export const zhHans: Record<string, string> = {
         'calendar.openDayView': '打开日视图',
         'calendar.more': '更多',
         'calendar.time': '时间',
+        'calendar.invalidTime': '“{{time}}”不是有效的时间，因此未保存。',
         'calendar.items': '项',
         'calendar.tasks': '任务',
         'calendar.scheduleHelp': '查找任务并设置日历时间。',

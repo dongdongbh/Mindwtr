@@ -996,6 +996,7 @@ export const faOverrides: Record<string, string> = {
         'calendar.openDayView': 'باز کردن نمای روز',
         'calendar.more': 'مورد دیگر',
         'calendar.time': 'زمان',
+        'calendar.invalidTime': '«{{time}}» ساعت معتبری نیست، بنابراین ذخیره نشد.',
         'calendar.items': 'مورد',
         'calendar.tasks': 'کارها',
         'calendar.scheduleHelp': 'یک کار را پیدا کرده و زمان تقویمی آن را تنظیم کنید.',

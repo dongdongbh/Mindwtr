@@ -1,12 +1,16 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { cleanup, fireEvent, render as renderWithoutLanguage, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useTaskStore } from '@mindwtr/core';
 
 import { getEnglishSettingsLabels } from './labels';
 import { SettingsNotificationsPage } from './SettingsNotificationsPage';
+import { LanguageProvider } from '../../../contexts/language-context';
 
 const t = getEnglishSettingsLabels();
+
+const render = (element: ReactElement) => renderWithoutLanguage(element, { wrapper: LanguageProvider });
 
 describe('SettingsNotificationsPage', () => {
     afterEach(cleanup);
@@ -70,5 +74,36 @@ describe('SettingsNotificationsPage', () => {
         fireEvent.click(morningSwitch);
 
         expect(updateSettings).toHaveBeenCalledWith({ dailyDigestMorningEnabled: false });
+    });
+
+    it('says next to the field that a time is not valid, and saves nothing (#1717)', () => {
+        useTaskStore.setState({ settings: { timeFormat: '24h' } });
+        const updateSettings = vi.fn(async () => undefined);
+        render(
+            <SettingsNotificationsPage
+                t={t}
+                notificationsEnabled
+                startDateNotificationsEnabled
+                dueDateNotificationsEnabled
+                reviewAtNotificationsEnabled
+                weeklyReviewEnabled
+                weeklyReviewDay={0}
+                weeklyReviewTime="09:00"
+                weekdayOptions={[{ value: 0, label: 'Sunday' }]}
+                dailyDigestMorningEnabled={false}
+                dailyDigestEveningEnabled={false}
+                dailyDigestMorningTime="08:00"
+                dailyDigestEveningTime="18:00"
+                updateSettings={updateSettings}
+                showSaved={vi.fn()}
+            />,
+        );
+        const field = screen.getByRole('textbox', { name: t.weeklyReviewTime });
+        fireEvent.change(field, { target: { value: '25:00' } });
+        fireEvent.blur(field);
+        expect(field).toHaveValue('09:00');
+        expect(field.parentElement).toContainElement(screen.getByRole('alert'));
+        expect(field).toHaveAccessibleDescription('“25:00” is not a valid time, so it was not saved.');
+        expect(updateSettings).not.toHaveBeenCalled();
     });
 });

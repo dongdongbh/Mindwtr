@@ -1,14 +1,17 @@
-import { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { fireEvent, render as renderWithoutLanguage, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { LanguageProvider } from '../../contexts/language-context';
 import {
     TimeInput,
     formatClockTimeForInput,
     parseClockTimeDraft,
     resolveTimeInputFormat,
 } from './TimeInput';
+
+const render = (element: ReactElement) => renderWithoutLanguage(element, { wrapper: LanguageProvider });
 
 describe('TimeInput helpers', () => {
     it('keeps explicit 24-hour time deterministic in a 12-hour locale', () => {
@@ -249,5 +252,97 @@ describe('TimeInput', () => {
         expect(ref.current).toBe(input);
         fireEvent.keyDown(input, { key: 'ArrowLeft' });
         expect(onKeyDown).toHaveBeenCalledOnce();
+    });
+
+    describe('a time that is not valid (#1717)', () => {
+        const refusal = (typed: string) => `“${typed}” is not a valid time, so it was not saved.`;
+
+        it('says so while the field still has the focus, and marks the field', async () => {
+            const user = userEvent.setup();
+            render(<ControlledInput />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '25:');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+            await user.type(input, '00');
+            expect(screen.getByRole('alert')).toHaveTextContent(refusal('25:00'));
+            expect(input).toHaveAttribute('aria-invalid', 'true');
+            expect(input).toHaveAccessibleDescription(refusal('25:00'));
+        });
+
+        it('keeps the message after the field goes back to the old time, until the next edit', async () => {
+            const user = userEvent.setup();
+            render(<ControlledInput />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '25:00');
+            await user.tab();
+            expect(input).toHaveValue('09:30');
+            expect(input).not.toHaveAttribute('aria-invalid');
+            expect(screen.getByRole('alert')).toHaveTextContent(refusal('25:00'));
+            await user.type(input, '{Backspace}');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('names an unfinished time after the field loses the focus or on Enter', async () => {
+            const user = userEvent.setup();
+            render(<ControlledInput />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '13:');
+            await user.tab();
+            expect(await screen.findByRole('alert')).toHaveTextContent(refusal('13:'));
+            await user.clear(input);
+            await user.type(input, '7:{Enter}');
+            expect(screen.getByRole('alert')).toHaveTextContent(refusal('7:'));
+        });
+
+        it('does not keep the shorter time that 2500 passes through while it is typed', async () => {
+            const user = userEvent.setup();
+            const onChange = vi.fn();
+            render(<ControlledInput onChange={onChange} />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '2500');
+            expect(onChange).toHaveBeenLastCalledWith('09:30');
+            await user.tab();
+            expect(input).toHaveValue('09:30');
+        });
+
+        it('waits for AM or PM in the 12-hour format', async () => {
+            const user = userEvent.setup();
+            render(<ControlledInput timeFormat="12h" />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '9:45');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+            await user.type(input, ' PM');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+            await user.clear(input);
+            await user.type(input, '13:00 PM');
+            expect(screen.getByRole('alert')).toHaveTextContent(refusal('13:00 PM'));
+        });
+
+        it('drops the message on Escape and when the time changes from outside', async () => {
+            const user = userEvent.setup();
+            const { rerender } = render(<TimeInput aria-label="Time" value="09:30" timeFormat="24h" onChange={vi.fn()} />);
+            const input = screen.getByLabelText('Time');
+            await user.clear(input);
+            await user.type(input, '25:00{Escape}');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+            await user.clear(input);
+            await user.type(input, '25:00');
+            rerender(<TimeInput aria-label="Time" value="10:15" timeFormat="24h" onChange={vi.fn()} />);
+            expect(input).toHaveValue('10:15');
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        });
+
+        it('keeps the description that the field already has', async () => {
+            const user = userEvent.setup();
+            render(<><p id="hint">Hint.</p><TimeInput aria-label="Time" aria-describedby="hint" value="" timeFormat="24h" onChange={vi.fn()} /></>);
+            const input = screen.getByLabelText('Time');
+            await user.type(input, '25:00');
+            expect(input).toHaveAccessibleDescription(`Hint. ${refusal('25:00')}`);
+        });
     });
 });

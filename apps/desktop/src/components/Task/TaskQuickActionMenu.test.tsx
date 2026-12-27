@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { act, fireEvent, render as renderWithoutLanguage, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useState, type ComponentProps } from 'react';
@@ -8,6 +9,9 @@ import { useUiStore } from '../../store/ui-store';
 import { reportError } from '../../lib/report-error';
 import { logInfo } from '../../lib/app-log';
 import { TaskQuickActionMenu } from './TaskQuickActionMenu';
+import { LanguageProvider } from '../../contexts/language-context';
+
+const render = (element: ReactElement) => renderWithoutLanguage(element, { wrapper: LanguageProvider });
 
 vi.mock('../../lib/report-error', () => ({
     reportError: vi.fn(),

@@ -441,7 +441,7 @@ const PAGE_VARIANTS: Record<SettingsSearchPageId, ReactElement[]> = {
     main: [<SettingsMainPage key="main" {...mainProps} />],
     gtd: [<SettingsGtdPage key="gtd" {...gtdProps} />],
     manage: [<SettingsManagePage key="manage" t={t} translate={(key) => key} requestConfirmation={async () => true} />],
-    notifications: [<SettingsNotificationsPage key="notifications" {...notificationsProps} />],
+    notifications: [<LanguageProvider key="notifications"><SettingsNotificationsPage {...notificationsProps} /></LanguageProvider>],
     sync: [
         <SettingsSyncPage key="file" {...syncProps} />,
         <SettingsSyncPage key="webdav" {...syncProps} syncBackend="webdav" />,

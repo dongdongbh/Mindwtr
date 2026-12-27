@@ -979,6 +979,7 @@ export const ukOverrides: Record<string, string> = {
     "calendar.openDayView": "День відкритих дверей",
     "calendar.more": "більше",
     "calendar.time": "Час",
+    "calendar.invalidTime": "«{{time}}» — неправильний час, тому його не збережено.",
     "calendar.items": "елементи",
     "calendar.tasks": "Завдання",
     "calendar.scheduleHelp": "Знайдіть завдання та встановіть його календарний час.",

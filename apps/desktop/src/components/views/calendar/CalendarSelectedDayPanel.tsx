@@ -263,7 +263,7 @@ export function CalendarSelectedDayPanel({ controller }: CalendarSelectedDayPane
                                             </span>
                                         )}
                                         {!projected && isEditing ? (
-                                            <div className="flex shrink-0 items-center gap-1">
+                                            <div className="flex shrink-0 flex-wrap items-center gap-1">
                                                 <TimeInput
                                             aria-label={t('calendar.time')}
                                                     value={editingTimeValue}

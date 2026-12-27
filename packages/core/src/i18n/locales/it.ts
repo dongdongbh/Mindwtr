@@ -2899,6 +2899,7 @@ export const itOverrides: Record<string, string> = {
         "recurrence.showFutureInCalendarHint": "Anteprima solo per pianificare: la prossima attività viene comunque creata quando completi questa.",
     "recurrence.nextCalendarPreview": "Prossima data",
         'calendar.time': 'Ora',
+        'calendar.invalidTime': '“{{time}}” non è un orario valido, quindi non è stato salvato.',
         'calendar.items': 'Elementi',
         'calendar.tasks': 'Attività',
         "calendar.scheduleHelp": "Trova un’attività e imposta il suo orario nel calendario.",

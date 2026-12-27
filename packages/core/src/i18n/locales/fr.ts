@@ -841,6 +841,7 @@ export const frOverrides: Record<string, string> = {
         'calendar.openDayView': 'Ouvrir la vue jour',
         'calendar.more': 'Plus',
         'calendar.time': 'Temps',
+        'calendar.invalidTime': '« {{time}} » n’est pas une heure valide et n’a donc pas été enregistrée.',
         'calendar.items': 'Éléments',
         'calendar.tasks': 'Tâches',
         'calendar.scheduleHelp': 'Chercher une tâche et la planifier dans le calendrier.',

@@ -985,6 +985,7 @@ export const idOverrides: Record<string, string> = {
     'calendar.openDayView': 'Buka tampilan hari',
     'calendar.more': 'lainnya',
     'calendar.time': 'Waktu',
+    'calendar.invalidTime': '“{{time}}” bukan waktu yang valid, jadi tidak disimpan.',
     'calendar.items': 'item',
     'calendar.tasks': 'Tugas',
     'calendar.scheduleHelp': 'Cari tugas dan tentukan waktu kalendernya.',

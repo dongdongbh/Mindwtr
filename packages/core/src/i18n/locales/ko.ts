@@ -954,6 +954,7 @@ export const koOverrides: Record<string, string> = {
         'calendar.openDayView': '일 보기 열기',
         'calendar.more': '더 보기',
         'calendar.time': '시간',
+        'calendar.invalidTime': '“{{time}}”은(는) 올바른 시간이 아니어서 저장되지 않았습니다.',
         'calendar.items': '항목',
         'calendar.tasks': '할 일',
         'calendar.scheduleHelp': '할 일을 찾고 캘린더 시간을 설정하세요.',
