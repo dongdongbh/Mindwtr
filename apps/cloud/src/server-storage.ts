@@ -758,8 +758,11 @@ export function loadAppDataUncached(filePath: string): AppData {
     return result.state === 'ok' ? result.data : createDefaultData();
 }
 
+export class LibraryTooLargeError extends Error {}
+
 export type WriteDataOptions = {
     assertStorageRoot?: () => void;
+    maxBytes?: number;
     publication?: PreparedFilePublication;
 };
 
@@ -786,6 +789,9 @@ export function writeData(filePath: string, data: unknown, options: WriteDataOpt
 
     try {
         const serialized = JSON.stringify(data, null, 2);
+        if (options.maxBytes !== undefined && Buffer.byteLength(serialized) > options.maxBytes) {
+            throw new LibraryTooLargeError();
+        }
         const published = publishPreparedFilePublication(
             publication,
             serialized,

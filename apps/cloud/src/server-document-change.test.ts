@@ -21,6 +21,7 @@ describe('changeCloudDocument', () => {
         key: 'account',
         filePath,
         signal,
+        maxLibraryBytes: 1_000_000,
         assertStorageRoot,
         withWriteLock: async (_key, handler) => {
             lockCount += 1;

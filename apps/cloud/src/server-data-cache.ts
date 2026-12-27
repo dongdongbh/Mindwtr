@@ -57,6 +57,8 @@ const getDataFileIdentity = (filePath: string): DataFileIdentity | null => {
     }
 };
 
+export const readStoredDataSize = (filePath: string): number => getDataFileIdentity(filePath)?.size ?? 0;
+
 const sameDataFileIdentity = (left: DataFileIdentity | undefined, right: DataFileIdentity | null): boolean => (
     !!left
     && !!right

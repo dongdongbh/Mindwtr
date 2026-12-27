@@ -42,6 +42,7 @@ export const CLOUD_LOG_MESSAGES = [
     'Cloud dropped expired tombstones from the stored data',
     'Cloud quick-add capture saved',
     'Cloud refused a queued Focus star on activation',
+    'Cloud refused a write over the library size limit',
     'Cloud task Focus write policy applied',
     'Cloud task reopened archived project',
     'Cloud search tolerated malformed assignee text',

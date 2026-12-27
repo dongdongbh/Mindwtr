@@ -411,6 +411,7 @@ type EntityRouteContext = {
     key: string;
     filePath: string;
     maxBodyBytes: number;
+    maxLibraryBytes: number;
     signal: AbortSignal;
     withWriteLock: ReturnType<typeof createWriteLockRunner>;
 };
@@ -484,6 +485,20 @@ const readEntityObjectBody = async (
     const bodyRecord = readObjectBody(body);
     if (!bodyRecord) return { ok: false, response: errorResponse('Invalid JSON body') };
     return { ok: true, body: bodyRecord };
+};
+
+const FIELDS_WITHOUT_USER_CONTENT = new Set(['status', 'purgedAt']);
+
+const storedValueBytes = (value: unknown): number => (
+    value === undefined || value === null ? 0 : Buffer.byteLength(JSON.stringify(value))
+);
+
+const patchedFieldsDidNotGrow = (patchBody: Record<string, unknown>, before: CloudEntity, after: CloudEntity): boolean => {
+    const previous = before as unknown as Record<string, unknown>;
+    const next = after as unknown as Record<string, unknown>;
+    return Object.keys(patchBody)
+        .filter((field) => !FIELDS_WITHOUT_USER_CONTENT.has(field))
+        .reduce((growth, field) => growth + storedValueBytes(next[field]) - storedValueBytes(previous[field]), 0) <= 0;
 };
 
 const getEntityCollection = <T extends CloudEntity>(data: AppData, route: EntityRouteDefinition<T>): T[] =>
@@ -583,9 +598,11 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 logEmptyWriteSkipped('patch');
                 return { kind: 'unchanged', response: entityJsonResponse(route, collection[idx]) };
             }
+            const allowedOverLibraryLimit = patchedFieldsDidNotGrow(bodyResult.body, collection[idx], patched);
             collection[idx] = patched;
             return {
                 kind: 'write',
+                allowedOverLibraryLimit,
                 afterDurableWrite: wrappedPatchResult ? patchResult.afterDurableWrite : undefined,
                 respond: (finalized) => entityJsonResponse(
                     route,
@@ -608,7 +625,7 @@ const handleEntityRoute = async <T extends CloudEntity>(
                 rev: normalizeRevision(existing.rev) + 1,
                 revBy: CLOUD_API_REV_BY,
             };
-            return { kind: 'write', respond: () => jsonResponse({ ok: true }) };
+            return { kind: 'write', allowedOverLibraryLimit: true, respond: () => jsonResponse({ ok: true }) };
         });
     }
 
@@ -1557,6 +1574,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 key: ctx.key,
                                 filePath: ctx.filePath,
                                 signal: requestAbortController.signal,
+                                maxLibraryBytes: maxDataBodyBytes,
                                 assertStorageRoot,
                                 withWriteLock: withRequestWriteLock,
                             }, finalizeWith(FINALIZE_REJECT_INVALID_REST_WRITE), (data, nowIso) => {
@@ -1594,6 +1612,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 data.settings = planned.data.settings;
                                 return {
                                     kind: 'write',
+                                    allowedOverLibraryLimit: true,
                                     respond: (finalized) => jsonResponse({
                                         task: finalized.tasks.find((item) => item.id === planned.updatedTask.id) || planned.updatedTask,
                                     }),
@@ -1607,6 +1626,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 key: ctx.key,
                                 filePath: ctx.filePath,
                                 maxBodyBytes,
+                                maxLibraryBytes: maxDataBodyBytes,
                                 signal: requestAbortController.signal,
                                 withWriteLock: withRequestWriteLock,
                             });
@@ -1672,6 +1692,7 @@ export async function startCloudServer(options: CloudServerOptions = {}): Promis
                                 key: ctx.key,
                                 filePath: ctx.filePath,
                                 signal: requestAbortController.signal,
+                                maxLibraryBytes: maxDataBodyBytes,
                                 assertStorageRoot,
                                 withWriteLock: withRequestWriteLock,
                             }, (data) => finalizeCloudDataForWrite(data, finalizeNowIso, FINALIZE_REJECT_INVALID_REST_WRITE), plan),

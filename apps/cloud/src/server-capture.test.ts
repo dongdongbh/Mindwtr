@@ -21,6 +21,7 @@ const changeDocumentWithoutFinalize = (key: string, filePath: string, assertStor
         filePath,
         signal: new AbortController().signal,
         assertStorageRoot,
+        maxLibraryBytes: 50_000_000,
         withWriteLock: async (_key, handler) => handler(),
     }, (data) => data, plan)
 );

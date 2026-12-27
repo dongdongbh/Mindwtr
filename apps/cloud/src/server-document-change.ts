@@ -1,7 +1,7 @@
 import { repairMergedSyncReferences, type AppData } from '@mindwtr/core';
-import { errorResponse } from './server-config';
-import { loadAppDataOrError, writeCloudData } from './server-data-cache';
-import { throwIfRequestAborted } from './server-storage';
+import { errorResponse, jsonResponse, logWarn } from './server-config';
+import { loadAppDataOrError, readStoredDataSize, writeCloudData } from './server-data-cache';
+import { LibraryTooLargeError, throwIfRequestAborted } from './server-storage';
 import { validateAppData } from './server-validation';
 
 export type CloudDocumentChange =
@@ -9,6 +9,7 @@ export type CloudDocumentChange =
     | { kind: 'unchanged'; response: Response }
     | {
         kind: 'write';
+        allowedOverLibraryLimit?: boolean;
         beforeWrite?: (finalized: AppData) => Response | null;
         onWriteFailed?: () => void;
         afterDurableWrite?: () => void;
@@ -19,6 +20,7 @@ export type CloudDocumentContext = {
     key: string;
     filePath: string;
     signal: AbortSignal;
+    maxLibraryBytes: number;
     assertStorageRoot: () => void;
     withWriteLock: (key: string, handler: () => Promise<Response>) => Promise<Response>;
 };
@@ -58,6 +60,24 @@ export const finalizeWith = (options: FinalizeCloudDataForWriteOptions = {}): Fi
     (data, nowIso) => finalizeCloudDataForWrite(data, nowIso, options)
 );
 
+const API_PERCENT_OF_DEVICE_LIMIT = 90;
+
+const libraryLimitForApiWrites = (deviceLimitBytes: number): number => (
+    Math.floor((deviceLimitBytes * API_PERCENT_OF_DEVICE_LIMIT) / 100)
+);
+
+const refuseLibraryGrowth = (deviceLimitBytes: number): Response => {
+    const limitBytes = libraryLimitForApiWrites(deviceLimitBytes);
+    logWarn('Cloud refused a write over the library size limit', {
+        releaseCheck: 'v1.4.3/cloud-library-size-limit',
+        outcome: 'refused',
+    });
+    return jsonResponse({
+        error: `Library too large for API writes: the limit is ${limitBytes} bytes. Devices can still sync up to ${deviceLimitBytes} bytes`,
+        limitBytes,
+    }, { status: 413 });
+};
+
 export async function changeCloudDocument(
     context: CloudDocumentContext,
     finalize: FinalizeCloudDocument,
@@ -68,17 +88,25 @@ export async function changeCloudDocument(
         const loaded = loadAppDataOrError(context.filePath);
         if ('error' in loaded) return loaded.error;
         const nowIso = new Date().toISOString();
+        const taskCountBefore = loaded.tasks.length;
         const change = plan(loaded, nowIso);
         if (change.kind !== 'write') return change.response;
         const finalized = finalize(loaded, nowIso);
         if ('error' in finalized) return finalized.error;
         const refusal = change.beforeWrite?.(finalized);
         if (refusal) return refusal;
+        const mayPassLimit = change.allowedOverLibraryLimit && finalized.tasks.length <= taskCountBefore;
         try {
             throwIfRequestAborted(context.signal);
-            writeCloudData(context.filePath, finalized, { assertStorageRoot: context.assertStorageRoot });
+            writeCloudData(context.filePath, finalized, {
+                assertStorageRoot: context.assertStorageRoot,
+                maxBytes: mayPassLimit
+                    ? undefined
+                    : Math.max(libraryLimitForApiWrites(context.maxLibraryBytes), readStoredDataSize(context.filePath)),
+            });
         } catch (error) {
             change.onWriteFailed?.();
+            if (error instanceof LibraryTooLargeError) return refuseLibraryGrowth(context.maxLibraryBytes);
             throw error;
         }
         change.afterDurableWrite?.();
