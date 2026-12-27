@@ -310,6 +310,21 @@ describe('saved search screen: core and the native host contract', () => {
         expect(value(host.getSavedSearchView({ id: 'ss-gone' })).group).toBeNull();
     });
 
+    it.each([
+        ['context', { contexts: ['@home', '@office', '@home'] }, { contexts: ['@home'] }, ['context:@home', 'context:@office']],
+        ['tag', { tags: ['#move', '#urgent', '#move'] }, { tags: ['#move'] }, ['tag:#move', 'tag:#urgent']],
+    ] as const)('shows a task with two values once in each %s group, and total counts each showing (#1621)', async (groupBy, both, one, ids) => {
+        freezeClock();
+        const plain = { ...fixture.tasks[0], contexts: [], tags: [], areaId: undefined, projectId: undefined };
+        const tasks = [{ ...plain, id: 'both', title: 'Errand both', ...both }, { ...plain, id: 'one', title: 'Errand one', ...one }];
+        const settings = { ...fixture.settings.base, savedSearches: [{ id: 'two', name: 'Two', query: 'errand', groupBy }] };
+        const host = await openScreenHost({ data: { tasks, projects: [], areas: [], settings }, record: RECORD, log: [] });
+        const view = value(host.getSavedSearchView({ id: 'two' }));
+        expect(view.groups!.map(({ id, count }) => [id, count])).toEqual([[ids[0], 2], [ids[1], 1]]);
+        expect(view.rows.map(({ id }) => id)).toEqual(['both', 'one', 'both']);
+        expect(view.total).toBe(3);
+    });
+
     it('applies the saved search sort before paging without changing the iOS read shape', async () => {
         freezeClock();
         const tasks = Array.from({ length: 105 }, (_, index) => ({
